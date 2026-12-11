@@ -14,13 +14,15 @@ or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every
 from __future__ import annotations
 
 import csv
+import io
+import sqlite3
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from uuid import uuid4
 
 from desk.broker import Broker
 from desk.orders import Refused, Settings
@@ -286,9 +288,30 @@ def drawdown(root: Path, at: datetime, standing: Standing, settings: Settings) -
     return f"DRAWDOWN ALERT: {why}."
 
 
+class Held(Exception):
+    """The file's lock is held: a writer is refused while any reader or writer holds it."""
+
+
+@contextmanager
+def _locked(path: Path, write: bool) -> Iterator[None]:
+    """The one lock beside a kept file: readers share it, a writer holds it alone. Held, it is
+    refused at once naming the file; never waited for, never retried (failure pattern 19)."""
+    held = Held(f"{path} is held by another reader or writer of it: try again when it is free")
+    with closing(sqlite3.connect(f"{path}.lock", timeout=0, isolation_level=None)) as lock:
+        try:
+            lock.execute("BEGIN EXCLUSIVE" if write else "BEGIN")
+            if not write:
+                lock.execute("SELECT count(*) FROM sqlite_master").fetchall()
+        except sqlite3.OperationalError as refused:
+            if refused.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            raise held from None
+        yield
+
+
 def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
     """A kept file's rows under its own names, or an error: never a file read as empty."""
-    with path.open(newline="", encoding="utf-8") as kept_file:
+    with _locked(path, write=False), path.open(newline="", encoding="utf-8") as kept_file:
         rows = list(csv.reader(kept_file))
     if rows[:1] != [list(names)]:
         raise ValueError(f"{path}: not the desk's record of halts and blockers")
@@ -296,17 +319,13 @@ def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
 
 
 def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> None:
-    """Written whole to a part file, then swapped in, so a crash leaves the old file whole. Each
-    write has its own part, so two writers at once (the crash watch and a desk step) never take or
-    swap in each other's half-written one (failure pattern 19)."""
+    """Written in place, whole and in one write, under the file's lock: no reader meets it
+    half written, and nothing is replaced under a reader's hand (failure pattern 19)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f"{path.name}.{uuid4().hex}.part")  #: one per writer, never shared
-    try:
-        with part.open("w", newline="", encoding="utf-8") as out:
-            csv.writer(out).writerows([names, *rows])
-        part.replace(path)
-    finally:
-        part.unlink(missing_ok=True)
+    text = io.StringIO(newline="")
+    csv.writer(text).writerows([names, *rows])
+    with _locked(path, write=True), path.open("w", newline="", encoding="utf-8") as out:
+        out.write(text.getvalue())
 
 
 def main(argv: Sequence[str], clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:

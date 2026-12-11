@@ -119,10 +119,30 @@ def test_a_record_of_halts_that_cannot_be_read_is_an_error_and_never_no_halt(
             halt.on(tmp_path, MON)
 
 
+def test_the_halt_file_is_written_in_place_under_its_lock_and_a_held_lock_is_named(
+    tmp_path: Path,
+) -> None:
+    """Failure pattern 19: a reader holding the lock refuses a writer, naming the file, and the
+    file stays whole; the module makes no replace call."""
+    first = halt.call(tmp_path, NOW, "his word")
+    path = tmp_path / halt.HALTS
+    whole = path.read_text("utf-8")
+    with halt._locked(path, write=False):
+        assert halt.kept(tmp_path) == (first,), "readers share the lock"
+        with pytest.raises(halt.Held, match="halts.csv"):
+            halt.call(tmp_path, NOW + timedelta(hours=1), "another")
+    assert path.read_text("utf-8") == whole, "a refused writer leaves the file whole"
+    with halt._locked(path, write=True), pytest.raises(halt.Held, match="halts.csv"):
+        halt.kept(tmp_path)
+    second = halt.call(tmp_path, NOW + timedelta(hours=1), "another")
+    assert halt.kept(tmp_path) == (first, second)
+    assert ".replace(" not in Path(halt.__file__).read_text("utf-8"), "no replace call"
+
+
 def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole(
     tmp_path: Path,
 ) -> None:
-    """Failure pattern 19: the crash watch and a desk step each write through their own part."""
+    """Failure pattern 19: a part file left by an older writer is never read or touched."""
     torn = "at,why\n2025-11-10T09:30:00+00:00,half"  #: another writer's, mid-write
     left = [tmp_path / name for name in ("halts.part", "halts.csv.part")]
     for part in left:
@@ -130,7 +150,8 @@ def test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_writte
     called = halt.call(tmp_path, NOW, "his word")
     assert halt.kept(tmp_path) == (called,), "the record is written whole, never their part"
     assert [part.read_text("utf-8") for part in left] == [torn, torn], "theirs is left as it was"
-    assert {*tmp_path.iterdir()} == {tmp_path / halt.HALTS, *left}, "no part of ours is left"
+    lock = tmp_path / f"{halt.HALTS}.lock"
+    assert {*tmp_path.iterdir()} == {tmp_path / halt.HALTS, lock, *left}, "no part of ours is left"
 
 
 def test_while_a_halt_is_in_force_the_desk_says_so_every_day_and_louder_by_the_day(
