@@ -718,6 +718,23 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
 - [ ] **A daily line the broker never answered is asked again on every call until it answers, never left stale for the day** (red record job-keeper-2026-12-11: 57 misses in 24 h, "stale: AI3: daily bars end 2026-12-09, not the LSE 2026-12-10"; the LSE record at 06:33 shows 6 tries with all 24 lines unasked, the gateway silent; his ruling, IBKR first for every bar): `keeper_round._due` puts a line the broker never heard (`last.unasked`) back on the list only while `tries < TRIES`, the limit meant for a line set aside for a fault. So a gateway that is silent for the first six calls leaves every studied London line on the archive's bars, a day behind, until midnight. Root: an unasked line is due on every call until the broker answers it, like a refused one. Only a set-aside line keeps the `TRIES` limit. Gate, written first: a record of 6 tries with AI3 unasked and SOX4 set aside makes the seventh call ask AI3 and not SOX4. Model: haiku.
       {id: data-unasked-daily-asked-again; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_set_aside_one_is_not}
+- [ ] **A slow history farm costs the one-minute round one wait, never one wait per line** (red record job-keeper-live-2026-12-11:
+      45 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; every IBKR history question took 30.2 s on 11 Dec,
+      so `--live`'s two lines asked one after another, PACING 3 s apart, need 63 s inside a 55 s run; pattern 24, the same cause
+      data-london-round-side-by-side fixed for the five-minute round): `keeper_live.minute_round` asks its lines side by side through
+      `keeper_live.together`, each on its own client id from the one table in `desk/live.py` (MINUTE_CLIENT and one more), so a
+      round ends within one history wait plus the pacing; each line is still refused alone in the gateway's words. Gate, written
+      first: a minute round of two lines whose fake gateway answers each after the same delay ends within one and a half delays and
+      keeps both; one refused leaves the other kept. Model: sonnet.
+      {id: data-minute-round-side-by-side; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps_both}
+- [ ] **A minute the live store refuses is named and the resident stream goes on, its held trades kept for the next minute**
+      (red record job-keeper-stream-2026-12-11: 3 failures, "desk.bars.NoRound: market_live.db: no round begun: database is locked";
+      pattern 20, one refused write ending every US line's stream and dropping the trades held in memory): in `keeper_live.hold`,
+      a minute's `streamed_round` refused by the store (`bars.NoRound`) is counted and named in the stream's words, holder included;
+      the tape keeps its trades, and the next minute's round keeps them as bars, since it asks from the newest kept minute's end. No retry,
+      no sleep. Gate, written first: a fake store locked for one minute of three leaves the stream running, names the refused
+      minute, and keeps that minute's bar at the next round. Model: sonnet.
+      {id: data-stream-locked-minute-named; outcome: fl; evidence: job-keeper-stream-2026-12-11; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next}
 
 ## Phase 2 — the money path, in simulation
 
