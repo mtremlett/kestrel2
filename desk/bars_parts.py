@@ -138,3 +138,38 @@ def named(file: Path, seconds: float) -> Iterator[None]:
             f"{waiter} waited {seconds} seconds for {file}, held by another (holder unknown): "
             f"{refusal}"
         ) from refusal
+
+
+class NoRound(RuntimeError):
+    """No round was begun, or the round is lost, for SQLite's own reason: "database is
+    locked" is a store that stayed in another's hands for WAIT seconds, and the refusal names
+    the round begun last (its pid, job and source) from the note it left beside the file."""
+
+
+def note(file: Path) -> Path:
+    """The note a round leaves beside a database it holds, cleared when the round ends."""
+    return file.with_name(file.name + ".holder")
+
+
+def holder(file: Path) -> str:
+    """Who the note beside a database says took it last, or that none is noted."""
+    try:
+        with note(file).open(encoding="utf-8") as left:
+            return left.readline().strip() or "holder unknown"
+    except FileNotFoundError:
+        return "holder unknown"
+
+
+def begin(one: sqlite3.Connection, file: Path, store: Path, source: str) -> None:
+    """Begin a round's write on the database `file` of the store `store`, and leave the note
+    saying who took it; refused with NoRound, naming the round begun last, if it is held."""
+    try:
+        one.execute("PRAGMA journal_mode = WAL")
+        one.execute("PRAGMA synchronous = FULL")
+        one.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError as refusal:
+        raise NoRound(f"{store}: no round begun: {refusal} (held by: {holder(file)})") from refusal
+    note(file).write_text(
+        f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} source {source}",
+        encoding="utf-8",
+    )

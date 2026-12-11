@@ -24,9 +24,7 @@ one moment differ, that is counted (`apart`)."""
 
 from __future__ import annotations
 
-import os
 import sqlite3
-import sys
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager
 from dataclasses import replace
@@ -43,9 +41,10 @@ from desk.bars_parts import READ as READ
 from desk.bars_parts import RESTORE as RESTORE
 from desk.bars_parts import SOURCES as SOURCES
 from desk.bars_parts import WITHDRAW as WITHDRAW
+from desk.bars_parts import NoRound as NoRound
 from desk.bars_parts import StoreWait as StoreWait
+from desk.bars_parts import begin, named, note
 from desk.bars_parts import checked as checked
-from desk.bars_parts import named
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL as FILL
 from desk.bars_schema import HELD as HELD
@@ -88,26 +87,6 @@ RESTATE = ADD + (" ON CONFLICT (venue, symbol, span, at) DO UPDATE SET open = ex
                 " excluded.close, excluded.volume)")  # fmt: skip
 
 
-class NoRound(RuntimeError):
-    """No round was begun, or the round is lost, for SQLite's own reason: "database is
-    locked" is a store that stayed in another's hands for WAIT seconds, and the refusal names
-    the round that held it (its pid, job and source) from the note it left beside the file."""
-
-
-def _note(file: Path) -> Path:
-    """The note a round leaves beside a database it holds, cleared when the round ends."""
-    return file.with_name(file.name + ".holder")
-
-
-def _holder(file: Path) -> str:
-    """Who the note beside a database says holds it, or that none is noted."""
-    try:
-        with _note(file).open(encoding="utf-8") as note:
-            return note.readline().strip() or "holder unknown"
-    except FileNotFoundError:
-        return "holder unknown"
-
-
 class Round:
     """One round of a writer, open: what it is given lands when the round ends, each bar
     kept with the round's one source."""
@@ -122,20 +101,7 @@ class Round:
         a keeper's round on the other (O205)."""
         one = self._held[home]
         if home not in self._begun:
-            try:
-                one.execute("PRAGMA journal_mode = WAL")
-                one.execute("PRAGMA synchronous = FULL")
-                one.execute("BEGIN IMMEDIATE")
-            except sqlite3.OperationalError as refusal:
-                held = files(self._path)[home]
-                raise NoRound(
-                    f"{self._path}: no round begun: {refusal} (held by: {_holder(held)})"
-                ) from refusal
-            _note(files(self._path)[home]).write_text(
-                f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'}"
-                f" source {self._source.value}",
-                encoding="utf-8",
-            )
+            begin(one, files(self._path)[home], self._path, self._source.value)
             for table in SCHEMA:
                 one.execute(table)
             if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
@@ -330,7 +296,7 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                         held[home].rollback()
             finally:
                 for home in round_._begun:  # the round's note goes as its hold does
-                    _note(files(path)[home]).unlink(missing_ok=True)
+                    note(files(path)[home]).unlink(missing_ok=True)
 
 
 def _read(

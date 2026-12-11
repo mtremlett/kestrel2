@@ -256,7 +256,7 @@ def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
         bars.five(store, US, fives[0].start, NEXT)
 
 
-def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
+def test_a_refused_round_names_the_last_round_begun_on_its_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = tmp_path / bars.LIVE
@@ -270,7 +270,7 @@ def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
         ):
             second.five(US, _fives(2))
         for file in bars.files(store).values():
-            bars._note(file).unlink()  # a hold with no note beside it
+            bars.note(file).unlink()  # a hold with no note beside it
         with (
             pytest.raises(bars.NoRound, match=r"held by: holder unknown"),
             bars.writing(store, Source.ARCHIVE) as second,
