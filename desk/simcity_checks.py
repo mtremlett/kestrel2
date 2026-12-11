@@ -65,7 +65,7 @@ def _through(life: _Life, on: date) -> bool:
             life.rates[line.currency],
             orders.stop_under(line, buy.price),
         )
-        halted = any(h.why.startswith(f"{sale.order_id}:") for h in halt.kept(life.desk))
+        halted = halt.gaps_on(life.desk, sale.order_id)
         life.promise(
             "a gap past the loss limit halts buying as the stop's sale is collected",
             halted == orders.gapped(priced, sale.price, life.room),
