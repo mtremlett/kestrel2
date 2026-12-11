@@ -71,6 +71,12 @@ def _mine(signals: tuple[hand_signals.Signal, ...]) -> list[tuple[Event, date]]:
     return [(s.event, s.day) for s in signals if s.rule == RULE]
 
 
+def _bought(symbol: str, sign: str, rule: str) -> str:
+    """The BUY line of SERIES' breakout (bar 30): its price, first stop, TP1-3 and rule."""
+    held = zip(("stop", "TP1", "TP2", "TP3"), ("7.95", "16.05", "20.10", "24.15"), strict=True)
+    return " ".join((f"BUY  {symbol} {sign}12.00", *(f"{w} {sign}{p}" for w, p in held), rule))
+
+
 def test_a_buy_names_its_stop_and_three_targets_by_its_atr() -> None:
     (buy,) = [s for s in _newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
     #: ATR(20) at the buy: nineteen ranges of 2 and the breakout's 2.5, so 2.025; R = 2 x 2.025
@@ -84,13 +90,27 @@ def test_a_buy_names_its_stop_and_three_targets_by_its_atr() -> None:
     assert buy.name == f"hand 3LGO {RULE} {SERIES[30].day} BUY"
 
 
+def test_a_buy_signal_names_its_stop_three_targets_and_its_rule(tmp_path: Path) -> None:
+    """His 11 Dec (O239's one line grown): a BUY says its stop, TP1-3 and rule; each told once."""
+    (buy,) = [s for s in _newest(LINE, SERIES[:31], LATE) if s.rule == RULE]
+    vuag = next(ln for ln in universe.WATCHLIST if ln.symbol == "VUAG")
+    levels = hand_signals.Levels(Decimal(100), Decimal(96))
+    fired = [replace(buy, line=vuag, levels=levels, price=Decimal(100))]
+    post = Mock(side_effect=[7])
+    assert hand_signals.tell(tmp_path, LATE, fired, post) == 1
+    (said,) = [call.args[0] for call in post.call_args_list]
+    assert (
+        said.splitlines()[1]
+        == f"BUY  VUAG £100.00 stop £96.00 TP1 £104.00 TP2 £108.00 TP3 £112.00 {RULE}"
+    )
+    assert hand_signals.tell(tmp_path, LATE + timedelta(hours=1), fired, post) == 0  #: told once
+
+
 def test_a_signal_says_itself_in_three_short_lines_with_its_bar_moment() -> None:
-    """rungs-hand-short's ticked check, its form superseded by O239: each event, of the day or
-    the hour, now says itself in one short line, the bar's moment kept in its name alone."""
-    every = [*_signals(LINE, SERIES), *_signals(LINE, _hours(SERIES))]
-    assert {s.event for s in every} >= {Event.BUY, Event.TP1, Event.STOP}
-    assert {s.said for s in every} >= {"BUY  3LGO £12.00", "TP1  3LGO £16.05", "SELL 3LGO £13.64"}
-    assert all(len(s.said.split()) == 3 and str(s.bought)[:10] in s.name for s in every)
+    """rungs-hand-short's ticked check, its form now his 11 Dec line: of the day or the hour."""
+    every = {s.said for s in [*_signals(LINE, SERIES), *_signals(LINE, _hours(SERIES))]}
+    tp1, sold = f"TP1  3LGO £16.05 {RULE}", f"SELL 3LGO £13.64 {RULE}"
+    assert every >= {_bought("3LGO", "£", RULE), tp1, sold}
 
 
 def test_a_round_sends_one_message_one_line_per_ticker_sell_winning(tmp_path: Path) -> None:
@@ -104,10 +124,9 @@ def test_a_round_sends_one_message_one_line_per_ticker_sell_winning(tmp_path: Pa
     post = Mock(side_effect=[7])
     assert hand_signals.tell(tmp_path, LATE, fired, post) == len(fired)
     (said,) = [call.args[0] for call in post.call_args_list]
-    assert said == f"🧪 Signals 21:00\nBUY  {LINE.symbol} £12.00\nSELL {other.symbol} $1.73"
-    shape = re.compile(r"(BUY |SELL|TP[123]) [A-Z0-9.]+ [£$]\d+\.\d{2,4}")
-    assert all(shape.fullmatch(w) for w in said.splitlines()[1:])
-    assert not re.search(r"stop|targets|zoo|bar|\dx", said, re.IGNORECASE)
+    bought, sold = _bought(LINE.symbol, "£", "supertrend_10_3"), f"SELL {other.symbol} $1.73"
+    assert said == f"🧪 Signals 21:00\n{bought}\n{sold} ema_9_21"
+    assert not re.search(r"zoo|bar|\dx", said, re.IGNORECASE)
     assert hand_signals.tell(tmp_path, LATE + timedelta(hours=1), fired, post) == 0  #: told once
 
 
@@ -183,7 +202,8 @@ def test_two_runs_send_each_event_once_and_name_a_missing_line(tmp_path: Path) -
     records = tmp_path / "records"
     first = hand_signals.run(records, tmp_path, LATE, post)
     (said,) = [call.args[0] for call in post.call_args_list]  #: one round, one message
-    assert said.splitlines()[0] == "🧪 Signals 21:00" and "TP1  3LGO £16.05" in said.splitlines()
+    assert said.splitlines()[0] == "🧪 Signals 21:00"
+    assert f"TP1  3LGO £16.05 {RULE}" in said.splitlines()
     (told,) = [d.name.splitlines() for d in messenger.deliveries(records)]
     assert f"hand 3LGO {RULE} 1h 2026-03-03 06:00 UTC TP1" in told  #: the hour's, beside the day's
     again = hand_signals.run(records, tmp_path, LATE + timedelta(hours=1), post)
@@ -213,7 +233,7 @@ def test_a_crashed_line_whose_stop_is_under_nothing_is_named_and_the_rest_alert(
     post = Mock(side_effect=range(1, 100))
     words = hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
     (said,) = [call.args[0] for call in post.call_args_list]
-    assert said.splitlines()[1:] == [f"BUY  {calm.symbol} $12.00"]  #: the crashed line unsaid
+    assert said.splitlines()[1:] == [_bought(calm.symbol, "$", RULE)]  #: the crashed line unsaid
     assert "2 lines read, " in words
     assert f"{LINE.symbol} {RULE}" in words and "not under the entry" in words
 
@@ -268,7 +288,7 @@ def test_a_line_is_told_only_its_chosen_rules_events(tmp_path: Path) -> None:
     (told,) = [d.name.splitlines() for d in messenger.deliveries(tmp_path / "records")]
     rules = {n.split()[2] for n in told if n.split()[1] == LINE.symbol}
     assert {r for r in rules if not r.startswith("zoo_")} == {RULE}  #: its chosen rule alone
-    assert f"BUY  {LINE.symbol} £12.00" in post.call_args.args[0].splitlines()
+    assert _bought(LINE.symbol, "£", RULE) in post.call_args.args[0].splitlines()
     assert f"no chosen rule: {other.symbol} " in words
 
 
@@ -293,7 +313,7 @@ def test_a_zoo_buy_on_a_watched_line_with_no_chosen_rule_reaches_the_message(
     post = Mock(side_effect=range(1, 100))
     hand_signals.run(tmp_path / "records", tmp_path, LATE, post)
     (said,) = [call.args[0] for call in post.call_args_list]
-    assert said.splitlines()[1:] == [f"BUY  {other.symbol} $12.00"]
+    assert said.splitlines()[1:] == [_bought(other.symbol, "$", "zoo_breakout_20_10")]
     (told,) = [d.name.splitlines() for d in messenger.deliveries(tmp_path / "records")]
     assert f"hand {other.symbol} zoo_breakout_20_10 2026-02-04 BUY" in told  #: on the day only
     assert all(n.split()[2].startswith("zoo_") for n in told)  #: no chosen rule: the zoo's alone
@@ -306,7 +326,7 @@ def test_two_hours_finished_before_one_round_both_reach_the_message(tmp_path: Pa
     _choose(tmp_path, {LINE.symbol: RULE})
     post, over = Mock(side_effect=[1]), hours[-1].start + timedelta(hours=1)
     hand_signals.run(tmp_path / "records", tmp_path, over, post)
-    assert post.call_args.args[0].splitlines()[1:] == [f"BUY  {LINE.symbol} £12.00"]
+    assert post.call_args.args[0].splitlines()[1:] == [_bought(LINE.symbol, "£", RULE)]
     #: the BUY's hour ended at hours[-1].start: told two hours on, never a minute more (a first
     #: round with nothing told before says nothing staler); a day, its newest bar alone (above)
     told = _newest(LINE, hours, over + timedelta(minutes=59))
