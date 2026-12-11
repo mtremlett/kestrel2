@@ -2076,7 +2076,7 @@ his PC with the desk's own client id (222), never 4001.
       ConnectionError. A6 blind review (the paper broker's path). Model: sonnet.
       {id: paper-reset-is-disconnected; outcome: fl; evidence: job-keeper-stream-2026-12-10; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault}
 
-- [ ] **One listing the desk cannot trust is named on its line, never a fault that stops every line's read** (red record: Thu 10 Dec
+- [x] **One listing the desk cannot trust is named on its line, never a fault that stops every line's read** (red record: Thu 10 Dec
       22:39, the greenkeeper's pass failed on `greenkeeper/listings/2026-12-10.json`: "NXT: a listing the desk cannot trust: the broker's
       number '957975', prices 100 times the currency"; `listing.read` raises for the whole file, so one line's odd answer ends every
       line's listing; pattern 20, one line never stops the desk): the kept file's reader turns a row it cannot trust into that line's
