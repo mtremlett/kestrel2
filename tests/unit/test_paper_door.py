@@ -233,6 +233,38 @@ def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline
     server.close()
 
 
+def test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline() -> None:
+    """One bars message's body a byte every 0.1 s: it ends at its 0.6 s."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
+    )
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            link.sendall(told)
+            try:
+                for byte in paper.message(paper.BARS, "1", "1", "s", "0", "x" * 40):
+                    threading.Event().wait(0.1)
+                    link.sendall(bytes([byte]))
+            except OSError:  # the desk hung up, as it should
+                return
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        began = time.monotonic()
+        with pytest.raises(TimeoutError, match=LINES[0].symbol):
+            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f, within=0.6)
+        assert time.monotonic() - began < 1.5
+    thread.join(5)
+    server.close()
+
+
 def test_an_account_read_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
     """Farm-OK news every 0.1 s, never the holdings' end: the account read ends at its limit."""
     import threading

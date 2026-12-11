@@ -11,6 +11,7 @@ refuses any other, so each message it reads has one known shape."""
 from __future__ import annotations
 
 import contextlib
+import io
 import re
 import socket
 import struct
@@ -380,16 +381,24 @@ class _Deadline:
     """The gateway's wire under one overall time limit: each read waits only what is left of it,
     so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
 
-    def __init__(self, link: socket.socket, wire: BinaryIO, step: float, limit: float) -> None:
+    def __init__(
+        self, link: socket.socket, wire: io.BufferedReader, step: float, limit: float
+    ) -> None:
         self.link, self.wire, self.step = link, wire, step
         self.end = time.monotonic() + limit
 
     def read(self, size: int) -> bytes:
-        """Read from the wire, or time out once the one limit is spent."""
-        if (left := self.end - time.monotonic()) <= 0:
-            raise TimeoutError("the overall time limit of the conversation is spent")
-        self.link.settimeout(min(left, self.step))
-        return self.wire.read(size)
+        """Read `size` bytes (fewer only at the gateway's close), each raw read waiting only
+        what is left of the one limit, or time out once it is spent."""
+        got = b""
+        while len(got) < size:
+            if (left := self.end - time.monotonic()) <= 0:
+                raise TimeoutError("the overall time limit of the conversation is spent")
+            self.link.settimeout(min(left, self.step))
+            if not (chunk := self.wire.read1(size - len(got))):
+                break
+            got += chunk
+        return got
 
 
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
