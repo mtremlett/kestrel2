@@ -1538,7 +1538,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       gap and fails. Gate, written first: a world whose every gap night finds no resting stop ends red naming the owed gap; one
       with a stop on its second night lives it and is green. Model: sonnet.
       {id: money-gap-owed-named; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, desk/simcity_census.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails}
-- [ ] **Every share the fills sold is closed by a round trip, in every SimCity world**
+- [x] **Every share the fills sold is closed by a round trip, in every SimCity world**
       (red record: job-deep-2026-12-11, SIMCITY RED, "the round trips close every share the fills sold" broken in world 6;
       his-2026-12-11 "fix in code, in gates ... so we do not forget"): `book_fills.round_trips` leaves out some sold shares
       in one seeded world, so a sale is told with no round trip and its profit is missing from the trade list. Root: found from
