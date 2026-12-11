@@ -46,9 +46,32 @@ def test_the_brokers_bars_are_ended_ones_in_pounds_and_its_silence_is_said(
     given["BBB"] = [Five(close + BAR * i, *(Decimal(250),) * 4, 5) for i in range(2)]
     assert [b.start for b in ask(UK, close + BAR * 2)] == [close]  # kept; the auction's is not
     given["BBB"] = []
-    with pytest.raises(ValueError, match="no IBKR real-time data on paper for BBB: no bars"):
+    with pytest.raises(ValueError, match="IBKR history question.*for BBB.*no bars"):
         ask(UK, NOW)
     assert waits == [live.PACING] * 2  # the second ask waited, the first did not
+
+
+def test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never_real_time_data(
+    tmp_path: Path,
+) -> None:
+    vuag = replace(UK, symbol="VUAG")
+
+    def timed_out(*_: Any) -> Any:
+        raise ConnectionError("timed out")
+
+    def listed(*_: Any) -> dict[str, listing.Listing | listing.Unlisted]:
+        return {"VUAG": PENCE, "NOPE": listing.Unlisted(vuag, "no definition")}
+
+    ask = live.ibkr(tmp_path, lambda _s: None, timed_out, listed)
+    with pytest.raises(ValueError, match="IBKR history.*5 mins.*VUAG.*timed out") as five:
+        ask(vuag, NOW)
+    minutes = live.minutes(tmp_path, tmp_path / "hot.db", lambda _s: None, timed_out, listed)
+    with pytest.raises(ValueError, match="IBKR history.*1 min.*VUAG.*timed out") as one:
+        minutes(vuag, NOW)
+    with pytest.raises(live.Untradeable) as untradeable:
+        ask(replace(vuag, symbol="NOPE"), NOW)
+    for refusal in (five, one, untradeable):
+        assert "real-time" not in str(refusal.value)
 
 
 def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap(
