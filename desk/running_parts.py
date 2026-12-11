@@ -55,8 +55,7 @@ def recover(
             buy = newest.get(symbol)  #: none: no buy of the desk's, so no kept stop to give back
             lost = f"{buy}-stop"  #: the stop the book kept a level for (R-MONEY-30)
             book_own = shares == held.get(symbol, 0)  #: the broker's whole line is the book's
-            zoo = paper.covered(account, listed.contract, paper.ZOO_CLIENT, HELD)
-            shares = max(shares - zoo, Decimal(0))  #: the shares the desk's own stop is for
+            shares = paper.uncovered(account, listed.contract, shares, paper.ZOO_CLIENT, HELD)
             level = listed.floor(kept[lost]) if buy and lost in kept else None
             back = placing.Stop(shares, level, lost) if level is not None else None
             mine = (stops or was or back) and book_own
