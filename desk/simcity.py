@@ -178,7 +178,7 @@ def _live(life: _Life) -> None:
             census.now(scenario)
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
-            life.done |= {scenario} if ran else set()
+            life.settle(scenario, ran)
         elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
             census.now(owed[0][0])
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
@@ -225,6 +225,10 @@ def _night(
         for words in (words for words, kept in life.kept.items() if not kept):
             broke.setdefault(words, []).append(life.seed)
     broken = [f"{words} (in {len(w)} worlds, the first world {w[0]})" for words, w in broke.items()]
+    if owed := [life.seed for life in lives if THROUGH in life.owing]:
+        broken.append(
+            f"the gap is owed, never lived, at the end of {len(owed)} worlds, the first {owed[0]}"
+        )
     if halt := [f"world {life.seed} {life.stopped}" for life in lives if life.stopped]:
         broken.append(f"the desk stops on no day (in {len(halt)} worlds, the first {halt[0]})")
     asked = {(decision.strategy, decision.action) for decision in alone}
