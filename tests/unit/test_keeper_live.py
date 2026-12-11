@@ -8,14 +8,14 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import pytest
 
 from desk import bars, keeper, keeper_live, listing, live, paper
 from desk.bars import Five, Source
 from desk.lines import POLLED_LINES, TRADED, Line
-from desk.listing import Listing
+from desk.listing import Listing, Unlisted
 from desk.spans import Timed
 
 
@@ -201,16 +201,49 @@ def test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_i
         for n, ln in enumerate(us, 1)
     }
     hot = tmp_path / keeper.HOT
-    rounds = keeper_live.hold(
+    rounds, refused = keeper_live.hold(
         hot, found, lambda: next(times), lambda t: t >= start + timedelta(seconds=80)
     )
-    assert rounds == 1
+    assert (rounds, refused) == (1, [])
     assert paper.message(paper.START, 2, live.STREAM_CLIENT, "") in b"".join(sent)
     others = [paper.DESK, paper.ZOO_CLIENT, live.CLIENT, *live.POLLED_CLIENTS.values()]
     assert live.STREAM_CLIENT not in others
     for line, price in zip(us, (10, 20), strict=True):
         kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
         assert [(b.start.minute, int(b.close)) for b in kept] == [(0, price)]
+
+
+def test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """red record job-keeper-stream-2026-12-11: the store was locked for one minute of three. The
+    stream runs on, the refused minute is named with its holder, and its bar is kept at the next."""
+    stamp = 1794927600  # 2026-11-17 15:00:00 UTC
+    told = ["176|20261117 15:00:00 GMT", "9|1|7", "15|1|DU0000001"]
+    told += [f"46|1|1|48|10;5;{(stamp + s) * 1000};9;1.0;true" for s in (10, 65, 125, 185)]
+    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in told))
+    monkeypatch.setattr(paper, "dial", lambda talk, **_: talk(wire, lambda _: None))
+    real, calls = keeper_live.streamed_round, []
+
+    def locked_once(*args: Any) -> tuple[str, int, int]:
+        calls.append(args[2])
+        if len(calls) == 1:
+            raise bars.NoRound("no round begun: database is locked; held by: pid 4242")
+        return real(*args)
+
+    monkeypatch.setattr(keeper_live, "streamed_round", locked_once)
+    start = datetime(2026, 11, 17, 15, 0, 30, tzinfo=UTC)
+    times = iter(start + timedelta(seconds=40 * k) for k in range(9))
+    line = next(ln for ln in TRADED if ln.venue == "US")
+    found = {line: Listing(line, "1", "SMART", 1, ((Decimal(0), Decimal("0.01")),))}
+    hot = tmp_path / keeper.HOT
+    rounds, refused = keeper_live.hold(
+        hot, found, lambda: next(times), lambda t: t >= start + timedelta(seconds=180)
+    )
+    assert (rounds, len(calls), len(refused)) == (2, 3, 1)
+    assert refused[0].startswith("15:01 ") and "held by: pid 4242" in refused[0]
+    kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
+    assert [b.start.minute for b in kept] == [0, 1, 2]  # the refused minute's bar came at the next
 
 
 def test_the_resident_stream_holds_every_polled_us_line_the_watched_too(
@@ -230,3 +263,36 @@ def test_the_resident_stream_holds_every_polled_us_line_the_watched_too(
     us = [line for line in POLLED_LINES if line.venue == "US"]
     assert handed == us and "MSFT" in [line.symbol for line in handed]
     assert words == f"stream: 0 of {len(us)} US lines held, 0 minutes kept"
+
+
+def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps_both(
+    tmp_path: Path,
+) -> None:
+    """Every history question took 30 s on 11 Dec, so two lines asked in turn overran the run:
+    the due lines ask side by side, each on its own client id; one refused leaves the other kept."""
+    slow, now = 2.0, datetime(2026, 11, 17, 10, tzinfo=UTC)
+    hot, lines = tmp_path / keeper.HOT, [Line(f"M{n}", "LSE", "GBP", 1) for n in range(2)]
+    seen: list[int] = []
+    listed_on: list[int] = []  # the listing is read on an id the round holds, never a spare one
+
+    def newest(line: Line, _c: str, _r: str, _n: int, door: paper.Door) -> tuple[Timed, ...]:
+        time.sleep(slow)
+        seen.append(door.client)
+        if line.symbol == "M1":
+            raise ValueError("no market data")
+        price = Decimal(250)
+        return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
+
+    def listed(*args: Any) -> dict[str, Listing | Unlisted]:
+        listed_on.append(args[-1].client)
+        return {
+            ln.symbol: Listing(ln, "1", "LSE", 1, ((Decimal(0), Decimal("0.5")),)) for ln in lines
+        }
+
+    ask = live.minutes(tmp_path, hot, lambda _s: None, newest, listed)
+    started = time.monotonic()
+    words, stale = keeper_live.minute_round(hot, lines, now, ask)
+    assert time.monotonic() - started < slow * 1.5
+    assert len(stale) == 1 and stale[0].startswith("M1:") and "1 stale" in words
+    assert sorted(seen) == sorted(live.MINUTE_CLIENTS) and set(listed_on) <= set(seen)
+    assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1

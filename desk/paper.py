@@ -21,7 +21,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import BinaryIO, TypeVar
+from enum import Enum
+from typing import BinaryIO, Generic, TypeVar, cast
 
 from desk import book
 from desk.bars import Five
@@ -38,6 +39,11 @@ VERSION = "176"  #: the one version of the gateway's language the desk reads
 #: whole account read 0.1 s warm, 0.14 and 0.18 s with 24 busy processes: 30 s is a hundredfold,
 #: and still well inside one five-minute step for a dead gateway.
 SECONDS = 30
+#: How long a bars question waits at each step: IBKR's history farm answers a question in 30.2 to
+#: 30.3 s whatever its span (a VUAG one of 10 minutes, 30 minutes, two hours; an hour 21.5 s,
+#: measured 11 Dec 08:27-08:31, eufarm and euhmds OK), so SECONDS, measured for an account read,
+#: failed every LSE five-minute round from 08:04. Only a bars question waits so (pattern 24).
+HISTORY_SECONDS = 120
 #: How long an order at the market is given to fill, in silence, once sent (desk/placing.py): it is
 #: cancelled and told as withdrawn only after this. Three market buys in London were cancelled at
 #: 30 s with nothing filled (16 Nov 08:06, 19 Nov 08:10 VHYG, 19 Nov 08:35 VUSA; the tape
@@ -80,18 +86,35 @@ UNSET_PRICE = "0E-16"  #: the price the gateway writes in an RTVolume entry that
 RT_TRADES = "233"  #: the generic tick that streams every trade with its millisecond moment
 BARS = "17"  #: the answer to a question of bars: one message, the bars all in it
 UNASKED = "-1"  #: the number a fill carries when no question of the desk's asked for it
-#: News of the gateway's price feeds, which this door does not read; any other news stops
-#: it, that it cannot look lines up (2157) included: nothing it then says of a line is sound.
-FEEDS = frozenset({"2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"})
-#: News that the gateway's own link broke or came back (1100, 1101, 1102, 2110, 2157): what it did
-#: with an order sent just before is unknown, so it is Disconnected, never a plain error (that
-#: turns the kill switch on), unless the link is back (LINK_BACK) and nothing was sent yet.
-LINK = frozenset({"1100", "1101", "1102", "2110", "2157"})
-#: The link news that leaves nothing unknown when nothing of this connection was sent: the link
-#: came back (1101, 1102), or one lookup service broke (2157, news of no order). The rest (the
-#: link is down) is Disconnected at any moment.
-LINK_BACK = frozenset({"1101", "1102", "2157"})
-CANCELLED = "202"  #: its notice that an order was cancelled: news of an order, and no fault
+
+
+class Kind(Enum):
+    """What a gateway code means to the door, and so what the door does with it."""
+
+    FEED = "a price feed's news: passed over"
+    LINK_DOWN = "the link is down: an order sent just before is unknown (Disconnected)"
+    LINK_BACK = "the link is back, or one lookup broke: Disconnected only if an order was sent"
+    CANCELLED = "an order was cancelled: news of an order, and no fault"
+    NO_LISTING = "the gateway lists nothing under a name: the listing's own answer"
+    NO_DATA = "the gateway has no data for the question: a refusal, named"
+    REFUSED = "the gateway refused an order or its cancel: a refusal, named"
+
+
+#: IBKR's answers, each code with its one kind: the only home of what a code means. A code not
+#: here is a fault named in IBKR's words (2157, that it cannot look lines up, is LINK_BACK: no
+#: order's news, but what it did with an order sent just before is unknown).
+ANSWERS = {
+    **dict.fromkeys(("2103", "2104", "2105", "2106", "2107", "2108", "2119", "2158"), Kind.FEED),
+    **dict.fromkeys(("1100", "2110"), Kind.LINK_DOWN),
+    **dict.fromkeys(("1101", "1102", "2157"), Kind.LINK_BACK),
+    "202": Kind.CANCELLED,
+    "200": Kind.NO_LISTING,
+    **dict.fromkeys(("162", "10197"), Kind.NO_DATA),
+    **dict.fromkeys(("201", "10147"), Kind.REFUSED),
+}
+CANCELLED = "202"  #: its notice that an order was cancelled
+#: The codes that are news of the link (read by the fault plays of SimCity, never a second list).
+LINK = frozenset(c for c, k in ANSWERS.items() if k in (Kind.LINK_DOWN, Kind.LINK_BACK))
 Send = Callable[[bytes], object]  #: what puts the desk's bytes on the connection
 PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes one
 T = TypeVar("T")
@@ -213,6 +236,21 @@ def receive(wire: BinaryIO) -> list[str]:
     return fields
 
 
+def _news(fields: list[str], sent: bool) -> None:
+    """The gateway's news by its table: passed over, Disconnected, or a fault in its words."""
+    code, words = fields[3], fields[4]
+    meant = ANSWERS.get(code)
+    if meant in (Kind.FEED, Kind.CANCELLED):
+        return
+    if meant is Kind.LINK_BACK and not sent:
+        sys.stderr.write(f"the gateway says {code}: {words}; nothing was sent, reading on\n")
+    elif meant in (Kind.LINK_DOWN, Kind.LINK_BACK):
+        raise Disconnected(f"the gateway says {code}: {words}")
+    else:
+        what = "a code the desk's table lacks" if meant is None else meant.value
+        raise ConnectionError(f"the gateway says {code}: {words} ({what})")
+
+
 def other(fields: list[str], sent: bool = True) -> str:
     """A message that answers no question of the desk's, and its kind: every account it
     names must be a paper one, its news may be of the price feeds only, and a kind the desk
@@ -227,14 +265,8 @@ def other(fields: list[str], sent: bool = True) -> str:
     if kind == ACCOUNTS:
         for code in fields[2].split(","):
             only(code)
-    elif kind == NEWS and fields[3] in LINK_BACK and not sent:
-        sys.stderr.write(
-            f"the gateway says {fields[3]}: {fields[4]}; nothing was sent, reading on\n"
-        )
-    elif kind == NEWS and fields[3] in LINK:
-        raise Disconnected(f"the gateway says {fields[3]}: {fields[4]}")
-    elif kind == NEWS and fields[3] != CANCELLED and fields[3] not in FEEDS:
-        raise ConnectionError(f"the gateway says {fields[3]}: {fields[4]}")
+    elif kind == NEWS:
+        _news(fields, sent)
     elif kind not in (NEWS, READY, STATUS, HOLDINGS_END, ORDERS_END, ORDER, FEE) and (
         fields[:2] != [FILL, UNASKED]
     ):
@@ -331,17 +363,52 @@ def _drain(link: socket.socket) -> None:
             return
 
 
-def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
+@dataclass(frozen=True)
+class Slow(Generic[T]):
+    """A conversation the gateway answers slowly (a bars question): its talk, and how long `dial`
+    waits at each step of it. Any other talk waits SECONDS."""
+
+    talk: Callable[[BinaryIO, Send], T]
+    seconds: float = HISTORY_SECONDS
+
+    def __call__(self, wire: BinaryIO, send: Send) -> T:
+        """Hold the talk."""
+        return self.talk(wire, send)
+
+
+class _Deadline:
+    """The gateway's wire under one overall time limit: each read waits only what is left of it,
+    so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
+
+    def __init__(self, link: socket.socket, wire: BinaryIO, seconds: float) -> None:
+        self.link, self.wire, self.end = link, wire, time.monotonic() + seconds
+
+    def read(self, size: int) -> bytes:
+        """Read from the wire, or time out once the one limit is spent."""
+        if (left := self.end - time.monotonic()) <= 0:
+            raise TimeoutError("the overall time limit of the conversation is spent")
+        self.link.settimeout(left)
+        return self.wire.read(size)
+
+
+def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
-    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec)."""
+    id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
+    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
+    if seconds is None:
+        seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     with (
-        socket.create_connection((HOST, PORT), timeout=seconds) as link,
+        socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
         link.makefile("rb") as wire,
     ):
+        link.settimeout(seconds)
         try:
-            answer = talk(wire, link.sendall)
+            held = (
+                cast(BinaryIO, _Deadline(link, wire, seconds)) if isinstance(talk, Slow) else wire
+            )
+            answer = talk(held, link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
@@ -349,8 +416,10 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float = SECONDS) -> T:
                 link.shutdown(socket.SHUT_WR)
                 _drain(link)
             return answer
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError) as dropped:
+            raise Disconnected(f"the link dropped mid-conversation: {dropped!r}") from dropped
         except TimeoutError as silent:
-            name = getattr(talk, "__qualname__", repr(talk))
+            name = getattr(getattr(talk, "talk", talk), "__qualname__", repr(talk))
             raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent
 
 
@@ -421,7 +490,7 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(talk)
+    return dial(Slow(talk, HISTORY_SECONDS))
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
@@ -533,6 +602,15 @@ def covered(account: Account, contract: object, client: int, held: Iterable[str]
         ),
         Decimal(0),
     )
+
+
+def uncovered(
+    account: Account, contract: object, shares: Decimal, other: int, held: Iterable[str]
+) -> Decimal:
+    """THE SHARES A SIDE'S STOP IS FOR on a contract: the line's shares less what the other
+    side's (client id other) resting sell stops cover, never below nothing. The one home of
+    this sum, for the stop's move and the restart alike."""
+    return max(shares - covered(account, contract, other, held), Decimal(0))
 
 
 def own(line: Line) -> str:

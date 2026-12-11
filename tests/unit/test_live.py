@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import inspect
 import io
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -13,10 +14,11 @@ from typing import Any
 
 import pytest
 
-from desk import conformance, history, listing, live, paper
+from desk import conformance, history, keeper_live, listing, live, paper
 from desk.bars import Five
 from desk.lines import POLLED_LINES, TRADED, Line
 from desk.spans import Timed
+from desk.store import Refused
 
 BAR = live.BAR
 UK, NOW = Line("BBB", "LSE", "GBP", 1), datetime(2026, 11, 16, 9, 10, tzinfo=UTC)
@@ -44,9 +46,59 @@ def test_the_brokers_bars_are_ended_ones_in_pounds_and_its_silence_is_said(
     given["BBB"] = [Five(close + BAR * i, *(Decimal(250),) * 4, 5) for i in range(2)]
     assert [b.start for b in ask(UK, close + BAR * 2)] == [close]  # kept; the auction's is not
     given["BBB"] = []
-    with pytest.raises(ValueError, match="no IBKR real-time data on paper for BBB: no bars"):
+    with pytest.raises(ValueError, match="IBKR history question.*for BBB.*no bars"):
         ask(UK, NOW)
     assert waits == [live.PACING] * 2  # the second ask waited, the first did not
+
+
+def test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never_real_time_data(
+    tmp_path: Path,
+) -> None:
+    vuag = replace(UK, symbol="VUAG")
+
+    def timed_out(*_: Any) -> Any:
+        raise ConnectionError("timed out")
+
+    def listed(*_: Any) -> dict[str, listing.Listing | listing.Unlisted]:
+        return {"VUAG": PENCE, "NOPE": listing.Unlisted(vuag, "no definition")}
+
+    ask = live.ibkr(tmp_path, lambda _s: None, timed_out, listed)
+    with pytest.raises(ValueError, match="IBKR history.*5 mins.*VUAG.*timed out") as five:
+        ask(vuag, NOW)
+    minutes = live.minutes(tmp_path, tmp_path / "hot.db", lambda _s: None, timed_out, listed)
+    with pytest.raises(ValueError, match="IBKR history.*1 min.*VUAG.*timed out") as one:
+        minutes(vuag, NOW)
+    with pytest.raises(live.Untradeable) as untradeable:
+        ask(replace(vuag, symbol="NOPE"), NOW)
+    for refusal in (five, one, untradeable):
+        assert "real-time" not in str(refusal.value)
+
+
+def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap(
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def silent(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(f"real-time {line.symbol}")
+        if line.symbol == "AAA":
+            raise ConnectionError(
+                "the gateway says 2105: HMDS data farm connection is broken:ushmds"
+            )
+        return ()
+
+    def history(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(f"history {line.symbol}")
+        return (_bar(0, "250"),)
+
+    ask = live.ibkr(
+        tmp_path, lambda _s: None, silent, lambda *_: {"BBB": PENCE, "AAA": PENCE}, history
+    )
+    got = ask(UK, NOW)
+    assert isinstance(got, live.History) and [b.close for b in got] == [Decimal("2.5")]
+    with pytest.raises(live.Gap, match="ushmds reports 2105"):
+        ask(replace(UK, symbol="AAA"), NOW)
+    assert asked == ["real-time BBB", "history BBB", "real-time AAA"]  # a down farm: no bar asked
 
 
 def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_minutes(
@@ -120,7 +172,7 @@ def test_one_minute_bars_off_a_five_minute_mark_are_kept_and_the_five_minute_ask
 def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
     """The five-minute round and the minute round once shared 226 and refused each other
     ('326: client id already in use'): each caller's id is read and no two are alike."""
-    default = inspect.signature(live.minutes).parameters["client"].default
+    default = inspect.signature(live.minutes).parameters["clients"].default[0]
     ids = {
         "desk": paper.DESK,
         "zoo": paper.ZOO_CLIENT,
@@ -141,11 +193,42 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
         paper.ZOO_CLIENT,
         history.CLIENT,
         live.CLIENT,
-        live.MINUTE_CLIENT,
+        *live.MINUTE_CLIENTS,
         live.GREEN_CLIENT,
         live.STREAM_CLIENT,
         *conformance.CLIENTS.values(),
         *live.POLLED_CLIENTS.values(),
+        *live.ROUND_CLIENTS[1:],
     ]
     assert len(set(ids)) == len(ids), ids
-    assert live.GREEN_CLIENT == 231
+    assert live.GREEN_CLIENT == 231 and live.ROUND_CLIENTS[0] == live.CLIENT
+
+
+def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line(
+    tmp_path: Path,
+) -> None:
+    """A history farm that takes `slow` seconds for each question cost a 13-line round 13 waits
+    (08:04, 11 Dec: 0 of 13 kept): the lines ask side by side, each on its own client id."""
+    slow, lines = 0.3, [Line(f"L{n:02d}", "LSE", "GBP", 1) for n in range(13)]
+    seen: list[int] = []
+
+    def newest(line: Line, _c: str, _r: str, _n: int, door: Any) -> tuple[Five, ...]:
+        time.sleep(slow)
+        seen.append(door.client)
+        if line.symbol == "L07":
+            raise ValueError("no market data")
+        return (_bar(0, "250"),)
+
+    ask = live.ibkr(
+        tmp_path,
+        lambda _s: None,
+        newest,
+        lambda *_: {ln.symbol: PENCE for ln in lines},
+        lambda *_: (),  # the history farm is as silent for L07, at once
+    )
+    started = time.monotonic()
+    got = keeper_live.together(lines, NOW, ask)
+    assert time.monotonic() - started < slow * 3  # two waves of WIDTH lines, never thirteen waits
+    assert [ln.symbol for ln, a in got.items() if isinstance(a, Refused)] == ["L07"]
+    assert sum(not isinstance(a, Refused) for a in got.values()) == 12
+    assert set(seen) <= set(live.ROUND_CLIENTS) and len(set(seen)) == live.SIDE_BY_SIDE

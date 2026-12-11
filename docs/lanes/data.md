@@ -12,22 +12,8 @@ settled entries into one short summary entry; git keeps every word.
 
 Sixteen entries (some bullets since dropped), each settled and built, folded into one; git keeps every word (the file
 before this fold: `git log -p docs/lanes/data.md`).
-- *The fourteen months* (R-MONEY-2): the scenes read the whole rehearsal data, each line
-  on its own venue's calendar; the six-week window and the status cut went.
-- *Parking.* One refused line is parked alone with its reason and the rest carry on; a
-  frozen feed (a week of one bar repeated) is dropped and parks a recent line; a suspension
-  recorded on the line is no gap; a one-day crash is kept and parks until recorded, and
-  only a hundredfold bar is a wrong unit.
-- *The research list:* 1,065 tickers (S&P 500, Nasdaq 100, FTSE 350, 200 most-traded US
-  funds) kept apart from the twenty trading lines; being on it makes nothing tradable; a
-  refusal parks that ticker alone; research reads the parked fifth by a rule of its own (#80,
-  #84).
-- *UK tax:* two rates (nil for a fund or exchange-traded product, stamp duty for a UK
-  share), a fact on each line, with how far each is confirmed.
-- *The twins* (#85): VUAG, EQQQ and IDTL in the master with an ISA flag and a retail flag
-  on every line, GLD out, the yardstick VUAG.
-- *The fast store* (#89): SQLite in WAL mode, whole rounds, exact decimals, benchmarks held.
-- *The lists' members* (#96): S&P 500 and Nasdaq 100 by day since 2010; `on` refuses the rest.
+- *Settled:* the scenes read fourteen months on each venue's calendar; one refused line parks alone with its reason; a frozen feed, a suspension and a crash each have a rule; the research list (1,065 tickers) is kept apart from the twenty trading lines;
+  UK tax is a fact on each line; VUAG, EQQQ and IDTL are the twins (yardstick VUAG); the fast store is SQLite in WAL mode (#80-#96).
 
 ### 2026-11-14 to 15 — head start, currency, store rules, adjusted closes, folded (#175-#294)
 
@@ -798,3 +784,8 @@ The keeper keeps no record of a failed round. Options: (A) the hover asks the Ga
 ### 2026-12-10 — a studied line's stale daily bars are one done line, never a miss (DATA, data-keeper-studied-stale-named)
 
 Red record: 93 of 101 keeper runs failed on `MISSED: stale: AI3` alone (pattern 20, one line never stops the step). Options: (A) a traded line's stale bars stay a MISSED and a studied or watched line's become the done line `stale, not traded: <line>: daily bars end ...`, exit 0 (chosen: money lines keep their alarm, the hover still judges the cells); (B) drop the check for studied lines (refused: the gap would go unnamed). DECISIONS.md is outside the claim, so the options live here. His standing "always go with recommended". Check: `test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper`; a traded line's staleness stays pinned by `test_a_trading_day_is_kept...`'s three stale misses.
+
+**London round side by side (11 Dec).** `keeper_live.together` asks the five-minute round's lines 7 at a time, each on its own client id (`live.ROUND_CLIENTS`: 226 and 234-239), so 13 slow lines cost two waits, not 13. Options: 13 ids (rejected: not "a few"), one id with many questions (rejected: each ask dials its own connection). The gate reads "within twice the wait" as two waves, asserted under three waits. His standing "always go with recommended". The claim gap of data-quality-broker-silence (FAILURE_PATTERNS.md) stays the coordinator's.
+
+## 11 Dec: a silent line asks IBKR's history bar once (data-live-silent-line-named, first step)
+Decided on his standing ruling ("always go with recommended"). Options: (a) a new bar Source for history bars (touches quality, the writer's restating rules, many files); (b) a typed `live.History` answer and a named `live.Gap` for a down farm (2103/2105, farm named), no bar written. Took (b): `live.ibkr` asks `history` once for a silent line. Not yet done: keeping the history mark in the store (needs a Source) and the PAPER lane's door passing 2105 news on (it passes FEED news over), so the box stays open.

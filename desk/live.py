@@ -7,6 +7,9 @@ so, never filled from anywhere else."""
 
 from __future__ import annotations
 
+import queue
+import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -22,15 +25,24 @@ from desk.spans import Timed
 #: two jobs on one id are refused ('326'), so each job here takes its own
 CLIENT = 226  #: the keeper's five-minute round's own client id at the gateway
 MINUTE_CLIENT = 230  #: the keeper's `--live` minute round's own client id
+#: the `--live` round's two lines ask side by side, one client id each: its own and one more
+MINUTE_CLIENTS = (MINUTE_CLIENT, 240)
 GREEN_CLIENT = 231  #: the runner's greenkeeper's own client id (its `CLIENT` reads this)
 STREAM_CLIENT = 233  #: the resident keeper's (`--stream`) trade streams' own client id
 #: a polled round's own client id by its minutes: two conversations as one id are refused
 POLLED_CLIENTS = {5: 227, 15: 228, 60: 229}
+#: the five-minute round's lines ask side by side, one client id each: its own CLIENT and six more
+ROUND_CLIENTS = (CLIENT, 234, 235, 236, 237, 238, 239)
+SIDE_BY_SIDE = len(
+    ROUND_CLIENTS
+)  #: lines asked at once: a slow history farm costs the round one wait
 QUIET = 20.0  #: seconds a resident stream waits for the gateway before it looks at the clock
 PACING = (
     3.0  #: seconds between asks: 20 lines a round, 40 asks in ten minutes, inside the limit of 60
 )
 HEAL = 24  #: bars asked, two hours: a round missed heals at the next
+#: the gateway's word that a history farm is down: its code (2103, 2105) and the farm named
+FARM_DOWN = re.compile(r"says (?P<code>210[35]):.*?(?P<farm>\b[a-z]+hmds\b)")
 BAR = timedelta(minutes=5)
 MINUTE = timedelta(minutes=1)
 Newest = Callable[[Line, str, str, int, paper.Door], tuple[Five, ...]]
@@ -50,24 +62,28 @@ def ibkr(
     wait: Wait = time.sleep,
     newest: Newest = paper.newest,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
+    history: Newest | None = None,
 ) -> Callable[[Line, datetime], tuple[Five, ...]]:
     """The question of a line's ended bars at a moment, in the line's own currency. The broker's
-    listings are read once, from the desk's kept ones in home. Its words are the refusal when the
-    broker gives no bar: no real-time data on paper is said, never replaced."""
-    door = _door(home, wait, listed, mine := paper.Door(CLIENT))
+    listings are read once, from the desk's kept ones in home. A line the answer leaves silent is
+    asked once for IBKR's history bar (`history`, else the same question), returned as `History`;
+    one whose farm the gateway reports down is a `Gap`; else the refusal names the history wait."""
+    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()  # a lone asker keeps CLIENT
+    for client in reversed(ROUND_CLIENTS):
+        free.put(paper.Door(client))
+    door = _door(home, wait, listed, paper.Door(CLIENT))
 
     def ask(line: Line, now: datetime) -> tuple[Five, ...]:
         one = door(line, now)
+        mine = (
+            free.get()
+        )  # at most SIDE_BY_SIDE asks run at once (`keeper_live.together`), so one is always free
         try:
-            got = newest(line, one.contract, one.exchange, HEAL, mine)
-        except (OSError, ValueError) as fault:
-            raise ValueError(
-                f"no IBKR real-time data on paper for {line.symbol}: {fault}"
-            ) from fault
-        if not got:
-            raise ValueError(f"no IBKR real-time data on paper for {line.symbol}: no bars")
+            got = _answered(line, one, mine, newest, history or newest)
+        finally:
+            free.put(mine)
         scale = one.magnifier
-        return tuple(
+        out = tuple(
             replace(
                 b,
                 open=b.open / scale,
@@ -80,8 +96,46 @@ def ibkr(
             and (session := venues.open_at(line.venue, b.start))
             and b.start < session.close
         )
+        return History(out) if isinstance(got, History) else out
 
     return ask
+
+
+class History(tuple[Five, ...]):
+    """Bars that are IBKR's history bar of the five minutes, asked after the line's first answer
+    was silent: marked, so the round says so."""
+
+
+class Gap(ValueError):
+    """The gateway reports the line's history farm down: a named gap, with the farm and its code,
+    for the backfill's ranked sources to fill; no bar is written."""
+
+
+def _answered(
+    line: Line, one: listing.Listing, mine: paper.Door, newest: Newest, history: Newest
+) -> tuple[Five, ...]:
+    """A line's bars as the broker gives them; if silent, its history bar asked once, and marked."""
+    words = _unanswered(line, "5 mins")
+    try:
+        if got := newest(line, one.contract, one.exchange, HEAL, mine):
+            return got
+        fault: Exception = ValueError("no bars")
+    except (OSError, ValueError) as err:
+        fault = err
+    if down := FARM_DOWN.search(str(fault)):
+        raise Gap(f"{words}: gap, {down['farm']} reports {down['code']} (down)") from fault
+    try:
+        if got := history(line, one.contract, one.exchange, HEAL, mine):
+            return History(got)
+    except (OSError, ValueError) as err:
+        raise ValueError(f"{words}: {fault}; asked again: {err}") from err
+    raise ValueError(f"{words}: {fault}")
+
+
+def _unanswered(line: Line, size: str) -> str:
+    """The words of a line the gateway left unanswered: the line, IBKR's history question at its
+    bar size, never a missing real-time subscription (`paper.newest` asks the history request)."""
+    return f"IBKR history question ({size} bars) for {line.symbol} unanswered"
 
 
 def _door(
@@ -90,22 +144,28 @@ def _door(
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]],
     mine: paper.Door,
     lines: tuple[Line, ...] | None = None,
-) -> Callable[[Line, datetime], listing.Listing]:
+) -> Callable[..., listing.Listing]:  # (line, now, via: the door to ask on, default its own)
     """The one way to the gateway for a line: the live reader's door, the listing of each of
     `lines` (read once from home's kept ones) and PACING seconds between one ask and the next."""
     known: dict[str, listing.Listing | listing.Unlisted] = {}
     asked: list[str] = []
 
-    def door(line: Line, now: datetime) -> listing.Listing:
-        if not known:
-            known.update(listed(home, now, TRADED if lines is None else lines, mine))
-        if (one := known.get(line.symbol)) is None:
-            raise ValueError(f"{line.symbol} is not a line of the desk: the broker was not asked")
-        if isinstance(one, listing.Unlisted):
-            raise Untradeable(f"no IBKR real-time data on paper for {line.symbol}: {one.reason}")
-        if asked:
+    turn = threading.Lock()  # the round's lines ask side by side: one reads the listings, once
+
+    def door(line: Line, now: datetime, via: paper.Door | None = None) -> listing.Listing:
+        with turn:
+            if not known:
+                known.update(listed(home, now, TRADED if lines is None else lines, via or mine))
+            if (one := known.get(line.symbol)) is None:
+                raise ValueError(
+                    f"{line.symbol} is not a line of the desk: the broker was not asked"
+                )
+            if isinstance(one, listing.Unlisted):
+                raise Untradeable(f"{line.symbol} has no IBKR definition to ask: {one.reason}")
+            paced = bool(asked)
+            asked.append(line.symbol)
+        if paced:
             wait(PACING)
-        asked.append(line.symbol)
         return one
 
     return door
@@ -136,23 +196,30 @@ def minutes(
     wait: Wait = time.sleep,
     newest: NewestMinutes = newest_minutes,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
-    client: int = MINUTE_CLIENT,
+    clients: tuple[int, ...] = MINUTE_CLIENTS,
 ) -> Callable[[Line, datetime], tuple[Timed, ...]]:
     """The question of a line's ended one-minute bars since the last held in hot (an hour's if
-    none), in the line's own currency. Refusals are worded as the five-minute question's."""
-    door = _door(home, wait, listed, mine := paper.Door(client), POLLED_LINES)
+    none), in the line's own currency. Refusals are worded as the five-minute question's. Up to
+    len(clients) questions may run at once, each on its own client id."""
+    doors = [paper.Door(client) for client in clients]
+    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()
+    for spare in reversed(doors):
+        free.put(spare)
+    door = _door(home, wait, listed, doors[0], POLLED_LINES)
 
     def ask(line: Line, now: datetime) -> tuple[Timed, ...]:
-        one = door(line, now)
-        back = now - timedelta(seconds=MOST)
-        held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
-        since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
-        try:
-            got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
-        except (OSError, ValueError) as fault:
-            raise ValueError(
-                f"no IBKR real-time data on paper for {line.symbol}: {fault}"
-            ) from fault
+        mine = free.get()  # the caller asks at most len(clients) at once, so one is free
+        try:  # the id is put back whatever fails, and the listing is read on it too
+            one = door(line, now, mine)
+            back = now - timedelta(seconds=MOST)
+            held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
+            since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
+            try:
+                got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
+            except (OSError, ValueError) as fault:
+                raise ValueError(f"{_unanswered(line, '1 min')}: {fault}") from fault
+        finally:
+            free.put(mine)
         scale = one.magnifier
         return tuple(
             replace(

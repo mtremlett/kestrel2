@@ -21,6 +21,7 @@ from desk import bars, strategy
 from desk.lines import LINES, POUND
 from desk.store import Bar
 from lab import (
+    batch,
     cell,
     grid,
     history_bars,
@@ -90,8 +91,8 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
         and plain_vusa["rungs"]["reproduce"][1].startswith(verdict.DETERMINED)
     )
     #: the trend rule made no trade at all in 2022 over the two lines it was pooled on: a
-    #: year with none is a FAULT, and the worst year is the verdict's
-    assert plain_vusa["answer"] == "FAULT" and set(plain_vusa["rungs"]) >= {
+    #: year with none is THIN (his 11 Dec), and the worst year is the verdict's
+    assert plain_vusa["answer"] == "THIN" and set(plain_vusa["rungs"]) >= {
         "first",
         "luck",
         "market",
@@ -250,4 +251,5 @@ def test_a_ladder_run_writes_its_planned_cells_at_its_start(
     two = ladder_set_lev.TREND[:2]
     todo = [Cell(rule, line, ladder.START, ladder.END) for rule in two for line in (VUSA, ISF)]
     ladder_set_epon.pooled(lambda: door)(tmp_path, door, {}, todo, lambda: began, epon)
-    assert seen == [{"run": began.isoformat(), "sha": cell.LOADED, "cells": 4}]
+    keys = [[str(part) for part in batch.row(c)] for c in todo]
+    assert seen == [{"run": began.isoformat(), "sha": cell.LOADED, "cells": 4, "keys": keys}]

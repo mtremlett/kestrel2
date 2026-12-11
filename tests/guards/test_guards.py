@@ -397,6 +397,46 @@ def test_no_data_is_committed() -> None:
     assert not leaked, f"data in a public repository: {leaked}"
 
 
+#: Secret shapes (OPS-11), assembled from pieces so this file never matches itself (pattern 1):
+#: a private key, and the keys of AWS, GitHub, OpenAI and Anthropic, Slack, Telegram and Google.
+SECRETS = {
+    kind: re.compile(shape)
+    for kind, shape in (
+        ("private key", "-----BEGIN " + r"(?:[A-Z]+ )*PRIVATE KEY-----"),
+        ("AWS key", r"\b" + "AK" + r"IA[0-9A-Z]{16}\b"),
+        ("GitHub token", r"\bgh" + r"[pousr]_[A-Za-z0-9]{36}|github" + r"_pat_\w{82}"),
+        ("model key", r"\bsk" + r"-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}"),
+        ("Slack token", r"\bxox" + r"[abprs]-[A-Za-z0-9-]{10,}"),
+        ("Telegram bot token", r"\b\d{8,10}:" + r"[A-Za-z0-9_-]{35}\b"),
+        ("Google key", r"\bAI" + r"za[0-9A-Za-z_-]{35}\b"),
+    )
+}
+
+
+def _secrets(text: str) -> list[tuple[int, str]]:
+    """Each secret-shaped string in a text, by its line and kind, judged one line at a time."""
+    return [
+        (n, kind)
+        for n, line in enumerate(text.splitlines(), 1)
+        for kind, shape in SECRETS.items()
+        if shape.search(line)
+    ]
+
+
+def test_no_secret_is_committed() -> None:
+    """This repository is PUBLIC (OPS-11, his Fri 11 Dec 'take all four recommendations'): a
+    key, token or private key in any tracked file is published the moment it is pushed. The
+    failure names the file, line and kind, never the secret, so the check's own log leaks
+    nothing; a credential lives outside the repository (canon B1)."""
+    found = [
+        f"{name}:{n} ({kind})"
+        for name in _tracked()
+        if (path := ROOT / name).is_file()
+        for n, kind in _secrets(path.read_text(encoding="utf-8", errors="replace"))
+    ]
+    assert not found, f"secret-shaped strings in tracked files: {found}. Remove and revoke them"
+
+
 # ---------------------------------------------------------------- doom loops
 
 

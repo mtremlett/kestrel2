@@ -366,6 +366,54 @@ def test_the_plans_prose_remainders_never_rise() -> None:
     )
 
 
+#: a debt of docs/FAILURE_PATTERNS.md: its words, up to the next catch, debt, twin or paragraph
+DEBT = re.compile(r"\*Debt:\*(.*?)(?=\*Caught by:\*|\*Debt:\*|\bTwins?\b|\n\n|\Z)", re.DOTALL)
+#: what may act on a debt: an open card's id, a test the tree defines, or a runner drive
+ACTOR = re.compile(r"[a-z]+-[a-z0-9-]+|\btest_[a-z0-9_]+\b|\bdrive_[a-z0-9_]+\b")
+#: an open box of docs/PLAN.md, up to the next box or heading, its id from its braces
+OPEN_WORK = re.compile(r"^- \[ \] .*?(?=^- \[[ x]\] |^#|\Z)", re.MULTILINE | re.DOTALL)
+
+
+def _inside(words: str) -> str:
+    """A debt's words up to the bracket that closes the one it was written inside, if any."""
+    depth = 0
+    for at, char in enumerate(words):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth < 0:
+            return words[:at]
+    return words
+
+
+def _unnamed_debts(patterns: str, actors: set[str]) -> list[str]:
+    """The debts that name no actor: no open card, no test of the tree, no runner drive."""
+    return [
+        " ".join(words.split())[:70]
+        for words in map(_inside, DEBT.findall(patterns))
+        if not (set(ACTOR.findall(words)) & actors or "drive_" in words)
+    ]
+
+
+def test_debts_that_name_no_card_or_check_never_rise() -> None:
+    """DETECTION NEEDS AN ACTOR (his Fri 11 Dec: every old failure a check that fails on a
+    breach). A debt in docs/FAILURE_PATTERNS.md is a known hole; one naming no card and no
+    check is a promise nothing keeps (the debts of patterns 9 to 27, 21 of them on 11 Dec,
+    lost with the seats that wrote them). Each debt names an open box's id in docs/PLAN.md, a
+    test the tree defines, or the runner drive that keeps it; a change may name or close a
+    debt, never add one naming nothing."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    actors = {m for box in OPEN_WORK.findall(plan) for m in BOX_ID.findall(box)} | {
+        m
+        for path in sorted((ROOT / "tests").rglob("*.py"))
+        for m in re.findall(r"def (test_\w+)", path.read_text(encoding="utf-8"))
+    }
+    _never_rise(
+        "debts in docs/FAILURE_PATTERNS.md that name no open card, test or runner drive",
+        _unnamed_debts(_git("show", f"{_base()}:docs/FAILURE_PATTERNS.md"), actors),
+        _unnamed_debts((ROOT / "docs" / "FAILURE_PATTERNS.md").read_text(encoding="utf-8"), actors),
+        "Name the open card (its id), the test or the runner drive that acts on the debt.",
+    )
+
+
 #: the carriage return, built from its code so this source never holds the byte it hunts
 CR = chr(13)
 
@@ -535,9 +583,10 @@ SLACK = 2
 def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
     """WORK IN PROGRESS HAS A CEILING (his Tue 8 Dec 11:3x: 'We are adding more cards than we are
     implementing. This is the same trap as before that leads to bloat, sprawl and doom loops').
-    docs/PLAN.md's open boxes never pass BUDGET.json's max_open_plan_boxes, and that ceiling never
-    rises against main: a new card is paid for by a tick, a merge or a deleted box, so finishing
-    always outruns carding. Cutting one box into pieces deletes the box it cuts."""
+    docs/PLAN.md's open boxes never pass BUDGET.json's max_open_plan_boxes, and that ceiling rises
+    against main only beside his quoted words naming it (his Fri 11 Dec 11:5x: "as a rule, raise it
+    when it is justified"): otherwise a new card is paid for by a tick, a merge or a deleted box, so
+    finishing outruns carding. Cutting one box into pieces deletes the box it cuts."""
     budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
     ceiling = budget["max_open_plan_boxes"]
     now = _open_boxes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
@@ -546,9 +595,11 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
         "max_open_plan_boxes): finish, merge or delete a box for each one you add"
     )
     was = json.loads(_git("show", f"{_base()}:BUDGET.json")).get("max_open_plan_boxes", ceiling)
-    assert (
-        ceiling <= was
-    ), f"the open-box ceiling rose from {was} on main to {ceiling}: it only falls"
+    assert ceiling <= was or "max_open_plan_boxes" not in _unquoted_rises(), (
+        f"the open-box ceiling rose from {was} on main to {ceiling} with no quote of his: it "
+        "rises only beside a docs/DECISIONS.md line 'His words, <date>: \"...\"' naming "
+        "max_open_plan_boxes, in the same change"
+    )
     assert ceiling - now <= SLACK, (
         f"the open-box ceiling {ceiling} stands {ceiling - now} over the {now} open boxes: lower "
         f"it to within {SLACK} (his Thu 10 Dec ruling), so each tick takes its room with it"
@@ -587,12 +638,9 @@ def _numbers(value: Any, path: str = "") -> dict[str, float]:
     return {path.lstrip(":"): float(value)} if number else {}
 
 
-def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
-    """LOOSENING IS HIS ALONE (CLAUDE.md), and a sentence did not hold it: lab/'s ceiling rose nine
-    times from 15 Nov and the lanes' sessions went from one to three and back in a day (4-week
-    review, 10 Dec, R26). A number in BUDGET.json that stands higher than on main is a loosening:
-    the same change adds a line to docs/DECISIONS.md that names its key and quotes his words
-    ("His words ..."). A number that falls, or a new key, needs nothing."""
+def _unquoted_rises() -> list[str]:
+    """Each BUDGET.json number that stands higher than on main with no line this change adds to
+    docs/DECISIONS.md that quotes him ("His words ...") and names its key."""
     now = _numbers(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8")))
     was = _numbers(json.loads(_git("show", f"{_base()}:BUDGET.json")))
     risen = sorted(k for k, n in now.items() if k in was and n > was[k])
@@ -602,7 +650,16 @@ def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
         for line in (ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8").splitlines()
         if line not in before and "His words" in line
     ]
-    unquoted = [k for k in risen if not any(k.rsplit(":", 1)[-1] in line for line in added)]
+    return [k for k in risen if not any(k.rsplit(":", 1)[-1] in line for line in added)]
+
+
+def test_a_budget_limit_rises_only_beside_his_quoted_words() -> None:
+    """LOOSENING IS HIS ALONE (CLAUDE.md), and a sentence did not hold it: lab/'s ceiling rose nine
+    times from 15 Nov and the lanes' sessions went from one to three and back in a day (4-week
+    review, 10 Dec, R26). A number in BUDGET.json that stands higher than on main is a loosening:
+    the same change adds a line to docs/DECISIONS.md that names its key and quotes his words
+    ("His words ..."). A number that falls, or a new key, needs nothing."""
+    unquoted = _unquoted_rises()
     assert not unquoted, (
         f"BUDGET.json limits rose against main with no quote of his: {unquoted}. Loosening is "
         "his alone: add to docs/DECISIONS.md, in this change, a line 'His words, <date>: \"...\"' "

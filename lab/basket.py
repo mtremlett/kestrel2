@@ -48,14 +48,14 @@ rung's verdict alone) is not given (rungs-each-rung: no rung module off the ladd
 
 from __future__ import annotations
 
-from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from statistics import fmean, stdev
 from typing import Any
 
+from desk import venues
 from desk.command import CAPITAL
 from desk.lines import Line
 from desk.store import Bar
@@ -124,19 +124,26 @@ class Against:
     rates: Rates
 
 
+class Hole(ValueError):
+    """A session of the market's venue that a sale is booked to, without the market's bar."""
+
+
 def days(basket: Verdict, against: Against) -> tuple[list[float], list[float]]:
     """The basket's days and its market's, paired, over the market's bars from the basket's first
-    buy to the bar its last sale is booked to; a sale on a day the market is shut lands on its
-    next bar, and one after its last bar is refused."""
-    open_on = [b.day for b in against.bars]
+    buy to the bar its last sale is booked to: the first session of the market's venue on or after
+    the sale (`venues.sessions`). A session without its bar is a `Hole`, never the next bar; a
+    session after the market's last bar is refused."""
+    held = {b.day for b in against.bars}
 
     def booked(day: date) -> date:
-        """The market's first bar on or after a sale's day: a London line on a US proxy sells
-        on a UK bank holiday with New York open, and its pounds land on ISF's next bar."""
-        at = bisect_left(open_on, day)
-        if at == len(open_on):
+        """A London line on a US proxy sells on a UK bank holiday with New York open: its pounds
+        land on ISF's next session, which must hold ISF's bar."""
+        on = venues.sessions(against.line.venue, day, day + timedelta(10))[0]
+        if not against.bars or on > against.bars[-1].day:
             raise ValueError(f"{against.line.symbol} has no bar on or after {day}, a day of a sale")
-        return open_on[at]
+        if on not in held:
+            raise Hole(f"{against.line.symbol} holds no bar on {on}, a session a sale is booked to")
+        return on
 
     first = min(p.held[0] for p in basket.trades)
     last = max(booked(p.held[1]) for p in basket.trades)
@@ -152,7 +159,7 @@ def days(basket: Verdict, against: Against) -> tuple[list[float], list[float]]:
 def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
     """The rung's answer on a pooled basket while EASED (None while not); a basket the first rung
     could not judge gives that answer, which it inherits; a market whose bars end before the last
-    sale (or that holds none) is stale: the rung is FAULT, naming its last bar and the sale."""
+    sale (or that holds none) is stale, and a `Hole` in it is named: the rung is FAULT."""
     if not verdict.EASED:
         return None
     if basket.answer in (Answer.FAULT, Answer.THIN):
@@ -161,7 +168,10 @@ def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
     sold = max(p.held[1] for p in basket.trades)
     if not against.bars or against.bars[-1].day < sold:  #: stale: the rung's gap, never a crash
         return Answer.FAULT, f"{against.line.symbol}'s bars end {end}, before a sale on {sold}"
-    return judge(*days(basket, against))
+    try:
+        return judge(*days(basket, against))
+    except Hole as hole:  #: a named hole leaves the rung FAULT, never the next bar
+        return Answer.FAULT, str(hole)
 
 
 NAME = ("BASKET", "all lines pooled")  #: the line and venue of a basket's cell, its window after

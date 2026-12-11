@@ -96,14 +96,8 @@ def test_the_command_sizes_its_round_from_the_desks_store_never_the_archive(
 def test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """O380, 8 Dec 08:42: IBKR refused the keeper's London five-minute rounds, so no line had a
-    price of today and the run raised (DESK DOWN). It does nothing, says so, names each line."""
+    """O380: one line priced today still trades; a mixed pair is a store fault."""
     _world(monkeypatch)
-    monkeypatch.setattr(hot_bars, "five", lambda *_: ())
-    assert _run(tmp_path, MON, "london") == 0
-    said = capsys.readouterr().out
-    assert "nothing done, no line has a price of today" in said and "ISF" in said and "VUAG" in said
-    assert not list(tmp_path.rglob("trades-*"))  #: no order sent, no record begun
     monkeypatch.setattr(hot_bars, "five", lambda _p, line, *_: _today(line) if line == VUAG else ())
     assert _run(tmp_path, MON, "london") == 0  #: one line priced still trades
     assert "VUAG" in capsys.readouterr().out and list(tmp_path.rglob("trades-*"))

@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import io
 import re
+import socket
+import time
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -117,3 +120,138 @@ def test_a_sec_def_farm_broken_before_any_send_ends_no_step(
         paper.converse(again, lambda _: None)
     with pytest.raises(Disconnected, match=code):
         next(parts.told(wire, ("41",), paper.Door(paper.DESK)))
+
+
+def test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault() -> None:
+    """A reset, abort or broken pipe at the door is a broken link; unknown news stays plain."""
+
+    class Link:
+        """A socket that is only a context manager with a file to read."""
+
+        def __enter__(self) -> Link:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def makefile(self, _mode: str) -> io.BytesIO:
+            return io.BytesIO()
+
+        def sendall(self, _data: bytes) -> None:
+            return None
+
+        settimeout = sendall  # takes one argument and does nothing, as the dial needs
+
+    def talk(error: Exception) -> Callable[[object, object], None]:
+        def go(_wire: object, _send: object) -> None:
+            raise error
+
+        return go
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(socket, "create_connection", lambda *_a, **_k: Link())
+        for dropped in (
+            ConnectionResetError(10054, "reset"),
+            BrokenPipeError(),
+            ConnectionAbortedError(),
+        ):
+            with pytest.raises(Disconnected, match="link dropped"):
+                paper.dial(talk(dropped))
+        with pytest.raises(ConnectionError) as plain:
+            paper.dial(talk(ConnectionError("the gateway says 9999: odd")))
+        assert not isinstance(plain.value, Disconnected)
+
+
+def test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out() -> (  # noqa: E501  # reason: the card names it
+    None
+):
+    """The history farm's 30 s answer is waited for (HISTORY_SECONDS); an account read keeps
+    SECONDS. Scaled down: SECONDS 0.3 s, HISTORY_SECONDS 1.5 s, a gateway silent for 0.5 s."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m)
+        for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41"), ("62", "1")]
+    )
+
+    def gateway() -> None:
+        for answer in (paper.message(paper.BARS, "1", "1", "s", "0"), b""):
+            link, _ = server.accept()
+            with link:
+                link.sendall(told)
+                threading.Event().wait(0.5)
+                link.sendall(answer)
+                while link.recv(4096):
+                    pass
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    port = server.getsockname()[1]
+    line = LINES[0]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", port)
+        patch.setattr(paper, "SECONDS", 0.3)
+        patch.setattr(paper, "HISTORY_SECONDS", 1.5)
+        assert paper.bars(line, "1", "SMART", "5 mins", 300, lambda f: f) == ()
+        with pytest.raises(TimeoutError, match="waited 0.3 s"):
+            paper.whole()
+    thread.join(5)
+    server.close()
+
+
+def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
+    """News every 0.1 s, never the bars: the question ends near HISTORY_SECONDS, 0.6 s."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
+    )
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            link.sendall(told)
+            try:
+                for _ in range(30):
+                    threading.Event().wait(0.1)
+                    link.sendall(paper.message("4", "2", "-1", "2104", "farm ok"))
+            except OSError:  # the desk hung up, as it should
+                return
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        patch.setattr(paper, "HISTORY_SECONDS", 0.6)
+        began = time.monotonic()
+        with pytest.raises(TimeoutError):
+            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f)
+        assert time.monotonic() - began < 2.0
+    thread.join(5)
+    server.close()
+
+
+def test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer() -> None:
+    link = {"1100", "1101", "1102", "2110", "2157"}
+    for code, kind in paper.ANSWERS.items():
+        tape = paper.message("4", "2", "-1", code, "the gateway's words")
+        fields = paper.receive(io.BytesIO(tape))
+        if kind in (paper.Kind.FEED, paper.Kind.CANCELLED):
+            assert paper.other(fields) == paper.NEWS
+        elif code in link:
+            with pytest.raises(Disconnected, match=code):
+                paper.other(fields)
+            if kind is paper.Kind.LINK_BACK:  # nothing sent yet: nothing is unknown
+                assert paper.other(fields, sent=False) == paper.NEWS
+            else:
+                with pytest.raises(Disconnected):
+                    paper.other(fields, sent=False)
+        else:  # no listing, no data, refused: a named refusal that is no link fault
+            with pytest.raises(ConnectionError, match=f"{code}.*{re.escape(kind.value)}") as got:
+                paper.other(fields)
+            assert not isinstance(got.value, Disconnected)
+    assert link == paper.LINK
+    with pytest.raises(ConnectionError, match="9999.*the desk's table lacks"):
+        paper.other(paper.receive(io.BytesIO(paper.message("4", "2", "-1", "9999", "new"))))

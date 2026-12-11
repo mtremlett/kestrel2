@@ -62,6 +62,7 @@ from desk import conformance_tape as tape
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
+    SKIPPED,
     Unpriced,
     known,
 )
@@ -107,7 +108,7 @@ from desk.conformance_parts import (
 from desk.conformance_parts import (
     settle as settle,
 )
-from desk.conformance_tape import BARRED, MARKETS, NOTHING
+from desk.conformance_tape import BARRED, MARKETS, NOT_MADE, NOTHING
 from desk.ended import action, reasons
 from desk.lines import REFERENCE, Line
 from desk.listing import Listing
@@ -243,7 +244,9 @@ def _noted(
             beside.update(pretend(run, at, not stopped, bought, sold, frozenset(none)))
         rows.append((clock().isoformat(), step, real, beside.get(step, ""), "; ".join(cancelled)))
         book._write(record, rows)
-        broken = any(row[2].startswith((FAILED, UNTRIED)) for row in rows[1:])  #: compared only
+        broken = any(
+            row[2].startswith((FAILED, UNTRIED, SKIPPED)) for row in rows[1:]
+        )  #: compared only
         same = action(real, "") == action(beside.get(step, ""), "")
         if not (broken or same or step == WHOLE):
             differ.append(step)
@@ -293,7 +296,9 @@ def _told(
 ) -> str:
     """The run's one line: steps done, its soak's seed, what failed, the account's state and the
     first fault in its own words (the broker's, where it spoke)."""
-    state = NOT_AS_FOUND if rows[-2][2].startswith(FAILED) else AS_FOUND  #: the last step's row
+    state = (
+        NOT_AS_FOUND if rows[-2][2].startswith((FAILED, SKIPPED)) else AS_FOUND
+    )  #: the last step's row
     said = DONE.format(*counts) + SEEDED.format(seed) * (seed is not None)
     first = next((row[2] for row in rows[1:] for f in failed[:1] if f.startswith(row[1])), "")
     return said + AMISS.format("; ".join(failed), state, first) * bool(failed)
@@ -358,11 +363,13 @@ def trade(
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
-        return True, NOTHING.format(market, NO_LINE_FREE)  #: route (b) owes the zoo's list
-    try:  #: a data outage is data-hover's to say; with no price of today nothing can be sized
+        return False, NOTHING.format(
+            market, NO_LINE_FREE
+        ) + NOT_MADE  #: a run it could not make is a failure
+    try:  #: with no price of today nothing can be sized: the run was not made, so it fails
         run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     except Unpriced as unpriced:
-        return True, NOTHING.format(market, unpriced)
+        return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
     side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"

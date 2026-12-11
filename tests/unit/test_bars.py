@@ -5,6 +5,7 @@ evening's five-minute bars enter through the daily store's checks, for good (DAT
 from __future__ import annotations
 
 import itertools
+import os
 import sqlite3
 import timeit
 from collections.abc import Callable, Iterator
@@ -255,6 +256,29 @@ def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
         bars.five(store, US, fives[0].start, NEXT)
 
 
+def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    monkeypatch.setattr(bars, "WAIT", 0.05)
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    with bars.writing(store, Source.ARCHIVE) as first:
+        first.five(US, _fives(2))
+        with (
+            pytest.raises(bars.NoRound, match=r"held by: pid 4242 job .* source archive"),
+            bars.writing(store, Source.ARCHIVE) as second,
+        ):
+            second.five(US, _fives(2))
+        for file in bars.files(store).values():
+            bars._note(file).unlink()  # a hold with no note beside it
+        with (
+            pytest.raises(bars.NoRound, match=r"held by: holder unknown"),
+            bars.writing(store, Source.ARCHIVE) as second,
+        ):
+            second.five(US, _fives(2))
+    assert not list(tmp_path.glob("*.holder"))  # the round's end cleared its notes
+
+
 def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -274,6 +298,27 @@ def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothin
         holder.execute("ROLLBACK")
     with closing(sqlite3.connect(store)) as after:
         assert after.execute("SELECT name FROM sqlite_master ORDER BY name").fetchall() == before
+
+
+ENDLESS = (  # a read that never ends, with the five values a read is given
+    "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 4000000000)"
+    " SELECT x, x, x, x, x, x FROM c WHERE x < 0"
+    " AND ? IS NOT NULL AND ? IS NOT NULL AND ? IS NOT NULL AND ? IS NOT NULL AND ? IS NOT NULL"
+)
+
+
+def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, days = tmp_path / bars.LIVE, _days(3)
+    with bars.writing(store) as round_:
+        round_.daily(US, days)
+    monkeypatch.setattr(bars, "READ_SECONDS", 0.2)
+    began = timeit.default_timer()
+    with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
+        bars.daily(store, US, what=ENDLESS)
+    assert timeit.default_timer() - began < 0.4
+    assert bars.daily(store, US) == days  # a quick read returns its rows unchanged
 
 
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:

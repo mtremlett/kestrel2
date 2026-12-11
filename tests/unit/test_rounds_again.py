@@ -110,3 +110,28 @@ def test_carried_orders_are_resent_once_at_the_next_step(
     rounds._round(desk, broker, "LSE", now, {A.symbol}, [])  # type: ignore[arg-type]
     assert broker.submitted() == (carried.order_id,)
     assert rounds._again(tmp_path, now, look) == {}  # type: ignore[arg-type]  # never a third
+
+
+def test_a_round_whose_link_was_lost_at_its_start_is_owed_once_more_and_then_sends(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 2110 reading the fills at the round's start sends nothing and lists the signal under
+    BROKER; the next step sends it, the fills read first."""
+    from desk.broker import Disconnected
+
+    desk, broker, now = _a_desk(tmp_path, monkeypatch)
+    real, calls = broker.fills, []
+
+    def blip() -> tuple[object, ...]:
+        calls.append(1)
+        if len(calls) == 1:
+            raise Disconnected("the gateway says 2110")
+        return tuple(real())
+
+    monkeypatch.setattr(broker, "fills", blip)
+    rounds._round(desk, broker, "LSE", now)  # type: ignore[arg-type]
+    (listed,) = halt.morning(tmp_path, TUE)[Blocker.BROKER]
+    assert not broker.submitted() and "2110" in listed.reason
+    assert rounds._again(tmp_path, now, SimpleNamespace()) == {"LSE": {A.symbol}}  # type: ignore[arg-type]
+    rounds._round(desk, broker, "LSE", now, {A.symbol}, [])  # type: ignore[arg-type]
+    assert len(broker.submitted()) == 1

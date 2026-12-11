@@ -24,13 +24,16 @@ one moment differ, that is counted (`apart`)."""
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import sys
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 from desk.bars_form import barred, entered, restated
@@ -68,6 +71,10 @@ from desk.store import Answer, Bar, Older, Refused
 HISTORY, LIVE = "market_history.db", "market_live.db"  #: database long, database short (his ruling)
 #: The seconds anyone waits for the file: a writer for the one before it, or SQLite's own log.
 WAIT = 5.0
+#: The seconds a read of one line's span may run: a whole line's years read in under ten on the
+#: PC, while a read with no end held the greenkeeper's passes until killed at 3,300 s (11 Dec).
+READ_SECONDS = 120.0
+PROGRESS_STEPS = 1_000_000  #: SQLite's virtual-machine steps between looks at the clock
 
 
 def files(live: Path) -> dict[str, Path]:
@@ -88,7 +95,22 @@ RESTATE = ADD + (" ON CONFLICT (venue, symbol, span, at) DO UPDATE SET open = ex
 
 class NoRound(RuntimeError):
     """No round was begun, or the round is lost, for SQLite's own reason: "database is
-    locked" is a store that stayed in another's hands for WAIT seconds."""
+    locked" is a store that stayed in another's hands for WAIT seconds, and the refusal names
+    the round that held it (its pid, job and source) from the note it left beside the file."""
+
+
+def _note(file: Path) -> Path:
+    """The note a round leaves beside a database it holds, cleared when the round ends."""
+    return file.with_name(file.name + ".holder")
+
+
+def _holder(file: Path) -> str:
+    """Who the note beside a database says holds it, or that none is noted."""
+    try:
+        with _note(file).open(encoding="utf-8") as note:
+            return note.readline().strip() or "holder unknown"
+    except FileNotFoundError:
+        return "holder unknown"
 
 
 class Round:
@@ -110,7 +132,15 @@ class Round:
                 one.execute("PRAGMA synchronous = FULL")
                 one.execute("BEGIN IMMEDIATE")
             except sqlite3.OperationalError as refusal:
-                raise NoRound(f"{self._path}: no round begun: {refusal}") from refusal
+                held = files(self._path)[home]
+                raise NoRound(
+                    f"{self._path}: no round begun: {refusal} (held by: {_holder(held)})"
+                ) from refusal
+            _note(files(self._path)[home]).write_text(
+                f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'}"
+                f" source {self._source.value}",
+                encoding="utf-8",
+            )
             for table in SCHEMA:
                 one.execute(table)
             if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
@@ -298,10 +328,14 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
             for home, one in held.items():
                 if one.execute(MADE).fetchone() is None:  # a first round makes the database
                     round_._db(home)
-            yield round_
-            if round_.dropped():
-                for home in round_._begun:  # SQLite dropped one database's round: none lands
-                    held[home].rollback()
+            try:
+                yield round_
+                if round_.dropped():
+                    for home in round_._begun:  # SQLite dropped one database's round: none lands
+                        held[home].rollback()
+            finally:
+                for home in round_._begun:  # the round's note goes as its hold does
+                    _note(files(path)[home]).unlink(missing_ok=True)
 
 
 def _read(
@@ -316,7 +350,18 @@ def _read(
         held.execute("BEGIN")
         if held.execute(MADE).fetchone() is None:
             raise FileNotFoundError(f"{path}: no round of the store has landed there")
-        rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
+        late = monotonic() + READ_SECONDS
+        held.set_progress_handler(lambda: monotonic() > late, PROGRESS_STEPS)
+        try:
+            rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
+        except sqlite3.OperationalError as refusal:
+            if monotonic() <= late:
+                raise
+            raise StoreWait(
+                f"{path}: the read of {span} bars for {line.symbol} on {line.venue} from {first} "
+                f"to {end} was interrupted after {READ_SECONDS} seconds: {refusal}"
+            ) from refusal
+        held.set_progress_handler(None, 0)
         if not rows and held.execute(HELD, key).fetchone() is None:
             raise LookupError(
                 f"{path}: the store never held {span} bars for {line.symbol} on {line.venue}"

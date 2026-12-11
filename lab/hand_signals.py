@@ -1,9 +1,10 @@
-"""hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line he watches
-(`universe.WATCHLIST`, the one list of his lines) and each of four trend rules, the events of the
-newest finished bar of each span read, daily and 1h, and of each hour over within `ROUND_REACH`
-(so a day like 3ANT's +43% is seen inside the day, and two hours before one round are both
-told). Each round's new events go to him by Telegram in ONE message through `messenger.send`
-(O239, his 4 Dec "option c."): a line per ticker, its action, symbol and price alone, each event
+"""hand_signals - HIS HAND SIGNALS, READ ONLY (Phase 6; his Thu 3 Dec): for each line told
+(`TOLD_LINES`: his, `universe.WATCHLIST`, and the zoo's, `intraday.zoo_lines()`, each once) and
+each of four trend rules, the events of the newest finished bar of each span read, daily and
+1h, and of each hour over within `ROUND_REACH` (so a day like 3ANT's +43% is seen inside the
+day, and two hours before one round are both told). Each round's new events go to him by
+Telegram in ONE message through `messenger.send` (O239, his 4 Dec "option c."): a line per
+ticker, its action, symbol, price and rule, a BUY's stop and TP1-3 too (his 11 Dec), each event
 told once. An hour is said only once it is over, from the bars closed by then (B3).
 
 BUY: entry the close, the first stop entry less 2 x ATR(20), R the entry less that stop, and TP1,
@@ -53,6 +54,9 @@ UNJUDGED = "🧪 Signals"  #: a round's first line: no rule here has passed the 
 CHOICE = "hand_choice.json"  #: `python -m lab.hand_choice`'s file, beside market_history.db
 ZOO_FIGURE = "NOT proven (zoo, machinery test)"  #: the zoo is never judged (his 21 Nov)
 ROUND_REACH = timedelta(hours=2)  #: an hour is told this long after it is over: two hourly rounds
+_WATCHED = {ln.symbol for ln in universe.WATCHLIST}
+#: the lines read: his watched ones, then the zoo's off his list (his 11 Dec), each symbol once
+TOLD_LINES = (*universe.WATCHLIST, *(n for n in intraday.zoo_lines() if n.symbol not in _WATCHED))
 
 
 def _made(rule: str) -> Callable[[], Rule]:
@@ -149,9 +153,15 @@ class Signal:
 
     @property
     def said(self) -> str:
-        """His one line for it (O239): the action, the ticker and the price, nothing else."""
+        """His one line for it (his 11 Dec, O239's grown): the action, the ticker and the price;
+        a BUY's first stop and TP1-3 beside it; then the rule that fired, in the line's sign."""
         sign = SIGNS[self.line.currency]
-        return f"{self.action:<4} {self.line.symbol} {sign}{_price(self.price)}"
+        words = [f"{self.action:<4} {self.line.symbol} {sign}{_price(self.price)}"]
+        if self.event is Event.BUY:
+            marks = ("stop", *(target.name for target in TARGETS))
+            held = zip(marks, (self.levels.stop, *self.levels.targets), strict=True)
+            words += (f"{name} {sign}{_price(at)}" for name, at in held)
+        return " ".join((*words, self.rule))
 
 
 @dataclass(frozen=True)
@@ -326,7 +336,7 @@ def tell(records: Path, now: datetime, fired: Sequence[Signal], post: messenger.
 
 
 def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
-    """Each WATCHLIST line's newest events of each span by its chosen rule (`CHOICE` in
+    """Each line's (`TOLD_LINES`) newest events of each span by its chosen rule (`CHOICE` in
     `home`), and its daily bars by the zoo's (`zoo`), each once by its name; a line with no rule,
     a line or span the history database lacks, or a BUY refused for want of a stop, is named in
     the words and never stops the rest (pattern 20). All go in one message (`tell`). Lines read
@@ -334,9 +344,9 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
     path, refused, fired = history_bars.database(home), list[str](), list[Signal]()
     lacked: dict[str, list[str]] = {span: [] for span in READ_SPANS}
     chosen = choices(home / CHOICE)
-    unruled = [ln.symbol for ln in universe.WATCHLIST if not chosen.get(ln.symbol, UNRULED).rules]
+    unruled = [ln.symbol for ln in TOLD_LINES if not chosen.get(ln.symbol, UNRULED).rules]
 
-    for line, span in ((line, span) for line in universe.WATCHLIST for span in lacked):
+    for line, span in ((line, span) for line in TOLD_LINES for span in lacked):
         try:
             series = _read(path, line, span, now)
         except LookupError:  #: the store's word for a line or span it never held: named below
@@ -350,7 +360,7 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
             fired += found.signals
     sent = tell(records, now, fired, post)
     missing, hour = lacked[bars.DAILY], READ_SPANS[1]
-    read = len(universe.WATCHLIST) - len(missing)
+    read = len(TOLD_LINES) - len(missing)
     return (
         f"hand signals: {read} lines read, {sent} events sent, {len(missing)} lines missing"
         f"{': ' + ' '.join(missing) if missing else ''}"

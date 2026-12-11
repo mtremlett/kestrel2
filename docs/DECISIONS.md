@@ -636,12 +636,6 @@ deleted. The ruleset still lists no one who may bypass it.
 **The cost.** Each lane's merge can make the other lanes' open pull requests wait for one
 more check run, about two minutes each.
 
-## 2026-11-13 — the lanes stop at 80% of the plan's week
-
-Chosen 13 November ("Yes, pause at 80%"); superseded on 10 Dec: only 97% of the week stops a
-start (the governor, CLAUDE.md). Driven then on a stand-in reading 85%: the lane paused, logged
-it and sent one line, and ran again after the reset.
-
 ## 2026-11-13 — the lanes' models: quality first, then measure
 
 **His ruling**, from options: "Quality first, then measure (Recommended)". Every lane run
@@ -789,18 +783,6 @@ data, or be removed (canon B2).
 **Driven.** Within the same fifteen: the lab importing numpy passed; the desk importing
 numpy and the lab importing pandas were each refused by the wall.
 
-## 2026-11-13 — the lab's ceiling raised to 7,000 lines
-
-**His ruling**, to the question asked as a guard loosening: "Yes, to 7,000 now
-(Recommended)". In `BUDGET.json`, phase `2-money-sim`'s `lab_lines` goes from 1,500 to
-7,000: the phase 4 figure agreed before phase 0. Nothing else in the budget changes. The
-change travels alone, in its own pull request with his words in its description. A session
-may not arm a guard's loosening on a yes relayed through another session, so he merges
-that pull request himself. Until he does, the lab's ceiling stays at 1,500.
-
-**Driven.** With the ceiling at 7,000, a lab of exactly 7,000 lines passed, and one more
-line failed it.
-
 ## 2026-11-13 — the research universe: about 1,500 tickers first
 
 **His ruling**, from options: "About 1,500 first (Recommended)". The S&P 500, the Nasdaq
@@ -870,28 +852,6 @@ hours: a market buy at the open; the resting stop placed, triggered, and cancell
 sale; a partial fill if the paper broker gives one; a rejection. Each real result is
 recorded beside the pretend broker's, and the pretend broker is fixed where they differ.
 A small matrix, not the old desk's 48 cells.
-
-## 2026-11-13 — Fable first, then Opus; and when to press a reset
-
-**His rulings**, refining the two above on models and Fable. Every lane runs on Claude Fable
-5.2 while Fable's allowance is under about 45%, then on Claude Opus 5.5 (high effort on
-MONEY and PAPER, medium on the others) until a Fable reset refills it. Fable's use can be
-given back by his two Fable resets; Opus's cannot. A session refused on Fable's allowance
-carries on on Opus. The usage log keeps tokens per landed change per model, so the two can
-be compared on quality and cost.
-
-He presses the resets himself; the runner tells him when, by these rules:
-- "Press the Fable reset now" when Fable's allowance is at 45% or more and the week's reset
-  is more than 36 hours away;
-- "Press the weekly reset now" when every lane waits at the 80% pause and the week's reset
-  is more than 36 hours away;
-- within 36 hours of the week's reset, never: the lanes wait;
-- once, a week before 10 December, a reminder that the weekly reset expires unused.
-
-After any reset the runner reads the new usage and the new reset time from the plan, and
-never assumes the reset stays on Thursday. While the lanes wait at the cap, it reads the
-plan again every quarter of an hour, so a reset he presses lets them carry on at once.
-(The 45% figures above were read on the wrong scale: see the next entry.)
 
 ## 2026-11-13 — Fable's figure is a share of Fable's own allowance: switch at 97%
 
@@ -1071,23 +1031,15 @@ A session is known by its program file and its start time, so an update between 
 or a process number Windows reused, is not mistaken for it. A stop still ends every session.
 A drain is needed only for a change to how sessions are launched.
 
-**Driven.** With stand-in sessions in a scratch home, 15 cases: a restart during three
-sessions (none killed, all three adopted, finished and landed, none started twice); during
-the pull requests' watch; with the sessions ending between runners; after an update between
-runners; with a reused process number; between a session's legs (its own session resumed);
-and a stop ending adopted sessions. A blind review found eleven faults, all fixed. Live at
-21:30: `runner.py restart` took 11 seconds; the new runner adopted five slots (three
-sessions still running, two pull requests being watched), started nothing twice, and the
-first adopted pull request landed four seconds later.
+**Driven.** 15 stand-in cases and a blind review (eleven faults, all fixed); live at 21:30 a
+restart took 11 seconds and adopted five slots, starting nothing twice.
 
 **His standing ruling**, via #90: "please always go with recommended to avoid waiting for me
 to attend". When the doctor finds a halt is a decision for him, it takes the recommended
 option, gives it to the lane's next session to act on and record, restarts the lane, and
 sends him one line saying what was chosen and why. Going live, credentials and spending
 money still wait for him, as does a lane the doctor has already restarted twice that day.
-Sessions follow the same ruling for their own questions. Driven: 11 cases. While his ruling
-raising the unit-test budget to 1.5 times the product (#90) lands, a pull request red on
-that budget alone is not counted toward a halt.
+Sessions follow the same ruling for their own questions. Driven: 11 cases.
 
 ## 2026-11-14 — boxes that wait; requests the runner opens; the desk's jobs; the check's turns
 
@@ -2121,8 +2073,7 @@ self-approved loosening of guards against his hard lines; and FAILURE_PATTERNS.m
 session with no cap. Changes: CANON.md gains Part C (seats, cards and memory: every rule names its check
 or is marked OWED), A6 Ready holds a card to ten minutes with its exact files and failing test, A8 decides
 by rule and absorbs A9; CLAUDE.md names one outcome number (plan boxes ticked on main per 24 h), the seats,
-the 70% handover, IBKR first for prices, and makes loosening a guard his alone, default no. No rule was
-dropped to make room: each was merged or moved (A7's story is failure pattern 1).
+the 70% handover, IBKR first for prices, and makes loosening a guard his alone, default no.
 
 The failure patterns are capped at today's 221 lines, down-only (a tightening). Guard proven (A7):
 with the cap at 220, `test_the_rulebooks_stay_short` failed; at 221 it passed.
@@ -3893,11 +3844,11 @@ Check: tests/guards/test_lanes.py::test_the_books_notes_can_be_handed_out
 
 ## 2026-12-10 — A card names only files its lane may change, before a session is spent (4-week review; his "convert these rules ... to code, to gates")
 His words, Thu 10 Dec ~16:40: "we must convert these rules/checks/lessons to code, to gates, to goals, to loops, to whatever is required to never forget that lesson". The 4-week review measured 147 of 174 lane runs with no pull request, 3-10 Dec, ending BLOCKED on a file outside the lane (pattern 21): the lane wall refused the change only after the session was spent. Now an open box naming a file its lane does not own fails on main, before it is handed out; a file not yet made is allowed only where the box, or the box it comes after, names its lane's manifest file. Options weighed: a runner refusal at hand-out (a second home for the wall's list) or this guard reading the same `_owned` as the wall (chosen, one home).
-Driven (A7): `desk/book.py` (MONEY's) planted in paper-check-reads-conformance-orders-as-its-own's files: "paper: paper-check-reads-conformance-orders-as-its-own names desk/book.py"; green without it. Its first run on main also named money-expected-gap's desk/expected.py, made by the box it comes after, which the rule now reads.
+Driven (A7): `desk/book.py` (MONEY's) planted in paper-check-reads-conformance-orders-as-its-own's files: "paper: paper-check-reads-conformance-orders-as-its-own names desk/book.py"; green without it.
 Check: tests/guards/test_lanes.py::test_every_open_box_names_only_files_its_lane_may_change
 
 ## 2026-12-10 — The zoo stood down sends him signals; the boot-supervisor box removed
-His words, Thu 10 Dec 17:2x: "The zoo stands down ... i need zoo to send me manual signals"; and "you must run unattended". Carded money-zoo-signals-to-him: the zoo keeps deciding, sends no order, and tells him each would-be trade once. Paid for by removing paper-supervisor-windows, the last box waiting on him (an administrator console): kestrel2-runner and kestrel2-watchdog already start at boot and the runner revives the desk's jobs.
+His words, Thu 10 Dec 17:2x: "The zoo stands down ... i need zoo to send me manual signals"; and "you must run unattended". Carded money-zoo-signals-to-him, folded 11 Dec into rungs-hand-zoo-all-lines (his hand signals, every zoo line). Paid for by removing paper-supervisor-windows (an administrator console): runner and watchdog already start at boot.
 Check: tests/guards/test_waits.py::test_a_wait_on_him_names_his_hard_line
 
 ## 2026-12-10 — The 4-week review lands as checks, never notes (his "mechanically never forget")
@@ -3912,3 +3863,27 @@ Check: tests/guards/test_lanes.py::test_every_open_box_names_its_outcome_and_a_n
 ## 2026-12-10 — The grid lane back at one session, A-GATE cards only
 His words, Thu 10 Dec in chat: "Give GRID one session for the A-GATE". slots_per_lane grid 0 -> 1. GRID owns the ladder's cell and grid (`lab/cell.py`, `lab/sweep.py`). Options: every grid card; `outcome: ag` only. Chosen: the last, as DATA's return was bound to `fl`. Its book holds no open box today.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
+
+## 2026-12-11 — No trade on a line is THIN; no trade anywhere stays FAULT (RUNGS; his "Yes, unless never trades")
+Asked: no trades on a line, THIN or FAULT (ruling #112, 13 Nov: FAULT)? He chose the middle: THIN per line, FAULT when the rule trades on no line.
+Check: gate: rungs-no-trade-is-thin
+
+## 2026-12-11 — Every new debt names its actor (his "every old failure")
+Driven (A7): "*Debt:* a planted hole nobody acts on." in pattern 27: 19 unnamed became 20, red; naming paper-zoo-stop-is-the-zoos-own, green. 19 name none on 11 Dec.
+Check: tests/guards/test_ratchets.py::test_debts_that_name_no_card_or_check_never_rise
+
+## 2026-12-11 — The root blockers carded; the open-box ceiling rises beside his words (seat #853)
+His words, Fri 11 Dec 2026 11:5x in chat: "as a rule, raise it when it is justified. in this case it is correctly justified to raise. remember this. if a card is justified and enables us to reach our goals and north star then always add." max_open_plan_boxes 23 -> 33 (32 open once main's new boxes merged, one of the slack; 32 itself is a figure another guarded file holds), for the root blockers he called "top priority" (11:47). Ten boxes: data-hover-gateway-down-red (row 15), money-loss-carries-its-date (11), money-simcity-gap-reads-types (18), money-gap-owed-named (19), money-faults-after-part-fill (17), money-halt-one-lock (29), paper-one-uncovered-sum (12), paper-gateway-answer-table (16), rungs-basket-one-calendar (20), rungs-trials-register-streamed (28). Boxes say "root-blocker row n": an RB id reads as an unknown spec id to test_every_id_the_plan_names_is_known. Rows 30, 31, 33, 37 are no lane's files (hooks, tests/guards): coordinator orders. Rows 12 and 16 go to PAPER, 20 and 28 to RUNGS, 29 to MONEY: the lanes that own the files. The ceiling test now lets the ceiling rise only beside such a line. Driven (A7): ceiling 31 with no quote, both ceiling tests red; with this line, green.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — His four recommendations: OPS-11 and TST-11 now, STR-05 and REG-02 after FIRST-LIGHT
+His words, Fri 11 Dec 11:47: "yes, take all four recommendations". OPS-11: a secret scan in the check, every tracked file, one line at a time, naming file, line and kind, never the secret. No lane owns tests/guards, so this seat built it. Driven (A7): a private key and AWS, GitHub, model, Slack, Telegram and Google keys planted in README.md, red naming 7 lines; removed, green. TST-11: standing, met by the duplicate-body and unused-definition ratchets. STR-05 and REG-02 return after FIRST-LIGHT 10 of 10, not the A-GATE.
+Check: tests/guards/test_guards.py::test_no_secret_is_committed
+
+## 2026-12-11 — Seats hand over at 55% (his five token savings)
+His words, Fri 11 Dec 12:3x: "yes, take all five token savings". A seat hands over at 55%, not 70: each turn re-reads its history. No Fable unless he names it. Driven: drive_relay red 3 on 70, green on 55.
+Check: drive: drive_relay
+
+## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
+His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
+Check: drive: drive_restart

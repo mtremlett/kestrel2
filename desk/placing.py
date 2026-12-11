@@ -304,29 +304,62 @@ class Paper:
             raise Refused(f"{order_id}: not sent, {where}")
         apart = {x.contract for x in self._listings.values() if isinstance(x, Listing)}
         apart.discard(listed.contract)  # another line of the desk's: its orders refuse it alone
+        strays = self._strays(account, listed, order)
         shut = [
             o
             for o in told.unsettled + told.others
-            if o.state not in OVER and o.contract not in apart
+            if o.state not in OVER and o.contract not in apart and o not in strays
         ]
         if idle := [f"{o.ref} ({o.state})" for o in shut]:
             raise Refused(
                 f"{order_id}: not sent, open at the broker on {listed.line.symbol}: {idle}"
             )
-        if isinstance(order, Sale) and kept:
-            ours = rests[0]
-            try:
-                ends = self._cancelled({o.number: o.ref for o in kept})
-                now = on(paper.read(self._door), listed, self._door)[0]
-            except Exception:  #: silent, hung up or unread: the stop may be gone
-                self._putback(listed, ours)
-                raise
-            if "Filled" in ends.values():
-                raise Unprotected(f"{order_id}: not sent, its stop sold as it was cancelled")
-            if now != held or not GONE.issuperset(ends.values()):
-                self._putback(listed, ours)
-                raise Refused(f"{order_id}: not sent, its stop ended: {ends}, {now} held")
-        return held, (rests[0] if rests else None)
+        before = rests[0] if rests else None
+        if isinstance(order, Sale) and (kept or strays):
+            before = self._unstop(listed, order_id, held, kept, strays, before)
+        return held, before
+
+    def _strays(self, account: paper.Account, listed: Listing, sale: Order | Sale) -> list[Resting]:
+        """The zoo's stops to sell on a line that rest under the desk's own client id, by their
+        zoo order ids: a zoo's sale ends them (_end), through the desk's door."""
+        if not isinstance(sale, Sale) or self._door.client != paper.ZOO_CLIENT:
+            return []
+        return [
+            o
+            for o in account.orders
+            if o.contract == listed.contract and o.client == str(paper.DESK)
+            if o.state not in OVER and o.level is not None and is_zoo(o.ref)
+            if reports.stop_to_sell(o)
+        ]
+
+    def _unstop(
+        self,
+        listed: Listing,
+        order_id: str,
+        held: Decimal,
+        kept: Sequence[Resting],
+        strays: Sequence[Resting],
+        before: Stop | None,
+    ) -> Stop:
+        """Cancel the stops under a sale's shares, the zoo's own and the zoo's by name that rest
+        under the desk's client id (through the desk's door), and give the stop to put back."""
+        own = (Stop(o.left, o.level, o.ref) for o in strays if o.level is not None)
+        ours = before or next(own)
+        door = replace(self._door, client=paper.DESK)
+        desk = Paper(self._listings, self._root, self._clock, door, self._stamp, self._within)
+        try:
+            ends = self._cancelled({o.number: o.ref for o in kept}) if kept else {}
+            ends |= desk._cancelled({o.number: o.ref for o in strays}) if strays else {}
+            now = on(paper.read(self._door), listed, self._door)[0]
+        except Exception:  #: silent, hung up or unread: the stop may be gone
+            self._putback(listed, ours)
+            raise
+        if "Filled" in ends.values():
+            raise Unprotected(f"{order_id}: not sent, its stop sold as it was cancelled")
+        if now != held or not GONE.issuperset(ends.values()):
+            self._putback(listed, ours)
+            raise Refused(f"{order_id}: not sent, its stop ended: {ends}, {now} held")
+        return ours
 
     def _putback(self, listed: Listing, stop: Stop) -> None:
         """Put a line under its stop again, for the shares the account now holds."""
@@ -377,8 +410,8 @@ class Paper:
         listed = side._listed(symbol, "moved")
         account = paper.read(side._door)
         held, stops = on(account, listed, side._door)
-        covered = paper.covered(account, listed.contract, other, reports.HELD)
-        side.settle(listed, held, stops, parts.moved(listed, held - covered, stops, level))
+        mine = paper.uncovered(account, listed.contract, held, other, reports.HELD)
+        side.settle(listed, held, stops, parts.moved(listed, mine, stops, level))
 
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
         """CANCEL ONE SIDE'S STOP on the line, the other side's resting as it was. A stop that

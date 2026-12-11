@@ -406,21 +406,35 @@ def test_the_hovers_cells_are_one_list_each_span_judged_once(tmp_path: Path) -> 
 
 
 def test_an_unreachable_broker_makes_the_hover_unknown_never_fresh(tmp_path: Path) -> None:
-    path, shut = seeded(tmp_path, set()), Known(State.HIS, "the paper Gateway's port is closed")
+    path, shut = seeded(tmp_path, set()), Known(State.RESTARTING, "the Gateway restarts at 03:00")
     green = quality.hover({"live": path}, [SPY], NOW, Known(State.READY, "ready"))
     assert green == quality.hover({"live": path}, [SPY], NOW)  # a reachable broker: today's line
     since = NOW - timedelta(hours=3)
     said, ok = quality.hover({"live": path}, [SPY], NOW, shut, since)
     assert not ok and "fresh" not in said and "green" not in said
-    assert said == (
-        f"data quality UNKNOWN: broker unreachable since {since.isoformat()}: {shut.words}"
-    )
+    assert said == (f"data quality UNKNOWN: broker unreachable since {since:%H:%M}: {shut.words}")
     state = tmp_path / "alarm.json"
     first = quality.watch(state, said, False, NOW, since)
     assert first == f"data quality RED: {said} (wakes opus: unknown)"
     assert quality.watch(state, said, False, NOW + timedelta(minutes=5), since) is None  # once
     assert quality.silent_since(state, shut, NOW) == since
     assert quality.silent_since(state, Known(State.READY, "ready"), NOW) is None
+
+
+def test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when(
+    tmp_path: Path,
+) -> None:
+    path, shut = seeded(tmp_path, set()), Known(State.HIS, "the paper Gateway's port is closed")
+    since = NOW.replace(hour=9, minute=18)
+    said, ok = quality.hover({"live": path}, [SPY], since + timedelta(minutes=22), shut, since)
+    assert not ok and said == f"data quality RED: broker unreachable since 09:18: {shut.words}"
+    state = tmp_path / "alarm.json"
+    first = quality.watch(state, said, ok, NOW, since)
+    assert (
+        first
+        == f"data quality RED: broker unreachable since 09:18: {shut.words} (wakes opus: unknown)"
+    )
+    assert quality.watch(state, said, ok, NOW + timedelta(minutes=5), since) is None  # once
 
 
 def test_a_round_that_kept_no_line_makes_the_hover_unknown(tmp_path: Path) -> None:

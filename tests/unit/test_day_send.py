@@ -37,3 +37,57 @@ def test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap(
             tmp_path / str(n), broker, order, Settings(Decimal(10_000)), None, None, round_=round_
         )
         assert sent.blocker is blocker and len(broker.submitted()) == (blocker is None)
+
+
+def test_a_link_lost_reading_the_fills_at_the_rounds_start_sends_nothing_and_lists_each_signal_under_the_broker(  # noqa: E501 (the card's check id)
+    tmp_path: Path,
+) -> None:
+    """A 2110 on the round's first read of the fills sends no order, puts the buy on the
+    morning's list under BROKER naming 2110, and the call returns, so the day goes on."""
+    from test_day import ARCHIVE, DAYS, FIVE, Door
+
+    from desk import day, halt
+    from desk.broker import Disconnected
+
+    broker, on = Pretend(ARCHIVE, {}), DAYS[21]
+    broker.open(on)
+    door, asked = Door(broker), []
+
+    def blip() -> object:
+        asked.append(1)
+        raise Disconnected("the gateway says 2110")
+
+    door.fills = blip  # type: ignore[assignment]
+    before = {line: tuple(b for b in bars if b.day < on) for line, bars in ARCHIVE.items()}
+    sent = day.trade(tmp_path, before, door, FIVE, on, {"GBP": Decimal(1)})
+    listed = halt.morning(tmp_path, on)[Blocker.BROKER]
+    assert sent == () and not broker.submitted() and len(asked) == 1
+    assert listed and all("2110" in b.reason for b in listed)
+
+
+def test_a_link_lost_looking_for_shares_the_desk_did_not_buy_names_it_and_the_rounds_orders_go(
+    tmp_path: Path,
+) -> None:
+    """A 2110 on the broker's stops, read for strangers, sells none this round, lists
+    `-strangers` under BROKER naming 2110, and the day's own buy is still sent."""
+    from test_day import ARCHIVE, DAYS, FIVE, Door
+
+    from desk import day, halt
+    from desk.broker import Disconnected
+
+    broker, on = Pretend(ARCHIVE, {}), DAYS[21]
+    broker.open(on)
+    door, asked = Door(broker), list[int]()
+
+    def blip() -> object:
+        if not asked:
+            asked.append(1)
+            raise Disconnected("the gateway says 2110")
+        return broker.stops()
+
+    door.stops = blip  # type: ignore[assignment]
+    before = {line: tuple(b for b in bars if b.day < on) for line, bars in ARCHIVE.items()}
+    day.trade(tmp_path, before, door, FIVE, on, {"GBP": Decimal(1)}, strangers=True)
+    listed = halt.morning(tmp_path, on)[Blocker.BROKER]
+    assert asked and broker.submitted()
+    assert any("-strangers" in b.order_id and "2110" in b.reason for b in listed)

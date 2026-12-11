@@ -200,3 +200,23 @@ def test_the_same_days_asked_again_are_not_rewritten_whoever_is_asked_first_that
         if day == NOW:
             first = corrections()
     assert corrections() == first
+
+
+def test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_set_aside_one_is_not(
+    tmp_path: Path,
+) -> None:
+    from desk import keeper_round
+    from desk.keeper_rotate import Kept
+
+    ai3, sox4, other = Line("AI3", "LSE", "GBP", 1), Line("SOX4", "LSE", "GBP", 1), UK
+    last = Kept(
+        TUE,
+        NOW,
+        keeper_round.TRIES,
+        {"SOX4": "set aside"},
+        frozenset(),
+        unasked=frozenset({"AI3"}),
+    )
+    due, number = keeper_round._due(last, [ai3, sox4, other], NOW)
+    assert due == [ai3] and number == keeper_round.TRIES + 1
+    assert not list(tmp_path.iterdir())  # asking who is due writes nothing

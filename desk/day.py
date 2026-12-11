@@ -22,7 +22,7 @@ from desk import (
     trend,
     venues,
 )
-from desk.broker import Broker, Crash, Restopping
+from desk.broker import Broker, Crash, Disconnected, Restopping
 from desk.clearance import BESIDE
 from desk.day_parts import HEADER as HEADER
 from desk.day_parts import RECORDS as RECORDS
@@ -194,9 +194,9 @@ def trade(
     has its answer, each not filled whole on the morning's list (halt.morning) under its blocker;
     the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set;
     a short line parked (_priced), bought back (_buy_back). A strategy in killed buys nothing. The
-    zoo after (_zoo), then the INCUBATE rules (incubating; none: off). live: prices. step: the
-    round's (R-RUNNER-576, paper.MAX_ORDERS)."""
-    _stand_down(root, archive, broker, settings, tell)
+    zoo after (_zoo), then the INCUBATE rules (incubating). live: prices. step: the round's."""
+    if lost := _stand_down(root, archive, broker, settings, tell):
+        return _lost_round(root, archive, day, lost)
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
         raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
     if made := [record.day for record in records(root) if record.day >= day]:
@@ -357,11 +357,15 @@ def _stand_down(
     broker: Broker,
     settings: Settings,
     tell: book.Tell | None,
-) -> None:
-    """STP-10: a stop that sold, since the last record, at a loss past GAP_LOSS of the capital
-    (orders.gapped) halts buying, once for each such sale, until he lifts it. The loss is read
+) -> Disconnected | None:
+    """The Disconnected if the link broke reading the fills (_lost_round). STP-10: a stop that
+    sold, since the last record, at a loss past GAP_LOSS of the capital (orders.gapped) halts
+    buying, once for each such sale, until he lifts it. The loss is read
     from the stop's fill against its buy's price, in the pounds of the buy's day."""
-    book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged as read
+    try:
+        book.collect(root, broker, archive, settings, tell)  #: the stops the open sold, judged
+    except Disconnected as lost:
+        return lost
     lines, fills = {line.symbol: line for line in archive}, book.fills(root)
     buys, since = (
         {f.order_id: f for f in fills if f.quantity > 0},
@@ -380,11 +384,30 @@ def _stand_down(
             book.rate(root, line.currency, buy.day),
             stop_under(line, buy.price),
         )
-        why = f"{sale.order_id}: the stop sold at {sale.price}, a gap past the loss limit"
-        if gapped(priced, sale.price, settings) and why not in {h.why for h in halt.kept(root)}:
-            halt.stop(root, broker, datetime.now(UTC), why, by="gap")
+        why = halt.gap_why(sale.order_id, sale.price)
+        if gapped(priced, sale.price, settings) and not halt.gaps_on(root, sale.order_id):
+            halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
             if tell:
                 tell(f"gap {sale.order_id}", f"{why}. Buying is halted until he lifts it.")
+    return None
+
+
+def _lost_round(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, lost: Disconnected
+) -> tuple[book.Sent, ...]:
+    """THE LINK LOST READING THE FILLS AT THE ROUND'S START, nothing sent: a gap unjudged lets no
+    buy go, the stops at the broker guard each holding. Each signal goes on the morning's list
+    under BROKER with the gateway's words, decided again next round; the day goes on."""
+    holders = _holders(root, book.Side.DESK)
+    due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
+    held = {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due}
+    decided = strategy.today(
+        {symbol: archive[line] for symbol, line in _desks(due).items()},
+        held,
+        opened={symbol: on for symbol, (_, on) in holders.items()},
+    )
+    _unreached(root, day, decided, (), lost)
+    return ()
 
 
 def _orders(
@@ -452,11 +475,20 @@ def _strangers(
     list when it cannot be sold), booked at its line's last close, sold at the market as the
     round's first sales, under its one cap, their answers added to sold. A name in no line of
     the desk's is left for a hand."""
-    lines, found = {line.symbol: line for line in archive}, dict(book.strangers(root, broker))
+    try:  #: a blip sells no stranger this round, named once; the desk's orders go on
+        found = dict(book.strangers(root, broker))
+    except Disconnected as lost:
+        name = f"{day:%Y%m%d}-strangers"
+        halt.note(root, day, [halt.Blocked(name, Blocker.BROKER, 0, f"{name}: {lost}")])
+        return
+    lines = {line.symbol: line for line in archive}
     listed = halt.morning(root, day).values() if halt.stopped(root, day) is not None else ()
     old = [b.order_id for blocked in listed for b in blocked if "-stranger-" in b.order_id]
     idle = [b.order_id for blocked in listed for b in blocked if "not reached" in b.reason]
-    halt.note(root, day, (), idle + [i for i in old if i.split("-stranger-")[1] not in found])
+    gone = [i for i in old if i.split("-stranger-")[1] not in found]
+    halt.note(
+        root, day, (), idle + gone + [f"{day:%Y%m%d}-strangers"]
+    )  #: a read again clears a blip
     for name, shares in found.items():
         tell and tell("stranger", f"{name}: {shares} shares the desk did not buy; selling them")
         if (line := lines.get(name)) and archive[line]:

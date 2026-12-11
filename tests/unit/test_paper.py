@@ -10,6 +10,7 @@ from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from typing import BinaryIO
 
@@ -342,6 +343,22 @@ def test_two_stops_on_one_ticker_rest_apart_by_side() -> None:
     assert paper.stops_of(both, "SMGB", paper.DESK) == ()
 
 
+def test_the_shares_a_sides_stop_is_for_have_one_home_used_by_the_restop_and_the_restart() -> None:
+    held = frozenset({"PreSubmitted", "Submitted"})
+    zoo = str(paper.ZOO_CLIENT)
+
+    def account(shares: int) -> Account:
+        return Account((), (replace(AAPL_STOP, client=zoo, left=Decimal(shares)),))
+
+    assert paper.uncovered(account(4), "265598", Decimal(10), paper.ZOO_CLIENT, held) == 6
+    assert paper.uncovered(account(12), "265598", Decimal(10), paper.ZOO_CLIENT, held) == 0
+    placing_src, running_src = (
+        Path(f"desk/{n}.py").read_text(encoding="utf-8") for n in ("placing", "running_parts")
+    )
+    assert "paper.uncovered(" in placing_src and "paper.uncovered(" in running_src
+    assert "paper.covered(" not in placing_src + running_src
+
+
 def test_the_newest_bars_are_asked_read_only_and_read_whole(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -400,7 +417,9 @@ def test_bars_the_desk_cannot_trust_stop_the_reading(
 def test_a_wait_that_runs_out_names_the_call_and_its_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    link = SimpleNamespace(makefile=lambda _mode: nullcontext(None), sendall=print)
+    link = SimpleNamespace(
+        makefile=lambda _mode: nullcontext(None), sendall=print, settimeout=print
+    )
     monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(link))
 
     def silent(_wire: object, _send: object) -> None:
@@ -440,7 +459,8 @@ class _Gateway(io.BytesIO):
         return self.read(size)
 
     def settimeout(self, seconds: float) -> None:
-        self.waits.append(seconds)
+        if self.shut:  # the close's waits only; the steps' own is set before
+            self.waits.append(seconds)
 
     def shutdown(self, _how: int) -> None:
         self.shut = True  # the desk's side is closed: only now does the gateway close its own
