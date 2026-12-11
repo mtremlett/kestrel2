@@ -467,16 +467,14 @@ def test_a_monday_opens_free_of_fridays_loss_and_a_record_of_today_still_counts(
     assert day.standing(tmp_path, MON) == Standing(Decimal(300), Decimal(300), 0, Decimal("686.17"))
 
 
-def test_a_loss_carries_its_date_so_fridays_never_refuses_mondays_buy(tmp_path: Path) -> None:
-    fri = MON - timedelta(days=3)
-    _keep(tmp_path, _rec(fri, -500))
-    monday = day.standing(tmp_path, MON)
-    assert (monday.day_loss, monday.week_loss) == (Decimal(0), Decimal(0))
-    _keep(tmp_path, _rec(fri, -500), _rec(MON, -500))
-    today = day.standing(tmp_path, MON)
-    assert day_parts._week_losses(day.records(tmp_path), MON, False, {})[-1].day == MON
-    assert risk.loss_limit(today, ROOM.capital, ROOM.day_loss, ROOM.week_loss)
-    assert day.standing(tmp_path, fri).day_loss == 500, "a later record never moves an earlier day"
+def test_a_later_days_record_never_moves_an_earlier_days_standing(tmp_path: Path) -> None:
+    tue, wed = MON + timedelta(days=1), MON + timedelta(days=2)
+    _keep(tmp_path, _rec(MON, -500), _rec(wed, -300))
+    early = day.standing(tmp_path, tue)
+    assert (early.day_loss, early.week_loss) == (Decimal(500), Decimal(500))
+    assert day.standing(tmp_path, wed).week_loss == 800
+    _keep(tmp_path, _rec(MON, -500), _rec(MON - timedelta(days=3), -400))
+    assert day.standing(tmp_path, tue).week_loss == 500, "last week's loss is not this week's"
 
 
 def test_a_zoo_trade_still_open_and_its_costs_never_spend_the_desks_day_loss(
