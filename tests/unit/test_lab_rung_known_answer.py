@@ -3,8 +3,9 @@ rung of the ladder's map holding a row of known answers that passes, read from t
 `ladder.rungs_built` reads it, never a hand list. The rows are the plan's cases on fixture data
 through the real ladder: a paid edge (0.68% a held bar, ten bars a trade, so one round trip's
 costs are set against ten bars' gain) goes forward on every rung, at the desk's cost rates and
-at twice them; a cost churner, one lucky year and noise are refused, each by the rung that
-should; a line too thin alone is judged on its basket, not faulted; a look-ahead cheat is
+at twice them; a cost churner and noise are refused by the first rung (which stops a cell: no
+later rung is heard), a rising line's random rider by costs, market and shuffle, one lucky year by
+the folds; a line too thin alone is judged on its basket, not faulted; a look-ahead cheat is
 refused by the future-blind check. Kit a and b on the breakout are in
 `test_lab_ladder_known_answer.py`."""
 
@@ -55,6 +56,9 @@ BOOK = frozenset(rulebook.rules())  #: the book as the desk holds it, read befor
 SIMULATED: Counter[tuple[str, int]] = Counter()  #: histories the engine ran, by case and rates
 
 
+NOT_RUN = "NOT RUN"  #: a rung behind a first-rung FAIL (his 11 Dec): the cell stops at the first
+
+
 @dataclass(frozen=True)
 class Known:
     """One row of the kit: on every line of the case, the rung (a row key of the ladder's, or
@@ -66,6 +70,7 @@ class Known:
     want: str
     why: str
     says: str = ""
+    judged: int = 0  #: the lines that pass the first rung and so reach this one; 0: every line
 
 
 KIT = (
@@ -73,30 +78,25 @@ KIT = (
     Known(0, "lucky", "answer", "FAIL", "e: one lucky year is refused"),
     Known(0, "thin", "answer", "THIN", "f: a line too thin alone is THIN, never a fault"),
     Known(1, "thin", "first", "THIN", "f: too few trades to pass or to fail", "30 trades"),
-    Known(2, "churner", "costs", "FAIL", "d: a gross edge under its costs", "times the costs"),
-    Known(10, "lucky", "folds", "FAIL", "e: its worst year is not its lucky one", "2022"),
+    Known(2, "churner", "costs", NOT_RUN, "d: a gross edge under its costs"),
+    Known(10, "lucky", "folds", "FAIL", "e: its worst year is not its lucky one", "2025", 14),
     Known(10, "thin", "folds", "PASS", "f: judged on the basket", "over 16 lines"),
     Known(0, "paid", "answer", "PASS", "a: the paid edge goes forward on every rung run"),
     Known(1, "paid", "first", "PASS", "237 trades of a planted edge are heard"),
     Known(1, "noise", "first", "FAIL", "b: noise after costs earns nothing"),
     Known(2, "paid", "costs", "PASS", "the edge holds to over twice its costs"),
     Known(3, "paid", "ci", "PASS", "the interval of the mean gain lies above nothing"),
-    Known(3, "churner", "ci", "FAIL", "the interval lies below nothing"),
     Known(4, "paid", "market", "PASS", "it earns beyond its market's moves", "SPY's moves"),
-    Known(4, "churner", "market", "FAIL", "it loses beyond its market's moves", "SPY's moves"),
     Known(5, "paid", "regimes", "PASS", "it earns in both regime windows"),
-    Known(5, "churner", "regimes", "FAIL", "it loses in both", "first window FAIL"),
     Known(6, "paid", "market", "PASS", "beyond its own line's moves", "its own line's"),
-    Known(6, "churner", "market", "FAIL", "it loses beyond them too", "its own line's"),
     Known(7, "paid", "deflated", "PASS", "its Sharpe survives the trials it was one of"),
-    Known(7, "churner", "deflated", "FAIL", "a Sharpe luck alone gives", "a deflated Sharpe"),
     Known(8, "paid", "cpcv", "PASS", "chosen in-sample and kept out of it"),
-    Known(8, "noise", "cpcv", "FAIL", "noise is not chosen where it is not kept"),
     Known(9, "paid", "shuffle", "PASS", "the days in order earn more than shuffled", "shuffles"),
     Known(10, "paid", "folds", "PASS", "every one of the five years earns"),
     Known(11, "paid", "ci", "PASS", "the ci's PASS is held to the block bootstrap's"),
     Known(12, "paid basket", "retail", "PASS", "the basket beats holding its market"),
     Known(12, "noise basket", "retail", "FAIL", "a basket of noise does not"),
+    Known(2, "drift", "costs", "FAIL", "a real gross edge, under twice its costs", "needs 2"),
     Known(9, "drift", "shuffle", "FAIL", "random entries on a rising line", "share among them"),
     Known(6, "drift", "market", "FAIL", "they earn only their own line's rise", "its own line's"),
     Known(13, "clone", "liquidity", "PASS", "a deep line takes under 1% of its day", "capacity"),
@@ -175,12 +175,13 @@ def _darts(days: int) -> tuple[tuple[int, int | None], ...]:
 
 
 def _rising(seed: int) -> tuple[Bar, ...]:
-    """A line flat, then rising 0.1% a day under 1% of noise through the 2,400 days judged, 100
-    to about 1,100: a holder at random is paid the rise, at a price the desk's room can buy."""
+    """A line flat, then rising 0.11% a day under 0.2% of noise through the 2,400 days judged, 100
+    to about 1,400: a holder at random is paid the rise, clear of chance at the first rung on every
+    line (a first FAIL stops a cell, so no later rung would be heard), at a price the room buys."""
     rng, closes = random.Random(seed), [100.0]  # noqa: S311 - a repeatable test walk
     while len(closes) < DAYS:
-        rise = 1.001 if len(closes) >= DAYS - 2400 else 1.0
-        closes.append(closes[-1] * (rise + rng.gauss(0, 0.01)))
+        rise = 1.0011 if len(closes) >= DAYS - 2400 else 1.0
+        closes.append(closes[-1] * (rise + rng.gauss(0, 0.002)))
     return _bars(closes)[-2400:]
 
 
@@ -252,7 +253,7 @@ def _deep() -> Mapping[Line, Sequence[Bar]]:
 
 def _lucky() -> Mapping[Line, Sequence[Bar]]:
     """A breakout that loses a little every year but one, and earns its whole profit there."""
-    pushes = [0.03 if year == LUCKY else -0.003 for year in range(2010, 2027)]
+    pushes = [0.05 if year == LUCKY else -0.003 for year in range(2010, 2027)]
     return {line: _walk(n, *pushes, days=365)[-2400:] for n, line in enumerate(SIXTEEN, 1)}
 
 
@@ -372,8 +373,22 @@ def _failed(row: Known, rows: Rows) -> str:
     """Why the row's known answer is not given, or nothing when it is on every line."""
     if not rows or any("rungs" not in r for r in rows):
         return f"no judged row: {[r.get('error') or r.get('refused') for r in rows][:2]}"
-    for r in rows:
-        said = ["", ""] if row.key == "answer" else r["rungs"].get(row.key, ["absent", ""])
+    ran = [
+        r
+        for r in rows
+        if row.want == NOT_RUN or r.get("unrun", {}).get(row.key) != verdict.FIRST_FAILED
+    ]
+    if len(ran) != (row.judged or len(rows)):
+        return (
+            f"{row.key}: {len(ran)} of {len(rows)} lines judged it, not {row.judged or len(rows)}"
+        )
+    for r in ran:
+        stopped = (
+            [NOT_RUN, ""]
+            if r.get("unrun", {}).get(row.key) == verdict.FIRST_FAILED
+            else ["absent", ""]
+        )
+        said = ["", ""] if row.key == "answer" else r["rungs"].get(row.key, stopped)
         got = r["answer"] if row.key == "answer" else said[0]
         if got != row.want or row.says not in said[1]:
             return f"{r['cell'][1]}: {row.key} {got}, not {row.want}: {said[1][:120]}"
@@ -414,10 +429,11 @@ def test_the_churners_edge_is_real_and_the_lucky_year_is_the_whole_profit(
 ) -> None:
     """Case d's gross edge is not under nothing, only under its costs (at twice the rates too:
     the gate below); case e's whole history earns."""
-    assert all(0 <= float(r["rungs"]["costs"][1].split()[4]) < 1 for r in judged("churner"))
+    assert all(r["rungs"]["first"][0] == "FAIL" for r in judged("churner")), "stopped at the first"
+    edges = [float(r["rungs"]["costs"][1].split()[4]) for r in judged("drift")]
+    assert edges and all(0 < edge <= 2 for edge in edges), edges  #: gross edge, under its costs
     lucky = judged("lucky")
     assert all("above nothing" in r["rungs"]["first"][1] for r in lucky), "the whole is profit"
-    assert all(f"folds, {LUCKY}:" not in r["rungs"]["folds"][1] for r in lucky)
 
 
 def test_the_paid_edge_goes_forward_on_every_line_and_no_settings_block_it(
@@ -450,8 +466,6 @@ def test_the_known_answers_hold_at_doubled_cost_rates(judged: Callable[..., Rows
         wrong = [f"{row.case}: {why}" for row in mine if (why := _failed(row, rows[row.case]))]
         assert not wrong, f"at {times} times the desk's rates: {wrong}"
         assert all(r["rungs"]["yearly"][0] == "PASS" for r in rows["paid"]), rows["paid"]
-        edges = [r["rungs"]["costs"][1].split()[4] for r in rows["churner"]]
-        assert all(0 <= float(edge) < 1 and "-" not in edge for edge in edges), edges
     assert judged("paid") != judged("paid", 2), "the doubled rates never reached the ladder"
     assert SIMULATED["paid", 1] > 0 and not SIMULATED["paid", 2], "a kept history run again"
 

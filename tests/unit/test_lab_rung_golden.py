@@ -107,29 +107,10 @@ GOLDEN = [
     (
         "FAIL",
         {
-            "ci": (
-                "DOUBT",
-                "the mean gain beyond the bills lies in -0.0093 to 0.0091 after costs; "
-                "needs above nothing",
-            ),
-            "costs": ("FAIL", "the edge holds to 1.2 times the costs; needs 2"),
-            "cpcv": (
-                "FAIL",
-                "92 trades in 6 stretches, 5 purged at the cuts; of 15 splits with 2 held out, "
-                "chosen in-sample in 9, lost out-of-sample in 6 of those, a stretch "
-                "consistency of 0.33; chosen in all and lost in none asked",
-            ),
-            "fit": ("FAIL", "the first rung did not pass it, so no running rule is set beside it"),
             "first": (
                 "FAIL",
                 f"97 trades judged, their mean gain {COST} -0.03 standard errors above "
                 "nothing; 30 trades and 2 asked",
-            ),
-            "late": ("FAIL", "the first rung did not pass it, so nothing is priced a bar late"),
-            "liquidity": ("FAIL", "the first rung did not pass it, so its volume is not read"),
-            "regimes": (
-                "FAIL",
-                "first window FAIL, second DOUBT, cut at 2018-06-08; both must pass",
             ),
         },
     ),
