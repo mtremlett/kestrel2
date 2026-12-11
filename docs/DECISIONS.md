@@ -3879,5 +3879,5 @@ His words, Fri 11 Dec, to seat #859: "if a card is justified ... always add". pa
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-11 — fills-replay red three nights on one fill: carded
-His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified ... if a card is justified and enables us to reach our goals and north star then always add." money-fills-replay-zoo-mu-holds (red record job-fills-replay, 9-11 Dec); max_open_plan_boxes 20 -> 21.
+His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified ... if a card is justified and enables us to reach our goals and north star then always add." money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
