@@ -222,7 +222,7 @@ def polled_round(
         for line in rota
         if venues.open_at(line.venue, now) or venues.open_at(line.venue, now - settled)
     ]
-    stale, _ = _asked(hot, mine, now, ask)
+    stale, _ = _asked(hot, mine, now, ask, len(live.POLLED_CLIENTS[minutes]))
     refusals = sum("pacing" in words.lower() for words in stale)
     words = (
         f"polled {minutes}-minute round: {len(mine)} requests, {len(stale)} stale, "
