@@ -227,11 +227,32 @@ def _unread(root: Path, lines: Sequence[Line], due: Mapping[str, Line], day: dat
     halt.note(root, day, unread, (line.symbol for line in lines))
 
 
+@dataclass(frozen=True)
+class Loss:
+    """One record's pounds lost (negative: gained), with the session it was made in."""
+
+    day: date
+    pounds: Decimal
+
+
+def _guarded_session(day: date, losses: Sequence[Loss]) -> date:
+    """The session the day limit guards: today's when its record is kept, else the last day
+    before it that a traded line's venue was open (risk.Standing.day_loss, 'the last published
+    session'; the one calendar, venues.sessions). Only a loss dated it counts, and only the
+    day's ISO week is read, so Friday's never limits Monday (#2039)."""
+    if any(n.day == day for n in losses):
+        return day
+    first = day - timedelta(days=14)
+    open_days = {on for v in {x.venue for x in TRADED} for on in venues.sessions(v, first, day)}
+    return max(on for on in open_days if on < day)
+
+
 def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     """WHERE THE BOOK STANDS AGAINST ITS LOSS AND ORDER-RATE LIMITS when the day opens
-    (canon B1, risk.loss_limit): the day's loss is the pounds the week's last record lost
-    (0 when it gained or was withheld), the week's the net pounds lost over the records of
-    day's own ISO week, and the new lines the lines first bought today. THE ZOO STANDS APART
+    (canon B1, risk.loss_limit): the day's loss is the pounds lost on the guarded session
+    (_guarded_session; 0 when it gained, was withheld or has no record), the week's the net
+    pounds lost over the records of day's own ISO week, and the new lines the lines first bought
+    today. THE ZOO STANDS APART
     (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out the zoo's part of each
     record (Record.zoo: its costs and open trades too) and its lines, and the zoo's own (zoo)
     counts them alone, so neither spends the other's."""
@@ -239,14 +260,14 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     kept = records(root)
     old = any(r.own is None and r.zoo is None for r in kept)  #: only these need the trips
     made = _zoo_made(root) if old and any(is_zoo(f.order_id) for f in fills) else {}
-    iso, this = day.isocalendar()[:2], list[Decimal]()
+    iso, this = day.isocalendar()[:2], list[Loss]()
     for r in reversed(kept):  #: in day order: the week's are read back from the last
         if (on := r.day.isocalendar()[:2]) < iso:
             break
-        this += [_part(r, zoo, made)] if on == iso else []
-    this = this[::-1] or [Decimal(0)]
-    lost = -this[-1]
-    week = sum(this, Decimal(0))
+        this += [Loss(r.day, -_part(r, zoo, made))] if on == iso else []
+    session = _guarded_session(day, this)
+    lost = sum((n.pounds for n in this if n.day == session), Decimal(0))
+    week = sum((n.pounds for n in this), Decimal(0))
     bought = {
         f.symbol
         for f in fills
@@ -254,7 +275,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     }
     return Standing(
         max(lost, Decimal(0)),
-        max(-week, Decimal(0)),
+        max(week, Decimal(0)),
         len(bought),
         _fall(root, day, kept, zoo, made),
     )

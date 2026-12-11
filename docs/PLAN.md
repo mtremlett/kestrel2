@@ -716,7 +716,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       silent on VUAG's real-time bar keeps VUAG's history bar marked history; one reporting ushmds 2105 keeps AAPL as a gap
       naming ushmds and writes no bar. Model: sonnet.
       {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
-- [ ] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
+- [x] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
       '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 on 5 Dec; pattern 10's debt, no test reads a down
       gateway as RED; root-blocker row 15 (notes register); his Fri 11 Dec 11:47 'they need to be top priority'): `quality.hover`
       answers "data quality UNKNOWN: broker unreachable since ..." and exits 0, so a down gateway never rings the RED alarm.
@@ -2219,6 +2219,9 @@ his PC with the desk's own client id (222), never 4001.
       written first: every code in the table, replayed through a recorded-tape fake gateway, gives its one typed answer; a code
       not in the table is named. Model: sonnet.
       {id: paper-gateway-answer-table; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/listing.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer}
+- [ ] **A conversation with the gateway ends at one overall time limit, however slowly the gateway sends, never a job left hanging on a read**
+      (red record: job-keeper-live failed 53 times in 24 h, last killed after 55 seconds inside a socket read; `paper.dial` only limits the wait between messages, so a gateway that keeps sending news but never the bars holds the read open indefinitely; pattern 24)
+      {id: paper-dial-one-whole-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline}
 
 ## Phase 4 — the ladder
 
@@ -3501,7 +3504,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
       Model: sonnet.
       {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
-- [ ] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
+- [x] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
       TP3 signals he can trade by hand; today's line, O239's 'the action, the ticker and the price, nothing else', leaves him
       without the stop or targets the signal already holds): `Signal.said` for a BUY names the price, the stop
       (`Signal.stop`), TP1, TP2 and TP3 (`Signal.targets`) and the rule; a TP or SELL names its price and the rule. Each event
@@ -3526,6 +3529,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-trials-register-streamed; outcome: ag; evidence: R-RUNNER-432; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_the_register_of_trials_is_read_a_line_at_a_time_never_whole}
 - [ ] **The ladder command judges a set's faults on the cells its pass judged, never on old kept cells its plan no longer holds** (red record: EPON's results file, Fri 11 Dec 11:40: 48,594 kept cells against the pass's 39,300 planned; 8,096 are rows from older code, their unrun note naming rung modules long deleted, and 2,432 of them FAULT; L20; pattern 8, two homes for one rule): `ladder.door` runs the 1% NOT PUBLISHED rule over `Kept.rows()`, every row the file ever kept, while `ladder_table` runs it over the pass's own cells only. So the command says NOT PUBLISHED, and exits 1, because of cells no pass judges any more, and no EPON rule can reach the A-GATE while that holds. The door's FAULT lines and its exit read the same cells the set's table judged, one home for the rule. Gate, written first: a results file holding three FAULT rows for cells outside the set's plan and three FAIL rows for its planned cells exits 0, with no FAULT line; a FAULT row on a planned cell still exits 1 and names its rung. A6 blind review (the ladder's judgement). Model: sonnet.
       {id: rungs-door-faults-own-cells; outcome: ag; evidence: ladder-epon-2026-12-11-stale-cells-fault; files: lab/ladder.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_door_judges_faults_on_the_sets_planned_cells_never_an_old_kept_cell}
+- [ ] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
+      39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
+      05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
+      register); runner side dd6027f spares a publishing pass 4 h): `judge` builds the store's bars twice through `make()`,
+      publish re-reads the 98 MB results file, and the pool's heartbeat stops with its workers. Root: the heartbeat goes on
+      through publishing at its BEAT_SECONDS naming its phase ("publishing", "weather"); the set's cells come from the pass in
+      hand and its bars from one `make()`. Gate, written first: a pass whose publish takes three beats writes three beats naming
+      its phase, with a second `make()` and a whole re-read of the results file forbidden. Model: sonnet.
+      {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
 
 ## Phase 5 — the edge
 
