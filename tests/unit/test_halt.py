@@ -216,7 +216,7 @@ def test_each_morning_one_list_names_every_blocker_and_every_signal_it_blocked(
     assert (
         halt.morning(tmp_path, MON)[Blocker.BROKER] == (again,) and halt.stopped(tmp_path, MON) == 1
     )
-    path = next((tmp_path / halt.BLOCKED).glob("2025-11-10*"))
+    path = next((tmp_path / halt.BLOCKED).glob("2025-11-10*.csv"))
     path.write_text(path.read_text("utf-8").replace("BROKER", "WEATHER"), "utf-8")
     for read in (halt.morning, halt.stopped, halt.listed):
         with pytest.raises(ValueError, match="blocker"):
