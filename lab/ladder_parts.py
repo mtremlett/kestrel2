@@ -8,8 +8,7 @@ from __future__ import annotations
 import hashlib
 import math
 from array import array
-from bisect import bisect_left, bisect_right
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -20,9 +19,9 @@ from typing import Any, overload
 from desk import keeper
 from desk.command import CAPITAL
 from desk.lines import Line
-from desk.orders import Leg, Settings
+from desk.orders import Settings
 from desk.store import Bar
-from lab import cell, folds, market, reproduce, rung, trials, verdict
+from lab import cell, folds, market, reproduce, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.reproduce import Reproduction
@@ -92,36 +91,10 @@ def leave(group: Sequence[Cell], shared: Shared, bars: Bars, pounds: Rates) -> H
     return left
 
 
-def marked(
-    lines: Iterable[tuple[Verdict, Sequence[Bar]]], pounds: Rates
-) -> defaultdict[date, Decimal]:
-    """The lines' trades' pounds by day, marked to each close: the first day from the buy's fill,
-    the last to the sale's, each leg's costs on its own day; a trade's days add to its gain after
-    costs. A day of a trade its line holds no bar for is refused by name."""
-    book = defaultdict[date, Decimal](Decimal)
-    for first, own in lines:
-        line, held = first.key.cell.line, [bar.day for bar in own]
-        for p in first.trades:
-            buy, sale = p.held
-            run = held[bisect_left(held, buy) : bisect_right(held, sale)]
-            if run[:1] != [buy] or run[-1:] != [sale]:
-                raise ValueError(f"{line.symbol} holds no bar on {buy} or {sale}, a trade's day")
-            price = p.paid / (p.shares * rung.rate(line, pounds, buy))
-            bought = rung.leg(line, pounds, p.shares, Leg.BUY, price, buy)[1].total
-            at = (
-                own[bisect_left(held, day)].close * rung.rate(line, pounds, day) for day in run[:-1]
-            )
-            worth = [p.paid, *(p.shares * value for value in at), p.received]
-            for day, now, before in zip(run, worth[1:], worth, strict=False):
-                book[day] += now - before
-            book[buy] -= bought
-            book[sale] -= p.costs.total - bought
-    return book
-
-
 class Packed(Sequence[Bar]):
     """A line's bars held as numbers (44 bytes a bar, not a `Bar`'s 628): each price a whole number
-    at the line's one count of decimals, the day as its ordinal; reading gives the same `Bar`s."""
+    at the line's one count of decimals, the day as its ordinal, the volume beside them. Reading
+    gives the same `Bar`s, equal to the last digit."""
 
     def __init__(self, bars: Sequence[Bar], places: int) -> None:
         self._places = places
@@ -167,7 +140,8 @@ def pack(bars: Sequence[Bar]) -> Sequence[Bar]:
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
     """The cell as judged from its first bar and its market's (no day is judged without its
     market), with its bars (a proxy's where one stands in, beside the proxy's own market). A
-    market the keeper refuses has no first bar: the row and the retail rung name it (#2293)."""
+    market the keeper refuses has no first bar to start from: the cell's own row and the basket's
+    retail rung each read it again and name that gap (#2293)."""
     own = bars(c.line)
     if proxy := _proxy(c.line, own, bars):
         c, own = Cell(c.strategy, proxy, c.start, c.end), bars(proxy)
@@ -180,8 +154,8 @@ def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
 
 
 def _pool(rule: str, shared: Shared, bars: Bars, pounds: Rates) -> verdict.Pool:
-    """The rule's lines that can be judged (one that waits is left out of the folds; a proxy is
-    pooled once); only the rule at hand is kept, its bars being most of the memory. Its family
+    """The rule's lines that can be judged; one that waits is left out of the folds. A proxy is
+    pooled once. Only the rule at hand is kept: its bars are most of the memory. Its family
     (easing 1) is every trial of the rule in every register of the folder the run named."""
     if rule not in shared.pools:
         shared.pools.clear()
@@ -243,10 +217,11 @@ def _declared(
     found: tuple[Sequence[Any], Sequence[str]],
     months: Rates,
 ) -> dict[str, Any]:
-    """The cell's answers with each rung its module declares (`rung.found`) added, judged on the
-    first rung's verdict and the bills line's `months` (`Rung.cleared`); the row's one answer is
-    read again with them (`_answered`), so a declared soft rung's WEAK counts on the scorecard, and
-    `every` is its PASS with `verdict.gates`. A module that declares none is named unrun; a cell
+    """The cell's answers with each rung that its module declares (`rung.found`) added, judged
+    on the first rung's verdict and the bills line's `months` (`Rung.cleared`); the row's one
+    answer is read again with them present (`_answered`), so a declared soft rung's WEAK counts on
+    the scorecard, and `every` is that
+    answer's PASS with `verdict.gates`. A rung module that declares none is named unrun. A cell
     with no first rung (the author's result not reproduced) has none to read."""
     declared, waiting = found
     if "trades" not in judged:
@@ -269,8 +244,8 @@ def _declared(
 
 
 def _rated(c: Cell, pounds: Rates, dollars: bool, months: Rates) -> list[str]:
-    """The rates in a cell's key, each to its end: the pound's days (where its line or the pool
-    holds dollars) and the bills line's months from its start (rung 3)."""
+    """The rates in a cell's key, each to its end: the pound's days, where its line or the pool
+    holds one in dollars, and the bills line's months from its start, which rung 3 clears."""
     days = sorted(d for d in pounds if d <= c.end and (c.line.currency != "GBP" or dollars))
     held = [f"bills {m} {r}" for m, r in months.items() if c.start.replace(day=1) <= m <= c.end]
     return [f"{d} {pounds[d]}" for d in days] + held
@@ -278,9 +253,10 @@ def _rated(c: Cell, pounds: Rates, dollars: bool, months: Rates) -> list[str]:
 
 def _answered(was: str | None, rungs: dict[str, list[str]]) -> str | None:
     """The row's one answer by the one rule (`verdict.answered`) over its rungs as written. A row
-    unanswered, or short at a HARD gate, keeps the answer judged (a HARD gate's WEAK does not say
-    THIN or DOUBT). Past them a WEAK is weak to the scorecard, a doubted yearly Sharpe is its stop,
-    and a row short of a HARD or SOFT rung stopped at a hard fail (`verdict.one_answer`)."""
+    unanswered, or short at a HARD gate, keeps the answer judged: no declared rung is HARD, and
+    a HARD gate's WEAK (`verdict.reported`) does not say THIN or DOUBT. Past them a WEAK is weak
+    to the scorecard, a doubted yearly Sharpe is its stop, and a row short of a HARD or SOFT rung
+    stopped at a hard fail (`verdict.one_answer`)."""
     if was is None or any(rungs[n][0] != Answer.PASS.name for n in verdict.HARD if n in rungs):
         return was
     said = {name: Answer.DOUBT if a == "WEAK" else Answer[a] for name, (a, _) in rungs.items()}
