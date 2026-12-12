@@ -443,101 +443,27 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **The greenkeeper and the US stream never share a gateway client id**
       {id: data-green-client-own-id; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_one}
-- [x] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
-      06:40, 93 of 101 keeper runs FAILED on `MISSED: stale: AI3` alone, so a real keeper failure is invisible; pattern 20, one
-      line never stops the step): `keeper.main` adds `stale(home / HOT, POLLED_LINES, now)` to its misses (#4419). A traded
-      line's stale daily bars stay a MISSED, exit 1; a studied or watched line's (polled, not traded) are one done line,
-      `stale, not traded: <line>: daily bars end ...`, in the receipt and on stdout, exit 0; the hover still judges its cells.
-      The old test (data-keeper-stale-polled's check, its name kept) now asserts that done line: its outcome changed by this
-      rule, the options and reason written in the data part of docs/DECISIONS.md. Why the broker gives AI3 no bar since 7 Dec
-      is not this box. Gate, written first: a fresh traded line and a studied line a week stale, the keeper exits 0 naming the
-      studied line; a traded line a week stale still exits 1. Model: haiku.
+- [x] **A studied line's stale daily bars are named in the keeper's line, never its failure**
       {id: data-keeper-studied-stale-named; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper.py, docs/DECISIONS.md; check: tests/unit/test_keeper.py::test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper}
-- [x] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
-      outage lost London's 16:29 minute and no keeper asked it again, so the 22 London lines' 1m cells stay red, golden IITU
-      among them; 8 and 9 Dec every line holds 16:29): `keeper_live.polled_round` asks only lines whose venue is open now,
-      while `rounds` and `streamed_round` already ask a venue settled within its time of closing. `polled_round` takes
-      `settled` as `rounds` does (`keeper.SETTLED`, passed in by `keeper.polled`) and asks a line of its rota whose venue is
-      open or closed within it, so the rounds after a close fill the minutes a blip lost. The US close's settle past the
-      runner's 21:05 window is the runner's. Gate, written first: a polled round five minutes after London's close asks the
-      London lines of its rota; one an hour after asks none. Model: haiku.
+- [x] **A polled round asks a shut venue's last minutes within the settle time**
       {id: data-polled-settle-after-close; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time}
-- [x] **The hover's cells are one list, each span judged once** (red record: Thu 10 Dec 17:18 the hourly table showed `1h: 57%
-      fresh, 16 faults` for both databases alike; 152 of the 600 cells, 68 of 17:48's 245 red, are one file's span counted
-      twice; pattern 8): `bars._read` reads a span from the file of its home (`bars.files(path)[SPANS[span].home]`), so the
-      short database's 1h, 4h, daily and 1wk cells are the long one's read again, and `hover` and `table` count them twice.
-      One public `quality.judged(paths, lines, now)` gives every cell once: a span is judged under the first database whose
-      path reaches its file, never again; `hover` and `table` both read it, and the runner's greenkeeper can read the same
-      list in place of `_cells` (its change is the runner's). Green and RED still read the golden lines alone. Gate, written
-      first: two database paths over one planted store; `judged` gives the 1h cell once and the 5m cell under each, and the
-      hover's share counts each once. Model: haiku.
+- [x] **The hover's cells are one list, each span judged once**
       {id: data-hover-cells-judged-once; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_hovers_cells_are_one_list_each_span_judged_once}
-- [x] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
-      17:49, 18:15, 18:30 and 19:05: every traded US line "parked live, not traded: no ended bar in the last 15 minutes", while
-      the same rounds say "newest bar landed 9-10 minutes after it ended"; pattern 10, a red that is not real): `keeper._ended`
-      reads `bars.five(hot, line, now - LATE, now)`, which picks bars by when they *start*, so a bar that finished 10 minutes ago
-      (started 15) is left out and the line is set aside at a 10-minute delay, not `LATE`'s 15; `quality.covered` counts it
-      towards the set-aside cap, and `delays` leaves it out. `_ended` reads from `now - LATE - live.BAR` and keeps only the bars
-      that finished within `LATE`, so a line is set aside only when its newest finished bar is more than 15 minutes old. Gate,
-      written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
-      finished 20 minutes ago is still set aside. Model: haiku.
+- [x] **A US line whose newest bar finished ten minutes ago is never set aside as late**
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
-- [x] **A slow history farm costs London's five-minute round one wait, never one wait per line** (red record
-      job-keeper-2026-12-11-0806: from 08:04 every LSE round kept 0 of 13 lines, each "no IBKR real-time data on paper for VUAG:
-      bars.<locals>.talk waited 30 s at each step: timed out"; data-hover RED from 08:07. Measured 08:27-08:31 from a fresh client:
-      the gateway named eufarm and euhmds OK, and every history question took 30.2 s whatever its size, 10 minutes, 30 minutes or two
-      hours; so a round asking 13 lines one after another needs over six minutes inside a five-minute round): `live.ibkr`'s round
-      asks its lines side by side, each on its own client id from the one table in `desk/live.py` (a few ids, never 222 to 233), so a
-      round's lines wait together and the round ends within one history wait plus the pacing; each line is still refused alone in the
-      gateway's words. After paper-history-own-wait. Gate, written first: a round of 13 lines whose fake gateway answers each after
-      the same delay ends within twice that delay and keeps all 13; one line refused leaves the other 12 kept. Model: sonnet.
+- [x] **A slow history farm costs London's five-minute round one wait, never one wait per line**
       {id: data-london-round-side-by-side; outcome: fl; evidence: job-keeper-2026-12-11-0806; after: paper-history-own-wait; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line}
-- [x] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it** (red
-      record: Fri 11 Dec, the greenkeeper's hourly passes killed at 3,300 s since 01:00, their last frame `desk/bars.py:319`, the
-      `fetchall` of `_read`, a store read with no deadline; the data stuck at 69% fresh; pattern 24, a wait with no end): a reader
-      the one opener makes (`bars.opened(reader=True)`) carries a deadline, `bars.READ_SECONDS`, named with its measured reason; a
-      read past it is interrupted (sqlite's progress handler) and raises `StoreWait` naming the store, the line and the span, so its
-      caller names that line and goes on. No retry, no sleep. Gate, written first: a read held past the deadline raises StoreWait
-      naming VUAG within twice the deadline; a quick read returns its rows unchanged. Model: sonnet.
+- [x] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it**
       {id: data-store-read-deadline; outcome: fl; evidence: job-greenkeeper-2026-12-11; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_store_read_past_its_deadline_raises_storewait_naming_the_line}
-- [x] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute** (red record
-      job-keeper-2026-12-11: "no IBKR real-time data on paper" on VUAG, AAPL, IDTL and others about 390 times since 23 Nov,
-      intermittent, so never a subscription; the US history farm ushmds reports 2105, down, at every handshake on 11 Dec;
-      root-blocker row 1 (notes register); his ruling, IBKR first for every bar, free archives fill gaps only through the one writer): in
-      `live.ibkr`'s round, a line the real-time answer leaves silent is asked once for IBKR's history bar of the same five
-      minutes, kept and marked as from history; a line whose farm the gateway reports down (2105, the farm named) is kept as a
-      named gap with the farm's code, which the backfill's ranked sources fill through the one writer (`desk/backfill.py`). The
-      live round never writes another source's bar. After data-london-round-side-by-side. Gate, written first: a fake gateway
-      silent on VUAG's real-time bar keeps VUAG's history bar marked history; one reporting ushmds 2105 keeps AAPL as a gap
-      naming ushmds and writes no bar. Model: sonnet.
+- [x] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute**
       {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
-- [x] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
-      '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 on 5 Dec; pattern 10's debt, no test reads a down
-      gateway as RED; root-blocker row 15 (notes register); his Fri 11 Dec 11:47 'they need to be top priority'): `quality.hover`
-      answers "data quality UNKNOWN: broker unreachable since ..." and exits 0, so a down gateway never rings the RED alarm.
-      Root: a broker unreachable past its daily restart window is RED with the time it went and the gateway's own words, exit 1,
-      and the alarm speaks once; inside the restart window it stays UNKNOWN. Gate, written first: a gateway unreachable since
-      09:18 at 09:40 reads 'data quality RED: broker unreachable since 09:18' and the hover exits 1; the same at 03:05 inside the
-      restart reads UNKNOWN. Model: sonnet.
+- [x] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN**
       {id: data-hover-gateway-down-red; outcome: fl; evidence: his-2026-12-11; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when}
 - [x] **A daily line the broker never answered is asked again on every call until it answers, never left stale for the day**
       {id: data-unasked-daily-asked-again; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_set_aside_one_is_not}
-- [x] **A slow history farm costs the one-minute round one wait, never one wait per line** (red record job-keeper-live-2026-12-11:
-      45 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; every IBKR history question took 30.2 s on 11 Dec,
-      so `--live`'s two lines asked one after another, PACING 3 s apart, need 63 s inside a 55 s run; pattern 24, the same cause
-      data-london-round-side-by-side fixed for the five-minute round): `keeper_live.minute_round` asks its lines side by side through
-      `keeper_live.together`, each on its own client id from the one table in `desk/live.py` (MINUTE_CLIENT and one more), so a
-      round ends within one history wait plus the pacing; each line is still refused alone in the gateway's words. Gate, written
-      first: a minute round of two lines whose fake gateway answers each after the same delay ends within one and a half delays and
-      keeps both; one refused leaves the other kept. Model: sonnet.
+- [x] **A slow history farm costs the one-minute round one wait, never one wait per line**
       {id: data-minute-round-side-by-side; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps_both}
 - [x] **A minute the live store refuses is named and the resident stream goes on, its held trades kept for the next minute**
-      (red record job-keeper-stream-2026-12-11: 3 failures, "desk.bars.NoRound: market_live.db: no round begun: database is locked";
-      pattern 20, one refused write ending every US line's stream and dropping the trades held in memory): in `keeper_live.hold`,
-      a minute's `streamed_round` refused by the store (`bars.NoRound`) is counted and named in the stream's words, holder included;
-      the tape keeps its trades, and the next minute's round keeps them as bars, since it asks from the newest kept minute's end. No retry,
-      no sleep. Gate, written first: a fake store locked for one minute of three leaves the stream running, names the refused
-      minute, and keeps that minute's bar at the next round. Model: sonnet.
       {id: data-stream-locked-minute-named; outcome: fl; evidence: job-keeper-stream-2026-12-11; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next}
 - [x] **A line the live round cannot get says it was IBKR's history question that went unanswered, and the gateway's words, never "no real-time data"**
       {id: data-live-refusal-names-history; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never_real_time_data}
@@ -545,13 +471,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-daily-refusal-names-ibkr; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_refused_names_ibkrs_own_words_beside_its_archive_bar}
 - [x] **A slow history farm costs a polled round one wait, never one wait per line**
       {id: data-polled-round-side-by-side; outcome: fl; evidence: job-keeper-polled-5-2026-12-11; files: desk/live.py, desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line}
-- [x] **The one-minute round finishes within its minute, naming any line IBKR's history service hasn't answered, instead of being killed by the runner** (red record job-keeper-live-2026-12-11: 124 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; the history service answers each request in about 30.2 s and `paper.HISTORY_SECONDS` lets a request wait 120 s, but `keeper_live.minute_round` has no deadline of its own, so a slow answer runs past the runner's 55 s and the round is killed with nothing kept and nothing named; #4705 asking the lines side by side does not bound a single slow answer; pattern 24, a wait added inside a step with its caller's timeout left alone; his ruling, IBKR first for every bar): the round waits for its answers only up to `keeper_live.MINUTE_ROUND_SECONDS`, set inside the job's 55 s; each line unanswered at the deadline is named stale as "IBKR history unanswered within N s", the answered lines are kept, and an unfinished request never keeps the process from ending (no executor join on exit). Gate, written first: a fake gateway that answers VUSA at once and holds IDTL past the deadline makes the round end within the deadline plus a margin, keep VUSA's bars and name IDTL. Model: sonnet.
+- [x] **The one-minute round finishes within its minute, naming any line IBKR's history service hasn't answered, instead of being killed by the runner**
       {id: data-minute-round-own-deadline; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_other}
 - [x] **The one-minute keeper's question to the gateway ends inside the job's 55 seconds, so a slow history answer is a named stale line, never the whole job killed with nothing kept**
-      (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read; `paper.bars` now takes its caller's overall limit (#4780), but `live.newest_minutes`, the `--live` and polled rounds' one-minute question, passes none, so each ask still waits `paper.HISTORY_SECONDS` (120 s); the paper card paper-bars-callers-deadline named this caller DATA's next card; pattern 24). Root: `live.newest_minutes` passes `within=live.MINUTE_SECONDS`, one named constant under the job's 55 s (two clients ask the round's lines side by side, so one wait bounds the round); a TimeoutError from the door is already worded by `live.minutes` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one question through `live.minutes` with its default `newest` is asked with `within <= live.MINUTE_SECONDS < 55`. Today it passes None. Model: sonnet.
       {id: data-minute-question-callers-limit; outcome: fl; evidence: job-keeper-live; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_seconds}
 - [x] **The five-minute round's question to the gateway ends inside the keeper job's 240 seconds, so a slow history answer is a named stale line, never the whole London or US round killed with nothing kept**
-      (red record job-keeper: 'no end after 240 seconds' in a socket read, and keeper-polled-5/15 'no end after 1800 seconds' in the same read; #4796 gave the one-minute question its limit, but `live.ibkr`'s five-minute question defaults to `paper.newest`, which passes no `within`, so each ask waits `paper.HISTORY_SECONDS` (120 s), and a silent line is asked again: 2 x 120 s is the job's whole 240 s; pattern 24; his ruling, IBKR first for every bar). Root: `live.ibkr`'s default five-minute question is `paper.bars` at "5 mins" with `within=live.ROUND_SECONDS`, one named constant chosen so that the round's worst case, every line asked twice in batches of `SIDE_BY_SIDE`, ends under 240 s; a TimeoutError is already worded by `_answered` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one line asked through `live.ibkr` with its default question is asked with `within <= live.ROUND_SECONDS` and `2 * ceil(13 / SIDE_BY_SIDE) * ROUND_SECONDS < 240`. Today it passes None. Model: sonnet.
       {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
 - [x] **The data-quality red line says which price source refused each hole it could not fill, and its words** (set aside job-quality-red2-1145199638, root-blocker row 67: job quality RED twice on 3LGO's 7 sessions missing from 2015-06-08, its record only saying "unfilled N", so it cannot tell a source that refused from one that answered empty and the hole is asked again forever; pattern 10, the silent failure)
       {id: data-quality-red-names-refusals; outcome: fl; evidence: job-quality; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line}
@@ -598,6 +522,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-stream-hears-through-quiet-spells; outcome: fl; evidence: job-keeper-live; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: paper-quiet-wait-leaves-the-wire-readable; check: tests/unit/test_keeper_live.py::test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit}
 - [x] **A polled round whose lines answer slowly ends inside the runner's 30 minutes, naming each unanswered line, never the whole round killed with nothing said** (red record job-keeper-polled-5: 4 failures in 24 h, job-keeper-polled-15: 3, each 'no end after 1800 seconds' in a socket read. The one-minute round got its own overall limit (`keeper_live.MINUTE_ROUND_SECONDS`), but `keeper_live.polled_round` still calls `_asked` with no `seconds`, so `_answered` waits for its workers "as long as it takes". Any wait that no layer limits (a listing lookup, a layer of the door not yet bounded) therefore runs past the runner's 1800 s, the round is killed, and the bars it already has are never written or reported; pattern 24; his ruling, IBKR first for every bar). Root: one named constant `keeper_live.POLLED_ROUND_SECONDS`, under 1800 with room for the listing lookup's 150 s and the round's two writes (1500), which `polled_round` passes to `_asked`. `_answered` already refuses a line unanswered by then as "IBKR history unanswered within N s", so it is counted stale. No retry, no change to the rate. Gate, written first: with `POLLED_ROUND_SECONDS` patched to 0.3, a polled round of three lines, one of which blocks for 30 s, ends in under 2 s with "1 stale" in its words, and the other two lines' minutes are kept. Today it waits the 30 s. Model: sonnet.
       {id: data-polled-round-own-deadline; outcome: fl; evidence: job-keeper-polled-5; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
+- [ ] **The keeper's five-minute round stops waiting after its own time limit, names each London or US line that did not answer, and keeps the rest, so one slow broker answer can no longer get the whole keeper job killed at 240 seconds**
+      (red record job-keeper: 3 failures in 24 h, each 'no end after 240 seconds', the last one stuck in a socket read. Today the one-minute round (#4902) and the polled rounds (#4934) each got their own wall-clock limit. The five-minute round did not: `keeper_live.together` asks its lines through a `ThreadPoolExecutor` whose `with` waits for every request, however long. `keeper.keep`'s `_within(five, ..., SPENT/2)` only refuses a request that has not started. One that has started runs on, and that includes a listing lookup that has no limit of its own (data-minute-listing-callers-limit, still waiting on MONEY). Pattern 24.) Fix at the root: `together` asks through `_answered`, the one side-by-side asker, which uses daemon workers, waits a set number of seconds in total and names each unanswered line. That removes the second way of asking side by side (A2, less code). `rounds` takes the round's limit, and `keeper.keep` passes `SPENT / 2`, the same half of the call the round already gets. No limit is raised. Gate, written first: with seven lines and one whose request never answers, `rounds` ends within its limit plus 2 s, names that line as unanswered and keeps the other six. Today it waits for the stuck request. Model: sonnet.
+      {id: data-five-minute-round-own-deadline; outcome: fl; evidence: job-keeper; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
 
 ## Phase 2 — the money path, in simulation
 
