@@ -74,6 +74,21 @@ def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
     )
 
 
+def test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line(
+    tmp_path: Path,
+) -> None:
+    """The red line names each hole no source filled with every source's own words, so a refusal
+    reads differently from an empty answer (pattern 10); past UNFILLED_SHOWN the rest is counted."""
+    path = seeded(tmp_path, {DAYS[1], DAYS[2], DAYS[3], DAYS[4]})
+    said = quality.monitor(path, [SPY], lambda _l, _d: Refused("pacing violation"), refuse, NOW)
+    assert "unfilled 4: SPY 2026-11-10: no source gives it (IBKR paper: pacing violation;" in said
+    assert "archive, backfilled: none" in said and "; and 1 more" in said
+    empty = quality.monitor(
+        seeded(tmp_path / "e", {DAYS[2]}), [SPY], lambda _l, _d: [], refuse, NOW
+    )
+    assert "IBKR paper: it gave no bar for the day" in empty
+
+
 def test_a_hole_every_source_answered_empty_is_named_never_red(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -95,9 +110,8 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     assert "RED" in said and "SPY: 1 sessions missing, the first 2026-11-16" in said
     assert said.endswith(f"; answered empty: SPY 2 sessions, the first 2026-11-10, {words}")
     first = len(asked)
-    assert quality.monitor(path, [SPY], empty, empty, NOW) == said.replace(
-        "unfilled 3", "unfilled 1"
-    )
+    again = quality.monitor(path, [SPY], empty, empty, NOW)
+    assert again.startswith(said.split("unfilled")[0] + "unfilled 1: SPY 2026-11-16")
     assert asked[first:] == [DAYS[5], DAYS[5]]  # the settled holes were never asked again
     assert len(backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT - timedelta(1))) == 2
     assert (
