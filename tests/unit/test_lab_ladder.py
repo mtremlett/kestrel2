@@ -456,7 +456,8 @@ def test_every_trial_is_counted_before_any_is_run_and_the_count_never_begins_aga
     assert (
         ladder_parts.faults([ok] * 99 + [bad])[1] and not ladder_parts.faults([ok] * 98 + [bad])[1]
     )
-    assert ladder_parts.faults([ok] * 98 + [bad])[0][-1] == "NOT PUBLISHED: 1 of 99 cells FAULT"
+    notes = ladder_parts.faults([ok] * 98 + [bad])[0]
+    assert notes[-1] == "NOT PUBLISHED: 1 of 99 cells FAULT, 99 judged"
     register.unlink()  #: results with no register beside them: refused, never counted anew
     with pytest.raises(FileNotFoundError, match="no register of trials"):
         ladder.run(tmp_path, _door({}), {}, _set(VUSA, ISF))

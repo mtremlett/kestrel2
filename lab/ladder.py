@@ -67,6 +67,7 @@ from lab.ladder_parts import (
     HANDED,
     MARKETS,
     RUNGS,
+    UNRATED,
     Shared,
     _count,
     _declared,
@@ -77,7 +78,7 @@ from lab.ladder_parts import (
     _resolve,
     faults,
 )
-from lab.ladder_preflight import UNRATED, _priced, preflight
+from lab.ladder_preflight import _priced, preflight
 from lab.market import line_for
 from lab.rung import Answer, Rates
 
@@ -264,7 +265,10 @@ def door(env: Mapping[str, str], argv: Sequence[str]) -> int:
     plans = kept.path.with_name(f"{plan.stem}.planned.json")
     run = json.loads(plans.read_text()) if plans.exists() else None  # bounded: one pass's keys
     mine = None if run is None else {tuple(k) for k in run["keys"]}
-    said, shown = faults(r for r in kept.rows() if mine is None or tuple(r["cell"]) in mine)
+    rows = [r for r in kept.rows() if mine is None or tuple(r["cell"]) in mine]
+    if not rows:
+        return code  #: entered, not yet judged (VAR's variants): no pass has ended to publish
+    said, shown = faults(rows)
     if plan.known:
         from lab import history_bars, ladder_table
 

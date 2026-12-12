@@ -277,22 +277,44 @@ def _due(was: verdict.Row, now: datetime) -> bool:
     return "error" in was and now - datetime.fromisoformat(was["tried"]) >= RETRY
 
 
+UNRATED = "a gap in the pound's rates, to be filled from DEXUSUK: "  #: the cell's words
+
+
+def _unheld(error: str) -> bool:
+    """Whether a cell's error is a hole in what it was given (a gap in the pound's rates, bars
+    not held), tried again when it is mended, not a fault of the judging."""
+    return UNRATED in error or error.startswith("Stale:")
+
+
 def faults(rows: Iterable[verdict.Row]) -> tuple[list[str], bool]:
     """One line for each rung that any judged cell FAULTed on: its share of the cells, the rung
     and the commonest reason; and whether the set's table may be published (L20): a cell with any
-    rung FAULT is a fault, and over `folds.FAULTS_PUBLISHED` of the cells stops it."""
-    judged = [row["rungs"] for row in rows if "rungs" in row]
+    rung FAULT, or that ended in an error, is a fault; over `folds.FAULTS_PUBLISHED` of the cells,
+    or with no cell judged at all, stops it."""
+    kept = list(rows)
+    judged = [row["rungs"] for row in kept if "rungs" in row]
+    broken = Counter(  #: a cell for want of rates or bars held is not judged, never a FAULT
+        str(row["error"])
+        for row in kept
+        if "rungs" not in row and "error" in row and not _unheld(str(row["error"]))
+    )
+    cells = len(judged) + sum(broken.values())
     said = []
+    if broken:
+        said.append(
+            f"FAULT: {sum(broken.values())} of {cells} cells ended in error: "
+            f"{broken.most_common(1)[0][0]}"
+        )
     for name in dict.fromkeys(n for rungs in judged for n in rungs):
         reasons = Counter(
             r[name][1] for r in judged if name in r and r[name][0] == Answer.FAULT.name
         )
         if reasons:
             why = reasons.most_common(1)[0][0]
-            said.append(
-                f"FAULT: {sum(reasons.values())} of {len(judged)} cells at rung {name}: {why}"
-            )
-    faulted = sum(any(a == Answer.FAULT.name for a, _ in r.values()) for r in judged)
-    if not (published := folds.published(faulted, len(judged))):
-        said.append(f"{NOT_PUBLISHED}: {faulted} of {len(judged)} cells FAULT")
+            said.append(f"FAULT: {sum(reasons.values())} of {cells} cells at rung {name}: {why}")
+    faulted = sum(broken.values()) + sum(
+        any(a == Answer.FAULT.name for a, _ in r.values()) for r in judged
+    )
+    if not (published := bool(judged) and folds.published(faulted, cells)):
+        said.append(f"{NOT_PUBLISHED}: {faulted} of {cells} cells FAULT, {len(judged)} judged")
     return said, published
