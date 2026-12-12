@@ -130,20 +130,16 @@ def _tell(path: Path, text: str) -> None:
 
 
 @contextmanager
-def beating(
-    path: Path, phase: str, wall: Callable[[], datetime] = lambda: datetime.now(UTC)
-) -> Iterator[None]:
-    """The heartbeat through work the pool is not in (publishing, weather): `path` written at once
-    and every BEAT_SECONDS, naming the `phase`, so the runner never reads a live pass as stalled."""
+def beating(path: Path, phase: str) -> Iterator[None]:
+    """`path` beaten at once and every BEAT_SECONDS, naming the `phase` (publishing, weather)."""
     over = threading.Event()
 
     def beat() -> None:
         while True:
-            _tell(path, json.dumps({"at": wall().isoformat(), "phase": phase}))
+            _tell(path, json.dumps({"at": datetime.now(UTC).isoformat(), "phase": phase}))
             if over.wait(BEAT_SECONDS):
                 return
 
-    path.parent.mkdir(parents=True, exist_ok=True)
     thread = threading.Thread(target=beat, name=f"beat-{phase}", daemon=True)
     thread.start()
     try:
@@ -658,7 +654,7 @@ def run(
         out.truncate(last.end)
         asking, clocks = (stop, began), (clock, faulted_at)
         why, faults = _judge(fresh, size, tasks, out, tally, asking, clocks, heart)
-    last.refresh()  #: the pass's own rows indexed, the file not read again
+    last.refresh()  #: the pass's own rows indexed
     if why:
         raise Stopped(why)
     return (

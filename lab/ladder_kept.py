@@ -30,7 +30,7 @@ class Kept:
             self.refresh()
 
     def refresh(self) -> None:
-        """Index the whole lines after `end` only, never the file again: a pass's own rows."""
+        """Index the whole lines after `end` only."""
         with self.path.open("rb") as file:
             file.seek(self.end)
             for line in file:

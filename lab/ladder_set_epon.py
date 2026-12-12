@@ -75,8 +75,7 @@ def epon(
 ) -> str:
     """A set: each rule on each line, judged and kept under the plan's own register, then its
     table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`. A
-    line with a hole no source holds is left out, named in the table (R-RUNNER-575). The heartbeat
-    goes on through the table's writing, naming its phase; `last` is the pass's own read."""
+    line with a hole no source holds is left out, named in the table (R-RUNNER-575)."""
     rules = eponymous() if rules is None else rules
     todo, notes = survivors(rules, lines, records)
     left = ladder_preflight.holed(todo, bars, market.named(home))
@@ -101,7 +100,7 @@ def planned(home: Path, plan: Plan, began: datetime, todo: Sequence[Cell]) -> No
 def pooled(make: Callable[[], Bars], last: Kept | None = None) -> Callable[..., str]:
     """`run` on the pool, the bars made in each worker by `make`, after the same pre-flight as
     `ladder.run` (L20): a set whose bars have a gap refuses to start; a missing pound day is its
-    cell's named reason, never a refused set. The pre-flight reads the bars in hand, if any."""
+    cell's named reason, never a refused set."""
 
     def go(
         home: Path,
@@ -144,8 +143,7 @@ def judge(home: Path) -> str:
     so a store that cannot answer refuses the run before it begins, never after."""
     vix = dict(collector.macro(home, "VIXCLS", datetime.now(UTC)))
     make, pounds, held = store(home)
-    bars = make()  #: the store's bars made once: the set, its pre-flight and the weather read these
-    last = Kept(home / FOLDER / f"{EPON.stem}.jsonl")
+    bars, last = make(), Kept(home / FOLDER / f"{EPON.stem}.jsonl")  #: made once, read once
     said = epon(home, bars, pounds, held, go=pooled(make, last), last=last)
     with ladder_pool.beating(home / FOLDER / f"{EPON.tag}.heartbeat.json", "weather"):
         return said + NL + weather_line(home, bars, held, vix)

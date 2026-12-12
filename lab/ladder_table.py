@@ -37,8 +37,7 @@ def publish(
     kept: Kept | None = None,
 ) -> str:
     """A judged set's table, `rungs built: n of 12` in its header, and the set's closing lines;
-    `judged` is its cells, rules and survivorship notes, of `lines` lines. `kept` is the pass's
-    own read of its results; none, the file is read here."""
+    `judged` is its cells, rules and survivorship notes, of `lines` lines."""
     todo, rules, notes = judged
     last = Kept(home / FOLDER / f"{plan.stem}.jsonl") if kept is None else kept
     whole, left = _whole(todo, rules, [last.get(tuple(batch.row(c))) for c in todo])
