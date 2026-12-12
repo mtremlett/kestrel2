@@ -134,7 +134,11 @@ BASKET = (
             "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
             "-0.48 standard errors from nothing; on the history before it, 8.71",
         ),
-        "stress": ("PASS", "the least of its lines' stress"),
+        "stress": (
+            "PASS",
+            "worst: a black swan's night, waking 2020-07-29 lost 207.97 pounds; "
+            "the limit is 400.00; untested: the 2008 crash",
+        ),
         "costs": ("PASS", "the edge holds to 10.8 times the costs; needs 2"),
         "cpcv": (
             "PASS",

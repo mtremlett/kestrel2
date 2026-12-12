@@ -14,8 +14,7 @@ order; the first is its `filter`, the rest `filters`, never ranged), and may nam
 (`Holding`: how the first rung, `lab.rung`, fills it; next_open if unnamed), and may name the
 bars it reads (`Reads`: its line's own if unnamed; "ratio" names its `index` line), and the bar
 it trades on (`span`: "1d" if unnamed, or "5m", which a session block needs; `made` builds its
-rule declaring it). A spec with
-no case is refused. Out of the market it buys when its entry fires and its every filter allows;
+rule declaring it). Out of the market it buys when its entry fires and its every filter allows;
 in it, it sells when its exit or its stop fires.
 """
 

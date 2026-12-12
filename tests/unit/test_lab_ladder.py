@@ -597,7 +597,14 @@ def test_a_cell_that_fails_the_first_rung_runs_no_later_rung(
     """His 11 Dec: a first-rung FAIL, whatever its mean, calls no later rung; each is NOT RUN."""
     own = Cell("breakout_20_10", VUSA, EDGE[0].day, ladder.END)
     first = replace(verdict.ready(own, EDGE, {}, ()), answer=Answer.FAIL, t=Decimal("0.5"))
-    for later in ("_reproduced", "_folded", "_weathered", "_stressed", "shuffled", "_plateaued"):
+    for later in (
+        "_reproduced",
+        "_folded",
+        "_weathered",
+        "stress_answer",
+        "shuffled",
+        "_plateaued",
+    ):
         monkeypatch.setattr(verdict, later, lambda *_a, later=later: pytest.fail(f"{later} ran"))
     monkeypatch.setattr(market, "judge", lambda *_: pytest.fail("market ran"))
     (look,) = deflated.judge([first], 5)

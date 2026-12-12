@@ -200,7 +200,7 @@ def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
     assert asked == [spy]  #: the weather contest's market, SPY as a reference line
 
 
-def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pass(
+def test_a_basket_stands_on_its_one_pooled_stress_never_the_first_short_of_a_pass(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from test_lab_ladder import EDGE, ISF, VUSA, _door
@@ -209,7 +209,7 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     from lab.cell import Cell
 
     seen: list[Answer] = []
-    row, said = basket.row, iter((Answer.THIN, Answer.FAIL))
+    row, said = basket.row, iter((Answer.FAIL,))
 
     def spy(*a: Any) -> Any:
         seen.append(a[4])
@@ -218,16 +218,16 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     monkeypatch.setattr(basket, "row", spy)
     behind, made = [], type("Made", (tuple,), {})()  #: the rule's reproductions, one object
 
-    def stress(*a: Any) -> Answer:
+    def stress(*a: Any) -> tuple[Answer, str]:
         behind.append(a[3])
-        return next(said)
+        return next(said), "planted"
 
     monkeypatch.setattr(verdict, "stress_answer", stress)
     monkeypatch.setattr(ladder_table, "_made", lambda *_: made)
     todo = [Cell("breakout_20_10", line, START, END) for line in (VUSA, ISF)]
     ladder_table.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
-    assert seen == [Answer.FAIL]  #: a soft rung of the basket's one rule: its worst line's
-    assert [one is made for one in behind] == [True, True]  #: each line's stress, behind them
+    assert seen == [Answer.FAIL]  #: the basket stands on its one pooled stress
+    assert [one is made for one in behind] == [True]  #: asked once, behind the rule's figures
 
 
 def test_every_public_function_of_the_ladder_table_has_a_caller_in_the_lab() -> None:

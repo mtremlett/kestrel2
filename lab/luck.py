@@ -14,8 +14,7 @@ bets with gains spread roughly like a bell: many small wins and a rare large los
 trades, read as far less chance than they are, and the bound does not cover that.
 
 Every trial counts, whatever became of it: a loser, a trial with too few trades, and one that
-gave no verdict at all (a cell that failed, a candidate dropped), which the caller must
-count aloud. Each corrected verdict records the count it was corrected for.
+gave no verdict at all (a cell that failed, a candidate dropped), which the caller must count.
 """
 
 from __future__ import annotations

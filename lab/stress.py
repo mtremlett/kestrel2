@@ -5,21 +5,18 @@ A rule can pass every rung on a history that was kind to it. Before any money fo
 desk asks what it lost when the market broke, in scenarios named here before any result.
 
 THE EPISODES are stretches of the history itself, each named by the American market, the
-world's, for every venue. The 2008 crash: from the first session after the S&P 500's closing
-high of 9 October 2007 to its closing low of 9 March 2009, the whole fall of the worst market
-of modern times (London's own low, 3 March 2009, lies inside it; its high of June 2007 before
-it). The 2020 crash: from the first session after the market's high of 19 February to its low
-of 23 March. The flash crashes: 6 May 2010, with the morning after, since London had shut
-before New York fell; and 24 August 2015. A line whose bars do not reach back through 2008
-has not been through it, and is untested there (below). A strategy's cost in an episode is
-what the first rung's own priced trades (`lab/rung.py`) made from the close before it to its
-last close, in pounds, each close at its own day's rate of exchange: a trade bought within it
-is counted from the pounds it took, and one sold within it to the pounds it brought, less
-every cost of both its legs, as the market's rung counts them on the day of the sale
-(`lab/market.py`). The stop is in it as the broker works it: a day that falls through the
-stop and closes back up has sold the shares at the stop. Out of the market throughout, the
-rule lost nothing there, and that is said as a result: standing aside in a crash is a thing a
-rule does.
+world's, for every venue: the 2008 crash, from the first session after the S&P 500's closing
+high of 9 October 2007 to its closing low of 9 March 2009 (London's own low lies inside it);
+the 2020 crash, from the first session after the high of 19 February to the low of 23 March;
+the flash crashes of 6 May 2010, with the morning after, since London had shut before New York
+fell, and of 24 August 2015. A line whose bars do not reach back through 2008 has not been
+through it, and is untested there (below). A strategy's cost in an episode is what the first
+rung's own priced trades (`lab/rung.py`) made from the close before it to its last close, in
+pounds, each close at its own day's rate: a trade bought within it is counted from the pounds
+it took, and one sold within it to the pounds it brought, less every cost of both its legs, as
+the market's rung counts them on the day of the sale (`lab/market.py`). The stop is in it as
+the broker works it: a day that falls through the stop and closes back up has sold at the stop.
+Out of the market throughout, the rule lost nothing there, and that is said as a result.
 
 UNTESTED IS NOT SURVIVED. An episode the rule was not shown able to trade through whole
 shows nothing, and is given as untested (`made` is None), never as nothing lost. It is tested
@@ -34,27 +31,23 @@ before it, its rule still warming: nothing here lets either seem to have. And
 the window asked of is the line's whole history, from its first bar: a later start would
 leave out a trade bought before it and held into an episode, so it is refused.
 
-THE LEAST IT LOST, in a flash crash: the stop is filled as the desk's pretend broker fills
-it, at its level or at the open under it, slipping as the one cost model says. On those two
-days real stops were filled far lower. No daily bar says how far, so an episode's figure for
-them is the least the rule lost, not the most. And a trade bought within an episode and
-still held at its end has its buy's costs counted with its sale, after it.
+THE LEAST IT LOST, in a flash crash: the stop is filled as the desk's pretend broker fills it,
+at its level or at the open under it, slipping as the one cost model says. On those two days real
+stops were filled far lower and no daily bar says how far, so an episode's figure for them is the
+least the rule lost, not the most. A trade bought within an episode and still held at its end has
+its buy's costs counted with its sale, after it.
 
 THE GAP is planted, for the history holds too few: the stop sells at the stop only while the
-market trades, and a night's fall goes straight through it. The fall is the black swan's own,
-the one number the desk has already set beyond every day of its history
-(`desk/emergency.py`), and the line opens that far below its last close TIMES ITS LEVERAGE,
-read from the instrument master: a line of three times opens three tenths down, one of five
-times at half. It is tried on every night each judged trade was held, the shares sold at that
-open, as the desk sells everything in a black swan. Its cost is the night's own, below the capital
-the trade was given: what the shares were worth at the close, or what they cost if less, less what
-they brought at the open after the costs of a sale that slips as a stop's sale does. What the trade
-had lost before that night is not the gap's. The worst of those nights is what a black swan's night,
-in its market's terms, would take from this rule on this line. It is not the most a night can take:
-one company's shares have fallen further in a night than the whole market ever has, and those
-nights are in the bars only where an episode holds them. On a line not in pounds the close is
-at the night's rate and the open at the morning's, so that night's own move of the currency
-is in the figure, as it would be in the money.
+market trades, and a night's fall goes straight through it. The fall is the black swan's own
+(`desk/emergency.py`), and the line opens that far below its last close TIMES ITS LEVERAGE, read
+from the instrument master: three times opens three tenths down. It is tried on every night each
+judged trade was held, the shares sold at that open, as the desk sells everything in a black
+swan. Its cost is the night's own, below the capital the trade was given: what the shares were
+worth at the close, or what they cost if less, less what they brought at the open after the
+costs of a sale that slips as a stop's does. The worst of those nights is what a black swan's
+night would take from this rule on this line; it is not the most a night can take. On a line not
+in pounds the close is at the night's rate and the open at the morning's, so the currency's own
+move that night is in the figure.
 
 THE BAR, AND ITS ONE HOME. STRESS_LIMIT is the loss the desk will bear in the worst scenario,
 a part of the capital the strategy is given: one line's share, the capital over its holdings,
@@ -63,15 +56,15 @@ above, naming the scenario, the pounds and the limit. Nothing tested gives THIN,
 and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
 line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
 the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the sizing, never twice.
-The figure is for the line alone in the book as the first rung prices it. Five holdings hit
-together lose as much each. A scenario the rule gained in reads as a cost under nothing.
+A basket is the same bar on its own book (`pooled`): its lines at their parts of the one capital.
+A scenario the rule gained in reads as a cost under nothing.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 
@@ -205,6 +198,25 @@ def judge(
         )
         gap = _gap(verdict.trades, read, window.line, rates)
     return Stressed(verdict, settings.capital / settings.holdings, replays, gap)
+
+
+def pooled(books: Sequence[Stressed]) -> Stressed:
+    """A basket's book: each line holds its part of the one capital, so a scenario costs what its
+    lines lost, summed, over their number; one no line was shown through stays untested, and the
+    gap is every line's worst night, summed (a fall hits all it holds). The limit does not move."""
+    lines = len(books)
+
+    def scenario(n: int) -> Replay:
+        seen = [r for b in books if (r := b.episodes[n]).made is not None]
+        trades = tuple(t for b in books for t in b.episodes[n].trades)
+        made = sum((r.made for r in seen if r.made is not None), Decimal(0)) / lines
+        return Replay(EPISODES[n], trades, made if seen else None)
+
+    gaps = [b.gap for b in books if b.gap]
+    lost = sum((g.lost for g in gaps), Decimal(0)) / lines
+    gap = replace(max(gaps, key=lambda g: g.lost), lost=lost) if gaps else None
+    episodes = tuple(map(scenario, range(len(EPISODES))))
+    return Stressed(books[0].verdict, books[0].share, episodes, gap)
 
 
 def _replay(

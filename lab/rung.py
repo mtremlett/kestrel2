@@ -18,7 +18,7 @@ a sale's fees, half the spread and slippage on both legs (a stop's sale slips fu
 conversion on a line not in pounds and the UK tax on a purchase. Each fill is in pounds at its own
 day's rate, the order sized at the morning's, so a dollar line carries the currency's gain or
 loss; a pound line reads no rate. A day whose rate is needed and is missing or not above nothing
-is refused loudly. A sale whose morning opens at or under the resting stop is the stop's sale.
+is refused loudly.
 
 The rung passes a strategy when it made at least MIN_TRADES judged trades and the mean of
 their returns after costs is at least T_PASS standard errors above nothing. Every verdict
@@ -30,10 +30,8 @@ on the line (his ruling, 11 Dec: "Yes, unless never trades"); a rule that trades
 its set is the folds rung's FAULT (`lab/folds.py`), the sizing's refusal this rung's. `judge`
 gives no verdict on code that is not the published rule (`lab/published.py`); gains with no
 spread at all are refused loudly.
-THE AUTHOR'S RESULT FIRST. A rule with an author's figure on file (`lab/reproduce.py`) is given
-no verdict until each figure's reproduction is handed over, made by the code as it now is; the
-verdict carries them. The trades counted are the effective ones: each judged whole, each its own
-bet, since a rule holds one position on a line at a time.
+THE AUTHOR'S RESULT FIRST (`lab/reproduce.py`, `settled`); the verdict carries it. The trades
+counted are the effective ones: each judged whole, each its own bet, one position a line.
 ITS STATED RATE: a cell with no edge passes at most as often as Student's t on MIN_TRADES trades
 reaches T_PASS (`luck.tail`, about 2.7%); `noise_band` is the exact binomial count of passes that
 so many noise cells, of this rung or any other, land in all but once in a thousand runs.
