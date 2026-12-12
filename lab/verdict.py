@@ -118,6 +118,7 @@ MAX_WEAK = 2
 SHARPE_STOP = deflated.FLAG
 Pair = tuple[Answer, str]
 Judged = dict[str, Pair]  #: each rung's answer on a cell, and its reason
+POOLED = "not asked: the pool is judged"  #: what a pooled line says of the rungs its pool judges
 POOL_ASKS = ("folds", "regime", "shuffle", "plateau")  #: what a pooled line's pool judges
 
 
@@ -236,7 +237,7 @@ def _closing(
     """The shuffle and plateau rungs added last, the cell's one answer, and the rungs not run;
     a pooled line is asked neither, the pool judges them."""
     if pooled_line:
-        return None, dict.fromkeys(POOL_ASKS, "not asked: the pool is judged")
+        return None, dict.fromkeys(POOL_ASKS, POOLED)
     if (last := shuffled(c, own, Settings(CAPITAL), pounds, rungs, made, EASED)) is not None:
         rungs["shuffle"] = last
     answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
