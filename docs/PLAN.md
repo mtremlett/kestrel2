@@ -248,9 +248,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       {id: data-pound-history; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py, lab/universe.py, tests/unit/test_lab_universe*.py, desk/backfill.py, tests/unit/test_backfill.py}
-- [x] **Data in tiers, for 4,000+ tickers** (research of 14 November, kept in the notes
-      minutes. A name moves between tiers as it gains or loses a signal or position (DAT-01,
-      DAT-05)
+- [x] **Data in tiers, for 4,000+ tickers** (DAT-01 DAT-05)
       {id: data-tiers; files: desk/tiers.py, tests/unit/test_tiers.py; after: data-two-stores, money-epon-room; check: tests/unit/test_tiers.py::test_a_line_moves_tier_as_it_gains_or_loses_a_signal}
 - [x] The calendars carried past 2027, before 2027 ends
       {id: data-calendar-years; files: desk/venues.py, tests/unit/test_venues*.py}
@@ -303,7 +301,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] UK stamp duty and taxes confirmed line by line, in one table by instrument type
       (NS-05): the table is built, the five London funds confirmed, and every London line named a fund (exempt by
       {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
-- [x] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
+- [x] **Stamp duty seen on a contract note, shares by name, Ireland's 1%**
       {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
 - [x] Leveraged-product lifecycle watched: an issuer's closure, a compulsory redemption or
       an ISA eligibility change on any line held or researched raises an alert (BIC-11)
@@ -318,34 +316,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Built (#2297, R-RUNNER-523): `quality.rolloff_rows` lists a CSV of daily bars whose rows the store holds as safe to roll, any other file kept; parquet stores always kept. `quality rolloff-rows <folder>` writes the list to `rolloff_rows.json` in the data home (#2409); its check verified on main bbe8c837 by coordinator 281. The runner job that reads it is runner work, outside this repository.
       Built (#2409): the command writes `rolloff_rows.json` atomically; remains: the runner job that calls it.
       {id: data-rolloff-rows; files: desk/quality.py, tests/unit/test_quality*.py; after: data-disk-rolloff; check: tests/unit/test_quality.py::test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it}
-- [x] **IBKR's capacity, no new spend, 10% kept spare** (research of 14 November,
-      `free_data_2026-11-14.md` in the notes folder): 90 tickers streamed live, 1-minute bars
-      built from quotes; polled 1-minute bars for 27 tickers every 5 minutes, 81 every 15 and
-      324 hourly as the guaranteed floor, rising toward 270, 810 and 3,240 only as far as a
-      measured ramp on the paper port allows (every request counted with its error codes;
-      any pacing refusal halves the rate); daily bars for every ticker (DAT-01, DAT-05)
-      (runner ops 112, 23 Nov: claim adds desk/keeper_live.py, where the polled rounds must use keeper.pace and count each request, for the lines beyond today's twenty (the master's part is carded apart, coordinator 555); two runs stopped on it, real_loop)
-      Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Left at the time: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
-      Built (#2553): a polled round short of its rate (a venue shut) keeps the rate; only a whole round raises it, a pacing refusal still halves. Left at the time: lines beyond 27 (54 and 297 more verified instruments for the 15- and 60-minute floors; reference data to supply), the 90 streams, the measured ramp on port 4002, daily bars for every ticker. Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
-      NEXT, first (coordinator 423, Mon 30 Nov; his words 09:5x, "Please add the other ten into the zoo please", for
-      AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU, superseding his 29 Nov 12:4x "studied ... never traded"):
-      each `STUDIED` line in the master records its ISA status from a cited source (the issuer's page or the
-      broker's contract details, quoted with the date read; never guessed: a line that cannot be shown is marked
-      unknown and named); `POLLED_LINES` takes the studied lines so their bars are hot; `keeper.POLLED`'s floors come
-      from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
-      passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
-      Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Left at the time (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
-      (coordinator 549, Fri 4 Dec: set aside 5 endings holding the master's lines file, one of its 3 slots, so R-RUNGS-21 could not be carded;
-      narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
-      ISA status is lines.py work and is carded again when a lines.py slot frees.)
-      (coordinator 581, Fri 4 Dec, re-cut after 6 endings BLOCKED on its own id, the last 15:05: the 90 live streams
-      and the port-4002 ramp cannot be built or measured in one session, so they are the box below, after EPON. This
-      box's one step: its check, written first, pins that a polled round at its floor asks every line of
-      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku. Left at the time after #3283 (check passes, no product change): the 90 live streams, the port-4002 ramp, daily bars for every ticker (the box after EPON); the four iShares funds' ISA status)
-      (coordinator 803, 7 Dec 20:4x: its keeper step is met, #3283; data-ibkr-streams no longer waits on it. Left
-      open for the four iShares funds' ISA status, a lines.py card for the DATA book.)
-      (coordinator, Wed 9 Dec 07:xx: ticked: its keeper step is met (#3283); the 90 streams, the port-4002 ramp and daily bars for every ticker are data-ibkr-streams; the four iShares funds' ISA status is under DATA's found, not fixed.)
+- [x] **IBKR's capacity, no new spend, 10% kept spare** (DAT-01 DAT-05)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
       {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
@@ -3625,6 +3596,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-baskets-from-judged-cells; outcome: ag; evidence: ladder-epon-2026-12-11-publish-198-min; files: lab/ladder_table.py, lab/ladder_pool.py, lab/ladder.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_table.py::test_publishing_a_judged_set_judges_no_line_again}
 - [x] **The ladder command stops re-telling the grid's transfer study, freeing room in lab/ for the EPON pass to finish publishing** (red record: rungs-epon-publish-beats was set aside after two failed endings, both blocked because lab/ stands at 20,500 of its 20,500-line ceiling, so the heartbeat-through-publishing fix cannot add a line; the 6 Dec raise to 20,500 promised "a deletion PR runs beside it" and none landed, canon A1.3): set 2 (`lab/ladder_set_transfer.py`, `python -m lab.ladder transfer`) only reads back the study that GRID's `lab/transfer.py` already writes as `ladder/sets/grid-transfer.md` and `.json`, and is "never a verdict", so it is a second home for one fact (pattern 8) with no A-GATE role. Root: the module, its manifest row, its `ladder_sets` entry and its tests go; the study's own file is untouched. Gate, written first: the ladder door lists no `transfer` set and `lab.ladder_set_transfer` cannot be imported; lab/ falls by at least 37 lines, which re-opens rungs-epon-publish-beats. Model: haiku.
       {id: rungs-delete-set-two-transfer; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_set_transfer.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_ladder_set_transfer.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study}
+- [ ] **The ladder drops set SCALP, which has never run, so lab/ has room for the three EPON speed-ups waiting on its ceiling** (red record: ladder-epon-2026-12-11-memory-bound: rungs-pool-bars-shared, rungs-kept-cell-keyed-by-its-own-rungs and rungs-baskets-from-judged-cells each add lab code while lab/ stands at 20,500 of its 20,500-line ceiling, so no EPON pass can be made to finish; canon A1.3): set SCALP (`lab/scalping.py`, `python -m lab.ladder scalping`) is research on one-minute bars the desk does not hold, in no desk mapping, imported by no other lab module, and has never written a table (`ladder/sets/` holds none), so it serves no A-GATE rule today. Root: the module, its manifest row, its `ladder_sets` entry, its test file and its name in the shared-body and own-table tests go; git keeps it for when one-minute bars exist. Gate, written first: the ladder door lists no `scalping` set and `lab.scalping` cannot be imported; lab/ falls by at least 170 lines. Model: haiku.
+      {id: rungs-delete-set-scalp; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/scalping.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_scalping.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_scalping_set_that_never_ran}
 
 ## Phase 5 — the edge
 
