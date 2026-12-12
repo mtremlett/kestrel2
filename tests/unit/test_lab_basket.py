@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -21,7 +21,7 @@ from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Leg
 from desk.store import Bar
-from lab import basket, ladder, ladder_table, rung, verdict
+from lab import basket, book_fall, ladder, ladder_table, rung, rung_ci, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.market import fit
@@ -465,3 +465,50 @@ def test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market() 
     assert basket.beaten(market_only, 1)[0] is Answer.FAULT  #: no own lines held: named, not PASS
     wide = fit(*basket.days(market_only, 1))
     assert wide.t > 2  #: beside its market alone the random buyer would have passed
+
+
+def test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One trade held through a 20% fall and back: its days are `marked`'s, kept a trade at a time,
+    each a part of one place; a stress that passes under a resampled fall over the limit FAILs, a
+    record too short to draw is THIN, never a PASS."""
+    closes = [100, 100, 90, 80, 100]
+    bars = tuple(replace(b, day=MONDAY + timedelta(i)) for i, b in enumerate(_bars(closes)))
+    shares = int(CAPITAL / 100)
+    trade = Priced(
+        Trade(bars[1].day, bars[-1].day),
+        shares,
+        Decimal(100 * shares),
+        Decimal(100 * shares),
+        _leg(Leg.BUY, shares, 100) + _leg(Leg.SALE, shares, 100),
+        (bars[1].day, bars[-1].day),
+        None,
+    )
+    window = Cell("breakout_20_10", YARDSTICK, bars[1].day, bars[-1].day)
+    held = Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
+    (days,) = basket.walk([(held, bars)], POUND)
+    book = basket.marked([(held, bars)], POUND)
+    assert dict(days) == book and [d for d, _ in days] == [b.day for b in bars[1:]]
+    ok = (Answer.PASS, "stress held")
+    sessions = [b.day for b in bars]
+    long = [bars[0].day - timedelta(i) for i in range(700, 0, -1)] + sessions  #: a long market
+    said, why = basket.survival([(held, bars)], POUND, long, "r", ok)
+    assert said is Answer.THIN and "stress PASS" in why and "resampled THIN" in why
+    seen = list[Sequence[book_fall.Held]]()
+
+    def drawn(trades: Sequence[book_fall.Held], *_: object) -> float:
+        seen.append(trades)
+        return 0.5
+
+    monkeypatch.setattr(book_fall, "worst_fall", drawn)
+    monkeypatch.setattr(rung_ci, "BLOCKS", 1)  #: a record of five sessions is enough to draw
+    monkeypatch.setattr(rung_ci, "BLOCK", 1)
+    said, why = basket.survival([(held, bars)], POUND, sessions, "r", ok)
+    assert said is Answer.FAIL and "worst fall 50.0%" in why and "stress PASS" in why
+    (one,) = seen[0]  #: its first session's index, then each day's gain a part of its place
+    assert one.start == 1
+    assert one.days == pytest.approx(tuple(float(g / CAPITAL) for _, g in days))
+    assert basket.survival([(held, bars)], POUND, sessions, "r", (Answer.FAIL, "x"))[0] is (
+        Answer.FAIL
+    )
