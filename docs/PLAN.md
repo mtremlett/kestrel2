@@ -211,54 +211,26 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [x] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
       {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
-- [x] **The keeper's five-minute round never touches the long database** (O349 desk faults, chat 507 21:1x): the keeper
-      FAILED 81 times on 7 Dec; 5 were its 240 s kill inside `keeper_live.roll`'s NEW query on the long database while the
-      greenkeeper held it (the greenkeeper itself died at 3,300 s in `bars.daily`, 18:36 and 20:52). A third fix on the
-      roll after #2934/#2959 and #3146/#3156 (pattern 13), so the mechanism moves: the round (`keeper.keep`) stops calling
-      `keeper_live.roll`; only `--roll` copies the short database to the long one, and it copies from the oldest day the
-      long database lacks (O333's rule), never from 1970, so it can run every five minutes (runner ops sets the
-      keeper-roll job's cadence). Never a longer timeout and never a skip when locked: readers of the long database lag
-      one roll. Two steps, each its gate written first. Model: opus.
-  - [x] `--roll` copies from the oldest day the long database lacks of each line and span, never from 1970.
+- [x] **The keeper's five-minute round never touches the long database**
       {id: data-roll-from-lacking; files: desk/keeper_live.py, desk/bars.py, desk/bars_schema.py, tests/unit/test_keeper_live.py, tests/unit/test_bars.py; check: tests/unit/test_keeper_live.py::test_the_roll_copies_from_the_oldest_day_the_long_database_lacks}
-  - [x] The round never rolls: a planted held write lock on the long database never stops a keeper round, and the
       {id: data-round-no-roll; after: data-roll-from-lacking; files: desk/keeper.py, tests/unit/test_keeper_round_lock.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_round_lock.py::test_a_held_lock_on_the_long_database_never_stops_a_keeper_round}
-- [x] **The greenkeeper never holds the long database across a pass** (pattern 26, chat 507 21:1x): it ran 3,300 s
+- [x] **The greenkeeper never holds the long database across a pass**
       {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
-- [x] **A greenkeeper pass ends inside its limit on the long database** (O359, coordinator 819 Tue 8 Dec 05:1x; pattern
+- [x] **A greenkeeper pass ends inside its limit on the long database**
       {id: data-greenkeeper-reads-its-days; files: desk/history_write.py, desk/bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_roll_reads_only_the_days_since_its_start}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
       {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
-- [x] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
-      retail-buyable flag; the "simply holding the market" yardstick re-pointed (UNI-09)
+- [x] **First, by his ruling of 13 November:**
       {id: data-isa-twins; files: desk/lines.py, tests/unit/test_lines.py, tests/unit/test_lab_universe.py; after: rungs-epon-first, data-stamp-duty; check: tests/unit/test_lines.py::test_spy_and_qqq_are_price_references_never_traded_lines}
 - [x] A home for the research store on his PC, refreshed nightly, a ticker that left a list
       {id: data-research-home; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-parked-fifth}
 - [x] The hot bars' first source is the broker: he already pays for IBKR's market data, so
       not, say which setting he must turn on (DAT-02, DAT-07)
       {id: data-broker-bars; files: desk/keeper.py, tests/unit/test_keeper*.py; after: data-keeper-receipts; waits: R-DATA-9}
-- [x] **An ingest that cannot pile up, by construction:** one slot per ticker per minute, so a
-      read, when a benchmark shows SQLite slowing (DAT-07, DQ-12)
+- [x] **An ingest that cannot pile up, by construction:**
       {id: data-ingest; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py; after: data-keeper-receipts}
-- [x] **Two databases, both owned by the one store** (his ruling, 14 November), in the desk's
-      data folder, never in this public repository: `market_history.db`, long-term, every timeframe
-      from an hour up plus all imported intraday history; and `market_live.db`, live 1-minute
-      bars for the twenty lines and a watchlist of up to 100 within his IBKR line allowance.
-      The hot keeper runs every minute in each venue's hours, IBKR first, with the free
-      archive as a check; each night the day's live bars roll into `market_history.db`. Every useful
-      store on C: (`kestrel2_notes\data_register.md`, tagged IMPORT) is consolidated into
-      `market_history.db`, each source marked verified there. One consistent snapshot of both
-      databases and the ledger is written each night for his own backup to carry (DAT-11,
-      DQ-12, DQ-05)
-      Built: the two databases (#442, #510), the keeper and reference series on them (#486, #524), the
-      imports of Stooq, ibkr_store and mark_the_trend daily, hourly and 15/30-minute rows (#527-#566), the
-      history pull and its writer (#636, #674), pages back and keeps the line's currency (#710, #725). Remains: the rest of R-RUNNER-10 (5-minute parquet, market.db,
-      bars.db, per-source counts), paging back (R-RUNNER-216; #739: pull asks only 1m-30m and 1d; remains rollup of 1h, 4h, 1wk (#1243 15m/30m from 5m; #1301, #1305 2m/5m/10m from 1m; remains the monitor's filler writing them)
-      into the history database as rollup:<from>; #780: a rolled bar differing from a held one is a FAULT line on stderr; #797: `python -m desk.quality` audits, backfills and re-audits the daily timeframe; remains the other timeframes, market_live.db, local Stooq and rollup sources, the runner job; #930: backfill.fill takes one ordered source list, the rollup step needs Source.ROLLUP_5M in desk/bars_schema.py, outside the box's claim; #935: the audit counts a closed session of today), the long database for daily and up
-      Re-carded (coordinator 54, 22 Nov: claim scope, not his: the claim now holds desk/bars_schema.py, which the rollup step's Source.ROLLUP_5M needs; inside the desk/ ceiling)
-      Remainder (runner ops 106, 23 Nov, coordinator 103's D1: the rollups and both audits are on main, #1832; the runner reads the alarm every 5 min since runner c2dd0be): the five-minute parquet, market.db and bars.db imported with per-source counts, in `lab/headstart.py`, now claimed
-      Met (#2143, 23 Nov, read-only on market_history.db): every market.db and bars.db row is in the history database bar 156 the store refused on entry; per-source counts in #2143; no importer built; ticked on #2143's evidence
+- [x] **Two databases, both owned by the one store**
       {id: data-two-stores; files: desk/coverage.py, desk/history_write.py, desk/quality.py, tests/unit/test_coverage.py, tests/unit/test_history_write.py, tests/unit/test_quality.py, desk/bars.py, tests/unit/test_bars*.py, desk/keeper.py, tests/unit/test_keeper*.py, desk/bars_schema.py, lab/headstart.py, tests/unit/test_lab_headstart.py; after: data-ingest}
 - [x] **THE DATA MONITOR, FIRST (his priority, 22 Nov: "data quality needs to be top priority"; "the data monitor
       {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py, docs/DECISIONS.md; check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive}
@@ -3648,6 +3620,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-baskets-from-judged-cells; outcome: ag; evidence: ladder-epon-2026-12-11-publish-198-min; files: lab/ladder_table.py, lab/ladder_pool.py, lab/ladder.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_table.py::test_publishing_a_judged_set_judges_no_line_again}
 - [x] **The ladder command stops re-telling the grid's transfer study, freeing room in lab/ for the EPON pass to finish publishing** (red record: rungs-epon-publish-beats was set aside after two failed endings, both blocked because lab/ stands at 20,500 of its 20,500-line ceiling, so the heartbeat-through-publishing fix cannot add a line; the 6 Dec raise to 20,500 promised "a deletion PR runs beside it" and none landed, canon A1.3): set 2 (`lab/ladder_set_transfer.py`, `python -m lab.ladder transfer`) only reads back the study that GRID's `lab/transfer.py` already writes as `ladder/sets/grid-transfer.md` and `.json`, and is "never a verdict", so it is a second home for one fact (pattern 8) with no A-GATE role. Root: the module, its manifest row, its `ladder_sets` entry and its tests go; the study's own file is untouched. Gate, written first: the ladder door lists no `transfer` set and `lab.ladder_set_transfer` cannot be imported; lab/ falls by at least 37 lines, which re-opens rungs-epon-publish-beats. Model: haiku.
       {id: rungs-delete-set-two-transfer; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_set_transfer.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_ladder_set_transfer.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study}
+- [ ] **The lab stops counting ticked plan boxes, freeing about 70 lines of lab/ so the blocked EPON publishing and basket fixes can land** (his-2026-12-10: progress is FIRST-LIGHT n of 10 and the A-GATE n of 3, and boxes are activity, never progress, pattern 3; red record: lab/ is at its ceiling of 20,500 lines out of 20,500 on main of Sat 12 Dec (after #4827), so none of RUNGS's four open A-GATE boxes, rungs-baskets-from-judged-cells (publishing took 198 min), rungs-kept-cell-keyed-by-its-own-rungs, rungs-basket-stress-own-book and rungs-pool-bars-shared, can add a line, and the lane has had no READY box for 30 minutes): `lab/progress.py` still holds the old "one progress number", which counts boxes ticked in a window (`ticked`, `window`, `_git`, `main`, `Ticks`, `Window`). Nothing on main calls it any more: the runner's build tree has no call to `lab.progress`, and only `lab/ladder_preflight.py` (`boxes`) and `lab/promotion.py` (`PLAN`) import from it. Root: the tick counter, its command and its tests are deleted; `boxes`, `Box` and `PLAN` stay for their two callers, unchanged; the module's line in manifest/rungs.toml says it now only reads the plan's boxes. No verdict changes. Gate, written first: `lab.progress` has no `window`, `ticked` or `main`, and still reads every box of a plan with its lane. lab/ falls by at least 60 lines. Model: haiku.
+      {id: rungs-progress-ticks-go; outcome: ag; evidence: his-2026-12-10, ladder-epon-2026-12-11-publish-198-min; files: lab/progress.py, tests/unit/test_progress.py, manifest/rungs.toml; check: tests/unit/test_progress.py::test_progress_keeps_only_the_plans_box_reader_never_a_count_of_ticks}
 
 ## Phase 5 — the edge
 
