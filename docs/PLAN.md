@@ -3382,7 +3382,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       weather, shuffle and plateau itself (`lab/verdict.py:205-215`). Told the line is pooled it asks none, each saying "not asked: the pool is judged"; first rung,
       stress and a reproduction stay. Untold, nothing moves. A6 blind review.
       {id: rungs-verdict-for-a-pooled-line; outcome: ag; evidence: his-2026-12-12; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_pooled_line_is_asked_no_folds_weather_shuffle_or_plateau}
-- [ ] **A set says its rules are judged on the pool, and its cells are judged so** Root: `ladder._one` (`lab/ladder.py:234`) asks every line everything, its declared
+- [x] **A set says its rules are judged on the pool, and its cells are judged so** Root: `ladder._one` (`lab/ladder.py:234`) asks every line everything, its declared
       rungs too. `Plan` gains `pooled`, false by default; `_one` and the workers' task (`ladder_pool._tasks`) carry it to `verdict.judge`, ask no declared rung, and put
       it in the row's key, so no old row is read as a new one. No set turns it on here, so no golden figure moves. A6 blind review.
       {id: rungs-plan-says-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder.py, lab/ladder_pool.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read}
