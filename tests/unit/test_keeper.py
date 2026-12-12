@@ -357,6 +357,20 @@ def test_a_line_unanswered_keeps_what_its_day_holds_is_asked_again_and_a_blind_v
         ]
 
 
+def test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date(
+    tmp_path: Path,
+) -> None:
+    pretend, tue = Archive(), MON + timedelta(1)
+    pretend.refuses = {"AAA"}
+    for call in range(keeper_round.TRIES + 2):  # asked on TRIES calls, as a parked line is
+        pretend.keep(tmp_path, _at(6, 5 * call))
+        assert pretend.asked == (
+            ["BBB", "AAA", "CCC"] if call == 0 else ["AAA"] * (call < keeper_round.TRIES)
+        )
+    pretend.keep(tmp_path, _at(6, 0, tue))  # tomorrow it is asked again
+    assert "AAA" in pretend.asked
+
+
 def test_nothing_is_asked_on_a_day_no_venue_trades_nor_once_the_calls_time_is_spent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
