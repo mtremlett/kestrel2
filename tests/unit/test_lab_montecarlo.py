@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import tracemalloc
 from dataclasses import replace
 from datetime import date, timedelta
@@ -16,7 +17,7 @@ from desk import bars
 from desk.bars import Source
 from desk.lines import POUND
 from desk.store import Bar
-from lab import cell, ladder, montecarlo, reproduce, universe
+from lab import cell, ladder, montecarlo, reproduce, rung, universe
 from lab.reproduce import Figure, Fill, Hand, Measure, Stated
 
 D = Decimal
@@ -217,3 +218,39 @@ def test_a_pass_holds_memory_flat_as_the_grid_doubles(tmp_path: Path) -> None:
     with pytest.raises(MemoryError) as stopped:  # a stop names the job it stopped on
         montecarlo.run(_home(tmp_path / "stop"), stops)
     assert stopped.value.__notes__ == ["montecarlo: stopped on ladder rsi2_pullback 3IN LSE"]
+
+
+def _rule(years: int, scale: int, buys: int = 1) -> tuple[list[montecarlo.Held], int]:
+    """A planted rule: `buys` one-day trades a session, 60% winning 1.2% and the rest losing 1%,
+    all `scale` times as big; and the sessions of its record."""
+    coin = random.Random(1)  # noqa: S311 - a repeatable plant
+    gain = [scale * (0.012 if coin.random() < 0.6 else -0.01) for _ in range(years * 252 * buys)]
+    return [montecarlo.Held(i // buys, (g,)) for i, g in enumerate(gain)], years * 252
+
+
+def test_a_steady_rule_passes_and_the_same_rule_three_times_as_wild_fails() -> None:
+    steady, wild = _rule(15, 2), _rule(15, 6)
+    assert montecarlo.judge_book(*steady, "rule")[0] is rung.Answer.PASS
+    answer, why = montecarlo.judge_book(*wild, "rule")
+    assert answer is rung.Answer.FAIL
+    assert "worst fall 17" in why and "books of 5 places" in why and "limit 15%" in why
+
+
+def test_a_book_whose_resampled_fall_passes_the_accounts_limit_fails_the_rung() -> None:
+    trades, length = _rule(15, 6, buys=20)
+    pool = montecarlo.worst_fall(trades, length, "rule", places=20)  #: all twenty a day held
+    assert pool < 0.15
+    assert montecarlo.judge_book(trades, length, "rule")[0] is rung.Answer.FAIL
+
+
+def test_a_longer_record_of_the_same_days_fails_no_more_and_a_seed_repeats() -> None:
+    fifteen, twenty_five = _rule(15, 6), _rule(25, 6)
+    short = montecarlo.worst_fall(*fifteen, "rule")
+    assert montecarlo.worst_fall(*twenty_five, "rule") <= short + 0.02
+    assert montecarlo.worst_fall(*fifteen, "rule") == short
+
+
+def test_a_record_too_short_for_its_blocks_is_thin_never_a_fail() -> None:
+    trades, length = _rule(1, 6)
+    assert montecarlo.judge_book(trades[:100], 100, "rule")[0] is rung.Answer.THIN
+    assert montecarlo.judge_book([], length, "rule")[0] is rung.Answer.THIN
