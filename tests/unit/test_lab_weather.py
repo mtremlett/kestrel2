@@ -157,3 +157,13 @@ def test_every_module_a_rungs_module_names_exists() -> None:
         for path in re.findall(r"(?:lab|desk)/\w+\.py", (root / module).read_text("utf-8"))
     }
     assert {(m, p) for m, p in named if not (root / p).is_file()} == set()
+
+
+def test_a_rule_judged_in_a_changed_weather_is_a_new_trial() -> None:
+    """A rule's weather added or changed after a judgement raises the set's trial count."""
+    from lab import ladder_set_simple
+
+    rule = "triple_ema_stack"
+    assert ladder_set_simple.WEATHER[rule] == weather.UP
+    assert ladder_set_simple.looks([(rule, None), (rule, None)]) == 1
+    assert ladder_set_simple.looks([(rule, None), (rule, "up"), (rule, "down")]) == 3
