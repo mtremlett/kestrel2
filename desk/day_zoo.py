@@ -100,6 +100,7 @@ def _zoo(
     archive: Mapping[Line, Sequence[Bar]],
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """THE ZOO'S DAILY ROUND, A MACHINERY TEST, NOT EVIDENCE OF AN EDGE (his 22 Nov ruling): after
     the desk's own orders, each zoo daily rule (intraday.ZOO_DAILY) decides on each zoo line due
@@ -109,7 +110,7 @@ def _zoo(
     under the round's one cap (_send)."""
     lines = sorted({ln.symbol for ln in intraday.zoo_lines()} & due.keys())
     held, holders = book.positions(root), _holders(root, book.Side.ZOO)
-    by_symbol = {ln.symbol: bars for ln, bars in archive.items()}
+    by_symbol = trend.by_symbol(archive, market)
     for name, rule in intraday.ZOO_DAILY.items():
         for symbol in lines:
             own = book.side(root, held, order_id_of(Decision(name, symbol, day, Action.HOLD)))

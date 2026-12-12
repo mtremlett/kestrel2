@@ -185,16 +185,15 @@ def trade(
     live: Mapping[str, Decimal] | None = None,
     step: list[book.Sent] | None = None,
     incubating: Sequence[incubation.Incubated] = (),
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before, its
     position read from the book; the sales first, then each buy sized from the book after the send
-    before it. A line sold this morning, by its rule or its stop, is not bought again today. A line
-    the book is not the broker's on is refused its buy, and its sale where shares differ. rates are
-    the day's pounds per unit of each currency. Nothing is sent for a day that is over. Every signal
-    has its answer, each not filled whole on the morning's list (halt.morning) under its blocker;
-    the desk dying leaves none unlisted (_unreached). Strangers are sold first (_strangers), if set;
-    a short line parked (_priced), bought back (_buy_back). A strategy in killed buys nothing. The
-    zoo after (_zoo), then the INCUBATE rules (incubating). live: prices. step: the round's."""
+    before it. A line sold this morning is not bought again today. A line the book is not the
+    broker's on is refused its buy, and its sale where shares differ. rates: pounds per unit. Every
+    signal has its answer, each not filled whole on the morning's list (halt.morning). Strangers are
+    sold first, if set. A strategy in killed buys nothing. The zoo after, then the INCUBATE rules.
+    live: prices. step: the round's. market: index bars for the market filter, never traded."""
     if lost := _stand_down(root, archive, broker, settings, tell):
         return _lost_round(root, archive, day, lost)
     if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
@@ -215,8 +214,9 @@ def trade(
     )
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
-        _orders(root, broker, settings, day, tell, killed, decided, due, archive, rates, sent, live)
-        _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent)
+        shown = (decided, due, archive, rates, sent, live, market)
+        _orders(root, broker, settings, day, tell, killed, *shown)
+        _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent, market)
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
@@ -341,14 +341,15 @@ def _apart(
     archive: Mapping[Line, Sequence[Bar]],
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
     is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade)."""
     if zoo:
-        _zoo(root, broker, *told, due, archive, rates, sent)
+        _zoo(root, broker, *told, due, archive, rates, sent, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
-    incubation.trade(root, broker, told, due, archive, rates, sent, incubating)
+    incubation.trade(root, broker, told, due, archive, rates, sent, incubating, market)
 
 
 def _stand_down(
@@ -423,9 +424,9 @@ def _orders(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     live: Mapping[str, Decimal] | None,
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
-    """The sales, the zoo's yields (_yields), then the buys, each answer added to sent; a buy is
-    sized with its symbol's live price in live (orders.size)."""
+    """The sales, the zoo's yields (_yields), then the buys, each added to sent, live sizing it."""
     desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
     for d in (d for d in decided if d.action is Action.SELL):  #: by the rule that holds it
         sale = Sale(order_id_of(d), due[d.symbol], desks[d.symbol], session=d.day)
@@ -441,7 +442,7 @@ def _orders(
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
-    by_symbol = {line.symbol: bars for line, bars in archive.items()}
+    by_symbol = trend.by_symbol(archive, market)
     for d in (d for d in decided if d.action is Action.BUY):
         line = due[d.symbol]
         price = archive[line][-1].close, rates[line.currency]
