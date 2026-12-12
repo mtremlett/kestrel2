@@ -74,6 +74,7 @@ def test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactl
     assert _drilled(stopped=None) is Clause.SENT
     assert _drilled(stopped=2) is Clause.UNSTOPPED
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)  #: a clean week: nothing done to the desk
     night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (3,))
     assert sum(map(len, night.weeks.values())) == night.days and set(night.weeks) == {3}
-    assert set(night.lapsed()) == set(Clause)
+    assert not any(night.lapsed().values())
