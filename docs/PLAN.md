@@ -394,49 +394,23 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-history-stops-at-round; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_pull_that_reaches_a_desk_round_asks_no_more}
 - [x] **The quality record keeps its line for the pre-flight**
       {id: data-quality-record-line; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_record_run_keeps_its_one_line_for_the_preflight}
-- [x] **A reader of the store never takes its write lock** (card writer, Wed 9 Dec 12:4x, his "we must always be able to trade"; outage
-      8 Dec 14:00, desk-day FAILED: `StoreWait: pid 56324 (running.py) waited 5.0 seconds for market_live.db`, one round lost):
-      #3671 landed 13:48 and the runner restarted on it 13:59; `bars.opened`, the one opener for readers and writers alike,
-      runs `BEGIN IMMEDIATE` and marks every day (`MARK_ALL`) on a short database made before the marks, and adds any newer
-      table, so the first readers after a deploy queue on a write lock that WAL never asks of a reader. The store's tables
-      and marks change only inside a writer's round (`bars.writing`); a reader's open writes nothing, so it reads at once
-      while a writer holds or migrates the store. Gate, written first: with a writer's round open on a short database made
-      before the marks, a reader opens it and reads its bars inside its wait, and the store is unchanged by the read. Model: opus.
+- [x] **A reader of the store never takes its write lock**
       {id: data-reader-never-writes; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing}
-- [x] **The US calendar runs from 1983, one home for every US session** (B3 one calendar source; STATUS DATA 'venues.py
-      to 1983 then drop `_us_sessions`'): `venues.sessions("US", ...)` refuses any year before 1993, so the index's
-      1983-1992 sessions live in a second calendar in lab/universe_history.py. The US calendar answers from 1983 with
-      its holiday rule and Hurricane Gloria (27 Sep 1985) shut; London still refuses before 1993 (its closures then are
-      unrecorded); `store.py`'s read of `SESSION_YEARS` unchanged. Gate, written first: US 1985 sessions answered,
-      Gloria and Good Friday shut, London 1990 refused by name. Model: sonnet.
+- [x] **The US calendar runs from 1983, one home for every US session**
       {id: data-us-calendar-from-1983; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_us_calendar_answers_from_1983_with_gloria_shut_and_london_still_refuses_before_1993}
-- [x] **The index reads its sessions from the one calendar** (B3; after the US calendar runs from 1983): `enter_index`
-      checks the S&P table against `venues.sessions("US", ...)`; `_us_sessions` and `GLORIA` are deleted (less code,
-      the second calendar gone). Gate, written first: the module holds no calendar of its own and a table missing
-      Gloria's neighbour is refused by its date as today. Model: haiku.
+- [x] **The index reads its sessions from the one calendar**
       {id: data-index-one-calendar; files: lab/universe_history.py, tests/unit/test_lab_universe_history.py; after: data-us-calendar-from-1983; check: tests/unit/test_lab_universe_history.py::test_the_index_reads_its_us_sessions_from_the_one_calendar}
-- [x] **The collector's macro series are read back as known at a moment** (REG-07, BIC-06): the collector keeps FRED's
-      T10Y2Y, BAMLH0A0HYM2 and VIXCLS daily, but only earnings has a reader (`known`). `collector.macro(root, series,
-      moment)` gives each dated value from raw answers fetched at or before the moment, a later fetch never seen,
-      FRED's '.' (no value) left out, never a zero. Gate, written first: two fetches a day apart; asked between them,
-      only the first's values. Model: sonnet.
+- [x] **The collector's macro series are read back as known at a moment** (BIC-06 REG-07)
       {id: data-macro-known-at-moment; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment}
-- [x] **The weather records the yield curve, credit spread and VIX each day** (REG-07, after the macro reader): the
-      daily weather names volatility, trend and breadth only. `record_market` also writes each day's T10Y2Y,
-      BAMLH0A0HYM2 and VIXCLS as `collector.macro` knew them at that day's close; a day with no value is written
-      blank, never carried forward. Gate, written first: a planted store with a later fetch; the day's row holds only
-      what was known by its close, a second run adds nothing. Model: sonnet.
+- [x] **The weather records the yield curve, credit spread and VIX each day** (REG-07)
       {id: data-weather-macro; files: desk/weather.py, tests/unit/test_weather.py; after: data-macro-known-at-moment; check: tests/unit/test_weather.py::test_each_days_weather_records_the_yield_curve_credit_spread_and_vix_known_by_its_close}
 - [x] **The monitor's broker asks stop when a desk round starts**
       {id: data-recent-stops-at-round; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_monitor_pass_that_reaches_a_desk_round_asks_the_broker_no_more}
 - [x] **Two vendors' earnings dates are compared as known, not only within one run**
       {id: data-earnings-disagree-as-known; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_earnings_dates_told_on_different_days_by_two_vendors_are_compared_as_known}
 - [x] **The old stores' import asks "already held?" and runs line by line through one door, not two copies**
-      `headstart_days.held(path, line, span, source)` is the one door: False where the store never held the span, and `headstart_days.one` asks it. `headstart_days.main(old, path, lines, doing)` is the one loop. `headstart_hours.held` and `headstart_hours.main` are deleted, and `headstart_matrix.py`, the `__main__` blocks and the days tests call the one door (the days run passes its day in through `doing`). Nothing else changes: each line's result reads word for word as before.
-      Gate, written first: on an empty store `headstart_days.held` says False for a line's 1h bars and True after `headstart_hours.enter` fills them, and `headstart_hours` defines neither `held` nor `main`. Model: haiku.
       {id: data-headstart-one-door; files: lab/headstart_days.py, lab/headstart_hours.py, lab/headstart_matrix.py, tests/unit/test_lab_headstart_days.py, tests/unit/test_lab_headstart_hours.py; check: tests/unit/test_lab_headstart_days.py::test_the_head_starts_ask_held_and_go_line_by_line_through_one_door}
-- [x] **The broker-history client keeps no unused archive question** (A1.3 less code; STATUS DATA found, not fixed: `history.lacks` unused since #751): `desk/history.lacks(line, answer, day)`, whether the archive lacks a venue's last session, is called by nothing in desk/, lab/ or the tests; it is deleted, nothing else changes.
-      Gate, written first: `desk.history` defines no `lacks`. Model: haiku.
+- [x] **The broker-history client keeps no unused archive question**
       {id: data-history-no-lacks; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_history_client_keeps_no_unused_lacks_question}
 - [x] **Each day's advances and declines recorded beside its breadth**
       Gate, written first: three planted lines over two days, one up, one down, one unchanged; the second day's row says advances 1, declines 1, and a second run adds nothing. Model: sonnet.
@@ -678,6 +652,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **A London or US line whose five-minute question runs out its 45 seconds is named stale at once, never asked the same question a second time, so a slow history farm costs the round one wait per batch and the round ends inside the keeper's 240 seconds**
       (red record job-keeper: "LSE: five-minute round: 0 of 13 lines kept, 13 refused by the broker" and "no end after 240 seconds" in a socket read; `live._answered` treats every OSError as a silence, and TimeoutError is one, so a line that used its whole `ROUND_SECONDS` (45) is asked again, `history or newest`, the identical question when no history is given: a retry (A2) that doubles each batch. London's 13 lines in batches of `SIDE_BY_SIDE` (7) cost 2 x 90 = 180 s before the listing lookup's own wait, over the job's 240; pattern 24). Root: in `_answered` a TimeoutError from the first ask raises the line's `_unanswered` refusal with its words at once; only an empty answer or another refusal asks the history bar, as today. No limit changes, no retry. Gate, written first: a `newest` that raises TimeoutError and a `history` that records its calls; `live.ibkr(...)(line, NOW)` raises ValueError naming the line and "timed out", and `history` was never called. Today it is called once. Model: sonnet.
       {id: data-five-minute-timeout-asked-once; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_never_asked_again}
+- [ ] **The resident US stream hears trades all session long, through quiet spells, never only the door's first 150 seconds** (re-cut of set-aside `data-stream-outlives-the-doors-limit`: it was handed twice, #4881 closed BLOCKED by its review, its last ending BLOCKED on desk/paper.py, because the premise that DATA could land the longer limit alone was wrong: after one `live.QUIET` silence the door's reader raised `OSError` on every read, so an 18 h limit only moved the death to the first quiet gap, and its gate never went quiet; red record job-keeper-live, root-blocker row 80, pattern 24's twin): this box is offered only after PAPER's `paper-quiet-wait-leaves-the-wire-readable` lands; then `keeper_live.hold` dials `paper.Slow(talk, SESSION_SECONDS)` with its step still `live.QUIET`. Gate, written first: `paper.FILL_SECONDS` and `paper.SECONDS` patched small, a fake gateway falls silent longer than `live.QUIET` once, then sends a trade after the door's default limit has passed; its minute is kept (today it is lost). Must land before Mon 14 Dec 14:30. Model: sonnet.
+      {id: data-stream-hears-through-quiet-spells; outcome: fl; evidence: job-keeper-live; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: paper-quiet-wait-leaves-the-wire-readable; check: tests/unit/test_keeper_live.py::test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit}
 
 ## Phase 2 — the money path, in simulation
 
