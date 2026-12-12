@@ -669,3 +669,21 @@ def test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study() -> No
     assert "transfer" not in ladder_sets.SETS
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("lab.ladder_set_transfer")
+
+
+def test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives() -> None:
+    from lab import ladder_set_tens
+
+    placed, named = ladder_set_tens.placeable()
+    assert set(named) == {
+        "mansfield_rs_momentum",
+        "zweig_breadth_thrust",
+        "vwap_mean_revert",
+        "triple_ema_stack",
+    }
+    assert "ratio" in named["mansfield_rs_momentum"] and "breadth" in named["zweig_breadth_thrust"]
+    assert "daily set" in named["vwap_mean_revert"] and "SIMPLE" in named["triple_ema_stack"]
+    assert len(placed) == 21 and not set(placed) & set(named)
+    assert not set(placed) & {"overnight_baseline", "same_day_baseline", "faber_tactical"}
+    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10, 1]
+    assert sum(ladder_set_tens.tens(), ()) == placed
