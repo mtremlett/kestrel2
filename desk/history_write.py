@@ -8,18 +8,20 @@ from __future__ import annotations
 
 import os
 import sys
+import time as clocks
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 from desk import bars, history, listing, paper, rollup, venues
 from desk.history import Ask, Got
-from desk.lines import POLLED_LINES, Line
+from desk.lines import DEEP_LINES, POLLED_LINES, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
-from desk.store import Bar
+from desk.store import Bar, Refused
 
 Keep = Callable[[Line, str, Got], int]
+Page = Callable[[Line, str, date], Got]  #: a deep page: line, frame, the day it ends before
 BATCH = 2000  #: bars of one frame a round of a roll holds the write lock for (O205)
 LIMIT = 50  #: asks in one run: at the pacing, inside the broker's 60 in ten minutes
 
@@ -216,10 +218,92 @@ def held(path: Path, lines: Iterable[Line]) -> set[Ask]:
     return done
 
 
+def _midnight(day: date) -> datetime:
+    """The day's midnight UTC."""
+    return datetime.combine(day, time(), UTC)
+
+
+def _walk(
+    path: Path, line: Line, frame: str, floor: date, now: datetime, ways: tuple[Page, Keep],
+    room: int | None,
+) -> tuple[str, int]:  # fmt: skip
+    """One line's walk back, a page at a time, each from the oldest broker bar the store
+    holds (so a stopped run goes on where it stopped): how it ended, and the pages asked. Each page
+    is kept, then rolled over its own days alone (from the Monday before them). A refusal, an
+    unheard page or no progress ends the line, named; Busy ends the run."""
+    (page, keep), asked, name = ways, 0, f"{line.symbol} {frame}"
+    while room is None or asked < room:
+        old = bars.oldest(path, line, frame)
+        if old and old.date() <= floor:
+            return f"{name}: back to {old.date()}, done", asked
+        end = old.date() + timedelta(1) if old else now.date()
+        try:
+            got = page(line, frame, end)
+        except TimeoutError as silent:
+            return f"{name}: the page before {end} unheard, the next run asks it: {silent}", asked
+        asked += 1
+        if isinstance(got, Refused):
+            return f"{name}: the broker refused the page before {end}: {got.reason}", asked
+        if not got:
+            return f"{name}: the broker has nothing before {end}, done", asked
+        keep(line, frame, got)
+        start = end - timedelta(history.DEEP_REACH[frame])
+        roll(path, line, _midnight(end), _midnight(start - timedelta(start.weekday())))
+        if bars.oldest(path, line, frame) == old:
+            return f"{name}: the page before {end} brought nothing older, done", asked
+    return f"{name}: stopped at its page limit", asked
+
+
+def deep(
+    path: Path, lines: Sequence[Line], units: Mapping[str, int], frame: str, year: int,
+    now: datetime, wait: history.Wait, pages: int | None = None,
+    clock: Callable[[], float] = clocks.monotonic,
+) -> list[str]:  # fmt: skip
+    """THE DEEP PULL: each line's frame of bars walked back to the first of year, a page at a time
+    as the pages go on from the store's oldest broker bar; says how each line ended, in words.
+    Not in a desk round: the run ends there, no page asked."""
+    began, left = clock(), pages
+    told: list[str] = []
+
+    def page(line: Line, frame: str, end: date) -> Got:
+        return history.page(line, frame, end, now + timedelta(seconds=clock() - began), wait)
+
+    for line in lines:
+        try:
+            ended, used = _walk(
+                path, line, frame, date(year, 1, 1), now, (page, keeper(path, units)), left
+            )
+        except history.Busy as busy:
+            return [*told, str(busy)]
+        told.append(ended)
+        left = None if left is None else left - used
+    return told
+
+
+def deep_main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
+    """`deep FRAME YEAR [PAGES]`: the deep lines' frame (5m or 1m) walked back to the year; each
+    line's ending is printed. Not in a desk round (exit 1, nothing sent)."""
+    frame, year = wanted[0], int(wanted[1])
+    try:
+        if not history.quiet(now):
+            raise history.Busy("a desk round runs: history is not asked now")
+        listed = listing.kept(home, now, DEEP_LINES, paper.Door(history.CLIENT))
+        units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
+        told = deep(home / bars.LIVE, [x for x in DEEP_LINES if x.symbol in units], units, frame,
+            year, now, clocks.sleep, int(wanted[2]) if len(wanted) > 2 else None)  # fmt: skip
+    except history.Busy as busy:
+        sys.stderr.write(f"{busy}\n")
+        return 1
+    sys.stdout.writelines(f"{t}\n" for t in told)
+    return 0
+
+
 def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     """THE COMMAND: `[ASKS]` (LIMIT unless said) of the asks not yet held are made of the broker
     and written; says how many were made, and names each line listed with no unit as a FAULT.
     Not in a desk round (exit 1, nothing sent)."""
+    if wanted[:1] == ["deep"]:
+        return deep_main(home, now, wanted[1:])
     path, limit = home / bars.LIVE, int(wanted[0]) if wanted else LIMIT
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
