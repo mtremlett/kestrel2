@@ -170,10 +170,13 @@ def carlo(
     first, last = min(run[0] for run, _, _ in legs), max(run[-1] for run, _, _ in legs)
     sessions = sorted({b.day for _, own in lines for b in own if first <= b.day <= last})
     at = {day: i for i, day in enumerate(sessions)}
-    held = [
-        montecarlo.Held(at[run[0]], tuple(float(g / paid) for g in gained))
-        for run, gained, paid in legs
-    ]
+    held = list[montecarlo.Held]()
+    for run, gained, paid in legs:
+        got = dict(zip(run, (float(g / paid) for g in gained), strict=True))
+        span = sessions[
+            at[run[0]] : at[run[-1]] + 1
+        ]  #: a session its line was shut: a day of nothing
+        held.append(montecarlo.Held(at[run[0]], tuple(got.get(day, 0.0) for day in span)))
     return montecarlo.judge_book(held, len(sessions), name)
 
 
@@ -350,6 +353,14 @@ def _marked_days(
     )
 
 
+def _survival(rungs: Mapping[str, tuple[Answer, str]], stressed: Answer) -> tuple[Answer, str]:
+    """The lesser of the stress and the Monte Carlo handed (a FAULT where none was), the Monte
+    Carlo's reason naming the size it ran at."""
+    mc = rungs.get("montecarlo", (Answer.FAULT, "no Monte Carlo was handed"))
+    why = rungs.get("stress", (stressed, "none"))[1]
+    return min(stressed, mc[0]), f"the lesser of the stress, {why}, and the Monte Carlo, {mc[1]}"
+
+
 def row(
     tag: int | str,
     rule: str,
@@ -366,20 +377,15 @@ def row(
     too few trades, a fault and the yearly stop are said as they are."""
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
-    rungs = verdict.named(basket, one) | dict(ran.said)  #: shown, none but the five holds it back
+    rungs = dict(ran.said) | verdict.named(basket, one)  #: shown; the basket's own reads win
+    rungs.pop(RETAIL, None)  #: read below from its own days, never handed in its place
+    rungs.pop(MARKET_RUNG, None)
     for name, read in ((RETAIL, retailed), (MARKET_RUNG, beaten)):
         if against is not None and (said := grade(basket, against, len(lines), read)) is not None:
             rungs[name] = said
     if rungs.get("stress", (stressed, ""))[0] is not stressed:
         raise ValueError(f"a basket stands on {stressed} stress, handed {rungs['stress']}")
-    mc = rungs.get("montecarlo", (Answer.FAULT, "no Monte Carlo was handed"))
-    rungs["survival"] = (
-        min(stressed, mc[0]),
-        (
-            f"the lesser of the stress, {rungs.get('stress', (stressed, 'none'))[1]}, and the "
-            f"Monte Carlo, {mc[1]}"
-        ),
-    )
+    rungs["survival"] = _survival(rungs, stressed)
     rungs["costs"] = rung_costs.RUNG.read(basket)
     rungs["market"] = rungs.get(MARKET_RUNG, (Answer.FAULT, "no market was handed"))
     rungs["luck"], rungs["years"] = _marked_days(against, len(lines), looks)

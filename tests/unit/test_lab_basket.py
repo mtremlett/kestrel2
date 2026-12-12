@@ -127,10 +127,46 @@ def test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it(
     assert won["rungs"]["shuffle"][0] == "FAIL"  #: shown, never a hold-back
     assert answer(market=Answer.FAIL)["answer"] == "FAIL"  #: it only rides its market
     assert answer(carlo=Answer.FAIL)["answer"] == answer(stress=Answer.FAIL)["answer"] == "FAIL"
+    held_market = basket.LadderRungs((("market", (Answer.PASS, "handed")),))
+    unmarked = basket.row(7, RULE, calm, 50, Answer.PASS, None, held_market)
+    assert unmarked["rungs"]["market"][0] == "FAULT"  #: the ladder never answers it for the basket
     doubted = answer(luck=Answer.DOUBT)
     assert doubted["answer"] == "INCUBATE" and not verdict.goes(doubted)
     table = verdict.write_table(tmp_path, "T", "Q?", [doubted], ["breakout_20_10"], 3, (1, 2))
     assert "## INCUBATE: paper only" in table.read_text(encoding="utf-8")
+
+
+def test_a_trade_is_set_on_every_session_it_held_among_the_sessions_of_all_the_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One line shut on a Wednesday the other trades: its trade's days stay on their own
+    sessions, the shut one a day of nothing, never shifted early onto the union's."""
+    from lab import montecarlo
+
+    bars = tuple(replace(b, day=MONDAY + timedelta(i)) for i, b in enumerate(_bars([100] * 5)))
+    shut = bars[:2] + bars[3:]  #: no Wednesday
+    shares = int(CAPITAL / 100)
+
+    def lined(buy: int, sale: int, own: tuple[Bar, ...]) -> tuple[Verdict, tuple[Bar, ...]]:
+        a, b = bars[buy].day, bars[sale].day
+        costs = _leg(Leg.BUY, shares, 100) + _leg(Leg.SALE, shares, 100)
+        p = Priced(
+            Trade(a, b), shares, Decimal(100 * shares), Decimal(100 * shares), costs, (a, b), None
+        )
+        key = Key(Cell("breakout_20_10", YARDSTICK, a, b), "code", "x")
+        return Verdict(key, "b", (p,), Decimal(3), Answer.PASS, ()), own
+
+    seen: list[tuple[Any, int]] = []
+
+    def book(held: Any, length: int, _: str) -> tuple[Answer, str]:
+        seen.append((held, length))
+        return Answer.PASS, ""
+
+    monkeypatch.setattr(montecarlo, "judge_book", book)
+    basket.carlo([lined(0, 4, bars), lined(1, 3, shut)], POUND, "rule")
+    ((held, length),) = seen
+    assert length == 5 and [(t.start, len(t.days)) for t in held] == [(0, 5), (1, 3)]
+    assert held[1].days[1] == 0.0  #: Wednesday, its line shut
 
 
 def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_market(
