@@ -525,6 +525,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Root: `bars.within` ends a read five ways (an answer, an error, past its limit, stuck before its first step, the job's exit) and its holder note is set and cleared by whichever round ends, each met live in turn (#4647, #4828, #4989, #5081; #4629, #4857, #5060). One test drives all five endings of `within` and checks the caller gets each once with nothing printed to the console; one more plants two writers taking turns on one store and checks the holder note always names the round that holds it. Fix only what those two tests show failing, in `desk/bars.py`; no new file, no `docs/FAILURE_PATTERNS.md`.
       Deletes: no test.
       {id: data-bars-every-ending-of-a-read-once; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-keeper-live; check: tests/unit/test_bars.py::test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_nothing_printed}
+- [ ] **One ask of the free archive ends inside one overall time limit, its back-off waits included, and names the line it gave up on, so a slow or trickling archive never holds the keeper's step until the runner kills it at 240 seconds with the rest of the round unsaid** Red record: job-keeper failed 3 times in 24 h, last "no end after 240 seconds", stack in `socket.py` `readinto`. Root: `archive._once` gives `urlopen` `timeout=30`, which bounds each socket read and not the whole answer, so a body that trickles holds `answer.read()` open; `_ask` then adds BACKOFF waits of 5, 30 and 120 s and a Retry-After of up to 300 s, so one refused line can outlast the step. One limit covers the ask and its waits, read from the clock handed in, never a sleep or a retry that hides it; past it the ask raises a refusal naming the line and the limit, and `keeper.round` keeps every other line, as it does for any refused line.
+      {id: data-archive-ask-own-deadline; outcome: fl; files: desk/archive.py, tests/unit/test_archive.py; evidence: job-keeper; check: tests/unit/test_archive.py::test_an_ask_whose_answer_trickles_or_whose_waits_run_long_ends_at_one_limit_naming_the_line}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1289,30 +1291,27 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_conformance_action.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
 - [x] **The pre-flight names all its items**
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
-- [x] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
+- [x] **Conformance's tests name only lines that stay**
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
 
 - [x] **The hourly P&L's tests follow the desk's cost rates**
       {id: paper-pnl-follows-rates; files: tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_hourly_figures_hold_at_doubled_cost_rates}
 
-- [x] **Conformance meets the IDTL morning live** (O250 (A), his Fri 4 Dec 15:4x): beside the existing runs, one paper run
-      buys a zoo line with its stop resting on the desk's side, then restops it, at the real broker; the step's sides must
-      agree (#557). Gate, written first: the run's plan holds a zoo buy under a desk-side stop and its restop
-      {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it} Met by #3889 (card writer, 9 Dec 10:0x: its check passes on main)
+- [x] **Conformance meets the IDTL morning live**
+      {id: paper-conformance-other-side; files: desk/conformance_parts.py, tests/unit/test_conformance_action.py; after: money-one-line-fault; check: tests/unit/test_conformance_action.py::test_a_run_buys_a_zoo_line_under_a_desk_side_stop_and_restops_it}
 
-- [x] **A conformance run with no line priced today does nothing and says so** (O380, pattern 20; coordinator
+- [x] **A conformance run with no line priced today does nothing and says so**
       {id: paper-conformance-unpriced; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_line_priced_today_does_nothing_and_names_each_line}
-- [x] **A part fill at the broker is the same step at the pretend** (pattern 15, coordinator 829 Tue 8 Dec): London's 10:15
+- [x] **A part fill at the broker is the same step at the pretend**
       {id: paper-conformance-part-fill; after: paper-conformance-unpriced; files: desk/conformance_parts.py, tests/unit/test_conformance.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend}
 
-- [x] **Each order's first fill moment read back from the kept times** (Q2 costs from real fills; 804):
+- [x] **Each order's first fill moment read back from the kept times**
       {id: paper-fill-moments; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_each_orders_first_fill_moment_is_read_back_from_the_kept_times}
-- [x] **A NO-GO pre-flight halts buying for the day, and the next READY one lifts it** (Phase 3 pre-flight,
-      OPS-04; 804): today `command.preflight` returns False and halts nothing. A NO-GO calls
+- [x] **A NO-GO pre-flight halts buying for the day, and the next READY one lifts it** (OPS-04)
       {id: paper-preflight-no-go-halts; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt}
-- [x] **The pre-flight proves his phone by a delivered message** (Phase 3 pre-flight, OPS-04; 804): today 'his
+- [x] **The pre-flight proves his phone by a delivered message** (OPS-04)
       {id: paper-preflight-delivered; files: desk/command.py, tests/unit/test_command.py; after: paper-preflight-no-go-halts; check: tests/unit/test_command.py::test_the_preflight_proves_his_phone_by_a_delivered_message}
-- [x] **A line that differs names each side's shares beside the broker's** (Phase 5 side-by-side candidates;
+- [x] **A line that differs names each side's shares beside the broker's**
       {id: paper-gap-by-side; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_holding_gap_names_each_sides_shares_beside_the_brokers}
 
 - [x] The pre-flight lifts its own NO-GO halt once that halt's cause is gone, even while another probe is NOT READY (O365,
@@ -1337,11 +1336,7 @@ his PC with the desk's own client id (222), never 4001.
 - [x] The records backup and its quarterly restore drill copy the morning lists of blockers beside the csv records, so a
       restore never loses what the day's verdict reads (`halt.stopped`, `halt.morning`; DQ-05, DQ-09): records_kept.py:33
       {id: paper-backup-blocked-lists; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_copies_the_mornings_lists_of_blockers_beside_the_csv_records}
-- [x] **The paper account's check counts a short line** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review, 8 Dec 23:3x):
-      `clearance` counts long holdings only, so a line the book and the account both hold short (MSTR -1) reads as a
-      difference and refuses every order on it, the buy-back that would flatten it included. Shares compare signed, both
-      sides. Gate, written first: a line short one share in both the book and the account is no difference, and one short
-      in the book alone still is. Model: opus (paper path).
+- [x] **The paper account's check counts a short line**
       {id: paper-clearance-short-line; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_short_in_both_the_book_and_the_account_is_no_difference}
 - [x] **A buy that leaves a line flat rests no stop** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review): `placing` sends every
       buy with its stop, so a buy-back from -1 to 0 rests a stop on no shares, which a later price could fire as a fresh
