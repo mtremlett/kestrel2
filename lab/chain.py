@@ -60,11 +60,16 @@ MASTER = masters(LINES, universe.UNIVERSE)
 
 
 def _walk(table: Mapping[str, Any]) -> Iterator[tuple[Spec, tuple[str, str], tuple[date, date]]]:
-    """Each catalogued, ranged daily rule of the table, with each of its cells' line and window."""
+    """Each catalogued, ranged daily rule of the table that its set did not fail (the pooled row's
+    answer is not FAIL), with each of its cells' line and window."""
     book, door = rulebook.specs(), rulebook.daily()
     for rule in table["rules"]:
         spec = book.get(rule["rule"])
         if spec is None or spec.name not in door or not rulebook.ranges(spec):
+            continue
+        if any(
+            r["cell"][1:3] == list(basket.NAME) and r.get("answer") == "FAIL" for r in rule["cells"]
+        ):
             continue
         for row in rule["cells"]:
             _, symbol, venue, start, end = row["cell"]
