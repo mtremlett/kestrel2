@@ -481,3 +481,38 @@ def test_a_rule_earning_under_the_bills_is_never_a_pass_at_rung_three(
     assert ci(1)[0] == "PASS"
     with pytest.raises(ladder_parts.FAILED, match="no rate for December 2001"):
         ci(1, lacked=12)
+
+
+def _book(rng: random.Random, sharpe: float) -> list[tuple[date, float]]:
+    """Twenty-five years of 252 daily gains at a yearly Sharpe."""
+    drift = sharpe / 252**0.5
+    return [
+        (date(2000 + y, 1, 1) + timedelta(days=int(i * 1.4)), rng.gauss(drift, 1))
+        for y in range(25)
+        for i in range(252)
+    ]
+
+
+def test_the_five_checks_give_one_answer_and_a_sixth_is_refused() -> None:
+    rng = random.Random(7)  # noqa: S311 - a repeatable test sample, not a secret
+    passed = [
+        verdict.luck_answer(b, 1) is verdict.years_answer(b) is Answer.PASS
+        for b in (_book(rng, 1.5) for _ in range(20))
+    ]
+    assert sum(passed) >= 18
+    assert not any(
+        verdict.luck_answer(b, 1) is Answer.PASS for b in (_book(rng, 0.0) for _ in range(20))
+    )
+    five = dict.fromkeys(verdict.FIVE, Answer.PASS)
+    assert verdict.five_checks(five, 1.0) == "PASS"
+    assert verdict.five_checks({**five, "luck": Answer.DOUBT}, 1.0) == "INCUBATE"
+    for name in verdict.FIVE:
+        for bad in (Answer.FAIL, Answer.THIN, Answer.FAULT):
+            assert verdict.five_checks({**five, name: bad}, 1.0) == "FAIL"
+    assert verdict.five_checks(five, verdict.SHARPE_STOP + 1) == "FAIL"
+    assert verdict.five_checks(five, 1.0, reproduced=False) == "FAIL"
+    with pytest.raises(ValueError, match="five checks"):
+        verdict.five_checks({**five, "sixth": Answer.PASS}, 1.0)
+    book = _book(rng, 0.0)
+    assert verdict.luck_bar(10_000) > verdict.luck_bar(1) == verdict.LUCK_T
+    assert verdict.years_answer(book[-1000:]) is Answer.THIN
