@@ -266,8 +266,9 @@ def preflight(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> None:
 
 def published(faults: int, cells: int) -> bool:
     """Whether a set's table may be published (L20): FAULT in at most `FAULTS_PUBLISHED` of its
-    cells. Over it, the faults are the table's news and its passes are not believed."""
-    return faults <= FAULTS_PUBLISHED * cells
+    cells, and some cell judged. Over it, or with no cell, the faults are the table's news and
+    its passes are not believed."""
+    return cells > 0 and faults <= FAULTS_PUBLISHED * cells
 
 
 def _answer(trades: int, t: Decimal | None, mean: Decimal) -> Answer:

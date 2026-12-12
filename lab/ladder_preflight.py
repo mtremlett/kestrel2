@@ -21,7 +21,7 @@ from desk.store import Bar
 from lab import folds, market, progress
 from lab.batch import Bars
 from lab.cell import Cell
-from lab.ladder_parts import FAILED, MARKETS, _resolve
+from lab.ladder_parts import FAILED, MARKETS, UNRATED, _resolve
 from lab.market import Named
 from lab.rung import Rates
 
@@ -58,7 +58,6 @@ def preflight(todo: Sequence[Cell], bars: Bars) -> None:
 
 #: How a line the set leaves out for a hole no source holds begins its note (R-RUNNER-575).
 LEFT_OUT = "left out"
-UNRATED = "a gap in the pound's rates, to be filled from DEXUSUK: "  #: the cell's words
 
 
 def holed(todo: Sequence[Cell], bars: Bars, known: Named) -> dict[Cell, str]:
