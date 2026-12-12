@@ -31,6 +31,7 @@ from desk import (
     paper,
     running,
     running_notes,
+    trend,
     venues,
     watch,
 )
@@ -39,7 +40,7 @@ from desk.book import Switch
 from desk.book_parts import keep
 from desk.broker import Fill, Pretend
 from desk.clearance import Check
-from desk.lines import LINES, YARDSTICK
+from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Order, Settings
 from desk.running_notes import Desk, Note
 from desk.store import Bar
@@ -100,9 +101,20 @@ def _desk(root: Path, fetch: Mock | None = None, **bars: Sequence[Bar]) -> tuple
     """A desk of £4,750 whose kill switch was never drilled, a door that takes every message,
     and the bars saved for its lines: SMGB's the store has parked."""
     lines, post = {"IITU": IITU, "AAPL": AAPL, "SMGB": SMGB, "VUAG": YARDSTICK}, Mock()
+    lines |= {line.symbol: line for line in LINES if line.symbol in trend.INDEX.values()}
     post.side_effect = range(1, 99)
-    given = {lines[name]: series for name, series in ({"VUAG": FLAT_} | bars).items()}
-    saved, hot = Mock(return_value=(given, {"SMGB"})), root.parent / f"{root.name}.db"
+    flat = {"VUAG": FLAT_} | dict.fromkeys(trend.INDEX.values(), WEEK)
+    given = {lines[name]: series for name, series in (flat | bars).items()}
+    index = {lines[name] for name in trend.INDEX.values()}
+
+    def before(today: date) -> tuple[dict[Line, Sequence[Bar]], set[str]]:
+        """The index lines as the store kept them, up to the session before today."""
+        return {
+            ln: [b for b in series if b.day < today] if ln in index else series
+            for ln, series in given.items()
+        }, {"SMGB"}
+
+    saved, hot = Mock(side_effect=before), root.parent / f"{root.name}.db"
     fast_store(hot)
     return Desk(
         root,
@@ -113,6 +125,13 @@ def _desk(root: Path, fetch: Mock | None = None, **bars: Sequence[Bar]) -> tuple
         saved,
         paper.Door(paper.DESK),
     ), post
+
+
+def test_the_tests_desk_holds_each_venues_index_line(tmp_path: Path) -> None:
+    held = {line.symbol for line in _desk(tmp_path)[0].held(MON.date())[0]}
+    assert set(trend.INDEX.values()) <= held
+    own = _desk(tmp_path, SPY=DIP)[0].held(MON.date())[0]
+    assert own[next(line for line in own if line.symbol == "SPY")] == list(DIP)
 
 
 def _step(patch: pytest.MonkeyPatch, desk: Desk, now: datetime, *answers: Said) -> list[bytes]:
@@ -178,7 +197,10 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
         assert _step(monkeypatch, quiet, now, none, tp.EMPTY, none) == [FILLS, ACCOUNT, FILLS]
     first, second = running_notes.notes(quiet.root)
     assert first[::2] == (MON, "London, today's orders: none sent in this round.")
-    assert second[::2] == (MON + DAY, f"{first.words} {OUT.format('Mon 16', 'IITU, VUAG')}")
+    assert second[::2] == (
+        MON + DAY,
+        f"{first.words} {OUT.format('Mon 16', 'IITU, VUAG')}",
+    )
     # a round is owed only while its venue trades: in London's closing auction none is begun
     # (Thanksgiving: New York is shut all day)
     auction = MON.replace(day=26, hour=16, minute=31)
@@ -380,7 +402,7 @@ def test_a_day_the_store_has_not_readied_is_not_yet_owed_and_the_step_is_done(
     clearance._keep(tmp_path, (Check(MON, ()),))
     held = desk.held
     assert isinstance(held, Mock)
-    ready, store = held.return_value, {"readied": False}
+    ready, store = held(MON.date()), {"readied": False}
 
     def door(on: date) -> Any:  # the crash watch reads today's; only tomorrow's is not yet readied
         if on > MON.date() and not store["readied"]:
