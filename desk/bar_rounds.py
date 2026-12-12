@@ -140,7 +140,10 @@ def _rule_round(
         caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
         if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
             caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+        made = book.intend(root, oid, (name, d.symbol, today), bars[d.symbol][-1]) if new else None
         sent = day._send(root, broker, order, room, None, stand, *caps, round_=placed)
+        if made is not None:
+            book.chain(root, made, sent)
         placed += [sent] * new
         tag = f" ({MACHINERY})" * machine
         said.append(f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}")
