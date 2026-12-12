@@ -96,12 +96,15 @@ FOLDER, RESULTS = "ladder", "set1.jsonl"
 @dataclass(frozen=True)
 class Plan:
     """A set: its name in its rows, its trials' question, its files' name, and whether its table
-    publishes only behind the known answer reproduced (`reproduce.KNOWN`)."""
+    publishes only behind the known answer reproduced (`reproduce.KNOWN`). `pooled`: its rules are
+    judged on the pool, so a line is asked only what the five checks read (`verdict.POOL_ASKS`
+    and every declared rung left out)."""
 
     tag: int | str
     question: str
     stem: str
     known: bool = False
+    pooled: bool = False
 
 
 FIRST = Plan(1, QUESTION, "set1")
@@ -170,7 +173,14 @@ def run(
         for c in todo:
             was = last.get(tuple(batch.row(c)))
             row = _one(
-                c, bars, pounds, (plan.tag, count), was, shared, now(), shared.pools.get(c.strategy)
+                c,
+                bars,
+                pounds,
+                (plan.tag, count, plan.pooled),
+                was,
+                shared,
+                now(),
+                shared.pools.get(c.strategy),
             )
             if row != was:
                 out.write(json.dumps(row).encode() + b"\n")
@@ -200,14 +210,14 @@ def _one(
     c: Cell,
     bars: Bars,
     pounds: Rates,
-    tagged: tuple[int | str, int],
+    tagged: tuple[int | str, int, bool],
     was: verdict.Row | None,
     shared: Shared,
     now: datetime,
     pool: verdict.Pool | None,
 ) -> verdict.Row:
     """The cell's row, kept under its key or judged; its rule's `pool` handed in, else made."""
-    tag, count = tagged
+    tag, count, pooled = tagged
     head: dict[str, Any] = {"set": tag, "cell": batch.row(c), "trials": count}
     key = None  #: what this try covers, once the cell's bars are read
     try:
@@ -223,6 +233,7 @@ def _one(
         parts += _rated(c, pounds, pool.dollars, months) + [o.key.code + o.key.data for o in made]
         found = rung.found(RUNGS)
         parts += [one.name + one.code for one in found[0]] + list(found[1])  #: both are in its key
+        parts += ["pooled"] * pooled  #: a pooled row is never read as a whole-line one
         head |= {"reproduction": [reproduce.said(one) for one in made]} if made else {}
         key = hashlib.sha256(";".join(parts).encode()).hexdigest()
         if was is not None and was.get("key") == key:
@@ -233,10 +244,9 @@ def _one(
             raise ValueError(UNRATED + gap)  #: the cell's reason, kept under its key; never a FAULT
         fold = lambda: pool.fold(pounds, made)  # noqa: E731 - asked for only if the folds are read
         look = None if first is None else pool.among(c)  #: L18, easing 1: among its family
-        judged = verdict.judge(
-            c, own, beside, held, pounds, count, made, fold, first, None, look, shared.handed.books
-        )
-        done = _declared(judged, pool, c, own, pounds, made, found, months)
+        args = (c, own, beside, held, pounds, count, made, fold, first, None, look)
+        judged = verdict.judge(*args, shared.handed.books, pooled)
+        done = judged if pooled else _declared(judged, pool, c, own, pounds, made, found, months)
         return head | {"key": key, "from": c.start.isoformat()} | done
     except FAILED as error:
         if was is not None and "error" in was and "key" not in was and not _due(was, now):
