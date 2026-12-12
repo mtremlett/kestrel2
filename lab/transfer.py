@@ -103,7 +103,7 @@ def families() -> tuple[Family, ...]:
     """The desk's five at their published setting, then each daily catalogue row with settings:
     its grid the chain's, each setting named the variant the book resolves."""
 
-    def published(name: str) -> Callable[[Setting], str]:
+    def as_published(name: str) -> Callable[[Setting], str]:
         return lambda _setting: name
 
     def variant(row: Spec, keys: Sequence[tuple[str, str]]) -> Callable[[Setting], str]:
@@ -113,7 +113,7 @@ def families() -> tuple[Family, ...]:
 
         return named
 
-    made = [Family(name, (), published(name)) for name in STRATEGIES]
+    made = [Family(name, (), as_published(name)) for name in STRATEGIES]
     book = rulebook.specs()
     for name, grid in _gridded().items():
         if _on_file(name):
