@@ -477,34 +477,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-minute-question-callers-limit; outcome: fl; evidence: job-keeper-live; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_seconds}
 - [x] **The five-minute round's question to the gateway ends inside the keeper job's 240 seconds, so a slow history answer is a named stale line, never the whole London or US round killed with nothing kept**
       {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
-- [x] **The data-quality red line says which price source refused each hole it could not fill, and its words** (set aside job-quality-red2-1145199638, root-blocker row 67: job quality RED twice on 3LGO's 7 sessions missing from 2015-06-08, its record only saying "unfilled N", so it cannot tell a source that refused from one that answered empty and the hole is asked again forever; pattern 10, the silent failure)
+- [x] **The data-quality red line says which price source refused each hole it could not fill, and its words**
       {id: data-quality-red-names-refusals; outcome: fl; evidence: job-quality; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line}
 - [x] **A daily or intraday history question waits long enough to hear IBKR's answer, and one late line never costs the lines after it**
-      (red record job-data-record: Fri 11 Dec 23:56, 3LGO, 2MU, SMGB and the lines after "no 1d bars heard in 30 s of asking"; measured
-      on the paper gateway Sat 12 Dec 00:12: VUAG's ten daily bars came whole after 30.1 s, SPY had no answer in 110 s with ushmds at
-      2105; pattern 24, one job's wait given to another: `paper.bars` was given its own `HISTORY_SECONDS`, `desk/history.py` was not).
-      Root: `history.ask` ends at `paper.SECONDS` (30, measured for an account read), and `gather`, `run` and `recent` dial a plain talk,
-      whose socket step is the same 30 s, so an answer of 30.1 s is always lost; then `gather` refuses every later line unasked. Fix: one
-      constant in `desk/history.py`, `ANSWER_SECONDS` = 45 (the 30.3 s measured and half again), is `ask`'s wait, and the three dial
-      `paper.Slow(talk, ...)` so no socket step is shorter than it. `gather` asks its lines (at most `MOST`) side by side on its one
-      conversation, each under its own request id, and reads answers by id until all are in or ONE `ANSWER_SECONDS` is spent: twelve
-      lines asked in turn at 30 s would pass the keeper's 240 s. A line unheard is refused in today's words, by name; every line heard
-      is kept, whatever the order; a refusal naming pacing still waits `PACING`. No retry. Gate, written first: a scripted gateway
-      whose clock gives IDTL's bars at 30.2 s, VUAG's before it and nothing for AAPL: `gather` keeps VUAG and IDTL, names AAPL alone
-      as unheard, and ends within `ANSWER_SECONDS`; today IDTL is lost and AAPL is never asked. The O370 check beside it keeps its
-      meaning, its "rest unasked" words giving way to this. Model: sonnet.
       {id: data-history-answer-heard; outcome: fl; evidence: job-data-record; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_an_answer_at_thirty_seconds_is_kept_and_a_silent_line_costs_no_other_line}
 - [x] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
-      (red record: ladder-epon-2026-12-11-store-read-stalled; root-blocker row 69): on Fri 11 Dec EPON's four workers made no progress
-      from about 23:20 until the pool ended them at 23:49:58, and its first 1,965 cells are FAULT ("no progress for 1800 s, worker
-      idle"). Their dumps stand in `bars._read`'s one SELECT on `market_history.db`, at about 0.02 of a core with nothing read from
-      disk (measured 23:47). The greenkeeper (ended 23:52:26 at that same line) and `quality` (begun 23:15, ended 23:52:09) were open
-      over the same time. The next rule's workers loaded 6 GB each in four minutes, so the read is not merely slow. `READ_SECONDS`
-      (120) never fired: its clock is looked at only each `PROGRESS_STEPS` (1,000,000) of SQLite's steps, which a blocked or short
-      read never reaches. Root, NOT yet proved, found first by reproducing it: what those readers waited on (each other, a writer or
-      a checkpoint). Then that wait goes, and the limit holds by the wall clock whatever SQLite is doing. No limit is raised. Gate,
-      written first: a read planted to block before its first step ends as `StoreWait` within its limit, naming the file and the
-      line, and a second reader of the store is served meanwhile. Model: sonnet.
       {id: data-stalled-read-ends-on-the-clock; outcome: ag; evidence: ladder-epon-2026-12-11-store-read-stalled; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line}
 - [x] **A daily line that neither IBKR nor the free archive gave is named in the keeper's miss with both sources' own words, never only "refused by the archive"**
       (red record job-keeper-2026-12-11: "MISSED: US: daily bars before 2026-12-11: 14 of 14 lines clean, 14 refused by the archive (asked 32 times today)"; in `keeper._refresh` a line goes in `refused` only when the archive refused it AND IBKR was unheard (daily/US/kept.json, Fri 21:59: all 14 US lines `unasked`), but `_told` blames only the archive and gives neither source's reason, because `_kept_in` notes only the lines in `given`; so whether #4835's 45 s history wait fixed IBKR's silence cannot be read from Monday's miss; pattern 10, the silent failure; his ruling, IBKR first for every bar). Root: `_told` names each refused line once, with the archive's `Refused.reason` and IBKR's own answer (its refusal's words, or "not asked this call" for a line beyond `ROOM`), and calls the count "refused by IBKR and the archive". No retry, no new source. Gate, written first: one line the pretend archive refuses and a broker answering it `Refused("no 1d bars heard in 45 s")` gives a miss naming the line, the archive's reason and IBKR's words. Model: sonnet.
@@ -2572,6 +2549,13 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-transfer-lines-from-history; outcome: ag; evidence: ladder-transfer-2026-12-11-run-3bf0babe, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; after: grid-transfer-published-rules-only; check: tests/unit/test_lab_transfer.py::test_the_study_takes_his_held_lines_from_the_history_database_never_the_csv_folder}
 - [x] **The trawl asks his held lines and its rules' declared lines only, so its first pass can finish and set TRAWL has a board to judge** No trawl board has ever been written (no `trawl.trials.jsonl` or `trawl-winners.json` in the data folder, 11 Dec), so set TRAWL, the ranged rules' road up the ladder, has nothing to judge. Measured on main today: the quick preset tries 634 settings a line over 42 rows, and `trawl.main` asks them on the 22 declared lines plus all 1,066 store lines, about 690,000 cells, 25 times the transfer study's 27,758; his 10 Dec ruling gave the transfer study the same cut (grid-transfer-fits-on-held-lines). Root: one function `trawl.lines(data)` makes main's lines: the declared universe and his `WATCHLIST` lines the history database holds (`history_bars.lines`), without repeats, about 35 lines and 22,000 cells, never `sweep.held(store)`; `main` prints the cell count before the first cell runs. Gate, written first: from a history fixture holding two watchlist lines and one other research line, `trawl.lines` gives the declared universe and the two, never the other. A behaviour change (`feat`), not a fix. Net lab lines not up. Model: sonnet.
       {id: grid-trawl-held-lines; outcome: ag; evidence: his-2026-12-10, LAD-04; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_asks_the_declared_lines_and_his_held_lines_only}
+- [ ] **The transfer study names each of his held lines it could not fit on, never drops it silently** (red record: run
+      188333c1, 12 Dec 06:24, fitted on 6 of his 23 held lines, 0 fits sent on; VUAG, 3LGO, VHYG and 14 more appear in no
+      row and the report never says so, failure pattern 10; LAD-01): `transfer.study` lists each `universe.WATCHLIST` line
+      the store's history does not hold, and the report line and the JSON carry it ('17 held lines not in the store: ...').
+      Gate, written first: with held lines A, B and C and the store holding A and B only, C is named as not held and A and B
+      are fitted as now. Net lab lines not up. Model: sonnet.
+      {id: grid-transfer-names-unheld-fit-lines; outcome: ag; evidence: ladder-transfer-2026-12-12-run-188333c1, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_held_line_the_store_lacks_is_named_in_the_study_never_dropped}
 
 ### The rungs lane's book
 
