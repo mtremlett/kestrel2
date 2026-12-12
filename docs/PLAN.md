@@ -211,54 +211,26 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [x] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
       {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
-- [x] **The keeper's five-minute round never touches the long database** (O349 desk faults, chat 507 21:1x): the keeper
-      FAILED 81 times on 7 Dec; 5 were its 240 s kill inside `keeper_live.roll`'s NEW query on the long database while the
-      greenkeeper held it (the greenkeeper itself died at 3,300 s in `bars.daily`, 18:36 and 20:52). A third fix on the
-      roll after #2934/#2959 and #3146/#3156 (pattern 13), so the mechanism moves: the round (`keeper.keep`) stops calling
-      `keeper_live.roll`; only `--roll` copies the short database to the long one, and it copies from the oldest day the
-      long database lacks (O333's rule), never from 1970, so it can run every five minutes (runner ops sets the
-      keeper-roll job's cadence). Never a longer timeout and never a skip when locked: readers of the long database lag
-      one roll. Two steps, each its gate written first. Model: opus.
-  - [x] `--roll` copies from the oldest day the long database lacks of each line and span, never from 1970.
+- [x] **The keeper's five-minute round never touches the long database**
       {id: data-roll-from-lacking; files: desk/keeper_live.py, desk/bars.py, desk/bars_schema.py, tests/unit/test_keeper_live.py, tests/unit/test_bars.py; check: tests/unit/test_keeper_live.py::test_the_roll_copies_from_the_oldest_day_the_long_database_lacks}
-  - [x] The round never rolls: a planted held write lock on the long database never stops a keeper round, and the
       {id: data-round-no-roll; after: data-roll-from-lacking; files: desk/keeper.py, tests/unit/test_keeper_round_lock.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_round_lock.py::test_a_held_lock_on_the_long_database_never_stops_a_keeper_round}
-- [x] **The greenkeeper never holds the long database across a pass** (pattern 26, chat 507 21:1x): it ran 3,300 s
+- [x] **The greenkeeper never holds the long database across a pass**
       {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
-- [x] **A greenkeeper pass ends inside its limit on the long database** (O359, coordinator 819 Tue 8 Dec 05:1x; pattern
+- [x] **A greenkeeper pass ends inside its limit on the long database**
       {id: data-greenkeeper-reads-its-days; files: desk/history_write.py, desk/bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_roll_reads_only_the_days_since_its_start}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
       {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
-- [x] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
-      retail-buyable flag; the "simply holding the market" yardstick re-pointed (UNI-09)
+- [x] **First, by his ruling of 13 November:**
       {id: data-isa-twins; files: desk/lines.py, tests/unit/test_lines.py, tests/unit/test_lab_universe.py; after: rungs-epon-first, data-stamp-duty; check: tests/unit/test_lines.py::test_spy_and_qqq_are_price_references_never_traded_lines}
 - [x] A home for the research store on his PC, refreshed nightly, a ticker that left a list
       {id: data-research-home; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-parked-fifth}
 - [x] The hot bars' first source is the broker: he already pays for IBKR's market data, so
       not, say which setting he must turn on (DAT-02, DAT-07)
       {id: data-broker-bars; files: desk/keeper.py, tests/unit/test_keeper*.py; after: data-keeper-receipts; waits: R-DATA-9}
-- [x] **An ingest that cannot pile up, by construction:** one slot per ticker per minute, so a
-      read, when a benchmark shows SQLite slowing (DAT-07, DQ-12)
+- [x] **An ingest that cannot pile up, by construction:**
       {id: data-ingest; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py; after: data-keeper-receipts}
-- [x] **Two databases, both owned by the one store** (his ruling, 14 November), in the desk's
-      data folder, never in this public repository: `market_history.db`, long-term, every timeframe
-      from an hour up plus all imported intraday history; and `market_live.db`, live 1-minute
-      bars for the twenty lines and a watchlist of up to 100 within his IBKR line allowance.
-      The hot keeper runs every minute in each venue's hours, IBKR first, with the free
-      archive as a check; each night the day's live bars roll into `market_history.db`. Every useful
-      store on C: (`kestrel2_notes\data_register.md`, tagged IMPORT) is consolidated into
-      `market_history.db`, each source marked verified there. One consistent snapshot of both
-      databases and the ledger is written each night for his own backup to carry (DAT-11,
-      DQ-12, DQ-05)
-      Built: the two databases (#442, #510), the keeper and reference series on them (#486, #524), the
-      imports of Stooq, ibkr_store and mark_the_trend daily, hourly and 15/30-minute rows (#527-#566), the
-      history pull and its writer (#636, #674), pages back and keeps the line's currency (#710, #725). Remains: the rest of R-RUNNER-10 (5-minute parquet, market.db,
-      bars.db, per-source counts), paging back (R-RUNNER-216; #739: pull asks only 1m-30m and 1d; remains rollup of 1h, 4h, 1wk (#1243 15m/30m from 5m; #1301, #1305 2m/5m/10m from 1m; remains the monitor's filler writing them)
-      into the history database as rollup:<from>; #780: a rolled bar differing from a held one is a FAULT line on stderr; #797: `python -m desk.quality` audits, backfills and re-audits the daily timeframe; remains the other timeframes, market_live.db, local Stooq and rollup sources, the runner job; #930: backfill.fill takes one ordered source list, the rollup step needs Source.ROLLUP_5M in desk/bars_schema.py, outside the box's claim; #935: the audit counts a closed session of today), the long database for daily and up
-      Re-carded (coordinator 54, 22 Nov: claim scope, not his: the claim now holds desk/bars_schema.py, which the rollup step's Source.ROLLUP_5M needs; inside the desk/ ceiling)
-      Remainder (runner ops 106, 23 Nov, coordinator 103's D1: the rollups and both audits are on main, #1832; the runner reads the alarm every 5 min since runner c2dd0be): the five-minute parquet, market.db and bars.db imported with per-source counts, in `lab/headstart.py`, now claimed
-      Met (#2143, 23 Nov, read-only on market_history.db): every market.db and bars.db row is in the history database bar 156 the store refused on entry; per-source counts in #2143; no importer built; ticked on #2143's evidence
+- [x] **Two databases, both owned by the one store**
       {id: data-two-stores; files: desk/coverage.py, desk/history_write.py, desk/quality.py, tests/unit/test_coverage.py, tests/unit/test_history_write.py, tests/unit/test_quality.py, desk/bars.py, tests/unit/test_bars*.py, desk/keeper.py, tests/unit/test_keeper*.py, desk/bars_schema.py, lab/headstart.py, tests/unit/test_lab_headstart.py; after: data-ingest}
 - [x] **THE DATA MONITOR, FIRST (his priority, 22 Nov: "data quality needs to be top priority"; "the data monitor
       {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py, docs/DECISIONS.md; check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive}
@@ -1578,6 +1550,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-halt-writer-takes-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_writer_beside_a_held_lock_is_refused_naming_the_file_and_the_halts_stay_whole}
 - [x] **SimCity's "a rehearsal step whose gateway read times out is named, and the next step still runs" holds on every day a world draws, so the deep night turns green** (re-cuts set-aside job-deep-608916805 and replaces open box money-slow-step-quiet-moment, whose wrapped quote of the promise the runner's search did not find; red record: job-deep, SIMCITY RED 19-20 of 20 worlds every night since 8 Dec; pattern 20, a promise judging the day by its own reading): `simcity_incidents.slow_step` runs the rehearsal at midnight UTC on the world's day. In the US winter that is 19:00 in New York, inside its extended hours, so `command._live` correctly stops with "New York near" before any step, and the promise reads that as broken (reproduced this session: `command.trading` at 00:00 UTC gives New York on 5 Mar 2024 and 10 Dec 2026, nothing on 11 May 2020). Root: the scenario takes its moment from the desk's one calendar (the first moment that day when `command.trading` is empty), never a fixed hour. Gate, written first: on a day New York trades at midnight UTC the promise holds, and a rehearsal that ends on the timeout still breaks it. Model: sonnet.
       {id: money-slow-step-calendar-moment; outcome: fl; evidence: job-deep-608916805; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc}
+- [ ] **Each intraday order the desk sends keeps the bar it decided on, and the fills replay names a bar the store changed after the buy instead of reporting a different signal**
+      (red record job-fills-replay: the same zoo fill, MU 1 at 716.60, order `20261209-zoo_vwap_reversion_5m-MU-2040B`, fails three nights running, 22:30 Wed 9, Thu 10 and Fri 11 Dec, "signal recorded BUY, replayed HOLD"; canon B5, every order traceable signal to fill; step 1 of money-fills-replay-zoo-mu-holds, cut to what one session lands): the replay decides the buy again from the store as it stands now, and the desk keeps no record of the bar it decided on, so a bar rewritten later by a fresher source cannot be told apart from a rule that changed. Root: the intraday round keeps the decided bar's close and volume beside the order's first stop in the book's levels, the one home of per-order facts (as `-risk` is), and the replay compares the store's bar at that moment with the kept one before it judges the signal. No special case for this fill. Gate, written first: a planted five-minute zoo buy whose decided bar is rewritten in the store after the fill fails naming the bar, its kept close and the store's close now, never "replayed HOLD"; an unchanged bar still replays to BUY. Money path: A6 blind review. Model: sonnet.
+      {id: money-intraday-keeps-decided-bar; outcome: fl; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_zoo_buy_whose_decided_bar_was_rewritten_after_it_is_named_by_its_bar_never_a_changed_signal}
 
 ## Phase 3 — the money path, on paper
 
