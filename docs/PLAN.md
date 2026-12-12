@@ -2532,6 +2532,28 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Gate, written first: with held lines A, B and C and the store holding A and B only, C is named as not held and A and B
       are fitted as now. Net lab lines not up. Model: sonnet.
       {id: grid-transfer-names-unheld-fit-lines; outcome: ag; evidence: ladder-transfer-2026-12-12-run-188333c1, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_held_line_the_store_lacks_is_named_in_the_study_never_dropped}
+- [ ] **Every setting of the full grid is run under each of three stops, on every ticker it tries, not only counted under them** (GRID; his Sat 12 Dec "put three tests on all
+      of the full grid backtests, not just leveraged tickers, all tickers", "at least 3 exit strategies"; LAD-12, BT-08; red record: `lab/trawl.py`'s own header, "the overlay's
+      own run being the engine's to come", so a pass charges luck for stops that never ran): Root: `trawl.plan` makes one cell a setting and only a name for each stop. Each
+      `presets.Overlay` becomes a cell: the setting's spec with his stop's block laid over it (`block_stops`: fixed, support trail, ATR ratchet, at one
+      declared value each, his 29 Nov), beside the setting's own exit with none. The names and the trial count do not move, so no setting is charged twice. The
+      board reads a stop as its own surface and says which of the four won. Gate, written first: a planted line that falls by half is sold at each of the three stops on
+      its own day and held by the setting with none; every trial counted has a cell that ran; a second pass runs nothing again. A6 blind review. Model: opus.
+      {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, lab/cell.py, lab/batch.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
+- [ ] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together** (GRID; his Sat 12 Dec "all tickers"; today `trawl.lines` gives
+      35 lines): Root: 634 quick settings on 35 lines is 22,190 cells; on the 3,541 held it is 2.2 million before the stops, and a winner picked from single
+      lines among so many tries could only be luck. `lines` gives every held line, a share of them a pass, oldest-asked first, so each pass ends and the next
+      takes up the rest. The board judges a setting on its pooled trades over the lines done so far, against the row's whole trial count, and names the lines count
+      beside it. What wins there goes to set TRAWL and so to the five checks. Gate, written first: a setting that earns on one planted line of forty is no winner;
+      one that earns a little on each is; a pass stopped and started again runs no cell twice. A6 blind review. Model: opus.
+      {id: grid-trawl-every-ticker; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_takes_every_held_line_a_share_a_pass_and_pools_its_verdict}
+- [ ] **The full grid runs at 5m, 15m, 30m, 1h, 2h, 4h, daily and weekly bars, not daily alone** (GRID; his Sat 12 Dec "The timeframes we need to backtest: 5m, 15m, 30m, 1h, 2h, 4h,
+      1d, 1wk"): Root: `cell.run` refuses any span but the daily one by name, though `desk/spans.py` holds all eight and `Cell.span` names them. `run` reads the span's own
+      bars through the one history door, a bar's moment its key and never its day, so two bars of a day are two bars; a line whose span holds too few bars is
+      named and left out, never filled from another. The trawl's plan makes a cell a span, each a trial. Gate, written first: one rule on one planted line gives the
+      same trades on daily bars as today; on hourly bars it buys and sells inside one day at the bar after its signal; a day's two bars are never read as one. A6 blind
+      review. Model: opus.
+      {id: grid-cell-every-span; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/cell.py, lab/trawl.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_cell.py::test_a_cell_runs_on_the_bars_of_its_own_span_and_the_daily_answer_does_not_move}
 
 ### The rungs lane's book
 
@@ -3447,6 +3469,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       1.5 passes luck and years in eighteen or more, one with no edge in none; luck at 2.5 is INCUBATE; any one of the five failed is FAIL; a sixth
       answer handed in is refused; more rules tried raises the bar. A6 blind review. Model: opus.
       {id: rungs-five-checks-rule; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_the_five_checks_give_one_answer_and_a_sixth_is_refused}
+- [ ] **His six mean-revert strategies that are missing are in the spec book** (RUNGS; his Sat 12 Dec list, first asked 29 Nov, kestrel2_notes backtest-suite-ask.md): RSI_RANGE_GRID, BBANDS_, Z_SCORE_,
+      STOCH_RSI_, WILLIAMS_R_ and MFI_MEAN_REVERT. Root: `lab/catalogue.toml` says they wait on room in the variants test (nine variants a row, 837 in all), a test's running time
+      and not a fault in a rule. The six come in with his ranges whole and the test holds three variants of each (`HELD`), inside its count. Also put right to his
+      list: SuperTrend's 3.5 and EMA distance's 2%. Gate, written first: each of the six buys and sells on its own worked case; the book's held variants do not pass 837.
+      {id: rungs-six-revert-rows; outcome: ag; evidence: his-2026-12-12; files: lab/catalogue.toml, lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, tests/unit/test_lab_variants.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_his_six_mean_revert_rows_each_buy_and_sell_on_a_worked_case}
 - [ ] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
@@ -3513,7 +3540,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       the fund's multiple of the day's move, less its yearly fee and the cost of borrowing (multiple less one, at `lab/bills.py`'s short rate and a spread), for
       3x and 2x QQQ and SPY from the index fund's first bar. It is named as modelled in every table and is never priced as a line the desk can buy; the line traded is the
       London fund. Measured 12 Dec outside the repository: the same sum gives 37.3% a year beside TQQQ's real 37.5% since 2010, and 29.9% beside UPRO's 29.5% since 2009.
-      LEV's six rules, unchanged, are then judged on those histories by the five checks, on LEV's own trial count, after EPON's pass. Gate, written first: the modelled
+      LEV's six rules are then judged on those histories by the five checks, each with its own exit and under each of his three stops
+      (`block_stops`: fixed, support trail, ATR ratchet; his "at least 3 exit strategies"), every one a trial on LEV's own count, after EPON's pass. Gate, written first: the modelled
       fund is within one point a year of the real one over the days both have, or it is refused; a planted rule that earns only after 2010 fails; no day reads a later
       close. The sizing of a leveraged line (by what it controls, his 13 Nov) is not touched. A6 blind review.
       {id: rungs-leveraged-through-crashes; outcome: ag; evidence: his-2026-12-12, STR-18; after: rungs-five-checks; files: lab/ladder_set_lev.py, lab/leveraged.py, manifest/rungs.toml, tests/unit/test_lab_leveraged.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_leveraged_fund_matches_the_real_one_and_a_rule_is_judged_through_both_crashes}
