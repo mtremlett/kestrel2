@@ -442,6 +442,62 @@ def test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed(
     assert not printed  # the thread hands the fault over and ends: no traceback is its last word
 
 
+def test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_nothing_printed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    printed: list[object] = []
+    monkeypatch.setattr(threading, "excepthook", printed.append)
+    release = threading.Event()
+
+    def after_limit(held: list[sqlite3.Connection]) -> int:
+        held.append(sqlite3.connect(":memory:", check_same_thread=False))
+        release.wait(5)
+        raise OSError("late")  # a read that fails after its caller was told: never printed
+
+    ends: list[object] = []
+    for work in (
+        lambda _held: 7,
+        lambda _held: int("odd"),
+        after_limit,
+        lambda _held: release.wait(5),
+    ):
+        try:
+            ends.append(bars.within(0.2, "a read", work))
+        except (ValueError, bars.StoreWait) as ending:
+            ends.append(type(ending))
+    release.set()
+    for worker in threading.enumerate():
+        if worker is not threading.main_thread():
+            worker.join(5)
+    assert ends == [7, ValueError, bars.StoreWait, bars.StoreWait]  # each reached its caller once
+    assert not printed
+    job = "import time\nfrom desk import bars\nbars.within(0.2, 'a', lambda _h: time.sleep(30))\n"
+    argv = [sys.executable, "-c", job]
+    done = subprocess.run(argv, capture_output=True, check=False, timeout=25)  # noqa: S603 - fixed
+    assert done.returncode == 1 and b"StoreWait" in done.stderr  # its one raise, the exit not held
+    assert done.stderr.count(b"Traceback") == 1
+
+
+def test_two_writers_taking_turns_on_one_store_each_find_the_note_naming_the_round_that_holds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    seen: list[str] = []
+    for pid, source in ((1, Source.ARCHIVE), (2, Source.IBKR), (3, Source.ARCHIVE)):
+        monkeypatch.setattr(os, "getpid", lambda pid=pid: pid)
+        with bars.writing(store, source) as round_:
+            round_.five(US, _fives(2))
+            seen.append(bars._holder(bars.files(store)[bars.FIVE]))
+            with (  # a refused try beside it leaves the holder's note as it was
+                pytest.raises(bars.NoRound, match=rf"pid {pid} job"),
+                bars.writing(store, Source.IBKR) as second,
+            ):
+                second.five(US, _fives(2))
+            assert bars._holder(bars.files(store)[bars.FIVE]) == seen[-1]
+        assert not list(tmp_path.glob("*.holder"))
+    assert [s.split()[1] for s in seen] == ["1", "2", "3"]
+
+
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:
     store = tmp_path / "bars.db"
     with pytest.raises(FileNotFoundError, match="market_history.db"):
