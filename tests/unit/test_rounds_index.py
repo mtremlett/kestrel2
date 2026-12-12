@@ -17,6 +17,7 @@ from test_running import MON, _desk
 from desk import book, day, day_zoo, intraday, restop, rounds, running_notes, trend
 from desk.broker import Pretend
 from desk.lines import LINES, Line
+from desk.orders import Order
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -96,3 +97,38 @@ def test_every_buyer_of_a_round_made_again_reads_the_index_it_is_handed(
         ("20251111-zoo_in-A", 0),
     ]
     assert all("ISF, the LSE index line, closed under" in str(s.reason) for s in sent)
+
+
+def test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_and_still_sells(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """With ISF left out the round hands the buyers its empty market: the London buy is refused
+    naming ISF, the same line's sell goes; with ISF fresh the buy goes."""
+    seen: list[Mapping[str, Sequence[Bar]]] = []
+
+    def trade(*_a: object, **kw: Any) -> tuple[()]:
+        seen.append(kw["market"])
+        return ()
+
+    monkeypatch.setattr(day, "trade", trade)
+    monkeypatch.setattr(restop, "move", lambda *_: {})
+    index = next(line for line in LINES if line.symbol == trend.INDEX["LSE"])
+    desk = _desk(tmp_path)[0]
+    given, parked = desk.held(MON.date())
+    fresh = next(iter(given.values()))
+    for series in ((), fresh):
+        one = replace(desk, held=Mock(return_value=({**given, index: series}, parked)))
+        rounds._round(one, None, "LSE", MON)  # type: ignore[arg-type]
+    broker, sent = Pretend(BARS, {}), list[book.Sent]()
+    broker.open(TUE)
+    book.send(tmp_path, broker, Order("20251110-desk-A", A, 1, *map(Decimal, (50, 1, 5))), ROOM)
+    decided = [Decision("desk", "A", TUE, Action.SELL), Decision("desk", "A", TUE, Action.BUY)]
+    rates = {"GBP": Decimal(1)}
+    day._orders(
+        tmp_path, broker, ROOM, TUE, None, frozenset(), decided, {"A": A}, BARS, rates, sent, None,
+        seen[0],
+    )  # fmt: skip
+    sold, bought = sent
+    assert sold.filled == 1
+    assert bought.filled == 0 and "ISF, the LSE index line, has no fresh bars" in str(bought.reason)
+    assert seen[1]["ISF"] and trend.refusal("x", A, BARS[A], trend.by_symbol(BARS, seen[1])) is None
