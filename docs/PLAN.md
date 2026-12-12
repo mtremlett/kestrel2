@@ -2356,7 +2356,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03; cut 1 of 3 of rungs-catalogue-in-tens, refused twice as too big for one session.) Of the 47 catalogue rules,
+- [x] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03; cut 1 of 3 of rungs-catalogue-in-tens, refused twice as too big for one session.) Of the 47 catalogue rules,
       20 stand in EPON and 2 are measuring baselines; the other 25 are placed by one function that reads the catalogue, never typed names: a rule that decides on its own daily prices, is in no
       other set and is no baseline is placed, in catalogue order; one function returns the placed rules in sets of at most ten. A rule no set can pool today is not forced into one: the
       function names it with the reason the code gives. Today that is Mansfield's and Zweig's rows (they read ratio and breadth bars, and the pool feeds a cell none: the cell refuses them), the VWAP
