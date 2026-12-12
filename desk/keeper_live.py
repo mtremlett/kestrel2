@@ -441,9 +441,9 @@ NEW = (  #: each changed day's bars from a moment on that the long one lacks, ev
     " (d.open, d.high, d.low, d.close, d.volume, d.source) IS"
     " (b.open, b.high, b.low, b.close, b.volume, b.source))"
 )
-DUE = (  #: the changed days a roll from a moment copies whole, each with the stamp it rolls
+DUE = (  #: the changed days a roll from a moment reads, each with the stamp it read
     "SELECT c.venue, c.symbol, c.span, c.day, c.stamp FROM hot.changed c"
-    " WHERE c.day >= (? + 86399) / 86400 AND"  # a day begun at or after the moment
+    " WHERE c.day >= ? / 86400 AND"  # the day the moment falls in too: marked rolled only whole
     " NOT EXISTS (SELECT 1 FROM main.rolled r WHERE r.venue = c.venue AND r.symbol = c.symbol"
     " AND r.span = c.span AND r.day = c.day AND r.stamp = c.stamp)"
 )
@@ -522,7 +522,7 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
                     rows = [r for r in rows if (*r[:3], r[3] // 86400) in unmoved]
                     dst.executemany(bars.HOLD, held)
                     dst.executemany(bars.PUT, rows)
-                    dst.executemany(ROLLED, due)
+                    dst.executemany(ROLLED, [d for d in due if d[3] * 86400 >= start])
             finally:  # the commit has ended, the lock is let go: the roll's own note goes now
                 if words:
                     bars.clear_note(long, words)

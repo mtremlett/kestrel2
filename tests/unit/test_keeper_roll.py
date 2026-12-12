@@ -187,3 +187,14 @@ def test_a_writer_on_the_long_database_begins_its_round_while_the_roll_still_rea
     monkeypatch.setattr(keeper_live, "_found", found)
     assert keeper_live.roll(hot).startswith("roll: 1 bars")
     assert bars.five(long, line, now, now + timedelta(1))[0].volume == 2
+
+
+def test_a_roll_from_mid_day_still_copies_the_bars_of_the_day_it_begins_in(tmp_path: Path) -> None:
+    """A day begun before since is read, never marked rolled: its bars after since are copied."""
+    hot, price = tmp_path / keeper.HOT, Decimal(5)
+    line, since = Line("BBB", "LSE", "GBP", 1), datetime(2026, 11, 16, 6, tzinfo=UTC)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.timed(
+            line, "15m", (Timed("15m", since + timedelta(hours=2), price, price, price, price, 1),)
+        )
+    assert keeper_live.roll(hot, since).startswith("roll: 1 bars")
