@@ -416,3 +416,5 @@ and taken: `transfer.lines(data)`; fitting stays on WATCHLIST. The grid-week res
 with recommended") is runner ops and `docs/PLAN.md`, outside the claim: left for the runner.
 
 - 12 Dec, grid-trawl-held-lines: `trawl.lines(data)` is the declared universe plus his WATCHLIST lines the history database holds (as the transfer study, grid-transfer-fits-on-held-lines); `main` prints its cell count first. Ruling "always go with recommended" (13 Nov): the grid-week restart and the re-dating of its wait in docs/PLAN.md are runner ops outside the lane's files (docs/PLAN.md), left to the runner.
+
+- 12 Dec, grid-transfer-names-unheld-fit-lines: `transfer.study` names each held line the store lacks (`Study.unheld`, the report line and the JSON), never drops it (pattern 10). The grid-week restart and its re-dating stay runner ops outside the claim, left for the runner (his "always go with recommended").
