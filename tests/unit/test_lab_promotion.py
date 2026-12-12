@@ -273,7 +273,10 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     ladder's own, the plateau, each rung module's) and its retail rung; one not handed is unrun."""
     monkeypatch.setattr(verdict, "EASED", True)
     monkeypatch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
-    calm, market = [_line_verdict(s, CALM) for s in LINE_NAMES], basket.Against(LINES[0], (), {})
+    calm, market = (
+        [_line_verdict(s, CALM) for s in LINE_NAMES],
+        basket.Against(LINES[0], (), {}, {}),
+    )
     kill, looks, handed = ON_PAPER.kill, 50, basket.handed()
     assert {"plateau", "reproduce", "folds", "ci", "costs", "late", "fit"} <= set(handed)
 
