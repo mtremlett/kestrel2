@@ -4,6 +4,7 @@ down, so two doors in one process never see each other's orders (R-RUNNER-258)."
 from __future__ import annotations
 
 import io
+import itertools
 import re
 import socket
 import time
@@ -202,7 +203,7 @@ def test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_
 
 
 def test_a_talk_given_its_callers_overall_limit_reads_on_past_the_doors_default() -> None:
-    """A stream that waits 0.05 s at each step and holds to `within=1` reads a byte sent at
+    """A stream that waits 0.05 s at each step and holds to `Slow(.., 1)` reads a byte sent at
     0.5 s, though the door's own limit (FILL_SECONDS + SECONDS, here 0.2 s) is long spent."""
     import threading
 
@@ -231,40 +232,7 @@ def test_a_talk_given_its_callers_overall_limit_reads_on_past_the_doors_default(
         patch.setattr(paper, "SECONDS", 0.1)
         patch.setattr(paper, "FILL_SECONDS", 0.1)
         began = time.monotonic()
-        assert paper.dial(stream, 0.05, within=1) == b"x"
-    thread.join(5)
-    server.close()
-
-
-def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
-    """News every 0.1 s, never the bars: the question ends near HISTORY_SECONDS, 0.6 s."""
-    import threading
-
-    server = socket.create_server(("127.0.0.1", 0))
-    told = b"".join(
-        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
-    )
-
-    def gateway() -> None:
-        link, _ = server.accept()
-        with link:
-            link.sendall(told)
-            try:
-                for _ in range(30):
-                    threading.Event().wait(0.1)
-                    link.sendall(paper.message("4", "2", "-1", "2104", "farm ok"))
-            except OSError:  # the desk hung up, as it should
-                return
-
-    thread = threading.Thread(target=gateway, daemon=True)
-    thread.start()
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(paper, "PORT", server.getsockname()[1])
-        patch.setattr(paper, "HISTORY_SECONDS", 0.6)
-        began = time.monotonic()
-        with pytest.raises(TimeoutError):
-            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f)
-        assert time.monotonic() - began < 2.0
+        assert paper.dial(paper.Slow(stream, 1), 0.05) == b"x"
     thread.join(5)
     server.close()
 
@@ -331,6 +299,63 @@ def test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline() -> None:
     server.close()
 
 
+def test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer() -> None:
+    link = {"1100", "1101", "1102", "2110", "2157"}
+    for code, kind in paper.ANSWERS.items():
+        tape = paper.message("4", "2", "-1", code, "the gateway's words")
+        fields = paper.receive(io.BytesIO(tape))
+        if kind in (paper.Kind.FEED, paper.Kind.CANCELLED):
+            assert paper.other(fields) == paper.NEWS
+        elif code in link:
+            with pytest.raises(Disconnected, match=code):
+                paper.other(fields)
+            if kind is paper.Kind.LINK_BACK:  # nothing sent yet: nothing is unknown
+                assert paper.other(fields, sent=False) == paper.NEWS
+            else:
+                with pytest.raises(Disconnected):
+                    paper.other(fields, sent=False)
+        else:  # no listing, no data, refused: a named refusal that is no link fault
+            with pytest.raises(ConnectionError, match=f"{code}.*{re.escape(kind.value)}") as got:
+                paper.other(fields)
+            assert not isinstance(got.value, Disconnected)
+    assert link == paper.LINK
+    with pytest.raises(ConnectionError, match="9999.*the desk's table lacks"):
+        paper.other(paper.receive(io.BytesIO(paper.message("4", "2", "-1", "9999", "new"))))
+
+
+def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
+    """News every 0.1 s, never the bars: the question ends near HISTORY_SECONDS, 0.6 s."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
+    )
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            link.sendall(told)
+            try:
+                for _ in range(30):
+                    threading.Event().wait(0.1)
+                    link.sendall(paper.message("4", "2", "-1", "2104", "farm ok"))
+            except OSError:  # the desk hung up, as it should
+                return
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        patch.setattr(paper, "HISTORY_SECONDS", 0.6)
+        began = time.monotonic()
+        with pytest.raises(TimeoutError):
+            paper.bars(LINES[0], "1", "SMART", "5 mins", 300, lambda f: f)
+        assert time.monotonic() - began < 2.0
+    thread.join(5)
+    server.close()
+
+
 def test_an_account_read_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
     """Farm-OK news every 0.1 s, never the holdings' end: the account read ends at its limit."""
     import threading
@@ -391,25 +416,67 @@ def test_a_bars_question_given_its_callers_limit_ends_within_it() -> None:
     server.close()
 
 
-def test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer() -> None:
-    link = {"1100", "1101", "1102", "2110", "2157"}
-    for code, kind in paper.ANSWERS.items():
-        tape = paper.message("4", "2", "-1", code, "the gateway's words")
-        fields = paper.receive(io.BytesIO(tape))
-        if kind in (paper.Kind.FEED, paper.Kind.CANCELLED):
-            assert paper.other(fields) == paper.NEWS
-        elif code in link:
-            with pytest.raises(Disconnected, match=code):
-                paper.other(fields)
-            if kind is paper.Kind.LINK_BACK:  # nothing sent yet: nothing is unknown
-                assert paper.other(fields, sent=False) == paper.NEWS
-            else:
-                with pytest.raises(Disconnected):
-                    paper.other(fields, sent=False)
-        else:  # no listing, no data, refused: a named refusal that is no link fault
-            with pytest.raises(ConnectionError, match=f"{code}.*{re.escape(kind.value)}") as got:
-                paper.other(fields)
-            assert not isinstance(got.value, Disconnected)
-    assert link == paper.LINK
-    with pytest.raises(ConnectionError, match="9999.*the desk's table lacks"):
-        paper.other(paper.receive(io.BytesIO(paper.message("4", "2", "-1", "9999", "new"))))
+def _serve(how: str) -> socket.socket:
+    """A local gateway that greets, then stays silent, trickles farm news, or hangs up."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+    told = b"".join(
+        paper.message(*m) for m in [("176", "t"), ("15", "1", "DU0000001"), ("9", "1", "41")]
+    )
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            link.sendall(told)
+            try:
+                while how == "trickle":
+                    threading.Event().wait(0.02)
+                    link.sendall(paper.message("4", "2", "-1", "2104", "farm ok"))
+                while how == "silent" and link.recv(4096):
+                    pass
+            except OSError:  # the desk hung up, as it should
+                return
+
+    threading.Thread(target=gateway, daemon=True).start()
+    return server
+
+
+def _held(wire: BinaryIO, send: paper.Send) -> None:
+    """A stream that waits out a step's silence and gives up only when the limit is spent."""
+    paper.start(wire, send)
+    while True:
+        try:
+            paper.other(paper.receive(wire))
+        except paper.Spent:
+            raise
+        except TimeoutError:
+            continue
+
+
+def test_every_ending_of_a_conversation_reaches_its_caller_as_itself_through_every_door() -> None:
+    """A real local gateway silent, trickling news, or hanging up, met through a plain talk, a
+    bars question and a held stream: each caller sees its own limit in the words and its own
+    kind of ending (a silent step, the spent limit `Spent`, a close `Disconnected`)."""
+    line = LINES[0]
+    doors: dict[str, Callable[[], object]] = {
+        "plain": paper.whole,
+        "bars": lambda: paper.bars(line, "1", "SMART", "5 mins", 300, lambda f: f, within=0.6),
+        "held": lambda: paper.dial(paper.Slow(_held, 0.8), 0.1),
+    }
+    limits = {"plain": "0.4 s", "bars": "0.6 s", "held": "0.8 s"}
+    for how, door in itertools.product(("silent", "trickle", "close"), doors):
+        server = _serve(how)
+        plain = how == "silent" and door == "plain"  # its step, 0.1 s, ends before its 0.4 s
+        kind = {"close": Disconnected}.get(how, TimeoutError if plain else paper.Spent)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(paper, "PORT", server.getsockname()[1])
+            patch.setattr(paper, "SECONDS", 0.1)
+            patch.setattr(paper, "FILL_SECONDS", 0.3)
+            began = time.monotonic()
+            words = "hung up|dropped" if how == "close" else "waited" if plain else limits[door]
+            with pytest.raises(kind, match=words) as ended:
+                doors[door]()
+            assert type(ended.value) is kind, (how, door)
+            assert time.monotonic() - began < 2.0, (how, door)
+        server.close()

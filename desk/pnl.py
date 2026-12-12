@@ -114,13 +114,18 @@ def report(
     capital: Decimal,
     mood: Mood,
     own: Decimal | None = None,
+    held: Mapping[str, int] | None = None,
+    base: date | None = None,
 ) -> str:
     """The message: what was held at the last close (before), today's fills, each line's last
     close and newest bar price (last, absent when it has none today), the day's pounds per
     unit of currency, the capital, and the desk's state. Every figure names its base: the day
     and a line held at the close are since that close (closed); a line bought today is since
-    its average buy price, told "since bought"."""
-    held, gain = _gain(lines, before, fills, closes, last, rates)
+    its average buy price, told "since bought". The day's own figure (own) is kept
+    from the close of the record's day (base); held, the ledger's positions now,
+    is the rows (never before plus fills)."""
+    held_now, gain = _gain(lines, before, fills, closes, last, rates)
+    held = held_now if held is None else held
     day = pennies(gain if own is None else own)
     since = f"since {closed:%a} close"
     moves, names = {}, {}
@@ -141,7 +146,7 @@ def report(
     return "\n".join(
         [
             f"📊 Desk {venues.uk_time(now):%H:%M} UK",
-            f"{icon(day)} Day {_pounds(day)} {since}, after costs",
+            f"{icon(day)} Day {_pounds(day)} since {base or closed:%a} close, after costs",
             *rows,
             f"{icon(move)} Holding the market: {worth}",
             mood.value,
@@ -180,8 +185,11 @@ def told(
         mood = Mood.HALTED
     if book.killed(root):
         mood = Mood.KILLED
-    own = _records_basis(root, daily, closes, last, rates, today)
-    return report(now, closed, list(daily), before, fills, closes, last, rates, capital, mood, own)
+    own, base = _records_basis(root, daily, closes, last, rates, today)
+    held = book.positions(root)
+    return report(
+        now, closed, list(daily), before, fills, closes, last, rates, capital, mood, own, held, base
+    )
 
 
 def _records_basis(
@@ -191,10 +199,11 @@ def _records_basis(
     last: Mapping[str, Decimal],
     rates: Mapping[str, Decimal],
     today: date,
-) -> Decimal:
-    """The day's gain as the day's record (desk.day.publish) takes it, at the newest bars: what
-    is held now, less what the last record that carried a profit kept it worth, with the money
-    moved by every fill that record has not counted (book.dealt), after their costs."""
+) -> tuple[Decimal, date]:
+    """The day's gain and its record's day: the gain as the day's record (desk.day.publish) takes
+    it, at the newest bars: what is held now, less what the last record that carried a profit kept
+    it worth, with the money moved by every fill that record has not counted (book.dealt), after
+    their costs."""
     kept = [r for r in records(root) if r.profit is not None]
     since, opened, counted = (
         (kept[-1].day, kept[-1].worth, kept[-1].counted)
@@ -212,4 +221,4 @@ def _records_basis(
         ),
         Decimal(0),
     )
-    return worth - opened + cash - costs.total
+    return worth - opened + cash - costs.total, since

@@ -395,39 +395,42 @@ class _Deadline:
         self.limit, self.end = limit, time.monotonic() + limit
         self.kept = b""  # bytes read so far of a read a silence cut short: the next read goes on
 
+    def _spent(self) -> Spent:
+        return Spent(f"the overall time limit of the conversation, {self.limit:g} s, is spent")
+
     def read(self, size: int) -> bytes:
         """Read `size` bytes (fewer only at the gateway's close), each raw read waiting only
         what is left of the one limit. A step's silence raises `TimeoutError` with every byte
         read kept, so asking again goes on from them (a `makefile` reader is dead after one)."""
         while len(self.kept) < size:
             if (left := self.end - time.monotonic()) <= 0:
-                raise Spent(
-                    f"the overall time limit of the conversation, {self.limit:g} s, is spent"
-                )
+                raise self._spent()
             self.link.settimeout(min(left, self.step))
-            if not (chunk := self.link.recv(size - len(self.kept))):
+            try:
+                chunk = self.link.recv(size - len(self.kept))
+            except TimeoutError as silent:
+                if left > self.step + 0.001:  # a step's silence, a millisecond of limit to spare
+                    raise
+                raise self._spent() from silent  # the wait was cut to the limit's edge
+            if not chunk:
                 break
             self.kept += chunk
         got, self.kept = self.kept[:size], self.kept[size:]
         return got
 
 
-def dial(
-    talk: Callable[[BinaryIO, Send], T], seconds: float | None = None, within: float | None = None
-) -> T:
+def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
     id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
     knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after.
-    Every talk also ends at one overall limit: `within` if the caller gives one (a stream held
-    open for hours), else `Slow.seconds`, else FILL_SECONDS + SECONDS."""
+    Every talk also ends at one overall limit, given one way: `Slow.seconds` (a stream held open
+    for hours, a bars question), else FILL_SECONDS + SECONDS. An ending leaves as its own kind:
+    `Spent` (the limit), `TimeoutError` (a step's silence), `Disconnected` (the gateway's close)."""
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
-    if within is not None:
-        limit = within
-    else:
-        limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
+    limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
     with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:
         link.settimeout(seconds)
         try:
@@ -443,7 +446,8 @@ def dial(
             raise Disconnected(f"the link dropped mid-conversation: {dropped!r}") from dropped
         except TimeoutError as silent:
             name = getattr(getattr(talk, "talk", talk), "__qualname__", repr(talk))
-            raise TimeoutError(f"{name} waited {seconds:g} s at each step: {silent}") from silent
+            ended = Spent if isinstance(silent, Spent) else TimeoutError
+            raise ended(f"{name} waited {seconds:g} s at each step: {silent}") from silent
 
 
 def read(door: Door) -> Account:
@@ -518,7 +522,8 @@ def bars(
     try:
         return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
     except TimeoutError as silent:
-        raise TimeoutError(f"{line.symbol}: no bars answer: {silent}") from silent
+        ended = Spent if isinstance(silent, Spent) else TimeoutError
+        raise ended(f"{line.symbol}: no bars answer: {silent}") from silent
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:

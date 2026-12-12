@@ -136,6 +136,36 @@ def test_the_hourly_day_figure_is_the_day_records_own(tmp_path: Path) -> None:
     )
 
 
+def test_the_day_names_the_close_it_is_measured_from_and_a_short_bought_back_is_not_listed(
+    tmp_path: Path,
+) -> None:
+    # The last record with a profit is Thursday's, a session before Friday's close: the Day line
+    # names Thursday. 3LGO was sold short on Friday and bought back today: held at nothing, no row.
+    daily = _desk(tmp_path)
+    flat = (Decimal(10),) * 4 + (1,)
+    daily[UNHELD] = [Bar(FRI, *flat)]
+    book._write(
+        tmp_path / book.LEDGER,
+        [
+            book.COLUMNS,
+            ("e0", "o0", "VUAG", 10, "99", FRI),
+            ("e2", "o2", "EQQQ", 4, "300", FRI),
+            ("e4", "o4", "3LGO", -1, "10", FRI),
+            ("e5", "o5", "3LGO", 1, "10", MON),
+            (*BOUGHT.__dict__.values(),),
+        ],
+    )
+    nothing = Charges(*(Decimal(0),) * 5)
+    thursday = date(2026, 11, 12)
+    record = Record(thursday, Decimal(0), nothing, Decimal(0), (), Decimal(2200), 0, (), 0)
+    book._write(tmp_path / RECORDS, [HEADER, _row(record)])
+    with bars.writing(tmp_path / keeper.HOT) as round_:
+        round_.five(EQQQ, [])
+    lines = pnl.told(tmp_path, tmp_path / keeper.HOT, daily, {}, Decimal(1000), NOW).splitlines()
+    assert lines[1].endswith("since Thu close, after costs")
+    assert [row.split()[1] for row in lines[2:-2]] == ["EQQQ", "VUAG"]
+
+
 def test_the_message_is_read_from_the_ledger_the_bars_and_the_halts(tmp_path: Path) -> None:
     daily = _desk(tmp_path)
 
