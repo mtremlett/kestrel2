@@ -174,14 +174,16 @@ def _answered(
     """Each line's answer, `side` asked at once (one gateway id each), waiting `seconds` in all
     (none: as long as it takes); a line unanswered by then is refused in words. The workers are
     daemon threads, so an unfinished request never keeps the process from ending."""
-    waiting, answers = list(reversed(mine)), {}
+    waiting, answers, raised = list(reversed(mine)), {}, []
 
     def work() -> None:
         while waiting:
             line = waiting.pop()
-            answers[line] = archive.gather([line], now, ask)[
-                line
-            ]  # a raise ends this worker loudly
+            try:
+                answers[line] = archive.gather([line], now, ask)[line]
+            except Exception as fault:
+                raised.append(fault)
+                raise
 
     workers = [threading.Thread(target=work, daemon=True) for _ in range(min(side, len(mine)))]
     for worker in workers:
@@ -189,6 +191,8 @@ def _answered(
     end = None if seconds is None else time.monotonic() + seconds
     for worker in workers:
         worker.join(None if end is None else max(0.0, end - time.monotonic()))
+    if raised:
+        raise raised[0]
     return {
         line: answers[line]
         if line in answers
