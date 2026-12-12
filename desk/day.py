@@ -272,7 +272,10 @@ def _priced(
 def _oversold(ledger: Sequence[Fill], symbol: str) -> str:
     """Each sale order of the line whose fills sold more than its buy's shares, 'id sold 2 for a buy
     of 1; ', so the fault points at its cause, not at every old sale."""
-    bought = {f.order_id: f.quantity for f in ledger if f.symbol == symbol and f.quantity > 0}
+    bought = dict[str, int]()
+    for f in ledger:
+        if f.symbol == symbol and f.quantity > 0:
+            bought[f.order_id] = bought.get(f.order_id, 0) + f.quantity
     sold = dict[str, int]()
     for f in ledger:
         if f.symbol == symbol and f.quantity < 0:
