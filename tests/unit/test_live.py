@@ -101,6 +101,24 @@ def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap
     assert asked == ["real-time BBB", "history BBB", "real-time AAA"]  # a down farm: no bar asked
 
 
+def test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_never_asked_again(
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def out_of_time(*_: Any) -> Any:
+        raise TimeoutError
+
+    def history(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(line.symbol)
+        return ()
+
+    ask = live.ibkr(tmp_path, lambda _s: None, out_of_time, lambda *_: {"BBB": PENCE}, history)
+    with pytest.raises(ValueError, match="for BBB.*timed out"):
+        ask(UK, NOW)
+    assert asked == []
+
+
 def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_minutes(
     tmp_path: Path,
 ) -> None:
@@ -118,6 +136,41 @@ def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_m
         tmp_path, tmp_path / "hot.db", lambda _s: None, newest, lambda *_: {"BBB": PENCE}
     )
     assert [b.close for b in ask(UK, NOW)] == [Decimal("2.5")] * 2 and asked == [live.FIRST]
+
+
+def test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    within: list[float | None] = []
+
+    def bars(*_: Any, within: float | None = None) -> tuple[Timed, ...]:
+        seen.append(within)
+        return ()
+
+    seen = within
+    monkeypatch.setattr(paper, "bars", bars)
+    listed = live.minutes(
+        tmp_path, tmp_path / "hot.db", lambda _s: None, listed=lambda *_: {"BBB": PENCE}
+    )
+    listed(UK, NOW)
+    assert within[0] is not None and within[0] <= live.MINUTE_SECONDS < 55
+
+
+def test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[float | None] = []
+
+    def bars(*_: Any, within: float | None = None) -> tuple[Five, ...]:
+        seen.append(within)
+        return ()
+
+    monkeypatch.setattr(paper, "bars", bars)
+    ask = live.ibkr(tmp_path, lambda _s: None, listed=lambda *_: {"BBB": PENCE})
+    with pytest.raises(ValueError, match="no bars"):
+        ask(UK, NOW)
+    assert len(seen) == 2 and all(w is not None and w <= live.ROUND_SECONDS for w in seen)
+    assert 2 * -(-13 // live.SIDE_BY_SIDE) * live.ROUND_SECONDS < 240
 
 
 def test_the_polled_minute_question_asks_the_broker_for_a_studied_line(tmp_path: Path) -> None:

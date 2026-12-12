@@ -56,7 +56,7 @@ def test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer(
     #: rungs-declared-one-answer (#3477, #3563): hard gates PASS, market THIN and regime DOUBT
     #: go forward; a declared regimes DOUBT is the third WEAK, counted in the row's one answer
     #: (`verdict.answered`, MAX_WEAK), never left out of it to read PASS
-    passes = ("_reproduced", "_folded", "_stressed", "shuffled", "_plateaued")
+    passes = ("_reproduced", "_folded", "stress_answer", "shuffled", "_plateaued")
     weak = {"_marketed": Answer.THIN, "_weathered": Answer.DOUBT}
     for name, said in (dict.fromkeys(passes, Answer.PASS) | weak).items():
         monkeypatch.setattr(verdict, name, lambda *_, a=said: (a, ""))

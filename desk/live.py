@@ -55,17 +55,33 @@ Wait = Callable[[float], object]  #: what lets time pass between asks
 NewestMinutes = Callable[[Line, str, str, int, paper.Door], tuple[Timed, ...]]
 MINUTES = "1m"  #: the span of the one-minute bars
 FIRST = 3600  #: seconds of one-minute bars asked of a line with none held
+#: seconds one minute question may wait in all: under the keeper job's 55, so a slow answer is a
+#: named stale line, never the whole job killed (the lines ask side by side, so one wait bounds all)
+MINUTE_SECONDS = 45.0
 MOST = 86400  #: the most one question of one-minute bars may reach back
+#: seconds one five-minute question may wait: a line that runs out its time is named at once,
+#: in batches of SIDE_BY_SIDE, and the round must end inside the keeper job's 240 seconds,
+#: so a slow answer is a named stale line, never the whole round killed
+ROUND_SECONDS = 45.0
 
 
 class Untradeable(ValueError):
     """The broker has no definition for the line: it cannot be traded, which is no miss."""
 
 
+def newest_fives(
+    line: Line, contract: str, route: str, count: int, mine: paper.Door
+) -> tuple[Five, ...]:
+    """The line's newest `count` five-minute bars, ending within ROUND_SECONDS in all."""
+    return paper.bars(
+        line, contract, route, "5 mins", count * 300, paper._five, mine, within=ROUND_SECONDS
+    )
+
+
 def ibkr(
     home: Path,
     wait: Wait = time.sleep,
-    newest: Newest = paper.newest,
+    newest: Newest = newest_fives,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
     history: Newest | None = None,
 ) -> Callable[[Line, datetime], tuple[Five, ...]]:
@@ -125,6 +141,8 @@ def _answered(
         if got := newest(line, one.contract, one.exchange, HEAL, mine):
             return got
         fault: Exception = ValueError("no bars")
+    except TimeoutError as err:  # the whole wait is spent: asking again would double it
+        raise ValueError(f"{words}: timed out after {ROUND_SECONDS:g} seconds ({err})") from err
     except (OSError, ValueError) as err:
         fault = err
     if down := FARM_DOWN.search(str(fault)):
@@ -192,7 +210,7 @@ def newest_minutes(
 ) -> tuple[Timed, ...]:
     """The line's one-minute bars of the last `seconds` (the last may still be forming) from the
     paper gateway, oldest first, trades only: `paper.bars` at a minute's size."""
-    return paper.bars(line, contract, route, "1 min", seconds, _minute, mine)
+    return paper.bars(line, contract, route, "1 min", seconds, _minute, mine, within=MINUTE_SECONDS)
 
 
 def minutes(

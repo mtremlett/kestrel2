@@ -29,8 +29,6 @@ ratio, so a year's scale cancels between the two).
 PRE-REGISTERED AND FROZEN (docs/DECISIONS.md, R-RUNNER-225, easing 4). PASS when the basket's
 Sharpe is at least the market's, OR its return is at least KEEPS (80%) of the market's and its
 worst fall at most FALL (60%) of the market's. Otherwise FAIL: the rung has a bar, not a doubt.
-A basket that loses a little but falls half as far passes; one that matches the market's return
-with its whole fall fails unless it matches its Sharpe as well.
 
 FAILING FAIRLY (LAD-06). No day is a FAULT in the test; under MIN_TRADES days, THIN, never a
 fail. Refused loudly: series of different lengths; a series with no spread (no Sharpe to read).
@@ -38,7 +36,7 @@ fail. Refused loudly: series of different lengths; a series with no spread (no S
 THE DAYS (`days`). The market's day is its close over the close before, in pounds at each day's
 rate. The basket's day is the pounds its trades sold that day made after every cost, a part of the
 capital (0 on a day none sold). Both run over the market's bars from the basket's first buy to its
-last sale. The basket sits in cash between trades, which its fall and its return show fairly.
+last sale.
 
 BEHIND THE LADDER'S ONE SWITCH. `grade` gives its answer only while `lab/verdict.py`'s EASED is
 on, and None while off, so nothing else changes; `row` reads it. It lives here, never as a
@@ -77,7 +75,12 @@ class Standing:
 
 
 def standing(days: Sequence[float]) -> Standing:
-    """The days' compounded return, worst fall and Sharpe; at least two days, with a spread."""
+    """The days' compounded return, worst fall and Sharpe; at least two days, with a spread.
+    A day at or under -100% is refused by name: no book of one capital loses all it holds."""
+    if lost := [day for day in days if day <= -1]:
+        raise ValueError(
+            f"a day of {lost[0]:.1%}: a book of one capital never falls past all it holds"
+        )
     if len(days) < 2:
         raise ValueError(f"{len(days)} days: a standing needs two")
     spread = stdev(days)
@@ -128,10 +131,12 @@ class Hole(ValueError):
     """A session of the market's venue that a sale is booked to, without the market's bar."""
 
 
-def days(basket: Verdict, against: Against) -> tuple[list[float], list[float]]:
-    """The basket's days and its market's, paired, over the market's bars from the basket's first
-    buy to the bar its last sale is booked to: the first session of the market's venue on or after
-    the sale (`venues.sessions`). A session without its bar is a `Hole`, never the next bar; a
+def days(basket: Verdict, against: Against, lines: int) -> tuple[list[float], list[float]]:
+    """Each of the basket's `lines` holds its part of the one capital (CAPITAL over `lines`, fixed
+    before any trade is read), so a trade's pounds are a part of that part.
+    The basket's days and its market's, paired, over the market's bars from the basket's first
+    buy to the bar its last sale is booked to: the first session of the market's venue on or
+    after the sale (`venues.sessions`). A session without its bar is a `Hole`, never the next bar; a
     session after the market's last bar is refused."""
     held = {b.day for b in against.bars}
 
@@ -150,13 +155,13 @@ def days(basket: Verdict, against: Against) -> tuple[list[float], list[float]]:
     bars = [b for b in against.bars if first <= b.day <= last]
     sold = {b.day: Decimal(0) for b in bars}
     for p in basket.trades:
-        sold[booked(p.held[1])] += (p.gross - p.costs.total) / CAPITAL
+        sold[booked(p.held[1])] += (p.gross - p.costs.total) / (CAPITAL * lines)
     marks = [b.close * rung.rate(against.line, against.rates, b.day) for b in bars]
     market = [float(now / was - 1) for was, now in zip(marks, marks[1:], strict=False)]
     return [float(sold[b.day]) for b in bars[1:]], market
 
 
-def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
+def grade(basket: Verdict, against: Against, lines: int) -> tuple[Answer, str] | None:
     """The rung's answer on a pooled basket while EASED (None while not); a basket the first rung
     could not judge gives that answer, which it inherits; a market whose bars end before the last
     sale (or that holds none) is stale, and a `Hole` in it is named: the rung is FAULT."""
@@ -169,7 +174,7 @@ def grade(basket: Verdict, against: Against) -> tuple[Answer, str] | None:
     if not against.bars or against.bars[-1].day < sold:  #: stale: the rung's gap, never a crash
         return Answer.FAULT, f"{against.line.symbol}'s bars end {end}, before a sale on {sold}"
     try:
-        return judge(*days(basket, against))
+        return judge(*days(basket, against, lines))
     except Hole as hole:  #: a named hole leaves the rung FAULT, never the next bar
         return Answer.FAULT, str(hole)
 
@@ -253,7 +258,7 @@ def row(
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
     rungs = verdict.named(basket, one) | dict(ran.said)  #: its trials the set's baskets
-    if against is not None and (retail := grade(basket, against)) is not None:
+    if against is not None and (retail := grade(basket, against, len(lines))) is not None:
         rungs[RETAIL] = retail
     if rungs.get("stress", (stressed, ""))[0] is not stressed:
         raise ValueError(f"a basket stands on {stressed} stress, handed {rungs['stress']}")

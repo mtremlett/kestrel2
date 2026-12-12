@@ -36,6 +36,9 @@ NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the b
 STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
 Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
 STRAGGLE = timedelta(seconds=5)  #: how long after its end a minute waits for its late trades
+SESSION_SECONDS = (
+    18 * 3600.0
+)  #: the resident stream's one overall limit: a whole US session and its margins
 Stream = Callable[[Line, datetime], tuple[Quote, ...]]  #: a line's streamed trades from a moment on
 
 
@@ -387,7 +390,7 @@ def hold(
             send(paper.message(paper.STOP_TRADES, 1, number))
         return rounds
 
-    return paper.dial(talk, seconds=live.QUIET), refused
+    return paper.dial(paper.Slow(talk, SESSION_SECONDS), seconds=live.QUIET), refused
 
 
 def resident(home: Path, hot: Path, now: datetime) -> str:

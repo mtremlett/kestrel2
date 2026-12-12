@@ -121,3 +121,24 @@ def test_the_gap_promise_reads_the_halt_by_its_order_and_kind_never_its_words(
     assert not halt.gaps_on(tmp_path, "o2-stop"), "another caller's halt was read as a gap"
     assert not halt.gaps_on(tmp_path, "o3-stop"), "a halt on the wrong order kept the promise"
     assert halt.gap_why("o1-stop", 5).startswith("o1-stop:")
+
+
+def test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    real, nights = simcity_checks._trading, [0]
+
+    def no_stop_before(night: int) -> Any:  #: a stop rests only from this night of the world on
+        def rests(stops: Any, market: Any, on: date) -> Any:
+            nights[0] += 1
+            return real(stops, market, on) if nights[0] >= night else {}
+
+        return rests
+
+    owed = "the gap is owed, never lived"
+    monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(10**6))
+    assert [b for b in busy(monkeypatch, tmp_path / "a", (0,)).broken if owed in b], "owed passed"
+    nights[0] = 0
+    monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(2))
+    assert not [b for b in busy(monkeypatch, tmp_path / "b", (0,)).broken if owed in b]

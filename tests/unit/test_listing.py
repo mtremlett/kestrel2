@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import struct
+import threading
+import time
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -334,3 +337,22 @@ def test_a_london_line_is_asked_and_known_by_the_brokers_own_spelling(
     assert sent[2] == _frame(f"9|8|0|0|{theirs}|STK||0.0|||SMART|LSEETF|GBP|||0|||".split("|"))
     assert isinstance(listed, Listing) and listed.line == line
     assert listing.name(line) == theirs and listing.name(AAPL) == "AAPL"
+
+
+def test_a_listing_read_given_its_callers_limit_ends_within_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A gateway that accepts and never answers: a caller with 1 s is not held for 150 s."""
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        held: list[socket.socket] = []
+        thread = threading.Thread(target=lambda: held.append(server.accept()[0]), daemon=True)
+        thread.start()
+        monkeypatch.setattr(paper, "PORT", server.getsockname()[1])
+        began = time.monotonic()
+        with pytest.raises(TimeoutError):
+            listing.read(LINES[:1], within=1)
+        thread.join(5)
+        held[0].close()
+    assert time.monotonic() - began < 2

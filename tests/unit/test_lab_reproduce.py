@@ -242,7 +242,7 @@ def test_every_published_rule_reproduces_its_authors_figure(
     assert rung.verdict(record.key, (), (made,)).reproduced == (made,)
     whole = Cell(figure.strategy, VUSA, DAYS[0], DAYS[-1])
     for held, waits in (((), True), ((made,), False)):
-        stressed = verdict._stressed(whole, bars, Settings(Decimal(10_000)), {}, held)
+        stressed = verdict.stress_answer([(whole, bars)], Settings(Decimal(10_000)), {}, held)
         assert ("no verdict before" in stressed[1]) is waits, stressed
     #: one made by other code than this, or over another period, is no reproduction of it;
     #: nor is one that leaves a stated number out, or moves how near is the same

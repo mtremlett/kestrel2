@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import itertools
 import json
 import math
@@ -39,8 +40,6 @@ from lab import (
     members,
     reproduce,
     rulebook,
-    scalping,
-    transfer,
     trials,
     universe,
     variants,
@@ -57,7 +56,6 @@ RECORD = Record(
     (Change(date(2018, 3, 1), "NEW", True), Change(date(2015, 6, 1), "LEFT", False)),
 )
 LONDON = next(line for line in LINES if line.venue == "LSE")
-TRANSFERRED = (("a", "PASS"), ("a", "FAIL"), ("b", None), ("c", "REFUSED"))  #: set 2's scores
 
 
 def test_a_line_is_traded_only_while_a_member_and_a_london_line_says_it_is_not_corrected() -> None:
@@ -160,9 +158,14 @@ def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end
     assert "FAULT" not in capsys.readouterr().out
     assert _door(tmp_path / "m", ["FAIL"] * 3, monkeypatch, met=False) == 1  #: known answer missed
     assert "NOT PUBLISHED: missed" in capsys.readouterr().out
-    for i, own in enumerate(("intraday", "scalping")):  #: a set with its own table: EPON unread
-        assert _door(tmp_path / f"c{i}", ["FAULT"] * 3, monkeypatch, (own,)) == 0
-        assert "FAULT" not in capsys.readouterr().out
+    assert _door(tmp_path / "c", ["FAULT"] * 3, monkeypatch, ("intraday",)) == 0  #: own table
+    assert "FAULT" not in capsys.readouterr().out
+
+
+def test_the_ladder_door_has_no_scalping_set_that_never_ran() -> None:
+    assert "scalping" not in ladder_sets.SETS
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("lab.scalping")
 
 
 def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
@@ -201,7 +204,7 @@ def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
     assert asked == [spy]  #: the weather contest's market, SPY as a reference line
 
 
-def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pass(
+def test_a_basket_stands_on_its_one_pooled_stress_never_the_first_short_of_a_pass(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from test_lab_ladder import EDGE, ISF, VUSA, _door
@@ -210,7 +213,7 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     from lab.cell import Cell
 
     seen: list[Answer] = []
-    row, said = basket.row, iter((Answer.THIN, Answer.FAIL))
+    row, said = basket.row, iter((Answer.FAIL,))
 
     def spy(*a: Any) -> Any:
         seen.append(a[4])
@@ -219,16 +222,16 @@ def test_a_basket_stands_on_its_lines_least_stress_never_the_first_short_of_a_pa
     monkeypatch.setattr(basket, "row", spy)
     behind, made = [], type("Made", (tuple,), {})()  #: the rule's reproductions, one object
 
-    def stress(*a: Any) -> Answer:
+    def stress(*a: Any) -> tuple[Answer, str]:
         behind.append(a[3])
-        return next(said)
+        return next(said), "planted"
 
     monkeypatch.setattr(verdict, "stress_answer", stress)
     monkeypatch.setattr(ladder_table, "_made", lambda *_: made)
     todo = [Cell("breakout_20_10", line, START, END) for line in (VUSA, ISF)]
     ladder_table.baskets(_door({VUSA: EDGE, ISF: EDGE}), {}, todo, [todo[0].strategy], ladder.FIRST)
-    assert seen == [Answer.FAIL]  #: a soft rung of the basket's one rule: its worst line's
-    assert [one is made for one in behind] == [True, True]  #: each line's stress, behind them
+    assert seen == [Answer.FAIL]  #: the basket stands on its one pooled stress
+    assert [one is made for one in behind] == [True]  #: asked once, behind the rule's figures
 
 
 def test_every_public_function_of_the_ladder_table_has_a_caller_in_the_lab() -> None:
@@ -319,9 +322,8 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     monkeypatch.setattr(intraday, "judge_set", lambda *_: "SET INTRADAY: judged again")
     assert ladder_sets.main(env, ["intraday"], door, lambda: noon) == 0  #: another answer: told
     assert phone == ["SET INTRADAY: stub", "SET INTRADAY: judged again"]
-    monkeypatch.setattr(scalping, "judge_set", lambda *_: "SET SCALP: stub")
-    assert ladder_sets.main(env, ["scalping"], messenger.telegram) == 1  #: no key: said, red
-    assert "SET SCALP: stub\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
+    assert ladder_sets.main(env, ["intraday"], messenger.telegram) == 1  #: no key: said, red
+    assert "judged again\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
     quarry = ladder_epon.QUARRY  #: the old desk's rows are never VAR's (B6)
@@ -334,21 +336,6 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
         assert f"SET VAR: {len(made)} variants entered, {len(made)} trials" in said
     register = tmp_path / "ladder" / "VAR.trials.jsonl"
     assert trials.count(register, ladder_set_var.VAR.question) == len(made)
-    with pytest.raises(SystemExit, match="lab.transfer"):  #: set 2 before its study: refused
-        ladder_sets.main(env, ["transfer"], door, lambda: noon)
-    scored = [transfer.Row(r, None, (), "X on US", None, a) for r, a in TRANSFERRED]
-    page = transfer.dated(*transfer.report(transfer.Study(tuple(scored), 0, 0), 2), noon)[1]
-    (tmp_path / transfer.FOLDER).mkdir(parents=True)
-    (study := tmp_path / transfer.FOLDER / f"{transfer.NAME}.json").write_text(json.dumps(page))
-    for _ in range(2):  #: set 2 told once, its counts and its table said
-        assert ladder_sets.main(env, ["transfer"], door, lambda: noon) == 0
-    assert len(phone) == 3 and phone[-1].startswith("set TRANSFER (PRE-REVIEW, made ")
-    assert "2 lines, 4 scores" in phone[-1]
-    assert (
-        "SET TRANSFER: 3 rules, 1 scored PASS on a line, none goes forward (PRE-REVIEW"
-        in (phone[-1])
-        and str(study.with_suffix(".md")) in capsys.readouterr().out
-    )
     with pytest.raises(SystemExit, match="intraday"):
         ladder_sets.main(env, ["nonsense"])
 
@@ -363,7 +350,7 @@ def test_a_named_hole_never_refuses_the_set_and_an_unnamed_one_does(
 
     ran: list[tuple[Cell, ...]] = []
 
-    def pool(*a: Any) -> str:
+    def pool(*a: Any, **_: Any) -> str:
         ran.append(a[3])
         return ladder.run(a[0], a[1](), *a[2:])
 
@@ -397,7 +384,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     from lab.cell import Cell
 
     ran: list[object] = []
-    monkeypatch.setattr(ladder_pool, "run", lambda *a: ran.append(a))  #: the pool never begun
+    monkeypatch.setattr(ladder_pool, "run", lambda *a, **_: ran.append(a))  #: the pool never begun
     rule = ["trend_50_200"]
     holed = _door({VUSA: EDGE, ISF: NOISE[:4] + NOISE[5:]})  #: ISF lacks a session (L20)
     with pytest.raises(folds.Gaps, match="refuses to start, first ISF has no bar on 2010-01-05"):
@@ -414,7 +401,7 @@ def test_the_pooled_set_refuses_input_gaps_and_a_set_over_one_percent_fault_is_w
     with pytest.raises(folds.Gaps, match="refuses to start, first AAPL has no bar on 2010-01-05"):
         ladder_set_epon.pooled(lambda: both)(tmp_path, both, pounds, todo)
     assert not ran
-    monkeypatch.setattr(ladder_pool, "run", lambda *a: ladder.run(a[0], a[1](), *a[2:]))
+    monkeypatch.setattr(ladder_pool, "run", lambda *a, **_: ladder.run(a[0], a[1](), *a[2:]))
     whole = _door({VUSA: EDGE, ISF: NOISE})
     said = ladder_set_epon.epon(
         tmp_path, whole, {}, [VUSA, ISF], rules=rule, go=ladder_set_epon.pooled(lambda: whole)
@@ -675,3 +662,10 @@ def test_set_gap_judges_overnight_and_same_day_on_his_lines(tmp_path: Path) -> N
         assert len(sums) == 1 and sums.pop() > 1000
         wholes.append(split["whole"])
     assert len(wholes[0]) == len(wholes[1]) and wholes[0] != wholes[1]
+
+
+def test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study() -> None:
+    """The grid's study is read from its own file, never re-told: the door has no `transfer` set."""
+    assert "transfer" not in ladder_sets.SETS
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("lab.ladder_set_transfer")

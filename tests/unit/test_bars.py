@@ -7,6 +7,7 @@ from __future__ import annotations
 import itertools
 import os
 import sqlite3
+import threading
 import timeit
 from collections.abc import Callable, Iterator
 from contextlib import closing
@@ -279,6 +280,30 @@ def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
     assert not list(tmp_path.glob("*.holder"))  # the round's end cleared its notes
 
 
+def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    tries: list[str] = []
+    real = Path.unlink
+
+    def unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".holder":  # a second writer's try, at the moment the note goes
+            with closing(sqlite3.connect(self.with_suffix(""), timeout=0)) as other:
+                try:
+                    other.execute("BEGIN IMMEDIATE")
+                    other.execute("ROLLBACK")
+                    tries.append("free")
+                except sqlite3.OperationalError as refusal:
+                    tries.append(str(refusal))
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.five(US, _fives(2))
+    assert tries and set(tries) == {"free"}
+
+
 def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -319,6 +344,34 @@ def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
         bars.daily(store, US, what=ENDLESS)
     assert timeit.default_timer() - began < 0.4
     assert bars.daily(store, US) == days  # a quick read returns its rows unchanged
+
+
+def test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, days = tmp_path / bars.LIVE, _days(3)
+    with bars.writing(store) as round_:
+        round_.daily(US, days)
+    release, resumed, opener = threading.Event(), threading.Event(), bars.opened
+    stalled: list[bool] = []
+
+    def stalling(file: Path, reader: bool = False) -> sqlite3.Connection:
+        if not stalled:  # only the first reader is blocked, before any step is taken
+            stalled.append(True)
+            release.wait(10)
+        one = opener(file, reader)
+        resumed.set()
+        return one
+
+    monkeypatch.setattr(bars, "opened", stalling)
+    monkeypatch.setattr(bars, "READ_SECONDS", 0.2)
+    began = timeit.default_timer()
+    with pytest.raises(bars.StoreWait, match=rf"{bars.HISTORY}.*{US.symbol} on {US.venue}"):
+        bars.daily(store, US)
+    assert timeit.default_timer() - began < 0.5
+    assert bars.daily(store, US) == days  # a second reader is served meanwhile
+    release.set()
+    assert resumed.wait(5)  # the blocked reader ends once let go
 
 
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:

@@ -7,10 +7,11 @@ import ast
 import gc
 import tomllib
 import tracemalloc
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -215,6 +216,26 @@ def test_the_closing_low_and_high_of_n_closes_fire_as_the_desks_blocks() -> None
         assert found.tolist() == [desk.see(bar, False) for bar in bars] and found.sum() > 50
 
 
+def _peak(work: Callable[[], object]) -> int:
+    """The most memory `work` holds at once: the lower of two goes. Python rebuilds its table of
+    SpecRule's subclasses once in so many classes made (37 KB at 637 of them, measured 12 Dec), so
+    a rebuild inside one go read as a leak and turned main red; a leak is in both goes."""
+    peaks = []
+    for _ in range(2):
+        gc.collect()  # the collector's count where each go leaves it
+        tracemalloc.start()
+        work()
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    return min(peaks)
+
+
+def test_a_peak_leaves_out_what_is_built_once_and_keeps_what_every_go_leaks() -> None:
+    once, kept = [40_000], [bytearray(1)]
+    assert _peak(lambda: bytearray(once.pop()) if once else None) < 4_000
+    assert _peak(lambda: kept.append(bytearray(40_000))) > 40_000
+
+
 def test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count() -> None:
     """O360: the plateau runs each variant of a cell's row on the cell's line (`verdict.ready`,
     `cell.run`): what one builds is let go before the next, so nine peak as one does."""
@@ -223,12 +244,13 @@ def test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count() -> No
     cell.run(Cell(made[0].spec.name, line, bars[0].day, bars[-1].day), bars)  # caches filled
     peaks = []
     for count in (1, len(made)):
-        tracemalloc.start()
-        for each in made[:count]:
-            cell.run(Cell(each.spec.name, line, bars[0].day, bars[-1].day), bars)
-            gc.collect()  # rulebook.rule's classes are cycles, the collector's to free
-        peaks.append(tracemalloc.get_traced_memory()[1])
-        tracemalloc.stop()
+
+        def runs(some: int = count) -> None:
+            for each in made[:some]:
+                cell.run(Cell(each.spec.name, line, bars[0].day, bars[-1].day), bars)
+                gc.collect()  # rulebook.rule's classes are cycles, the collector's to free
+
+        peaks.append(_peak(runs))
     assert len(made) == 9 and peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
 
 
@@ -249,9 +271,5 @@ def test_a_cells_peak_at_a_thousand_variants_is_within_a_tenth_of_its_peak_at_te
         one = next(v.spec.name for v in made if v.setting in at)
         held = Cell(one, LINES[0], bars[0].day, bars[-1].day)
         cell.run(held, bars)  # caches filled
-        gc.collect()  # the collector's count where each run below leaves it
-        tracemalloc.start()
-        cell.run(held, bars)
-        peaks.append((len(made), tracemalloc.get_traced_memory()[1]))
-        tracemalloc.stop()
+        peaks.append((len(made), _peak(partial(cell.run, held, bars))))
     assert peaks[0][0] == 10 and peaks[1][0] == 1000 and peaks[1][1] < peaks[0][1] * 1.1, peaks

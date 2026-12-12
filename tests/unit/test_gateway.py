@@ -90,11 +90,10 @@ def test_the_knock_only_greets_on_the_paper_port(monkeypatch: pytest.MonkeyPatch
             wire = _wire(HELLO, *messages)
             return nullcontext(
                 SimpleNamespace(
-                    makefile=lambda _: wire,
                     sendall=sent.append,
                     shutdown=int,
                     settimeout=int,
-                    recv=lambda _n: b"",
+                    recv=wire.read,
                 )
             )
 
@@ -140,18 +139,19 @@ def test_a_slow_first_answer_is_waited_for_and_a_silent_one_is_called_silent(
     at 0.2 s under load, the limit leaves a hundredfold): the dial's own timeout decides."""
 
     def dial(_address: tuple[str, int], timeout: float) -> nullcontext[SimpleNamespace]:
-        def slow(_: str) -> object:
+        wire = _wire(HELLO, ACCOUNTS, FEED, READY)
+
+        def slow(size: int) -> bytes:
             if after > timeout:
                 raise TimeoutError("timed out")
-            return _wire(HELLO, ACCOUNTS, FEED, READY)
+            return wire.read(size)
 
         return nullcontext(
             SimpleNamespace(
-                makefile=slow,
                 sendall=lambda _: None,
                 shutdown=int,
                 settimeout=int,
-                recv=lambda _n: b"",
+                recv=slow,
             )
         )
 

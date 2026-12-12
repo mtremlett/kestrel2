@@ -1,6 +1,7 @@
 """keeper_live: a line with no one-minute history yet is started from IBKR, not a failure."""
 
 import io
+import socket
 import sqlite3
 import threading
 import time
@@ -347,3 +348,64 @@ def test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming
     assert took < 2 and "1 stale" in words
     assert stale == ["IDTL: IBKR history unanswered within 0.3 s"]
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
+
+
+def test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """red record job-keeper-live: a fake gateway falls silent past `live.QUIET` once and sends a
+    trade only after the door's default limit has passed; the stream still keeps its minute."""
+    monkeypatch.setattr(paper, "SECONDS", 0.15)
+    monkeypatch.setattr(paper, "FILL_SECONDS", 0.1)
+    monkeypatch.setattr(live, "QUIET", 0.1)
+    stamp, got = 1794927600 + 10, threading.Event()  # 2026-11-17 15:00:10 UTC
+    told = ["176|20261117 15:00:00 GMT", "9|1|7", "15|1|DU0000001"]
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(1)
+
+    def gateway() -> None:
+        conn, _ = server.accept()
+        with conn:
+            conn.recv(4096)
+            conn.sendall(b"".join(paper.message(*m.split("|")) for m in told))
+            time.sleep(0.6)  # silent past QUIET, then past the default limit of 0.25 s
+            conn.sendall(paper.message(*f"46|1|1|48|10;5;{stamp}000;9;1.0;true".split("|")))
+            got.wait(5)
+
+    thread = threading.Thread(target=gateway)
+    thread.start()
+    monkeypatch.setattr(paper, "PORT", server.getsockname()[1])
+    real, seen = paper.receive, threading.Event()
+
+    def receive(wire: BinaryIO) -> list[str]:
+        fields = real(wire)
+        if fields[0] == "46":
+            seen.set()
+        return fields
+
+    monkeypatch.setattr(paper, "receive", receive)
+    start = datetime(2026, 11, 17, 15, 0, 30, tzinfo=UTC)
+    after = iter(start + timedelta(seconds=60 * k) for k in range(1, 9))
+
+    asked = []
+
+    def clock() -> datetime:
+        asked.append(1)
+        assert len(asked) < 60, "the trade was never heard: the stream's reads died in the quiet"
+        return next(after) if seen.is_set() else start
+
+    line = next(ln for ln in TRADED if ln.venue == "US")
+    found = {line: Listing(line, "1", "SMART", 1, ((Decimal(0), Decimal("0.01")),))}
+    hot = tmp_path / keeper.HOT
+    try:
+        rounds, refused = keeper_live.hold(
+            hot, found, clock, lambda t: t >= start + timedelta(minutes=2)
+        )
+    finally:
+        got.set()
+        thread.join()
+        server.close()
+    assert (rounds, refused) == (1, [])
+    kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
+    assert [(b.start.minute, int(b.close)) for b in kept] == [(0, 10)]

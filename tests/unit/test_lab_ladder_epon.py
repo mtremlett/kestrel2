@@ -102,7 +102,10 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     head += "reproduction | goes forward |"
     assert md.startswith("# SET EPON - PRE-REVIEW") and md.count(head) == 2
     assert "first PASS:" in md and "no author's figure" in md
-    assert "plateau UNRUN" not in md and "plateau " in md  #: L17: the verdict builds its own
+    assert (
+        "plateau UNRUN" not in md.replace(f"plateau UNRUN: {verdict.FIRST_FAILED}", "")
+        and "plateau " in md
+    )  #: L17: the verdict builds its own
     assert "goes forward" in md and ": 0 of 3 lines go forward" in md
 
 
@@ -246,7 +249,9 @@ def test_a_ladder_run_writes_its_planned_cells_at_its_start(
     began = datetime(2026, 11, 14, tzinfo=UTC)
     planned = tmp_path / "ladder" / "EPON.planned.json"
     seen: list[object] = []
-    monkeypatch.setattr(ladder_pool, "run", lambda *_: seen.append(json.loads(planned.read_text())))
+    monkeypatch.setattr(
+        ladder_pool, "run", lambda *_, **__: seen.append(json.loads(planned.read_text()))
+    )
     door, epon = _door({VUSA: EDGE, ISF: NOISE}), ladder_set_epon.EPON
     two = ladder_set_lev.TREND[:2]
     todo = [Cell(rule, line, ladder.START, ladder.END) for rule in two for line in (VUSA, ISF)]

@@ -7,7 +7,7 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +26,7 @@ from desk import (
     strategy,
 )
 from desk.broker import Fault
+from desk.lines import Line
 from desk.orders import Settings
 from desk.simcity_census import Census
 from desk.simcity_checks import THROUGH as THROUGH
@@ -178,7 +179,7 @@ def _live(life: _Life) -> None:
             census.now(scenario)
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
-            life.done |= {scenario} if ran else set()
+            life.settle(scenario, ran)
         elif owed := [e for e in MORNINGS if e[0] not in life.done]:  #: once each, plain morning
             census.now(owed[0][0])
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
@@ -201,7 +202,7 @@ def _live(life: _Life) -> None:
     life.promise("every fill is inside its day's range in its world", all(ranged))
     census.now(TRIPS)
     trips = book.round_trips(life.desk, life.market)
-    shut = sum(-t.sell.quantity for t in trips) == sum(-f.quantity for f in fills if f.quantity < 0)
+    shut = _shut(life.desk, life.market, trips, fills)
     life.promise("the round trips close every share the fills sold", shut)
     life.trips = len(trips)
     life.promise("each trade is told, its profit by line and days adding up", _told(life, trips))
@@ -209,6 +210,17 @@ def _live(life: _Life) -> None:
     kind = book.conformance_cost(life.desk, life.market)
     life.promise("the conformance cost is cash less costs", kind == cash - costs.total)
     life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
+
+
+def _shut(
+    root: Path, lines: Iterable[Line], trips: Iterable[book.RoundTrip], fills: Sequence[broker.Fill]
+) -> bool:
+    """The trips close every share the fills sold, but for those a fill owed its rate leaves out
+    (book._rate_owed: no trip until the rate is kept, never a guess): at most that fill's shares
+    on either leg, so with none owed every share is closed."""
+    owed = set(book._rate_owed(root, lines))
+    left = sum(-f.quantity for f in fills if f.quantity < 0) - sum(-t.sell.quantity for t in trips)
+    return 0 <= left <= sum(abs(f.quantity) for f in fills if f.execution_id in owed)
 
 
 def _night(
@@ -225,6 +237,10 @@ def _night(
         for words in (words for words, kept in life.kept.items() if not kept):
             broke.setdefault(words, []).append(life.seed)
     broken = [f"{words} (in {len(w)} worlds, the first world {w[0]})" for words, w in broke.items()]
+    if owed := [life.seed for life in lives if THROUGH in life.owing]:
+        broken.append(
+            f"the gap is owed, never lived, at the end of {len(owed)} worlds, the first {owed[0]}"
+        )
     if halt := [f"world {life.seed} {life.stopped}" for life in lives if life.stopped]:
         broken.append(f"the desk stops on no day (in {len(halt)} worlds, the first {halt[0]})")
     asked = {(decision.strategy, decision.action) for decision in alone}

@@ -45,8 +45,7 @@ thirty or more, net positive, never killed. The fall is read on the money, at th
 day a sale was made on, the day's sales together, a part sale's with the rest. The row of losers
 is read on whole trades in the order the ledger sold their last shares, a trade that made
 nothing ending the row. Both read only what cannot change afterwards, so a later sale never
-unmakes a kill. Only sales are read: what a held share has lost is the stop's to bound, and is
-seen here when it sells.
+unmakes a kill. Only sales are read: a held share's loss is the stop's to bound.
 
 NAMED IN THE PLAN. A graduate goes onto paper only as `docs/PLAN.md` names it, once, with the day
 its condition was written and the condition itself (`{graduate: <rule>; declared: <YYYY-MM-DD>;

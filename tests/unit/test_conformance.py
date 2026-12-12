@@ -28,13 +28,14 @@ from desk import (
     live,
     paper,
     placing,
+    risk,
 )
 from desk import conformance_parts as parts
 from desk.broker import Disconnected, Fill, Pretend, Report
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
 from desk.listing import Listing, Unlisted
-from desk.orders import Order, Refused, Sale
+from desk.orders import Order, Refused, Sale, Settings
 from desk.spans import Five
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -146,9 +147,20 @@ def test_the_runs_orders_are_on_the_line_that_traded_most_sized_by_the_desk_date
     with pytest.raises(ValueError, match="no plain line"):
         conformance.plan([], SPY, MON.date(), FX, STAMP, HOME)
     with pytest.raises(ValueError, match="VUAG: the store has no bar of 2026-11-16"):
-        conformance.plan(
-            [VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME
-        )  # Tuesday: Monday's
+        conformance.plan([VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME)
+
+
+def test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MSTR, 11 Dec: the room's shares took open risk past 3%; the gate refused the run's buy."""
+    at: Callable[[Order], Decimal] = lambda o: o.quantity * (o.price - o.stop)  # noqa: E731
+    whole, cap = _plan(monkeypatch).second, Decimal("0.01")
+    assert risk.open_risk_limit({}, at(whole), CAPITAL, cap)
+    monkeypatch.setattr(parts, "ROOM", Settings(CAPITAL, open_risk=cap))
+    capped = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second
+    assert 0 < capped.quantity < whole.quantity
+    assert not risk.open_risk_limit({}, at(capped), CAPITAL, cap)
 
 
 def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -632,6 +644,30 @@ def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named
         assert said in out and "the broker holds 0" not in out
     # its own holding is never put apart: the check before settle, the one after
     assert apart == [frozenset(), frozenset()]
+
+
+def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broker = _world(monkeypatch)
+    buy = Fill("e1", ID.format(3), "VUAG", 1, Decimal(110), FRI)
+    sale = Fill("e2", ID.format(3) + "-stop", "VUAG", -1, Decimal(99), FRI)
+    book._record(tmp_path / "conformance", [buy])  # its own book: one share, the sale unread
+
+    class Told:  # the broker's own fills of the day tell of the sale
+        def __getattr__(self, name: str) -> object:
+            return getattr(broker, name)
+
+        def fills(self) -> tuple[Fill, ...]:
+            return (buy, sale)
+
+    monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or Told())
+    _run(tmp_path, MON, "london")
+    assert "NOT BEGUN" not in capsys.readouterr().out
+    rows = "".join(
+        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").glob("trades-*")
+    )
+    assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in rows
 
 
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(

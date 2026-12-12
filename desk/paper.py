@@ -227,7 +227,12 @@ def receive(wire: BinaryIO) -> list[str]:
     """The gateway's next message, as its fields."""
     head = wire.read(4)
     size = struct.unpack(">I", head)[0] if len(head) == 4 else 0
-    body = wire.read(size)
+    try:
+        body = wire.read(size)
+    except TimeoutError:
+        if isinstance(wire, _Deadline):
+            wire.kept = head + wire.kept  # the silence cut the message: all of it is read again
+        raise
     if len(head) < 4 or len(body) < size:
         raise Disconnected("the gateway hung up before its answer was whole")
     fields = body.decode().split("\0")[:-1]
@@ -380,15 +385,24 @@ class _Deadline:
     """The gateway's wire under one overall time limit: each read waits only what is left of it,
     so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
 
-    def __init__(self, link: socket.socket, wire: BinaryIO, seconds: float) -> None:
-        self.link, self.wire, self.end = link, wire, time.monotonic() + seconds
+    def __init__(self, link: socket.socket, step: float, limit: float) -> None:
+        self.link, self.step = link, step
+        self.end = time.monotonic() + limit
+        self.kept = b""  # bytes read so far of a read a silence cut short: the next read goes on
 
     def read(self, size: int) -> bytes:
-        """Read from the wire, or time out once the one limit is spent."""
-        if (left := self.end - time.monotonic()) <= 0:
-            raise TimeoutError("the overall time limit of the conversation is spent")
-        self.link.settimeout(left)
-        return self.wire.read(size)
+        """Read `size` bytes (fewer only at the gateway's close), each raw read waiting only
+        what is left of the one limit. A step's silence raises `TimeoutError` with every byte
+        read kept, so asking again goes on from them (a `makefile` reader is dead after one)."""
+        while len(self.kept) < size:
+            if (left := self.end - time.monotonic()) <= 0:
+                raise TimeoutError("the overall time limit of the conversation is spent")
+            self.link.settimeout(min(left, self.step))
+            if not (chunk := self.link.recv(size - len(self.kept))):
+                break
+            self.kept += chunk
+        got, self.kept = self.kept[:size], self.kept[size:]
+        return got
 
 
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
@@ -396,19 +410,15 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
     id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
-    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
+    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after.
+    Every talk also ends at one overall limit: `Slow.seconds`, else FILL_SECONDS + SECONDS."""
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
-    with (
-        socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
-        link.makefile("rb") as wire,
-    ):
+    limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
+    with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:
         link.settimeout(seconds)
         try:
-            held = (
-                cast(BinaryIO, _Deadline(link, wire, seconds)) if isinstance(talk, Slow) else wire
-            )
-            answer = talk(held, link.sendall)
+            answer = talk(cast(BinaryIO, _Deadline(link, seconds, limit)), link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
@@ -459,12 +469,14 @@ def bars(
     seconds: int,
     read: Callable[[list[str]], T],
     door: Door | None = None,
+    within: float | None = None,
 ) -> tuple[T, ...]:
     """THE READ-ONLY QUESTION OF BARS AT ANY SIZE: the line's bars of the last `seconds`, each
     `size` long ("1 min", "5 mins"; the last may still be forming) as the paper gateway gives
     them, oldest first, trades only, outside regular hours too, each read from its first six
     fields by `read`. contract is the broker's number for the line (desk/listing.py), route
-    where it is priced. It places nothing, and it dials the paper port alone (`dial`)."""
+    where it is priced. It places nothing, and it dials the paper port alone (`dial`). It ends
+    within `within` seconds in all (HISTORY_SECONDS unless the caller has less to give)."""
     ask = message(
         ASK_BARS,
         1,
@@ -491,7 +503,7 @@ def bars(
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
     try:
-        return dial(Slow(talk, HISTORY_SECONDS))
+        return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
     except TimeoutError as silent:
         raise TimeoutError(f"{line.symbol}: no bars answer: {silent}") from silent
 

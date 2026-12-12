@@ -1,9 +1,10 @@
 """history - THE ONE CLIENT FOR THE BROKER'S HISTORICAL BARS: a line's daily bars, asked of IB
 Gateway's paper port through the desk's one door (desk/paper.py), read-only, as its own client
 (CLIENT), the store's FIRST source (his ruling of 16 November 2026: IBKR, then the archive,
-then the old Stooq downloads). It asks one line at a time. IBKR's limit of 60 asks in ten
-minutes binds only bars of 30 seconds and under, and every bar size kept here is a minute or
-more, so asks go as fast as the broker answers; only where the broker says pacing does the pull
+then the old Stooq downloads). It asks a line's bars one question at a time (`gather`: the lines
+side by side). IBKR's limit of 60 asks in ten minutes binds only bars of 30 seconds and under,
+and every bar size kept here is a minute or more, so asks go as fast as the broker answers; only
+where the broker says pacing does the pull
 wait PACING seconds. It asks never inside a desk round. A line the broker will not give is
 Refused, with the broker's own words, for the store to judge."""
 
@@ -24,6 +25,9 @@ from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Answer, Bar, Refused
 
 CLIENT = 225  #: the history reader's own client id at the gateway (never 222 or 223)
+#: Seconds an ask waits for the broker's bars: VUAG's came whole after 30.1 s (12 Dec, paper
+#: gateway), the 30.3 s measured and half again; no socket step of a history talk is shorter.
+ANSWER_SECONDS = 45
 PACING = 11.0  #: seconds the pull slows after the broker says pacing (its small-bar limit)
 ASK, BARS, NEWS, ID = 20, "17", "4", 9001
 HEAD_ASK, HEAD, HEAD_DONE = 87, "88", 90  #: a line's first bar: the question, answer, its close
@@ -112,18 +116,19 @@ def firsts(lines: Sequence[Line], now: datetime, door: paper.Door) -> dict[str, 
     return paper.dial(talk)
 
 
-def request(line: Line, day: date, since: date, timeframe: str = "1d") -> bytes:
+def request(line: Line, day: date, since: date, timeframe: str = "1d", ident: int = ID) -> bytes:
     """The ask for a line's daily bars from since to the end of the day before day (every bar
     of a session still open, or not yet begun, is left out), of the trades (the pound's: a
     forex pair's midpoint), in the line's own currency, in the bars of the
     timeframe (daily unless said), their times as epoch seconds for an intraday one. A year or
-    more is asked in whole years. A timeframe the database does not keep is a KeyError."""
+    more is asked in whole years. A timeframe the database does not keep is a KeyError.
+    It carries its own request id (ident)."""
     span = (day - since).days
     length = f"{span} D" if span <= 365 else f"{span // 365 + 1} Y"
     end = f"{day:%Y%m%d} 00:00:00 UTC"
     return paper.message(
         ASK,
-        ID,
+        ident,
         *_contract(line),
         "",
         "",
@@ -202,13 +207,13 @@ def ask(
     clock: Clock = time.monotonic,
 ) -> Got:
     """One line's bars of a timeframe (daily unless said) over an open conversation, or the
-    broker's words for refusing. The ask holds ONE deadline, the gateway's wait (paper.SECONDS),
-    over its whole read: feed news let by never restarts it (O370, a broken farm's news kept the
-    keeper reading till it was killed), and past it, or a gateway silent past the socket's wait,
-    it is Unheard, the line named; the conversation is then asked nothing more."""
+    broker's words for refusing. The ask holds ONE deadline, ANSWER_SECONDS, over its whole read:
+    feed news let by never restarts it (O370, a broken farm's news kept the keeper reading till it
+    was killed), and past it, or a gateway silent past the socket's wait, it is Unheard, the line
+    named; the conversation is then asked nothing more."""
     send(request(line, day, since, timeframe))
-    end = clock() + paper.SECONDS
-    unheard = f"{line.symbol}: no {timeframe} bars heard in {paper.SECONDS} s of asking"
+    end = clock() + ANSWER_SECONDS
+    unheard = f"{line.symbol}: no {timeframe} bars heard in {ANSWER_SECONDS} s of asking"
     while True:
         try:
             fields = paper.receive(wire)
@@ -248,29 +253,40 @@ def gather(
     wait: Wait = time.sleep,
     clock: Clock = time.monotonic,
 ) -> dict[Line, Answer]:
-    """Each line's daily bars before day, from since, the broker asked on one connection, slowed
-    only where it says pacing. A line Unheard is refused in its words, the lines answered before
-    it kept, and those after it refused unasked, by name: an answer heard late would carry the
-    one id every ask shares. Not asked in a desk round: it raises Busy, and nothing is sent."""
+    """Each line's daily bars before day, from since: the lines asked side by side on one
+    connection, each under its own request id, the answers read by id until all are in or ONE
+    ANSWER_SECONDS is spent; slowed only where the broker says pacing. A line unheard is refused
+    in its words, by name, and costs no other line its answer. Not asked in a desk round: it
+    raises Busy, and nothing is sent."""
     if not quiet(now):
         raise Busy(_busy())
     door = paper.Door(CLIENT)  #: the history reader's own door, passed down
 
     def talk(wire: BinaryIO, send: paper.Send) -> dict[Line, Answer]:
         paper.start(wire, send, door)
+        asked = {str(ID + at): line for at, line in enumerate(lines)}
+        for ident, line in zip(asked, lines, strict=True):
+            send(request(line, day, since, ident=int(ident)))
+        end = clock() + ANSWER_SECONDS
         answers: dict[Line, Answer] = {}
-        for line in lines:
+        while len(answers) < len(lines) and clock() <= end:
             try:
-                got = cast(Answer, ask(wire, send, line, day, since, clock=clock))  # daily: bars
-            except Unheard as fault:
-                late = f"not asked, the broker's history went unheard on {line.symbol}"
-                rest = {one: Refused(f"{one.symbol}: {late}") for one in lines[len(answers) :]}
-                return answers | rest | {line: Refused(str(fault))}
+                fields = paper.receive(wire)
+            except TimeoutError:  # reason: a silent gateway leaves the rest unheard, named below
+                break
+            if fields[0] == BARS and fields[1] in asked:
+                line, got = asked[fields[1]], cast(Answer, _bars(fields, day, since))
+            elif fields[0] == NEWS and fields[2] in asked:
+                line, got = asked[fields[2]], Refused(f"the broker's {fields[3]}: {fields[4]}")
+            else:
+                paper.other(fields)  # news of the feeds is let by; any other stops the read
+                continue
             slowed(got, wait)
             answers[line] = got
-        return answers
+        silent = f"no 1d bars heard in {ANSWER_SECONDS} s of asking"
+        return {line: answers.get(line, Refused(f"{line.symbol}: {silent}")) for line in lines}
 
-    return paper.dial(talk)
+    return paper.dial(paper.Slow(talk, ANSWER_SECONDS))
 
 
 #: The most lines one call asks the broker for: inside the keeper's four minutes.
@@ -412,7 +428,7 @@ def run(
 
         return pull(asks, fetch, keep, limit, open_now)
 
-    return paper.dial(talk)
+    return paper.dial(paper.Slow(talk, paper.FILL_SECONDS + paper.SECONDS))
 
 
 def recent(
@@ -439,7 +455,7 @@ def recent(
         try:
             if not quiet(now + timedelta(seconds=clock() - began)):
                 raise Busy(_busy())
-            got = paper.dial(talk)
+            got = paper.dial(paper.Slow(talk, ANSWER_SECONDS))
             one = listing.kept(home, now, POLLED_LINES, door).get(line.symbol)
         except (Busy, OSError) as err:
             return Refused(f"the broker was not asked: {err}")

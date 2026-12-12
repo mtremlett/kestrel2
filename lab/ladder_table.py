@@ -11,6 +11,8 @@ from functools import partial
 from pathlib import Path
 
 from desk import keeper
+from desk.command import CAPITAL
+from desk.orders import Settings
 from desk.store import Bar
 from lab import basket, batch, history_bars, ladder, market, reproduce, tape, trials, verdict
 from lab.batch import Bars
@@ -34,11 +36,12 @@ def publish(
     counts: str,
     plan: Plan,
     lines: int,
+    kept: Kept | None = None,
 ) -> str:
     """A judged set's table, `rungs built: n of 12` in its header, and the set's closing lines;
     `judged` is its cells, rules and survivorship notes, of `lines` lines."""
     todo, rules, notes = judged
-    last = Kept(home / FOLDER / f"{plan.stem}.jsonl")
+    last = Kept(home / FOLDER / f"{plan.stem}.jsonl") if kept is None else kept
     whole, left = _whole(todo, rules, [last.get(tuple(batch.row(c))) for c in todo])
     if not whole[1]:  #: only rules whose every cell is judged: older rows never stand as this pass
         return counts  #: (a pass cut short by STOP never comes here: `ladder_pool.Stopped`)
@@ -121,13 +124,13 @@ def baskets(
 ) -> list[verdict.Row]:
     """One basket row for each rule that has a line to pool: the lines' first rungs (a line that
     cannot be read or that the sizing refuses is left out), handed the rule's folds pooled over
-    those lines, their least stress and the rungs read on their pooled trades, each basket one look
+    those lines, their pooled books' stress and the rungs read on their pooled trades, each a look
     among the set's baskets, one a rule, and one for each of the set's `unjudged` rules (L18: never
     every line the register ever held; B6: a set cut short charges the looks it has yet to take)."""
     behind: dict[str, tuple[Reproduction, ...]] = {}
     pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs]]()
     for rule in rules:
-        held: dict[Cell, tuple[Verdict, Answer, Sequence[Bar]]] = {}  #: a proxy pooled once
+        held: dict[Cell, tuple[Verdict, Sequence[Bar]]] = {}  #: a proxy pooled once
         for c in (one for one in todo if one.strategy == rule):
             try:
                 made, own, _ = _resolve(c, bars)
@@ -136,19 +139,19 @@ def baskets(
                 reproduced = _made(rule, behind, bars)
                 first = verdict.ready(made, own, pounds, reproduced)
                 if not first.refused:
-                    stress = verdict.stress_answer(made, own, pounds, reproduced)
-                    held[made] = (first, stress, own)
+                    held[made] = (first, own)
             except FAILED:
                 continue
         if not held:
             continue
-        firsts = [first for first, _, _ in held.values()]
-        stressed = min(stress for _, stress, _ in held.values())  #: the least of its lines'
-        lines = [(made, own) for made, (_, _, own) in held.items()]
+        firsts = [first for first, _ in held.values()]
+        lines = [(made, own) for made, (_, own) in held.items()]
+        stressed, why = verdict.stress_answer(
+            lines, Settings(CAPITAL), pounds, _made(rule, behind, bars)
+        )
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
-        least = (stressed, "the least of its lines' stress")
         #: the folds and the stress are the rule's; the declared rungs read on the trades alone
-        ran = (("folds", folded), ("stress", least), *basket.read_off(firsts))
+        ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
         pooled.append((rule, firsts, stressed, basket.LadderRungs(ran)))
     looks = len(pooled) + unjudged
     return [  #: charged the baskets the set judges, never a rule that gave none
