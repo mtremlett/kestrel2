@@ -2356,7 +2356,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03; cut 1 of 3 of rungs-catalogue-in-tens, refused twice as too big for one session.) Of the 47 catalogue rules,
+- [x] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03; cut 1 of 3 of rungs-catalogue-in-tens, refused twice as too big for one session.) Of the 47 catalogue rules,
       20 stand in EPON and 2 are measuring baselines; the other 25 are placed by one function that reads the catalogue, never typed names: a rule that decides on its own daily prices, is in no
       other set and is no baseline is placed, in catalogue order; one function returns the placed rules in sets of at most ten. A rule no set can pool today is not forced into one: the
       function names it with the reason the code gives. Today that is Mansfield's and Zweig's rows (they read ratio and breadth bars, and the pool feeds a cell none: the cell refuses them), the VWAP
@@ -3369,7 +3369,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       weather, shuffle and plateau itself (`lab/verdict.py:205-215`). Told the line is pooled it asks none, each saying "not asked: the pool is judged"; first rung,
       stress and a reproduction stay. Untold, nothing moves. A6 blind review.
       {id: rungs-verdict-for-a-pooled-line; outcome: ag; evidence: his-2026-12-12; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_pooled_line_is_asked_no_folds_weather_shuffle_or_plateau}
-- [ ] **A set says its rules are judged on the pool, and its cells are judged so** Root: `ladder._one` (`lab/ladder.py:234`) asks every line everything, its declared
+- [x] **A set says its rules are judged on the pool, and its cells are judged so** Root: `ladder._one` (`lab/ladder.py:234`) asks every line everything, its declared
       rungs too. `Plan` gains `pooled`, false by default; `_one` and the workers' task (`ladder_pool._tasks`) carry it to `verdict.judge`, ask no declared rung, and put
       it in the row's key, so no old row is read as a new one. No set turns it on here, so no golden figure moves. A6 blind review.
       {id: rungs-plan-says-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder.py, lab/ladder_pool.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read}
