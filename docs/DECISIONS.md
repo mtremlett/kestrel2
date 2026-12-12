@@ -2576,26 +2576,7 @@ Seat 215's order, the rest of the key, every rung real (no rung's own result stu
   US lines rising 0.1% a day, run EASED as EPON runs: the real shuffle FAILs it on every line
   (shares 0.23 to 0.91) and the market rung FAILs it beyond its own line's moves; on NVDA its first
   rung PASSes (2.45), so the key shows the first rung fooled and the later rungs catching it.
-- **Noise: 160 cells in the unit check, 1,008 once outside it.** There is no nightly tier and a
-  unit shard holds about five minutes; 1,000 cells take 15 to 18 minutes. Chosen: 10 sets of 16
-  (about 3 minutes), passing at most 2% (3 cells). Honestly sized: at a true false pass of 2% the
-  160 show over 3 about a third of the time, at 5% nine times in ten, so it catches a ladder that
-  lets noise through, not the 2% edge itself. The 1,008 (63 sets of 16, seeds 1000 on) were run
-  once on 26 Nov through the same ladder with plateau and reproduce wired: 0 went forward, every one
-  FAIL, 952 s.
-- **Planted edges at a true t of 1, 2, 3 and 4** (the churner on the kit's paid line, its tilt set
-  from the mean and spread measured at no tilt): stated first-rung pass rates 0.16, 0.50, 0.84, 0.98
-  (a normal above 2 - t), found 0.20, 0.65, 0.95, 1.00 on 20 lines each, within 0.25 and rising; the
-  first rung is the rung a true t governs, so the rates are stated for it. The blind review judged the
-  calibration FAIL: every group's mean t runs about 0.3 high (found rates fit t + 0.3: 0.24, 0.62,
-  0.90, 0.99), so the plant is t + 0.3 and the tolerances (0.5 on t, 0.25 on a rate) hide it.
-  **Fixed (R-RUNNER-553, 27 Nov):** the first rung's t measured at the tilt on 200 seeds the test
-  never uses at each planted t of 0 to 4 (found 0.24, 1.25, 2.23, 3.35, 4.27), fitted as a line in
-  the tilt (residuals under 0.07) and read back: B -0.00158 -> -0.00132, SD 0.0541 -> 0.0532. On
-  the test's own 80 lines a t: mean t 1.02, 1.99, 3.08, 4.03 (within 0.25), pass rates 0.11, 0.50,
-  0.94, 0.99 against 0.16, 0.50, 0.84, 0.98 (within 0.15), rising. Seen red first with the old B
-  and SD under the new tolerances (means 1.27, 2.26, 3.37, 4.33). A seed's found t spreads about
-  0.71, not 1, so the found rates sit beyond the stated ones away from t 2, inside 0.15.
+x- **Planted edges at a true t of 1, 2, 3 and 4** (the churner on the kit's paid line): stated first-rung pass rates 0.16, 0.50, 0.84, 0.98, found 0.20, 0.65, 0.95, 1.00 on 20 lines each. The blind review judged the calibration FAIL: every mean t ran about 0.3 high and the tolerances hid it. **Fixed (R-RUNNER-553, 27 Nov):** the tilt measured at each t on 200 unused seeds and fitted (B -0.00158 -> -0.00132, SD 0.0541 -> 0.0532): mean t 1.02, 1.99, 3.08, 4.03 (within 0.25), pass rates within 0.15 and rising. Seen red first with the old B and SD.
 - **A delisted line** (AMD cut at 2023-06-30 among 16): judged, FAIL, never an error; the 2025 fold
   pooled over the 15 lines still trading. Its regimes rung FAULTed when this was written; #2278
   fixed that on main.
@@ -2626,10 +2607,7 @@ the liquidity rung rightly FAILS, so the paid edge stopped going forward.
   old one-share walks the same leak stays green (0), the gap the review found.
 - *The planted-edge tolerances hid the t + 0.3 bias.* Fixed by R-RUNNER-553 (above), measured at
   the tilt. Driven: the old B turns the test red (mean t 1.27, 2.26, 3.37, 4.33).
-Notes taken: a missing t is asserted, never read as 0; the rates must rise strictly; the delisted
-line's fold count is no longer pinned to one run's 82. The two files take 438 s and 380 s on the
-PC; `check.py` SECONDS and `test_check.py`'s MEASURED are left as on main, to be set from GitHub's
-own durations (MEASURED is GitHub's table, and PC seconds unbalance its deal).
+Notes taken: a missing t is asserted, never read as 0; the rates must rise strictly. The two files take 438 s and 380 s on the PC; `check.py` SECONDS and `test_check.py`'s MEASURED stay as on main (GitHub's own durations set them).
 **Merged with rung 15 (#2414, 28 Nov).** Its whole gain is the next open's jump, so the late rung
 FAILs the paid edge on every line: on the deep lines late is the one rung holding it back, on the
 one-share lines liquidity and late. The crowd is the planted edge that goes forward (#2414).
@@ -3846,4 +3824,8 @@ Check: drive: drive_relay, drive_handoff
 
 ## 2026-12-12 — Saved cards move up: the open-card ceiling rises again
 His words, Fri 11 Dec: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 28 -> 31, then 31 -> 33: two cards, the set-of-ten card cut in three.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — Audit and desk cards: the open-card ceiling rises 30 -> 38
+His words, Sat 12 Dec 21:23, typed to seat #885: "will you work on all cards 24x7 un attended? open all lanes?" and "focus on audit cards, desk cards, L5 to chain onto EPON." Seven cards: rungs-line-warmed-in-one-task, rungs-hung-rule-asked-once-more, rungs-workers-by-measured-peak (cause 15), money-stop-locks-the-gain (STP-03), money-weekend-breaks-built (TST-20), money-simulated-week-by-first-light-clauses (TST-22), paper-preflight-refuses-a-stale-record (GOV-13, OPS-04). max_open_plan_boxes 30 -> 38: 37 open; 37 is refused by the one-home guard, so 38, within its slack of two; beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add" and tonight's "focus on audit cards, desk cards". The nine are in no deferral of his 10 Dec ruling, so none is lifted. STP-07, TST-05, TST-21, TRD-11 are met, named only in ticked boxes now.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls

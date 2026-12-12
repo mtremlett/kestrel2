@@ -1094,6 +1094,23 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [x] **An intraday rule's new fills are priced at their line's own quoted spread and a daily rule's are not, while fills already in the ledger on lines with no quoted spread keep the price they were booked at, so the book still prices whole.**
       {id: money-intraday-fills-quoted-ledger; outcome: ag; evidence: his-2026-12-12; after: money-intraday-lines-quoted-first; files: desk/orders.py, desk/book_fills.py, tests/unit/test_orders.py, tests/unit/test_book_story.py; check: tests/unit/test_book_story.py::test_a_ledger_holding_an_intraday_fill_on_an_unquoted_line_still_prices_whole_and_a_new_intraday_fill_pays_its_quoted_spread}
 
+- [ ] **A holding that is well up cannot fall back to a loss: its stop locks half the gain at five per cent up and three quarters at ten** (STP-03: "A green trade should not become a red one.")
+      Red record: none; his spec's own numbers, which the desk's stop does not yet keep (its trail is three ranges under the highest high and its first third sells at one R, so a line five per
+      cent up may still rest its stop under its buy). Wanted: every stop move a desk buy is due also takes the level that holds half the open gain once the line stands five per cent over its
+      buy, and three quarters at ten, never lower than the stop resting, the broker stop moved in the same pass; a zoo buy's own level is not touched. Written under the day's golden run:
+      its figures change only with a reason in the decisions record.
+      {id: money-stop-locks-the-gain; outcome: fl; evidence: his-2026-12-12; files: desk/restop.py, tests/unit/test_restop.py; check: tests/unit/test_restop.py::test_a_stop_locks_half_the_gain_at_five_per_cent_up_and_three_quarters_at_ten_and_never_falls}
+
+- [ ] **The weekend's deliberate breaks of the money path are built, and the deep line says each was caught** (TST-20; the weekend deep run's line says "Breaks: not built" today.)
+      Red record: none; the plan's deep-run box has owed these since phase 3. Wanted: on a weekend each promise SimCity already keeps is driven once against one planted violation of
+      its own, in a world of its own; the line says how many were planted and how many turned their promise red; one that stays green is a RED line on the deep record, so the next
+      morning's pre-flight is NO-GO. A weekday says "not due", as now. Model: opus.
+      {id: money-weekend-breaks-built; outcome: fl; evidence: his-2026-12-12; files: desk/simcitycmd.py, desk/simcity_checks.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_one_break_per_promise_and_a_promise_that_stays_green_is_red_on_the_deep_record}
+- [ ] **A simulated week is judged by FIRST-LIGHT's own day clauses, and each drill turns exactly its own clause red** (TST-22: whole weeks, a UK bank holiday with the US open, a gap through a stop, a disconnect, a partial fill, a stale pound.)
+      Red record: none; SimCity lives each world day by day and tells its promises, but no night says per day which clause of a clean FIRST-LIGHT day held, so a drill turning the wrong clause, or none, goes unseen.
+      Wanted: the night's record names, for each world's week, the clauses that held each day; a clean world holds all of them, and each planted drill (one per kind above) turns its own clause red and no other.
+      The hundred worlds still fit the night's time. Sim fills stay apart from the paper ledger.
+      {id: money-simulated-week-by-first-light-clauses; outcome: fl; evidence: his-2026-12-12; files: desk/simcity_night.py, desk/simcity_checks.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactly_its_own_red}
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1104,13 +1121,12 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
       fails); the paper Gateway's handshake; every line's data fresh and its checksums whole;
       a canary bar compared across two sources; the messenger's delivery proven; a halt in
       force named. One record, one go/no-go line; a no-go halts buying for the day, never
-      silently (OPS-04, GOV-13, TST-21)
+      silently (OPS-04, GOV-13)
 - [ ] **One deep run each night after the US close, and a full one each weekend:** the hundred
       SimCity worlds with faults and drills, the stress scenarios, the rungs' null and power
       calibration, a synthetic round trip of every order type through the pretend broker,
       every trade's lifecycle traced end to end; the weekend run adds the deliberate breaks
-      of the money path. One record each, folded into the morning line (TST-05, TST-22,
-      TST-20, TRD-11)
+      of the money path. One record each, folded into the morning line (TST-20)
 
 ### The paper lane's book
 
@@ -1821,6 +1837,12 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-day-figure-names-its-base; outcome: fl; evidence: records-2026-12-11; files: desk/pnl.py, tests/unit/test_pnl.py; check: tests/unit/test_pnl.py::test_the_day_names_the_close_it_is_measured_from_and_a_short_bought_back_is_not_listed}
 - [x] **A conversation's spent time limit is told apart from a quiet spell, so no caller that waits out silences can mistake it for one and spin deaf** (red record: job-keeper-live; reproduced Sat 12 Dec on 2064b5db: once `paper._Deadline`'s overall limit is spent, every read raises the same plain `TimeoutError` as a step's silence, so `keeper_live.hold`'s quiet-spell catch swallows it for ever; pattern 10, the silent failure). Root: `_Deadline.read` raises `paper.Spent`, a `TimeoutError` naming the limit in seconds, when the whole limit is gone, and a plain `TimeoutError` for a step's silence alone; every caller that catches `TimeoutError` today is unchanged; the stream re-raising `Spent` is DATA's own next card. Gate, written first: over a socket pair, a step's silence raises a TimeoutError that is not `Spent`, and the next read after the limit raises `Spent`. Money path: A6 blind review. Model: sonnet.
       {id: paper-spent-limit-never-a-quiet-spell; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_spent_overall_limit_is_told_apart_from_a_steps_silence}
+
+- [ ] **A job's record older than its cadence is NOT READY in the morning's pre-flight, never a pass** (GOV-13 "a stale green is red", OPS-04 "a process's own 'I ran OK' is never trusted".)
+      Red record: none yet; the pre-flight reads the last line of the deep run's and the quality job's records and never their age, so a deep run dead for a week reads as READY. Wanted: each
+      record has one declared cadence (the deep run's three days, so a weekend passes; the quality record's likewise), the pre-flight names a record older than that as NOT READY with its age
+      in hours, and a record never written stays "not run". Halts nothing, as NOT READY never does. A record's own age is read from its dated last line, never from the file's touch time.
+      {id: paper-preflight-refuses-a-stale-record; outcome: fl; evidence: his-2026-12-12; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_age_and_a_fresh_one_passes}
 
 ## Phase 4 — the ladder
 
@@ -3422,10 +3444,24 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **A set's plan may name its trials register apart from its results, so a second plan can share a register and count the first's trials** (re-cut of the set-aside `grid-chain-own-place`, refused in #5069 because its separate register lowers a chain variant's trial count from 20 to 18 on the real-door fixture, and later set passes would not see the variants; B6; red record: check run 49007263243, 12 Dec). Root: the engine names a plan's results and its register from the one file stem, in `ladder.begun` and in the table's own count, so two plans cannot keep results apart and count together. A plan may name its register; left unnamed it is today's one name, so no set changes: its rows, keys, counts and golden figures stay byte for byte, and the table's count is read from the plan's register, not its stem. Gate, written first: a plan that names no register counts and keeps as before; two plans naming one register each count the other's trials, and a trial entered through either is counted once. `lab/cell.py` does not reach the plan, so no kept cell is re-keyed; `lab/ladder.py` is a rung's code, so the next pass judges each rung's rows again from its kept trades, as the pooled-plan cards before it already make it do, which is why it waits for `rungs-epon-lev-pooled`; the running pass finishes in its own copy of main, and a runner restart adopts that process unchanged. A6 blind review, on opus.
       {id: rungs-plan-names-its-register; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; after: rungs-epon-lev-pooled; files: lab/ladder.py, lab/ladder_table.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder.py::test_two_plans_sharing_a_register_count_each_others_trials_and_one_naming_none_is_unchanged}
 
+- [ ] **A line's warming is one task, its bars read and hashed once** (cause 15 of the stalls; the pass runs at about two thirds of its floor.)
+      Red record: the 11 and 12 Dec passes (39,674 cells an hour measured). Wanted: a cell's window and its five fold years are warmed by one task that reads the line once and keeps
+      its hash for all six; a plan that says pooled warms the window alone, as no line runs folds there. Rows and their order do not move. Blind review before it lands.
+      {id: rungs-line-warmed-in-one-task; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices, rungs-plan-says-pooled; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_once}
+- [ ] **A rule whose worker hung is judged once more before it is a FAULT** (cause 15.)
+      Red record: 11 Dec 23:49, one hung rule, 1,965 cells faulted, about eight hours. Wanted: a faulted group goes to the back of the queue once with its first reason kept; a second end is
+      the FAULT, both reasons said, and no other rule is asked again. Blind review before it lands.
+      {id: rungs-hung-rule-asked-once-more; outcome: ag; evidence: his-2026-12-12; after: rungs-slow-pass-says-so; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_hung_rule_is_judged_once_more_and_no_other_rule_again}
+- [ ] **The workers are as many as their measured memory allows** (cause 15.)
+      Red record: cores stand idle on the passes of 11 and 12 Dec: the memory a worker is assumed to reach was measured overnight before the bars were packed and the memos dropped, and a
+      worker now holds a fraction of it. Wanted: measured again on one worker judging the longest rule, the figure and the day beside it, doubled for safety; the reserve and the spare cores do
+      not move; the measurement is in the PR.
+      {id: rungs-workers-by-measured-peak; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_workers_a_free_memory_holds_follow_the_measured_peak}
+
 ## Phase 5 — the edge
 
 - [ ] The stops deferred from the scenes: ratcheting stops, and one protective sell across
-      every position in a crash, the 3LGO lesson (STP-03, STP-07)
+      every position in a crash, the 3LGO lesson (STP-03; the sale of every position in a crash is met and ticked: money-swan-goes-flat)
 - [ ] **A-GATE** (AG-01 to AG-06, his ruling of 13 November, `docs/DECISIONS.md`):
       luck-corrected on years of history through the ladder; then sixty consecutive
       paper days averaging at least £100 a day net of every cost, inside the range the
