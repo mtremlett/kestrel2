@@ -3313,7 +3313,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rungs too. `Plan` gains `pooled`, false by default; `_one` and the workers' task (`ladder_pool._tasks`) carry it to `verdict.judge`, ask no declared rung, and put
       it in the row's key, so no old row is read as a new one. No set turns it on here, so no golden figure moves. A6 blind review.
       {id: rungs-plan-says-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder.py, lab/ladder_pool.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read}
-- [ ] **Sets EPON and LEV are judged on the pool** Root: their plans (`ladder_set_epon.EPON`, `ladder_set_lev.LEV`) do not say so. They do. Gate: a planted set's pooled
+- [x] **Sets EPON and LEV are judged on the pool** Root: their plans (`ladder_set_epon.EPON`, `ladder_set_lev.LEV`) do not say so. They do. Gate: a planted set's pooled
       rows equal the ones before, byte for byte. A pass begun after it lands is the quick one. A6 blind review.
       {id: rungs-epon-lev-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-plan-says-pooled; files: lab/ladder_set_epon.py, lab/ladder_set_lev.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less}
 - [x] **A worker builds a rule's pool once, however many slices of it come** (with the next two replaces rungs-pass-share-by-share, whose own files could not hold it; red
