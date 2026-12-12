@@ -68,3 +68,15 @@ CONVERSION = Decimal("0.0003")
 #: market, so its sale slips STOP_SLIPS times as far.
 HALF_SPREAD = SLIPPAGE = Decimal("0.0011")
 STOP_SLIPS = 3
+#: Each line's half spread as IBKR quoted it (his Sat 12 Dec, docs/DECISIONS.md "an intraday trade
+#: pays its line's own quoted spread"): the dearer of the widest week and the first half hours of
+#: thirteen weeks from 2021 to 2026, read 12 Dec 2026. Charged by `orders.charges(quoted=True)`.
+QUOTED = {
+    "AAPL": Decimal("0.000112"),
+    "MSFT": Decimal("0.000207"),
+    "TSLA": Decimal("0.000358"),
+    "MU": Decimal("0.000359"),
+    "NVDA": Decimal("0.000402"),
+    "AMD": Decimal("0.000449"),
+    "ISF": Decimal("0.000484"),
+}

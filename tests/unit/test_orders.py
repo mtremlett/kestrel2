@@ -220,6 +220,23 @@ def test_the_fee_schedule_is_the_plan_the_paper_account_charges() -> None:
         ).commission == Decimal("1.17")
 
 
+def test_an_intraday_trade_pays_its_lines_own_quoted_spread_and_a_line_without_one_is_refused() -> (
+    None
+):
+    nvda, price, fx = Line("NVDA", "US", "USD", 1), Decimal(100), Decimal("0.8")
+    for leg in (orders.Leg.BUY, orders.Leg.SALE):
+        plain = orders.charges(nvda, leg, 1000, price, fx)
+        own = orders.charges(nvda, leg, 1000, price, fx, quoted=True)
+        figure = Decimal("0.000402") * 1000 * price * fx
+        assert (own.spread, own.slippage) == (figure, figure), "its figure twice over"
+        assert (own.commission, own.currency) == (plain.commission, plain.currency)
+        assert plain.spread == Decimal("0.0011") * 1000 * price * fx, "asked for nothing: as today"
+    stop = orders.charges(nvda, orders.Leg.STOP, 1000, price, fx, quoted=True)
+    assert stop.slippage == 3 * stop.spread, "a stop still slips three times as far"
+    with pytest.raises(ValueError, match="ZZZ: no quoted spread"):
+        orders.charges(Line("ZZZ", "US", "USD", 1), orders.Leg.BUY, 10, price, fx, quoted=True)
+
+
 def _charges(lines: str) -> orders.Charges:
     return orders.Charges(*map(Decimal, lines.split()))
 
