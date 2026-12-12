@@ -3558,19 +3558,36 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       days were booked at the sale. With them marked (rungs-basket-days-marked), bring that branch up to main; its gate runs the real
       `days`, never a stub, on a basket that only rides its market (FAIL or WEAK) and one with a planted edge (PASS).
       {id: rungs-basket-market-rung; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-unrun; after: rungs-basket-days-marked; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market}
-- [ ] **A pooled rule is tested against shuffled days like a single line is, every line's days put in the same new order, so the test asks whether the
-      pool timed anything** (red record: EPON's table of 12 Dec 07:46, shuffle "not judged on the basket: nothing goes forward without it" on all
-      18 baskets; `verdict.HARD` names it; LAD-01): a line is shuffled 100 times and its standard errors set among them; a basket never is.
-      Root: one draw of the calendar a shuffle, seeded from the basket's name, gives every line its days in that one order (a day a line
-      lacks is skipped, its place kept by the next), each line is run on it as `shuffle` runs one now, and the pooled trades are read by the
-      same first-rung figure the basket passed on. One order for all is the point: lines shuffled apart would lose how they fall together, and the
-      pool would beat them too easily. It is asked only of a basket that passed every rung the shuffle waits on (`verdict.shuffled`'s rule),
-      and stops at the same count that can no longer pass. `SHUFFLES` and `SHARE` do not move. Gate, written first: a planted pool that only
-      rides a common rise FAILs though lines shuffled apart would PASS it; one that times it PASSes; the same basket gives the same share
-      twice. The pull request names one real basket's share and its minutes. A6 blind review. Model: opus.
-      {id: rungs-basket-shuffle-rung; outcome: ag; evidence: ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/shuffle.py, lab/basket.py, lab/ladder_table.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_shuffle.py::test_a_pool_that_rides_a_common_rise_fails_when_every_line_is_shuffled_by_one_calendar}
-- [ ] **A rule's basket gets its confidence-interval rung judged from its pooled trades, so 18 baskets lose one of the "not judged" gaps that keep the A-GATE at 0 of 3** (red record: EPON's table republished 07:46 Sat 12 Dec still lists "ci UNRUN: not judged on the basket" on all 18 baskets, beside market, fit, late and seven others; LAD-01): `basket.read_off` skips every rung that needs bars, ci among them, and `ladder_table`'s basket loop hands only folds and stress. The interval clear of the bills (`rung_ci.cleared`) reads trades and the bills' months only, and the block redraw (`rung_ci.redrawn`) reads a list of day returns, which `basket.days` already makes for the basket. Root: the loop hands "ci" as `cleared` on the pooled trades, then checked against the block redraw of the basket's pooled days, the same rule a line's ci uses; a stale or holed market makes ci FAULT with its reason, never PASS. No threshold moves. lab/ stands at 20,480 of 20,500: fit in the 20 free lines or delete as many. Gate, written first: a published set's basket row says ci PASS on planted pooled trades clear of the bills, DOUBT when its pooled days redraw to nothing, and never UNRUN. Model: sonnet.
-      {id: rungs-basket-ci-rung; outcome: ag; evidence: ladder-epon-2026-12-12-basket-ci-unrun; files: lab/rung_ci.py, lab/ladder_table.py, tests/unit/test_lab_rung_ci.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_table.py::test_a_published_baskets_interval_rung_is_judged_on_its_pooled_trades_never_unrun}
+- [ ] **Monte Carlo can fail a rule: the worst fall its own days could have brought stays inside the account's 15% limit** (his 26 Nov "make the monte
+      carlo a rung that can fail a rule"; his 12 Dec "do not remove the monte carlo testing rungs", "Yes, five checks"): `lab/montecarlo.py` draws single
+      trades and only measures. Root: one new read of the pooled rule's marked daily book, each day cut to the part of the account one holding gets (a
+      fifth, `orders.HOLDINGS`), its days drawn again in blocks (`rung_ci.BLOCK`) PATHS times, seeded by the rule's name; PASS when the 95th-percentile
+      worst fall is at or under `Settings.peak_fall`, FAIL above, THIN on too few blocks, its reason naming the fall and the largest share that
+      would have kept the limit. No number is written twice. Why a fifth: measured 12 Dec, the whole account in one rule fails even a yearly Sharpe
+      of 1 (23-42%), as it fails holding the market (51%). Gate, written first: a planted steady book PASSes, the same book three times as wild
+      FAILs, the same seed gives the same fall twice. The old night job is untouched. A6 blind review. Model: opus.
+      {id: rungs-montecarlo-fails-a-rule; outcome: ag; evidence: his-2026-12-12, LAD-01; after: rungs-basket-days-marked; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_book_whose_resampled_fall_passes_the_accounts_limit_fails_the_rung}
+- [ ] **A rule is judged once, on its pooled book, by five checks, and everything else is information, so a working simple rule can pass** (his Sat
+      12 Dec "Yes, five checks"; red record: EPON's table, all 18 pooled rules held by ten rungs never run on a pool, and `promotion`
+      asks a count of trials the table never charges, so none can pass whatever it earns): the bars are the DECISIONS entry of 12 Dec, "five
+      checks and a paper trial", word for word. Root: one rule over five named answers in `lab/verdict.py`, its bars each a constant there once:
+      costs, luck on the marked daily book, the five years, the market, survival (the stress and the Monte Carlo). PASS is all five; PAPER TRIAL
+      (the name INCUBATE keeps) is all five with luck between its two bars; else FAIL. THIN, FAULT, a rule that answers differently on a re-run and
+      the yearly Sharpe stop never pass. `basket.asked` is those five; every other rung is shown, never `unrun`; a line's own row promotes
+      nothing, as now. The table and `promotion` charge one count, the rules ever tried. Delete more lines than are written. Gate, written
+      first: a planted pool with a yearly Sharpe of 0.7 over 25 years passes or goes to the paper trial in at least half of 100 worlds,
+      one with no edge in at most 2; a pool that only rides its market FAILs; a passing row makes a `Candidate`. The pull request gives
+      every EPON rule's five answers. Golden moved with its reason (B5). A6 blind review. Model: opus.
+      {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/verdict.py, lab/verdict_parts.py, lab/basket.py, lab/ladder_table.py, lab/promotion.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_promotion.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
+- [ ] **A rule may name its weather before it is judged, and is judged only there; the triple EMA stack is the first** (his Sat 12 Dec "simple working
+      strategies that make consistent money in a given regime. For example, using triple ema stack"; REG-01): a catalogue row may say `weather`, a
+      label `lab/weather.py` already makes from the market's closes known that evening; without one it is judged on every day, as EPON's are. Root: the
+      pool keeps only the trades decided on a day of that label, its days and its market's over the same held days, and the five checks read those. A row
+      whose weather is added or changed after a judgement is a new trial, counted. Set SIMPLE: `triple_ema_stack` at its catalogue settings,
+      named for an up market, on EPON's lines, on its own register; a later simple rule is one name in that set. Gate, written first: a
+      planted rule that earns only in up days passes with its weather named and not without; a label never reads a later close; a changed
+      weather raises the count. A6 blind review. Model: opus.
+      {id: rungs-rule-judged-in-its-weather; outcome: ag; evidence: his-2026-12-12, REG-01; after: rungs-five-checks; files: lab/catalogue.toml, lab/spec.py, lab/basket.py, lab/weather.py, lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_basket.py, tests/unit/test_lab_weather.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}
 
 ## Phase 5 — the edge
 
