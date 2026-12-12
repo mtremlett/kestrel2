@@ -484,20 +484,18 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
       {id: data-stalled-read-ends-on-the-clock; outcome: ag; evidence: ladder-epon-2026-12-11-store-read-stalled; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line}
 - [x] **A daily line that neither IBKR nor the free archive gave is named in the keeper's miss with both sources' own words, never only "refused by the archive"**
-      (red record job-keeper-2026-12-11: "MISSED: US: daily bars before 2026-12-11: 14 of 14 lines clean, 14 refused by the archive (asked 32 times today)"; in `keeper._refresh` a line goes in `refused` only when the archive refused it AND IBKR was unheard (daily/US/kept.json, Fri 21:59: all 14 US lines `unasked`), but `_told` blames only the archive and gives neither source's reason, because `_kept_in` notes only the lines in `given`; so whether #4835's 45 s history wait fixed IBKR's silence cannot be read from Monday's miss; pattern 10, the silent failure; his ruling, IBKR first for every bar). Root: `_told` names each refused line once, with the archive's `Refused.reason` and IBKR's own answer (its refusal's words, or "not asked this call" for a line beyond `ROOM`), and calls the count "refused by IBKR and the archive". No retry, no new source. Gate, written first: one line the pretend archive refuses and a broker answering it `Refused("no 1d bars heard in 45 s")` gives a miss naming the line, the archive's reason and IBKR's words. Model: sonnet.
       {id: data-daily-miss-names-both-sources; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_neither_ibkr_nor_the_archive_gave_names_both_sources_words_in_the_miss}
-- [x] **When the live five-minute database is locked, a refused round always names the round holding it, never "holder unknown"** (red record job-keeper-2026-12-11: "desk.bars.NoRound: market_live.db: no round begun: database is locked (held by: holder unknown)", 5 times in 24 h. In `bars.writing` the `finally` that deletes each round's holder note runs inside `with held[DAILY], held[FIVE]:`. So the note is gone before the round commits and releases its write lock. A big round's commit (synchronous FULL, on a busy PC) keeps the lock with no note beside it, and the keeper that waited WAIT seconds can only say "holder unknown". The docstring "the round's note goes as its hold does" is not kept. Pattern 10, the silent failure.) Root: a note is deleted only after its database's commit or rollback has ended, i.e. outside the connections' `with`. No retry, no longer wait. Gate, written first: `Path.unlink` monkeypatched so that, for a `.holder` file, it first tries `BEGIN IMMEDIATE` on a second connection to that database with timeout 0. One `bars.writing` round of two five-minute bars then ends with every such try already able to take the lock. Today each try is refused "database is locked". Model: sonnet.
+- [x] **When the live five-minute database is locked, a refused round always names the round holding it, never "holder unknown"**
       {id: data-holder-note-outlives-the-hold; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released}
 - [ ] **The one-minute keeper's lookup of how the broker lists its lines ends inside the job's 55 seconds beside its bars question, so a slow lookup is a named refusal, never the whole job killed every minute**
       (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read. The bars questions are already capped (`live.MINUTE_SECONDS` 45, `live.ROUND_SECONDS` 45), but `live._door` calls `listed(home, now, lines, via)` with no limit. So `listing.kept` → `listing.read` waits the door's default of 150 s, and a lookup that fails keeps nothing, so each minute's job asks again and is killed again. PAPER's paper-listing-callers-deadline (#4859) gives `listing.kept` a `within` and names this caller DATA's next card. Pattern 24; his ruling, IBKR first for every bar.) Root: one named constant `live.LISTING_SECONDS`, which `_door` passes to `listed(..., within=LISTING_SECONDS)` for both the minute and the five-minute rounds. `MINUTE_SECONDS` drops to 40 (30.2 s measured, a third again) so that `LISTING_SECONDS + MINUTE_SECONDS <= 50`, leaving 5 s for start-up and the write. `_answered` and `minutes` already word a TimeoutError as that line's refusal. No retry. Gate, written first: a `listed` stub records its `within`; one question through `live.minutes` asks it with `within <= live.LISTING_SECONDS` and `live.LISTING_SECONDS + live.MINUTE_SECONDS <= 50`. Today it is called with no `within`. Model: sonnet.
       Built on `lane/data-1212-043427-s1` (#4869) and green but for MONEY's stand-in for `listing.read`, which `money-listing-stand-in-takes-the-limit` mends first: then land it as it is.
       {id: data-minute-listing-callers-limit; outcome: fl; evidence: job-keeper-live; after: paper-listing-callers-deadline, money-listing-stand-in-takes-the-limit; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_rounds_listing_lookup_ends_within_the_live_jobs_limit_beside_its_bars_question}
 - [x] **A London or US line whose five-minute question runs out its 45 seconds is named stale at once, never asked the same question a second time, so a slow history farm costs the round one wait per batch and the round ends inside the keeper's 240 seconds**
-      (red record job-keeper: "LSE: five-minute round: 0 of 13 lines kept, 13 refused by the broker" and "no end after 240 seconds" in a socket read; `live._answered` treats every OSError as a silence, and TimeoutError is one, so a line that used its whole `ROUND_SECONDS` (45) is asked again, `history or newest`, the identical question when no history is given: a retry (A2) that doubles each batch. London's 13 lines in batches of `SIDE_BY_SIDE` (7) cost 2 x 90 = 180 s before the listing lookup's own wait, over the job's 240; pattern 24). Root: in `_answered` a TimeoutError from the first ask raises the line's `_unanswered` refusal with its words at once; only an empty answer or another refusal asks the history bar, as today. No limit changes, no retry. Gate, written first: a `newest` that raises TimeoutError and a `history` that records its calls; `live.ibkr(...)(line, NOW)` raises ValueError naming the line and "timed out", and `history` was never called. Today it is called once. Model: sonnet.
       {id: data-five-minute-timeout-asked-once; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_never_asked_again}
-- [x] **The resident US stream hears trades all session long, through quiet spells, never only the door's first 150 seconds** (re-cut of set-aside `data-stream-outlives-the-doors-limit`: it was handed twice, #4881 closed BLOCKED by its review, its last ending BLOCKED on desk/paper.py, because the premise that DATA could land the longer limit alone was wrong: after one `live.QUIET` silence the door's reader raised `OSError` on every read, so an 18 h limit only moved the death to the first quiet gap, and its gate never went quiet; red record job-keeper-live, root-blocker row 84, pattern 24's twin): this box is offered only after PAPER's `paper-quiet-wait-leaves-the-wire-readable` lands; then `keeper_live.hold` dials `paper.Slow(talk, SESSION_SECONDS)` with its step still `live.QUIET`. Gate, written first: `paper.FILL_SECONDS` and `paper.SECONDS` patched small, a fake gateway falls silent longer than `live.QUIET` once, then sends a trade after the door's default limit has passed; its minute is kept (today it is lost). Must land before Mon 14 Dec 14:30. Model: sonnet.
+- [x] **The resident US stream hears trades all session long, through quiet spells, never only the door's first 150 seconds**
       {id: data-stream-hears-through-quiet-spells; outcome: fl; evidence: job-keeper-live; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: paper-quiet-wait-leaves-the-wire-readable; check: tests/unit/test_keeper_live.py::test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit}
-- [x] **A polled round whose lines answer slowly ends inside the runner's 30 minutes, naming each unanswered line, never the whole round killed with nothing said** (red record job-keeper-polled-5: 4 failures in 24 h, job-keeper-polled-15: 3, each 'no end after 1800 seconds' in a socket read. The one-minute round got its own overall limit (`keeper_live.MINUTE_ROUND_SECONDS`), but `keeper_live.polled_round` still calls `_asked` with no `seconds`, so `_answered` waits for its workers "as long as it takes". Any wait that no layer limits (a listing lookup, a layer of the door not yet bounded) therefore runs past the runner's 1800 s, the round is killed, and the bars it already has are never written or reported; pattern 24; his ruling, IBKR first for every bar). Root: one named constant `keeper_live.POLLED_ROUND_SECONDS`, under 1800 with room for the listing lookup's 150 s and the round's two writes (1500), which `polled_round` passes to `_asked`. `_answered` already refuses a line unanswered by then as "IBKR history unanswered within N s", so it is counted stale. No retry, no change to the rate. Gate, written first: with `POLLED_ROUND_SECONDS` patched to 0.3, a polled round of three lines, one of which blocks for 30 s, ends in under 2 s with "1 stale" in its words, and the other two lines' minutes are kept. Today it waits the 30 s. Model: sonnet.
+- [x] **A polled round whose lines answer slowly ends inside the runner's 30 minutes, naming each unanswered line, never the whole round killed with nothing said**
       {id: data-polled-round-own-deadline; outcome: fl; evidence: job-keeper-polled-5; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
 - [ ] **The keeper's five-minute round stops waiting after its own time limit, names each London or US line that did not answer, and keeps the rest, so one slow broker answer can no longer get the whole keeper job killed at 240 seconds**
       (red record job-keeper: 3 failures in 24 h, each 'no end after 240 seconds', the last one stuck in a socket read. Today the one-minute round (#4902) and the polled rounds (#4934) each got their own wall-clock limit. The five-minute round did not: `keeper_live.together` asks its lines through a `ThreadPoolExecutor` whose `with` waits for every request, however long. `keeper.keep`'s `_within(five, ..., SPENT/2)` only refuses a request that has not started. One that has started runs on, and that includes a listing lookup that has no limit of its own (data-minute-listing-callers-limit, still waiting on MONEY). Pattern 24.) Fix at the root: `together` asks through `_answered`, the one side-by-side asker, which uses daemon workers, waits a set number of seconds in total and names each unanswered line. That removes the second way of asking side by side (A2, less code). `rounds` takes the round's limit, and `keeper.keep` passes `SPENT / 2`, the same half of the call the round already gets. No limit is raised. Gate, written first: with seven lines and one whose request never answers, `rounds` ends within its limit plus 2 s, names that line as unanswered and keeps the other six. Today it waits for the stuck request. Model: sonnet.
@@ -529,41 +527,24 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] Sizing from one capital number; stops set at entry; a leveraged line sized by what
       it controls (his rulings, 13 November: a fifth each, a stop where the market has
       fallen 10%) - **scene 3 passes**
-- [x] **Scenes 2 to 7 pass in simulation**, by the money lane's book below; the data
-      lane's lengthened rehearsal data (phase 1) comes first (met: `python check.py --scenes` 8 of 8 on main 86620d4a, 11 Dec)
+- [x] **Scenes 2 to 7 pass in simulation**
 
 ### The money lane's book — scenes 4 to 7, in order
 
-- [x] **The zoo stands down from the desk's paper account, its shares sold once through the gate** (his ruling Thu 10 Dec,
-      'Yes, build it': the zoo shared the desk's book and broke scene 6 live on 7, 8 and 9 Dec, VHYG, MSTR and NVDA, so no
-      day counted). With the zoo's switch off, the desk's next step sells every share the zoo still holds, once, through
-      the pre-trade gate, its stops cancelled with it, and the zoo's book reads flat; a step after that sends nothing for
-      the zoo. Then the switch file comes off the paper account. It goes back on only when FIRST-LIGHT reads 10 of 10.
+- [x] **The zoo stands down from the desk's paper account, its shares sold once through the gate**
       {id: money-zoo-stands-down; outcome: fl; evidence: records-2026-12-09-scene-6; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_sends_nothing}
 - [x] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades**
       {id: money-zoo-short-line-left-alone; outcome: fl; evidence: records-2026-12-09-mstr-nvda-zoo-short; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_while_the_rest_trade}
 - [x] **The zoo's sale of its own share of a line the desk also holds leaves the desk's shares and the desk's stop as they were, and the book stays the broker's**
       {id: money-zoo-sale-beside-desk-clean; outcome: fl; evidence: records-2026-12-07-vhyg-differs; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_sale_of_its_share_beside_the_desks_leaves_the_desks_stop_on_its_own_shares_and_the_book_the_brokers}
-- [x] **One line sold short never stops the desk** (DESK FAULT, rank 0 in MONEY; coordinator 837, 8 Dec 15:1x; his 4 Dec
+- [x] **One line sold short never stops the desk**
       {id: money-short-line-fault; files: desk/book.py, tests/unit/test_book.py, desk/day.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades}
-- [x] **A long-only line found short is bought back by the desk's own step, once** (coordinator 837, 8 Dec 15:3x, under
-      his 'I trust your judgement'; chat 507's ruling): a line the book holds below zero (the money-short-line-fault) is
-      bought back to flat by the day's own step through the one pre-trade risk gate, once, traceable signal to fill, and
-      that line alone halts until its record is clean; never a hand order. Rejected: a hand order at the broker (no trace,
-      beside the book); leaving the short open (a long-only desk carrying unbounded risk). Gate, written first, red on main:
-      a ledger short one MSTR share gives one gated buy of one share, recorded, and no second buy the next round. Opus
-      build, A6 blind review (money path)
-      (coordinator cards, Wed 9 Dec 06:5x, O405/O406): its 23:34 run built it (kept branch lane/money-1208-225910-s1) and its blind review found two PAPER
-      faults: the clearance counts long holdings only, and placing rests a stop on the flattened line. They are
-      paper-clearance-short-line and paper-buyback-no-stop; this box lands its kept branch after them, with the zoo side's
-      -1 credited back (its third finding) inside desk/book.py.
-      Re-cut (coordinator 508, 10 Dec 03:5x; set aside, its run BLOCKED naming its files): it claims the MONEY files its kept branch lane/money-1210-034433-s2 and its review need, and waits for paper-clearance-signed-shares; then it lands that branch whole.
-      Re-cut (coordinator 508, 10 Dec 06:4x; two blind reviews BLOCKed on the same replay rule, canon A8): SimCity's fill replay (`desk/simcity_fills.py`) judges a buy-back per order id, never per execution: a single execution is refused only past flat (its quantity over what is owed), and the order is judged to leave its line flat by its executions summed. Gate adds: a short of 30 bought back as 20 then 10 under one id is clean; one bought past flat is refused. The money path itself is right (#4437).
+- [x] **A long-only line found short is bought back by the desk's own step, once**
       {id: money-short-buyback; outcome: fl; after: money-short-line-fault, money-recover-per-side, paper-clearance-short-line, paper-buyback-no-stop, paper-clearance-signed-shares; files: desk/day.py, desk/book.py, desk/book_fills.py, desk/simcity_fills.py, desk/broker.py, desk/orders.py, docs/lanes/money.md, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_line_found_short_is_bought_back_once_through_the_risk_gate}
-- [x] **SimCity's desk keeps a record for every session again** (DESK FAULT, rank 1 in MONEY; coordinator 813, 8 Dec 01:5x,
+- [x] **SimCity's desk keeps a record for every session again**
       {id: money-deep-every-session; files: desk/simcity_checks.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record}
 
-- [x] **A line the desk and the zoo both hold, each under its own stop, reconciles** (DESK FAULT, FIRST-LIGHT clean days;
+- [x] **A line the desk and the zoo both hold, each under its own stop, reconciles**
       {id: money-stops-one-sum; files: desk/broker.py, tests/unit/test_book.py, tests/unit/test_broker.py; check: tests/unit/test_book.py::test_a_line_the_desk_and_the_zoo_both_hold_each_under_its_own_stop_reconciles}
 
 **Lane objective:** the kill switch, by his ruling of 13 November ("kill switch first"):
@@ -578,9 +559,9 @@ each line's UK tax on the line: scenes 6 and 7 read the same record, so they pas
 (`docs/DECISIONS.md`, the money lane's). The pretend broker, the send path, the book, the
 day's trading and reconciliation are built, and any broker can stand behind them.
 
-- [x] **A five-minute zoo fill replays from its own bars** (desk fault, chat 507 22:3x; B5 every order traceable): fills-replay
+- [x] **A five-minute zoo fill replays from its own bars**
       {id: money-replay-intraday-fills; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; check: tests/unit/test_simcity_fills.py::test_an_intraday_zoo_fill_replays_from_its_own_five_minute_bars_before_its_moment}
-- [x] **His trend rules in the zoo for Monday** (his 'add these as zoo strategies for monday?' Sun 29 Nov 12:5x, O161):
+- [x] **His trend rules in the zoo for Monday**
       {id: money-zoo-his-trend; files: desk/intraday.py, tests/unit/test_day_standing.py, tests/unit/test_intraday_zoo.py, desk/simcity*.py, tests/unit/test_simcity*.py; check: tests/unit/test_intraday_zoo.py::test_his_three_trend_rules_trade_in_the_zoo_on_daily_bars}
 - [x] FIRST-LIGHT: the day's rate is kept once (coordinator 169, 22:1x; tag: the first governor slot, coordinator 173): desk-day FAILED 21:43 and 21:48 Mon 23 Nov,
       'USD was kept at 0.764701, not 0.764175': each step fetches the rate again and the day's record refuses
@@ -599,35 +580,25 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [x] One line's fault never stops the round (his Fri 4 Dec 15:2x, "this must never happen again ... fix at root once
       {id: money-one-line-fault; files: desk/rounds.py, desk/day.py, tests/unit/test_day.py, tests/unit/test_rounds.py,
       docs/DECISIONS.md; check: tests/unit/test_day.py::test_one_lines_fault_is_named_and_every_other_line_trades}
-- [x] **One line never stops the desk, proven nightly: a fault in its prices** (his Fri 4 Dec 15:4x, O250 (A): "we must not ever have this issue again where 1 ticker stops trading ... widen the
+- [x] **One line never stops the desk, proven nightly: a fault in its prices**
       {id: money-incident-one-line-prices; files: desk/incidents/one_line_prices.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, desk/day.py, desk/simcity.py, tests/unit/test_day.py, tests/unit/test_simcity.py; after: money-one-line-fault; check: tests/unit/test_simcity_incidents.py::test_one_lines_prices_three_nights_are_drawn_and_registered}
-- [x] **A held line with no rate never stops the day** (his Sat 5 Dec 14:4x, "fix this at root"; O302; pattern 20). SimCity's
-      {id: money-no-rate-held; files: desk/risk.py, desk/day_money.py, desk/day_parts.py, desk/day.py, desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/orders_parts2.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_bar_rounds.py, docs/PLAN.md, docs/STATUS.md, docs/lanes/money.md;
-      check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count}
-- [x] **A fill on a day with no rate never stops the book** (coordinator 783, deep RED 7 Dec 04:28 on aaaf42e1; O302's
+- [x] **A held line with no rate never stops the day**
+      {id: money-no-rate-held; files: desk/risk.py, desk/day_money.py, desk/day_parts.py, desk/day.py, desk/day_zoo.py, desk/day_send.py, desk/orders.py, desk/orders_parts2.py, desk/book.py, tests/unit/test_day.py, tests/unit/test_bar_rounds.py, docs/PLAN.md, docs/STATUS.md, docs/lanes/money.md; check: tests/unit/test_day.py::test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count}
+- [x] **A fill on a day with no rate never stops the book**
       {id: money-fill-no-rate; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it}
-- [x] **One line's prices night drawn on a London holiday is owed, never broken** (his Sat 5 Dec "loop on simcity until green").
-      {id: money-prices-shut-london; files: desk/incidents/one_line_prices.py, tests/unit/test_simcity_incidents.py, docs/PLAN.md, docs/STATUS.md;
-      check: tests/unit/test_simcity_incidents.py::test_a_london_incident_drawn_on_a_day_london_keeps_shut_is_owed_and_the_day_lived}
-- [x] **One line never stops the desk, proven nightly: a fault in its orders at the broker** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+- [x] **One line's prices night drawn on a London holiday is owed, never broken**
+      {id: money-prices-shut-london; files: desk/incidents/one_line_prices.py, tests/unit/test_simcity_incidents.py, docs/PLAN.md, docs/STATUS.md; check: tests/unit/test_simcity_incidents.py::test_a_london_incident_drawn_on_a_day_london_keeps_shut_is_owed_and_the_day_lived}
+- [x] **One line never stops the desk, proven nightly: a fault in its orders at the broker**
       {id: money-incident-one-line-orders; files: desk/incidents/one_line_orders.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-prices; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_orders_names_it_and_every_other_line_trades}
-- [x] **A SimCity day costs the same however many days lie behind it, in the rules' replays too** (coordinator 743
+- [x] **A SimCity day costs the same however many days lie behind it, in the rules' replays too**
       {id: money-replay-copy-flat; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind}
-- [x] **Clenow's score is one rolling formula, held by the desk and the lab alike** (T0, coordinator 729 Sat 5 Dec
+- [x] **Clenow's score is one rolling formula, held by the desk and the lab alike**
       {id: money-clenow-rolling-score; files: desk/eponymous_clenow_momentum.py, tests/unit/test_eponymous_clenow_momentum.py; check: tests/unit/test_eponymous_clenow_momentum.py::test_the_rolling_score_is_the_score_and_a_bar_costs_the_same_whatever_its_window}
-- [x] **One line never stops the desk, proven nightly: a fault in its stops and fills** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
+- [x] **One line never stops the desk, proven nightly: a fault in its stops and fills**
       {id: money-incident-one-line-stops; files: desk/incidents/one_line_stops.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py; after: money-incident-one-line-orders; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_stops_names_it_and_every_other_line_trades}
-- [x] **A held line missing from LINES is one named fault, and every other stop still moves** (pattern 20, a desk
+- [x] **A held line missing from LINES is one named fault, and every other stop still moves**
       {id: money-restop-unlisted-line; files: desk/restop.py, tests/unit/test_restop.py; check: tests/unit/test_restop.py::test_a_held_line_missing_from_lines_is_named_and_every_other_stop_moves}
-- [x] **One line never stops the desk, proven nightly: a fault in its reference and store** (O250 (A), the promise as in money-incident-one-line-prices). One SimCity
-      incident module (registered in manifest/money.toml and the incidents registry) lives three nights: a split overnight while held; leaving LINES while held; its history read timing out or its rows locked.
-      Each promises the faulty line is named once, paged, and every other line trades its round.
-      Gate, written first: each of the three nights names its line and every other line trades
-      (coordinator 821: its run asked for the census re-pin (tests/unit/test_simcity.py, added) and for restop's per-line fault first (money-restop-unlisted-line, after:). The split night needs a split source of truth from reference data: if still missing, the run ends `Waits:` naming it, never a price-ratio guess.)
-      (coordinator cards, Wed 9 Dec 06:5x, O405/O406): cut. Its 23:35 run found a held line missing from LINES stops the day's record (worth, then heat:
-      pattern 20), now money-record-held-line-missing, first. The split night leaves this box: the day and the pretend broker
-      read no split yet (found, not fixed). This box lives the two other nights; if a seeded SimCity test loses a night's
-      turn, the session re-pins it in tests/unit/test_simcity.py with its reason (canon B5), never adds a morning.
+- [x] **One line never stops the desk, proven nightly: a fault in its reference and store**
       {id: money-incident-one-line-store; after: money-record-held-line-missing; files: desk/incidents/one_line_store.py, desk/incidents/__init__.py, tests/unit/test_simcity_incidents.py, tests/unit/test_simcity.py; after: money-incident-one-line-stops, money-restop-unlisted-line; check: tests/unit/test_simcity_incidents.py::test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades}
 - [x] The zoo's stops checked (his Thu 3 Dec: "check the zoo strategy stops logic, as we are losing a lot of paper
       Step 3 done (#3079 side-aware restop). Step 4 stopped under A8 (#3096) and twice more on the same wall (doctor: real loop, 18:57 4 Dec). Ruled (coordinator 579): `orders.stop_under(line, price)` stays as it is, the 10% floor every caller keeps; the zoo's rule level is a new function in desk/orders.py whose floor is stop_under, called only on the zoo's path, so the RUNGS stop study is never touched; SimCity's promises and the emergencies that pin a zoo buy's stop at 10% are claimed here. {id: money-zoo-stops; files: desk/day.py, desk/day_zoo.py, desk/intraday.py, desk/orders.py, desk/restop.py, desk/book.py, desk/book_parts2.py, desk/simcity_checks.py, desk/simcity_night.py, desk/simcity_fills.py, desk/emergency.py, tests/unit/test_simcity.py, tests/unit/test_simcity_fills.py, tests/unit/test_simcity_gaps.py, tests/unit/test_emergency.py, tests/unit/test_intraday_zoo.py, tests/unit/test_day.py, tests/unit/test_orders*.py, tests/unit/test_restop*.py, tests/unit/test_book*.py, docs/DECISIONS.md, desk/bar_rounds.py, tests/unit/test_bar_rounds.py; after: money-zoo-costs-apart, money-take-profit-thirds; check: tests/unit/test_bar_rounds.py::test_a_zoo_rules_five_minute_buy_rests_two_atrs_of_its_own_candles}
@@ -731,10 +702,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [x] Any broker behind the send path and the day run, not the pretend one by name, giving
       its holdings and stops as entries, read once for each order (`broker.Broker`; the
       paper lane's R-PAPER-2)
-- [x] **The kill switch, before the paper lane sends any order:** one command stops all new
-      day and then monthly (EMG-02, canon B1) {id: money-kill; files: desk/kill.py,
-      desk/broker.py, desk/book.py, tests/unit/test_kill*.py, tests/unit/test_broker*.py,
-      tests/unit/test_book*.py, tests/unit/test_day*.py, manifest.toml}
+- [x] **The kill switch, before the paper lane sends any order:** (EMG-02)
+      {id: money-kill; files: desk/kill.py, desk/broker.py, desk/book.py, tests/unit/test_kill*.py, tests/unit/test_broker*.py, tests/unit/test_book*.py, tests/unit/test_day*.py, manifest.toml}
 - [x] The costs whole: a sale's own cost, and spread and slippage on both legs, the stop's sale
       {id: money-costs; files: desk/orders.py, desk/book.py, tests/unit/test_orders*.py,
       tests/unit/test_book*.py, tests/scenes/test_scenes.py; after: money-kill}
@@ -745,11 +714,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [x] SimCity, small: one command runs the whole desk's day over all fourteen months of
       {id: money-simcity; files: desk/simcity.py, tests/unit/test_simcity*.py,
       tests/scenes/test_scenes.py, manifest.toml; after: money-kill, money-record}
-- [x] **First, from SimCity's red night:** the send path counts orders still working, so a desk
-      {id: money-working; files: desk/book.py, desk/broker.py, desk/orders.py, desk/kill.py,
-      desk/simcity.py, tests/unit/test_book*.py, tests/unit/test_broker*.py,
-      tests/unit/test_orders*.py, tests/unit/test_kill*.py, tests/unit/test_simcity*.py;
-      after: money-simcity}
+- [x] **First, from SimCity's red night:**
+      {id: money-working; files: desk/book.py, desk/broker.py, desk/orders.py, desk/kill.py, desk/simcity.py, tests/unit/test_book*.py, tests/unit/test_broker*.py, tests/unit/test_orders*.py, tests/unit/test_kill*.py, tests/unit/test_simcity*.py; after: money-simcity}
 - [x] A holding whose stop was cancelled by hand gets it back the same day, or he is told at
       once (found by SimCity: 98 sessions held with no stop). First step done in #191 (the desk keeps
       every stop's level; a lost stop is on the day's list with stop, shares, level); remains: the
@@ -784,11 +750,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       move only through valid states, sending is idempotent (TST-04, canon B4). Done in #132,
       {id: money-invariants; files: tests/unit/test_book*.py, tests/unit/test_orders*.py,
       tests/unit/test_broker*.py; after: money-record}
-- [x] **The crash watch, on the five-minute data (done in #172, `desk/watch.py`; nothing calls it yet; remains: his word against the market, the sale of every position STP-07, parking one line, a halt cancelling working buys):** every five minutes in trading hours it
-      any hour, and records why; the protective sell across every position (STP-07) acts on
-      it once built (EMG-01, EMG-03)
-      {id: money-watch; files: desk/watch.py, desk/halt.py, tests/unit/test_watch*.py,
-      tests/unit/test_halt*.py, manifest.toml; after: money-halts}
+- [x] **The crash watch, on the five-minute data (done in #172, `desk/watch.py`; nothing calls it yet; remains: his word against the market, the sale of every position STP-07, parking one line, a halt cancelling working buys):** (EMG-01 EMG-03)
+      {id: money-watch; files: desk/watch.py, desk/halt.py, tests/unit/test_watch*.py, tests/unit/test_halt*.py, manifest.toml; after: money-halts}
 - [x] A position the desk did not make is named and then sold on paper (TRD-06); no signal
       is left half-processed at the day's end (TST-08). Done in #683; open: Pretend takes a stranger sale's shares off the line's stop (R-MONEY-50)
       {id: money-stranger; files: desk/day.py, desk/book.py, desk/orders.py,
@@ -844,27 +807,24 @@ day's trading and reconciliation are built, and any broker can stand behind them
       tests/unit/test_day*.py, desk/simcity*.py, tests/unit/test_simcity*.py, manifest.toml;
       after: money-fills}
 
-- [x] **ONE DOOR FOR PRICES, slippage** (his 22 Nov ~10:00, "paramount": every price is read from market_history.db or market_live.db alone): `lab/slippage.py:104` reads `bars.daily(home / keeper.HOT, line)`,
+- [x] **ONE DOOR FOR PRICES, slippage**
       {id: money-door-slippage; files: lab/slippage.py, tests/unit/test_lab_slippage*.py}
-- [x] **The day's money prices at the rate it is handed** (one door for the pound, step 1 of 2; re-cut by chat 507, 8 Dec:
+- [x] **The day's money prices at the rate it is handed**
       {id: money-pound-day-money; files: desk/day_money.py, desk/day.py, desk/day_parts.py, desk/day_told.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_the_days_money_prices_at_the_rate_it_is_handed_never_the_rates_file}
-- [x] **Fault, the deep run (A3: a red deep test is a fault):** (#1813: ledger opened once per change, 50,412 -> 228 opens on the fixture night) deep SimCity on 067062cd ended 22 Nov 22:37
-      {id: money-ledger-once; files: desk/book_parts2.py, desk/book.py, desk/day.py, desk/day_money.py,
-      tests/unit/test_book*.py, tests/unit/test_day*.py, tests/unit/test_simcity*.py}
+- [x] **Fault, the deep run (A3: a red deep test is a fault):**
+      {id: money-ledger-once; files: desk/book_parts2.py, desk/book.py, desk/day.py, desk/day_money.py, tests/unit/test_book*.py, tests/unit/test_day*.py, tests/unit/test_simcity*.py}
 
-- [x] **Grimes's ten in the zoo (coordinator 103 G1 ruling, 22 Nov 23:5x; G27):** (met by #1696: `desk/intraday.py` imports `GRIMES` and `test_intraday_zoo.py` names all ten; found by #1900's run, test run on main by runner ops 112, 23 Nov) `manifest.toml:107` says the zoo
-      {id: money-grimes-zoo; files: desk/intraday.py, desk/grimes.py, desk/grimes_parts.py, manifest.toml, tests/unit/test_intraday*.py,
-      tests/unit/test_grimes*.py}
-- [x] **SimCity's gaps on lines before their first bar** (coordinator 107 E1, deep 23 Nov 00:44, SIMCITY RED):
+- [x] **Grimes's ten in the zoo (coordinator 103 G1 ruling, 22 Nov 23:5x; G27):**
+      {id: money-grimes-zoo; files: desk/intraday.py, desk/grimes.py, desk/grimes_parts.py, manifest.toml, tests/unit/test_intraday*.py, tests/unit/test_grimes*.py}
+- [x] **SimCity's gaps on lines before their first bar**
       {id: money-simcity-firstbar; files: desk/simcity*.py, tests/unit/test_simcity*.py}
-- [x] **Shares under a broker stop, taken in and sold** (coordinator 107 E1, deep 23 Nov 00:44): "shares the book
-      {id: money-stranger-stopped; files: desk/book.py, desk/book_parts2.py, tests/unit/test_book*.py,
-      desk/simcity*.py, tests/unit/test_simcity*.py}
-- [x] **Scenarios for four book parts** (coordinator 107 E1, deep 23 Nov 00:44 census: 67 parts, 4 with no
+- [x] **Shares under a broker stop, taken in and sold**
+      {id: money-stranger-stopped; files: desk/book.py, desk/book_parts2.py, tests/unit/test_book*.py, desk/simcity*.py, tests/unit/test_simcity*.py}
+- [x] **Scenarios for four book parts**
       {id: money-census-book; files: desk/simcity*.py, tests/unit/test_simcity*.py}
 - [x] THE STORE'S CSV HALF UNUSED BY MONEY: `desk/halt.py` writes its file without `store._write`, and the
       {id: money-door-writer; files: desk/halt.py, tests/unit/test_halt*.py, tests/scenes/test_scenes.py}
-- [x] **The loss limit says which session** (coordinator 128 DL1 ruling (iii), 23 Nov 08:4x): London's buys were
+- [x] **The loss limit says which session**
       {id: money-loss-words; files: desk/risk.py, desk/day_parts.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py}
 - [x] The zoo counts its own 20 lines (card money-zoo-cap-20, R-RUNNER-506; his 24 Nov 11:4x 'Yes zoo cap to 20'
       {id: money-zoo-cap-20; files: desk/orders.py, tests/unit/test_orders*.py, tests/unit/test_day_standing.py, docs/DECISIONS.md; check: tests/unit/test_orders.py::test_the_zoo_is_refused_at_its_21st_line_and_the_desk_at_its_6th}
@@ -932,56 +892,37 @@ day's trading and reconciliation are built, and any broker can stand behind them
       MET (#3042, coordinator 535): the gate reads strategy, bands, breakouts, intraday and incidents; green on main (3 of 4 copies merged; remains: the lab/block_box.py Darvas pair is RUNGS's, R-MONEY-88; the check's name is test_no_two_strategy_modules_share_a_function_body, runner ops to align; the gate's identity is path:name, same-named twins in one file slip by)
 - [x] Faber's month-end on a monthly line (R-RUNGS-56, coordinator 527, 4 Dec; EPON's last gate with R-RUNGS-57):
       {id: money-faber-month-end; files: desk/eponymous_faber_tactical.py, tests/unit/test_eponymous_faber_tactical.py; check: tests/unit/test_eponymous_faber_tactical.py::test_a_monthly_line_buys_at_the_first_month_end_over_the_average}
-- [x] **The deep run's locked-store promise holds in every world** (O227 (a), coordinator 543, 4 Dec): the night
+- [x] **The deep run's locked-store promise holds in every world**
       {id: money-locked-world-13; files: desk/incidents/locked.py, desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_locked_store_promise_holds_in_world_13}
-- [x] **The deep line names every part of the night's run** (O227 (c), coordinator 543, 4 Dec; Phase 3's "one
+- [x] **The deep line names every part of the night's run**
       {id: money-deep-line-names-all; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_the_deep_line_names_stress_calibration_round_trip_and_breaks}
-- [x] **A fall of 15% from the high refuses every new entry** (O233 (2), his ruling 4 Dec 11:5x, coordinator 547; AG-05
-      Step 1 done (#3093: fall in Standing, 15% in Settings.peak_fall). Step 2 done (#3130: `_within_standing` in orders.py refuses a buy at 1500, 1499 passes, sales pass; golden re-pinned with its DECISIONS entry; PEAK_FALL retired; test_simcity planted under the limit). The rest is the box below. {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, desk/day.py, tests/unit/test_simcity.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not}
-- [x] **The fall halt can be lifted, and the zoo is never held by it** (R-RUNNER-593, the audit's split of money-drawdown-stop):
+- [x] **A fall of 15% from the high refuses every new entry** (AG-05)
+      {id: money-drawdown-stop; files: desk/day_told.py, desk/risk.py, desk/orders.py, desk/day_parts.py, desk/day.py, tests/unit/test_simcity.py, tests/unit/test_risk.py, tests/unit/test_day_standing.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; check: tests/unit/test_risk.py::test_a_book_15_percent_below_its_high_has_reached_the_fall_limit_and_a_pound_less_has_not}
+- [x] **The fall halt can be lifted, and the zoo is never held by it**
       {id: money-fall-release; files: desk/orders.py, desk/day_parts.py, tests/unit/test_day_standing.py; after: money-drawdown-stop; check: tests/unit/test_day_standing.py::test_the_zoos_standing_has_a_fall_of_zero_beside_a_desk_book_past_its_limit}
-- [x] **Every desk-book stop ratchets up and never down** (O235 (2), his 4 Dec 12:1x "poor stops values. why are we
+- [x] **Every desk-book stop ratchets up and never down**
       {id: money-stop-ratchet; files: desk/restop.py, tests/unit/test_restop.py; after: money-atr-home; check: tests/unit/test_restop.py::test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down}
-- [x] **The desk's one ATR, read by every stop** (coordinator 591, 4 Dec 21:3x, his O255 "start epon tonight"): the
+- [x] **The desk's one ATR, read by every stop**
       {id: money-atr-home; files: desk/orders.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_the_desks_atr_is_the_mean_true_range_of_its_window}
-- [x] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital** (O236 (a), (b), his 4 Dec
-      12:3x "make use of ATR values to set the stops value. having a 30% stop is huge"; coordinator 551): desk/orders.py
-      stop_under is a fixed 10% times the line's leverage (30% on 3LGO) and size() fills the line's room, not its risk;
-      his 26 Nov ruling (R-RUNNER-543, risk-based sizing, book 0.5%, zoo 0.1%, 2 x ATR stop) never reached main. The
-      initial stop becomes the entry less 2 x ATR(14) of the line's own daily bars (no leverage multiplier: a 3x line's
-      ATR carries it), and shares = 0.5% of CAPITAL (zoo 0.1%) / (entry - stop), capped by the line's room; his "£1000"
-      is the money at risk per trade, never a fixed-pound stop. Gate, written first: a 3LGO buy at 68.74 with ATR 5.04
-      rests its stop at 58.66 and buys 116 shares (1,170 / 10.08) on a capital of 234,000
+- [x] **A desk stop is two ATRs under the entry and a buy risks half a percent of the capital**
       {id: money-atr-stop-risk-size; files: desk/orders.py, tests/unit/test_orders.py; after: money-drawdown-stop, paper-capital-234k, money-atr-home; check: tests/unit/test_orders.py::test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital}
-- [x] **Each held line's pounds at risk are known from its kept stop** (O236 (d), cut by coordinator 836 Tue 8 Dec from
+- [x] **Each held line's pounds at risk are known from its kept stop**
       {id: money-heat-cap-at-risk; files: desk/book_parts2.py, desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_each_held_line_is_at_risk_its_shares_times_buy_less_kept_stop}
-- [x] **Open risk across the desk's book stays within 3% of the capital** (O236 (d), coordinator 551; re-cut 836, O387):
-      `book.send` passes `at_risk` to the one pre-trade gate, which refuses a new entry taking open risk past 3% of CAPITAL;
-      stops and sales still go through. The cap refuses the room-sized buys (10% stops, 2% each) that fixtures and the
-      golden run make, so they are re-pinned here with the reason in the MONEY part of DECISIONS (B5), from branch
-      lane/money-1208-122200-s9's book, orders and restop parts. Gate, written first: a fourth position past 3% is refused, one under is not
+- [x] **Open risk across the desk's book stays within 3% of the capital**
       {id: money-heat-cap; outcome: fl; evidence: R-MONEY-90; files: desk/book.py, desk/orders.py, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_restop.py, tests/scenes/test_scenes.py, tests/unit/test_day_standing.py, tests/unit/test_simcity.py, tests/unit/test_simcity_incidents.py, docs/DECISIONS.md; after: money-heat-cap-at-risk; check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker}
-- [x] **Every holding takes its profit in thirds at 1R and 2R** (O237 (2), his 26 Nov 13:30 R-RUNNER-545 "TP1/TP2/TP3
+- [x] **Every holding takes its profit in thirds at 1R and 2R**
       {id: money-take-profit-thirds; files: desk/restop.py, tests/unit/test_restop.py, desk/day.py, desk/rounds.py, desk/bar_rounds.py, tests/unit/test_day.py, tests/unit/test_rounds_restop.py, tests/unit/test_rounds_again.py, tests/unit/test_bar_rounds.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, desk/simcity_fills.py, tests/unit/test_simcity_fills.py; after: money-atr-stop-risk-size, money-stop-ratchet, money-incident-one-line-prices; check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one}
-- [x] **The backtest's day sells the thirds as the rounds do** (DECISIONS 5 Dec, money-take-profit-thirds): `day.run` hands
+- [x] **The backtest's day sells the thirds as the rounds do**
       {id: money-thirds-backtest; files: desk/day.py, desk/simcity.py, desk/simcity_incidents.py, desk/simcity_checks.py, desk/restop.py, tests/unit/test_simcity.py, tests/unit/test_day.py, tests/unit/test_simcity_fills.py, tests/scenes/test_scenes.py, docs/DECISIONS.md; after: money-take-profit-thirds; check: tests/unit/test_day.py::test_a_backtest_day_sells_a_third_at_1r_as_the_round_does}
-- [x] **The cost model is never below the measured paper cost** (O231 (3), coordinator 545, 4 Dec; canon B4): the model
+- [x] **The cost model is never below the measured paper cost**
       {id: money-cost-not-below-measured; files: desk/orders_parts.py, tests/unit/test_orders.py, tests/unit/test_lab_slippage.py, tests/scenes/test_scenes.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_day.py, tests/unit/test_book_conformance.py; after: rungs-rung-costs-from-rates, rungs-tests-follow-rates, rungs-paid-edge-any-cost, paper-pnl-follows-rates; check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost}
-- [x] **IBKR UK Tiered fees, the London minimum in pounds** (his 3 Dec switch to Tiered from Fri 4 Dec; R-MONEY-84; chat
+- [x] **IBKR UK Tiered fees, the London minimum in pounds**
       {id: money-fees-tiered; files: desk/orders_parts.py, desk/orders.py, tests/unit/test_orders.py, docs/DECISIONS.md, tests/unit/test_book.py, tests/unit/test_book_conformance.py, tests/unit/test_day.py, tests/unit/test_pnl.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_holding.py, tests/unit/test_lab_stress.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_spec.py, tests/unit/test_lab_market.py, tests/unit/test_lab_rung_golden.py, tests/scenes/test_scenes.py, docs/PLAN.md; after: money-cost-not-below-measured; check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds}
-- [x] **The Mansfield rule's US index is read from the references** (DATA's request 65 of 22 Nov in STATUS, #1634;
+- [x] **The Mansfield rule's US index is read from the references**
       {id: money-trend-reference; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_the_us_index_line_is_read_from_the_references}
-- [x] **SimCity counts its unreconciled days against a limit** (O231 (5), coordinator 545, 4 Dec): 11,158 of 38,860
+- [x] **SimCity counts its unreconciled days against a limit**
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
-- [x] **desk/orders.py split by concept: sizing and stop levels first** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "split these right now to save future issues ... think ahead". Seven open boxes name desk/orders.py, so the money
-      chain queues one box at a time (chat 507, 8 Dec: its `after: rungs-epon-first` dropped, as coordinator 668 ruled for
-      the ladder's speed-up: it shares no file with EPON, which is held). Pure restructuring:
-      behaviour pinned by the tests that exist, each new module registered first. Gate, written first: sizing and stop
-      levels are each defined in their own module and `desk/orders.py` passes them on, every caller unchanged
-      Re-cut (coordinator 508, 10 Dec 01:2x; set aside after 11 endings, canon A8 change the approach): sizing and stop levels
-      move to `desk/orders_size.py` and `desk/orders_stop.py` (registered in `manifest/money.toml` first), `desk/orders.py` passing them
-      on so no caller changes; trading costs stay in `desk/orders.py`, since PAPER's tests/unit/test_pnl.py doubles its rates there
-      (a later card moves them once that test reads costs by their own door).
+- [x] **desk/orders.py split by concept: sizing and stop levels first**
       {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_stop.py, tests/unit/test_orders.py, manifest/money.toml; check: tests/unit/test_orders.py::test_sizing_and_stop_levels_each_live_in_their_own_module}
 - [x] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
@@ -3574,6 +3515,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       session is left out by name, never a FAULT. Gate, written first: two rules at five spans give a row each or a named reason, and the trial count is the
       rows' lines added up. Model: opus.
       {id: rungs-intraday-every-span; outcome: ag; evidence: his-2026-12-12; after: rungs-intraday-five-checks, money-intraday-ten-and-thirty; files: lab/intraday.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_intraday.py::test_each_rule_is_tried_at_every_span_and_every_try_is_counted}
+- [ ] **A cell is judged from its rule's pool handed in, never by pricing every other line of the rule itself, so a pass can later go share by share** (re-cut of rungs-pass-share-by-share, set aside 12 Dec: its premise needed `lab/ladder.py`, not in its files; his Sat 12 Dec "10x"; red record: ladder-epon-2026-12-11-worker-idle): `ladder._one` calls `_pool` (lab/ladder.py:209), which reads and packs every line of the rule inside the cell's judging, and hashes `pool.data` into the row's key (lab/ladder.py:212). Root: `_one` takes the rule's `verdict.Pool` as an argument; `ladder.py`'s loop and `ladder_pool`'s worker hand in the pool they hold today, so no row or key changes. Gate, written first: a cell judged with its pool handed in, behind a bars door that refuses every line but its own, its market and the bills line, writes the same row and key as today. Model: sonnet.
+      {id: rungs-cell-takes-its-pool; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars}
 
 ## Phase 5 — the edge
 
