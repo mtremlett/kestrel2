@@ -3840,12 +3840,8 @@ Check: drive: drive_relay
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
 Check: drive: drive_restart
 
-## 2026-12-11 — The ladder judged faster: a first-rung FAIL ends a cell; a cell keyed by its rungs
-His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
-## 2026-12-12 — Five carding notes of 11 and 12 Dec, in one
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes (19 to 24) for red records: SimCity's two promises and EPON's one worker; US conformance; fills-replay and EPON's first table; the price history's 30 s wait and the stalled read; Monday's US stream. The boxes are in PLAN.
+## 2026-12-12 — Seven carding notes of 11 and 12 Dec, in one
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for red records: SimCity's two promises, EPON's one worker, US conformance, fills-replay, EPON's first table, the price history's 30 s wait, the stalled read, Monday's US stream; and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays

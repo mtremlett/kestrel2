@@ -3463,37 +3463,60 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rule PASSes, the same rule three times as wild FAILs; a pool whose own fall is inside the limit and whose five-line book's is not FAILs;
       twenty-five years of the same days fail no more than fifteen; the same seed, the same fall. The night job is untouched. A6 blind review. Model: opus.
       {id: rungs-montecarlo-fails-a-rule; outcome: ag; evidence: his-2026-12-12, LAD-01; after: rungs-basket-days-marked; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_book_whose_resampled_fall_passes_the_accounts_limit_fails_the_rung}
-- [ ] **A rule is judged once, on its pooled book, by five checks, and everything else is information, so a working simple rule can pass** (his Sat
-      12 Dec "Yes, five checks"; red record: EPON's table, all 18 pooled rules held by ten rungs never run on a pool, and `promotion`
-      asks a count of trials the table never charges, so none can pass whatever it earns): the bars are the DECISIONS entry of 12 Dec, "five
-      checks and a paper trial", word for word. Root: one rule over five named answers in `lab/verdict.py`, its bars each a constant there once:
-      costs, luck on the marked daily book, the five years, the market, survival (the stress and the Monte Carlo). PASS is all five; PAPER TRIAL
-      (the name INCUBATE keeps) is all five with luck between its two bars; else FAIL. THIN, FAULT, a rule that answers differently on a re-run and
-      the yearly Sharpe stop never pass. `basket.asked` is those five; every other rung is shown, never `unrun`; a line's own row promotes
-      nothing, as now. The table and `promotion` charge one count, the rules ever tried, the luck bar read from it. Delete more lines than are written. Gate, written
-      first: of twenty planted pools of 25 years, a yearly Sharpe of 1.5 passes in eighteen or more and one with no edge in none; a pool that
-      only rides its market FAILs; a sixth rung's FAIL changes no answer; a passing row makes a `Candidate` and names the size its Monte Carlo
-      passed at, the largest it may trade. The pull request gives every EPON rule's five answers. Golden moved with its reason (B5). A6 blind review. Model: opus.
-      {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/verdict.py, lab/verdict_parts.py, lab/basket.py, lab/ladder_table.py, lab/promotion.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_promotion.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
+- [ ] **The five checks' one rule, written once: five named answers in, PASS, PAPER TRIAL or FAIL out** (first third of rungs-five-checks, set aside
+      12 Dec 10:32: "plainly over one session"; his Sat 12 Dec "Yes, five checks"; red record: EPON's table, no pooled rule can pass): the bars are the
+      DECISIONS entry of 12 Dec, "five checks and a paper trial", word for word. Root: `lab/verdict.py` gains one pure rule over five named answers
+      (costs, luck, years, market, survival), each bar a constant there once, and the two reads no module has yet, each on a book's dated daily gains:
+      luck (the mean day in standard errors, against the higher of 3.16 and a 5% chance over the rules tried, the count handed in) and the last five
+      whole years (together above nothing, none 2 standard errors or more below). PASS is all five; INCUBATE, the paper trial's name, all five with luck from 2
+      to its bar; else FAIL. THIN, FAULT, a re-run that differs and a yearly Sharpe over `SHARPE_STOP` never pass. Nothing calls it yet, so no
+      verdict moves. Gate, written first: of twenty planted books of 25 years, a yearly Sharpe of
+      1.5 passes luck and years in eighteen or more, one with no edge in none; luck at 2.5 is INCUBATE; any one of the five failed is FAIL; a sixth
+      answer handed in is refused; more rules tried raises the bar. A6 blind review. Model: opus.
+      {id: rungs-five-checks-rule; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_the_five_checks_give_one_answer_and_a_sixth_is_refused}
+- [ ] **EPON's pooled rules are judged by the five checks and no other rung holds one back, so a pass started after this is the new ladder** (second third;
+      his Sat 12 Dec "Yes, five checks", "when will the new 5 rung ladder test be ready to start with epon?"): `basket.row` answers by `verdict.basket_answer`
+      and `basket.asked` lists fifteen rungs, ten never run on a pool. Root: the row hands rungs-five-checks-rule its five answers, read where they are already
+      made: costs (`rung_costs`, at twice), luck and years on the marked days, the market rung, survival (the stress and the Monte Carlo, the lesser of the two);
+      `basket.asked` is those five, every other rung is shown as information, never `unrun`. A fault, too few trades and the yearly stop are said as now. The
+      table counts the rules ever tried once and hands that one number in. A line's own row promotes nothing, as now. `lab/promotion.py` is not
+      touched: until its own card lands it refuses a row it cannot read, so nothing can go forward early. Delete more lines than are written. Gate, written
+      first: a pool that only rides its market FAILs; a sixth rung's FAIL changes no answer; five passes are a PASS; the row names the size its Monte Carlo
+      passed at. Golden moved with its reason (B5). The next pass's table gives each EPON rule's five answers, never a run in this box. A6 blind review. Model: opus.
+      {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-five-checks-rule, rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/basket.py, lab/ladder_table.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
+- [ ] **A rule that passes the five checks can be put on paper, and never at a size larger than its Monte Carlo passed** (last third; LAD-11; pattern 20, a gate that
+      can never open: `promotion.Candidate` asks for the old rungs by name (`READ`) and for a trial count the table never charges, so a five-check PASS
+      would be refused): Root: `Candidate` reads the five answers by the one rule again and the row's own answer, refuses a row judged on fewer rules
+      than have been tried by then, and carries the size its Monte Carlo passed at, refused above it. `Incubating` reads the same row. The old names go. Gate,
+      written first: a passing five-check row makes a `Candidate` naming its size; one short of any check, a line's row, an old-ladder row and a
+      larger size are each refused by name. A6 blind review. Model: opus.
+      {id: rungs-promotion-reads-five-checks; outcome: ag; evidence: his-2026-12-12, LAD-11; after: rungs-five-checks; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_five_check_pass_is_a_candidate_at_its_monte_carlo_size_and_no_larger}
 - [ ] **A cell's first rung is judged once and kept, so a pass after any new trial or lab change goes straight to the cells that passed it** (re-cut of rungs-kept-cell-keyed-by-its-own-rungs, his Fri 11 Dec "'I'd do 1-3 first.'....yes"; its run of 11 Dec 23:00 ended BLOCKED: a whole verdict leans on the count and on its family's returns, so it cannot be kept alone; red record: EPON's passes of 11 Dec, none published): `ladder._judged`'s `_pool` judges the first rung of every line of a rule before the cell's kept key is even compared, so each pass pays it for all 39,300 cells. Root: the first rung's verdict leans only on the code that rung reaches, the line's own bars, its rates and its reproductions, never on the count or another line; it is kept on disk under a key of those alone, beside what #4887's `leave` hands to publishing, and `_pool` reads it from there. The count, the family and every later rung are judged as now, and since rungs-first-fail-stops-the-cell a first-rung FAIL has no later rung to run. Nothing is kept for a cell whose try ended in a FAULT. Gate, written first: a set judged, its register then grown by one trial and a later rung's module changed, calls the first rung for no cell again and writes the same rows as a pass that kept nothing; one line's bar changed judges that line's alone. Model: opus.
       Built and blind-reviewed (APPROVE 5647610b) on `lane/rungs-1212-080504-s1` (#4925, closed only for `lab/`'s 20,500 lines: it needs
       26). Once the ceiling his 12 Dec words raise has landed, restore that branch, bring it up to main and land it. One thing it found must be in it,
       or a kept first rung can be stale: 14 catalogue rules that are no `SpecRule` class leave their holding row out of the rule's code
       hash; the key names that row, with a test that a changed holding row judges the rule's lines again.
       {id: rungs-first-rung-kept; outcome: ag; evidence: his-2026-12-11; after: rungs-baskets-from-judged-cells; files: lab/tape.py, lab/verdict.py, tests/unit/test_lab_tape.py, lab/ladder.py, lab/ladder_kept.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_a_grown_register_and_a_changed_later_rung_judge_no_first_rung_again}
-- [ ] **A pass goes share by share, each share's prices read once for all its rules, so the five checks judge EPON at ten times today's pace**
-      (his Sat 12 Dec "10x the speed of the ladder testing"; red record: about 5,900 cells an hour, 2.4 core-seconds each, every worker pricing all 1,965
-      lines of a rule in `_pool`; root-blocker row 97, one hung rule cost the pass of 11 Dec; its workers sat in `trials.family`, 4 million lines each):
-      measured 12 Dec on 92 real cells, one core: 0.16 s a cell for what the five checks read, 1.00 s the old way on the same cells; on 232
-      beside a running EPON pass, 4 workers judged 39,674 an hour at 0.1 GB each, so `PEAK` (5 GB a worker) is measured again and every core
-      but `SPARE` works. Root: a
-      worker's task is one share and every rule of the set; it reads its bars once and hands back each rule's trades, marked days and stress
-      book; the parent pools by rule, asks checks 1 to 4, and the Monte Carlo only of a rule that has not failed them. A line's rungs the five
-      checks do not read are not run. No worker reads a register: the parent counts the rules once. A worker ended costs its one share, judged
-      once more with its first reason kept; a second ending stays a FAULT. Gate, written first: two rules on three shares read each share's bars
-      once and give the same rows as before; a hung share is asked twice and no other share again; the heartbeat says cells an hour, and a
-      pass under 59,000 says SLOW in its table. Delete more lines than are written. A6 blind review. Model: opus.
-      {id: rungs-pass-share-by-share; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks, rungs-first-rung-kept; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, lab/ladder_table.py, lab/ladder_kept.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_reads_each_shares_bars_once_for_all_its_rules}
+- [ ] **A line's rungs the five checks never read are not run, so most of a pass's work goes** (first third of rungs-pass-share-by-share, set aside 12 Dec
+      10:32: "plainly over one session"; his Sat 12 Dec "10x the speed of the ladder testing"; red record: 2.4 core-seconds a cell): measured 12 Dec on 92 real
+      cells, one core: 0.16 s a cell for what the five checks read, 1.00 s the old way on the same cells. Root: once a pool is judged by its five checks, a
+      cell's work is its first rung, its marked days and its stress book; folds, shuffle, plateau, deflated, weather and each declared rung are not asked
+      of a line, its row saying "not asked: the pool is judged". No worker reads a register (`trials.family`, 4 million lines each): the parent counts once. A
+      reproduction still binds. Delete more lines than are written. Gate, written first: a set judged asks no line the shuffle, the folds or the
+      plateau and opens no register in a worker, and its pools' answers equal the ones before. A6 blind review. Model: opus.
+      {id: rungs-line-runs-what-the-five-read; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks, rungs-first-rung-kept; files: lab/ladder.py, lab/ladder_parts.py, lab/verdict.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_ladder.py::test_a_line_is_asked_only_what_the_five_checks_read}
+- [ ] **A pass goes share by share, each share's prices read once for all its rules** (second third; his Sat 12 Dec "10x"; red record: every worker prices
+      all 1,965 lines of a rule in `_pool`; root-blocker row 97, one hung rule cost the pass of 11 Dec): Root: a worker's task is one share and every
+      rule of the set; it reads its bars once, unpacks and hashes them once (`Packed._bar` 16.5 s and `cell.key` 19 s of 58 s profiled), and hands back each
+      rule's first rung, marked days and stress book; the parent pools by rule. Fold-year warming (`units`, `_warm`) goes, as no line runs folds. Gate,
+      written first: two rules on three shares read each share's bars once and give the same rows as before. A6 blind review. Model: opus.
+      {id: rungs-pass-share-by-share; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-line-runs-what-the-five-read; files: lab/ladder_pool.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_reads_each_shares_bars_once_for_all_its_rules}
+- [ ] **A slow pass says so, a hung share costs one share, and every core works** (last third; his Sat 12 Dec "in gates, in goals, in loops, so we do not
+      forget"; red record: root-blocker row 97): beside a running pass, 4 workers judged 39,674 cells an hour at 0.1 GB each, so `PEAK` (5 GB a worker) holds
+      cores idle. Root: `PEAK` is measured again on the new task and every core but `SPARE` works; a share whose worker ended is judged once more, its
+      first reason kept, and a second ending stays a FAULT of that share alone; the heartbeat says cells an hour, and a pass under 59,000 says SLOW in its
+      table. Gate, written first: a hung share is asked twice and no other share again; a pass planted under the floor says SLOW, one over it does not. Model: sonnet.
+      {id: rungs-slow-pass-says-so; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-pass-share-by-share; files: lab/ladder_pool.py, lab/ladder_table.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_under_its_floor_says_slow_and_a_hung_share_is_asked_once_more}
 - [ ] **A rule may name its weather before it is judged, and is judged only there; the triple EMA stack is the first** (his Sat 12 Dec "simple working
       strategies that make consistent money in a given regime. For example, using triple ema stack"; REG-01): a catalogue row may say `weather`, a
       label `lab/weather.py` already makes from the market's closes known that evening; without one it is judged on every day, as EPON's are. Root: the
