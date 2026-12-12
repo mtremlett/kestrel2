@@ -64,29 +64,51 @@ _made = made  #: the one maker of a row's rule; `lab.ladder_epon` reads it here
 _SPEC_BOOKS: dict[tuple[Path, str], _Book] = {}
 
 
-#: each book's size and modified time when last read, and what it made, so an unmoved file is not
-#: read again; a file younger than `cell.RACY_NS` may change within its clock's tick: read each time
-_STAMPED: dict[Path, tuple[tuple[int, int], _Book]] = {}
+#: each book's files' sizes and modified times when last read, and what it made, so an unmoved
+#: book is not read again; a file younger than `cell.RACY_NS` may change within its clock's tick
+_STAMPED: dict[Path, tuple[tuple[tuple[Path, int, int], ...], _Book]] = {}
+
+
+def _files(path: Path) -> list[Path]:
+    """The book's files: the file itself, then every file of the folder of its name beside it
+    (`catalogue/` beside `catalogue.toml`), in name order."""
+    folder = path.with_suffix("")
+    return [path, *sorted(folder.iterdir() if folder.is_dir() else [])]
+
+
+def _table(files: list[Path], texts: list[bytes]) -> dict[str, Any]:
+    """The rows of every file together; a row named in two files is refused by name."""
+    table: dict[str, Any] = {}
+    for file, text in zip(files, texts, strict=True):
+        for name, row_ in tomllib.loads(text.decode("utf-8")).items():
+            if name in table:
+                raise ValueError(f"catalogue row {name!r} is named twice (again in {file.name})")
+            table[name] = row_
+    return table
 
 
 def _read(book: Path | None) -> _Book:
     """The catalogue's rows by name as written, each parsed (`Spec.parse` proves its known
-    answers) and the class each makes, its bytes read again only when the file's size or modified
+    answers) and the class each makes, its bytes read again only when a file's size or modified
     time moves, and its rows again only when the bytes do (S1)."""
     racy = importlib.import_module("lab.cell").RACY_NS  # lab.cell imports this module
 
     path = book or CATALOGUE
-    stat = path.stat()
-    stamp = (stat.st_size, stat.st_mtime_ns)
+    files = _files(path)
+    stats = [f.stat() for f in files]
+    stamp = tuple((f, s.st_size, s.st_mtime_ns) for f, s in zip(files, stats, strict=True))
     if (seen := _STAMPED.get(path)) is not None and seen[0] == stamp:
         return seen[1]
-    text = path.read_bytes()  # bounded: the spec book, one file of the code
-    at = (path, hashlib.sha256(text).hexdigest())
+    texts = [f.read_bytes() for f in files]  # bounded: the spec book, files of the code
+    digest = hashlib.sha256(
+        b"\0".join(f.name.encode() + b"\0" + t for f, t in zip(files, texts, strict=True))
+    )
+    at = (path, digest.hexdigest())
     if at not in _SPEC_BOOKS:
-        table = tomllib.loads(text.decode("utf-8"))
+        table = _table(files, texts)
         made = {name: Spec.parse({"name": name, **r}) for name, r in table.items()}
         _SPEC_BOOKS[at] = (table, made, {name: _made(s) for name, s in made.items()})
-    if time.time_ns() - stat.st_mtime_ns > racy:
+    if time.time_ns() - max(s.st_mtime_ns for s in stats) > racy:
         _STAMPED[path] = (stamp, _SPEC_BOOKS[at])
     return _SPEC_BOOKS[at]
 
