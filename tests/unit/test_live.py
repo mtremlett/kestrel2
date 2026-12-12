@@ -101,6 +101,24 @@ def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap
     assert asked == ["real-time BBB", "history BBB", "real-time AAA"]  # a down farm: no bar asked
 
 
+def test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_never_asked_again(
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def out_of_time(*_: Any) -> Any:
+        raise TimeoutError
+
+    def history(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(line.symbol)
+        return ()
+
+    ask = live.ibkr(tmp_path, lambda _s: None, out_of_time, lambda *_: {"BBB": PENCE}, history)
+    with pytest.raises(ValueError, match="for BBB.*timed out"):
+        ask(UK, NOW)
+    assert asked == []
+
+
 def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_minutes(
     tmp_path: Path,
 ) -> None:
