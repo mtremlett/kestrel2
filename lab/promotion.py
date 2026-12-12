@@ -160,8 +160,8 @@ class Candidate(_OnPaper):
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
         _basket(self.strategy, self.ladder)
         super().__post_init__()
-        rungs, said = self.ladder["rungs"], self.ladder.get("answer")
-        graded = {name: _graded(rungs[name][0]) for name in basket.asked()}
+        rungs, said = self.ladder.get("rungs") or {}, self.ladder.get("answer")
+        graded = {name: _graded((rungs.get(name) or [""])[0]) for name in basket.asked()}
         answers = {name: said for name, said in graded.items() if said is not None}
         if len(answers) != len(graded):
             raise ValueError(f"{self.strategy} has not passed the ladder: no answer in {rungs}")
