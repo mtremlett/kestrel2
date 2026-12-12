@@ -22,7 +22,7 @@ from desk import (
     trend,
     venues,
 )
-from desk.broker import Broker, Crash, Disconnected, Restopping
+from desk.broker import Broker, Crash, Disconnected, Fill, Restopping
 from desk.clearance import BESIDE
 from desk.day_parts import HEADER as HEADER
 from desk.day_parts import RECORDS as RECORDS
@@ -269,6 +269,21 @@ def _priced(
     return priced
 
 
+def _oversold(ledger: Sequence[Fill], symbol: str) -> str:
+    """Each sale order of the line whose fills sold more than its buy's shares, 'id sold 2 for a buy
+    of 1; ', so the fault points at its cause, not at every old sale."""
+    bought = {f.order_id: f.quantity for f in ledger if f.symbol == symbol and f.quantity > 0}
+    sold = dict[str, int]()
+    for f in ledger:
+        if f.symbol == symbol and f.quantity < 0:
+            sold[f.order_id] = sold.get(f.order_id, 0) - f.quantity
+    return "".join(
+        f"{order} sold {n} for a buy of {bought.get(order.removesuffix('-stop'), 0)}; "
+        for order, n in sold.items()
+        if n > bought.get(order.removesuffix("-stop"), 0)
+    )
+
+
 def short(root: Path) -> dict[str, str]:
     """THE LINES THE LEDGER SELLS BEYOND THEIR BUYS (8 Dec, MSTR; pattern 20), each its own fault
     and why: its numbers and its sales' execution ids, as many ids as sales if the broker made each
@@ -281,7 +296,8 @@ def short(root: Path) -> dict[str, str]:
         bought = sum(f.quantity for f in ledger if f.symbol == symbol and f.quantity > 0)
         whose = "the broker made each" if len(set(sales)) == len(sales) else "one booked twice"
         faults[symbol] = (
-            f"the ledger sells {sold} but bought {bought} of {symbol}, the desk long only: "
+            f"{_oversold(ledger, symbol)}the ledger sells {sold} but bought {bought} of {symbol}, "
+            "the desk long only: "
             f"{len(sales)} sales under {len(set(sales))} execution ids "
             f"({', '.join(sorted(set(sales)))}), {whose}; nothing sent for it until the book and "
             "the account agree"
