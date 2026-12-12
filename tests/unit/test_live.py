@@ -280,7 +280,7 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
         lambda *_: (),  # the history farm is as silent for L07, at once
     )
     started = time.monotonic()
-    got = keeper_live.together(lines, NOW, ask)
+    got = keeper_live._answered(lines, NOW, ask, live.SIDE_BY_SIDE, None)
     assert time.monotonic() - started < slow * 3  # two waves of WIDTH lines, never thirteen waits
     assert [ln.symbol for ln, a in got.items() if isinstance(a, Refused)] == ["L07"]
     assert sum(not isinstance(a, Refused) for a in got.values()) == 12
