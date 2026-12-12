@@ -7,7 +7,6 @@ also judged pooled, one basket a rule.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from functools import partial
 from pathlib import Path
 
 from desk import keeper
@@ -181,10 +180,13 @@ def baskets(
         stressed, why = verdict.stress_answer(
             lines, Settings(CAPITAL), pounds, _made(rule, behind, bars), handed.books
         )
-        folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
-        #: the folds and the stress are the rule's; the rest read on the trades alone
-        ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
         against = _against(firsts[0], bars, pounds, held.values())
+        #: the folds are read from the one pooled book, the stress is the whole history's
+        ran = (
+            ("folds", basket.folded(against, firsts)),
+            ("stress", (stressed, why)),
+            *basket.read_off(firsts),
+        )
         sessions = [b.day for b in against.bars]
         survived = basket.survival(list(held.values()), pounds, sessions, rule, (stressed, why))
         pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against, survived))

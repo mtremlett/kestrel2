@@ -200,7 +200,6 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
     monkeypatch.setattr(verdict, "EASED", True)
     door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
     ladder.run(tmp_path, door, {}, done)
-    lines = _rows(tmp_path)
     ladder_table.publish(tmp_path, door, {}, (done, [RULE], ()), "n", ladder.FIRST, 2)
     (mine,) = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))["rules"]
     pooled = mine["cells"][-1]
@@ -218,7 +217,8 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
         *basket.asked(),
     }
     assert read <= set(pooled["rungs"]) and pooled["unrun"] == {}
-    assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
+    answer, reason = pooled["rungs"]["folds"]  #: the book's, read from its marked days
+    assert answer in {*Answer.__members__, "WEAK"} and reason.startswith("the worst of")
     spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
     door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
     rates = {bar.day: Decimal("0.8") for bar in EDGE}
@@ -581,3 +581,46 @@ def test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone() -
     )
     later = {**labels, days[-1] + timedelta(days=1): "down"}  # a later label changes nothing
     assert basket.weathered([whole], "up", later)[0].trades == kept[0].trades
+
+
+def test_every_basket_figure_reads_the_one_pooled_book() -> None:
+    """Two lines losing on different days of each year: the basket's folds are the worst year of
+    the one book's marked days (`basket.spread`), the same days its retail rung and luck read."""
+    days = venues.sessions(YARDSTICK.venue, date(2010, 1, 4), date(2015, 12, 31))
+    bars = tuple(replace(b, day=d) for b, d in zip(_bars([100] * len(days)), days, strict=True))
+    window = Cell(RULE, YARDSTICK, days[0], days[-1])
+    costs = _leg(Leg.BUY, 1, 100) + _leg(Leg.SALE, 1, 90)
+    sales = (90, 92, 89, 95, 91)  #: a different loss each year, so the trades have a spread
+
+    def lost(offset: int) -> Verdict:
+        firsts = [
+            next(i for i, d in enumerate(days) if d.year == y) + offset for y in range(2011, 2016)
+        ]
+        trades = tuple(
+            Priced(
+                Trade(days[i], days[i + 1]),
+                1,
+                Decimal(100),
+                Decimal(sold),
+                costs,
+                (days[i], days[i + 1]),
+                None,
+            )
+            for i, sold in zip(firsts, sales, strict=True)
+        )
+        return Verdict(Key(window, "code", "x"), "b", trades, Decimal(3), Answer.PASS, ())
+
+    two = [lost(5), lost(10)]
+    book = basket.marked([(v, bars) for v in two], POUND)
+    against = Against(YARDSTICK, bars, POUND, book, ((YARDSTICK, bars),) * 2)
+    spread, ours, _ = basket.spread(against, 2)
+    by_year = {
+        y: rung.standard_errors(
+            [Decimal(g) for b, g in zip(spread[1:], ours, strict=True) if b.day.year == y]
+        )
+        for y in range(2011, 2016)
+    }
+    year = min(by_year, key=lambda y: by_year[y] or 0)
+    said, why = basket.folded(against, two)
+    assert said is Answer.THIN
+    assert f"{year}: 2 trades pooled over 2 lines, their mean day {by_year[year]:.2f}" in why

@@ -42,7 +42,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import HOLDINGS, Leg
 from desk.store import Bar
-from lab import batch, book_fall, deflated, ladder_parts, rung, rung_costs, verdict, weather
+from lab import batch, book_fall, deflated, folds, ladder_parts, rung, rung_costs, verdict, weather
 from lab.cell import Cell
 from lab.market import fit
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
@@ -364,6 +364,21 @@ def pool(lines: Sequence[Verdict]) -> Verdict:
     priced = tuple(p for v in lines for p in v.trades)
     key = replace(lines[0].key, cell=window)
     return replace(rung.verdict(key, priced), key=key, reproduced=lines[0].reproduced)
+
+
+def folded(against: Against, lines: Sequence[Verdict]) -> tuple[Answer, str]:
+    """The folds rung of a basket, read from the one book's marked days (`spread`), as the retail
+    rung and the luck are: the worst of the last five whole years; a FAULT with its reason where
+    the days cannot be marked or the years are not there."""
+    window = (min(v.key.cell.start for v in lines), max(v.key.cell.end for v in lines))
+    try:
+        bars, ours, _ = spread(against, len(lines))
+        days = [(b.day, Decimal(g)) for b, g in zip(bars[1:], ours, strict=True)]
+        bought = [p.trade.bought for v in lines for p in v.trades]
+        pooled = folds.pool_days(days, bought, len(lines), window)
+    except ValueError as why:
+        return Answer.FAULT, f"the folds could not be run: {why}"
+    return pooled.answer, pooled.reason
 
 
 def _marked_days(

@@ -242,6 +242,35 @@ def pool(
     return Pooled(years, traded, tuple(named.values()))
 
 
+def pool_days(
+    days: Sequence[tuple[date, Decimal]],
+    bought: Sequence[date],
+    lines: int,
+    window: tuple[date, date],
+    count: int = YEARS,
+) -> Pooled:
+    """A rule's years read from its one pooled book's dated `days` (a basket's, as the retail rung
+    reads them) and the days its trades were `bought`, the `lines` pooled over `window`: the same
+    folds as `pool`, no line judged again, each year's days the book's own."""
+    start, end = window
+    last = end.year if end >= date(end.year, 12, 31) else end.year - 1
+    first = last - count + 1
+    if count < 1 or start > date(first, 1, 1):
+        raise ValueError(f"no {count} whole years of history to fold, the book's from {start}")
+
+    def stretch(begin: date | None, stop: date) -> _Stretch:
+        inside = {d: g for d, g in days if (begin is None or begin <= d) and d <= stop}
+        n = sum((begin is None or begin <= d) and d <= stop for d in bought)
+        return _Stretch(begin, stop, lines if inside else 0, n, defaultdict(Decimal, inside))
+
+    years = list[Year]()
+    for y in range(first, last + 1):
+        inside, out = stretch(None, date(y - 1, 12, 31)), stretch(date(y, 1, 1), date(y, 12, 31))
+        n, trades, t, mean = out.figures()
+        years.append(Year(y, n, trades, t, inside.figures()[2], _answer(trades, t, mean)))
+    return Pooled(tuple(years), len(bought))
+
+
 def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
     """Every gap in the pooled lines' inputs over each one's whole window (`market.gaps`), the
     span every rung reads, not the folded years alone: a set with one refuses to start, never a
