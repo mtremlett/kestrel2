@@ -5,6 +5,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
@@ -16,9 +17,11 @@ from test_lab_sweep import _keep
 
 from desk import bars
 from desk.lines import Line
+from desk.store import Bar
 from lab import (
     batch,
     cell,
+    ladder,
     ladder_set_trawl,
     members,
     presets,
@@ -375,3 +378,70 @@ def test_a_stop_that_faulted_is_never_hidden_by_another_stop_that_won() -> None:
     assert trawl.chosen([thin, won, fault]) is fault  # a stop unread is no stop beaten
     assert trawl.chosen([thin, won]) is won
     assert trawl.chosen([thin, fault]) is fault
+
+
+def test_a_line_with_a_kept_journal_is_judged_whether_or_not_this_pass_took_it(
+    tmp_path: Path,
+) -> None:
+    """A pass takes a share of the lines, but the board judges every line the pass has run: a
+    whole journal gets its verdict, a partial one is named for the settings that never ran."""
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    whole, partial_, none = line_of("VUSA"), line_of("ISF"), line_of("EQQQ")
+    earns, register, kept = _walk(7, 0.012), tmp_path / TRIALS, tmp_path / "quick"
+    planned = trawl.plan(book, Preset.QUICK, [whole, partial_, none], earns[0].day, earns[-1].day)
+    for line, cells in ((whole, planned.cells[whole]), (partial_, planned.cells[partial_][1:])):
+        sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+        batch.run(cells, lambda _line: earns, sweep.journal(kept, line))
+    held = (whole, partial_, none)
+    done = trawl.judged_lines(held, {}, planned.cells, kept)
+    assert list(done) == [whole, partial_], "the line with no journal is not on the board"
+    trials.start(register)
+    trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path / "ran", _nothing_run)
+    judging = trawl.judging(lambda _line: earns, POUND)
+    trawl.board(book, done, register, kept, judging, (), ())
+    refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
+    short = {r["line"] for r in refused if "failed or never ran" in r["reason"]}
+    assert short == {f"{partial_.symbol}.{partial_.venue}"}, "named for the settings never run"
+
+
+def test_a_rule_the_first_rung_cannot_judge_is_named_and_never_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {name: rulebook.specs()[name] for name in ROWS}
+    unjudged, kept = ROWS[1], ROWS[0]
+    proven = published.proven
+    monkeypatch.setattr(
+        published,
+        "proven",
+        lambda row: proven(row) if row != unjudged else _raise(ValueError("no rule on file"), row),
+    )
+    assert trawl.unjudgeable(book) == {unjudged: "no rule on file"}
+    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:2], *WINDOW, trawl.unjudgeable(book))
+    assert set(made.trials) == {f"trawl {kept}"}, "its trials are never entered: it never ran"
+    assert not any(c.strategy.startswith(unjudged) for c in sum(made.cells.values(), ()))
+    register = tmp_path / TRIALS
+    trials.start(register)
+    judging = trawl.judging(lambda _line: (), POUND)
+    trawl.board(book, made.cells, register, tmp_path, judging, (), ())
+    refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
+    why = "the first rung cannot judge it: no rule on file"
+    assert {r["line"] for r in refused if r["reason"] == why and r["row"] == unjudged} == {
+        "ALL",
+        *(f"{line.symbol}.{line.venue}" for line in UNIVERSE[:2]),
+    }, "the board names it on every line and on ALL"
+
+
+def test_a_line_listed_after_the_windows_end_is_left_out_of_the_pass(tmp_path: Path) -> None:
+    held, late = UNIVERSE[0], next(ln for ln in WATCHLIST if ln not in SpecRule.declared.universe)
+    path = tmp_path / bars.LIVE
+    _keep(tmp_path / "elsewhere", held, path=path)
+    price = Decimal(5)
+    after = [
+        Bar(trawl.PASS_WINDOW[1] + timedelta(n), price, price, price, price, 1)
+        for n in range(1, 21)
+    ]
+    with bars.writing(path, bars.Source.ARCHIVE) as opened:  # listed after the window ended
+        opened.daily(late, after)
+    chosen = trawl.lines(tmp_path)
+    assert held in chosen and late not in chosen, "its every cell would be 'no bars in the window'"
+    assert trawl.PASS_WINDOW[1] == ladder.END  # the one end the cell, the plan and this list share
