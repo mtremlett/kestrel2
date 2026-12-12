@@ -24,8 +24,9 @@ or the next one on the grid, above or below: eight neighbours for two parameters
 with the sides. A setting's depth is the steps from it to the nearest setting that did not
 pass the first rung or was never tried. One that failed has depth nothing; a lone peak has
 depth 1, and so has any setting on the grid's own edge, where the trying ended and nothing
-is known of the other side: a parameter is never promoted at the end of its grid. A plateau
-begins at DEPTH: the setting and every setting one step from it tried, and passed.
+is known of the other side: the best on a slope still rising is not a plateau, and a
+parameter is never promoted at the end of its grid. A plateau begins at DEPTH: the setting
+and every setting one step from it tried, and passed.
 
 THE CENTRE. The setting chosen is the deepest, however it scored against a shallower one. Of
 two as deep, the one whose worst score among itself and the tried settings beside it is the
