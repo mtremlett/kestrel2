@@ -993,13 +993,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
 - [x] **A US market crash after London shuts halts buying** (EMG-01 EMG-03)
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
-- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
-      pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
-      other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
-      which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
-      `TRADED`, the one list of every line the desk may trade; a symbol no traded line has is still refused by name.
-      Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
-      before. Model: sonnet.
+- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line**
       {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
 - [x] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
       validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
@@ -1218,6 +1212,10 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-intraday-lines-quoted-first; outcome: ag; evidence: his-2026-12-12; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_round_sends_nothing_on_a_line_with_no_quoted_spread_names_it_once_and_every_other_line_trades}
 - [ ] **An intraday rule's new fills are priced at their line's own quoted spread and a daily rule's are not, while fills already in the ledger on lines with no quoted spread keep the price they were booked at, so the book still prices whole.** Re-cuts the set-aside `money-intraday-fills-quoted`: its premise is read after `money-intraday-lines-quoted-first`, and `desk/book_fills.py` `_priced` never calls the quoted price for a fill that was booked without one.
       {id: money-intraday-fills-quoted-ledger; outcome: ag; evidence: his-2026-12-12; after: money-intraday-lines-quoted-first; files: desk/orders.py, desk/book_fills.py, tests/unit/test_orders.py, tests/unit/test_book.py; check: tests/unit/test_book.py::test_a_ledger_holding_an_intraday_fill_on_an_unquoted_line_still_prices_whole_and_a_new_intraday_fill_pays_its_quoted_spread}
+- [ ] **A ledger holding an intraday fill on a line with no quoted spread still prices whole, because a fill booked without a quoted price is never re-priced with one.** Re-cuts the set-aside `money-intraday-fills-quoted-ledger`, which was blocked because its check sat in `tests/unit/test_book.py` (799 of 800 lines); this box puts its test in a new file, `tests/unit/test_book_fills_intraday.py`.
+      {id: money-ledger-unquoted-fill-prices-whole; outcome: ag; evidence: his-2026-12-12; after: money-intraday-lines-quoted-first; files: desk/book_fills.py, tests/unit/test_book_fills_intraday.py; check: tests/unit/test_book_fills_intraday.py::test_a_ledger_holding_an_intraday_fill_on_an_unquoted_line_still_prices_whole}
+- [ ] **An intraday rule's new fill pays its line's own quoted spread and a daily rule's fill does not, so the paper book charges an intraday trade what it costs.** The second half of the set-aside `money-intraday-fills-quoted-ledger`, cut so each box lands in one session and touches `desk/orders.py` and `tests/unit/test_orders.py` only.
+      {id: money-intraday-fill-pays-quoted-spread; outcome: ag; evidence: his-2026-12-12; after: money-ledger-unquoted-fill-prices-whole; files: desk/orders.py, tests/unit/test_orders.py; check: tests/unit/test_orders.py::test_a_new_intraday_fill_pays_its_quoted_spread_and_a_daily_fill_does_not}
 
 ## Phase 3 — the money path, on paper
 
