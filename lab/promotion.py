@@ -15,8 +15,9 @@ numbers, written down before its first paper trade, at which it is stopped. Its 
 luck at its set's full count of trials, every one its register holds: a line judged when the
 register held fewer is luck corrected for less than was tried (rungs-eponymous). Written first,
 because a limit chosen while the losses are being watched is always a little further off. A
-candidate without the pass or without the condition cannot be made at all. It trades at no more
-places than its Monte Carlo drew the book at (`passed_size`, from its survival rung). The
+candidate without the pass or without the condition cannot be made at all. It carries the places it
+may trade at, no more than its Monte Carlo drew the book at (`passed_size`, from its survival
+rung); the sizing path that reads it is not built here. The
 condition is two measured things, either one enough: its paper profit after every cost fallen
 so many pounds beneath its highest point (nothing made, until it has been ahead), or so many
 trades lost in a row. A fall deeper than the desk-wide stop's (AG-05) is no condition, and is
@@ -160,10 +161,11 @@ class Candidate(_OnPaper):
         _basket(self.strategy, self.ladder)
         super().__post_init__()
         rungs, said = self.ladder["rungs"], self.ladder.get("answer")
-        answers = {name: _graded(rungs[name][0]) for name in basket.asked()}
-        if None in answers.values():
+        graded = {name: _graded(rungs[name][0]) for name in basket.asked()}
+        answers = {name: said for name, said in graded.items() if said is not None}
+        if len(answers) != len(graded):
             raise ValueError(f"{self.strategy} has not passed the ladder: no answer in {rungs}")
-        verdict = five_checks({k: v for k, v in answers.items() if v is not None}, 0.0)
+        verdict = five_checks(answers, NO_YEARLY_SHARPE)
         if verdict != Answer.PASS.name or said != verdict or self.ladder.get("every") is not True:
             raise ValueError(
                 f"{self.strategy} has not passed the ladder: its five checks give {verdict}, "
@@ -183,6 +185,9 @@ def passed_size(row: Mapping[str, Any]) -> int:
         raise ValueError(f"{reason!r}: its survival rung names no places its Monte Carlo passed at")
     return int(found.group(1))
 
+
+#: The years rung is a graded check of its own here, so no separate yearly Sharpe is stopped on.
+NO_YEARLY_SHARPE = 0.0
 
 #: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
 GRADUATE, MEANT = (
