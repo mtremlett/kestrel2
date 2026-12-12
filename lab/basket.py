@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -43,6 +43,7 @@ from desk.orders import Leg
 from desk.store import Bar
 from lab import batch, deflated, ladder_parts, rung, verdict
 from lab.cell import Cell
+from lab.market import fit
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
 
 KEEPS = 0.8  #: the part of the market's return the basket must keep, if it is to pass on risk
@@ -110,6 +111,7 @@ class Against:
     bars: Sequence[Bar]
     rates: Rates
     book: Mapping[date, Decimal]  #: the basket's pounds each day it held, marked to the close
+    lines: tuple[tuple[Line, Sequence[Bar]], ...] = ()  #: the rule's own lines, each its bars
 
 
 class Hole(ValueError):
@@ -143,12 +145,12 @@ def marked(
     return book
 
 
-def days(against: Against, lines: int) -> tuple[list[float], list[float]]:
+def spread(against: Against, lines: int) -> tuple[list[Bar], list[float], list[float]]:
     """Each of the basket's `lines` holds CAPITAL over `lines` of the one capital, so a day's pounds
     (`against.book`) are a part of that part. The basket's days and its market's, paired, from the
     bar before the first day to the last day's booked session: the first of the market's venue on
     or after it (`venues.sessions`). No bar for it, or before the first, is a `Hole`; one past the
-    market's last, refused."""
+    market's last, refused. The market's bars from the one before the first day, beside both."""
     held = {b.day for b in against.bars}
 
     def booked(day: date) -> date:
@@ -172,12 +174,64 @@ def days(against: Against, lines: int) -> tuple[list[float], list[float]]:
         sold[booked(day)] += pounds / (CAPITAL * lines)
     marks = [b.close * rung.rate(against.line, against.rates, b.day) for b in bars]
     market = [float(now / was - 1) for was, now in zip(marks, marks[1:], strict=False)]
-    return [float(sold[b.day]) for b in bars[1:]], market
+    return bars, [float(sold[b.day]) for b in bars[1:]], market
 
 
-def grade(basket: Verdict, against: Against, lines: int) -> tuple[Answer, str] | None:
-    """The rung's answer on a pooled basket while EASED (None while not); one the first rung could
-    not judge inherits that answer; a stale market or a `Hole` in it is named: FAULT."""
+def days(against: Against, lines: int) -> tuple[list[float], list[float]]:
+    """The basket's days and its market's, paired (`spread`)."""
+    _, ours, theirs = spread(against, lines)
+    return ours, theirs
+
+
+def held(against: Against, dates: Sequence[date]) -> list[float]:
+    """The rule's own lines simply held, equally: each day's mean close-on-close move, in pounds, of
+    the lines with a close on it and the day before (a day none has moves nothing)."""
+    wanted = set(dates)  #: a rate is asked only for a day compared, never a line's whole past
+    marks = [
+        {b.day: b.close * rung.rate(line, against.rates, b.day) for b in own if b.day in wanted}
+        for line, own in against.lines
+    ]
+    out = list[float]()
+    for was, now in zip(dates, dates[1:], strict=False):
+        moved = [float(m[now] / m[was] - 1) for m in marks if was in m and now in m]
+        out.append(fmean(moved) if moved else 0.0)
+    return out
+
+
+def beaten(against: Against, lines: int) -> tuple[Answer, str]:
+    """The market rung of a basket (as `market.judge` of a line): its excess over the venue's market
+    and over its own lines held equally, each in standard errors; PASS needs both (`rung.band`)."""
+    if not against.lines:
+        return Answer.FAULT, "no lines of the rule to set the basket beside, held equally"
+    bars, ours, theirs = spread(against, lines)
+    if len(ours) < MIN_TRADES:
+        return Answer.THIN, f"{len(ours)} days: under {MIN_TRADES} the market is not beaten"
+    lines_held = held(against, [b.day for b in bars])
+    try:
+        wide, own = fit(ours, theirs), fit(ours, lines_held)
+    except ValueError as why:  #: no spread to judge by is a named fault, never a pass
+        return Answer.FAULT, str(why)
+    return rung.band(min(wide.t, own.t)), (
+        f"over {len(ours)} days, {wide.t:.2f} standard errors beyond {wide.beta:.2f} of "
+        f"{against.line.symbol}'s moves and {own.t:.2f} beyond {own.beta:.2f} of its own lines "
+        f"held equally; {rung.T_PASS} asked of both"
+    )
+
+
+def retailed(against: Against, lines: int) -> tuple[Answer, str]:
+    """The retail rung on a basket's days beside its market's (`judge`)."""
+    return judge(*days(against, lines))
+
+
+def grade(
+    basket: Verdict,
+    against: Against,
+    lines: int,
+    read: Callable[[Against, int], tuple[Answer, str]] = retailed,
+) -> tuple[Answer, str] | None:
+    """A rung of a pooled basket beside its market while EASED, `read` the retail (default) or the
+    market's (None while not); one the first rung could not judge inherits that answer; a stale
+    market or a `Hole` in it is named: FAULT."""
     if not verdict.EASED:
         return None
     if basket.answer in (Answer.FAULT, Answer.THIN):
@@ -187,11 +241,12 @@ def grade(basket: Verdict, against: Against, lines: int) -> tuple[Answer, str] |
     if not against.bars or against.bars[-1].day < sold:  #: stale: the rung's gap, never a crash
         return Answer.FAULT, f"{against.line.symbol}'s bars end {end}, before a sale on {sold}"
     try:
-        return judge(*days(against, lines))
+        return read(against, lines)
     except Hole as hole:  #: a named hole leaves the rung FAULT, never the next bar
         return Answer.FAULT, str(hole)
 
 
+MARKET_RUNG = "market"  #: the basket's rung beside its market and its own lines (`beaten`)
 NAME = ("BASKET", "all lines pooled")  #: the line and venue of a basket's cell, its window after
 PLATEAU = "plateau"  #: the plateau rung (L17), as `verdict.judge` names it on a line
 RETAIL = "retail"  #: the basket's own rung beside its market (`grade`, rung 12 of the map)
@@ -207,7 +262,7 @@ def asked() -> tuple[str, ...]:
 
 def handed() -> tuple[str, ...]:
     """The rungs asked that only the ladder runs: all but those it reads itself."""
-    return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL))
+    return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL, MARKET_RUNG))
 
 
 def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], ...]:
@@ -266,8 +321,9 @@ def row(
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
     rungs = verdict.named(basket, one) | dict(ran.said)  #: its trials the set's baskets
-    if against is not None and (retail := grade(basket, against, len(lines))) is not None:
-        rungs[RETAIL] = retail
+    for name, read in ((RETAIL, retailed), (MARKET_RUNG, beaten)):
+        if against is not None and (said := grade(basket, against, len(lines), read)) is not None:
+            rungs[name] = said
     if rungs.get("stress", (stressed, ""))[0] is not stressed:
         raise ValueError(f"a basket stands on {stressed} stress, handed {rungs['stress']}")
     answers = {name: said for name, (said, _) in rungs.items()}
