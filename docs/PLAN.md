@@ -758,6 +758,18 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The five-minute round's question to the gateway ends inside the keeper job's 240 seconds, so a slow history answer is a named stale line, never the whole London or US round killed with nothing kept**
       (red record job-keeper: 'no end after 240 seconds' in a socket read, and keeper-polled-5/15 'no end after 1800 seconds' in the same read; #4796 gave the one-minute question its limit, but `live.ibkr`'s five-minute question defaults to `paper.newest`, which passes no `within`, so each ask waits `paper.HISTORY_SECONDS` (120 s), and a silent line is asked again: 2 x 120 s is the job's whole 240 s; pattern 24; his ruling, IBKR first for every bar). Root: `live.ibkr`'s default five-minute question is `paper.bars` at "5 mins" with `within=live.ROUND_SECONDS`, one named constant chosen so that the round's worst case, every line asked twice in batches of `SIDE_BY_SIDE`, ends under 240 s; a TimeoutError is already worded by `_answered` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one line asked through `live.ibkr` with its default question is asked with `within <= live.ROUND_SECONDS` and `2 * ceil(13 / SIDE_BY_SIDE) * ROUND_SECONDS < 240`. Today it passes None. Model: sonnet.
       {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
+- [ ] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
+      (red record: ladder-epon-2026-12-11-store-read-stalled; root-blocker row 69): on Fri 11 Dec EPON's four workers made no progress
+      from about 23:20 until the pool ended them at 23:49:58, and its first 1,965 cells are FAULT ("no progress for 1800 s, worker
+      idle"). Their dumps stand in `bars._read`'s one SELECT on `market_history.db`, at about 0.02 of a core with nothing read from
+      disk (measured 23:47). The greenkeeper (ended 23:52:26 at that same line) and `quality` (begun 23:15, ended 23:52:09) were open
+      over the same time. The next rule's workers loaded 6 GB each in four minutes, so the read is not merely slow. `READ_SECONDS`
+      (120) never fired: its clock is looked at only each `PROGRESS_STEPS` (1,000,000) of SQLite's steps, which a blocked or short
+      read never reaches. Root, NOT yet proved, found first by reproducing it: what those readers waited on (each other, a writer or
+      a checkpoint). Then that wait goes, and the limit holds by the wall clock whatever SQLite is doing. No limit is raised. Gate,
+      written first: a read planted to block before its first step ends as `StoreWait` within its limit, naming the file and the
+      line, and a second reader of the store is served meanwhile. Model: sonnet.
+      {id: data-stalled-read-ends-on-the-clock; outcome: ag; evidence: ladder-epon-2026-12-11-store-read-stalled; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line}
 
 ## Phase 2 — the money path, in simulation
 
@@ -3607,16 +3619,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `workers` reaches the cores less one. Gate, written first: three workers judging one set map one bars file, their rows equal
       to a pool whose workers each load the bars, and `workers` on 8 cores with 22 GB free is 7. Model: sonnet.
       {id: rungs-pool-bars-shared; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_three_workers_share_one_bars_file_and_write_the_rows_of_workers_that_each_load_them}
-- [ ] **A rule's lines are pooled once for all its slices, and reading each line counts as progress, so no rule is failed whole as idle while it works**
-      (red record: ladder-epon-2026-12-11-pool-idle: the pass begun 23:01 Fri 11 Dec wrote its first 1,965 cells, all of
-      donchian_channel_breakout, as "no progress for 1800 s, worker idle"; root-blocker row 69): since #4754 a rule is cut to a slice a
-      worker, and each slice's own `Shared` makes `ladder_parts._pool` read every one of the rule's lines again, four workers at
-      once, with no beat until its first cell is judged. Root: a rule's pool is made once and every slice reads that one, and each
-      line read into it beats. `IDLE` stays 1800 s: a worker that truly stops is still ended. lab/ is at its line ceiling, so the
-      change adds no line net. Gate, written first: a rule cut to three slices reads each of its lines for the pool once, its rows
-      equal to one slice's; with a planted clock a pool whose whole read passes `IDLE`, a line at a time, is judged, and one whose
-      single read stops for `IDLE` is still the FAULT. Model: sonnet.
-      {id: rungs-pool-made-once-and-beats; outcome: ag; evidence: ladder-epon-2026-12-11-pool-idle; files: lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_rule_cut_to_slices_pools_its_lines_once_and_a_slow_pool_is_never_idle}
 - [ ] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
       39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
       05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
