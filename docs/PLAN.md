@@ -143,7 +143,7 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
-- [ ] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN** Red record: greenkeeper 12 Dec 15:01-16:08, six reds
+- [x] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN** Red record: greenkeeper 12 Dec 15:01-16:08, six reds
       naming IWN while each pass had ended and the gateway was the fault. Root: `desk/bars.py:357`: `within` hands the fault to the caller and raises it again on its own
       thread, which prints a traceback the runner reads as the job's last word; `quality.cell` had caught it. The thread hands it over and ends. IWN is watched at one
       minute alone (his 29 Nov) and needs no five-minute bars.
