@@ -14,13 +14,14 @@ import pytest
 from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
     FAIL,
     PASS,
+    PEAK,
     SEVEN,
     _a_rule_at_every_setting,
     _square,
     _verdict,
 )
 
-from desk.lines import Line
+from desk.lines import LINES, Line
 from lab import batch, cell, plateau, presets, rulebook, sweep, trawl, trawl_board
 from lab.folds import Fold, Walked
 from lab.plateau import Grid, Setting
@@ -234,3 +235,22 @@ def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(plateau, "choose", counted)
     won = trawl_board.judge("row", GRID, _tried(), SEVEN_AND_FORTY, _walk, lambda v: v)
     assert isinstance(won, Winner) and won.setting == ("30", "30") and len(asked) == 1
+
+
+def test_a_setting_earning_a_little_on_each_line_is_generic_and_one_carried_by_a_line_is_not() -> (
+    None
+):
+    def surface(who: str, edge: str) -> dict[Setting, Verdict]:
+        return {
+            s: _verdict("-0.01" if _square(s) in (FAIL, PEAK) else edge, str(s), who, TEN_YEARS)
+            for s in _tried()
+        }
+
+    for carried, edge in ((20, "0.004"), (1, "0.2")):  # a little on each; all on one line of twenty
+        names = [one.symbol for one in LINES[:20]]
+        by_line = {n: surface(n, edge if i < carried else "0.0005") for i, n in enumerate(names)}
+        out = trawl_board.generic("row", GRID, by_line, SEVEN_AND_FORTY, _walk, lambda v: v)
+        if carried == 20:
+            assert isinstance(out, Winner) and out.lines == 20, out
+        else:
+            assert isinstance(out, Refused) and out.reason.endswith(f"carried by {names[0]}"), out

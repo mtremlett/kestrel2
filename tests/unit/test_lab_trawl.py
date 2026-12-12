@@ -4,7 +4,7 @@ import json
 import os
 import sqlite3
 from collections.abc import Callable, Sequence
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
@@ -317,7 +317,23 @@ def test_the_trawl_asks_the_declared_lines_and_his_held_lines_only(tmp_path: Pat
     other = next(ln for ln in UNIVERSE if ln not in declared and ln not in WATCHLIST)
     for line in (*held, other):  #: the database holds all three
         _keep(tmp_path / "elsewhere", line, path=tmp_path / bars.LIVE)
-    assert set(trawl.lines(tmp_path)) == {*declared, *held}
+    assert set(trawl.lines(tmp_path)) == {*declared, *held, other}  # every held line since 12 Dec
+
+
+def test_the_trawl_takes_every_held_line_a_share_a_pass_and_pools_its_verdict(
+    tmp_path: Path,
+) -> None:
+    held = tuple(UNIVERSE[:5])
+    now = datetime(2026, 12, 12, tzinfo=UTC)
+    asked: dict[str, str] = {}
+    first = trawl.share(held, asked, 2)
+    assert first == held[:2], "a line never asked goes first, in the store's order"
+    file = tmp_path / "quick.asked.json"
+    trawl.remember(file, asked, first, now)
+    assert trawl.share(held, trawl.read_asked(file), 2) == held[2:4], "a pass stopped is not lost"
+    again = trawl.read_asked(file)
+    trawl.remember(file, again, held[2:], now + timedelta(days=1))
+    assert trawl.share(held, trawl.read_asked(file), 2) == held[:2], "the oldest asked comes back"
 
 
 def test_every_stop_a_setting_is_counted_under_is_run(tmp_path: Path) -> None:
