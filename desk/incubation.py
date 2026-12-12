@@ -128,12 +128,13 @@ def trade(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     rules: Sequence[Incubated],
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """THE INCUBATION ROUND, PAPER ONLY, NEVER EVIDENCE OF AN EDGE (B6): after the desk's and the
     zoo's orders each rule handed decides on each of its lines due today, holding what it bought
     on the incubation line: a sale sells it, a buy is refused as the desk's are (_bought). Each
     answer is intended, chained and added to the round's (sent), under the round's one cap."""
-    by_symbol = {ln.symbol: bars for ln, bars in archive.items()}
+    by_symbol = trend.by_symbol(archive, market)
     for mine in rules:
         for symbol in sorted(mine.symbols & due.keys()):
             line, held = due[symbol], book.positions(root)

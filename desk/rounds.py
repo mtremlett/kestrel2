@@ -112,6 +112,7 @@ def _trade(
     now: datetime,
     tell: book.Tell,
     step: list[book.Sent] | None,
+    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> Sequence[book.Sent]:
     """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
     the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
@@ -146,6 +147,7 @@ def _trade(
         step=step,
         live=live,
         incubating=incubating,
+        market=market,
     )
 
 
@@ -178,7 +180,8 @@ def _round(
     today = now.date()
     kept = desk.held(today)
     saved, out, last = _fit(kept, venue, today)
-    if only:  #: the round again: just the lines whose orders the desk cancelled
+    market = {ln.symbol: s for ln, s in saved.items() if ln.symbol == trend.INDEX[venue]}
+    if only:  #: the round again: just the lines whose orders the desk cancelled, the index apart
         saved, out = {ln: s for ln, s in saved.items() if ln.symbol in only}, []
 
     def tell(
@@ -186,7 +189,7 @@ def _round(
     ) -> None:  #: kept as a note: told at his next step until delivered
         _note(desk.root, now, name, words)
 
-    sent = _trade(desk, broker, saved, now, tell, step)
+    sent = _trade(desk, broker, saved, now, tell, step, market)
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
     first = len(placed)
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
