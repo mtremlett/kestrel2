@@ -403,6 +403,8 @@ def test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed(
     monkeypatch.setattr(threading, "excepthook", printed.append)
     with pytest.raises(LookupError, match=f"daily bars for {UK.symbol} on {UK.venue}"):
         bars.daily(store, UK)
+    with pytest.raises(ValueError, match="odd"):  # any fault, listed or not, reaches the caller
+        bars.within(5, "a read", lambda held: int("odd") + len(held))
     for worker in threading.enumerate():
         if worker is not threading.main_thread():
             worker.join(5)

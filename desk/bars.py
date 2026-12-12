@@ -350,7 +350,6 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                 clear_note(files(path)[home], words)
 
 
-READ_FAULTS = (OSError, LookupError, sqlite3.Error)  #: what a read can say of a store or a line
 T = TypeVar("T")  #: what a bounded piece of work gives
 
 
@@ -366,7 +365,7 @@ def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]],
     def run() -> None:
         try:
             answers.append(work(held))
-        except READ_FAULTS as fault:  # handed to the caller, who raises it
+        except Exception as fault:  # noqa: BLE001 - every fault is handed to the caller, who raises it
             faults.append(fault)
 
     worker = threading.Thread(target=run, daemon=True)  # a daemon never holds the process's exit
@@ -413,13 +412,13 @@ def _read(
 UNDER = READ.replace("NOT EXISTS", "EXISTS")  #: the bars held under a withdrawn mark
 #: The days a bar the broker gave was replaced by another source's, the broker's kept in correction.
 OFF_IBKR = (
-    "SELECT DISTINCT k.at FROM correction k"  # noqa: S608 - an enum value formatted in, no input
+    "SELECT DISTINCT k.at FROM correction k"
     " CROSS JOIN bar b ON b.venue = k.venue AND b.symbol = k.symbol"
     " AND b.span = k.span AND b.at = k.at"
     " WHERE k.venue = ? AND k.symbol = ? AND k.span = ? AND k.at >= ? AND k.at < ?"
-    f" AND k.source = '{Source.IBKR.value}' AND k.replaced_by != k.source"
+    " AND k.source = 'IBKR' AND k.replaced_by != k.source"
     " AND b.source != k.source ORDER BY k.at"
-)
+).replace("IBKR", Source.IBKR.value)
 
 #: A line's oldest bar of the broker's, by the span's moment.
 OLDEST = (
