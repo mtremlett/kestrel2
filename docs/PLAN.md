@@ -2480,6 +2480,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       same trades on daily bars as today; on hourly bars it buys and sells inside one day at the bar after its signal; a day's two bars are never read as one. It waits: a change to
       `lab/cell.py` throws away every trade EPON has kept, so it lands after the first pass on the five checks. A6 blind review. Model: opus.
       {id: grid-cell-every-span; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops, rungs-five-checks; waits: 2026-12-15; files: lab/cell.py, lab/trawl.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_cell.py::test_a_cell_runs_on_the_bars_of_its_own_span_and_the_daily_answer_does_not_move}
+- [ ] **The chain never works in a live set's files, and only widens a rule its set did not fail** (GRID; LAD-13, B6; red record: 12 Dec 13:48, grid-held's last step had opened set EPON under
+      EPON's own plan beside the live pass 37688, after entering 3,784,590 variations of its rules in the register at 03:15, weeks of cells; grid-held held since). Root: `chain.sweep` takes
+      `_plan(tag)` whole, so its cells go into the set's own results and heartbeat with no lock, and `chain.cells` makes every variant of every rule on every line of the table,
+      which was written for tables of a few lines. The chain keeps its results and heartbeat in files of its own beside the set's; the register stays the set's one, for the
+      count, and nothing is taken out of it. It refuses to start while the set's pass runs, by the pass's own lock and by name. It widens only the rules whose pooled answer in
+      the table is not FAIL, and enters a rule's variants only as that rule is begun. Gate, written first: a chain of a planted set leaves the set's results and heartbeat
+      byte for byte as they were; one asked beside a live pass is refused; a failed rule is given no variant and no trial. A6 blind review. Model: opus.
+      {id: grid-chain-own-place; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, lab/sweep.py, tests/unit/test_lab_chain.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_chain.py::test_a_chain_leaves_its_sets_own_results_and_heartbeat_untouched}
 
 ### The rungs lane's book
 
