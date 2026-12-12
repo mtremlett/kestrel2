@@ -689,14 +689,14 @@ def test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives() -> Non
     assert sum(ladder_set_tens.tens(), ()) == placed
 
 
-def test_the_first_two_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
+def test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from lab import ladder_set_tens
 
     words = list(ladder_sets.SETS)
     assert words[words.index("") + 1 :].index("ten1") < words[words.index("") + 1 :].index("ten2")
-    assert words.index("ten2") == words.index("ten1") + 1 and words.index("ten1") > 0
+    assert words.index("ten3") == words.index("ten2") + 1 and words.index("ten1") > 0
     seen = list[tuple[object, ladder.Plan]]()
 
     def fake(*_: object, rules: object, plan: ladder.Plan, **__: object) -> str:
@@ -706,9 +706,26 @@ def test_the_first_two_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
     monkeypatch.setattr(ladder_set_tens, "epon", fake)
     monkeypatch.setattr(history_bars, "pounds", lambda _: {})
     monkeypatch.setattr(history_bars, "lines", lambda _: ())
-    for word, n in (("ten1", 1), ("ten2", 2)):
+    for word, n in (("ten1", 1), ("ten2", 2), ("ten3", 3)):
         one = ladder_sets.SETS[word]
         assert one.told and one.plan is not None and one.plan.pooled
         assert one.judge(tmp_path) == f"SET TEN{n}: stub"
-    assert [s[0] for s in seen] == list(ladder_set_tens.tens()[:2])
-    assert [s[1].tag for s in seen] == ["TEN1", "TEN2"]
+    assert [s[0] for s in seen] == list(ladder_set_tens.tens())
+    assert [s[1].tag for s in seen] == ["TEN1", "TEN2", "TEN3"]
+
+
+def test_every_catalogue_rule_stands_in_one_set_of_at_most_ten() -> None:
+    from lab import ladder_set_tens, rulebook
+    from lab.ladder_epon import eponymous
+    from lab.ladder_set_gap import NIGHT_AND_DAY
+
+    everything = list(rulebook.specs())
+    placed, named = ladder_set_tens.placeable()
+    tens = ladder_set_tens.tens()
+    homes = [*eponymous(), *NIGHT_AND_DAY, *placed, *named]
+    assert sorted(homes) == sorted(set(homes)) and set(homes) == set(everything)
+    assert all(0 < len(t) <= ladder_set_tens.SIZE for t in tens)
+    assert all(why for why in named.values())
+    for n in range(len(tens)):
+        assert ladder_sets.SETS[f"ten{n + 1}"].plan is ladder_set_tens.PLANS[n]
+    assert f"ten{len(tens) + 1}" not in ladder_sets.SETS
