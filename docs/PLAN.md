@@ -1880,6 +1880,10 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one** (GRID; his 12 Dec "ensure the strategies are all logically split into sub-files".) Every spec row
+      now ends the one `lab/catalogue.toml` (1,085 lines, 47 rows), so two lanes adding rows clash at the same line. Wanted: the one reader takes that file and every `.toml` of a
+      catalogue folder beside it, in name order; a row named twice is refused by name; today's rows, keys and trades unchanged, so no kept cell is thrown away. The rows move later.
+      {id: grid-catalogue-reads-a-folder; outcome: ag; evidence: his-2026-12-12; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twice_is_refused}
 - [x] **The transfer study fits on his held lines, so its pass can finish** (his Thu 10 Dec "Give GRID one session for the
       A-GATE"; red record: the study's only run, 9 Dec 07:37, run 4bce32e3, scored the desk's five as published on 1,066
       lines, 5,330 cells, 0 fits; on main today `transfer.families()` gives 36 catalogue rows a grid, 3,743 settings a
@@ -2380,11 +2384,6 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **Every catalogue rule EPON does not judge stands in a set of ten, named before any result, chained after EPON** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03.) 47 rules in the
-      catalogue, 20 in EPON, 2 are measuring baselines: 25 to place, in sets of at most ten by family (trend and breakout, mean reversion, the rest), the video and revert rows joining the
-      next set as they land. Each set pools by the five checks under its own name in `ladder_sets.SETS`; a rule in no set fails a test, as does one in two. A rule another set already judges
-      stays there. Family trials counted as today, no bar moved. A6 blind review.
-      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder_sets.py, lab/ladder_set_first.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
 - [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
 - [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
