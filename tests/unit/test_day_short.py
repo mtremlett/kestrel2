@@ -32,6 +32,11 @@ def test_a_buy_filled_in_parts_is_counted_whole_never_by_its_last_part(tmp_path:
     parts = [Fill(f"p{n}.01", buy, "Z", 1, Decimal(10), on) for n in (1, 2)]
     book._record(tmp_path, [*parts, Fill("z2.01", f"{buy}-stop", "Z", -2, Decimal(9), on)])
     assert day.short(tmp_path) == {}, "a stop within its buy's parts named"
-    book._record(tmp_path, [Fill("z3.01", f"{buy}-x", "Z", -1, Decimal(9), on)])
+    exits = [f"{buy}-tp1-d20250204", f"{on:%Y%m%d}-goflat-Z", f"{buy}y-stop"]
+    book._record(
+        tmp_path, [Fill(f"q{n}.01", i, "Z", -1, Decimal(9), on) for n, i in enumerate(exits)]
+    )
     reason = day.short(tmp_path)["Z"]
-    assert f"{buy}-x sold 1 for a buy of 0" in reason and f"{buy}-stop sold" not in reason
+    assert f"{buy}y-stop sold 1 for a buy of 0" in reason, "a stop with no buy not named"
+    assert exits[0] not in reason and exits[1] not in reason, "a legitimate exit named"
+    assert f"{buy}-stop sold" not in reason

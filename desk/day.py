@@ -270,15 +270,16 @@ def _priced(
 
 
 def _oversold(ledger: Sequence[Fill], symbol: str) -> str:
-    """Each sale order of the line whose fills sold more than its buy's shares, 'id sold 2 for a buy
-    of 1; ', so the fault points at its cause, not at every old sale."""
+    """Each stop of the line whose fills sold more than its buy's shares, 'id sold 2 for a buy of
+    1; ', so the fault points at its cause, not at every old sale. Only a stop names its buy (its id
+    less '-stop'); a take-profit, exit or go-flat sale has no buy to judge it by: none is named."""
     bought = dict[str, int]()
     for f in ledger:
         if f.symbol == symbol and f.quantity > 0:
             bought[f.order_id] = bought.get(f.order_id, 0) + f.quantity
     sold = dict[str, int]()
     for f in ledger:
-        if f.symbol == symbol and f.quantity < 0:
+        if f.symbol == symbol and f.quantity < 0 and f.order_id.endswith("-stop"):
             sold[f.order_id] = sold.get(f.order_id, 0) - f.quantity
     return "".join(
         f"{order} sold {n} for a buy of {bought.get(order.removesuffix('-stop'), 0)}; "
