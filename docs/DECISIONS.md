@@ -305,7 +305,7 @@ tsla, nvda, spcx, mstr, amd."
 
 **Found.** The ten US lines came in clean from 2010. All ten London lines were parked: on up
 to a quarter of their days the free archive's open or close sat outside the day's range (likely
-London's auctions, recorded apart), and one bad day years ago parked a line for good.
+its auctions), and one old bad day parked a line for good.
 
 **Decided, first.** An open or close no more than 3% outside the day's range is taken as
 the official price, and the range is stretched to hold it; further out, the bar is still
@@ -3880,5 +3880,5 @@ His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-hi
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — five-minute bars rewritten with no trace: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-five-minute-rewrite-kept, beside #4862's and #4863's boxes; max_open_plan_boxes 20 -> 21.
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-five-minute-rewrite-kept; max_open_plan_boxes 20 -> 21.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
