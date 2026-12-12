@@ -18,12 +18,13 @@ from dataclasses import replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from weakref import WeakValueDictionary
 
 import desk
 from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
-from lab import universe, variants
+from lab import presets, universe, variants
 from lab.blocks import BLOCKS
 from lab.spec import PLACES, Ranges, Spec, made
 
@@ -168,15 +169,24 @@ def ranges(spec: Spec) -> Ranges:
 
 
 def _variant(name: str) -> type[Rule]:
-    """A variant of a row, by the row's own ranges, else the chain's (a step either side)."""
+    """A variant of a row, by the row's own ranges, else the chain's (a step either side); a name
+    ending `|block` is that variant with his stop's block (`presets.STOP_BLOCKS`) as its stop."""
     book = specs()
+    base, _, block = name.partition("|")
     try:
-        return variants.rule(book, name)
+        spec = variants.find(book, base)
     except ValueError:
-        row = book.get(name.partition("[")[0])
+        row = book.get(base.partition("[")[0])
         if row is None:
             raise
-        return variants.rule({row.name: replace(row, ranges=ranges(row))}, name)
+        spec = variants.find({row.name: replace(row, ranges=ranges(row))}, base)
+    if block:
+        place = {name: params for name, params in presets.STOP_BLOCKS.values()}
+        if block not in place:
+            raise ValueError(f"no stop is called {block!r}")
+        params = MappingProxyType({**spec.params, "stop": place[block]})
+        spec = replace(spec, name=name, stop=block, params=params)
+    return made(spec)
 
 
 def daily(folder: Path | None = None) -> dict[str, type[Rule]]:

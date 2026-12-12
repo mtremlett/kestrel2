@@ -39,6 +39,16 @@ from desk.store import Bar
 from desk.strategy import Action
 
 
+@pytest.fixture(autouse=True)
+def _quoted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests trade lines whose spread is quoted (the guard's test removes one)."""
+    monkeypatch.setattr(
+        bar_rounds,
+        "QUOTED",
+        dict.fromkeys(("VUAG", "Z", "A", "B", *(f"Z{i}" for i in range(20))), Decimal("0.0005")),
+    )
+
+
 class _Flip:
     """In the market on every other bar, from the first."""
 
@@ -67,7 +77,9 @@ def test_a_step_at_each_bar_makes_its_round_once_and_a_restart_sends_nothing_twi
         "0805S",
         "0810B",
     ]
-    assert len(running_notes.notes(tmp_path)) == 3  # a bar that sent nothing leaves no note
+    assert (
+        len([n for n in running_notes.notes(tmp_path) if n.what != "unquoted LSE"]) == 3
+    )  # a bar that sent nothing leaves no note
     assert rounds._pending(tmp_path, open_, None, False) == []  # the look failed: no round
 
 
@@ -321,3 +333,27 @@ def test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused(
     words = bar_rounds._rule_round(desk, broker, "LSE", at, "flip", _Flip, [])  # type: ignore[arg-type]
     assert len(words) == 1 and "correlated 1.00 with held IITU" in words[0], words
     assert "VUAG" not in book.positions(tmp_path)
+
+
+def test_an_intraday_round_sends_nothing_on_a_line_with_no_quoted_spread_names_it_once_and_every_other_line_trades(  # noqa: E501 - the named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
+    kill.drill(tmp_path, at)
+    broker = Pretend({YARDSTICK: [Bar(MON.date(), *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(MON.date())
+    bare = Line("BARE", "LSE", "GBP", 1)
+    monkeypatch.setattr(bar_rounds, "LINES", (bare, YARDSTICK))
+    live = running_notes.Desk(**{**desk.__dict__, "rules": {"flip": _Flip}})
+    seen = []
+
+    def latest(_desk: object, lines: dict[str, Line], *_: object) -> dict[str, list[Candle]]:
+        seen.append(set(lines))
+        return {}
+
+    monkeypatch.setattr(bar_rounds, "_latest", latest)
+    for minutes in (5, 10):
+        bar_rounds._intraday(live, broker, "LSE", at + timedelta(minutes=minutes), [])  # type: ignore[arg-type]
+    assert seen == [{"VUAG"}, {"VUAG"}]  # BARE is never decided on
+    said = [n.words for n in running_notes.notes(tmp_path) if n.what == "unquoted LSE"]
+    assert len(said) == 1 and "BARE" in said[0] and "VUAG" not in said[0], said

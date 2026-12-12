@@ -12,8 +12,10 @@ failing leaves the line with no winner and says which, in words, never a quiet d
 THE GENERIC KIND (LAD-03, STR-20). Beside the ticker-specific winners, one setting of a rule is
 judged on all its lines pooled (`lab.basket.pool`): one surface, one Sharpe for the rule over its
 universe, through the very same tests. It is labelled `generic`, the others `ticker-specific`, and
-it is generic only if the setting passes the first rung on at least LEAST_LINES lines: a setting
-that wins on one line only is ticker-specific, however well the pool reads.
+it is generic only if no one line carries it: the pool of the other lines, without the line it
+earns most on, must still pass the first rung (LEAST_LINES lines in all). A setting that earns on
+one line of forty is ticker-specific however the pool reads; one that earns a little on each is
+generic. The winner names the lines it was pooled over (`Winner.lines`).
 
 `laid` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
 pass's journals, each read once for all its rows (`laid`), every cell that failed or never ran
@@ -29,7 +31,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -50,7 +52,7 @@ Outcomes = Mapping[tuple[str, ...], dict[str, Any]]  #: a journal's last outcome
 TICKER = "ticker-specific"  #: a winner of one line's own surface
 GENERIC = "generic"  #: a winner of the rule's lines pooled
 ALL = "ALL"  #: the line of a generic row: every line of the rule, pooled
-LEAST_LINES = 2  #: the lines a generic setting must win on, each by itself
+LEAST_LINES = 2  #: the lines a generic setting is pooled over, at least
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,7 @@ class Winner:
     worst_in: str | None  #: the worst fold's in-sample t
     worst_out: str | None  #: the worst fold's out-of-sample t
     kind: str = TICKER
+    lines: int = 1  #: the lines its verdict is pooled over: one for a ticker's own winner
 
 
 @dataclass(frozen=True)
@@ -113,7 +116,9 @@ def laid(
         last = read(line)
         on = f"{line.symbol}.{line.venue}"
         for todo in made:
-            row, setting = named[todo.strategy]
+            base, _, stop = todo.strategy.partition("|")  #: a stop's cells are its own surface
+            row, setting = named[base]
+            surface = f"{row}|{stop}" if stop else row
             found = last.get(tuple(batch.row(todo)), {"error": "never ran"})
             if "error" not in found and found["code"] != cell.LOADED:
                 found = {"error": f"kept under other code {found['code']}"}
@@ -121,7 +126,7 @@ def laid(
                 failed.append(f"{todo.strategy} on {on}: {found['error']}")
                 continue
             kept_as = batch.record(todo, found)
-            tried.setdefault((row, on), {})[setting] = judge(kept_as)
+            tried.setdefault((surface, on), {})[setting] = judge(kept_as)
     return Surfaces(tried, tuple(failed))
 
 
@@ -165,14 +170,12 @@ def generic(
     out = _judged(row, ALL, centre, len(pooled), trials, walk, rerun, GENERIC)
     if not isinstance(out, Winner):
         return out
-    wins = [
-        n
-        for n in named
-        if any(tuple(map(str, s)) == out.setting and v.passed for s, v in by_line[n].items())
-    ]
-    if len(wins) < LEAST_LINES:
-        return Refused(ALL, row, f"ticker-specific: wins on {wins or 'no line'} only", GENERIC)
-    return out
+    at = {n: v for n in named for s, v in by_line[n].items() if tuple(map(str, s)) == out.setting}
+    carrier = max(at, key=lambda n: (at[n].t is not None, at[n].t or 0))
+    rest = [v for n, v in at.items() if n != carrier]
+    if len(at) < LEAST_LINES or not basket.pool(rest).passed:
+        return Refused(ALL, row, f"ticker-specific: carried by {carrier}", GENERIC)
+    return replace(out, lines=len(at))
 
 
 def _judged(

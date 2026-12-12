@@ -25,7 +25,8 @@ THE INDICATORS each rule is built of are held first to tables printed by somebod
 
 A series is its closes (`lab/published_case.py`); bars are counted from 0. The
 eponymous rules of `desk/eponymous_*.py` are written down the same way in
-`lab/published_epon.py`, their own book: the ladder's first set is the desk's five.
+`lab/published_epon.py`, their own book: the ladder's first set is the desk's five. The spec
+book's ranged daily rows (his list of 29 Nov) are written down in `lab/published_spec.py`.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from lab.published_case import Case as Case
 from lab.published_case import Published as Published
 from lab.published_case import Trades, known
 from lab.published_epon import EPONYMOUS_PUBLISHED
+from lab.published_spec import SPEC_PUBLISHED
 from lab.published_tables import indicators
 from lab.spec import Reads
 
@@ -142,7 +144,7 @@ def proven(name: str) -> Published:
     if (base := name.partition("[")[0]) != name:
         return proven(base)
     indicators()
-    rule = PUBLISHED.get(name) or EPONYMOUS_PUBLISHED.get(name)
+    rule = PUBLISHED.get(name) or EPONYMOUS_PUBLISHED.get(name) or SPEC_PUBLISHED.get(name)
     if rule is None:
         raise ValueError(f"{name}: no published rule on file, so no code can be held to it")
     for case in rule.cases:

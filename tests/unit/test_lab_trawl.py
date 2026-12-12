@@ -4,14 +4,14 @@ import json
 import os
 import sqlite3
 from collections.abc import Callable, Sequence
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
 from test_lab_plateau import _verdict
-from test_lab_rung import POUND, _walk, line_of
+from test_lab_rung import POUND, _bars, _walk, line_of
 from test_lab_sweep import _keep
 
 from desk import bars
@@ -26,12 +26,13 @@ from lab import (
     rulebook,
     sweep,
     trawl,
+    trawl_board,
     trials,
     tune,
 )
 from lab.folds import Fold, Walked
 from lab.ladder_set_trawl import BOARD, TRIALS
-from lab.presets import Preset
+from lab.presets import Overlay, Preset
 from lab.spec import SpecRule
 from lab.universe import UNIVERSE, WATCHLIST
 
@@ -116,10 +117,15 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     trials.start(register)
 
     def go(_todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
-        for line, cells in made.items():  # as the workers keep them; ISF's second setting fails
+        for (
+            line,
+            cells,
+        ) in (
+            made.items()
+        ):  # as the workers keep them; ISF's second setting, under its own exit, fails
             sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
             batch.run(cells, read, sweep.journal(kept, line))
-        failed = {"cell": batch.row(made[lines[1]][1]), "error": "no bar"}
+        failed = {"cell": batch.row(made[lines[1]][len(Overlay)]), "error": "no bar"}
         with sweep.journal(kept, lines[1]).open("a", encoding="utf-8") as journal:
             journal.write(json.dumps(failed) + "\n")
         return done
@@ -140,7 +146,9 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
         broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
         said = trawl.board(book, made, register, kept, (first, broke, rerun, judging[3]), (), taken)
-        assert said == "trawl board: 0 winners, 5 refused, 1 faulted, 1 cells failed"
+        assert (
+            said == "trawl board: 0 winners, 4 refused, 2 faulted, 1 cells failed"
+        )  # ISF's stop surfaces reach the walk too
     once = first(cell.run(made[lines[0]][4], earns))
     again = rerun(once)
     assert (again.trades, again.t) == (once.trades, once.t) and once.passed, "the engine again"
@@ -154,12 +162,16 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
     said = trawl.board(book, made, register, kept, crowned, (), {"ISF.LSE"})  # VUSA's untaken
     assert (
-        said.startswith("trawl board: 0 winners")
+        said.startswith(
+            "trawl board: 1 winners"
+        )  # ISF wins on a stop: its own exit lacks a setting
         and trawl.UNTAKEN in (tmp_path / BOARD).read_text()
     )
     trawl.board(book, made, register, kept, crowned, (), taken)
     won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
-    assert [w.line for w in won] == ["VUSA.LSE"] and ladder_set_trawl.entered(tmp_path, won) > 0
+    assert [w.line for w in won] == ["VUSA.LSE", "ISF.LSE"] and ladder_set_trawl.entered(
+        tmp_path, won
+    ) > 0
     assert ladder_set_trawl.cells(won, lines, members.RECORDS)  # its store holds the line
 
 
@@ -305,4 +317,61 @@ def test_the_trawl_asks_the_declared_lines_and_his_held_lines_only(tmp_path: Pat
     other = next(ln for ln in UNIVERSE if ln not in declared and ln not in WATCHLIST)
     for line in (*held, other):  #: the database holds all three
         _keep(tmp_path / "elsewhere", line, path=tmp_path / bars.LIVE)
-    assert set(trawl.lines(tmp_path)) == {*declared, *held}
+    assert set(trawl.lines(tmp_path)) == {*declared, *held, other}  # every held line since 12 Dec
+
+
+def test_the_trawl_takes_every_held_line_a_share_a_pass_and_pools_its_verdict(
+    tmp_path: Path,
+) -> None:
+    held = tuple(UNIVERSE[:5])
+    now = datetime(2026, 12, 12, tzinfo=UTC)
+    asked: dict[str, str] = {}
+    first = trawl.share(held, asked, 2)
+    assert first == held[:2], "a line never asked goes first, in the store's order"
+    file = tmp_path / "quick.asked.json"
+    trawl.remember(file, asked, first, now)
+    assert trawl.share(held, trawl.read_asked(file), 2) == held[2:4], "a pass stopped is not lost"
+    again = trawl.read_asked(file)
+    trawl.remember(file, again, held[2:], now + timedelta(days=1))
+    assert trawl.share(held, trawl.read_asked(file), 2) == held[:2], "the oldest asked comes back"
+
+
+def test_every_stop_a_setting_is_counted_under_is_run(tmp_path: Path) -> None:
+    """A line that rises for 400 days and then falls by half: the setting's own exit is a month
+    end's, so it holds on; each of his three stops, laid over the same setting, sells the fall
+    on its own earlier day; and every trial counted is a cell that ran."""
+    rise = [10 * 1.008**i for i in range(400)]
+    bars = _bars(rise + [rise[-1] * 0.98**i for i in range(1, 35)])
+    book, line = {"faber_tactical": rulebook.specs()["faber_tactical"]}, line_of("VUSA")
+    made = trawl.plan(book, Preset.QUICK, [line], bars[0].day, bars[-1].day)
+    asked = made.trials["trawl faber_tactical"]
+    assert sorted(asked) == sorted(trials.name(c) for c in made.cells[line])
+    sold = {}
+    for one in made.cells[line][-len(Overlay) :]:  # the setting of the widest average, every stop
+        record = cell.run(one, bars)
+        sold[one.strategy.partition("|")[2]] = record.trades[0].sold
+    own = sold.pop("")
+    days = [day for day in sold.values() if day is not None]
+    assert len(set(days)) == len(sold) == len(presets.STOP_BLOCKS)  # each its own day
+    assert all(bars[399].day < day and (own is None or day < own) for day in days)
+    trials.start(tmp_path / "again.jsonl")
+    for _ in range(2):  # a second pass counts nothing again
+        trawl.run(made, Preset.QUICK, tmp_path / "again.jsonl", tmp_path, tmp_path, _nothing_run)
+    assert trials.count(tmp_path / "again.jsonl", "trawl faber_tactical") == len(asked)
+
+
+def _nothing_run(
+    _todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]
+) -> tune.Report[Line]:
+    return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+
+
+def test_a_stop_that_faulted_is_never_hidden_by_another_stop_that_won() -> None:
+    won = trawl_board.Winner(
+        "A.US", "row", "row[x=1]|fixed_stop", ("1",), 2, 9, 0.99, 1.0, None, None
+    )
+    fault = trawl_board.Refused("A.US", "row", f"{trawl.FAULT}OperationalError: database is locked")
+    thin = trawl_board.Refused("A.US", "row", "no plateau")
+    assert trawl.chosen([thin, won, fault]) is fault  # a stop unread is no stop beaten
+    assert trawl.chosen([thin, won]) is won
+    assert trawl.chosen([thin, fault]) is fault

@@ -278,8 +278,8 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
         basket.Against(LINES[0], (), {}, {}),
     )
     kill, looks = ON_PAPER.kill, 50
-    ran = basket.LadderRungs((("montecarlo", (Answer.PASS, "the ladder's")),))
-    won = basket.row(7, RULE, calm, looks, Answer.PASS, market, ran)
+    ran, survived = basket.LadderRungs(()), (Answer.PASS, "planted")
+    won = basket.row(7, RULE, calm, looks, Answer.PASS, market, ran, survived)
     assert (won["answer"], won["unrun"], verdict.goes(won)) == ("PASS", {}, True)
     assert set(basket.asked()) <= set(won["rungs"])
     #: until promotion reads the five checks (its own card), it refuses a row it cannot read

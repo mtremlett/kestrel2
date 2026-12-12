@@ -15,6 +15,7 @@ from pathlib import Path
 from desk import book, day, intraday, placing, restop, trend, venues
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
+    QUOTED,
     ZOO_DAY,
     Order,
     Refused,
@@ -63,6 +64,27 @@ def _rules(desk: Desk) -> Rules:
     return {**desk.rules, **(intraday.ZOO_RULES if desk.zoo else {})}
 
 
+def _pool(name: str) -> tuple[Line, ...]:
+    """The lines a rule may trade: the zoo's for a zoo rule, the desk's for the rest."""
+    return tuple(intraday.zoo_lines() if name in intraday.ZOO_RULES else LINES)
+
+
+def _unquoted(desk: Desk, venue: str, now: datetime) -> None:
+    """Name, once a day, each line of the venue an intraday rule leaves out for want of a quoted
+    spread, so no intraday fill lands where the quoted pricing cannot price it."""
+    left = sorted(
+        {ln.symbol for n in _rules(desk) for ln in _pool(n) if ln.venue == venue} - set(QUOTED)
+    )
+    what = f"unquoted {venue}"
+    if left and not any((n.what, n.at.date()) == (what, now.date()) for n in notes(desk.root)):
+        _note(
+            desk.root,
+            now,
+            what,
+            f"{VENUES[venue]}, no intraday trade, no quoted spread: {', '.join(left)}.",
+        )
+
+
 def _intraday(
     desk: Desk, broker: placing.Paper, venue: str, now: datetime, placed: list[book.Sent]
 ) -> None:
@@ -73,6 +95,7 @@ def _intraday(
     Stops are then moved; a round sending nothing is unkept. `placed` is the step's orders put to
     the broker, shared by its venues: capped at MAX_ORDERS."""
     book.record_rates(desk.root, now.date(), desk.rates(now.date()))
+    _unquoted(desk, venue, now)
     said: dict[bool, list[str]] = {False: [], True: []}  #: the desk's rules' words; the zoo's
     for name, make in _rules(desk).items():
         machine = name in intraday.ZOO_RULES
@@ -116,8 +139,7 @@ def _rule_round(
     the broker has not seen counts in `placed`; past MAX_ORDERS it is carried to the next round."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
-    pool = intraday.zoo_lines() if machine else LINES
-    lines = {ln.symbol: ln for ln in pool if ln.venue == venue}
+    lines = {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
     room = ZOO_DAY if machine else desk.room
     bars = _latest(desk, lines, make().span, now)
     side = book.Side.ZOO if machine else book.Side.DESK  #: each side's own holder (zoo-own-side)
