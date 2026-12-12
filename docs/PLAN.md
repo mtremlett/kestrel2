@@ -2380,6 +2380,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **Every catalogue rule EPON does not judge stands in a set of ten, named before any result, chained after EPON** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03.) 47 rules in the
+      catalogue, 20 in EPON, 2 are measuring baselines: 25 to place, in sets of at most ten by family (trend and breakout, mean reversion, the rest), the video and revert rows joining the
+      next set as they land. Each set pools by the five checks under its own name in `ladder_sets.SETS`; a rule in no set fails a test, as does one in two. A rule another set already judges
+      stays there. Family trials counted as today, no bar moved. A6 blind review.
+      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder_sets.py, lab/ladder_set_first.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
 - [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
 - [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
