@@ -143,29 +143,15 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
-- [x] **A resident keeper holds the US lines' trade streams** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
-      first'; the probe evidence is on paper-us-rtvolume-door): every US five-minute round since 23 Nov kept 0 of 9
-      lines because the gateway's US history farm is broken, while RTVolume streams every trade. `keeper_live.built`
-      folds trades into one-minute bars and `streamed_round` takes a `Stream`, but nothing in desk/ supplies one, and
-      the keeper is a short process (killed at 240 s / 55 s), so it cannot hold a stream. `keeper --stream` is a
-      resident process on its own gateway client id (a new row of `live.py`'s id table, 231, free on main), holding
-      RTVolume through the paper door for each US line in session and, each minute, calling `streamed_round` with an
-      in-memory `Stream` of the trades held since. One path for live US minutes. Gate, written first: a fake door
-      streams trades for two US lines; each ended minute is kept as a one-minute bar, the forming one is not, and the
-      stream asks on its own client id
+- [x] **A resident keeper holds the US lines' trade streams**
       {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
-- [x] **In session a US line's five-minute bars come from its streamed minutes** (O404; after the stream keeper): in a
-      US session the keeper's five-minute round asks the broken history farm and keeps 0 of 9. In session, a US line's
-      five-minute bars are folded through `rollup` at the one writer from its streamed one-minute bars, never asked
-      of the history farm; after the close and for backfill the history path is unchanged. Gate, written first: a
-      planted US session where every history ask times out and the stream has trades keeps every line's five-minute
-      bars, marked rollup:1m; out of session the history path is asked as today
+- [x] **In session a US line's five-minute bars come from its streamed minutes**
       {id: data-us-five-from-stream; files: desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper.py, tests/unit/test_keeper_live_rounds.py; after: data-us-stream-keeper; check: tests/unit/test_keeper_live_rounds.py::test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed_minutes}
 
-- [x] **The data hover says UNKNOWN when the broker cannot be reached** (O296 row 33, chat 505 Sat 5 Dec 12:5x;
+- [x] **The data hover says UNKNOWN when the broker cannot be reached**
       {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
 
-- [x] **The data hover is never green while the keeper's last round kept no line** (coordinator 787, O347;
+- [x] **The data hover is never green while the keeper's last round kept no line**
       {id: data-hover-round-empty; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_round_that_kept_no_line_makes_the_hover_unknown}
 - [x] The rehearsal data in a file of its own (`tests/scenes/rehearsal.py`)
 - [x] The rehearsal data lengthened to about fourteen months, the five rules buying and
@@ -179,8 +165,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       being on it makes nothing tradable (`lab/universe.py`)
 - [x] The research list's daily bars since 2010, fetched and kept through the one store's
       checks, a bad ticker parked with its reason (`universe.keep`): 864 clean, 201 parked
-- [x] **Hot every five minutes, paramount (his ruling, 13 November evening):** during each
-      itself. The source's delay is measured and shown, never hidden (DQ-12, DAT-07, DAT-11)
+- [x] **Hot every five minutes, paramount (his ruling, 13 November evening):**
       {id: data-keeper; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py, manifest.toml; after: data-five-minute, data-hours}
 - [x] The research list's parked fifth: 201 tickers' large one-day moves confirmed, or a
       rule for research that needs no confirmation (rule built in `universe.read`, #80; remains:
@@ -188,31 +173,14 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       2.5 times re-measured on the full universe; WWH, SHC and three windfalls settled by a
       second source; a home for the research store)
       {id: data-parked-fifth; files: lab/universe.py, tests/unit/test_lab_universe_parked.py}
-- [x] **ONE DOOR FOR PRICES, bars** (his 22 Nov ~10:00, "paramount": every price is read from market_history.db or market_live.db alone): `lab/universe_parts.read` reads `bars.daily` of the history database,
+- [x] **ONE DOOR FOR PRICES, bars**
       {id: data-door-bars; files: lab/universe_parts.py, tests/unit/test_lab_universe*.py}
 - [x] One door, one writer: `universe.nightly` and the Stooq files write into the history database through
       {id: data-door-writer; files: lab/universe.py, lab/universe_parts.py, lab/universe_history.py, lab/headstart.py, lab/headstart_days.py, desk/store.py, desk/store_scope.py,
       tests/unit/test_lab_universe*.py, tests/unit/test_store*.py, tests/unit/test_lab_headstart*.py, tests/unit/test_keeper.py; after: data-door-bars, money-door-slippage, money-door-writer, grid-door-writer}
 - [x] THE NIGHT REFRESH WRITES THE DATABASE IT NAMES: `universe.nightly`'s docstring says the history
       {id: data-nightly-target; files: lab/universe.py, tests/unit/test_lab_universe*.py}
-- [x] **The old desk's stores as a head start, now** (his ask, 14 November): its daily and
-      five-minute bars (Stooq and IBKR stores, and its per-ticker matrices) read in through
-      the one store's checks, every bar re-checked, each kept with its source; where a fresh
-      bar from the archive or the broker differs, the fresh one wins and the difference is
-      counted. Its stored indicators are not copied: indicators are recomputed from bars, and
-      the old values serve only as a cross-check of the recomputation (DAT-03, DAT-01).
-      Remains after #175 (five-minute bars built, not yet run on the real store): run it once
-      R-RUNNER-10 has landed; daily bars (calendar before 2010, adjusted against as-traded);
-      the parquet stores; the old indicators as a cross-check
-      Built: `python -m lab.headstart` (#190, resumable, 245,593 old five-minute bars tried in
-      on the real stores); `--daily 3LGO` (#209, 2,816 clean bars); four Sources (#203).
-      Built since: the parquet and raw-zip readers (#236, #238, #591), the old database's daily rows (#245, #254),
-      adjusted against as-traded closes recognised and never written over raw (#286), daily rows from Stooq,
-      ibkr_store and mark_the_trend (#527-#545). Remains: the catalog_v2 tag in the data register (outside the
-      repository); a matching rule for adjusted against as-traded closes, a new module not on its list (headstart.py
-      is at 400 lines); the research list's bars
-      Settled (coordinator 54, 22 Nov: not his: the catalog_v2 tag is runner-side notes work; the matching rule is a new lab module registered in manifest.toml inside the lab/ ceiling; the research list's bars come from the keeper)
-      Met (runner ops 106, 23 Nov, coordinator 103's D1): catalog_v2 retagged CROSS-CHECK in the data register (names and venues, no bars); the adjusted-close rule is `lab/headstart_days.py` (adjusted days refused whole); the research list's bars are in market_history.db (2000-2009 daily for 820 of 1,084 lines, below)
+- [x] **The old desk's stores as a head start, now**
       {id: data-headstart; files: lab/headstart.py, tests/unit/test_lab_headstart.py, desk/bars.py, tests/unit/test_bars*.py, manifest.toml}
 - [x] The archive spared: fetching slow and resumable, with backoff, each raw answer cached
       {id: data-archive-spared; files: desk/archive.py, tests/unit/test_archive*.py}
@@ -2319,6 +2287,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-one-message-one-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline}
 - [x] **A conformance run's buy of the desk's size passes the desk's own 3% open-risk cap, so a test of the broker never fails on its own sizing** (red record: job-conformance-us-2026-12-11-2019: MSTR's step "a buy of the desk's size" was refused on both the real and the pretend side, "no buy past 7029.73 pounds of open risk, over 3% of the capital of 234000 (7020.00 pounds)", so the stop-triggered step went untried and the run failed; pattern 8, two ways to size one buy): `conformance_parts.plan` sizes `conf3` through `orders.size` without the line's daily bars, so the sizer's risk cap (`orders.risk_cap`, his 4 Dec ruling O236) is skipped and only the room limits it, while the gate counts open risk. Root: the plan hands the sizer the line's daily bars, as the desk's day does, so the run's buy is sized by the same cap the gate holds. Gate, written first: a plan on a line whose room-sized buy would take open risk past 3% sizes `conf3` within `risk.open_risk_limit`, and the gate passes it. Model: sonnet.
       {id: paper-conformance-buy-within-risk-cap; outcome: fl; evidence: job-conformance-us-2026-12-11-2019; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds}
+- [ ] **A conformance run whose earlier sale filled while its read timed out enters that fill before the next run, so one slow answer never stops a market's runs for an hour**
+      (red record: job-conformance-us failed 14 times in 24 h, 11 Dec 18:22-19:39: "NOT BEGUN, nothing sent: TSLA STK USD: the broker holds 0, this run's own book 1"; the 18:16 run's sale "FAILED, TimeoutError ... 30 s" while the broker sold the share, and `conformance._caught_up` did not enter that fill, so `conformance_tape.share` saw the two books differ on one line and barred every run until 19:45; pattern 20). Root: the catch-up enters every fill of the run's own orders the broker reports on a line its book holds, whatever read missed it. Gate, written first: a fake broker reports the sale's fill the run never noted; the next `trade` begins, its book flat, and the catch-up is named on its tape. Model: sonnet.
+      {id: paper-conformance-catchup-timed-out-sale; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins}
 
 ## Phase 4 — the ladder
 
