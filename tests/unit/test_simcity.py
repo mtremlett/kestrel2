@@ -37,7 +37,7 @@ from desk import (
     strategy,
     venues,
 )
-from desk.broker import Crash, Disconnected, Fault, Pretend
+from desk.broker import Crash, Disconnected, Fault, Pretend, _Stop
 from desk.incidents.gateway_silent import STOP_SILENT
 from desk.incidents.one_line_orders import FAULTED, one_line_orders
 from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
@@ -522,6 +522,28 @@ def test_a_promise_the_desk_breaks_in_any_world_turns_the_night_red_and_names_th
         assert promise not in str(sound.broken), "broken on a sound desk"
         assert [b for b in night.broken if promise in b and "the first world" in b], night.broken
     assert not night.green and f"BROKEN: {'; '.join(night.broken)}." in night.words()
+
+
+def test_a_world_whose_stop_sells_a_share_no_side_holds_breaks_the_never_short_promise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sound: simcity.Night
+) -> None:
+    """8 Dec: a one-share buy's stop sold twice (MSTR, NVDA): a stop for more than is held."""
+
+    named = list[str]()
+
+    def twice(life: simcity._Life, on: date) -> None:
+        symbol = sorted({x.symbol for x in life.begun(on)} - set(book.positions(life.desk)))[0]
+        life.pretend.inject(symbol, 1)
+        rule = next(iter(strategy.STRATEGIES))  #: its stop guards two shares, one is held
+        life.pretend._stops[symbol] = _Stop(f"20250101-{rule}-{symbol}-stop", 2, Decimal(10**6))
+        named.append(symbol)
+        life.live(on)
+
+    assert "short" not in str(sound.broken), "broken on a sound desk"
+    monkeypatch.setattr(simcity, "EVENTS", (("a second stop", twice),))
+    night = busy(monkeypatch, tmp_path, (2, 3))
+    assert [b for b in night.broken if "never holds a line short" in b], night.broken
+    assert f"the broker held {named[0]} short" in str(night.broken), "the line is named"
 
 
 def test_a_line_not_yet_begun_is_left_out_and_named_while_every_day_is_lived(

@@ -162,6 +162,7 @@ class Pretend:
         self._reports: dict[str, Report] = {}
         self._fills: list[Fill] = []
         self._held: dict[str, int] = {}
+        self._shorted = set[str]()  #: tickers a fill ever left held below nothing
         self._stops: dict[str, _Stop] = {}  #: the desk's stops, by ticker
         self._zoo_stops: dict[str, _Stop] = {}  #: the zoo's, by ticker: apart from the desk's
         self._working: dict[str, Order | Sale] = {}
@@ -227,6 +228,10 @@ class Pretend:
 
     def fills(self) -> tuple[Fill, ...]:
         return tuple(self._fills)
+
+    def shorted(self) -> tuple[str, ...]:
+        """The tickers a fill ever left held short, by name: the desk is long only."""
+        return tuple(sorted(self._shorted))
 
     def holdings(self) -> tuple[tuple[str, int], ...]:
         return tuple((symbol, held) for symbol, held in sorted(self._held.items()) if held)
@@ -328,4 +333,6 @@ class Pretend:
         fill = Fill(f"X{len(self._fills) + 1:05}", order_id, symbol, quantity, price, on)
         self._fills.append(fill)
         self._held[symbol] = self._held.get(symbol, 0) + quantity
+        if quantity < 0 and self._held[symbol] < 0:
+            self._shorted.add(symbol)
         return fill

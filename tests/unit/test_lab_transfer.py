@@ -16,7 +16,18 @@ from test_lab_sweep import BAE, _keep
 
 from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
-from lab import batch, cell, history_bars, ladder_parts, published, rulebook, rung, sweep, transfer
+from lab import (
+    batch,
+    cell,
+    history_bars,
+    ladder_parts,
+    published,
+    rulebook,
+    rung,
+    sweep,
+    transfer,
+    universe,
+)
 from lab.rung import Answer, Verdict
 from lab.spec import Reads
 
@@ -24,6 +35,7 @@ pytestmark = pytest.mark.usefixtures(_a_rule_at_every_setting.__name__)
 A, B, C = "VUSA", "ISF", "SPY"
 FIVE_SETTINGS = [(v,) for v in FIVE]
 #: A shows a plateau at 30 to 50, with a peak alone at 10; B only a lone peak at 30.
+NOON = datetime(2026, 12, 7, 12, tzinfo=UTC)
 EDGE = {(A, 10): PEAK, (A, 30): PASS, (A, 40): PASS, (A, 50): PASS, (B, 30): PEAK}
 
 
@@ -144,7 +156,7 @@ def test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen(
     for line, lift in ((BAE, 0), (other, 5)):
         _keep(tmp_path / "store", line, lift)
     argv = [str(tmp_path / "store"), str(tmp_path / "kept"), str(tmp_path)]
-    noon = datetime(2026, 12, 7, 12, tzinfo=UTC)
+    noon = NOON
     transfer.main(argv, lambda: noon)
     assert homes == [tmp_path.resolve()]  # the pound from the one door, the data folder
     first = (tmp_path / transfer.FOLDER / "grid-transfer.json").read_text(encoding="utf-8")
@@ -167,6 +179,21 @@ def test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen(
         .out.splitlines()[-1]
         .startswith("grid transfer study PRE-REVIEW: 2 lines")
     )
+
+
+def test_the_study_takes_his_held_lines_from_the_history_database_never_the_csv_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(history_bars, "pounds", lambda _home: {})
+    monkeypatch.setattr(rulebook, "daily", lambda *_: {})
+    london = next(ln for ln in universe.WATCHLIST if ln.venue == "LSE")
+    research = next(ln for ln in universe.UNIVERSE if ln not in universe.WATCHLIST)
+    for line in (london, research):  #: the database holds both, the CSV folder (store) none
+        _keep(tmp_path / "elsewhere", line, path=tmp_path / bars.LIVE)
+    assert set(transfer.lines(tmp_path)) == {london, research}
+    (tmp_path / "store").mkdir()
+    transfer.main([str(tmp_path / "store"), str(tmp_path / "kept"), str(tmp_path)], lambda: NOON)
+    assert batch.rows(sweep.journal(tmp_path / "kept", london))  # settings tried on the London line
 
 
 def test_a_line_the_sizing_refuses_is_a_row_answered_refused_naming_why() -> None:
