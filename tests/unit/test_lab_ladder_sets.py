@@ -687,3 +687,28 @@ def test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives() -> Non
     assert not set(placed) & {"overnight_baseline", "same_day_baseline", "faber_tactical"}
     assert [len(t) for t in ladder_set_tens.tens()] == [10, 10, 1]
     assert sum(ladder_set_tens.tens(), ()) == placed
+
+
+def test_the_first_two_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lab import ladder_set_tens
+
+    words = list(ladder_sets.SETS)
+    assert words[words.index("") + 1 :].index("ten1") < words[words.index("") + 1 :].index("ten2")
+    assert words.index("ten2") == words.index("ten1") + 1 and words.index("ten1") > 0
+    seen = list[tuple[object, ladder.Plan]]()
+
+    def fake(*_: object, rules: object, plan: ladder.Plan, **__: object) -> str:
+        seen.append((rules, plan))
+        return f"SET {plan.tag}: stub"
+
+    monkeypatch.setattr(ladder_set_tens, "epon", fake)
+    monkeypatch.setattr(history_bars, "pounds", lambda _: {})
+    monkeypatch.setattr(history_bars, "lines", lambda _: ())
+    for word, n in (("ten1", 1), ("ten2", 2)):
+        one = ladder_sets.SETS[word]
+        assert one.told and one.plan is not None and one.plan.pooled
+        assert one.judge(tmp_path) == f"SET TEN{n}: stub"
+    assert [s[0] for s in seen] == list(ladder_set_tens.tens()[:2])
+    assert [s[1].tag for s in seen] == ["TEN1", "TEN2"]

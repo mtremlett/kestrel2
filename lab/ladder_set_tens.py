@@ -1,8 +1,8 @@
 """ladder_set_tens - WHICH catalogue rules a set can pool, and in which set of ten (his 12 Dec:
-"create sets of 10 and then chain them all"). Pure reading of the catalogue: no set is run. A rule
-that decides on its own daily prices, stands in no other set and is no measuring baseline is
-placed, in catalogue order; a rule no set can pool is named with the reason the code gives, never
-forced in."""
+"create sets of 10 and then chain them all"). Reads the catalogue; `ten1` and `ten2` judge the
+first two tens. A rule that decides on its own daily prices, stands in no other set and is no
+measuring baseline is placed, in catalogue order; a rule no set can pool is named with the
+reason the code gives, never forced in."""
 
 from __future__ import annotations
 
@@ -10,12 +10,33 @@ from pathlib import Path
 
 from desk.strategy import Timeframe as Span
 from lab import rulebook
+from lab.ladder import Plan
 from lab.ladder_epon import eponymous
+from lab.ladder_set_epon import epon, pooled, store
 from lab.ladder_set_gap import NIGHT_AND_DAY
 from lab.ladder_set_simple import WEATHER
 from lab.spec import Reads, Spec
 
 SIZE = 10  #: most rules in one set
+
+
+#: Sets TEN1, TEN2: each the next ten rules `tens` places, on EPON's lines, judged on the pool.
+PLANS = tuple(
+    Plan(
+        f"TEN{n}",
+        f"set TEN{n}: does a catalogue rule earn on a line the store holds, judged on the pool?",
+        f"TEN{n}",
+        pooled=True,
+    )
+    for n in (1, 2)
+)
+
+
+def judge(home: Path, n: int) -> str:
+    """Set TEN`n` (1 or 2) on the store's lines, on the pool, under its own register."""
+    make, pounds, held = store(home)
+    rules = tens()[n - 1]
+    return epon(home, make(), pounds, held, rules=rules, go=pooled(make), plan=PLANS[n - 1])
 
 
 def refusal(spec: Spec) -> str | None:
