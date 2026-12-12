@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from desk.command import CAPITAL
-from lab import feasibility, ladder
+from lab import feasibility, ladder, verdict
 from lab.feasibility import Earned
 
 
@@ -110,7 +110,15 @@ def test_a_pooled_sets_rule_passes_on_its_basket_row_in_the_sets_table(
     results.write_text(json.dumps({"cell": ["a", "VUKE"]}) + "\n", encoding="utf-8")
     table = results.parent / "sets" / "set9.json"
     table.parent.mkdir()
-    cells = [{"cell": ["a", "VUKE"]}, row("a", "BASKET"), row("b", "BASKET", passed=False)]
+    cells = [
+        {"cell": ["a", "VUKE"], "unrun": {"folds": verdict.POOLED}},
+        row("a", "BASKET"),
+        row("b", "BASKET", passed=False),
+    ]
     table.write_text(json.dumps({"rules": [{"rule": "a", "cells": cells}]}), encoding="utf-8")
     assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
     assert capsys.readouterr().out.startswith("set9: a passed, 0 of 3 asked")
+    cells[0] = {"cell": ["a", "VUKE"], "unrun": {}}  #: lines judged whole: a basket is no answer
+    table.write_text(json.dumps({"rules": [{"rule": "a", "cells": cells}]}), encoding="utf-8")
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
+    assert capsys.readouterr().out.startswith("set9: none passed")
