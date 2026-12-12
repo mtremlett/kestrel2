@@ -527,10 +527,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       The wait is handed in (default: the wall) through the minute, polled and five-minute rounds; the tests end it once every other line has answered. Each still names
       the unanswered line and keeps the rest; no assertion goes but the stopwatch.
       {id: data-round-deadline-on-a-handed-wait; outcome: fl; evidence: his-2026-12-12; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_rounds_deadline_is_the_wait_it_is_handed_never_the_wall}
-- [ ] **Lines asked side by side are proven by meeting, never by a stopwatch** Red record: as data-round-deadline-on-a-handed-wait (1.30 s against a bound of 1.05 s on
-      GitHub, main red 15:51). Root: `tests/unit/test_keeper_live.py:82` and `:346` time sleeping answers. Each first answer waits at a barrier as wide as the client ids:
-      it opens only if that many are asked at once. Driven: one worker in place of the width fails both. The test alone changes.
-      {id: data-side-by-side-by-meeting; outcome: fl; evidence: his-2026-12-12; after: data-round-deadline-on-a-handed-wait; files: tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_round_asks_as_many_lines_at_once_as_it_has_client_ids}
+- [ ] **The one-minute round's two lines are proven asked side by side by meeting, never by a stopwatch** Red record: as data-round-deadline-on-a-handed-wait. Root:
+      `tests/unit/test_keeper_live.py:346` times two sleeping answers. Each waits at a barrier of two: it opens only if both are asked at once. Driven: one worker fails
+      it. The test alone changes. (The polled round's is data-keeper-live-timing-tests-count-not-clock.)
+      {id: data-side-by-side-by-meeting; outcome: fl; evidence: his-2026-12-12; after: data-round-deadline-on-a-handed-wait; files: tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_asks_its_two_lines_at_once_proven_by_their_meeting}
+- [ ] **A polled round whose lines answer slowly is proved to ask them side by side by counting how many asks are in flight at once, never by the stopwatch, so the keeper's timing tests stay green on a loaded PC and the archive-cap card can ship (re-cuts the set-aside data-archive-refusal-capped-in-round: its ship was refused with four wall-clock tests in `test_keeper_live.py` red under load)**
+      Deletes: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line
+      {id: data-keeper-live-timing-tests-count-not-clock; outcome: fl; files: tests/unit/test_keeper_live.py; evidence: check-data-archive-refusal-capped-in-round; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_asks_them_side_by_side_by_the_count_never_the_clock}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1045,13 +1048,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-draw-one-line-stops; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_stops_incident}
 - [x] **An order the broker rejects after accepting it keeps every promise**
       {id: money-faults-order-rejected; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_promises}
-- [x] **The signals the desk did not take, with what their lines did after** (R-PAPER-41, MSG-13; PAPER's paper-extras waits on it):
-      the morning's list (`halt.morning`) and the chain records (`book.intend`/`book.chain`: id, strategy, symbol, session, close,
-      filled, blocker) keep each refused signal, but nothing reads what its line did next, so the week cannot name a missed winner.
-      A new module `desk/missed.py` (registered first in manifest/money.toml): `missed(root, day, archive, upto)` gives each signal of
-      day whose chain filled nothing under a blocker, a line not read left out, with its line's close then and at upto and the move
-      in percent, typed, oldest first. Data in, data out; no message, no file written. Gate, written first: a GATE-refused buy whose
-      line rose from 10 to 11 is named with +10%, and a filled signal of the same day is never named. Model: sonnet.
+- [x] **The signals the desk did not take, with what their lines did after** (MSG-13)
       {id: money-missed-signals; files: desk/missed.py, tests/unit/test_missed.py, manifest/money.toml; check: tests/unit/test_missed.py::test_a_refused_buy_is_named_with_its_lines_later_move_and_a_filled_one_never}
 - [x] **A parked list saved by Excel or Notepad is read, never refused**
       {id: money-handpark-bom; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_parked_file_saved_with_a_byte_order_mark_parks_its_symbol}
@@ -1067,15 +1064,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-round-start-blip-sends-none; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_reading_the_fills_at_the_rounds_start_sends_nothing_and_lists_each_signal_under_the_broker}
 - [x] **A gateway blip while the desk looks for shares it did not buy ends that look alone, never the paper day**
       {id: money-strangers-blip-one-look; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_looking_for_shares_the_desk_did_not_buy_names_it_and_the_rounds_orders_go}
-- [x] **A loss carries its date, so one day's loss can never refuse another day's buy** (red record: Mon 23 Nov,
-      Friday's loss refused every Monday buy, #2039; pattern 27's debt, 'a loss has no date'; root-blocker row 11 (notes register);
-      his Fri 11 Dec 11:47 'they need to be top priority'): `day_parts.standing` takes the day's loss as 'the pounds the week's
-      last record lost', a bare Decimal found by its place in the list, so which day it belongs to is never checked. Root: a typed
-      loss, the session it was made in and its pounds, made once from a Record; the day limit compares only the loss dated the
-      session `risk.loss_limit` guards, and the week limit sums the losses dated in the week. No date guessed from position. Gate,
-      written first: a Friday record losing past the day limit and a Monday with no record yet: Monday's buy passes and the
-      standing names Friday's loss by its date under the week; a Monday record past the limit refuses Monday's next buy.
-      Money path: A6 blind review. Model: sonnet.
+- [x] **A loss carries its date, so one day's loss can never refuse another day's buy**
       {id: money-loss-carries-its-date; outcome: fl; evidence: his-2026-12-11; files: desk/day_parts.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_a_loss_carries_its_date_so_fridays_never_refuses_mondays_buy}
 - [x] **SimCity's gap promise reads the desk's halt by its type, never its words and a rebuilt order** (red record: #2799, a
       gap's loss from an old buy price; pattern 20's debt, 'SimCity's promises match text and their own sums, not the desk's
