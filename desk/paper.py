@@ -381,13 +381,18 @@ class Slow(Generic[T]):
         return self.talk(wire, send)
 
 
+class Spent(TimeoutError):
+    """The conversation's whole time limit is gone: no further wait can help, unlike a step's
+    silence, which a caller may wait out."""
+
+
 class _Deadline:
     """The gateway's wire under one overall time limit: each read waits only what is left of it,
     so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
 
     def __init__(self, link: socket.socket, step: float, limit: float) -> None:
         self.link, self.step = link, step
-        self.end = time.monotonic() + limit
+        self.limit, self.end = limit, time.monotonic() + limit
         self.kept = b""  # bytes read so far of a read a silence cut short: the next read goes on
 
     def read(self, size: int) -> bytes:
@@ -396,7 +401,9 @@ class _Deadline:
         read kept, so asking again goes on from them (a `makefile` reader is dead after one)."""
         while len(self.kept) < size:
             if (left := self.end - time.monotonic()) <= 0:
-                raise TimeoutError("the overall time limit of the conversation is spent")
+                raise Spent(
+                    f"the overall time limit of the conversation, {self.limit:g} s, is spent"
+                )
             self.link.settimeout(min(left, self.step))
             if not (chunk := self.link.recv(size - len(self.kept))):
                 break

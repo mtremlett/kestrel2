@@ -286,6 +286,19 @@ def test_a_read_that_timed_out_is_asked_again_and_gives_the_whole_message() -> N
         assert paper.receive(cast(BinaryIO, wire)) == paper.receive(cast(BinaryIO, wire))
 
 
+def test_a_spent_overall_limit_is_told_apart_from_a_steps_silence() -> None:
+    """A step's silence is a plain TimeoutError; once the whole limit is gone, `Spent`."""
+    mine, theirs = socket.socketpair()
+    with mine, theirs:
+        wire = paper._Deadline(mine, 0.05, 0.3)
+        with pytest.raises(TimeoutError) as quiet:
+            wire.read(4)
+        assert not isinstance(quiet.value, paper.Spent)
+        time.sleep(0.3)
+        with pytest.raises(paper.Spent, match="0.3 s"):
+            wire.read(4)
+
+
 def test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline() -> None:
     """One bars message's body a byte every 0.1 s: it ends at its 0.6 s."""
     import threading
