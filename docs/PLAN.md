@@ -1859,7 +1859,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
-- [ ] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (GRID; LAD-03, B6; his 12 Dec "FIX AT ROOT" of the grid's 0 winners.) Measured 12 Dec on planted edges, 35 lines,
+- [x] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (GRID; LAD-03, B6; his 12 Dec "FIX AT ROOT" of the grid's 0 winners.) Measured 12 Dec on planted edges, 35 lines,
       1,680 trials: a true yearly Sharpe of 1.09 won 5 of 5, 0.76 won 2 of 5, 0.53 none, no edge none of 3. The misses were folds at a positive t under 2, where the five checks fail a year
       only when it is two errors below nothing; the board also asks a plateau, which they do not. Wanted: the ALL row asks `verdict`'s own years and luck answers, one home, the family's
       whole trial count kept; a single line's row is unchanged. No figure is picked to let a named rule through: the planted worlds, no edge among them, are in the test. A6 blind review.
