@@ -29,8 +29,7 @@ the rates, the trials and family counted, the reproductions and numpy's version.
 that key is skipped; change any and it is judged again. A cell that could not be judged (a line
 parked or stale, a short history, a day with no rate) keeps its reason and key, and is judged
 again only when the key differs; one with no key (its bars could not be read) is tried again
-after 30 minutes. A row is appended only when it differs from the cell's last. A cut line is cut
-off.
+after 30 minutes. A row is appended only when it differs from the cell's last.
 
 The sets as a command - SET EPON and the `python -m lab.ladder` door - are `lab/ladder_sets.py`.
 Split out of it (O79): the results file read by offset (`lab/ladder_kept.py`), the set's

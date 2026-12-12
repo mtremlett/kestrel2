@@ -14,9 +14,9 @@ a trial out. A cell's name is its rule and the first twelve letters of the hash 
 (its class in `desk/strategy.py` and all it names there), its line and venue and its window,
 so the same cell run again (a restart, mended bars) is the same trial, and the same rule on
 another line or window is another. A rule that is changed is new trials, never a free second
-look: the hash is in the name. A fold is no trial of its own: nothing is picked from it.
-A candidate that is no cell is entered
-under any name that tells it apart. A trial asked of two questions counts in each.
+look: the hash is in the name. A fold is no trial of its own: nothing is picked from it. A
+candidate that is no cell is entered under any name that tells it apart. A trial asked of two
+questions counts in each.
 
 Nothing begins a count without a word. A register that is not there, or is empty, is
 refused: a new one is started on purpose, once, with `start`. A question is opened on

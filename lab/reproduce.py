@@ -6,8 +6,7 @@ The published rules (`lab/published.py`) hold the code to the rule's words on sh
 worked by hand. This holds it to the author's result: the same code on the same market over
 the same years should give what the book gives. Where it does not, the rule as coded, the
 prices or the way of counting differ from the author's, and a verdict on the desk's own
-market would be a verdict on something else. The old desk listed twenty-one published rules
-and reproduced none of them, for want of the figures.
+market would be a verdict on something else.
 
 A FIGURE is the author's (or, labelled so, a replication's: SECOND HAND below), written down
 before anything is run: the source, the market, the period, where the test fills an order,
@@ -47,11 +46,10 @@ each month's first day, R-RUNGS-56); code that is not
 the published rule; a period in which the rule made no trade. One number outside its
 nearness and the figure is not reproduced, and each number made is given beside the author's.
 
-THE FIRST RUNG WAITS (`settled`). A rule with an author's figure on file is given no verdict on
-the desk's market until every such figure's reproduction is handed over: of the figure as it is
-on file, made by the code as it now is, and the same in every number. A rule with no figure on
-file is judged, and its verdict says that no author's result stands behind it. What is handed
-over is `reproduce`'s own answer: the rung does not read the author's bars again.
+THE FIRST RUNG WAITS (`settled`) until every such figure's reproduction is handed over: of the
+figure as it is on file, made by the code as it now is, and the same in every number. A rule with
+no figure on file is judged, and its verdict says that no author's result stands behind it. What
+is handed over is `reproduce`'s own answer: the rung does not read the author's bars again.
 
 A FIGURE GOES ON FILE only from the page that printed it, the author's or a replication's,
 read at the time and never from memory, and only once the desk holds the rule as the page
@@ -63,8 +61,7 @@ SECOND HAND, AND LABELLED SO (his ruling, 14 November 2026: no book is bought). 
 author's table is not to be had free, the best replication somebody else has published stands
 in: a figure whose `hand` is SECOND, its source saying who ran it and when. Where two such
 sources of one test (the same rule, market, period and fills) print different numbers, the
-range they give is the figure (`Stated.between`), and the desk's must land inside it. A
-verdict carries its figures, so whose result stands behind it is read from the verdict.
+range they give is the figure (`Stated.between`), and the desk's must land inside it.
 """
 
 from __future__ import annotations

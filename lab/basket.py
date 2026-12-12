@@ -29,8 +29,6 @@ ratio, so a year's scale cancels between the two).
 PRE-REGISTERED AND FROZEN (docs/DECISIONS.md, R-RUNNER-225, easing 4). PASS when the basket's
 Sharpe is at least the market's, OR its return is at least KEEPS (80%) of the market's and its
 worst fall at most FALL (60%) of the market's. Otherwise FAIL: the rung has a bar, not a doubt.
-A basket that loses a little but falls half as far passes; one that matches the market's return
-with its whole fall fails unless it matches its Sharpe as well.
 
 FAILING FAIRLY (LAD-06). No day is a FAULT in the test; under MIN_TRADES days, THIN, never a
 fail. Refused loudly: series of different lengths; a series with no spread (no Sharpe to read).
@@ -38,7 +36,7 @@ fail. Refused loudly: series of different lengths; a series with no spread (no S
 THE DAYS (`days`). The market's day is its close over the close before, in pounds at each day's
 rate. The basket's day is the pounds its trades sold that day made after every cost, a part of the
 capital (0 on a day none sold). Both run over the market's bars from the basket's first buy to its
-last sale. The basket sits in cash between trades, which its fall and its return show fairly.
+last sale.
 
 BEHIND THE LADDER'S ONE SWITCH. `grade` gives its answer only while `lab/verdict.py`'s EASED is
 on, and None while off, so nothing else changes; `row` reads it. It lives here, never as a
