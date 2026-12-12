@@ -516,7 +516,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-locked-store-names-holder; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, desk/keeper_live.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_roll.py::test_a_writer_refused_beside_a_roll_is_told_the_long_file_and_the_rolls_name}
 - [x] **The roll holds the long database only while it writes, so headstart's round begins beside it**
       {id: data-roll-reads-before-its-lock; outcome: fl; evidence: his-2026-12-12; after: data-locked-store-names-holder; files: desk/keeper_live.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_roll.py::test_a_writer_on_the_long_database_begins_its_round_while_the_roll_still_reads}
-- [ ] **The three rounds' deadline tests run on a wait they are handed, never the wall clock** Red record: `tests/unit/test_keeper_live.py` red under load Fri 20:03, Sat
+- [x] **The three rounds' deadline tests run on a wait they are handed, never the wall clock** Red record: `tests/unit/test_keeper_live.py` red under load Fri 20:03, Sat
       15:42 and 15:51 (A3: a flaky test is a bug). Root: `_answered` (`desk/keeper_live.py:183`) reads `time.monotonic` itself, so its tests race 0.3 s against a busy PC.
       The wait is handed in (default: the wall) through the minute, polled and five-minute rounds; the tests end it once every other line has answered. Each still names
       the unanswered line and keeps the rest; no assertion goes but the stopwatch.
@@ -3287,7 +3287,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       1.5 passes luck and years in eighteen or more, one with no edge in none; luck at 2.5 is INCUBATE; any one of the five failed is FAIL; a sixth
       answer handed in is refused; more rules tried raises the bar. A6 blind review. Model: opus.
       {id: rungs-five-checks-rule; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_the_five_checks_give_one_answer_and_a_sixth_is_refused}
-- [ ] **A ladder pass that judged nothing, or whose cells ended in errors, is never published** (LAD-03; his "I need all previous blockers and issues to be mitigated".) A cell
+- [x] **A ladder pass that judged nothing, or whose cells ended in errors, is never published** (LAD-03; his "I need all previous blockers and issues to be mitigated".) A cell
       that ended in an error holds no rung answers, so `ladder_parts.faults` counts it neither as a cell nor as a fault, and `folds.published` passes 0 of 0. Wanted: an
       errored cell is a FAULT cell, and a set with no judged cell is withheld, each in words. The pinned answer for no cells changes: its reason in the lane's
       DECISIONS part. A6 blind review.
