@@ -38,6 +38,7 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.folds import YEARS
 from lab.ladder import FIRST, Plan
+from lab.ladder_parts import HANDED, Handed, leave
 from lab.rung import Answer, Rates
 
 SPARE = 2  #: cores left to the rest of the PC
@@ -418,8 +419,9 @@ def _warm(unit: Unit) -> None:
         return
 
 
-def _group(task: Task) -> list[verdict.Row]:
-    """One group's rows, each cell's as `ladder._one` makes it."""
+def _group(task: Task) -> tuple[list[verdict.Row], Handed]:
+    """One group's rows, each cell's as `ladder._one` makes it, and what its cells leave the
+    baskets (`ladder_parts.leave`): their first rungs and stress books, made here, in the worker."""
     group, rule_cells, tagged, was, now, registers = task
     shared = ladder.Shared(rule_cells, registers)
     rows: list[verdict.Row] = []
@@ -429,7 +431,21 @@ def _group(task: Task) -> list[verdict.Row]:
         except Exception as error:  # noqa: BLE001 - a cell's break is its row, not the set's end
             rows.append(_broke(c, tagged, now, f"{type(error).__name__}: {error}"))
         _beat()
-    return rows
+    #: a cell that broke or waits has no row of judgment: the basket meets it as it always did
+    judged = [c for c, row in zip(group, rows, strict=True) if "error" not in row]
+    try:
+        return rows, leave(judged, shared, _held["bars"], _held["pounds"])
+    except (
+        ArithmeticError,
+        LookupError,
+        AttributeError,
+        TypeError,
+        ValueError,
+        OSError,
+        MemoryError,
+    ):
+        #: a saving only: whatever breaks it, the basket judges what it was not handed
+        return rows, Handed()
 
 
 def _slices(task: Task, size: int) -> list[Task]:
@@ -501,7 +517,11 @@ def _read(
             _await(pool, watch, done, rule)
         asked = [pool.submit(_group, part) for part in _slices(task, pool.size)]
         start(n + AHEAD)
-        yield task, [row for future in asked for row in _await(pool, watch, future, rule)]
+        got = [_await(pool, watch, future, rule) for future in asked]
+        for _, left in got:
+            HANDED.firsts |= left.firsts
+            HANDED.books |= left.books
+        yield task, [row for rows, _ in got for row in rows]
 
 
 def _append(out: BinaryIO, task: Task, rows: Sequence[verdict.Row], tally: Counter[str]) -> None:

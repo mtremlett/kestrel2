@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
+import pytest
+from test_lab_ladder import EDGE, ISF, VUSA, _door, _set
 from test_lab_stress import GFC, MAY, _flash, _stress
 
-from lab import stress
+from lab import ladder, ladder_pool, ladder_table, stress, trials, verdict
 from lab.rung import Answer
 from lab.stress import Stressed
 
@@ -42,3 +46,32 @@ def test_a_baskets_stress_is_its_pooled_books_worst_never_its_worst_lines() -> N
         [replace(bad, gap=gap), replace(idle, gap=replace(gap, lost=gap.lost * 3))]
     )
     assert both.gap is not None and both.gap.lost == gap.lost * 2
+
+
+def test_publishing_a_judged_set_judges_no_line_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Red record: EPON's pass judged its last cell 19:37 and published 22:55, one core busy. The
+    workers hand back each line's first rung and stress book; the basket pools those, and its row
+    equals the one made by judging every line again."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
+    rule = done[0].strategy
+    again = ladder_table.baskets(door, {}, done, [rule], ladder.FIRST)
+    monkeypatch.setitem(ladder_pool._held, "bars", door)
+    monkeypatch.setitem(ladder_pool._held, "pounds", {})
+    register = tmp_path / "x.trials.jsonl"
+    trials.start(register)
+    trials.ask(register, ladder.FIRST.question)
+    trials.enter(register, ladder.FIRST.question, [trials.name(c) for c in done])
+    at = datetime(2026, 12, 1, tzinfo=UTC)
+    task: ladder_pool.Task = (done, done, (ladder.FIRST.tag, 1), [None, None], at, tmp_path)
+    _, handed = ladder_pool._group(task)
+    assert set(handed.firsts) == set(done) and len(handed.books) == 2
+
+    def never(*_: object) -> None:
+        raise AssertionError("a line judged again at publishing")
+
+    monkeypatch.setattr(verdict, "ready", never)
+    monkeypatch.setattr(stress, "judge", never)
+    assert ladder_table.baskets(door, {}, done, [rule], ladder.FIRST, 0, handed) == again

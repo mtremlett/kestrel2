@@ -36,6 +36,7 @@ from lab.folds import Pooled
 from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
 from lab.rung import Answer, Rates, Verdict
+from lab.stress import Stressed
 from lab.verdict_parts import (
     COLUMNS as COLUMNS,
 )
@@ -178,17 +179,17 @@ def judge(
     first: Verdict | None,
     surface: plateau.Surface | plateau.Fixed | None,
     among: Deflated | None,
+    books: dict[Cell, Stressed] | None = None,
 ) -> dict[str, Any]:
     """Every rung's answer with its reason, the rungs not run with theirs, the verdict's.
     The folds are the rule's, pooled over its lines: `pooled` is asked only when they are read.
     `first` the cell's first rung if run already; `surface` its rule at its settings, or FIXED,
-    else built here (`_plateaued`); `among` its look (`_charged`)."""
+    else built here (`_plateaued`); `among` its look (`_charged`); `books` keeps its stress book."""
     try:
         reproduce.settled(c.strategy, made)
     except ValueError as missed:  #: the rule as coded is not the author's: no verdict on ours
         return {"rungs": {"reproduce": [Answer.FAIL.name, str(missed)]}, "every": False}
     verdict = first or ready(c, own, pounds, made)
-    settings = Settings(CAPITAL)
     one = _charged(c, verdict, count, among)
     rungs = named(verdict, one, c.strategy if EASED else None)
     if rungs["first"][0] == Answer.FAIL:  #: the first rung failed:
@@ -200,10 +201,10 @@ def judge(
     rungs["folds"] = _folded(pooled)
     rungs["market"] = _marketed(market.judge(verdict, own, beside, held, pounds), beside, rungs)
     rungs["regime"] = _weathered(own, verdict, made)
-    rungs["stress"] = stress_answer([(c, own)], settings, pounds, made)
+    rungs["stress"] = stress_answer([(c, own)], Settings(CAPITAL), pounds, made, books)
     if stops(rungs, verdict.t):  #: a hard fail: the shuffle is not run
         return _stopped(verdict, rungs, unrun, one)
-    if (last := shuffled(c, own, settings, pounds, rungs, made, EASED)) is not None:
+    if (last := shuffled(c, own, Settings(CAPITAL), pounds, rungs, made, EASED)) is not None:
         rungs["shuffle"] = last
     answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
     #: the plateau is no input of the one answer (neither HARD nor SCORED): it gates `every`
@@ -212,7 +213,7 @@ def judge(
         "trades": len(verdict.trades),
         "rungs": reported(rungs),
         "drawdown": drawdowns([t.gross - t.costs.total for t in verdict.trades], trials.name(c)),
-        "holding": _held(verdict, own, beside, held, pounds, settings),
+        "holding": _held(verdict, own, beside, held, pounds, Settings(CAPITAL)),
         "unrun": unrun,
         "every": answer == Answer.PASS.name and gates(rungs),
     } | ({} if answer is None else {"answer": answer})
@@ -303,15 +304,18 @@ def stress_answer(
     settings: Settings,
     pounds: Rates,
     made: Sequence[Reproduction] = (),
+    kept: dict[Cell, Stressed] | None = None,
 ) -> Pair:
     """The stress rung on a rule's lines as one book (a basket's, or a line's alone), each on its
-    whole history behind the rule's reproductions; a FAULT where one cannot be asked."""
+    whole history behind the rule's reproductions; a FAULT where one cannot be asked. `kept`: each
+    line's own book by its cell, read where held and added where made, so a line is stressed once
+    (the workers hand theirs to the basket)."""
+    kept = {} if kept is None else kept
     try:
-        books = [
-            stress.judge(replace(c, start=own[0].day), own, settings, pounds, made)
-            for c, own in lines
-        ]
-        return stress.pooled(books).judged()
+        for c, own in lines:
+            if c not in kept:
+                kept[c] = stress.judge(replace(c, start=own[0].day), own, settings, pounds, made)
+        return stress.pooled([kept[c] for c, _ in lines]).judged()
     except ValueError as cannot:  #: a fault in the test, said as one with its reason
         return Answer.FAULT, f"the stress scenarios could not be run: {cannot}"
 

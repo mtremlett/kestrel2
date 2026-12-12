@@ -14,12 +14,22 @@ from desk import keeper
 from desk.command import CAPITAL
 from desk.orders import Settings
 from desk.store import Bar
-from lab import basket, batch, history_bars, ladder, market, reproduce, tape, trials, verdict
+from lab import (
+    basket,
+    batch,
+    history_bars,
+    ladder,
+    market,
+    reproduce,
+    tape,
+    trials,
+    verdict,
+)
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
 from lab.ladder_kept import Kept
-from lab.ladder_parts import FAILED, NOT_PUBLISHED, _made, _resolve, faults
+from lab.ladder_parts import FAILED, HANDED, NOT_PUBLISHED, Handed, _made, _resolve, faults
 from lab.ladder_survivors import survivorship_said
 from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
@@ -53,7 +63,8 @@ def publish(
     behind = [known(bars)] if plan.known else []  #: EPON's known answer, its line and its fate
     stop, shown = stop + [k for k, met in behind if not met], shown and all(m for _, m in behind)
     if verdict.EASED:  #: easing 2: each rule's lines also judged pooled, one basket a rule
-        rows += baskets(bars, pounds, todo, rules, plan, len(left))
+        rows += baskets(bars, pounds, todo, rules, plan, len(left), HANDED)
+        HANDED.spend()  #: used once: a later set is never read through this one's
     sets = home / FOLDER / "sets"
     table = verdict.write_table(
         sets, plan.tag, plan.question, rows, rules, count, ladder.rungs_built()
@@ -121,12 +132,16 @@ def baskets(
     rules: Sequence[str],
     plan: Plan,
     unjudged: int = 0,
+    handed: Handed | None = None,
 ) -> list[verdict.Row]:
     """One basket row for each rule that has a line to pool: the lines' first rungs (a line that
     cannot be read or that the sizing refuses is left out), handed the rule's folds pooled over
     those lines, their pooled books' stress and the rungs read on their pooled trades, each a look
     among the set's baskets, one a rule, and one for each of the set's `unjudged` rules (L18: never
-    every line the register ever held; B6: a set cut short charges the looks it has yet to take)."""
+    every line the register ever held; B6: a set cut short charges the looks it has yet to take).
+    `handed`: the first rungs and stress books the pass's workers left; a line it holds is never
+    judged again here, only one the pass did not judge (kept from before) is."""
+    handed = Handed() if handed is None else handed
     behind: dict[str, tuple[Reproduction, ...]] = {}
     pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs]]()
     for rule in rules:
@@ -136,9 +151,11 @@ def baskets(
                 made, own, _ = _resolve(c, bars)
                 if made in held:  #: its proxy's cell, pooled already
                     continue
-                reproduced = _made(rule, behind, bars)
-                first = verdict.ready(made, own, pounds, reproduced)
-                if not first.refused:
+                if c in handed.firsts:
+                    first = handed.firsts[c]
+                else:
+                    first = verdict.ready(made, own, pounds, _made(rule, behind, bars))
+                if first is not None and not first.refused:
                     held[made] = (first, own)
             except FAILED:
                 continue
@@ -147,7 +164,7 @@ def baskets(
         firsts = [first for first, _ in held.values()]
         lines = [(made, own) for made, (_, own) in held.items()]
         stressed, why = verdict.stress_answer(
-            lines, Settings(CAPITAL), pounds, _made(rule, behind, bars)
+            lines, Settings(CAPITAL), pounds, _made(rule, behind, bars), handed.books
         )
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
         #: the folds and the stress are the rule's; the declared rungs read on the trades alone
