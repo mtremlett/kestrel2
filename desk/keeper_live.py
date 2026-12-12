@@ -30,6 +30,9 @@ PER_RUN = (
 MINUTE_ROUND_SECONDS = (
     45.0  #: how long the one-minute round waits for answers: inside the job's 55 s
 )
+POLLED_ROUND_SECONDS = (
+    1500.0  #: how long a polled round waits for answers: inside the runner's 1800 s
+)
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
@@ -266,7 +269,7 @@ def polled_round(
         for line in rota
         if venues.open_at(line.venue, now) or venues.open_at(line.venue, now - settled)
     ]
-    stale, _ = _asked(hot, mine, now, ask, len(live.POLLED_CLIENTS[minutes]))
+    stale, _ = _asked(hot, mine, now, ask, len(live.POLLED_CLIENTS[minutes]), POLLED_ROUND_SECONDS)
     refusals = sum("pacing" in words.lower() for words in stale)
     words = (
         f"polled {minutes}-minute round: {len(mine)} requests, {len(stale)} stale, "
