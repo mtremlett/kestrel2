@@ -20,7 +20,7 @@ from desk.broker import Fill
 from desk.command import CAPITAL
 from desk.incubation import INC
 from desk.lines import LINES
-from desk.orders import Settings
+from desk.orders import HOLDINGS, Settings
 from desk.rounds import KILLED_ON
 from lab import basket, ladder, promotion, trials, verdict
 from lab.basket import NAME as BASKET
@@ -33,14 +33,15 @@ RULE, DAY, SET = "breakout_20_10", date(2026, 1, 1), 100  #: SET: trials its reg
 
 def _row(rule: str = RULE, answer: str = "PASS", **rungs: str) -> dict[str, Any]:
     """The ladder's row for the rule's basket: every rung asked of it passed, but those given."""
-    named = dict.fromkeys((*promotion.READ, *basket.asked()), "PASS") | rungs
+    named = dict.fromkeys(basket.asked(), "PASS") | rungs
     said = {name: [one, f"{name}'s reason"] for name, one in named.items()}
+    said["survival"][1] = f"worst fall 9.0%, books of {HOLDINGS} places"
     line = {"cell": [rule, *basket.NAME], "rungs": said, "answer": answer, "trials": SET}
     return line | {"every": True, "unrun": {}}
 
 
-ON_PAPER = Candidate(_row(), DAY, Kill(Decimal(300), 4), SET)
-TWO = Candidate(_row(), DAY, Kill(Decimal(300), 2), SET)
+ON_PAPER = Candidate(_row(), DAY, Kill(Decimal(300), 4), SET, HOLDINGS)
+TWO = Candidate(_row(), DAY, Kill(Decimal(300), 2), SET, HOLDINGS)
 
 
 def _buy(day: int, line: str = "VUSA", rule: str = RULE, order: int | None = None) -> Fill:
@@ -79,23 +80,39 @@ def _stand(
 def test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite() -> None:
     #: a line claiming a pass its own rungs do not give (a thin worst fold, the market
     #: failed), a line that says less, one short of a named rung, one listing unrun rungs
-    thin, beaten = _row(folds="THIN"), _row(answer="THIN", market="FAIL")
+    thin, beaten = _row(years="THIN"), _row(answer="THIN", market="FAIL")
     del (short := _row())["rungs"]["market"]
     unrun = _row() | {"unrun": {"costs": "declares no rung"}}
     faber = _row("faber_tactical") | {"unrun": {"reproduce": NO_FIGURE}}
-    #: the one verdict rule (L19): a WEAK soft rung passes; a WEAK hard gate or yearly stop never
-    assert Candidate(_row(regime="WEAK", stress="WEAK"), DAY, ON_PAPER.kill, SET).strategy == RULE
-    hard = [_row(deflated="WEAK"), _row(shuffle="FAIL"), _row(yearly="WEAK"), _row(regime="FAIL")]
+    #: the five checks alone read: the old rungs, failed, change nothing; one short of any
+    #: check never
+    assert Candidate(_row(regime="FAIL", ci="FAIL"), DAY, ON_PAPER.kill, SET, HOLDINGS).rule == RULE
+    hard = [_row(**{name: "WEAK"}) for name in basket.asked()]
+    hard += [
+        _row(luck="DOUBT"),
+        _row(survival="FAIL"),
+        _row() | {"every": False},
+        _row(costs="FAIL"),
+    ]
     del (silent := _row())["unrun"]  #: a line that does not say what was unrun
-    hard += [_row(ci="FAIL") | {"every": False}, silent]
-    for row in (thin, beaten, _row(answer="DOUBT"), _row(folds="OK"), short, unrun, faber, *hard):
+    for row in (
+        thin,
+        beaten,
+        _row(answer="DOUBT"),
+        _row(answer="INCUBATE"),
+        short,
+        unrun,
+        faber,
+        silent,
+        *hard,
+    ):
         with pytest.raises(ValueError, match="has not passed the ladder"):
-            Candidate(row, DAY, ON_PAPER.kill, SET)
+            Candidate(row, DAY, ON_PAPER.kill, SET, HOLDINGS)
     for judged, register in ((SET, SET + 1), (None, 0), (SET, 0)):
         with pytest.raises(ValueError, match=f"judged against {judged} trials, .* {register}"):
-            Candidate(_row() | {"trials": judged}, DAY, ON_PAPER.kill, register)
+            Candidate(_row() | {"trials": judged}, DAY, ON_PAPER.kill, register, HOLDINGS)
     with pytest.raises(ValueError, match="no strategy of the desk's"):
-        Candidate(_row("a_hunch"), DAY, ON_PAPER.kill, SET)
+        Candidate(_row("a_hunch"), DAY, ON_PAPER.kill, SET, HOLDINGS)
     #: the condition is written before the first paper buy, sold since or still held
     for early in ([_trip(0, 3, "50")], []):
         with pytest.raises(ValueError, match="bought on .* not after its kill condition"):
@@ -224,7 +241,7 @@ def test_the_kill_condition_written_first_kills_and_nothing_after_revives() -> N
     row = _stand(losers)
     assert row.answer is Answer.FAIL
     #: the day's run is given the killed strategies, the living left out
-    alive = Candidate(_row("trend_50_200"), DAY, ON_PAPER.kill, SET)
+    alive = Candidate(_row("trend_50_200"), DAY, ON_PAPER.kill, SET, HOLDINGS)
     fills = [trip.buy for trip in losers]
     assert promotion.killed([ON_PAPER, alive], fills, losers) == {RULE}
     assert promotion.killed([TWO, alive], fills, losers[4:]) == frozenset()
@@ -261,8 +278,8 @@ def test_an_old_row_without_its_authors_figure_is_never_promoted() -> None:
     owed = {"unrun": {"reproduce": NO_FIGURE}}
     for old in (RULE, "donchian_fade_chop", "faber_tactical"):
         with pytest.raises(ValueError, match="has not passed the ladder: unrun"):
-            Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET)
-    assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET).strategy == RULE
+            Candidate(_row(old) | owed, DAY, ON_PAPER.kill, SET, HOLDINGS)
+    assert Candidate(_row(RULE), DAY, ON_PAPER.kill, SET, HOLDINGS).strategy == RULE
 
 
 def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
@@ -282,13 +299,32 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
     won = basket.row(7, RULE, calm, looks, Answer.PASS, market, ran, survived)
     assert (won["answer"], won["unrun"], verdict.goes(won)) == ("PASS", {}, True)
     assert set(basket.asked()) <= set(won["rungs"])
-    #: until promotion reads the five checks (its own card), it refuses a row it cannot read
-    with pytest.raises(ValueError, match="has not passed the ladder"):
-        Candidate(won, DAY, kill, looks)
     #: a line alone, every rung passed on it, promotes nothing
     for cell in ([RULE, "VUSA", "LSE"], [RULE]):
         with pytest.raises(ValueError, match="a line alone promotes nothing"):
-            Candidate(_row() | {"cell": cell}, DAY, kill, looks)
+            Candidate(_row() | {"cell": cell}, DAY, kill, looks, HOLDINGS)
+
+
+def test_a_five_check_pass_is_a_candidate_at_its_monte_carlo_size_and_no_larger() -> None:
+    ran = basket.LadderRungs(())
+    kill, looks = ON_PAPER.kill, 50
+    calm = [_line_verdict(s, CALM) for s in LINE_NAMES]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(verdict, "EASED", True)
+        patch.setattr(basket, "grade", lambda *_: (Answer.PASS, "planted"))
+        patch.setattr(basket, "_marked_days", lambda *_: ((Answer.PASS, ""),) * 2)
+        market = basket.Against(LINES[0], (), {}, {})
+        survived = (Answer.PASS, f"worst fall 9.0%, books of {HOLDINGS} places")
+        won = basket.row(7, RULE, calm, looks, Answer.PASS, market, ran, survived)
+    assert won["answer"] == "PASS" and promotion.passed_size(won) == HOLDINGS
+    assert Candidate(won, DAY, kill, looks, HOLDINGS).size == HOLDINGS
+    assert Candidate(won, DAY, kill, looks, 1).size == 1, "a smaller size is allowed"
+    for size in (HOLDINGS + 1, 0):
+        with pytest.raises(ValueError, match=f"{size} places, its Monte Carlo passed at"):
+            Candidate(won, DAY, kill, looks, size)
+    silent = {**won, "rungs": {**won["rungs"], "survival": ["PASS", "no places said"]}}
+    with pytest.raises(ValueError, match="names no places"):
+        Candidate(silent, DAY, kill, looks, 1)
 
 
 def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> None:
@@ -328,7 +364,9 @@ def test_an_incubate_row_is_promoted_only_on_its_paper_record_and_his_yes() -> N
     with pytest.raises(ValueError, match=f"judged against {SET} trials, .* {SET + 1}"):
         Incubating(basket, DAY, ON_PAPER.kill, SET + 1)
     with pytest.raises(ValueError, match="has not passed the ladder"):
-        Candidate(basket, DAY, ON_PAPER.kill, SET)  #: INCUBATE never goes on as a candidate
+        Candidate(
+            basket, DAY, ON_PAPER.kill, SET, HOLDINGS
+        )  #: INCUBATE never goes on as a candidate
 
 
 def test_an_incubate_row_with_a_rung_unrun_never_goes_on_paper() -> None:
