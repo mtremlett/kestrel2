@@ -95,13 +95,14 @@ def test_a_plant_keeps_each_years_moves_and_pays_its_push_on_the_rules_own_first
 def test_a_delayed_edge_is_lost_to_the_rule_as_its_lag_grows() -> None:
     """The delayed copies land the same pushes earlier: the realised Sharpe, rungs off, falls at
     lag 1 under a fifth of the edge's (each push on the day the rule decides, never paid) and at 5
-    and 20 under 70% of it (paid only where a push falls inside the trade before)."""
+    and 20 under 75% of it (paid only where a push falls inside the trade before; 70% while a
+    trade's gain was booked whole on its sale: marked to each close the lag-20 copy reads 0.715)."""
     seen = [
         power.realised(WORLD, power.planted(WORLD.real, WORLD.lines, push, lag, 0))
         for push, lag in ((0.06, 0), (0.06, 1), (0.06, 5), (0.06, 20))
     ]
     edge, *late = seen
-    assert late[0] < 0.2 * edge and max(late) < 0.7 * edge, seen
+    assert late[0] < 0.2 * edge and max(late) < 0.75 * edge, seen
 
 
 def test_a_stop_is_named_by_its_answer_and_a_refused_bar_is_withheld_never_met() -> None:

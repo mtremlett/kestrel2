@@ -164,6 +164,17 @@ def _killed(root: Path) -> frozenset[str]:
     return frozenset(words[0] for words in names if words)
 
 
+def _market(
+    saved: Mapping[Line, Sequence[Bar]], out: Collection[str], venue: str
+) -> dict[str, Sequence[Bar]]:
+    """The index bars the buyers' market filter reads, never traded; an index line left out is
+    handed empty, so every buy of the round is refused naming it (R-RUNNER-544)."""
+    index = trend.INDEX[venue]
+    return {ln.symbol: s for ln, s in saved.items() if ln.symbol == index} or (
+        {index: ()} if index in out else {}
+    )
+
+
 def _round(
     desk: Desk,
     broker: placing.Paper,
@@ -180,7 +191,7 @@ def _round(
     today = now.date()
     kept = desk.held(today)
     saved, out, last = _fit(kept, venue, today)
-    market = {ln.symbol: s for ln, s in saved.items() if ln.symbol == trend.INDEX[venue]}
+    market = _market(saved, out, venue)
     if only:  #: the round again: just the lines whose orders the desk cancelled, the index apart
         saved, out = {ln: s for ln, s in saved.items() if ln.symbol in only}, []
 
@@ -206,7 +217,7 @@ def _round(
     bar_rounds._bar_notes(desk.root, now, venue, hourly)  #: hourly alone
     words = f"{VENUES[venue]}, today's orders: {'; '.join(said) or 'none sent in this round'}."
     held = _held_out(desk.root, out, kept[1], last)
-    index = trend.INDEX[venue]  #: left out, the market filter passes every buy (R-MONEY-83)
+    index = trend.INDEX[venue]  #: left out, the buyers read it empty and refuse every buy
     blind = f" The market filter read no index this round: {index}, its index line, left out."
     blind *= index in out
     out = [symbol for symbol in out if symbol not in held]

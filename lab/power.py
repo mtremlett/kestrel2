@@ -149,11 +149,11 @@ def realised(world: World, door: Bars) -> float:
     for one in cells:
         made, own, _ = ladder._resolve(one, door)
         try:
-            firsts.append(verdict.ready(made, own, world.pounds, ()))
+            firsts.append((verdict.ready(made, own, world.pounds, ()), own))
         except verdict.TooYoung:  #: a member window too short to trade, as the ladder leaves it
             continue
-    against = basket.Against(BESIDE, door(BESIDE), world.pounds)
-    gains, _ = basket.days(basket.pool(firsts), against, len(firsts))
+    book = basket.marked(firsts, world.pounds)
+    gains, _ = basket.days(basket.Against(BESIDE, door(BESIDE), world.pounds, book), len(firsts))
     return basket.standing(gains).sharpe * math.sqrt(SESSIONS)
 
 

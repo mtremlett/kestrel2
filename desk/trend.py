@@ -39,6 +39,11 @@ def refusal(
     index = INDEX[line.venue]
     if _under(bars):
         return f"{name}: not sent, {line.symbol} closed under its 200-day average", Blocker.GATE
+    if archive.get(index) == ():  #: a round that left its index out hands it empty, by name
+        return (
+            f"{name}: not sent, {index}, the {line.venue} index line, has no fresh bars",
+            Blocker.GATE,
+        )
     if _under(archive.get(index, ())):
         words = f"{index}, the {line.venue} index line, closed under its 200-day average"
         return f"{name}: not sent, {words}", Blocker.GATE
