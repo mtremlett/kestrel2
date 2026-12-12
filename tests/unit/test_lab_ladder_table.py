@@ -65,7 +65,7 @@ def test_publishing_a_judged_set_judges_no_line_again(
     trials.ask(register, ladder.FIRST.question)
     trials.enter(register, ladder.FIRST.question, [trials.name(c) for c in done])
     at = datetime(2026, 12, 1, tzinfo=UTC)
-    task: ladder_pool.Task = (done, done, (ladder.FIRST.tag, 1), [None, None], at, tmp_path)
+    task: ladder_pool.Task = (done, done, (ladder.FIRST.tag, 1, False), [None, None], at, tmp_path)
     _, handed = ladder_pool._group(task)
     assert set(handed.firsts) == set(done) and len(handed.books) == 2
 

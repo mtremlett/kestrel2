@@ -52,7 +52,7 @@ BELOW_NORMAL = 0x4000  #: Windows' BELOW_NORMAL_PRIORITY_CLASS
 Task = tuple[
     list[Cell],
     list[Cell],
-    tuple[int | str, int],
+    tuple[int | str, int, bool],
     list[verdict.Row | None],
     datetime,
     Path,
@@ -483,7 +483,7 @@ def _forgetting(job: Callable[[Any], Any], arg: Any) -> Any:
     return done
 
 
-def _broke(c: Cell, tagged: tuple[int | str, int], now: datetime, why: str) -> verdict.Row:
+def _broke(c: Cell, tagged: tuple[int | str, int, bool], now: datetime, why: str) -> verdict.Row:
     """A cell's row when its worker broke (a MemoryError, a death, an idle group): a FAULT at rung
     `BROKE` that the set's 1% counts (L20), under the cell's own key; no judged key, so it is tried
     again next run."""
@@ -681,7 +681,7 @@ def run(
     folder = home / ladder.FOLDER
     stop, began = folder / STOP, time.time()
     _asked(stop, began)  #: a stale STOP goes now, before the first unit
-    tasks = _tasks(todo, last, ((plan.tag, count), stamp, folder))
+    tasks = _tasks(todo, last, ((plan.tag, count, plan.pooled), stamp, folder))
     tally: Counter[str] = Counter()
     size = size or workers()
     fresh = partial(_pool, memory, (make_bars, pounds, folder))

@@ -3841,8 +3841,8 @@ His "Yes, run two" held until `rungs-five-checks` was ticked (#5030). `slots_per
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 
 ## 2026-12-12 — Six rulings changed on his yes
-His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations." The bottleneck gets work first, not only: stall causes, written cards, then the put-off requirements. Fresh prices: traded lines and the ladder's first. A seat hands over later (`relay.py`). No closing paste box. His hours are no build rule. No Fable for reviews.
-Check: drive: drive_relay
+His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations." The bottleneck gets work first, not only: stall causes, written cards, then the put-off requirements. Fresh prices: traded lines and the ladder's first. A seat hands over later (`relay.py`). No closing paste box. His hours are no build rule. No Fable for reviews. A session ends at its push; a red check is its lane's next session ("you are the expert. i trust your recommendations").
+Check: drive: drive_relay, drive_handoff
 
 ## 2026-12-12 — Saved cards move up: the open-card ceiling rises again
 His words, Fri 11 Dec: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 28 -> 31, then 31 -> 33: two cards, the set-of-ten card cut in three.
