@@ -393,6 +393,22 @@ def test_a_job_whose_store_read_ran_out_its_limit_ends_at_once_never_held_by_the
     assert timeit.default_timer() - began < 10  # the stuck read's 30 s never holds the exit
 
 
+def test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    with bars.writing(store) as round_:
+        round_.daily(US, _days(2))
+    printed: list[object] = []
+    monkeypatch.setattr(threading, "excepthook", printed.append)
+    with pytest.raises(LookupError, match=f"daily bars for {UK.symbol} on {UK.venue}"):
+        bars.daily(store, UK)
+    for worker in threading.enumerate():
+        if worker is not threading.main_thread():
+            worker.join(5)
+    assert not printed  # the thread hands the fault over and ends: no traceback is its last word
+
+
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:
     store = tmp_path / "bars.db"
     with pytest.raises(FileNotFoundError, match="market_history.db"):

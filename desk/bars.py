@@ -350,6 +350,7 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                 clear_note(files(path)[home], words)
 
 
+READ_FAULTS = (OSError, LookupError, sqlite3.Error)  #: what a read can say of a store or a line
 T = TypeVar("T")  #: what a bounded piece of work gives
 
 
@@ -365,9 +366,8 @@ def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]],
     def run() -> None:
         try:
             answers.append(work(held))
-        except Exception as fault:  # noted for the caller's thread, which raises it
+        except READ_FAULTS as fault:  # handed to the caller, who raises it
             faults.append(fault)
-            raise
 
     worker = threading.Thread(target=run, daemon=True)  # a daemon never holds the process's exit
     worker.start()
