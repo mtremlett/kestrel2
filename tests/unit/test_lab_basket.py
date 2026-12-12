@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_lab_ladder import EDGE, ISF, VUSA, _door, _rows, _set
+from test_lab_ladder import EDGE, ISF, VUSA, _door, _set
 from test_lab_rung import FREE, POUND, _bars
 
 from desk import venues
