@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from desk import book, kill, orders, venues
 from desk.broker import Fault
+from desk.day_parts import Clause
 from desk.lines import Line
 from desk.orders import pennies
 from desk.store import Bar
@@ -46,6 +47,8 @@ class Night:
     census: Mapping[str, tuple[str, ...]]  #: each part of the money path, and what ran it
     broken: tuple[str, ...]
     left: tuple[str, ...]  #: lines left out of a world on days before their first bar
+    #: each world's days, in order: the clauses of a clean FIRST-LIGHT day each one held
+    weeks: Mapping[int, tuple[frozenset[Clause], ...]]
 
     @property
     def bare(self) -> tuple[str, ...]:
@@ -56,12 +59,19 @@ class Night:
     def green(self) -> bool:
         return not (self.bare or self.broken)
 
+    def lapsed(self) -> Mapping[Clause, int]:
+        """The days, over all worlds, on which each clause of a clean day did not hold."""
+        days = [day for week in self.weeks.values() for day in week]
+        return {c: sum(c not in held for held in days) for c in Clause}
+
     def words(self) -> str:
         """One message, in plain English, for whoever must be told."""
         met = "; ".join(f"{fault.value}: {n}" for fault, n in self.met.items() if fault)
         idle = f" Rules that never held a line: {', '.join(self.idle)}." if self.idle else ""
         bare = f" NO SCENARIO for {', '.join(self.bare)}." if self.bare else ""
         broken = f" BROKEN: {'; '.join(self.broken)}." if self.broken else ""
+        lapsed = "; ".join(f"{c.name} {n}" for c, n in self.lapsed().items() if n)
+        clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
         return (
             f"SIMCITY {'GREEN' if self.green else 'RED'}, {self.at:%Y-%m-%d %H:%M} UTC. The desk "
@@ -71,6 +81,7 @@ class Night:
             f"profit withheld. {self.trips} round trips made {self.profit} pounds after every "
             f"cost; holding the market made {self.market}.{idle} Census: {len(self.census)} "
             f"parts of the money path, {len(self.bare)} with no scenario.{bare}{broken}{left}"
+            f"{clauses}"
         )
 
 
