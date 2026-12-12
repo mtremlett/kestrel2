@@ -500,7 +500,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **Years of five-minute and one-minute prices for seven easily traded lines, free from IBKR, so a short-term rule can be judged on them at all**
       {id: data-deep-minute-bars; outcome: ag; evidence: his-2026-12-12; files: desk/lines.py, desk/history.py, desk/history_write.py, tests/unit/test_history_write.py, tests/unit/test_history.py; check: tests/unit/test_history_write.py::test_a_deep_pull_stopped_part_way_goes_on_where_it_stopped_and_asks_no_page_twice}
 - [x] **A price job whose database read ran past its time limit ends as soon as its work is done, never kept alive until the stuck read finishes, so the one-minute keeper stops being killed at 55 seconds after reporting "0 stale"**
-      (red record job-keeper-live: 5 failures in 24 h, 'no end after 55 seconds' with the round's own words already out: "live: one-minute bars asked for 2 lines, 0 stale, pacing 0". `bars.within` runs each store read on a `multiprocessing.pool.ThreadPool(1)` and, on its limit, only `close()`s the pool, and its docstring says a blocked worker "must not hold the caller". But at interpreter exit multiprocessing's own finalizer waits for that worker, so the job outlives its words until the stuck read ends. Measured on the PC, 12 Dec, outside the repository: a stuck 20 s task on a closed ThreadPool held the process 28 s; the same task on a daemon `threading.Thread` let it end in 2 s. Pattern 24; pattern 10, a limit that holds the call but not the job.) Root: `within` runs `work` on one daemon `threading.Thread` and joins it for `seconds`, as `keeper_live._answered` already does; its answer or fault is handed back, and on the limit it interrupts the held connection and raises StoreWait as today. Delete the ThreadPool import and its MPTimeout. No limit changes, no retry. Gate, written first: a child `sys.executable` process calls `bars.within(0.2, ...)` on work that sleeps 30 s, catches StoreWait and returns. The process ends within 10 s. Today it waits out the 30 s. Model: sonnet.
       {id: data-stuck-read-never-holds-the-exit; outcome: fl; evidence: job-keeper-live; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_job_whose_store_read_ran_out_its_limit_ends_at_once_never_held_by_the_stuck_read}
 - [ ] **A line the free archive refuses is asked again only on the same capped calls as a parked line, then left until tomorrow, so the keeper stops asking the archive 32 times a day for 14 lines it keeps refusing**
       {id: data-archive-refusal-asked-capped; outcome: fl; files: desk/keeper_round.py, tests/unit/test_keeper.py; evidence: job-keeper; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}
@@ -986,51 +985,17 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-park-per-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it}
 - [x] **Two writers of the halt records never share one part file**
       {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
-- [x] **The rounds test counts by the step's cap, whatever the cap** (coordinator 508, Thu 10 Dec 03:3x; PAPER's
-      paper-cap-counts-close waits on it, pattern 16 the shared piece first): `tests/unit/test_bar_rounds.py`'s
-      `test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_rest` hard-codes three rounds reaching 20,
-      true only while `paper.MAX_ORDERS` is 7. Its rounds step by `paper.MAX_ORDERS` until all 20 are sent: every order sent,
-      no round over the cap, at any cap. Gate, written first: the same case at a planted cap of 6 sends 6, 12, 18 and then 20.
-      Model: sonnet.
+- [x] **The rounds test counts by the step's cap, whatever the cap**
       {id: money-bar-rounds-by-cap; files: tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_rounds_send_the_cap_each_round_until_all_twenty_are_sent_at_any_cap}
-- [x] **The day-standing test's watch stub is a real `watch.Look`** (coordinator 508, Thu 10 Dec 04:2x; PAPER's
-      paper-running-tells-unsent BLOCKED on it, set aside after 3 runs; the lane wall gives `test_day_*` to `desk/day.py`'s
-      lane): `tests/unit/test_day_standing.py`'s
-      `test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day` stubs `watch.look` to return a `Paper`,
-      which has no `unsent`, so a step that names its unsent messages breaks it. The stub returns a real `watch.Look`, the
-      test's assertions unchanged. Gate, written first: the stub's value is a `watch.Look`. Model: haiku.
+- [x] **The day-standing test's watch stub is a real `watch.Look`**
       {id: money-day-standing-real-look; files: tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_the_watch_stub_is_a_real_look}
-- [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
-      `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
-      built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
-      a live blip lands. Each of the four plays as the pretend broker's DISCONNECT on the line's first order, as 1100's
-      does; the table test's count moves from 7 to 11 built cells. Gate, written first: each of the four cells keeps
-      every promise and a planted resend or kill turns it red. Model: sonnet.
+- [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message**
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
-- [x] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
-      read after London shuts"): `watch._raised` reads only YARDSTICK (VUAG, London-listed) on London's sessions, so from
-      London's close to New York's the desk trades US lines with no crash watch. While London is shut and the US trades,
-      `_raised` reads the US index line (`trend.INDEX["US"]`, from the daily bars the look is given) on its own session's
-      five-minute bars through the same `_grave`, so a crash there calls the one crash halt. Only the raising half: the
-      watch's lift of that halt stays under found, not fixed. Gate, written first: a US fall at crash level read at 18:00
-      UK, London shut, halts buying. Model: opus, A6 blind review (money path).
+- [x] **A US market crash after London shuts halts buying** (EMG-01 EMG-03)
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
-- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
-      pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
-      other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
-      which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
-      `TRADED`, the one list of every line the desk may trade; a symbol no traded line has is still refused by name.
-      Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
-      before. Model: sonnet.
+- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line**
       {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
-- [x] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
-      validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
-      unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
-      file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
-      naming the file, the rule and the symbol, as it refuses an unknown rule; `rounds` already tells him "INCUBATE
-      refused". The test with the made-up symbols A, B and C is re-pinned to real lines (valid input, never weakened).
-      Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
-      (money path). Model: sonnet.
+- [x] **The INCUBATE file refuses a symbol no traded line has, naming it**
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
 - [x] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
       Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
@@ -3510,6 +3475,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-cell-takes-its-pool; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars}
 - [ ] **A rule's folds and market rung are each read from the one pooled daily book, so neither re-sums the lines its own way** (re-cut of the G13 halt on `lab/ladder_table.py`, a third fix after #4854 and #4946; LAD-01): `ladder_table.baskets` builds the stress from its lines, the folds by `verdict.pool` and the retail rung from `basket.marked`, three routes for one book. Root: `basket.marked` is built once a rule and is the one book; the folds' years (`lab/folds.py`) and the retail rung are each read from its dated days. The stress is not touched: it is the named crashes of the whole history and a planned overnight gap, which no window's book holds (read 12:57). No threshold moves; the PR names each EPON rule's answers before and after. Gate, written first: two planted lines whose losses fall on different days give a basket whose folds and retail rung each equal what that one summed daily book gives. A6 blind review. Model: opus. Deletes: no test.
       {id: rungs-basket-one-book-every-figure; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; after: rungs-five-checks; files: lab/ladder_table.py, lab/basket.py, lab/folds.py, lab/verdict.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_every_basket_figure_reads_the_one_pooled_book}
+- [ ] **Set LEV's six trend rules each run under his three stops, each stop its own cell and its own trial, so the leveraged ladder can show the worst fall beside the gain** (re-cut of rungs-leveraged-through-crashes, set aside 12 Dec: its premise "Cell has no stop field" is met by #4995, which lays a stop over a named rule as `name|block` through `rulebook.rule`; his Sat 12 Dec "good stops to mitigate drawdown. this is what i want to ladder test"; STR-18): Root: `ladder_set_lev.judge` hands set EPON's runner `TREND` as bare names, so no LEV cell has ever carried a stop. It hands the runner each rule in `TREND` under each of his three stops, the names made by `trawl.stopped` (never a second way to name one), each a trial on LEV's own count. Gate, written first: set LEV's rules are the six times the three stops, each name one `rulebook.rule` accepts, and its trial count is eighteen a line. The histories and the crashes are not touched (rungs-leveraged-history, rungs-leveraged-through-crashes' later part).
+      {id: rungs-lev-three-stops; outcome: ag; evidence: his-2026-12-12, STR-18; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_runs_each_trend_rule_under_each_of_his_three_stops_one_trial_each}
 
 ## Phase 5 — the edge
 
