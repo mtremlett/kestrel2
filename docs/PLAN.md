@@ -3308,7 +3308,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       list: SuperTrend's 3.5 and EMA distance's 2%. Gate, written first: each of the six buys and sells on its own worked case; the book's held variants do not pass 837. It waits for
       the first pass on the five checks, as a changed block throws away kept trades.
       {id: rungs-six-revert-rows; outcome: ag; evidence: his-2026-12-12; after: rungs-five-checks; waits: 2026-12-15; files: lab/catalogue.toml, lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, tests/unit/test_lab_variants.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_his_six_mean_revert_rows_each_buy_and_sell_on_a_worked_case}
-- [ ] **Two of his ten video strategies, Donchian 20 and the 9/21 average cross, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards and run them through L5", TradeIQ's
+- [x] **Two of his ten video strategies, Donchian 20 and the 9/21 average cross, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards and run them through L5", TradeIQ's
       video tSTd_kvNFGw). Root: two rows of blocks the book has, so no block changes and no kept trade is lost. The frame is the same for all ten: daily, long only, a buy
       only with the close over its 200 average (`close_over_ema`, n 200), a stop 1.5 ATR(14) under the buying close that never moves (`atr_ratchet`, k 1.5, step 0), out on the
       opposite signal. `highest_high` and `lowest_low` at 20; `ema_cross_over` and `ema_cross_under` at 9 and 21. Each row's source opens `QUARRY:`, so EPON's count and
