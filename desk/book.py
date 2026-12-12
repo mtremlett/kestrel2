@@ -93,6 +93,7 @@ from desk.orders import (
     stop_under,
 )
 from desk.risk import Exposure, Standing
+from desk.rollup import Candle
 from desk.store import Bar
 
 #: what moved to desk.book_parts, desk.book_parts2 and desk.book_fills and is still given from
@@ -483,11 +484,12 @@ def _keep(root: Path, made: Link) -> Link:
     return made
 
 
-def intend(root: Path, order_id: str, signal: tuple[str, str, date], bar: Bar) -> Link:
+def intend(root: Path, order_id: str, signal: tuple[str, str, date], bar: Bar | Candle) -> Link:
     """Keep a decision's chain BEFORE its order is sent (B5), still unanswered (SENDING), so a
     send that raises leaves the order traceable. The signal: strategy, symbol, session; a
-    stranger's sale has the strategy "stranger"."""
-    return _keep(root, Link(order_id, *signal, bar.day, bar.close, 0, 0, SENDING))
+    stranger's sale has the strategy "stranger". A five-minute candle reads as its start's day."""
+    day = bar.start.date() if isinstance(bar, Candle) else bar.day
+    return _keep(root, Link(order_id, *signal, day, bar.close, 0, 0, SENDING))
 
 
 def chain(root: Path, made: Link, answer: Sent) -> Link:

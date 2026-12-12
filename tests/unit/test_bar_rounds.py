@@ -102,6 +102,30 @@ def test_the_zoo_is_off_by_default_and_trades_one_share_labelled_only_behind_its
     assert "1 of 2 orders filled" in bar_rounds.zoo_hour(tmp_path, later)  # it is the hour's line
 
 
+def test_an_intraday_order_keeps_its_chain_with_the_bar_it_read_before_it_is_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, today = _desk(tmp_path)[0], MON.date()
+    open_ = venues.hours("LSE", today).open
+    kill.drill(tmp_path, open_)
+    broker = Pretend({YARDSTICK: [Bar(today, *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(today)
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    both = replace(desk, zoo=True, rules={"flip": _Flip})
+    bar_rounds._intraday(both, broker, "LSE", open_ + timedelta(minutes=5), [])  # type: ignore[arg-type]
+    rows = [r.split(",") for r in (tmp_path / book.STORY).read_text(encoding="utf-8").splitlines()]
+    assert sorted(r[8] for r in rows) == ["", "", book.SENDING, book.SENDING]  # each: before, after
+    kept = {link.order_id: link for link in book.chains(tmp_path)}
+    assert {i.split("-")[1] for i in kept} == {"flip", "zoo_flip"}
+    assert all(k.bar_close == Decimal(40) and k.bar_day == today for k in kept.values())
+    assert {k.order_id for k in kept.values()} == {f.order_id for f in book.fills(tmp_path)}
+    monkeypatch.setattr(day, "_send", Mock(side_effect=RuntimeError("down")))
+    with pytest.raises(RuntimeError, match="down"):
+        bar_rounds._intraday(both, broker, "LSE", open_ + timedelta(minutes=10), [])  # type: ignore[arg-type]
+    last = (tmp_path / book.STORY).read_text(encoding="utf-8").splitlines()[-1].split(",")
+    assert last[8] == book.SENDING and last[0].endswith("S")  # the raised send is still traceable
+
+
 @pytest.mark.parametrize(
     ("line", "held", "words"),
     [
