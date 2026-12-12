@@ -418,27 +418,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-audit-polled-facts; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one}
 - [x] **The backfill command fills any line the keeper polls, and names a symbol it does not know**
       {id: data-backfill-polled-lines; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_command_fills_a_studied_lines_day_and_names_a_symbol_it_does_not_know}
-- [x] **The monitor asks the broker first for every polled line's intraday gap** (CLAUDE.md: IBKR first for every
-      bar): `history.recent` reads the unit only from `listing.kept(home, now, TRADED, door)`, so a studied or watched
-      line is refused 'its unit is unknown' and every one of its gaps goes to the free archive. It reads the units of
-      `lines.POLLED_LINES`. Gate, written first: with a fake gateway and a listing for a studied line, `recent` returns
-      that line's broker bars, never the unit refusal. Model: sonnet.
+- [x] **The monitor asks the broker first for every polled line's intraday gap**
       {id: data-recent-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_monitors_broker_answers_a_studied_line_never_refusing_its_unit}
-- [x] **The broker's history pull reaches every polled line, not only the traded twenty** (CLAUDE.md: IBKR first for
-      every bar; his 30 Nov ten): `python -m desk.history_write` lists units, plans asks and rolls up for `TRADED`
-      alone, so his ten studied lines and 3ANT hold no deep IBKR history for the zoo and the ladder. It pulls
-      `lines.POLLED_LINES`, the unlisted still named as FAULT. Gate, written first: a fake listing and broker for a
-      traded and a studied line; the pull asks and writes both under IBKR. Model: sonnet.
+- [x] **The broker's history pull reaches every polled line, not only the traded twenty**
       {id: data-history-pull-polled; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_the_history_pull_asks_and_writes_every_polled_line_studied_too}
-- [x] **The data monitor watches every polled line, the pre-flight's record still the traded lines** (pattern 10, the
-      silent failure; pattern 20, one line never stops the desk): `quality.run`, the hover and the table read `LINES`,
-      so a studied line's gap is never found nor filled and the hover is green over it. They read
-      `lines.POLLED_LINES`; `record_run`, which the pre-flight reads before a buy, stays on `LINES`. Gate, written
-      first: a store whose studied line lacks a day; the monitor's run names that line, and the record run's lines are
-      the traded ones only. Model: sonnet.
+- [x] **The data monitor watches every polled line, the pre-flight's record still the traded lines**
       {id: data-quality-polled-lines; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded}
 - [x] **The keeper's broker prices a studied line's daily bars, never refusing its unit**
-      Gate, written first: with a fake door listing a traded and a studied line, `priced` returns both lines' bars and no unit refusal. Model: sonnet.
       {id: data-daily-broker-polled-units; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_the_keepers_broker_prices_a_studied_lines_daily_bars_never_refusing_its_unit}
 - [x] **Each venue's spoken name has one home, `desk/venues.py`** (coordinator 508, Thu 10 Dec 05:0x; PAPER's
       paper-goflat-names-shut-venue BLOCKED on it; pattern 8, one home): the names a message gives a market ("London",
@@ -3544,6 +3530,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The ladder drops set SCALP, which has never run, so lab/ has room for the three EPON speed-ups waiting on its ceiling** (red record: ladder-epon-2026-12-11-memory-bound: rungs-pool-bars-shared, rungs-kept-cell-keyed-by-its-own-rungs and rungs-baskets-from-judged-cells each add lab code while lab/ stands at 20,500 of its 20,500-line ceiling, so no EPON pass can be made to finish; canon A1.3): set SCALP (`lab/scalping.py`, `python -m lab.ladder scalping`) is research on one-minute bars the desk does not hold, in no desk mapping, imported by no other lab module, and has never written a table (`ladder/sets/` holds none), so it serves no A-GATE rule today. Root: the module, its manifest row, its `ladder_sets` entry, its test file and its name in the shared-body and own-table tests go; git keeps it for when one-minute bars exist. Gate, written first: the ladder door lists no `scalping` set and `lab.scalping` cannot be imported; lab/ falls by at least 170 lines. Model: haiku.
       Built whole on `lane/rungs-1212-040918-s1` (the run of Sat 12 Dec 04:09; lab/ at 20,317 there), refused only by the ticked box whose test it deletes, now gone from this plan: start from that branch.
       {id: rungs-delete-set-scalp; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/scalping.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_scalping.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_scalping_set_that_never_ran}
+- [ ] **The basket table is made from the cells the pass judged, landed from its approved build with every file it needs claimed, so EPON publishes in minutes, not three hours** (re-cut of set-aside rungs-baskets-from-judged-cells: its two endings were both BLOCKED, first by lab/'s ceiling, now freed to 20,317 of 20,500 by rungs-delete-set-scalp and rungs-delete-set-two-transfer, then by a claim missing `lab/verdict.py` and `lab/ladder_parts.py`, which both builds needed, and #4887's review BLOCK, "an error in `leave` throws away the whole group's judged rows"; red record: EPON judged its last cell 19:37 Fri 11 Dec and published at 22:55, one core busy throughout): #4898 (branch `lane/rungs-1212-062743-s1`) is green, blind-review APPROVE ce230190, and keeps a group's rows when `leave` breaks; it adds about 89 lab lines, so lab/ stands near 20,406. Root: land #4898 as built, under this id, its Claim these files; never build it again. #4887, the earlier duplicate build, is closed. Gate: the existing test of #4898, publishing a judged set makes no second call of `verdict.ready` or `stress.judge` and its basket rows equal the old way's. Model: sonnet.
+      {id: rungs-baskets-handed-from-the-pass; outcome: ag; evidence: ladder-epon-2026-12-11-publish-198-min; files: lab/ladder_table.py, lab/ladder_pool.py, lab/ladder.py, lab/ladder_parts.py, lab/verdict.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_table.py::test_publishing_a_judged_set_judges_no_line_again}
 
 ## Phase 5 — the edge
 
