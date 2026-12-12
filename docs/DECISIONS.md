@@ -3845,5 +3845,5 @@ His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations
 Check: drive: drive_relay
 
 ## 2026-12-12 — Saved cards move up: the open-card ceiling rises again
-His words, Fri 11 Dec: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 28 -> 31.
+His words, Fri 11 Dec: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 28 -> 31, then 31 -> 33: two cards, the set-of-ten card cut in three.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
