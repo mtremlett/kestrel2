@@ -64,8 +64,8 @@ able to stop the week for good in #125. Three changes in a row to one file.
 same code, a hung pass among them, so a defect shows there before the real run (twin: `lab/tune.py`'s pass log met each way a pass ends one at a time: ef1b8605 died, 16707e41 killed outright, grid-tune-names-died its died items; the ending is one typed record); and the
 runner halts a lane whose second `fix` touches a file another `fix` touched in ten landed changes.
 → that halt read only the title, and #125 was titled `feat`; it now reads the files a fix touched (`drive_recurfix`).
-Twin: the lab's Monte Carlo study, reading the ladder's, the grid's and the database's outputs, met each odd one live
-(#1334, #1597); it never finished a pass and nothing read it, so it goes (rungs-delete-montecarlo).
+Twin: `lab/montecarlo.py`, reading the ladder's, the grid's and the database's outputs, met each odd one live
+(#1334, #1597; I14, a line the database lacks: `test_a_line_missing_from_history_is_a_named_fault_never_a_stop`).
 
 **12. The blocked box handed out again.** A box that cannot be finished inside its lane
 (seven days of time, a book not yet bought, another lane's change) is handed to session
