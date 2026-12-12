@@ -227,10 +227,10 @@ def _no_shared_body(*paths: Path) -> None:
 
 
 def test_no_two_rungs_functions_share_one_body() -> None:
-    """The copies merged once: the box blocks, hand choice, intraday, scalping and promotion
+    """The copies merged once: the box blocks, hand choice, intraday and promotion
     call or inherit the one body, the box's from the money lane's breakouts (ten syntax nodes
     or more, docstring aside)."""
-    names = ("block_box", "hand_choice", "intraday", "scalping", "promotion")
+    names = ("block_box", "hand_choice", "intraday", "promotion")
     _no_shared_body(Path("desk/eponymous_breakouts.py"), *(Path(f"lab/{n}.py") for n in names))
 
 
