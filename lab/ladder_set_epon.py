@@ -31,6 +31,7 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan, run
 from lab.ladder_epon import eponymous
+from lab.ladder_kept import Kept
 from lab.ladder_survivors import survivors
 from lab.ladder_table import NL, publish
 from lab.rung import Rates
@@ -70,6 +71,7 @@ def epon(
     go: Callable[..., str] = run,
     plan: Plan = EPON,
     records: Mapping[str, members.Record] = members.RECORDS,
+    last: Kept | None = None,
 ) -> str:
     """A set: each rule on each line, judged and kept under the plan's own register, then its
     table written: the counts line and `SET <tag>: <n> rules, <passed> passed, table <path>`. A
@@ -82,7 +84,8 @@ def epon(
         notes + tuple(dict.fromkeys(left.values())),
     )
     counts = go(home, bars, pounds, todo, now, plan)  #: a rule's lines together: its pool once
-    return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines))
+    with ladder_pool.beating(home / FOLDER / f"{plan.tag}.heartbeat.json", "publishing"):
+        return publish(home, bars, pounds, (todo, rules, notes), counts, plan, len(lines), last)
 
 
 def planned(home: Path, plan: Plan, began: datetime, todo: Sequence[Cell]) -> None:
@@ -94,22 +97,22 @@ def planned(home: Path, plan: Plan, began: datetime, todo: Sequence[Cell]) -> No
     (folder / f"{plan.stem}.planned.json").write_text(json.dumps(line) + chr(10))
 
 
-def pooled(make: Callable[[], Bars]) -> Callable[..., str]:
+def pooled(make: Callable[[], Bars], last: Kept | None = None) -> Callable[..., str]:
     """`run` on the pool, the bars made in each worker by `make`, after the same pre-flight as
     `ladder.run` (L20): a set whose bars have a gap refuses to start; a missing pound day is its
     cell's named reason, never a refused set."""
 
     def go(
         home: Path,
-        _: object,
+        bars: Bars | None,
         pounds: Rates,
         todo: Sequence[Cell],
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         plan: Plan = ladder.FIRST,
     ) -> str:
-        ladder_preflight.preflight(todo, make())
+        ladder_preflight.preflight(todo, make() if bars is None else bars)
         planned(home, plan, began := now(), todo)  #: a refused set writes nothing
-        return ladder_pool.run(home, make, pounds, todo, lambda: began, plan)  #: one run id
+        return ladder_pool.run(home, make, pounds, todo, lambda: began, plan, last=last)  #: one id
 
     return go
 
@@ -140,5 +143,7 @@ def judge(home: Path) -> str:
     so a store that cannot answer refuses the run before it begins, never after."""
     vix = dict(collector.macro(home, "VIXCLS", datetime.now(UTC)))
     make, pounds, held = store(home)
-    said = epon(home, make(), pounds, held, go=pooled(make))
-    return said + NL + weather_line(home, make(), held, vix)
+    bars, last = make(), Kept(home / FOLDER / f"{EPON.stem}.jsonl")  #: made once, read once
+    said = epon(home, bars, pounds, held, go=pooled(make, last), last=last)
+    with ladder_pool.beating(home / FOLDER / f"{EPON.tag}.heartbeat.json", "weather"):
+        return said + NL + weather_line(home, bars, held, vix)

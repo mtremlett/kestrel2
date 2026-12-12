@@ -100,12 +100,10 @@ def test_a_holed_line_sold_before_the_close_keeps_the_promise_and_without_the_sa
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(day_money, "close", lambda a, line, _upto: a[line][-1].close)
+    assert any(PROMISE in broken for broken in night(monkeypatch, tmp_path / "held").broken)
     sold = SimpleNamespace(positions=lambda _desk: {})  #: the held line left the book that day
     monkeypatch.setattr(hole_module, "book", sold)
     assert not any(PROMISE in broken for broken in night(monkeypatch, tmp_path / "sold").broken)
-    monkeypatch.undo()
-    monkeypatch.setattr(day_money, "close", lambda a, line, _upto: a[line][-1].close)
-    assert any(PROMISE in broken for broken in night(monkeypatch, tmp_path / "held").broken)
 
 
 def test_shares_beside_the_book_under_a_stop_are_left_under_it_and_the_census_counts_it(
@@ -480,20 +478,22 @@ def test_a_shut_market_gives_a_rehearsal_order_seconds_and_without_that_is_red(
     assert any(simcity_incidents.SHUT_WAIT in broken for broken in result.broken)
 
 
-def test_a_rehearsal_step_that_times_out_is_named_and_the_next_runs_and_without_that_is_red(
+def test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """22 November: a rehearsal step's gateway read timed out; the run names it and goes on."""
-    event = ((simcity_incidents.SLOW_STEP, simcity_incidents.slow_step),)
-    monkeypatch.setattr(simcity, "MORNINGS", event)
+    slow, said = simcity_incidents, list[tuple[str, bool]]()
+    world = SimpleNamespace(promise=lambda w, held: said.append((w, held)), live=lambda _on: None)
+    for when in (date(2024, 3, 5), date(2020, 5, 11)):
+        slow.slow_step(world, when)  # type: ignore[arg-type]
+    assert said == [(slow.SLOW_STEP, True)] * 2  #: New York trades at midnight UTC on the first
+    monkeypatch.setattr(simcity, "MORNINGS", ((slow.SLOW_STEP, slow.slow_step),))
     monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
-    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
-    assert simcity_incidents.SLOW_STEP not in str(result.broken)
-    assert simcity_incidents.SLOW_STEP in result.census["day.run"]
+    read = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
+    assert slow.SLOW_STEP not in str(read.broken) and slow.SLOW_STEP in read.census["day.run"]
     monkeypatch.setattr(command, "NAMED", (KeyError,), raising=False)
     monkeypatch.setattr(command, "Exception", KeyError, raising=False)  #: the handling gone
-    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
-    assert any(simcity_incidents.SLOW_STEP in broken for broken in result.broken)
+    refused = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
+    assert slow.SLOW_STEP in str(refused.broken)
 
 
 def test_the_rates_asked_for_a_thousand_times_are_read_once_and_a_read_an_ask_is_red(

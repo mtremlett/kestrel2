@@ -105,37 +105,67 @@ def test_each_line_is_asked_as_its_own_client_unheld_by_the_small_bar_count(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     waits: list[float] = []
-    wire = conversation(TAPE, NONE)
+    wire = conversation(TAPE, NONE.replace("9001", "9002"))
     monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, lambda _: None))
     got = history.gather((VUAG, IDTL), DAY, SINCE, MONDAY_NOON, waits.append)
     assert waits == [] and history.CLIENT == 225
     assert isinstance(got[IDTL], Refused) and got[VUAG] != got[IDTL]
 
 
-class Silent(io.BytesIO):
-    """A conversation whose gateway, its words run out, is silent past the socket's wait."""
+class Gateway(io.BytesIO):
+    """A gateway that speaks on a clock: each message (at its second) is read once the clock has
+    reached it, and its words run out into the socket's silence at the ANSWER_SECONDS limit."""
+
+    def __init__(self, *timed: tuple[float, str]) -> None:
+        super().__init__()
+        self.now, self.script, self.held = 0.0, list(timed), b""
+
+    def clock(self) -> float:
+        return self.now
 
     def read(self, size: int | None = -1) -> bytes:
-        got = super().read(size)
-        if not got:
-            raise TimeoutError("timed out")
+        if not self.held:
+            if not self.script:
+                self.now = float(history.ANSWER_SECONDS)
+                raise TimeoutError("timed out")
+            at, text = self.script.pop(0)
+            self.now, self.held = at, paper.message(*text.split("|"))
+        got, self.held = self.held[: size or 0], self.held[size or 0 :]
         return got
 
 
-def test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault(
+def test_an_answer_at_thirty_seconds_is_kept_and_a_silent_line_costs_no_other_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """11 Dec 23:56: IDTL's bars came at 30.2 s and AAPL's never; the old ask ended at 30 s, lost
+    IDTL and left every line after it unasked. Now the lines are asked side by side, the answers
+    read by id, and only the line unheard is named, within ANSWER_SECONDS (also against news)."""
+    head = [(0.0, "176|20261116 17:35:08 Greenwich Mean Time"), *((0.0, f) for f in FEEDS)]
+    news = [(10.0 * n, FEEDS[0]) for n in range(4, 9)]
+    for tail in ([], news):
+        gate = Gateway(*head, (3.0, TAPE.replace("9001", "9002")), (30.2, TAPE), *tail)
+        monkeypatch.setattr(paper, "dial", lambda talk, g=gate: talk(g, lambda _: None))
+        lines = (IDTL, VUAG, AAPL)  # VUAG answers first, IDTL after it, AAPL never
+        got = history.gather(lines, DAY, SINCE, MONDAY_NOON, clock=gate.clock)
+        for one in lines[:2]:
+            kept = got[one]
+            assert not isinstance(kept, Refused) and len(kept) == 2
+        assert got[AAPL] == Refused(
+            f"AAPL: no 1d bars heard in {history.ANSWER_SECONDS} s of asking"
+        )
+        assert gate.now <= history.ANSWER_SECONDS + 10  # the news reads end by the clock
+
+
+def test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault() -> None:
     """O370, 8 Dec: a broken US farm's news kept the keeper's read alive until its job was killed.
-    Past the ask's own wait the line is refused by name, the lines answered kept, the rest
-    unasked."""
-    ticks = iter(range(0, 1000, 10))  # ten seconds pass at each look at the clock
-    news = conversation(TAPE, *[FEEDS[0]] * 9).getvalue()
-    for wire in (io.BytesIO(news), Silent(conversation(TAPE).getvalue())):
-        monkeypatch.setattr(paper, "dial", lambda talk, w=wire: talk(w, lambda _: None))
-        got = history.gather((VUAG, IDTL, AAPL), DAY, SINCE, MONDAY_NOON, clock=lambda: next(ticks))
-        assert not isinstance(kept := got[VUAG], Refused) and len(kept) == 2
-        assert got[IDTL] == Refused(f"IDTL: no 1d bars heard in {paper.SECONDS} s of asking")
-        assert got[AAPL] == Refused("AAPL: not asked, the broker's history went unheard on IDTL")
+    Past ANSWER_SECONDS, or a silent gateway, the ask is its line's named fault, the answer
+    unheard whatever the news."""
+    head = [(0.0, "176|20261116 17:35:08 Greenwich Mean Time"), *((0.0, f) for f in FEEDS)]
+    for tail in ([(10.0 * n, FEEDS[0]) for n in range(1, 9)], []):
+        gate = Gateway(*head, *tail)
+        paper.start(gate, lambda _: None)
+        with pytest.raises(history.Unheard, match="AAPL: no 1d bars heard in 45 s of asking"):
+            history.ask(gate, lambda _: None, AAPL, DAY, SINCE, clock=gate.clock)
 
 
 def test_nothing_is_asked_in_a_desk_round(monkeypatch: pytest.MonkeyPatch) -> None:

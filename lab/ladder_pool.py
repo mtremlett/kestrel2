@@ -129,6 +129,26 @@ def _tell(path: Path, text: str) -> None:
         sys.stderr.write(f"ladder: {path} not written: {error}\n")
 
 
+@contextmanager
+def beating(path: Path, phase: str) -> Iterator[None]:
+    """`path` beaten at once and every BEAT_SECONDS, naming the `phase` (publishing, weather)."""
+    over = threading.Event()
+
+    def beat() -> None:
+        while True:
+            _tell(path, json.dumps({"at": datetime.now(UTC).isoformat(), "phase": phase}))
+            if over.wait(BEAT_SECONDS):
+                return
+
+    thread = threading.Thread(target=beat, name=f"beat-{phase}", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        over.set()
+        thread.join()
+
+
 def _quiet(seen: object, now: float) -> None:
     """No heartbeat: a watch with no pass's file to write."""
 
@@ -610,15 +630,16 @@ def run(
     memory: Callable[[], tuple[int, int]] = _memory,
     clock: Callable[[], float] = time.monotonic,
     faulted_at: Callable[[], datetime] = lambda: datetime.now(UTC),
+    last: ladder_kept.Kept | None = None,
 ) -> str:
     """`ladder.run` on the pool: the same register, results file and keys; one line of counts.
-    A group whose workers went idle or broke is a `FAULT:` line below it, the rest judged.
-    A pass the runner's STOP cuts short raises `Stopped`, the rows so far kept."""
+    A group whose workers went idle or broke is a `FAULT:` line below it, the rest judged;
+    a pass the runner's STOP cuts short raises `Stopped`. `last`: the caller's read."""
     if cell.code_version(module=ladder.ME) != cell.RUNGS[ladder.ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = ladder.cells() if todo is None else todo
     results, count = ladder.begun(home, todo, plan)
-    last = ladder_kept.Kept(results)  #: read once, by key; its superseded lines dropped
+    last = ladder_kept.Kept(results) if last is None else last  #: read once, by key
     last.compact()  #: 4 Dec: 814,057 lines for 29,861 cells, 1.2 GB parsed whole at each start
     stamp = now()
     folder = home / ladder.FOLDER
@@ -633,6 +654,7 @@ def run(
         out.truncate(last.end)
         asking, clocks = (stop, began), (clock, faulted_at)
         why, faults = _judge(fresh, size, tasks, out, tally, asking, clocks, heart)
+    last.refresh()  #: the pass's own rows indexed
     if why:
         raise Stopped(why)
     return (
