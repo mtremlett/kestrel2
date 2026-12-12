@@ -143,10 +143,7 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
-- [x] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN** Red record: greenkeeper 12 Dec 15:01-16:08, six reds
-      naming IWN while each pass had ended and the gateway was the fault. Root: `desk/bars.py:357`: `within` hands the fault to the caller and raises it again on its own
-      thread, which prints a traceback the runner reads as the job's last word; `quality.cell` had caught it. The thread hands it over and ends. IWN is watched at one
-      minute alone (his 29 Nov) and needs no five-minute bars.
+- [x] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN**
       {id: data-read-thread-tells-once; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed}
 - [x] **A resident keeper holds the US lines' trade streams**
       {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
@@ -524,6 +521,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-audit-line-without-five-minute-bars; outcome: fl; files: desk/audit.py, tests/unit/test_audit.py; evidence: job-greenkeeper; check: tests/unit/test_audit.py::test_a_line_that_never_held_five_minute_bars_is_audited_as_none_held_never_a_lookup_error}
 - [ ] **A store opened only to gain a table or a day mark leaves the same note a round leaves while it holds the write lock, so a keeper refused by it is told who held the store and never "holder unknown"** Red record: job-keeper 3 failures in 24 h, `NoRound ... market_live.db: no round begun: database is locked (held by: holder unknown)`. Root: `Round._db` notes its hold only after `BEGIN IMMEDIATE`, but `bars.opened` (`desk/bars.py:314`) takes that same lock to migrate a store and leaves no note, cleared when it commits.
       {id: data-opener-migration-names-itself-as-holder; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-keeper; check: tests/unit/test_bars.py::test_a_store_an_opener_is_migrating_names_that_opener_as_its_holder_to_a_refused_round}
+- [ ] **Every way a time-limited read of the price store can end, and the note of who holds the store, is settled by one rule with one test each, so the keeper's jobs stop meeting them one fix at a time (re-cuts the set-aside g13-desk/bars.py-2026-12-12: no further per-ending fix, the test drives them all)**
+      Root: `bars.within` ends a read five ways (an answer, an error, past its limit, stuck before its first step, the job's exit) and its holder note is set and cleared by whichever round ends, each met live in turn (#4647, #4828, #4989, #5081; #4629, #4857, #5060). One test drives all five endings of `within` and checks the caller gets each once with nothing printed to the console; one more plants two writers taking turns on one store and checks the holder note always names the round that holds it. Fix only what those two tests show failing, in `desk/bars.py`; no new file, no `docs/FAILURE_PATTERNS.md`.
+      Deletes: no test.
+      {id: data-bars-every-ending-of-a-read-once; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-keeper-live; check: tests/unit/test_bars.py::test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_nothing_printed}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1088,7 +1089,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-intraday-ten-and-thirty; outcome: ag; evidence: his-2026-12-12; files: desk/intraday.py, tests/unit/test_intraday.py; check: tests/unit/test_intraday.py::test_a_rule_decides_on_ten_and_thirty_minute_bars_alike_in_the_backtest_and_at_the_desk}
 - [x] **A bar round trades an intraday rule only on a line whose spread is quoted, and names each line it leaves out, so no intraday fill can ever land on a line the quoted pricing cannot price.**
       {id: money-intraday-lines-quoted-first; outcome: ag; evidence: his-2026-12-12; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_round_sends_nothing_on_a_line_with_no_quoted_spread_names_it_once_and_every_other_line_trades}
-- [x] **An intraday rule's new fills are priced at their line's own quoted spread and a daily rule's are not, while fills already in the ledger on lines with no quoted spread keep the price they were booked at, so the book still prices whole.** Re-cuts the set-aside `money-intraday-fills-quoted`: its premise is read after `money-intraday-lines-quoted-first`, and `desk/book_fills.py` `_priced` never calls the quoted price for a fill that was booked without one. Its check stands in `tests/unit/test_book_story.py`: `test_book.py` is at 799 of 800 lines.
+- [x] **An intraday rule's new fills are priced at their line's own quoted spread and a daily rule's are not, while fills already in the ledger on lines with no quoted spread keep the price they were booked at, so the book still prices whole.**
       {id: money-intraday-fills-quoted-ledger; outcome: ag; evidence: his-2026-12-12; after: money-intraday-lines-quoted-first; files: desk/orders.py, desk/book_fills.py, tests/unit/test_orders.py, tests/unit/test_book_story.py; check: tests/unit/test_book_story.py::test_a_ledger_holding_an_intraday_fill_on_an_unquoted_line_still_prices_whole_and_a_new_intraday_fill_pays_its_quoted_spread}
 
 ## Phase 3 — the money path, on paper
@@ -1124,12 +1125,12 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [x] **The paper door reads a US line's every trade, read-only** (O404, his Tue 8 Dec 20:5x 'Go ahead, fix US trading
+- [x] **The paper door reads a US line's every trade, read-only**
       {id: paper-us-rtvolume-door; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_named}
 
-- [x] **A restart re-stops each side apart, never a second stop on the zoo's shares** (DESK FAULT, rank 0 in PAPER, after
+- [x] **A restart re-stops each side apart, never a second stop on the zoo's shares**
       {id: money-recover-per-side; after: money-short-line-fault; files: desk/running_parts.py, desk/paper.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_restart}
-- [x] **A cancel the broker already holds as pending never stops the rehearsal** (O298 T0, Monday 08:00 NO-GO: the
+- [x] **A cancel the broker already holds as pending never stops the rehearsal**
       {id: paper-pending-cancel-waits; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_cancel_already_pending_is_named_waiting_never_refused}
 - [x] The read-only check of the paper account's positions and open orders against the
       desk's book, every mismatch named (`desk/paper.py`); run on the real account on 13
@@ -1169,9 +1170,8 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-running; files: desk/running.py, desk/placing.py,
       tests/unit/test_running.py, tests/unit/test_placing.py, manifest.toml;
       after: paper-adapter, paper-stops, paper-messages}
-- [x] **No paper order until the money lane's kill switch has been drilled** (EMG-02) (#155: drilled once each day at the step's first work)
-      {id: paper-kill-drilled; files: desk/running.py, tests/unit/test_running.py;
-      after: money-kill, paper-drill, paper-running}
+- [x] **No paper order until the money lane's kill switch has been drilled** (EMG-02)
+      {id: paper-kill-drilled; files: desk/running.py, tests/unit/test_running.py; after: money-kill, paper-drill, paper-running}
 - [x] Conformance trades, on paper, one London and one US line, each in its market's hours:
       {id: paper-conformance; files: *; after: paper-gateway, paper-check, paper-stops,
       paper-drill; waits: 2026-11-16}
@@ -1201,7 +1201,7 @@ his PC with the desk's own client id (222), never 4001.
       restore drilled every quarter (DQ-05, DQ-09) (#515: `desk/records_kept.py`; remains: the runner calling it nightly, runner-side work, coordinator 54, 22 Nov: not his)
       {id: paper-backups; files: desk/backup.py, tests/unit/test_backup.py, manifest.toml}
 
-- [x] **ONE DOOR FOR PRICES, the command's pound** (his 22 Nov ~10:00, "paramount": every price is read from market_history.db or market_live.db alone): `command_parts.rates` asks `keeper.pound`, never
+- [x] **ONE DOOR FOR PRICES, the command's pound**
       {id: paper-door-pound; files: desk/command_parts.py, desk/conformance_parts.py, tests/unit/test_command*.py, tests/unit/test_conformance*.py}
 - [x] The desk step's time beside the fill wait (#1868) (split from money-round-cap by runner ops 106, 23 Nov: the lane wall bars
       {id: paper-step-time; files: desk/paper.py, tests/unit/test_paper*.py}
@@ -1271,7 +1271,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-conformance-stop-kept; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; after: paper-conformance-own-share; check: tests/unit/test_conformance_settle.py::test_settle_never_leaves_its_own_held_line_without_a_stop}
 - [x] Conformance's settling sale is never barred by the check it must come before (coordinator 461, his 06:1x
       {id: paper-settle-before-check; files: desk/clearance.py, tests/unit/test_clearance.py, tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py, docs/DECISIONS.md; check: tests/unit/test_conformance_settle.py::test_settle_sells_its_own_leftover_on_a_day_not_yet_checked}
-- [x] **One line's account difference never stops the desk** (coordinator 783, Mon 7 Dec 07:15 preflight NOT READY; pattern
+- [x] **One line's account difference never stops the desk**
       {id: paper-one-line-account; files: desk/running.py, desk/clearance.py, desk/command.py, desk/placing.py, tests/unit/test_running.py, tests/unit/test_clearance.py, tests/unit/test_command.py, docs/PLAN.md; check: tests/unit/test_running.py::test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades}
 - [x] Conformance never draws a line its own buy would be refused on (coordinator 501, Thu 3 Dec): 10 of 20
       {id: paper-conformance-stale-stop; files: desk/conformance_parts.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_a_line_trading_under_its_sized_stop_is_never_drawn}
@@ -1285,19 +1285,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-morning-card-honest; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_message_says_whether_anything_stops_the_desk_today}
 - [x] The rehearsal's NO-GO names what failed (card nogo-line-names-cause, R-RUNNER-442): a rehearsal whose first
       {id: nogo-line-names-cause; files: desk/command.py, tests/unit/test_command*.py; check: tests/unit/test_command.py::test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran}
-- [x] **The paper desk trades his pot's size: 234,000 pounds** (O233 (1) / O237 (3), his ruling 4 Dec 11:5x: "set the
+- [x] **The paper desk trades his pot's size: 234,000 pounds**
       {id: paper-capital-234k; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_conformance_action.py; after: paper-conformance-reference, rungs-capital-any; check: tests/unit/test_command.py::test_the_paper_capital_is_his_pot_of_234000}
-- [x] **The pre-flight names all its items** (O227 (b), coordinator 543, 4 Dec; Phase 3's "one pre-flight each
-      trading morning"): the morning's line names phone, email, Gateway, kill switch, account, prices, pound and
-      halts, but not the whole check green on main, one SimCity world lived, the rungs' known-answer cases, a
-      canary bar across two sources, or the lines' checksums. Each is named in the line by its result, or "not
-      built" when it is not; an unbuilt item never turns the line NOT READY (one item never stops the desk,
-      pattern 20), a built one that fails does. Merged in (coordinator 553, PAPER's two desk/command.py slots, G30):
-      O231 (4), the line said READY on 30 Nov-4 Dec with the deep run and the quality record red; a red last deep or
-      quality record names itself and turns the line NO-GO, a missing one is named "not run". Gate, written first: a
-      morning line missing any of the five names is refused by the test, and a planted red deep record turns a green
-      morning NO-GO. Owed by the jobs: the deep run and quality jobs must write `desk/deep.record` and `desk/quality.record`
-      (a RED line when red); until then the line says "not run" (#3162; R-PAPER-52, R-PAPER-53)
+- [x] **The pre-flight names all its items**
       {id: paper-preflight-names-all; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums}
 - [x] **Conformance's tests name only lines that stay** (DATA's request 66 of 22 Nov in STATUS, #1634; coordinator 551):
       {id: paper-conformance-reference; files: tests/unit/test_conformance.py, desk/conformance_parts.py, desk/conformance.py; check: tests/unit/test_conformance.py::test_conformance_holds_with_spy_and_qqq_out_of_lines}
