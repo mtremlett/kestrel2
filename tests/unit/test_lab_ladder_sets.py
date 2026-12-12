@@ -485,6 +485,9 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
 
 
+WHOLE = replace(ladder_set_epon.EPON, pooled=False)  #: these judge every rung of the whole line
+
+
 def test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not(tmp_path: Path) -> None:
     """O326 ('how will you know the updated rungs logic is good?'): one rule on two lines whose
     walks carry a planted edge (a rise after each breakout), judged by set EPON's own door and
@@ -496,20 +499,25 @@ def test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not(tmp_path: Pat
     nvda = next(line for line in LINES if line.symbol == "NVDA")
     pounds = {bar.day: Decimal("0.8") for bar in NOISE}
 
-    def answers(push: float) -> dict[str, str]:
+    def answers(push: float, plan: ladder.Plan = WHOLE) -> dict[str, str]:
         book = {
             line: tuple(replace(b, volume=1_000_000) for b in _walk(seed, push, push, days=3100))
             for line, seed in ((AAPL, 11), (nvda, 12))
         }
-        home = tmp_path / f"{push}"
+        home = tmp_path / f"{push}{plan.pooled}"
         rule = ["breakout_20_10"]
-        ladder_set_epon.epon(home, _door(book | {SPY: NOISE}), pounds, [*book], rules=rule)
+        ladder_set_epon.epon(
+            home, _door(book | {SPY: NOISE}), pounds, [*book], rules=rule, plan=plan
+        )
         (judged,) = json.loads((home / "ladder" / "sets" / "EPON.json").read_text())["rules"]
-        return {one["cell"][1]: one["answer"] for one in judged["cells"]}
+        return {one["cell"][1]: one.get("answer", "-") for one in judged["cells"]}
 
     edge = answers(0.012)
     assert edge.keys() == {"AAPL", "NVDA", "BASKET"} and edge["BASKET"] in ("INCUBATE", "PASS")
     assert answers(0) == dict.fromkeys(edge, "FAIL")
+    pooled = answers(0.012, ladder_set_epon.EPON)  #: the set as the desk runs it
+    assert pooled["BASKET"] in ("INCUBATE", "PASS") and pooled["AAPL"] == pooled["NVDA"] == "-"
+    assert answers(0, ladder_set_epon.EPON) == dict.fromkeys(edge, "FAIL")
 
 
 def test_a_set_whose_inputs_have_gaps_waits_for_the_fill_by_its_own_exit_never_a_crash(
@@ -567,7 +575,7 @@ def test_each_finished_set_writes_its_results_file_and_summary(tmp_path: Path) -
 
     noon, rule = datetime(2026, 11, 14, 12, tzinfo=UTC), ["breakout_20_10"]
     book = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_set_epon.epon(tmp_path, book, {}, [VUSA], lambda: noon, rule, ladder.run)
+    said = ladder_set_epon.epon(tmp_path, book, {}, [VUSA], lambda: noon, rule, ladder.run, WHOLE)
     table = tmp_path / "ladder" / "sets" / "EPON.md"
     assert said.splitlines()[-1].startswith("SET EPON: 1 rules, ")
     assert said.splitlines()[-1].endswith(f" passed, table {table}")
