@@ -443,101 +443,27 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **The greenkeeper and the US stream never share a gateway client id**
       {id: data-green-client-own-id; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_one}
-- [x] **A studied line's stale daily bars are named in the keeper's line, never its failure** (red record: Thu 10 Dec from
-      06:40, 93 of 101 keeper runs FAILED on `MISSED: stale: AI3` alone, so a real keeper failure is invisible; pattern 20, one
-      line never stops the step): `keeper.main` adds `stale(home / HOT, POLLED_LINES, now)` to its misses (#4419). A traded
-      line's stale daily bars stay a MISSED, exit 1; a studied or watched line's (polled, not traded) are one done line,
-      `stale, not traded: <line>: daily bars end ...`, in the receipt and on stdout, exit 0; the hover still judges its cells.
-      The old test (data-keeper-stale-polled's check, its name kept) now asserts that done line: its outcome changed by this
-      rule, the options and reason written in the data part of docs/DECISIONS.md. Why the broker gives AI3 no bar since 7 Dec
-      is not this box. Gate, written first: a fresh traded line and a studied line a week stale, the keeper exits 0 naming the
-      studied line; a traded line a week stale still exits 1. Model: haiku.
+- [x] **A studied line's stale daily bars are named in the keeper's line, never its failure**
       {id: data-keeper-studied-stale-named; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper.py, docs/DECISIONS.md; check: tests/unit/test_keeper.py::test_a_studied_lines_stale_daily_bars_are_named_and_never_fail_the_keeper}
-- [x] **A polled round asks a shut venue's last minutes within the settle time** (red record: Thu 10 Dec, the 16:10-16:47
-      outage lost London's 16:29 minute and no keeper asked it again, so the 22 London lines' 1m cells stay red, golden IITU
-      among them; 8 and 9 Dec every line holds 16:29): `keeper_live.polled_round` asks only lines whose venue is open now,
-      while `rounds` and `streamed_round` already ask a venue settled within its time of closing. `polled_round` takes
-      `settled` as `rounds` does (`keeper.SETTLED`, passed in by `keeper.polled`) and asks a line of its rota whose venue is
-      open or closed within it, so the rounds after a close fill the minutes a blip lost. The US close's settle past the
-      runner's 21:05 window is the runner's. Gate, written first: a polled round five minutes after London's close asks the
-      London lines of its rota; one an hour after asks none. Model: haiku.
+- [x] **A polled round asks a shut venue's last minutes within the settle time**
       {id: data-polled-settle-after-close; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time}
-- [x] **The hover's cells are one list, each span judged once** (red record: Thu 10 Dec 17:18 the hourly table showed `1h: 57%
-      fresh, 16 faults` for both databases alike; 152 of the 600 cells, 68 of 17:48's 245 red, are one file's span counted
-      twice; pattern 8): `bars._read` reads a span from the file of its home (`bars.files(path)[SPANS[span].home]`), so the
-      short database's 1h, 4h, daily and 1wk cells are the long one's read again, and `hover` and `table` count them twice.
-      One public `quality.judged(paths, lines, now)` gives every cell once: a span is judged under the first database whose
-      path reaches its file, never again; `hover` and `table` both read it, and the runner's greenkeeper can read the same
-      list in place of `_cells` (its change is the runner's). Green and RED still read the golden lines alone. Gate, written
-      first: two database paths over one planted store; `judged` gives the 1h cell once and the 5m cell under each, and the
-      hover's share counts each once. Model: haiku.
+- [x] **The hover's cells are one list, each span judged once**
       {id: data-hover-cells-judged-once; outcome: fl; evidence: job-data-hover-2026-12-10; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_the_hovers_cells_are_one_list_each_span_judged_once}
-- [x] **A US line whose newest bar finished ten minutes ago is never set aside as late** (red record: the keeper's receipts of Thu 10 Dec,
-      17:49, 18:15, 18:30 and 19:05: every traded US line "parked live, not traded: no ended bar in the last 15 minutes", while
-      the same rounds say "newest bar landed 9-10 minutes after it ended"; pattern 10, a red that is not real): `keeper._ended`
-      reads `bars.five(hot, line, now - LATE, now)`, which picks bars by when they *start*, so a bar that finished 10 minutes ago
-      (started 15) is left out and the line is set aside at a 10-minute delay, not `LATE`'s 15; `quality.covered` counts it
-      towards the set-aside cap, and `delays` leaves it out. `_ended` reads from `now - LATE - live.BAR` and keeps only the bars
-      that finished within `LATE`, so a line is set aside only when its newest finished bar is more than 15 minutes old. Gate,
-      written first: a line whose newest bar finished 10 minutes ago is not set aside and `delays` gives it 10; one whose newest
-      finished 20 minutes ago is still set aside. Model: haiku.
+- [x] **A US line whose newest bar finished ten minutes ago is never set aside as late**
       {id: data-park-reads-ended-bars; outcome: fl; evidence: records-keeper-receipts-2026-12-10; files: desk/keeper.py, tests/unit/test_keeper_park.py; check: tests/unit/test_keeper_park.py::test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late}
-- [x] **A slow history farm costs London's five-minute round one wait, never one wait per line** (red record
-      job-keeper-2026-12-11-0806: from 08:04 every LSE round kept 0 of 13 lines, each "no IBKR real-time data on paper for VUAG:
-      bars.<locals>.talk waited 30 s at each step: timed out"; data-hover RED from 08:07. Measured 08:27-08:31 from a fresh client:
-      the gateway named eufarm and euhmds OK, and every history question took 30.2 s whatever its size, 10 minutes, 30 minutes or two
-      hours; so a round asking 13 lines one after another needs over six minutes inside a five-minute round): `live.ibkr`'s round
-      asks its lines side by side, each on its own client id from the one table in `desk/live.py` (a few ids, never 222 to 233), so a
-      round's lines wait together and the round ends within one history wait plus the pacing; each line is still refused alone in the
-      gateway's words. After paper-history-own-wait. Gate, written first: a round of 13 lines whose fake gateway answers each after
-      the same delay ends within twice that delay and keeps all 13; one line refused leaves the other 12 kept. Model: sonnet.
+- [x] **A slow history farm costs London's five-minute round one wait, never one wait per line**
       {id: data-london-round-side-by-side; outcome: fl; evidence: job-keeper-2026-12-11-0806; after: paper-history-own-wait; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line}
-- [x] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it** (red
-      record: Fri 11 Dec, the greenkeeper's hourly passes killed at 3,300 s since 01:00, their last frame `desk/bars.py:319`, the
-      `fetchall` of `_read`, a store read with no deadline; the data stuck at 69% fresh; pattern 24, a wait with no end): a reader
-      the one opener makes (`bars.opened(reader=True)`) carries a deadline, `bars.READ_SECONDS`, named with its measured reason; a
-      read past it is interrupted (sqlite's progress handler) and raises `StoreWait` naming the store, the line and the span, so its
-      caller names that line and goes on. No retry, no sleep. Gate, written first: a read held past the deadline raises StoreWait
-      naming VUAG within twice the deadline; a quick read returns its rows unchanged. Model: sonnet.
+- [x] **A store read that cannot finish names itself and ends, never hanging its job until the runner kills it**
       {id: data-store-read-deadline; outcome: fl; evidence: job-greenkeeper-2026-12-11; files: desk/bars.py, desk/bars_parts.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_store_read_past_its_deadline_raises_storewait_naming_the_line}
-- [x] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute** (red record
-      job-keeper-2026-12-11: "no IBKR real-time data on paper" on VUAG, AAPL, IDTL and others about 390 times since 23 Nov,
-      intermittent, so never a subscription; the US history farm ushmds reports 2105, down, at every handshake on 11 Dec;
-      root-blocker row 1 (notes register); his ruling, IBKR first for every bar, free archives fill gaps only through the one writer): in
-      `live.ibkr`'s round, a line the real-time answer leaves silent is asked once for IBKR's history bar of the same five
-      minutes, kept and marked as from history; a line whose farm the gateway reports down (2105, the farm named) is kept as a
-      named gap with the farm's code, which the backfill's ranked sources fill through the one writer (`desk/backfill.py`). The
-      live round never writes another source's bar. After data-london-round-side-by-side. Gate, written first: a fake gateway
-      silent on VUAG's real-time bar keeps VUAG's history bar marked history; one reporting ushmds 2105 keeps AAPL as a gap
-      naming ushmds and writes no bar. Model: sonnet.
+- [x] **A line the live round leaves silent is its IBKR history bar or a named gap, never a quiet substitute**
       {id: data-live-silent-line-named; outcome: fl; evidence: job-keeper-2026-12-11; after: data-london-round-side-by-side; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap}
-- [x] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN** (red record: data-hover said
-      '100% fresh, 0 gaps' while IB Gateway refused connections 09:18-12:40 on 5 Dec; pattern 10's debt, no test reads a down
-      gateway as RED; root-blocker row 15 (notes register); his Fri 11 Dec 11:47 'they need to be top priority'): `quality.hover`
-      answers "data quality UNKNOWN: broker unreachable since ..." and exits 0, so a down gateway never rings the RED alarm.
-      Root: a broker unreachable past its daily restart window is RED with the time it went and the gateway's own words, exit 1,
-      and the alarm speaks once; inside the restart window it stays UNKNOWN. Gate, written first: a gateway unreachable since
-      09:18 at 09:40 reads 'data quality RED: broker unreachable since 09:18' and the hover exits 1; the same at 03:05 inside the
-      restart reads UNKNOWN. Model: sonnet.
+- [x] **The hover reads RED while the gateway is down, never fresh and never only UNKNOWN**
       {id: data-hover-gateway-down-red; outcome: fl; evidence: his-2026-12-11; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when}
 - [x] **A daily line the broker never answered is asked again on every call until it answers, never left stale for the day**
       {id: data-unasked-daily-asked-again; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_never_answered_is_asked_again_after_six_tries_and_a_set_aside_one_is_not}
-- [x] **A slow history farm costs the one-minute round one wait, never one wait per line** (red record job-keeper-live-2026-12-11:
-      45 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; every IBKR history question took 30.2 s on 11 Dec,
-      so `--live`'s two lines asked one after another, PACING 3 s apart, need 63 s inside a 55 s run; pattern 24, the same cause
-      data-london-round-side-by-side fixed for the five-minute round): `keeper_live.minute_round` asks its lines side by side through
-      `keeper_live.together`, each on its own client id from the one table in `desk/live.py` (MINUTE_CLIENT and one more), so a
-      round ends within one history wait plus the pacing; each line is still refused alone in the gateway's words. Gate, written
-      first: a minute round of two lines whose fake gateway answers each after the same delay ends within one and a half delays and
-      keeps both; one refused leaves the other kept. Model: sonnet.
+- [x] **A slow history farm costs the one-minute round one wait, never one wait per line**
       {id: data-minute-round-side-by-side; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps_both}
 - [x] **A minute the live store refuses is named and the resident stream goes on, its held trades kept for the next minute**
-      (red record job-keeper-stream-2026-12-11: 3 failures, "desk.bars.NoRound: market_live.db: no round begun: database is locked";
-      pattern 20, one refused write ending every US line's stream and dropping the trades held in memory): in `keeper_live.hold`,
-      a minute's `streamed_round` refused by the store (`bars.NoRound`) is counted and named in the stream's words, holder included;
-      the tape keeps its trades, and the next minute's round keeps them as bars, since it asks from the newest kept minute's end. No retry,
-      no sleep. Gate, written first: a fake store locked for one minute of three leaves the stream running, names the refused
-      minute, and keeps that minute's bar at the next round. Model: sonnet.
       {id: data-stream-locked-minute-named; outcome: fl; evidence: job-keeper-stream-2026-12-11; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next}
 - [x] **A line the live round cannot get says it was IBKR's history question that went unanswered, and the gateway's words, never "no real-time data"**
       {id: data-live-refusal-names-history; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never_real_time_data}
@@ -545,13 +471,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-daily-refusal-names-ibkr; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper_round.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_the_broker_refused_names_ibkrs_own_words_beside_its_archive_bar}
 - [x] **A slow history farm costs a polled round one wait, never one wait per line**
       {id: data-polled-round-side-by-side; outcome: fl; evidence: job-keeper-polled-5-2026-12-11; files: desk/live.py, desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper_live.py, tests/unit/test_keeper_pace.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line}
-- [x] **The one-minute round finishes within its minute, naming any line IBKR's history service hasn't answered, instead of being killed by the runner** (red record job-keeper-live-2026-12-11: 124 failures in 24 h, "no end after 55 seconds", last frame socket.py readinto; the history service answers each request in about 30.2 s and `paper.HISTORY_SECONDS` lets a request wait 120 s, but `keeper_live.minute_round` has no deadline of its own, so a slow answer runs past the runner's 55 s and the round is killed with nothing kept and nothing named; #4705 asking the lines side by side does not bound a single slow answer; pattern 24, a wait added inside a step with its caller's timeout left alone; his ruling, IBKR first for every bar): the round waits for its answers only up to `keeper_live.MINUTE_ROUND_SECONDS`, set inside the job's 55 s; each line unanswered at the deadline is named stale as "IBKR history unanswered within N s", the answered lines are kept, and an unfinished request never keeps the process from ending (no executor join on exit). Gate, written first: a fake gateway that answers VUSA at once and holds IDTL past the deadline makes the round end within the deadline plus a margin, keep VUSA's bars and name IDTL. Model: sonnet.
+- [x] **The one-minute round finishes within its minute, naming any line IBKR's history service hasn't answered, instead of being killed by the runner**
       {id: data-minute-round-own-deadline; outcome: fl; evidence: job-keeper-live-2026-12-11; files: desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_other}
 - [x] **The one-minute keeper's question to the gateway ends inside the job's 55 seconds, so a slow history answer is a named stale line, never the whole job killed with nothing kept**
-      (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read; `paper.bars` now takes its caller's overall limit (#4780), but `live.newest_minutes`, the `--live` and polled rounds' one-minute question, passes none, so each ask still waits `paper.HISTORY_SECONDS` (120 s); the paper card paper-bars-callers-deadline named this caller DATA's next card; pattern 24). Root: `live.newest_minutes` passes `within=live.MINUTE_SECONDS`, one named constant under the job's 55 s (two clients ask the round's lines side by side, so one wait bounds the round); a TimeoutError from the door is already worded by `live.minutes` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one question through `live.minutes` with its default `newest` is asked with `within <= live.MINUTE_SECONDS < 55`. Today it passes None. Model: sonnet.
       {id: data-minute-question-callers-limit; outcome: fl; evidence: job-keeper-live; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_seconds}
 - [x] **The five-minute round's question to the gateway ends inside the keeper job's 240 seconds, so a slow history answer is a named stale line, never the whole London or US round killed with nothing kept**
-      (red record job-keeper: 'no end after 240 seconds' in a socket read, and keeper-polled-5/15 'no end after 1800 seconds' in the same read; #4796 gave the one-minute question its limit, but `live.ibkr`'s five-minute question defaults to `paper.newest`, which passes no `within`, so each ask waits `paper.HISTORY_SECONDS` (120 s), and a silent line is asked again: 2 x 120 s is the job's whole 240 s; pattern 24; his ruling, IBKR first for every bar). Root: `live.ibkr`'s default five-minute question is `paper.bars` at "5 mins" with `within=live.ROUND_SECONDS`, one named constant chosen so that the round's worst case, every line asked twice in batches of `SIDE_BY_SIDE`, ends under 240 s; a TimeoutError is already worded by `_answered` as that line's refusal. Gate, written first: `paper.bars` monkeypatched to record its `within`; one line asked through `live.ibkr` with its default question is asked with `within <= live.ROUND_SECONDS` and `2 * ceil(13 / SIDE_BY_SIDE) * ROUND_SECONDS < 240`. Today it passes None. Model: sonnet.
       {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
 - [x] **The data-quality red line says which price source refused each hole it could not fill, and its words** (set aside job-quality-red2-1145199638, root-blocker row 67: job quality RED twice on 3LGO's 7 sessions missing from 2015-06-08, its record only saying "unfilled N", so it cannot tell a source that refused from one that answered empty and the hole is asked again forever; pattern 10, the silent failure)
       {id: data-quality-red-names-refusals; outcome: fl; evidence: job-quality; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line}
@@ -598,6 +522,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-stream-hears-through-quiet-spells; outcome: fl; evidence: job-keeper-live; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; after: paper-quiet-wait-leaves-the-wire-readable; check: tests/unit/test_keeper_live.py::test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit}
 - [x] **A polled round whose lines answer slowly ends inside the runner's 30 minutes, naming each unanswered line, never the whole round killed with nothing said** (red record job-keeper-polled-5: 4 failures in 24 h, job-keeper-polled-15: 3, each 'no end after 1800 seconds' in a socket read. The one-minute round got its own overall limit (`keeper_live.MINUTE_ROUND_SECONDS`), but `keeper_live.polled_round` still calls `_asked` with no `seconds`, so `_answered` waits for its workers "as long as it takes". Any wait that no layer limits (a listing lookup, a layer of the door not yet bounded) therefore runs past the runner's 1800 s, the round is killed, and the bars it already has are never written or reported; pattern 24; his ruling, IBKR first for every bar). Root: one named constant `keeper_live.POLLED_ROUND_SECONDS`, under 1800 with room for the listing lookup's 150 s and the round's two writes (1500), which `polled_round` passes to `_asked`. `_answered` already refuses a line unanswered by then as "IBKR history unanswered within N s", so it is counted stale. No retry, no change to the rate. Gate, written first: with `POLLED_ROUND_SECONDS` patched to 0.3, a polled round of three lines, one of which blocks for 30 s, ends in under 2 s with "1 stale" in its words, and the other two lines' minutes are kept. Today it waits the 30 s. Model: sonnet.
       {id: data-polled-round-own-deadline; outcome: fl; evidence: job-keeper-polled-5; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
+- [ ] **The keeper's five-minute round stops waiting after its own time limit, names each London or US line that did not answer, and keeps the rest, so one slow broker answer can no longer get the whole keeper job killed at 240 seconds**
+      (red record job-keeper: 3 failures in 24 h, each 'no end after 240 seconds', the last one stuck in a socket read. Today the one-minute round (#4902) and the polled rounds (#4934) each got their own wall-clock limit. The five-minute round did not: `keeper_live.together` asks its lines through a `ThreadPoolExecutor` whose `with` waits for every request, however long. `keeper.keep`'s `_within(five, ..., SPENT/2)` only refuses a request that has not started. One that has started runs on, and that includes a listing lookup that has no limit of its own (data-minute-listing-callers-limit, still waiting on MONEY). Pattern 24.) Fix at the root: `together` asks through `_answered`, the one side-by-side asker, which uses daemon workers, waits a set number of seconds in total and names each unanswered line. That removes the second way of asking side by side (A2, less code). `rounds` takes the round's limit, and `keeper.keep` passes `SPENT / 2`, the same half of the call the round already gets. No limit is raised. Gate, written first: with seven lines and one whose request never answers, `rounds` ends within its limit plus 2 s, names that line as unanswered and keeps the other six. Today it waits for the stuck request. Model: sonnet.
+      {id: data-five-minute-round-own-deadline; outcome: fl; evidence: job-keeper; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
 
 ## Phase 2 — the money path, in simulation
 
@@ -3511,25 +3438,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       or a kept first rung can be stale: 14 catalogue rules that are no `SpecRule` class leave their holding row out of the rule's code
       hash; the key names that row, with a test that a changed holding row judges the rule's lines again.
       {id: rungs-first-rung-kept; outcome: ag; evidence: his-2026-12-11; after: rungs-baskets-from-judged-cells; files: lab/ladder.py, lab/ladder_kept.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_a_grown_register_and_a_changed_later_rung_judge_no_first_rung_again}
-- [ ] **A pass judges once more, one time only, the cells whose worker was ended, so one hung rule no longer costs the whole pass** (root-blocker
-      row 97; red record: EPON's pass of 11 Dec 23:01 lost 1,965 cells, all of `donchian_channel_breakout`, at 23:49 as "worker idle"; it
-      then judged 18 more rules for hours and at 07:51 published nothing, 5% FAULT against its 1% bar): `ladder_pool` gives a broken worker's
-      cells their FAULT row at `BROKE` and never looks again. Root: before the table is made, the cells that faulted at `BROKE` alone are
-      judged once more in a fresh worker; the cell keeps its first reason beside its answer, so the hang stays seen. A second ending stays a
-      FAULT, any other FAULT is never asked again, and the 1% bar and every verdict stand. Gate, written first: a pass whose one rule's
-      worker is ended publishes after its one second look with the first reason on each cell; one ended twice says NOT PUBLISHED, and
-      nothing is asked a third time. Net lab lines not up but for this. A6 blind review. Model: opus.
-      {id: rungs-ended-cells-judged-once-more; outcome: ag; evidence: ladder-epon-2026-12-11-worker-idle; files: lab/ladder_pool.py, lab/ladder.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_cells_whose_worker_was_ended_are_judged_once_more_and_a_second_ending_stays_a_fault}
-- [ ] **An EPON worker counts a rule's past trials by reading that rule's lines alone, never 4 million of every rule's** (red record: EPON's pass
-      of Sat 12 Dec, 08:14 to 08:20, its four workers at 93-100% CPU in `trials.family`, each near 7.5 GB, no task ended for six minutes,
-      where the pass before it hung): `trials.family` calls `_read`, which parses and keeps every line of every register, 884 MB and
-      3,957,295 lines on 12 Dec, in each worker, for each rule, then keeps one rule's. Measured 12 Dec on the live register: streaming it
-      and keeping `donchian_channel_breakout`'s 25,108 lines took 1.8 s. Root: `family` streams each register and parses only the lines
-      that name its rule; the head is still checked, a half last line still cut off, and a line of the rule's that is no trial still
-      named as damage. `_read`'s whole check stays where a set opens or enters its trials. Gate, written first: on a register of many
-      rules the family is the same set as before, and no line of another rule is parsed or kept. A6 blind review (the ladder's
-      count). Model: sonnet.
-      {id: rungs-family-reads-its-own-lines; outcome: ag; evidence: ladder-epon-2026-12-12-family-read; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_rules_family_is_counted_without_parsing_another_rules_trials}
 - [x] **A pooled basket is one book of one capital, so its return can never fall past everything it holds** (red record: EPON's first published table, 22:55 Fri 11 Dec 2026, 39,318 cells, none forward: all 18 baskets report "-100.0% return", six a worst fall over 100% (dual_momentum -101.3% and 290.8%), three of them beside a retail PASS; LAD-01): `lab/basket.py`'s `days` books every line's sale as a share of the whole `CAPITAL` (`sold += net / CAPITAL`), so some 1,900 lines each bet the full pot at once. Root: each line's trade is booked at its part of the one capital, the pot over the lines pooled, fixed before any trade is read (no look-ahead), and `standing` refuses a day at or under -100%. No verdict is eased: the market beside it and the bars of the rung stand. Gate, written first: two hundred planted lines each losing 2% on one day give a basket day of -2%, never -400%, and a planted day of -100% is refused by name. Blind review (A6). Model: sonnet.
       {id: rungs-basket-one-capital; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-lose-all, LAD-01; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_basket_of_many_lines_is_one_capital_and_no_day_loses_more_than_it}
 - [x] **A basket's stress is the worst its own book met, never the worst of its 1,900 lines, so the rung can open** (pattern 20, a gate that can never open; red record: the same table: all 18 baskets FAIL stress as "the least of its lines' stress", while 8 pass the first rung; any one failing line of some 1,900 fails every basket): `lab/ladder_table.py`'s `baskets` takes `min` of each line's stress. Root: the basket's trades at their parts of one capital (rungs-basket-one-capital) are set through the same episodes and the same limit as a line's, so a basket's stress is its pooled loss in the worst of them; an episode its lines did not trade through stays untested, never a PASS. The limit does not move. Gate, written first: a basket with one failing line whose pooled loss is inside the limit passes, one whose pooled loss breaches it fails naming the episode, and one with no line through an episode says untested. Blind review (A6). Model: sonnet.
@@ -3553,24 +3461,61 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       names each rule's retail answer before and after. Gate, written first: a planted basket that holds its market through a fall and back
       shows that fall and a beta near one; today it shows neither. A6 blind review (the ladder's judgement). Model: opus.
       {id: rungs-basket-days-marked; outcome: ag; evidence: ladder-epon-2026-12-12-basket-days, LAD-01; files: lab/basket.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_basket.py::test_a_baskets_days_are_marked_to_each_close_and_a_holding_shows_the_fall_it_sat_through}
-- [ ] **A rule's basket is judged against its market like a single line is, so a pooled rule is no longer held back by a "market: not judged" gap** (red record: EPON's published table, 22:55 Fri 11 Dec, all 18 baskets list the market rung "not judged on the basket: nothing goes forward without it", while donchian_channel_breakout's basket clears costs by 6.60 standard errors and clenow_momentum's by 4.52; `promotion.Candidate` takes no basket with a rung unrun, so the A-GATE stays at 0 of 3; LAD-01): `basket.days` already pairs the basket's pooled day returns with its market's for the retail rung, and `market.banded` judges exactly that pair for a line. Root: the basket reads its own market rung from that same pair, with the beta and excess in its reason, wherever its retail rung is read; "market" leaves `basket.handed()`. No threshold moves. Gate, written first: a basket of planted lines with an edge over a flat-drifting market says market PASS, and one that only tracks its market says FAIL, never unrun. Model: sonnet.
+- [ ] **A rule's basket is judged against its market like a single line is, so a pooled rule is no longer held back by a "market: not judged" gap** (red record: EPON's published table, 22:55 Fri 11 Dec, all 18 baskets list the market rung "not judged on the basket: nothing goes forward without it", while donchian_channel_breakout's basket clears costs by 6.60 standard errors and clenow_momentum's by 4.52; `promotion.Candidate` takes no basket with a rung unrun, so the A-GATE stays at 0 of 3; LAD-01): `basket.days` already pairs the basket's pooled day returns with its market's for the retail rung, and `market.banded` judges exactly that pair for a line. Root: the basket reads its own market rung from that same pair, with the beta and excess in its reason, wherever its retail rung is read; "market" leaves `basket.handed()`. No threshold moves. Gate, written first: a basket of planted lines with an edge over a flat-drifting market says market PASS, and one that only tracks its market says FAIL, never unrun. Model: opus.
       Built in #4930 and BLOCKED by its review (12 Dec 09:01): the pair this card names is not the pair a line is judged on, as the basket's
       days were booked at the sale. With them marked (rungs-basket-days-marked), bring that branch up to main; its gate runs the real
       `days`, never a stub, on a basket that only rides its market (FAIL or WEAK) and one with a planted edge (PASS).
-      {id: rungs-basket-market-rung; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-unrun; after: rungs-basket-days-marked; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market}
-- [ ] **A pooled rule is tested against shuffled days like a single line is, every line's days put in the same new order, so the test asks whether the
-      pool timed anything** (red record: EPON's table of 12 Dec 07:46, shuffle "not judged on the basket: nothing goes forward without it" on all
-      18 baskets; `verdict.HARD` names it; LAD-01): a line is shuffled 100 times and its standard errors set among them; a basket never is.
-      Root: one draw of the calendar a shuffle, seeded from the basket's name, gives every line its days in that one order (a day a line
-      lacks is skipped, its place kept by the next), each line is run on it as `shuffle` runs one now, and the pooled trades are read by the
-      same first-rung figure the basket passed on. One order for all is the point: lines shuffled apart would lose how they fall together, and the
-      pool would beat them too easily. It is asked only of a basket that passed every rung the shuffle waits on (`verdict.shuffled`'s rule),
-      and stops at the same count that can no longer pass. `SHUFFLES` and `SHARE` do not move. Gate, written first: a planted pool that only
-      rides a common rise FAILs though lines shuffled apart would PASS it; one that times it PASSes; the same basket gives the same share
-      twice. The pull request names one real basket's share and its minutes. A6 blind review. Model: opus.
-      {id: rungs-basket-shuffle-rung; outcome: ag; evidence: ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/shuffle.py, lab/basket.py, lab/ladder_table.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_shuffle.py::test_a_pool_that_rides_a_common_rise_fails_when_every_line_is_shuffled_by_one_calendar}
-- [ ] **A rule's basket gets its confidence-interval rung judged from its pooled trades, so 18 baskets lose one of the "not judged" gaps that keep the A-GATE at 0 of 3** (red record: EPON's table republished 07:46 Sat 12 Dec still lists "ci UNRUN: not judged on the basket" on all 18 baskets, beside market, fit, late and seven others; LAD-01): `basket.read_off` skips every rung that needs bars, ci among them, and `ladder_table`'s basket loop hands only folds and stress. The interval clear of the bills (`rung_ci.cleared`) reads trades and the bills' months only, and the block redraw (`rung_ci.redrawn`) reads a list of day returns, which `basket.days` already makes for the basket. Root: the loop hands "ci" as `cleared` on the pooled trades, then checked against the block redraw of the basket's pooled days, the same rule a line's ci uses; a stale or holed market makes ci FAULT with its reason, never PASS. No threshold moves. lab/ stands at 20,480 of 20,500: fit in the 20 free lines or delete as many. Gate, written first: a published set's basket row says ci PASS on planted pooled trades clear of the bills, DOUBT when its pooled days redraw to nothing, and never UNRUN. Model: sonnet.
-      {id: rungs-basket-ci-rung; outcome: ag; evidence: ladder-epon-2026-12-12-basket-ci-unrun; files: lab/rung_ci.py, lab/ladder_table.py, tests/unit/test_lab_rung_ci.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_table.py::test_a_published_baskets_interval_rung_is_judged_on_its_pooled_trades_never_unrun}
+      Added 12 Dec ("Yes, five checks", DECISIONS): it is set beside TWO things held, as `market.judge` sets a line: the venue's market, and
+      the rule's own lines held equally. EPON's lines are today's companies; on planted survivors a rule with no edge beat the market in 40 of
+      40 worlds, and in none when it had to beat its own lines too. Each line's close-on-close days in pounds go into one sum and count a
+      day, never 1,965 series. PASS needs both. Gate, added: a planted pool of climbing lines bought at random FAILs, though it beats its market.
+      {id: rungs-basket-market-rung; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-unrun; after: rungs-basket-days-marked; files: lab/basket.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_basket.py::test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market}
+- [ ] **Monte Carlo can fail a rule: the worst fall a book he could hold might bring stays inside the account's 15% limit** (his 26 Nov "make the monte
+      carlo a rung that can fail a rule"; his 12 Dec "do not remove the monte carlo testing rungs", "Yes, five checks"): `lab/montecarlo.py` draws single
+      trades and only measures. Root: one new read of the pooled rule. A BOOK is at most `orders.HOLDINGS` lines at once, each that part of a
+      fifth of the account, a free place taken at random among the day's buys, its days those rungs-basket-days-marked keeps (a line holds one
+      trade at a time, so its days and the trade's span are the trade's). Many books are drawn, each one's days drawn again in blocks
+      (`rung_ci.BLOCK`) to TEN YEARS, PATHS paths in all, seeded by the rule's name; PASS when the 95th-percentile worst fall is at or under
+      `Settings.peak_fall`, FAIL above, THIN on too few blocks; its reason names the fall and the size it was judged at. No number has two homes.
+      Why a book, never the pool: 12 Dec, a pool of hundreds fell 3-6% where its five-line books fell 13-37%. Why ten years: over the whole record
+      a longer history fails more (a yearly Sharpe of 0.7 passed 37% of worlds on 15 years, 24% on 25). Gate, written first: a planted steady
+      rule PASSes, the same rule three times as wild FAILs; a pool whose own fall is inside the limit and whose five-line book's is not FAILs;
+      twenty-five years of the same days fail no more than fifteen; the same seed, the same fall. The night job is untouched. A6 blind review. Model: opus.
+      {id: rungs-montecarlo-fails-a-rule; outcome: ag; evidence: his-2026-12-12, LAD-01; after: rungs-basket-days-marked; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_book_whose_resampled_fall_passes_the_accounts_limit_fails_the_rung}
+- [ ] **A rule is judged once, on its pooled book, by five checks, and everything else is information, so a working simple rule can pass** (his Sat
+      12 Dec "Yes, five checks"; red record: EPON's table, all 18 pooled rules held by ten rungs never run on a pool, and `promotion`
+      asks a count of trials the table never charges, so none can pass whatever it earns): the bars are the DECISIONS entry of 12 Dec, "five
+      checks and a paper trial", word for word. Root: one rule over five named answers in `lab/verdict.py`, its bars each a constant there once:
+      costs, luck on the marked daily book, the five years, the market, survival (the stress and the Monte Carlo). PASS is all five; PAPER TRIAL
+      (the name INCUBATE keeps) is all five with luck between its two bars; else FAIL. THIN, FAULT, a rule that answers differently on a re-run and
+      the yearly Sharpe stop never pass. `basket.asked` is those five; every other rung is shown, never `unrun`; a line's own row promotes
+      nothing, as now. The table and `promotion` charge one count, the rules ever tried, the luck bar read from it. Delete more lines than are written. Gate, written
+      first: of twenty planted pools of 25 years, a yearly Sharpe of 1.5 passes in eighteen or more and one with no edge in none; a pool that
+      only rides its market FAILs; a sixth rung's FAIL changes no answer; a passing row makes a `Candidate` and names the size its Monte Carlo
+      passed at, the largest it may trade. The pull request gives every EPON rule's five answers. Golden moved with its reason (B5). A6 blind review. Model: opus.
+      {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/verdict.py, lab/verdict_parts.py, lab/basket.py, lab/ladder_table.py, lab/promotion.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_promotion.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
+- [ ] **A pass goes share by share, each share's prices read once for all its rules, so the five checks judge EPON at ten times today's pace**
+      (his Sat 12 Dec "10x the speed of the ladder testing"; red record: about 5,900 cells an hour, 2.4 core-seconds each, every worker pricing all 1,965
+      lines of a rule in `_pool`; root-blocker row 97, one hung rule cost the pass of 11 Dec; its workers sat in `trials.family`, 4 million lines each):
+      measured 12 Dec on 92 real cells, one core: 0.16 s a cell for what the five checks read, 1.00 s the old way on the same cells; on 232
+      beside a running EPON pass, 4 workers judged 39,674 an hour at 0.1 GB each, so `PEAK` (5 GB a worker) is measured again and every core
+      but `SPARE` works. Root: a
+      worker's task is one share and every rule of the set; it reads its bars once and hands back each rule's trades, marked days and stress
+      book; the parent pools by rule, asks checks 1 to 4, and the Monte Carlo only of a rule that has not failed them. A line's rungs the five
+      checks do not read are not run. No worker reads a register: the parent counts the rules once. A worker ended costs its one share, judged
+      once more with its first reason kept; a second ending stays a FAULT. Gate, written first: two rules on three shares read each share's bars
+      once and give the same rows as before; a hung share is asked twice and no other share again; the heartbeat says cells an hour, and a
+      pass under 59,000 says SLOW in its table. Delete more lines than are written. A6 blind review. Model: opus.
+      {id: rungs-pass-share-by-share; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks, rungs-first-rung-kept; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, lab/ladder_table.py, lab/ladder_kept.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_reads_each_shares_bars_once_for_all_its_rules}
+- [ ] **A rule may name its weather before it is judged, and is judged only there; the triple EMA stack is the first** (his Sat 12 Dec "simple working
+      strategies that make consistent money in a given regime. For example, using triple ema stack"; REG-01): a catalogue row may say `weather`, a
+      label `lab/weather.py` already makes from the market's closes known that evening; without one it is judged on every day, as EPON's are. Root: the
+      pool keeps only the trades decided on a day of that label, its days and its market's over the same held days, and the five checks read those. A row
+      whose weather is added or changed after a judgement is a new trial, counted. Set SIMPLE: `triple_ema_stack` at its catalogue settings,
+      named for an up market, on EPON's lines, on its own register; a later simple rule is one name in that set. Gate, written first: a
+      planted rule that earns only in up days passes with its weather named and not without; a label never reads a later close; a changed
+      weather raises the count. A6 blind review. Model: opus.
+      {id: rungs-rule-judged-in-its-weather; outcome: ag; evidence: his-2026-12-12, REG-01; after: rungs-five-checks; files: lab/catalogue.toml, lab/spec.py, lab/basket.py, lab/weather.py, lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_basket.py, tests/unit/test_lab_weather.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}
 
 ## Phase 5 — the edge
 

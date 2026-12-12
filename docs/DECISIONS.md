@@ -3844,24 +3844,8 @@ Check: drive: drive_restart
 His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-11 — SimCity's red promises and EPON's one worker carded
-His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, and rungs-group-cells-across-the-pool; max_open_plan_boxes 19 -> 24.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
-## 2026-12-11 — US conformance stopped by one share: carded
-His words, Fri 11 Dec, to seat #859: "if a card is justified ... always add". paper-conformance-own-book-follows-fills; max_open_plan_boxes 23 -> 24.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
-## 2026-12-11 — fills-replay red three nights on one fill: carded
-His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified". money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
-## 2026-12-12 — the price history's 30 s wait, and the store read that stalls: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
-## 2026-12-12 — Monday's US stream: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable, paper-day-figure-names-its-base, rungs-family-reads-its-own-lines, rungs-basket-days-marked. max_open_plan_boxes 20 -> 22.
+## 2026-12-12 — Five carding notes of 11 and 12 Dec, in one
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes (19 to 24) for red records: SimCity's two promises and EPON's one worker; US conformance; fills-replay and EPON's first table; the price history's 30 s wait and the stalled read; Monday's US stream. The boxes are in PLAN.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
@@ -3869,3 +3853,16 @@ His words, Sat 12 Dec 2026 08:4x, of lab/ standing 10 lines under its 20,500: "i
 3-money-paper: room for the Monte Carlo rung, EPON's speed cards and his ladder review's outcome. Of the card that would have
 deleted `lab/montecarlo.py` to make that room: "do not remove the monte carlo testing rungs". rungs-delete-montecarlo is cut unbuilt.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling, tests/unit/test_lab_montecarlo.py::test_the_command_resamples_each_cell_once_and_again_only_a_changed_one
+
+## 2026-12-12 — The ladder is five checks and a paper trial, judged on a rule's pooled book
+His words, Sat 12 Dec 2026, asked to replace today's ladder with the five checks and a paper trial: "Yes, five checks"; of speed: "10x the speed of the ladder testing".
+Frozen before EPON's third pass publishes; its 11 Dec table had been read, so the bars come from planted worlds. A rule's lines are one book, marked daily, after costs:
+1. Costs: the edge holds at twice the stated costs.
+2. Luck: its mean day at least 3.16 standard errors above nothing, or the figure that leaves a 5% chance over every rule ever tried, if higher.
+3. The last five whole years: together above nothing, none 2 or more standard errors below (B6's worst fold).
+4. The market: 2 standard errors beyond its share of the market's moves, and beyond its own lines held equally (they are survivors).
+5. Survival: the named crashes cost at most 20% of its capital (his 16 Nov); Monte Carlo's 95th-percentile worst fall over ten years at most AG-05's 15% of the account, for a book of five lines in a fifth of it. It may trade no larger than that.
+PASS is all five. PAPER TRIAL is all five with luck from 2 to its bar: small, never counted until thirty effective paper trades are net positive and he says yes (easing 3). A weather is named before judging. Every other rung is information; a fault, too few trades, a re-run that differs and a yearly Sharpe above 2 never pass.
+Measured, 100 worlds a point, 25 (15) years, all but the crashes: a yearly Sharpe of 1 passes 95% (72%); 0.7 reaches the trial or better 62% (36%); 0.5 under 2%; none 0%. Options: today's ladder (none can pass); seven gates (overlap).
+Replaces PLUMB LINE v2's rule over the rungs. Later: Monte Carlo on the passed rules together.
+Check: gate: rungs-five-checks
