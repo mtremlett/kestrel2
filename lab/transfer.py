@@ -56,7 +56,7 @@ from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
 from lab.spec import Spec
-from lab.universe import WATCHLIST
+from lab.universe import UNIVERSE, WATCHLIST
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
@@ -324,27 +324,33 @@ def dated(page: str, data: dict[str, Any], made: datetime) -> tuple[str, dict[st
     return f"{title}\n\nMade {made.isoformat()}, code {code}, run {run}\n{rest}", stamp | data
 
 
+def lines(data: Path) -> tuple[Line, ...]:
+    """The study's lines: every research and watch line the history database holds daily bars
+    for, London's too, once each."""
+    return history_bars.lines(data, tuple(dict.fromkeys((*UNIVERSE, *WATCHLIST))))
+
+
 def main(argv: Sequence[str], now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
-    """The study over every line the store holds, written under DATA, dated by `now` when it
-    ends, its counts printed."""
-    root, kept, data = (Path(folder).resolve() for folder in argv[:3])
-    lines = sweep.held(root)
+    """The study over every line the history database holds (STORE is no longer read), written
+    under DATA, dated by `now` when it ends, its counts printed."""
+    kept, data = (Path(folder).resolve() for folder in argv[1:3])
+    held = lines(data)
     kinds = families()
-    sys.stdout.write(f"cells to ask first: {planned(kinds, lines, WATCHLIST)}\n")
+    sys.stdout.write(f"cells to ask first: {planned(kinds, held, WATCHLIST)}\n")
     with sweep.alone(kept):
         done = study(
             kinds,
-            lines,
+            held,
             scorer(data / LIVE, kept, history_bars.pounds(data), history_bars.reader(data)),
             WATCHLIST,
         )
-    page, rows = dated(*report(done, len(lines), left_out()), now())
+    page, rows = dated(*report(done, len(held), left_out()), now())
     (data / FOLDER).mkdir(parents=True, exist_ok=True)
     for suffix, text in ((".md", page), (".json", json.dumps(rows, indent=1))):
         made = data / FOLDER / (NAME + suffix + ".new")
         made.write_text(text, encoding="utf-8")
         made.replace(made.with_suffix(""))
-    sys.stdout.write(counts(done, len(lines)) + "\n")
+    sys.stdout.write(counts(done, len(held)) + "\n")
 
 
 if __name__ == "__main__":
