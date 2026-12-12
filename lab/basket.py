@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -41,7 +41,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import Leg
 from desk.store import Bar
-from lab import batch, deflated, ladder_parts, rung, verdict
+from lab import batch, book_fall, deflated, ladder_parts, rung, verdict
 from lab.cell import Cell
 from lab.market import fit
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
@@ -118,13 +118,13 @@ class Hole(ValueError):
     """A session of the market's venue that a sale is booked to, without the market's bar."""
 
 
-def marked(
+def walk(
     lines: Iterable[tuple[Verdict, Sequence[Bar]]], pounds: Rates
-) -> defaultdict[date, Decimal]:
-    """The lines' trades' pounds by day, marked to each close: the first day from the buy's fill,
-    the last to the sale's, each leg's costs on its own day; a trade's days add to its gain after
-    costs. A day of a trade its line holds no bar for is refused by name."""
-    book = defaultdict[date, Decimal](Decimal)
+) -> Iterator[list[tuple[date, Decimal]]]:
+    """Each priced trade of the lines, a trade at a time: its pounds on each day it was held, marked
+    to each close, the first day from the buy's fill, the last to the sale's, each leg's costs on
+    its own day; its days add to its gain after costs. A day of a trade its line holds no bar for
+    is refused by name. The one way a trade is marked (`marked`, `survival`)."""
     for first, own in lines:
         line, held = first.key.cell.line, [bar.day for bar in own]
         for p in first.trades:
@@ -138,11 +138,57 @@ def marked(
                 own[bisect_left(held, day)].close * rung.rate(line, pounds, day) for day in run[:-1]
             )
             worth = [p.paid, *(p.shares * value for value in at), p.received]
-            for day, now, before in zip(run, worth[1:], worth, strict=False):
-                book[day] += now - before
-            book[buy] -= bought
-            book[sale] -= p.costs.total - bought
+            made = {
+                day: now - before
+                for day, now, before in zip(run, worth[1:], worth[:-1], strict=False)
+            }
+            made[buy] -= bought
+            made[sale] -= p.costs.total - bought
+            yield list(made.items())
+
+
+def marked(
+    lines: Iterable[tuple[Verdict, Sequence[Bar]]], pounds: Rates
+) -> defaultdict[date, Decimal]:
+    """The lines' trades' pounds by day (`walk`), added up."""
+    book = defaultdict[date, Decimal](Decimal)
+    for trade in walk(lines, pounds):
+        for day, gain in trade:
+            book[day] += gain
     return book
+
+
+def survival(
+    lines: Sequence[tuple[Verdict, Sequence[Bar]]],
+    pounds: Rates,
+    sessions: Sequence[date],
+    name: str,
+    stressed: tuple[Answer, str],
+) -> tuple[Answer, str]:
+    """How bad the pool's book could have run: its trades (`walk`), each its first session's index
+    on the market's `sessions` and each session's gain as a part of one place (`Held`), handed to
+    `book_fall.judge_book` at the desk's HOLDINGS places; the lesser of that and the pool's
+    `stressed` answer, both reasons said. A record too short is THIN, never a PASS."""
+    made = list(walk(lines, pounds))
+    every = [day for trade in made for day, _ in trade]
+    if not sessions or not every or max(every) > sessions[-1]:
+        return Answer.FAULT, f"the market's {len(sessions)} sessions do not reach every day held"
+    #: the book's own record, as `spread` cuts it: from the session before its first day to its last
+    window = sessions[
+        max(bisect_left(sessions, min(every)) - 1, 0) : bisect_right(sessions, max(every))
+    ]
+    trades = list[book_fall.Held]()
+    for trade in made:
+        gains = defaultdict[int, Decimal](Decimal)
+        for day, gain in trade:
+            gains[bisect_left(window, day)] += gain
+        first, last = min(gains), max(gains)
+        trades.append(
+            book_fall.Held(first, tuple(float(gains[i] / CAPITAL) for i in range(first, last + 1)))
+        )
+    said, why = book_fall.judge_book(trades, len(window), name)
+    least = min(stressed[0], said)
+    return least, f"stress {stressed[0].name}: {stressed[1]}; resampled {said.name}: {why}"
 
 
 def spread(against: Against, lines: int) -> tuple[list[Bar], list[float], list[float]]:
@@ -313,11 +359,13 @@ def row(
     stressed: Answer,
     against: Against | None,
     ran: LadderRungs,
+    survived: tuple[Answer, str] | None = None,
 ) -> dict[str, Any]:
     """The basket's line of the results file: its answer, the rungs read from its pooled trades
     and its reasons, charged `looks` trials, the set's baskets. `stressed` is the least of its
     lines' stress answers; `against` its market (while EASED, the retail rung); `ran` the rungs
-    the ladder ran for it. Each asked not said is listed unrun; a hard fail is FAIL."""
+    the ladder ran for it; `survived` (`survival`) is shown beside them, information only.
+    Each asked not said is listed unrun; a hard fail is FAIL."""
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
     rungs = verdict.named(basket, one) | dict(ran.said)  #: its trials the set's baskets
@@ -335,7 +383,8 @@ def row(
     if waiting := rung.found(ladder_parts.RUNGS)[1]:  #: as a line's (`ladder_parts._declared`)
         modules = ", ".join(name.rpartition(".")[2] for name in waiting)
         unrun["unwired"] = f"{ladder_parts.UNWIRED}: {modules}"
-    return {
+    shown = {} if survived is None else {"survival": [survived[0].name, survived[1]]}
+    return shown | {
         "set": tag,
         "cell": [rule, *NAME, *batch.row(basket.key.cell)[3:]],  #: a cell's shape, its window
         "trials": looks,
