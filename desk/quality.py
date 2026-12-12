@@ -761,9 +761,9 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
 
 def record_run(home: Path, ask: backfill.Ask, now: datetime) -> str:
     """The record run: `check_records` over the hot store, its one line (`RED: ` and the reasons
-    when red, else `green`) appended to the quality record the pre-flight reads."""
+    when red, else `green`, then ` at YYYY-MM-DDTHH:MMZ`, the run's time) appended to the record."""
     red = check_records(home / keeper.HOT, LINES, ask, now)
-    said = "RED: " + "; ".join(red) if red else "green"
+    said = ("RED: " + "; ".join(red) if red else "green") + f" at {now:%Y-%m-%dT%H:%MZ}"
     with (home / dict(command.JOB_RECORDS)["the quality record"]).open(
         "a", encoding="utf-8"
     ) as kept:
