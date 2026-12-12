@@ -195,7 +195,7 @@ def test_two_slices_of_one_rule_on_one_worker_build_its_pool_once(
     task: ladder_pool.Task = (
         cells[:1],
         cells,
-        (ladder.FIRST.tag, 1),
+        (ladder.FIRST.tag, 1, False),
         [None],
         datetime(2026, 11, 14, tzinfo=UTC),
         tmp_path,
@@ -220,7 +220,7 @@ def test_a_pooled_cell_is_judged_among_its_rules_lines_eased_or_not(
     task: ladder_pool.Task = (
         cells,
         cells,
-        (ladder.FIRST.tag, 1),
+        (ladder.FIRST.tag, 1, False),
         [None],
         datetime(2026, 11, 14, tzinfo=UTC),
         tmp_path,
@@ -495,7 +495,7 @@ def test_a_worker_beats_after_each_cell_it_judges_and_each_part_it_warms(
     monkeypatch.setattr(ladder, "_one", lambda c, *_: {"cell": c.line.symbol})
     monkeypatch.setattr("lab.cell.run", lambda *_: None)
     cells = [*_cells(VUSA, ISF)]
-    ladder_pool._group((cells, cells, (1, 1), [None, None], FAULT_AT, Path("unused")))
+    ladder_pool._group((cells, cells, (1, 1, False), [None, None], FAULT_AT, Path("unused")))
     assert len(beats) == 2
     ladder_pool._warm((cells[0], 2023))  #: a fold year: in-sample and out-of-sample
     assert len(beats) == 4
@@ -510,7 +510,9 @@ def test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells(
     monkeypatch.setitem(ladder_pool._held, "pounds", {})
     monkeypatch.setattr(ladder, "_one", lambda *_: (_ for _ in ()).throw(MemoryError("out")))
     cells = _cells(VUSA, ISF, AAPL)
-    rows, _ = ladder_pool._group((cells, cells, (1, 1), [None] * 3, FAULT_AT, Path("unused")))
+    rows, _ = ladder_pool._group(
+        (cells, cells, (1, 1, False), [None] * 3, FAULT_AT, Path("unused"))
+    )
     assert [row["cell"] for row in rows] == [batch.row(c) for c in cells]
     assert all(row["error"] == "MemoryError: out" and "key" not in row for row in rows)
     said, shown = ladder_parts.faults(rows)
@@ -531,7 +533,7 @@ def test_a_worker_holds_no_lines_bars_after_its_group_ends(monkeypatch: pytest.M
         pool = ladder_pool.Yielding(inner, 1, PLENTY)  # type: ignore[arg-type]
         for n in (2, 20):
             group = [replace(one, end=one.end - timedelta(days=k)) for k in range(n)]
-            task = (group, group, (1, 1), [None] * n, FAULT_AT, Path("unused"))
+            task = (group, group, (1, 1, False), [None] * n, FAULT_AT, Path("unused"))
             assert all("key" in row for row in pool.submit(ladder_pool._group, task).result()[0])
             assert not cell._HASHED, f"after {n} cells' groups a worker holds {len(cell._HASHED)}"
             for c in group:
@@ -549,7 +551,7 @@ def test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_row
     until all three are in): the rows are the serial run's, in its order."""
     (one,) = _cells(VUSA)
     group = [replace(one, end=one.end - timedelta(days=k)) for k in range(6)]
-    task: Any = (group, group, (1, 1), [None] * 6, FAULT_AT, Path("unused"))
+    task: Any = (group, group, (1, 1, False), [None] * 6, FAULT_AT, Path("unused"))
     meet = threading.Barrier(3, timeout=30)
     monkeypatch.setitem(ladder_pool._held, "bars", _book())
     monkeypatch.setitem(ladder_pool._held, "pounds", {})

@@ -633,5 +633,33 @@ def test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars(tmp_p
 
     now = datetime(2026, 1, 1, tzinfo=UTC)
     fresh = ladder.Shared(todo, shared.registers, shared.behind)  #: no pool of its own
-    row = ladder._one(todo[0], narrow, {}, (1, 2), None, fresh, now, pool)
+    row = ladder._one(todo[0], narrow, {}, (1, 2, False), None, fresh, now, pool)
     assert row == _rows(tmp_path)[0]
+
+
+@pytest.mark.usefixtures("eased_off")
+def test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    flags: list[Any] = []
+    real, real_declared = verdict.judge, vars(ladder)["_declared"]
+
+    def judged(*a: Any) -> Any:
+        flags.append(a[12])
+        return real(*a)
+
+    def declared(*a: Any) -> Any:
+        flags.append("declared")
+        return real_declared(*a)
+
+    monkeypatch.setattr(verdict, "judge", judged)
+    monkeypatch.setattr(ladder, "_declared", declared)
+    book = {VUSA: EDGE, market.line_for(ladder.MARKETS[VUSA.venue]): EDGE}
+    rows = {}
+    for pooled in (False, True):
+        home = tmp_path / str(pooled)
+        ladder.run(home, _door(book), {}, _set(VUSA), plan=replace(ladder.FIRST, pooled=pooled))
+        (rows[pooled],) = _rows(home)
+    assert flags == [False, "declared", True], "a pooled line asks no declared rung"
+    assert rows[True]["key"] != rows[False]["key"], "a pooled row is no whole-line row"
+    assert set(verdict.POOL_ASKS) <= set(rows[True]["unrun"]) and "answer" not in rows[True]
