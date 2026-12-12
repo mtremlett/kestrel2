@@ -59,16 +59,29 @@ FIRST = 3600  #: seconds of one-minute bars asked of a line with none held
 #: named stale line, never the whole job killed (the lines ask side by side, so one wait bounds all)
 MINUTE_SECONDS = 45.0
 MOST = 86400  #: the most one question of one-minute bars may reach back
+#: seconds one five-minute question may wait: each line is asked twice at worst (the history
+#: bar after a silence), in batches of SIDE_BY_SIDE, and the round must end inside the keeper
+#: job's 240 seconds, so a slow answer is a named stale line, never the whole round killed
+ROUND_SECONDS = 45.0
 
 
 class Untradeable(ValueError):
     """The broker has no definition for the line: it cannot be traded, which is no miss."""
 
 
+def newest_fives(
+    line: Line, contract: str, route: str, count: int, mine: paper.Door
+) -> tuple[Five, ...]:
+    """The line's newest `count` five-minute bars, ending within ROUND_SECONDS in all."""
+    return paper.bars(
+        line, contract, route, "5 mins", count * 300, paper._five, mine, within=ROUND_SECONDS
+    )
+
+
 def ibkr(
     home: Path,
     wait: Wait = time.sleep,
-    newest: Newest = paper.newest,
+    newest: Newest = newest_fives,
     listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]] = listing.kept,
     history: Newest | None = None,
 ) -> Callable[[Line, datetime], tuple[Five, ...]]:
