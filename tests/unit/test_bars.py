@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -17,12 +18,14 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from desk import audit, bars
 from desk.bars import Five, Source
 from desk.bars_form import form
+from desk.bars_schema import MARK_ALL
 from desk.lines import LINES, REFERENCE, TAG, YARDSTICK, Line
 from desk.spans import Timed
 from desk.store import Bar, Refused
@@ -280,6 +283,34 @@ def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
         ):
             second.five(US, _fives(2))
     assert not list(tmp_path.glob("*.holder"))  # the round's end cleared its notes
+
+
+def test_a_store_an_opener_is_migrating_names_that_opener_as_its_holder_to_a_refused_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    with bars.writing(store) as round_:
+        round_.five(US, _fives(2))
+    with closing(sqlite3.connect(store)) as old:  # a store made before its days were marked
+        old.execute("DROP TABLE changed")
+    seen: list[str] = []
+    real = sqlite3.connect
+
+    class Spy(sqlite3.Connection):
+        def execute(self, sql: str, *rest: Any) -> sqlite3.Cursor:
+            if sql == MARK_ALL:  # the migration holds the write lock: who does the note say?
+                seen.append(bars._holder(store))
+            return super().execute(sql, *rest)
+
+    monkeypatch.setattr(bars, "WAIT", 0.05)
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *a, **k: real(*a, **k, factory=Spy) if a[0] == store else real(*a, **k),
+    )
+    bars.opened(store).close()
+    assert len(seen) == 1 and re.fullmatch(r"pid \d+ job .* source migration", seen[0])
+    assert not list(tmp_path.glob("*.holder"))  # its commit cleared the note
 
 
 def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
