@@ -7,6 +7,8 @@ from __future__ import annotations
 import itertools
 import os
 import sqlite3
+import subprocess
+import sys
 import threading
 import timeit
 from collections.abc import Callable, Iterator
@@ -372,6 +374,23 @@ def test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_it
     assert bars.daily(store, US) == days  # a second reader is served meanwhile
     release.set()
     assert resumed.wait(5)  # the blocked reader ends once let go
+
+
+def test_a_job_whose_store_read_ran_out_its_limit_ends_at_once_never_held_by_the_stuck_read() -> (
+    None
+):
+    job = (
+        "import time\n"
+        "from desk import bars\n"
+        "try:\n"
+        "    bars.within(0.2, 'a read', lambda held: time.sleep(30))\n"
+        "except bars.StoreWait:\n"
+        "    pass\n"
+    )
+    began = timeit.default_timer()
+    done = subprocess.run([sys.executable, "-c", job], check=False, timeout=25)  # noqa: S603 - fixed argv
+    assert done.returncode == 0
+    assert timeit.default_timer() - began < 10  # the stuck read's 30 s never holds the exit
 
 
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:

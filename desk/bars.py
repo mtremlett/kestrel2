@@ -27,13 +27,12 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
+import threading
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from multiprocessing import TimeoutError as MPTimeout
-from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -347,16 +346,27 @@ def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]],
     step), interrupt the connection it has opened and raise StoreWait with `told`: the caller is
     never held past its limit. `work` is handed a list to put its connection in."""
     held: list[sqlite3.Connection] = []
-    pool = ThreadPool(1)
-    try:
-        return pool.apply_async(work, (held,)).get(seconds)
-    except MPTimeout:
+    answers: list[T] = []
+    faults: list[Exception] = []
+
+    def run() -> None:
+        try:
+            answers.append(work(held))
+        except Exception as fault:  # noted for the caller's thread, which raises it
+            faults.append(fault)
+            raise
+
+    worker = threading.Thread(target=run, daemon=True)  # a daemon never holds the process's exit
+    worker.start()
+    worker.join(seconds)
+    if faults:
+        raise faults[0]
+    if not answers:
         with suppress(sqlite3.ProgrammingError):  # the read ended that very moment
             for one in held:
                 one.interrupt()
-        raise StoreWait(f"{told} did not end within {seconds} seconds") from None
-    finally:
-        pool.close()  # never joined: a worker still blocked must not hold the caller
+        raise StoreWait(f"{told} did not end within {seconds} seconds")
+    return answers[0]
 
 
 def _read(
