@@ -134,6 +134,18 @@ class Held:
                 worker.join(30)
 
 
+def test_the_wall_wait_returns_at_its_limit_leaving_a_worker_that_never_answers() -> None:
+    """The default wait production runs: it joins only up to `seconds` and leaves the worker
+    running (a daemon), so a request that never answers cannot hold a round past its limit."""
+    release = threading.Event()
+    worker = threading.Thread(target=lambda: release.wait(30), daemon=True)
+    worker.start()
+    keeper_live.wall([worker], 0.05)
+    assert worker.is_alive()
+    release.set()
+    worker.join(30)
+
+
 def test_a_rounds_deadline_is_the_wait_it_is_handed_never_the_wall() -> None:
     """red record: the deadline tests raced a 0.3 s wall clock on a busy PC. `_answered` waits as
     it is handed, is told its limit, and names the unanswered line with the others kept."""
@@ -425,7 +437,7 @@ def test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming
     words, stale = keeper_live.minute_round(hot, lines, now, ask, held.wait)
     held.release.set()
     assert held.told == [keeper_live.MINUTE_ROUND_SECONDS] and "1 stale" in words
-    assert stale == ["IDTL: IBKR history unanswered within 45.0 s"]
+    assert stale == [f"IDTL: {keeper_live.UNANSWERED} {keeper_live.MINUTE_ROUND_SECONDS} s"]
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
 
 
