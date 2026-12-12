@@ -500,7 +500,8 @@ no longer barred from buying, so which lines are held, and so every later buy an
 from there on; net, four fewer fills (not traced fill by fill). The new figures are the rule's
 true result on the fixture, not a tuning target.
 
-- Stopped at the churn guard (third `fix` to `desk/day_parts.py` in ten changes, no failure pattern names it); retitling to dodge it is forbidden, so no retry. It waits on one line in pattern 20 naming the file, recorded outside the lanes. Golden run now (310, 64, 32, 61.86, 353.78, 783.73), matching runner ops 132. Found, not fixed: `desk/risk.py` `day_loss` comment and its "in the last session" text still describe the old rule.
+- Stopped at the churn guard (third `fix` to `desk/day_parts.py` in ten changes, no failure pattern names it); retitling to dodge it is forbidden, so no retry. It waits on one line in pattern 20 naming the file, recorded outside the lanes.
+- Golden run now (310, 64, 32, 61.86, 353.78, 783.73), matching runner ops 132. Found, not fixed: `desk/risk.py` `day_loss` comment and its "in the last session" text still describe the old rule.
 
 ### 2026-11-23 - money-connors7 waits on R-RUNGS-10 (#2052)
 - Options: raise the desk/ ceiling (100 of 100 files; his alone), or hand the box to RUNGS. Chosen: re-card it in the RUNGS book with Double 7 folded into `desk/eponymous_connors.py` (reusing commit 35158bb6) and drop R-MONEY-67. MONEY goes on to money-saved-fx (R-MONEY-66) and money-time-gaps (R-MONEY-62/64). By his "always go with recommended".
