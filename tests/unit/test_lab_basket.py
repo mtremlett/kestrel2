@@ -8,13 +8,15 @@ from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from statistics import linear_regression
 
 import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 from test_lab_rung import FREE, POUND, _bars
 
 from desk.command import CAPITAL
-from desk.lines import LINES, YARDSTICK
+from desk.lines import LINES, YARDSTICK, Line
+from desk.orders import Charges, Leg
 from desk.store import Bar
 from lab import basket, ladder, ladder_table, rung, verdict
 from lab.basket import Against, Standing, standing
@@ -22,6 +24,7 @@ from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced, Verdict
 
 DAY = date(2010, 1, 1)
+MONDAY = date(2010, 1, 4)
 LINE_NAMES = ("VUSA", "ISF", "SMGB")
 
 
@@ -66,7 +69,7 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     #: handed no market and no rung of the ladder's: each is listed unrun, and it goes nowhere
     assert set(row["unrun"]) == {*basket.handed(), "retail"}
     assert not verdict.goes(row)
-    stale = Against(LINES[0], (), {})  #: a market holding no bars: the retail rung FAULTs
+    stale = Against(LINES[0], (), {}, {})  #: a market holding no bars: the retail rung FAULTs
     sour = basket.row(7, RULE, lines, 50, Answer.PASS, stale, UNRUN)
     assert sour["rungs"]["retail"][0] == sour["answer"] == "FAULT"  #: never a PASS beside it
 
@@ -83,7 +86,7 @@ def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothi
 ) -> None:
     monkeypatch.setattr(verdict, "EASED", True)
     calm = [_line_verdict(s, CALM) for s in LINE_NAMES]
-    market = Against(LINES[0], (), {})  #: the retail rung's answer is planted below
+    market = Against(LINES[0], (), {}, {})  #: the retail rung's answer is planted below
     for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "INCUBATE", False)):
         monkeypatch.setattr(basket, "grade", lambda *_, said=retail: (said, "planted"))
         row = basket.row(7, RULE, calm, 50, Answer.PASS, market, UNRUN)
@@ -113,7 +116,7 @@ def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_mar
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bars = _bars([100] * 40 + [110])
-    against = basket.Against(YARDSTICK, bars, POUND)
+    against = basket.Against(YARDSTICK, bars, POUND, {})
     lines = [replace(_line_verdict(s), trades=()) for s in LINE_NAMES[:1]]
     monkeypatch.setattr(verdict, "EASED", False)
     assert "retail" not in basket.row(7, RULE, lines, 50, Answer.PASS, against, UNRUN)["rungs"]
@@ -246,9 +249,22 @@ def test_judge_fails_fairly_and_loudly() -> None:
         standing([0.01] * 30)
 
 
+def _leg(leg: Leg, shares: int, price: int) -> Charges:
+    """The desk's costs of one leg at a pound a pound, as `rung.leg` prices them."""
+    return rung.leg(YARDSTICK, POUND, shares, leg, Decimal(price), DAY)[1]
+
+
 def _sold(bought: date, sold: date) -> Verdict:
     """A basket of one trade bought and sold on those days, 50 pounds made."""
-    trade = Priced(Trade(bought, sold), 1, Decimal(100), Decimal(150), FREE, (bought, sold), None)
+    trade = Priced(
+        Trade(bought, sold),
+        1,
+        Decimal(100),
+        Decimal(150),
+        _leg(Leg.BUY, 1, 100) + _leg(Leg.SALE, 1, 150),
+        (bought, sold),
+        None,
+    )
     window = Cell("breakout_20_10", YARDSTICK, bought, sold)
     return Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
 
@@ -259,18 +275,60 @@ def _on(*days: date) -> tuple[Bar, ...]:
     return tuple(replace(b, day=d) for b, d in zip(closes, days, strict=True))
 
 
+def _against(
+    b: Verdict, own: tuple[Bar, ...], market: tuple[Bar, ...], line: Line = YARDSTICK
+) -> Against:
+    """The market set beside a basket whose line holds `own` bars: its days marked to each close."""
+    return Against(line, market, POUND, basket.marked([(b, own)], POUND))
+
+
 @pytest.mark.usefixtures("eased_off")  #: the first assert is of the switch off
-def test_days_pair_the_sale_days_pounds_with_the_markets_closes_and_grade_waits_for_the_switch(
+def test_days_pair_the_pounds_each_day_made_with_the_markets_closes_and_grade_waits_for_the_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bars = _on(date(2010, 1, 4), date(2010, 1, 5), date(2010, 1, 6))  #: three London sessions
-    b = _sold(bars[0].day, bars[2].day)
-    against = Against(YARDSTICK, bars, POUND)
-    #: one sale on the third day: 150 - 100 = 50 pounds, a part of the capital; none on the second
-    assert basket.days(b, against, 1) == pytest.approx(([0.0, float(50 / CAPITAL)], [0.1, -0.1]))
+    b = _sold(bars[1].day, bars[2].day)  #: bought on the second session, a bar before it
+    against = _against(b, bars, bars)
+    #: one share bought at 100 and sold at 150: +10 to 110 less the buy's cost on the buy's day,
+    #: +40 to the sale less its cost: a part of the capital each day, 50 less costs over them
+    buying, selling = _leg(Leg.BUY, 1, 100).total, _leg(Leg.SALE, 1, 150).total
+    assert basket.days(against, 1) == pytest.approx(
+        ([float((10 - buying) / CAPITAL), float((40 - selling) / CAPITAL)], [0.1, -0.1])
+    )
+    with pytest.raises(basket.Hole, match="no bar before"):  #: a first day with no close before
+        basket.days(_against(_sold(bars[0].day, bars[2].day), bars, bars), 1)
     assert basket.grade(b, against, 1) is None  #: off: nothing is asked
     monkeypatch.setattr(verdict, "EASED", True)
     assert (basket.grade(b, against, 1) or (None,))[0] is Answer.THIN
+
+
+def test_a_baskets_days_are_marked_to_each_close_and_a_holding_shows_the_fall_it_sat_through() -> (
+    None
+):
+    """A market held through a 20% fall and back: the basket's days are its holding's own, a
+    worst fall of the market's and a beta near one; booked whole on the sale it showed neither."""
+    closes = [100, 100, 90, 80, 100]  #: Monday to Friday, bought on Tuesday's close and held
+    bars = tuple(replace(b, day=MONDAY + timedelta(i)) for i, b in enumerate(_bars(closes)))
+    shares = int(CAPITAL / 100)
+    flat = Priced(
+        Trade(bars[1].day, bars[-1].day),
+        shares,
+        Decimal(100 * shares),
+        Decimal(100 * shares),
+        _leg(Leg.BUY, shares, 100) + _leg(Leg.SALE, shares, 100),
+        (bars[1].day, bars[-1].day),
+        None,
+    )
+    window = Cell("breakout_20_10", YARDSTICK, bars[1].day, bars[-1].day)
+    held = Verdict(Key(window, "code", "x"), "b", (flat,), Decimal(3), Answer.PASS, ())
+    book = basket.marked([(held, bars)], POUND)
+    assert (
+        sum(book.values()) == flat.gross - flat.costs.total
+    )  #: the days add to the gain, costs and all
+    ours, theirs = basket.days(Against(YARDSTICK, bars, POUND, book), 1)
+    assert standing(ours).fall > 0.15
+    assert standing(ours).fall == pytest.approx(standing(theirs).fall, abs=0.03)
+    assert 0.8 < linear_regression(theirs, ours).slope < 1.1
 
 
 def test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_the_next_bar(
@@ -280,20 +338,28 @@ def test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_t
     Monday books to Tuesday's bar. ISF missing Tuesday's bar, an open session, makes a Tuesday
     sale a hole naming ISF and the day, never Wednesday's bar; after its last bar, refused."""
     isf = next(line for line in LINES if line.symbol == "ISF")
-    held = _on(date(2010, 4, 1), date(2010, 4, 6))  #: Thursday, then Tuesday
-    easter = _sold(held[0].day, date(2010, 4, 5))
-    assert basket.days(easter, Against(isf, held, POUND), 1) == pytest.approx(
-        ([float(50 / CAPITAL)], [0.1])
+    held = _on(date(2010, 3, 31), date(2010, 4, 1), date(2010, 4, 6))  #: Wednesday to Tuesday
+    thursday = held[1].day
+    own = _on(thursday, date(2010, 4, 5))  #: the US proxy's own sessions: it sold on Easter Monday
+    easter = _sold(thursday, date(2010, 4, 5))
+    bought, sold = (
+        float(c / CAPITAL)
+        for c in (-_leg(Leg.BUY, 1, 100).total, 50 - _leg(Leg.SALE, 1, 150).total)
     )
-    holed = Against(isf, _on(date(2010, 4, 1), date(2010, 4, 7)), POUND)  #: no Tuesday bar
+    assert basket.days(_against(easter, own, held, isf), 1) == pytest.approx(
+        ([bought, sold], [0.1, -0.1])
+    )
+    holed = _on(date(2010, 3, 31), thursday, date(2010, 4, 7))  #: no Tuesday bar
     monkeypatch.setattr(verdict, "EASED", True)
-    for sold in (date(2010, 4, 5), date(2010, 4, 6)):
+    for day in (date(2010, 4, 5), date(2010, 4, 6)):
+        sale = _sold(thursday, day)
+        against = _against(sale, _on(thursday, day), holed, isf)
         with pytest.raises(basket.Hole, match="ISF holds no bar on 2010-04-06"):
-            basket.days(_sold(held[0].day, sold), holed, 1)
-        said, why = basket.grade(_sold(held[0].day, sold), holed, 1) or (None, "")
+            basket.days(against, 1)
+        said, why = basket.grade(sale, against, 1) or (None, "")
         assert said is Answer.FAULT and "ISF holds no bar on 2010-04-06" in why
     with pytest.raises(ValueError, match="no bar on or after"):
-        basket.days(easter, Against(isf, held[:1], POUND), 1)
+        basket.days(_against(easter, own, held[:2], isf), 1)
 
 
 def test_the_scorecard_rule_over_the_rungs() -> None:
@@ -306,13 +372,22 @@ def test_the_scorecard_rule_over_the_rungs() -> None:
 
 def test_a_basket_of_many_lines_is_one_capital_and_no_day_loses_more_than_it() -> None:
     """Two hundred lines each losing 2% of their part on one day: the basket's day is -2%."""
-    first, day = date(2010, 1, 4), date(2010, 1, 5)
-    lose = Priced(Trade(first, day), 1, Decimal(100), Decimal(98), FREE, (first, day), None)
+    before, first, day = date(2010, 1, 4), date(2010, 1, 5), date(2010, 1, 6)
+    lose = Priced(
+        Trade(first, day),
+        1,
+        Decimal(100),
+        Decimal(98),
+        _leg(Leg.BUY, 1, 100) + _leg(Leg.SALE, 1, 98),
+        (first, day),
+        None,
+    )
     window = Cell("breakout_20_10", YARDSTICK, first, day)
     pot = Verdict(Key(window, "code", "x"), "b", (lose,) * 200, Decimal(3), Answer.PASS, ())
-    bars = _on(first, day)
-    part = Decimal(-2) * 200 / (CAPITAL * 200)
-    got, _ = basket.days(pot, Against(YARDSTICK, bars, POUND), 200)
-    assert got == pytest.approx([float(part)]) and got[0] > -1
+    flat = tuple(replace(b, day=d) for b, d in zip(_bars([100, 100]), (first, day), strict=True))
+    part = (-2 - _leg(Leg.SALE, 1, 98).total) * 200 / (CAPITAL * 200)
+    bought = -_leg(Leg.BUY, 1, 100).total * 200 / (CAPITAL * 200)
+    got, _ = basket.days(_against(pot, flat, _on(before, first, day)), 200)
+    assert got == pytest.approx([float(bought), float(part)]) and min(got) > -1
     with pytest.raises(ValueError, match="never falls past all it holds"):
         standing([0.01, -1.0])
