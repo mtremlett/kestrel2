@@ -42,6 +42,7 @@ from lab import (
     basket,
     batch,
     folds,
+    history_bars,
     ladder,
     ladder_set_epon,
     presets,
@@ -60,6 +61,7 @@ from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.plateau import Setting
 from lab.rung import Verdict
 from lab.spec import Reads, Spec, SpecRule
+from lab.universe import WATCHLIST
 
 SEED = 1  #: the draw of the interior values: fixed, so a second pass is the first's cells
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
@@ -382,6 +384,13 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
     return first, walk, rerun, pooling
 
 
+def lines(data: Path) -> tuple[Line, ...]:
+    """The trawl's lines: the rules' declared universe and his watch lines the history database
+    holds daily bars for, London's too, once each (not every store line: the pass must finish)."""
+    held = history_bars.lines(data, WATCHLIST)
+    return tuple(dict.fromkeys((*SpecRule.declared.universe, *held)))
+
+
 def main(argv: Sequence[str]) -> None:
     """One pass at the preset over the archive's first day to the ladder's end (`ladder.END`:
     the pound's rates reach no further, so a dollar line's trade is priced, and every day's pass
@@ -399,7 +408,7 @@ def main(argv: Sequence[str]) -> None:
             raise RuntimeError(f"trawl: {register} is missing but {held[0]} holds earlier runs")
         trials.start(register)
     now = datetime.now(UTC)
-    lines = tuple(dict.fromkeys((*SpecRule.declared.universe, *sweep.held(args.store))))
+    asked = lines(args.data)
     machine, threads = tune.windows(), sweep.workers(now)
 
     def go(todo: Sequence[Line], each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
@@ -407,7 +416,8 @@ def main(argv: Sequence[str]) -> None:
 
     book, preset = daily_rows(rulebook.specs()), presets.Preset[args.preset.upper()]
     path, window = args.data / bars.LIVE, (archive.SINCE, ladder.END)
-    made = plan(book, preset, lines, *window)
+    made = plan(book, preset, asked, *window)
+    sys.stdout.write(f"cells to ask first: {sum(map(len, made.cells.values()))}\n")
     report = run(made, preset, register, path, args.kept, go)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
