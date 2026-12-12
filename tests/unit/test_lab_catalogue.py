@@ -90,6 +90,8 @@ PINNED: dict[str, str] = {
     "rsi_trend_50": "ef1c8ac7e9b5c824",
     "super_trend": "86bdc1836ffa17bd",
     "triple_ema_stack": "fdf3cd2ab8a92a19",
+    "video_donchian_20": "e8279e84ec56a761",
+    "video_ema_cross_9_21": "51f0e34fe6207b5e",
     "vwap_mean_revert": "1210d88e2564e3ec",
     "weekly_reversal_jegadeesh": "a99c155880d7c216",
     "weinstein_stage": "3377a7d485b98347",
@@ -272,3 +274,31 @@ def test_his_session_vwap_rows_trade_intraday_and_a_daily_span_is_refused() -> N
 
 
 SESSION_VWAP = ("under_vwap", "back_over_vwap")
+
+
+VIDEO_ROWS = ("video_donchian_20", "video_ema_cross_9_21")
+
+
+def test_the_videos_donchian_and_ema_rows_buy_stop_and_sell_and_epon_does_not_move() -> None:
+    """His video's Donchian 20 and 9/21 cross: one frame (a buy only over the 200 average, a
+    1.5 ATR(14) stop that never steps), its three cases a buy and sell, a sale by the stop alone
+    (the same case held with no stop stays in) and a buy refused under the average (the same
+    case with no filter buys); both QUARRY rows, so EPON's twenty rules are as they were."""
+    specs = [Spec.parse({"name": n, **BOOK[n]}) for n in VIDEO_ROWS]
+    for spec in specs:
+        assert spec.source.startswith(ladder_epon.QUARRY) and not spec.ranges, spec.name
+        assert (spec.stop, spec.filter) == ("atr_ratchet", "close_over_ema"), spec.name
+        assert spec.params["stop"] == {"n": 14, "k": Decimal("1.5"), "step": 0}, spec.name
+        assert spec.params["filter"] == {"n": 200}, spec.name
+        sold, stopped, refused = (case.wants for case in spec.cases)
+        assert True in sold and not sold[-1] and not any(refused), spec.name
+        assert True in stopped and not stopped[-1], spec.name
+        for place, case in (("stop", stopped), ("filter", refused)):  #: each its case's only cause
+            row = {**BOOK[spec.name], place: f"no_{place}"}
+            row["params"] = {k: v for k, v in row["params"].items() if k != place}
+            mine = next(
+                c for c in BOOK[spec.name]["cases"] if [bool(w) for w in c["wants"]] == list(case)
+            )
+            with pytest.raises(ValueError, match="gives"):
+                Spec.parse({"name": spec.name, **row, "cases": [mine]})
+    assert not set(VIDEO_ROWS) & (set(RULES) | set(ladder_epon.eponymous()))

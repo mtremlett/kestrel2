@@ -14,13 +14,14 @@ import pytest
 from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
     FAIL,
     PASS,
+    PEAK,
     SEVEN,
     _a_rule_at_every_setting,
     _square,
     _verdict,
 )
 
-from desk.lines import Line
+from desk.lines import LINES, Line
 from lab import batch, cell, plateau, presets, rulebook, sweep, trawl, trawl_board
 from lab.folds import Fold, Walked
 from lab.plateau import Grid, Setting
@@ -153,7 +154,11 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
         {"cell": batch.row(c), "code": cell.LOADED, "data": "d", "bars": 9, "trades": []}
         for c in cells[one]
     ]
-    rows[2] = {"cell": batch.row(cells[one][2]), "code": cell.LOADED, "error": "ValueError: no bar"}
+    rows[len(presets.Overlay) * 2] = {
+        "cell": batch.row(cells[one][len(presets.Overlay) * 2]),
+        "code": cell.LOADED,
+        "error": "ValueError: no bar",
+    }
     text = "".join(f"{json.dumps(row)}\n" for row in rows)  # as the pass's worker kept them
     (tmp_path / "US" / "AAA.jsonl").write_text(text, encoding="utf-8")  # BBB's worker died
     read = trawl_board.laid(
@@ -162,14 +167,18 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
         book,
         lambda r: _verdict(PASS, r.key.cell.strategy),
     )
-    assert list(read.tried) == [("faber_tactical", "AAA.US")]
+    assert list(read.tried) == [  # each stop is its own surface, the setting's own exit first
+        (f"faber_tactical{stop}", "AAA.US")
+        for stop in ("", *(f"|{block}" for block, _ in presets.STOP_BLOCKS.values()))
+    ]
     surface = read.tried["faber_tactical", "AAA.US"]
     assert {s: v.key.cell.strategy for s, v in surface.items()} == {
         (8,): "faber_tactical[entry+exit.n=8]",
         (10,): "faber_tactical[entry+exit.n=10]",
     }
     assert read.failed[0] == "faber_tactical[entry+exit.n=12] on AAA.US: ValueError: no bar"
-    assert len(read.failed) == 4 and all("BBB.US: never ran" in f for f in read.failed[1:])
+    assert len(read.failed) == 1 + len(cells[two])
+    assert all("BBB.US: never ran" in f for f in read.failed[1:])
 
 
 def test_a_cell_kept_under_other_code_is_named_never_judged() -> None:
@@ -226,3 +235,22 @@ def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(plateau, "choose", counted)
     won = trawl_board.judge("row", GRID, _tried(), SEVEN_AND_FORTY, _walk, lambda v: v)
     assert isinstance(won, Winner) and won.setting == ("30", "30") and len(asked) == 1
+
+
+def test_a_setting_earning_a_little_on_each_line_is_generic_and_one_carried_by_a_line_is_not() -> (
+    None
+):
+    def surface(who: str, edge: str) -> dict[Setting, Verdict]:
+        return {
+            s: _verdict("-0.01" if _square(s) in (FAIL, PEAK) else edge, str(s), who, TEN_YEARS)
+            for s in _tried()
+        }
+
+    for carried, edge in ((20, "0.004"), (1, "0.2")):  # a little on each; all on one line of twenty
+        names = [one.symbol for one in LINES[:20]]
+        by_line = {n: surface(n, edge if i < carried else "0.0005") for i, n in enumerate(names)}
+        out = trawl_board.generic("row", GRID, by_line, SEVEN_AND_FORTY, _walk, lambda v: v)
+        if carried == 20:
+            assert isinstance(out, Winner) and out.lines == 20, out
+        else:
+            assert isinstance(out, Refused) and out.reason.endswith(f"carried by {names[0]}"), out

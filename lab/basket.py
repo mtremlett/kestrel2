@@ -6,10 +6,11 @@ number) are one trial of the rule: the first rung's own rule on the pooled after
 luck and the deflated Sharpe charged the set's baskets, one look a rule (L18). Only the ladder's
 EASED switch (`lab/verdict.py`) asks for it; its row is the row that decides (O193).
 
-EVERY RUNG A LINE IS ASKED (`asked`, read from where each is declared). The basket reads its own
-from its pooled trades and its market; the rest (`handed`) only the ladder runs, and hands in a
-`LadderRungs` (a rung that reads the trades alone is read on the pooled trades, `read_off`). One
-not said is listed unrun, so the basket goes nowhere; a hard fail stops it (`verdict.stops`).
+THE FIVE CHECKS (his 12 Dec, `verdict.FIVE`) ARE ALL IT IS ASKED (`asked`): costs at twice, luck and
+the last five years on the market's marked days, the market, and survival (the lesser of the stress
+and the resampled book, `survival`). Every other rung, read off its pooled trades (`read_off`) or
+handed in a `LadderRungs`, is shown as information and holds nothing back; too few trades, a fault
+and the yearly stop are said as they are.
 
 THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market, on
 risk, as one retail trader would feel it? The basket's days and the market's, each a part of the
@@ -29,7 +30,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -39,9 +40,9 @@ from typing import Any
 from desk import venues
 from desk.command import CAPITAL
 from desk.lines import Line
-from desk.orders import Leg
+from desk.orders import HOLDINGS, Leg
 from desk.store import Bar
-from lab import batch, deflated, ladder_parts, rung, verdict
+from lab import batch, book_fall, deflated, ladder_parts, rung, rung_costs, verdict, weather
 from lab.cell import Cell
 from lab.market import fit
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
@@ -112,19 +113,20 @@ class Against:
     rates: Rates
     book: Mapping[date, Decimal]  #: the basket's pounds each day it held, marked to the close
     lines: tuple[tuple[Line, Sequence[Bar]], ...] = ()  #: the rule's own lines, each its bars
+    weathered: bool = False  #: the rule is judged in its weather: only the days it held count
 
 
 class Hole(ValueError):
     """A session of the market's venue that a sale is booked to, without the market's bar."""
 
 
-def marked(
+def walk(
     lines: Iterable[tuple[Verdict, Sequence[Bar]]], pounds: Rates
-) -> defaultdict[date, Decimal]:
-    """The lines' trades' pounds by day, marked to each close: the first day from the buy's fill,
-    the last to the sale's, each leg's costs on its own day; a trade's days add to its gain after
-    costs. A day of a trade its line holds no bar for is refused by name."""
-    book = defaultdict[date, Decimal](Decimal)
+) -> Iterator[list[tuple[date, Decimal]]]:
+    """Each priced trade of the lines, a trade at a time: its pounds on each day it was held, marked
+    to each close, the first day from the buy's fill, the last to the sale's, each leg's costs on
+    its own day; its days add to its gain after costs. A day of a trade its line holds no bar for
+    is refused by name. The one way a trade is marked (`marked`, `survival`)."""
     for first, own in lines:
         line, held = first.key.cell.line, [bar.day for bar in own]
         for p in first.trades:
@@ -138,11 +140,58 @@ def marked(
                 own[bisect_left(held, day)].close * rung.rate(line, pounds, day) for day in run[:-1]
             )
             worth = [p.paid, *(p.shares * value for value in at), p.received]
-            for day, now, before in zip(run, worth[1:], worth, strict=False):
-                book[day] += now - before
-            book[buy] -= bought
-            book[sale] -= p.costs.total - bought
+            made = {
+                day: now - before
+                for day, now, before in zip(run, worth[1:], worth[:-1], strict=False)
+            }
+            made[buy] -= bought
+            made[sale] -= p.costs.total - bought
+            yield list(made.items())
+
+
+def marked(
+    lines: Iterable[tuple[Verdict, Sequence[Bar]]], pounds: Rates
+) -> defaultdict[date, Decimal]:
+    """The lines' trades' pounds by day (`walk`), added up."""
+    book = defaultdict[date, Decimal](Decimal)
+    for trade in walk(lines, pounds):
+        for day, gain in trade:
+            book[day] += gain
     return book
+
+
+def survival(
+    lines: Sequence[tuple[Verdict, Sequence[Bar]]],
+    pounds: Rates,
+    sessions: Sequence[date],
+    name: str,
+    stressed: tuple[Answer, str],
+) -> tuple[Answer, str]:
+    """How bad the pool's book could have run: its trades (`walk`), each its first session's index
+    on the market's `sessions` and each session's gain as a part of one place, the capital over
+    HOLDINGS that the sizer gives a line (`Held`; `_book` cuts it to the account's), handed to
+    `book_fall.judge_book` at the desk's HOLDINGS places; the lesser of that and the pool's
+    `stressed` answer, both reasons said. A record too short is THIN, never a PASS."""
+    made = list(walk(lines, pounds))
+    every = [day for trade in made for day, _ in trade]
+    if not sessions or not every or max(every) > sessions[-1]:
+        return Answer.FAULT, f"the market's {len(sessions)} sessions do not reach every day held"
+    #: the book's own record, as `spread` cuts it: from the session before its first day to its last
+    window = sessions[
+        max(bisect_left(sessions, min(every)) - 1, 0) : bisect_right(sessions, max(every))
+    ]
+    trades, place = list[book_fall.Held](), CAPITAL / HOLDINGS
+    for trade in made:
+        gains = defaultdict[int, Decimal](Decimal)
+        for day, gain in trade:
+            gains[bisect_left(window, day)] += gain
+        first, last = min(gains), max(gains)
+        trades.append(
+            book_fall.Held(first, tuple(float(gains[i] / place) for i in range(first, last + 1)))
+        )
+    said, why = book_fall.judge_book(trades, len(window), name)
+    least = min(stressed[0], said)
+    return least, f"stress {stressed[0].name}: {stressed[1]}; resampled {said.name}: {why}"
 
 
 def spread(against: Against, lines: int) -> tuple[list[Bar], list[float], list[float]]:
@@ -174,7 +223,16 @@ def spread(against: Against, lines: int) -> tuple[list[Bar], list[float], list[f
         sold[booked(day)] += pounds / (CAPITAL * lines)
     marks = [b.close * rung.rate(against.line, against.rates, b.day) for b in bars]
     market = [float(now / was - 1) for was, now in zip(marks, marks[1:], strict=False)]
-    return bars, [float(sold[b.day]) for b in bars[1:]], market
+    ours = [float(sold[b.day]) for b in bars[1:]]
+    if not against.weathered:
+        return bars, ours, market
+    kept = {booked(day) for day in against.book}  #: the market over the same held days only
+    pick = [i for i, b in enumerate(bars[1:]) if b.day in kept]
+    return (
+        [bars[0], *(bars[i + 1] for i in pick)],
+        [ours[i] for i in pick],
+        [market[i] for i in pick],
+    )
 
 
 def days(against: Against, lines: int) -> tuple[list[float], list[float]]:
@@ -248,21 +306,23 @@ def grade(
 
 MARKET_RUNG = "market"  #: the basket's rung beside its market and its own lines (`beaten`)
 NAME = ("BASKET", "all lines pooled")  #: the line and venue of a basket's cell, its window after
-PLATEAU = "plateau"  #: the plateau rung (L17), as `verdict.judge` names it on a line
 RETAIL = "retail"  #: the basket's own rung beside its market (`grade`, rung 12 of the map)
-NOT_SAID = "not judged on the basket: nothing goes forward without it"
+
+
+def weathered(lines: Sequence[Verdict], state: str, labels: Mapping[date, str]) -> list[Verdict]:
+    """The lines' first-rung verdicts left with the trades decided on a day labelled `state`
+    (`weather.decided`: the label of the last session before the buy, known that evening), every
+    other trade dropped; the pool, the days and the five checks read only these (REG-01)."""
+    return [
+        replace(v, trades=tuple(p for p in v.trades if weather.decided(labels, p.held[0]) == state))
+        for v in lines
+    ]
 
 
 def asked() -> tuple[str, ...]:
-    """Every rung a line's row says, read from where each is declared, and the retail rung."""
-    declared, _ = rung.found(ladder_parts.RUNGS)
-    ladder = (*verdict.HARD, *verdict.SCORED, *verdict.HARD_FAILS, PLATEAU)
-    return tuple(dict.fromkeys((*deflated.OWN, *ladder, *(one.name for one in declared))))
-
-
-def handed() -> tuple[str, ...]:
-    """The rungs asked that only the ladder runs: all but those it reads itself."""
-    return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL, MARKET_RUNG))
+    """The five checks, the only rungs that hold a pooled rule back (`verdict.FIVE`); every other
+    rung is shown as information."""
+    return verdict.FIVE
 
 
 def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], ...]:
@@ -275,14 +335,15 @@ def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], 
 
 @dataclass(frozen=True)
 class LadderRungs:
-    """The rungs the ladder ran for a rule: each its name, answer and reason, of `handed`, once."""
+    """The rungs the ladder ran for a rule, shown as information: each its name, answer and
+    reason, once."""
 
     said: tuple[tuple[str, tuple[Answer, str]], ...]
 
     def __post_init__(self) -> None:
         names = [name for name, _ in self.said]
-        if set(names) - set(handed()) or len(set(names)) != len(names):
-            raise ValueError(f"the ladder may hand a basket only {handed()}, each once: {names}")
+        if len(set(names)) != len(names):
+            raise ValueError(f"the ladder may hand a basket each rung once: {names}")
 
 
 def pool(lines: Sequence[Verdict]) -> Verdict:
@@ -305,6 +366,26 @@ def pool(lines: Sequence[Verdict]) -> Verdict:
     return replace(rung.verdict(key, priced), key=key, reproduced=lines[0].reproduced)
 
 
+def _marked_days(
+    against: Against | None, lines: int, looks: int
+) -> tuple[tuple[Answer, str], tuple[Answer, str]]:
+    """The luck and the years answers on the book's marked days, `looks` the rules tried; a FAULT
+    with its reason where the days cannot be marked (no market, a stale one, a named `Hole`)."""
+    try:
+        if against is None:
+            raise ValueError("no marked days: no market was handed")
+        bars, ours, _ = spread(against, lines)
+    except ValueError as why:
+        return (Answer.FAULT, str(why)), (Answer.FAULT, str(why))
+    gains = list(zip((b.day for b in bars[1:]), ours, strict=True))
+    luck = f"{len(gains)} marked days, {verdict.luck_bar(looks):.2f} standard errors asked of the "
+    years = f"the last {verdict.YEARS_READ} whole years together above nothing, none "
+    return (
+        (verdict.luck_answer(gains, looks), luck + f"{looks} rules tried"),
+        (verdict.years_answer(gains), years + f"{verdict.YEAR_T} standard errors below"),
+    )
+
+
 def row(
     tag: int | str,
     rule: str,
@@ -313,35 +394,44 @@ def row(
     stressed: Answer,
     against: Against | None,
     ran: LadderRungs,
+    survived: tuple[Answer, str] | None = None,
 ) -> dict[str, Any]:
     """The basket's line of the results file: its answer, the rungs read from its pooled trades
     and its reasons, charged `looks` trials, the set's baskets. `stressed` is the least of its
     lines' stress answers; `against` its market (while EASED, the retail rung); `ran` the rungs
-    the ladder ran for it. Each asked not said is listed unrun; a hard fail is FAIL."""
+    the ladder ran for it; `survived` its survival, read by `survival` and by nothing else (a
+    FAULT where none was handed, refused where it is better than the stress). Only the five checks
+    answer (`verdict.five_checks`), the rest shown; too few trades, a fault and the yearly stop
+    are said as they are."""
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
-    rungs = verdict.named(basket, one) | dict(ran.said)  #: its trials the set's baskets
+    rungs = dict(ran.said) | verdict.named(basket, one)  #: shown; the basket's own reads win
+    rungs.pop(RETAIL, None)  #: read below from its own days, never handed in its place
+    rungs.pop(MARKET_RUNG, None)
     for name, read in ((RETAIL, retailed), (MARKET_RUNG, beaten)):
         if against is not None and (said := grade(basket, against, len(lines), read)) is not None:
             rungs[name] = said
-    if rungs.get("stress", (stressed, ""))[0] is not stressed:
-        raise ValueError(f"a basket stands on {stressed} stress, handed {rungs['stress']}")
-    answers = {name: said for name, (said, _) in rungs.items()}
-    if verdict.stops(rungs | {"stress": (stressed, "")}, basket.t):
-        answer = verdict.answered(answers | {"stress": stressed}, one.yearly, stop=True)
+    rungs["survival"] = survived or (Answer.FAULT, "no survival was handed")
+    if rungs.get("stress", (stressed, ""))[0] is not stressed or rungs["survival"][0] > stressed:
+        handed = rungs.get("stress"), rungs["survival"]
+        raise ValueError(f"a basket stands on {stressed} stress, handed {handed}")
+    rungs["costs"] = rung_costs.RUNG.read(basket)
+    rungs["market"] = rungs.get(MARKET_RUNG, (Answer.FAULT, "no market was handed"))
+    rungs["luck"], rungs["years"] = _marked_days(against, len(lines), looks)
+    five = {name: rungs[name][0] for name in asked()}
+    if basket.answer in (Answer.FAULT, Answer.THIN):  #: too few trades, or a fault: said as it is
+        answer = basket.answer.name
+    elif one.yearly is not None and one.yearly > verdict.SHARPE_STOP:
+        answer = "STOP"
     else:
-        answer = verdict.basket_answer(basket, answers, stressed, one.yearly)
-    unrun = {name: NOT_SAID for name in asked() if name not in rungs}
-    if waiting := rung.found(ladder_parts.RUNGS)[1]:  #: as a line's (`ladder_parts._declared`)
-        modules = ", ".join(name.rpartition(".")[2] for name in waiting)
-        unrun["unwired"] = f"{ladder_parts.UNWIRED}: {modules}"
+        answer = verdict.five_checks(five, one.yearly or 0.0)
     return {
         "set": tag,
         "cell": [rule, *NAME, *batch.row(basket.key.cell)[3:]],  #: a cell's shape, its window
         "trials": looks,
         "trades": len(basket.trades),
         "rungs": verdict.reported(rungs),
-        "unrun": unrun,
-        "every": answer == Answer.PASS.name and verdict.gates(rungs),  #: as a cell's
+        "unrun": {},
+        "every": answer == Answer.PASS.name,
         "answer": answer,
     }

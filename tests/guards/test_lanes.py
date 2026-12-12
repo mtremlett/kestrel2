@@ -185,13 +185,13 @@ def test_a_lane_pull_request_changes_no_plan_status_or_scoreboard() -> None:
 def test_each_lane_runs_one_session() -> None:
     """AT MOST ONE SESSION A LANE, NONE WHEN STOOD DOWN (his Thu 10 Dec 'Yes, build it': only the
     bottleneck gets work). Two numbers are built for, FIRST-LIGHT and the A-GATE; a lane off that
-    path is stood down at 0 and spends no tokens. A second session in a lane is a loosened guard:
-    RUNGS alone may run two, until box rungs-five-checks lands (his Sat 12 Dec "Yes, run two")."""
+    path is stood down at 0 and spends no tokens. A second session in a lane is a loosened guard.
+    RUNGS ran two until the five checks landed (his Sat 12 Dec "Yes, run two")."""
     slots: dict[str, int] = _budget()["slots_per_lane"]
     lanes = sorted(manifest()["lanes"])
     assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
-    many = {lane: n for lane, n in slots.items() if not 0 <= n <= (2 if lane == "rungs" else 1)}
-    assert not many, f"a lane runs one session at most (RUNGS two), none when stood down: {many}"
+    many = {lane: n for lane, n in slots.items() if not 0 <= n <= 1}
+    assert not many, f"a lane runs one session at most, none when stood down: {many}"
 
 
 def _notes(plan: str) -> list[dict[str, list[str]]]:

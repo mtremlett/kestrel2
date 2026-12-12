@@ -36,6 +36,9 @@ from lab.reproduce import Reproduction
 from lab.rung import Answer, Rates, Verdict
 
 NL = chr(10)
+Pooled = tuple[
+    str, list[Verdict], Answer, basket.LadderRungs, basket.Against, tuple[Answer, str]
+]  #: a rule's basket, made
 
 
 def publish(
@@ -125,6 +128,33 @@ def _authors(rules: Sequence[str]) -> list[str]:
     return ["", "## The authors' tests, none yet reproduced", "", *tested]
 
 
+def _lines_of(
+    rule: str,
+    bars: Bars,
+    pounds: Rates,
+    todo: Sequence[Cell],
+    handed: Handed,
+    behind: dict[str, tuple[Reproduction, ...]],
+) -> dict[Cell, tuple[Verdict, Sequence[Bar]]]:
+    """A rule's lines, each with its first rung and its bars, a proxy pooled once; a line that
+    cannot be read or that the sizing refuses is left out."""
+    held: dict[Cell, tuple[Verdict, Sequence[Bar]]] = {}
+    for c in (one for one in todo if one.strategy == rule):
+        try:
+            made, own, _ = _resolve(c, bars)
+            if made in held:  #: its proxy's cell, pooled already
+                continue
+            if c in handed.firsts:
+                first = handed.firsts[c]
+            else:
+                first = verdict.ready(made, own, pounds, _made(rule, behind, bars))
+            if first is not None and not first.refused:
+                held[made] = (first, own)
+        except FAILED:
+            continue
+    return held
+
+
 def baskets(
     bars: Bars,
     pounds: Rates,
@@ -141,22 +171,9 @@ def baskets(
     `handed`: what the pass's workers left; only a line the pass did not judge is judged here."""
     handed = Handed() if handed is None else handed
     behind: dict[str, tuple[Reproduction, ...]] = {}
-    pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs, basket.Against]]()
+    pooled = list[Pooled]()
     for rule in rules:
-        held: dict[Cell, tuple[Verdict, Sequence[Bar]]] = {}  #: a proxy pooled once
-        for c in (one for one in todo if one.strategy == rule):
-            try:
-                made, own, _ = _resolve(c, bars)
-                if made in held:  #: its proxy's cell, pooled already
-                    continue
-                if c in handed.firsts:
-                    first = handed.firsts[c]
-                else:
-                    first = verdict.ready(made, own, pounds, _made(rule, behind, bars))
-                if first is not None and not first.refused:
-                    held[made] = (first, own)
-            except FAILED:
-                continue
+        held = _lines_of(rule, bars, pounds, todo, handed, behind)
         if not held:
             continue
         firsts = [first for first, _ in held.values()]
@@ -165,14 +182,16 @@ def baskets(
             lines, Settings(CAPITAL), pounds, _made(rule, behind, bars), handed.books
         )
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
-        #: the folds and the stress are the rule's; the declared rungs read on the trades alone
+        #: the folds and the stress are the rule's; the rest read on the trades alone
         ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
         against = _against(firsts[0], bars, pounds, held.values())
-        pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against))
+        sessions = [b.day for b in against.bars]
+        survived = basket.survival(list(held.values()), pounds, sessions, rule, (stressed, why))
+        pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against, survived))
     looks = len(pooled) + unjudged
     return [  #: charged the baskets the set judges, never a rule that gave none
-        basket.row(plan.tag, rule, firsts, looks, stressed, against, ran)
-        for rule, firsts, stressed, ran, against in pooled
+        basket.row(plan.tag, rule, firsts, looks, stressed, against, ran, survived)
+        for rule, firsts, stressed, ran, against, survived in pooled
     ]
 
 

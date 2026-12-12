@@ -5,23 +5,25 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from statistics import linear_regression
+from typing import Any
 
+import numpy as np
 import pytest
-from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
+from test_lab_ladder import EDGE, ISF, VUSA, _door, _rows, _set
 from test_lab_rung import FREE, POUND, _bars
 
 from desk import venues
 from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK, Line
-from desk.orders import Charges, Leg
+from desk.orders import HOLDINGS, Charges, Leg
 from desk.store import Bar
-from lab import basket, ladder, ladder_table, rung, verdict
+from lab import basket, book_fall, ladder, ladder_table, rung, rung_ci, verdict, weather
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.market import fit
@@ -38,7 +40,7 @@ SHARP = (Decimal("0.05"), Decimal("0.01")) * 6
 CALM = (Decimal("0.05"), Decimal("-0.01")) * 6
 RULE = "breakout_20_10"
 NL = chr(10)
-UNRUN = basket.LadderRungs(())  #: the ladder handed no rung: each of `handed` unrun
+UNRUN = basket.LadderRungs(())  #: the ladder handed no rung
 
 
 def _line_verdict(symbol: str, gains: tuple[Decimal, ...] = SHARP) -> Verdict:
@@ -70,12 +72,19 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert row["trials"] == 50
     assert "36 trades judged" in row["rungs"]["first"][1]
     assert "8.87 standard errors" in row["rungs"]["first"][1]
-    #: handed no market and no rung of the ladder's: each is listed unrun, and it goes nowhere
-    assert set(row["unrun"]) == {*basket.handed(), "retail", "market"}
+    #: handed no market and no survival: its luck, years, market and survival are FAULTs
+    assert {n: row["rungs"][n][0] for n in basket.asked()} == {
+        "costs": "PASS",
+        "luck": "FAULT",
+        "years": "FAULT",
+        "market": "FAULT",
+        "survival": "FAULT",
+    }
     assert not verdict.goes(row)
     stale = Against(LINES[0], (), {}, {})  #: a market holding no bars: the retail rung FAULTs
     sour = basket.row(7, RULE, lines, 50, Answer.PASS, stale, UNRUN)
-    assert sour["rungs"]["retail"][0] == sour["answer"] == "FAULT"  #: never a PASS beside it
+    assert sour["rungs"]["retail"][0] == sour["rungs"]["market"][0] == "FAULT"  #: never a PASS
+    assert sour["answer"] == "STOP"  #: the yearly stop is said as it was
 
 
 def test_a_baskets_row_is_never_made_without_the_rungs_the_ladder_ran() -> None:
@@ -85,35 +94,85 @@ def test_a_baskets_row_is_never_made_without_the_rungs_the_ladder_ran() -> None:
         basket.row(7, RULE, lines, 50, Answer.PASS, None)  # type: ignore[call-arg]
 
 
-def test_a_basket_is_answered_by_the_one_rule_and_a_weak_retail_rung_holds_nothing_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(verdict, "EASED", True)
-    calm = [_line_verdict(s, CALM) for s in LINE_NAMES]
-    market = Against(LINES[0], (), {}, {})  #: the retail rung's answer is planted below
-    for retail, answer, every in ((Answer.DOUBT, "PASS", True), (Answer.FAIL, "INCUBATE", False)):
-        monkeypatch.setattr(basket, "grade", lambda *_, said=retail: (said, "planted"))
-        row = basket.row(7, RULE, calm, 50, Answer.PASS, market, UNRUN)
-        assert (row["answer"], row["every"]) == (answer, every), retail
-    #: stress, soft, failed
-    assert basket.row(7, RULE, calm, 50, Answer.FAIL, None, UNRUN)["answer"] == "FAIL"
-    doubted = [_line_verdict(s, (Decimal("0.04"), Decimal("-0.01")) * 6) for s in LINE_NAMES]
-    row = basket.row(7, RULE, doubted, 50, Answer.PASS, None, UNRUN)  #: a deflated Sharpe of 0.89
-    assert row["rungs"]["deflated"][0] == "WEAK" and row["answer"] == "INCUBATE"  #: easing 6
-
-
-def test_a_failing_basket_over_one_standard_error_is_incubate_listed_apart_and_never_goes(
+def test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """His 12 Dec: costs, luck, years, the market and survival (the lesser of the stress and the
+    resampled book) are the answer. A failed sixth rung changes none; a pool that only rides its
+    market FAILs; luck short of its bar but over the paper trial's is INCUBATE; the row names the
+    size its book passed at."""
     monkeypatch.setattr(verdict, "EASED", True)
-    lines = [_line_verdict(s) for s in LINE_NAMES]
-    failing = replace(lines[0], answer=Answer.FAIL, t=Decimal("1.5"))
-    monkeypatch.setattr(rung, "verdict", lambda key, _: replace(failing, key=key))
-    row = basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)
-    assert row["answer"] == "INCUBATE" and not verdict.goes(row)
-    assert basket.row(7, RULE, lines, 50, Answer.FAIL, None, UNRUN)["answer"] == "FAIL"
-    table = verdict.write_table(tmp_path, "T", "Q?", [row], ["breakout_20_10"], 3, (1, 2))
+    calm = [_line_verdict(s, CALM) for s in LINE_NAMES]
+    held, rates = Against(LINES[0], (), {}, {}), {DAY: Decimal(1)}
+
+    def answer(
+        market: Answer = Answer.PASS,
+        luck: Answer = Answer.PASS,
+        carlo: Answer = Answer.PASS,
+        stress: Answer = Answer.PASS,
+    ) -> dict[str, Any]:
+        monkeypatch.setattr(basket, "_marked_days", lambda *_: ((luck, ""), (Answer.PASS, "")))
+        monkeypatch.setattr(
+            basket,
+            "grade",
+            lambda _b, _a, _n, read: (market if read is basket.beaten else carlo, ""),
+        )
+        monkeypatch.setattr(book_fall, "judge_book", lambda *_: (carlo, "books of 5 places"))
+        on_day = tuple(replace(b, day=DAY) for b in _bars([100]))
+        pooled = [(one, on_day) for one in calm]
+        survived = basket.survival(pooled, rates, [DAY], RULE, (stress, ""))
+        ran = basket.LadderRungs((("shuffle", (Answer.FAIL, "")),))
+        return basket.row(7, RULE, calm, 50, stress, held, ran, survived)
+
+    won = answer()
+    assert (won["answer"], won["every"], verdict.goes(won)) == ("PASS", True, True)
+    assert "books of 5 places" in won["rungs"]["survival"][1]
+    assert won["rungs"]["shuffle"][0] == "FAIL"  #: shown, never a hold-back
+    assert answer(market=Answer.FAIL)["answer"] == "FAIL"  #: it only rides its market
+    assert answer(carlo=Answer.FAIL)["answer"] == answer(stress=Answer.FAIL)["answer"] == "FAIL"
+    passes = basket.LadderRungs(tuple((name, (Answer.PASS, "handed")) for name in basket.asked()))
+    unmarked = basket.row(7, RULE, calm, 50, Answer.PASS, None, passes)["rungs"]
+    #: the ladder never answers one of the five for the basket
+    assert (unmarked["market"][0], unmarked["survival"][0]) == ("FAULT", "FAULT")
+    assert all(said[1] != "handed" for said in unmarked.values())
+    with pytest.raises(ValueError, match="stands on"):  #: no survival is better than its stress
+        basket.row(7, RULE, calm, 50, Answer.FAIL, held, UNRUN, (Answer.PASS, ""))
+    doubted = answer(luck=Answer.DOUBT)
+    assert doubted["answer"] == "INCUBATE" and not verdict.goes(doubted)
+    table = verdict.write_table(tmp_path, "T", "Q?", [doubted], ["breakout_20_10"], 3, (1, 2))
     assert "## INCUBATE: paper only" in table.read_text(encoding="utf-8")
+
+
+def test_a_trade_is_set_on_every_session_of_the_market_it_held(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One line shut on a Wednesday its market trades: its trade's days stay on their own
+    sessions, the shut one a day of nothing, never shifted early."""
+    bars = tuple(replace(b, day=MONDAY + timedelta(i)) for i, b in enumerate(_bars([100] * 5)))
+    shut = bars[:2] + bars[3:]  #: no Wednesday
+    shares = int(CAPITAL / 100)
+
+    def lined(buy: int, sale: int, own: tuple[Bar, ...]) -> tuple[Verdict, tuple[Bar, ...]]:
+        a, b = bars[buy].day, bars[sale].day
+        costs = _leg(Leg.BUY, shares, 100) + _leg(Leg.SALE, shares, 100)
+        p = Priced(
+            Trade(a, b), shares, Decimal(100 * shares), Decimal(100 * shares), costs, (a, b), None
+        )
+        key = Key(Cell("breakout_20_10", YARDSTICK, a, b), "code", "x")
+        return Verdict(key, "b", (p,), Decimal(3), Answer.PASS, ()), own
+
+    seen: list[tuple[Any, int]] = []
+
+    def book(held: Any, length: int, _: str) -> tuple[Answer, str]:
+        seen.append((held, length))
+        return Answer.PASS, ""
+
+    monkeypatch.setattr(book_fall, "judge_book", book)
+    sessions, ok = [b.day for b in bars], (Answer.PASS, "")
+    basket.survival([lined(0, 4, bars), lined(1, 3, shut)], POUND, sessions, "rule", ok)
+    ((held, length),) = seen
+    assert length == 5 and [(t.start, len(t.days)) for t in held] == [(0, 5), (1, 3)]
+    assert held[1].days[1] == 0.0  #: Wednesday, its line shut
 
 
 def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_market(
@@ -130,25 +189,6 @@ def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_mar
     #: no trade to set beside the market: the first rung's THIN inherited, said WEAK (his 11 Dec);
     #: a rule that trades on no line is FAULT by the folds the set hands its basket
     assert row["rungs"]["retail"][0] == "WEAK"
-
-
-def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
-    tmp_path: Path,
-) -> None:
-    """Pattern 18: the rungs asked of a basket are those a line's row says, read from where each
-    is declared (`basket.asked`), never a list kept beside the ladder; and its own retail rung."""
-    ladder.run(tmp_path, _door({VUSA: EDGE, ISF: NOISE}), {}, _set(VUSA, ISF))
-    won = _rows(tmp_path)[0]  #: the planted edge: every rung run, none unrun
-    assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
-    own = set(basket.asked()) - set(basket.handed())
-    assert own == {
-        "first",
-        "luck",
-        "deflated",
-        "yearly",
-        "retail",
-        "market",
-    }  #: read off its pooled trades
 
 
 def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
@@ -175,11 +215,10 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
         "stress",
         "retail",
         "market",
+        *basket.asked(),
     }
-    assert read <= set(pooled["rungs"]) and not read & set(pooled["unrun"])
+    assert read <= set(pooled["rungs"]) and pooled["unrun"] == {}
     assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
-    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"shuffle"}
-    assert bars <= set(pooled["unrun"])  #: each reads one line's bars, never the pool
     spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
     door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
     rates = {bar.day: Decimal("0.8") for bar in EDGE}
@@ -443,8 +482,8 @@ def test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market() 
     """The real `days`, on a market that drifts nowhere: a basket that earns its edge on top of its
     market's move PASSes; one that only rides its market is never PASS; a pool of climbing lines
     bought at random, though it beats its market, FAILs beside its own lines held equally."""
-    gate = ("a rule's basket is judged beside its market, never left unrun",)
-    assert "market" not in basket.handed(), gate
+    gate = ("a rule's basket is judged beside its market: one of its five checks",)
+    assert "market" in basket.asked(), gate
     edge = _world(0.0, lambda _n, m, _own: m + 0.004)
     tracks = _world(0.0, lambda _n, m, _own: m)
     random_buy = _world(0.006, lambda n, _m, own: own * (n % 2) - 0.001)
@@ -465,3 +504,80 @@ def test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market() 
     assert basket.beaten(market_only, 1)[0] is Answer.FAULT  #: no own lines held: named, not PASS
     wide = fit(*basket.days(market_only, 1))
     assert wide.t > 2  #: beside its market alone the random buyer would have passed
+
+
+def test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One trade held through a 20% fall and back: its days are `marked`'s, kept a trade at a time,
+    each a part of one place; a stress that passes under a resampled fall over the limit FAILs, a
+    record too short to draw is THIN, never a PASS."""
+    closes = [100, 100, 90, 80, 100]
+    bars = tuple(replace(b, day=MONDAY + timedelta(i)) for i, b in enumerate(_bars(closes)))
+    shares = int(CAPITAL / 100)
+    trade = Priced(
+        Trade(bars[1].day, bars[-1].day),
+        shares,
+        Decimal(100 * shares),
+        Decimal(100 * shares),
+        _leg(Leg.BUY, shares, 100) + _leg(Leg.SALE, shares, 100),
+        (bars[1].day, bars[-1].day),
+        None,
+    )
+    window = Cell("breakout_20_10", YARDSTICK, bars[1].day, bars[-1].day)
+    held = Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ())
+    (days,) = basket.walk([(held, bars)], POUND)
+    book = basket.marked([(held, bars)], POUND)
+    assert dict(days) == book and [d for d, _ in days] == [b.day for b in bars[1:]]
+    ok = (Answer.PASS, "stress held")
+    sessions = [b.day for b in bars]
+    long = [bars[0].day - timedelta(i) for i in range(700, 0, -1)] + sessions  #: a long market
+    said, why = basket.survival([(held, bars)], POUND, long, "r", ok)
+    assert said is Answer.THIN and "stress PASS" in why and "resampled THIN" in why
+    seen = list[Sequence[book_fall.Held]]()
+
+    def drawn(trades: Sequence[book_fall.Held], *_: object) -> float:
+        seen.append(trades)
+        return 0.5
+
+    monkeypatch.setattr(book_fall, "worst_fall", drawn)
+    monkeypatch.setattr(rung_ci, "BLOCKS", 1)  #: a record of five sessions is enough to draw
+    monkeypatch.setattr(rung_ci, "BLOCK", 1)
+    said, why = basket.survival([(held, bars)], POUND, sessions, "r", ok)
+    assert said is Answer.FAIL and "worst fall 50.0%" in why and "stress PASS" in why
+    (one,) = seen[0]  #: its first session's index, then each day's gain a part of its place
+    assert one.start == 1
+    assert one.days == pytest.approx(tuple(float(g / (CAPITAL / HOLDINGS)) for _, g in days))
+    #: by hand: the capital itself held through the fall, so the account's book loses what it lost
+    account = book_fall._book([one], 5, HOLDINGS, np.random.default_rng(1))
+    assert account[1:] == pytest.approx([float(g / CAPITAL) for _, g in days])
+    assert basket.survival([(held, bars)], POUND, sessions, "r", (Answer.FAIL, "x"))[0] is (
+        Answer.FAIL
+    )
+
+
+def test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone() -> None:
+    """A planted rule earns only after up days: pooled whole it fails, pooled in its named weather
+    it passes; the label a trade reads is the last before its buy, never a later close."""
+    pound = replace(FREE, commission=Decimal(1))
+    days = [date(2024, 1, 2) + timedelta(days=2 * n) for n in range(80)]
+    labels = {d - timedelta(days=1): "up" if n % 2 else "down" for n, d in enumerate(days)}
+    trades = tuple(
+        Priced(
+            Trade(d, d), 1, Decimal(100),
+            Decimal(100) + (Decimal(2 + n % 3) if n % 2 else Decimal(-4 - n % 3)), pound,
+            (d, d), None,
+        )
+        for n, d in enumerate(days)
+    )  # fmt: skip
+    window = Cell("triple_ema_stack", YARDSTICK, days[0], days[-1])
+    whole = rung.verdict(Key(window, "code", "x"), trades)
+    kept = basket.weathered([whole], "up", labels)
+    assert (basket.pool([whole]).answer, basket.pool(kept).answer) == (Answer.FAIL, Answer.PASS)
+    assert len(kept[0].trades) == 40
+    assert (
+        weather.decided(labels, days[1]) == "up"
+        and weather.decided(labels, date(2023, 1, 1)) is None
+    )
+    later = {**labels, days[-1] + timedelta(days=1): "down"}  # a later label changes nothing
+    assert basket.weathered([whole], "up", later)[0].trades == kept[0].trades
