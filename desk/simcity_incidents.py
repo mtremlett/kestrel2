@@ -52,6 +52,7 @@ from desk.paper import Resting
 from desk.rollup import Candle
 from desk.spans import Five, Timed
 from desk.store import Bar
+from desk.trading_hours import trading
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -317,6 +318,17 @@ def shut_wait(life: _Life, on: date) -> None:
 SLOW_STEP = "a rehearsal step whose gateway read times out is named, and the next step still runs"
 
 
+def _quiet(on: date) -> datetime:
+    """The day's first moment, on the desk's one calendar, with no market near it nor five
+    minutes after: midnight UTC is 19:00 in New York in winter, inside its extended hours."""
+    every = timedelta(minutes=5)
+    moments = (datetime.combine(on, time(), UTC) + n * every for n in range(24 * 12))
+    for at in moments:
+        if not trading(at) and not trading(at + every):
+            return at
+    raise LookupError(f"{on}: every five minutes of the day has a market near")
+
+
 def slow_step(life: _Life, on: date) -> None:
     """22 November, the rehearsal: a step's account read waited 30 s and timed out (TimeoutError).
     The rehearsal must name that step as failed, never end, and run the step after it."""
@@ -327,7 +339,7 @@ def slow_step(life: _Life, on: date) -> None:
         if len(stepped) == 1:
             raise TimeoutError("timed out")
 
-    first = datetime.combine(on, time(), UTC)
+    first = _quiet(on)
     real = vars(running)["step"]
     vars(running)["step"] = step  # the first step's read times out
     try:
