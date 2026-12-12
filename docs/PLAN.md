@@ -2538,8 +2538,9 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       `presets.Overlay` becomes a cell: the setting's spec with his stop's block laid over it (`block_stops`: fixed, support trail, ATR ratchet, at one
       declared value each, his 29 Nov), beside the setting's own exit with none. The names and the trial count do not move, so no setting is charged twice. The
       board reads a stop as its own surface and says which of the four won. Gate, written first: a planted line that falls by half is sold at each of the three stops on
-      its own day and held by the setting with none; every trial counted has a cell that ran; a second pass runs nothing again. A6 blind review. Model: opus.
-      {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, lab/cell.py, lab/batch.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
+      its own day and held by the setting with none; every trial counted has a cell that ran; a second pass runs nothing again. `lab/cell.py` is not
+      touched: a change there throws away every trade EPON has kept (its tapes are keyed by that file). A6 blind review. Model: opus.
+      {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
 - [ ] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together** (GRID; his Sat 12 Dec "all tickers"; today `trawl.lines` gives
       35 lines): Root: 634 quick settings on 35 lines is 22,190 cells; on the 3,541 held it is 2.2 million before the stops, and a winner picked from single
       lines among so many tries could only be luck. `lines` gives every held line, a share of them a pass, oldest-asked first, so each pass ends and the next
@@ -2551,9 +2552,9 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       1d, 1wk"): Root: `cell.run` refuses any span but the daily one by name, though `desk/spans.py` holds all eight and `Cell.span` names them. `run` reads the span's own
       bars through the one history door, a bar's moment its key and never its day, so two bars of a day are two bars; a line whose span holds too few bars is
       named and left out, never filled from another. The trawl's plan makes a cell a span, each a trial. Gate, written first: one rule on one planted line gives the
-      same trades on daily bars as today; on hourly bars it buys and sells inside one day at the bar after its signal; a day's two bars are never read as one. A6 blind
-      review. Model: opus.
-      {id: grid-cell-every-span; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/cell.py, lab/trawl.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_cell.py::test_a_cell_runs_on_the_bars_of_its_own_span_and_the_daily_answer_does_not_move}
+      same trades on daily bars as today; on hourly bars it buys and sells inside one day at the bar after its signal; a day's two bars are never read as one. It waits: a change to
+      `lab/cell.py` throws away every trade EPON has kept, so it lands after the first pass on the five checks. A6 blind review. Model: opus.
+      {id: grid-cell-every-span; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops, rungs-five-checks; waits: 2026-12-15; files: lab/cell.py, lab/trawl.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_cell.py::test_a_cell_runs_on_the_bars_of_its_own_span_and_the_daily_answer_does_not_move}
 
 ### The rungs lane's book
 
@@ -3472,8 +3473,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **His six mean-revert strategies that are missing are in the spec book** (RUNGS; his Sat 12 Dec list, first asked 29 Nov, kestrel2_notes backtest-suite-ask.md): RSI_RANGE_GRID, BBANDS_, Z_SCORE_,
       STOCH_RSI_, WILLIAMS_R_ and MFI_MEAN_REVERT. Root: `lab/catalogue.toml` says they wait on room in the variants test (nine variants a row, 837 in all), a test's running time
       and not a fault in a rule. The six come in with his ranges whole and the test holds three variants of each (`HELD`), inside its count. Also put right to his
-      list: SuperTrend's 3.5 and EMA distance's 2%. Gate, written first: each of the six buys and sells on its own worked case; the book's held variants do not pass 837.
-      {id: rungs-six-revert-rows; outcome: ag; evidence: his-2026-12-12; files: lab/catalogue.toml, lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, tests/unit/test_lab_variants.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_his_six_mean_revert_rows_each_buy_and_sell_on_a_worked_case}
+      list: SuperTrend's 3.5 and EMA distance's 2%. Gate, written first: each of the six buys and sells on its own worked case; the book's held variants do not pass 837. It waits for
+      the first pass on the five checks, as a changed block throws away kept trades.
+      {id: rungs-six-revert-rows; outcome: ag; evidence: his-2026-12-12; after: rungs-five-checks; waits: 2026-12-15; files: lab/catalogue.toml, lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, tests/unit/test_lab_variants.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_his_six_mean_revert_rows_each_buy_and_sell_on_a_worked_case}
 - [ ] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
