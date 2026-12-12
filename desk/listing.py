@@ -221,9 +221,16 @@ def converse(
     }
 
 
-def read(lines: Iterable[Line], door: paper.Door | None = None) -> dict[str, Listing | Unlisted]:
-    """Each line as the paper broker lists it now, by its symbol, asked as the door's client."""
-    return paper.dial(lambda wire, send: converse(wire, send, lines, door))
+def read(
+    lines: Iterable[Line], door: paper.Door | None = None, within: float | None = None
+) -> dict[str, Listing | Unlisted]:
+    """Each line as the paper broker lists it now, by its symbol, asked as the door's client,
+    within `within` seconds in all when the caller has less than the door's own (pattern 24)."""
+
+    def talk(wire: BinaryIO, send: paper.Send) -> dict[str, Listing | Unlisted]:
+        return converse(wire, send, lines, door)
+
+    return paper.dial(talk if within is None else paper.Slow(talk, within))
 
 
 KEPT = "listings"  #: the folder, under the desk's root, of the days' answers: one file a day
@@ -274,7 +281,11 @@ def _load(
 
 
 def kept(
-    root: Path, now: datetime, lines: Iterable[Line], door: paper.Door | None = None
+    root: Path,
+    now: datetime,
+    lines: Iterable[Line],
+    door: paper.Door | None = None,
+    within: float | None = None,
 ) -> dict[str, Listing | Unlisted]:
     """Each line as the broker lists it, asked of the broker once for the UTC day of now and
     kept in the desk's root, a row a line: a job is served the rows it wants and the broker is
@@ -286,7 +297,8 @@ def kept(
     lacking = tuple(line for line in wanted if line.symbol not in known)
     if not lacking:
         return known
-    answer = read(wanted if not known else lacking, door)
+    asked = wanted if not known else lacking
+    answer = read(asked, door) if within is None else read(asked, door, within)
     rows.update({k: _kept_row(v) for k, v in answer.items()})
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(suffix=".tmp", prefix=f"{path.stem}-", dir=path.parent)
