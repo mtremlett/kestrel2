@@ -74,6 +74,7 @@ SEED = 1  #: the draw of the interior values: fixed, so a second pass is the fir
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
 Pooling = Callable[[Sequence[Line]], tuple[trawl_board.Walk, trawl_board.Rerun]]
 Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun, Pooling]
+PASS_WINDOW = (archive.SINCE, ladder.END)  #: the one window every cell, plan and line list shares
 PASS_LINES = 300  #: the lines one pass takes: the pass ends, the next takes up the rest
 FAULT = "fault: "  #: a board row whose judging raised: counted apart from the refusals
 #: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
@@ -121,17 +122,30 @@ def daily_rows(book: Mapping[str, Spec]) -> dict[str, Spec]:
     return {n: s for n, s in book.items() if s.name in door and s.reads is Reads.OWN}
 
 
+def unjudgeable(book: Mapping[str, Spec]) -> dict[str, str]:
+    """Each ranged row whose rule the first rung cannot judge, and why (`unproven`, one proof a
+    row): such a row is never run, so its trials are never entered, and the board names it."""
+    return {
+        row: why for row, spec in book.items() if spec.ranges and (why := unproven(row)) is not None
+    }
+
+
 def plan(
     book: Mapping[str, Spec],
     preset: presets.Preset,
     lines: Sequence[Line],
     start: date,
     end: date,
+    left: Collection[str] | None = None,
 ) -> Plan:
-    """Every cell of the pass and every trial it will try, from the book's rows and the lines."""
+    """Every cell of the pass and every trial it will try, from the book's rows and the lines,
+    but for the rows the first rung cannot judge (`unjudgeable`, unless `left` names them)."""
     cells: dict[Line, list[Cell]] = {line: [] for line in dict.fromkeys(lines)}
     asked: dict[str, list[str]] = {}
-    for spec in daily_rows(book).values():
+    left = unjudgeable(book) if left is None else left
+    for row, spec in daily_rows(book).items():
+        if row in left:
+            continue
         for name, stops in settings(spec, preset).items():
             for line, made in cells.items():
                 ran = [Cell(stopped(name, s), line, start, end, span=DAILY) for s in stops]
@@ -238,7 +252,7 @@ def board(
     whole: dict[str, dict[str, dict[Line, Mapping[Setting, Verdict]]]] = {}  #: by row, stop, line
     failed, journal = 0, partial(sweep.journal, kept)
     rows = families(book, register)
-    refusals = {row: unproven(row) for row, spec in book.items() if spec.ranges}  # once a row
+    refusals = unjudgeable(book)  # one proof a row
     for line, planned in cells.items():  # a line's rows together: its bars and journal read once
         if line in died:  # its journal is partial: each row its FAULT, the other lines judged
             on = f"{line.symbol}.{line.venue}"
@@ -260,7 +274,7 @@ def board(
     for row, spec in book.items():
         if spec.ranges:
             made.append(
-                generic(row, spec, whole.get(row, {}), rows[row][0], judging[3], refusals[row])
+                generic(row, spec, whole.get(row, {}), rows[row][0], judging[3], refusals.get(row))
             )
     trawl_board.write(register.parent / BOARD, made)
     won = sum(isinstance(one, trawl_board.Winner) for one in made)
@@ -456,8 +470,28 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
 def lines(data: Path) -> tuple[Line, ...]:
     """The trawl's lines: the rules' declared universe and every line the history database holds
     daily bars for, once each (a setting is judged on all of them together, his 12 Dec)."""
-    held = history_bars.lines(data, (*UNIVERSE, *WATCHLIST))
+    read = sweep.reader(data / bars.LIVE)  #: the workers' own door, to the window's end
+    held = [line for line in history_bars.lines(data, (*UNIVERSE, *WATCHLIST)) if opens(read, line)]
     return tuple(dict.fromkeys((*SpecRule.declared.universe, *held)))
+
+
+def opens(read: Callable[[Line], Sequence[Bar]], line: Line) -> bool:
+    """Whether a cell over the window finds a bar in it: a line listed after the window's end
+    (3ANT, 3 Dec) holds bars, and every cell of it would fail 'no bars in the window'."""
+    return any(PASS_WINDOW[0] <= bar.day <= PASS_WINDOW[1] for bar in read(line))
+
+
+def judged_lines(
+    held: Sequence[Line], asked: Collection[str], cells: Mapping[Line, tuple[Cell, ...]], kept: Path
+) -> dict[Line, tuple[Cell, ...]]:
+    """The lines the board judges: every one this pass or an earlier took (`asked`) and every
+    one with a journal in kept, so a rule proved after its lines were run is judged from them
+    with no new run. A journal short of its cells is each row's named refusal (`surface`)."""
+    return {
+        line: cells[line]
+        for line in held
+        if named(line) in asked or sweep.journal(kept, line).exists()
+    }
 
 
 def named(line: Line) -> str:
@@ -514,17 +548,22 @@ def main(argv: Sequence[str]) -> None:
         return tune.run(todo, each, machine, args.data, threads)
 
     book, preset = daily_rows(rulebook.specs()), presets.Preset[args.preset.upper()]
-    path, window = args.data / bars.LIVE, (archive.SINCE, ladder.END)
+    path = args.data / bars.LIVE
     file = args.kept / f"{preset.name.lower()}.asked.json"
     before = read_asked(file)
-    whole = plan(book, preset, held, *window)  #: every trial of every held line is counted
+    left = unjudgeable(book)  #: named before the first trial, never run, never counted
+    for row, why in left.items():
+        sys.stdout.write(f"left out, the first rung cannot judge it: {row}: {why}\n")
+    whole = plan(
+        book, preset, held, *PASS_WINDOW, left
+    )  #: every trial of every held line is counted
     taken = share(held, before)
     made = Plan({line: whole.cells[line] for line in taken}, whole.trials)
     sys.stdout.write(f"cells to ask first: {sum(map(len, made.cells.values()))}\n")
     report = run(made, preset, register, path, args.kept, go)
     remember(file, before, taken, now)
     seen = {**before, **dict.fromkeys(map(named, taken), "")}
-    done = {line: whole.cells[line] for line in held if named(line) in seen}
+    done = judged_lines(held, seen, whole.cells, home(args.kept, preset))
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
     judged = judging(sweep.reader(path), store.pounds)
