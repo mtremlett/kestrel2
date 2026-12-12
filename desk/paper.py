@@ -11,7 +11,6 @@ refuses any other, so each message it reads has one known shape."""
 from __future__ import annotations
 
 import contextlib
-import io
 import re
 import socket
 import struct
@@ -381,23 +380,23 @@ class _Deadline:
     """The gateway's wire under one overall time limit: each read waits only what is left of it,
     so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
 
-    def __init__(
-        self, link: socket.socket, wire: io.BufferedReader, step: float, limit: float
-    ) -> None:
-        self.link, self.wire, self.step = link, wire, step
+    def __init__(self, link: socket.socket, step: float, limit: float) -> None:
+        self.link, self.step = link, step
         self.end = time.monotonic() + limit
+        self.kept = b""  # bytes read so far of a read a silence cut short: the next read goes on
 
     def read(self, size: int) -> bytes:
         """Read `size` bytes (fewer only at the gateway's close), each raw read waiting only
-        what is left of the one limit, or time out once it is spent."""
-        got = b""
-        while len(got) < size:
+        what is left of the one limit. A step's silence raises `TimeoutError` with every byte
+        read kept, so asking again goes on from them (a `makefile` reader is dead after one)."""
+        while len(self.kept) < size:
             if (left := self.end - time.monotonic()) <= 0:
                 raise TimeoutError("the overall time limit of the conversation is spent")
             self.link.settimeout(min(left, self.step))
-            if not (chunk := self.wire.read1(size - len(got))):
+            if not (chunk := self.link.recv(size - len(self.kept))):
                 break
-            got += chunk
+            self.kept += chunk
+        got, self.kept = self.kept[:size], self.kept[size:]
         return got
 
 
@@ -411,13 +410,10 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
-    with (
-        socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
-        link.makefile("rb") as wire,
-    ):
+    with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:
         link.settimeout(seconds)
         try:
-            answer = talk(cast(BinaryIO, _Deadline(link, wire, seconds, limit)), link.sendall)
+            answer = talk(cast(BinaryIO, _Deadline(link, seconds, limit)), link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.

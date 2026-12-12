@@ -233,6 +233,19 @@ def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline
     server.close()
 
 
+def test_a_read_that_timed_out_is_asked_again_and_gives_the_whole_message() -> None:
+    """Half a message, a silence past the step, then the rest: the first read times out, the
+    next gives the whole message (a makefile reader raised OSError for ever after)."""
+    mine, theirs = socket.socketpair()
+    with mine, theirs:
+        wire = paper._Deadline(mine, 0.2, 10.0)
+        theirs.sendall(b"abc")
+        with pytest.raises(TimeoutError):
+            wire.read(6)
+        theirs.sendall(b"def")
+        assert wire.read(6) == b"abcdef"
+
+
 def test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline() -> None:
     """One bars message's body a byte every 0.1 s: it ends at its 0.6 s."""
     import threading
