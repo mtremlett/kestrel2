@@ -3866,3 +3866,7 @@ Why: every leg is charged 0.11% half spread and 0.11% slippage, so a US round tr
 Measured 12 Dec, 13 weeks from March 2021 to now, five-minute mean bid and ask, the dearer of the widest week and the first half hours, each its nine-in-ten figure, a leg: AAPL 0.0112%, MSFT 0.0207%, TSLA 0.0358%, MU 0.0359%, NVDA 0.0402%, AMD 0.0449%, ISF 0.0484%. A round trip becomes 0.12% to 0.30%. MSTR (0.37%) is dearer than the daily charge and is left out.
 Risk: verdicts of intraday rules get rosier; a five-minute mean hides a spike, and a live fill may slip more than it. So the dearest figure is used, never the median, and a line unmeasured is refused. The paper trial's fills are set against it before any real use.
 Check: gate: money-quoted-spread-intraday
+
+## 2026-12-12 — RUNGS runs two sessions until the five checks are on
+His words, 12 Dec: "Yes, run two" (#881 asked: two ladder builders at once until the five checks are on?). `slots_per_lane` rungs 1 to 2; back to 1 when `rungs-five-checks` is ticked.
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
