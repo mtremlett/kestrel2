@@ -4,12 +4,15 @@ its cells: EPON's 41,200 cells were one open each (pattern 26)."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
 import pytest
+from test_lab_ladder import AAPL, EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 
-from lab import ladder_kept
+from lab import cell, ladder, ladder_kept, tape
 
 
 @pytest.mark.parametrize("cells", [3, 300])
@@ -36,3 +39,34 @@ def test_compacting_the_results_file_opens_it_once_whatever_the_cells(
     again = ladder_kept.Kept(file)
     assert (again.at, again.end, again.lines) == (kept.at, kept.end, cells)
     assert file.read_bytes().count(b"\n") == cells and len(file.read_bytes()) == kept.end
+
+
+def test_a_grown_register_and_a_changed_later_rung_judge_no_first_rung_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book, todo, now = {VUSA: EDGE, ISF: NOISE}, _set(VUSA, ISF), datetime(2026, 12, 12, tzinfo=UTC)
+    calls: list[str] = []
+    real = tape.remembered
+
+    def counted(text: str, judge: Any) -> Any:
+        def asked() -> Any:
+            calls.append(next(s for s in ("VUSA", "ISF", "AAPL") if s in text.splitlines()[3]))
+            return judge()
+
+        return real(text, asked)
+
+    monkeypatch.setattr(tape, "remembered", counted)
+    ladder.run(tmp_path / "first", _door(book), {}, todo, lambda: now)
+    assert sorted(calls) == ["ISF", "VUSA"]
+    calls.clear()
+    monkeypatch.setitem(cell.RUNGS, "lab.rung_costs", "a later rung, edited")  #: every key moves
+    more = _set(VUSA, ISF, AAPL)  #: the register grows by one trial: the count moves too
+    ladder.run(tmp_path / "first", _door(book), {}, more, lambda: now)
+    assert calls == []
+    ladder.run(tmp_path / "bare", _door(book), {}, more, lambda: now)  #: a pass that kept nothing
+    assert sorted(calls) == ["ISF", "VUSA"]
+    assert _rows(tmp_path / "first")[-3:] == _rows(tmp_path / "bare")[-3:]
+    calls.clear()
+    book[ISF] = (*NOISE[:100], replace(NOISE[100], volume=7), *NOISE[101:])
+    ladder.run(tmp_path / "first", _door(book), {}, more, lambda: now)
+    assert calls == ["ISF"]  #: one line's bar changed: that line alone
