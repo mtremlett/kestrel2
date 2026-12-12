@@ -3840,3 +3840,7 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 ## 2026-12-12 — His ten video strategies, for L5 after EPON
 His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy to do this. probably after epon.": max_open_plan_boxes 22 -> 28, five cards (`rungs-ten-*`) for the ten rules, the video's own settings, long only, one set of their own.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — RUNGS is back to one session: the five checks are on
+His words, 12 Dec, were "Yes, run two" until `rungs-five-checks` was ticked; #4997 landed it and #5030 ticked it. `slots_per_lane` rungs 2 to 1, a tightening; the guard again allows no lane more than one. Driven (A7): rungs planted at 2 turns it red.
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
