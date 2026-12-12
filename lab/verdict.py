@@ -118,6 +118,7 @@ MAX_WEAK = 2
 SHARPE_STOP = deflated.FLAG
 Pair = tuple[Answer, str]
 Judged = dict[str, Pair]  #: each rung's answer on a cell, and its reason
+POOL_ASKS = ("folds", "regime", "shuffle", "plateau")  #: what a pooled line's pool judges
 
 
 class TooYoung(ValueError):
@@ -184,8 +185,11 @@ def judge(
     surface: plateau.Surface | plateau.Fixed | None,
     among: Deflated | None,
     books: dict[Cell, Stressed] | None = None,
+    pooled_line: bool = False,
 ) -> dict[str, Any]:
     """Every rung's answer with its reason, the rungs not run with theirs, the verdict's.
+    A `pooled_line` (judged by its pool's five checks) is asked no folds, weather, shuffle or
+    plateau: each said unrun, `pooled` never called, and the line has no answer of its own.
     The folds are the rule's, pooled over its lines: `pooled` is asked only when they are read.
     `first` the cell's first rung if run already; `surface` its rule at its settings, or FIXED,
     else built here (`_plateaued`); `among` its look (`_charged`); `books` keeps its stress book."""
@@ -202,17 +206,12 @@ def judge(
     unrun, rungs = ({}, rungs | {"reproduce": said}) if said else ({"reproduce": NO_FIGURE}, rungs)
     if stops(rungs, verdict.t):  #: a hard fail: a verdict unlike its own re-run
         return _stopped(verdict, rungs, unrun, one)
-    rungs["folds"] = _folded(pooled)
-    rungs["market"] = _marketed(market.judge(verdict, own, beside, held, pounds), beside, rungs)
-    rungs["regime"] = _weathered(own, verdict, made)
+    _beside(rungs, None if pooled_line else pooled, own, beside, held, pounds, made, verdict)
     rungs["stress"] = stress_answer([(c, own)], Settings(CAPITAL), pounds, made, books)
     if stops(rungs, verdict.t):  #: a hard fail: the shuffle is not run
         return _stopped(verdict, rungs, unrun, one)
-    if (last := shuffled(c, own, Settings(CAPITAL), pounds, rungs, made, EASED)) is not None:
-        rungs["shuffle"] = last
-    answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
-    #: the plateau is no input of the one answer (neither HARD nor SCORED): it gates `every`
-    unrun |= _plateau_last(c, own, pounds, verdict, surface, rungs, answer)
+    answer, left = _closing(c, own, pounds, verdict, surface, rungs, made, one, pooled_line)
+    unrun |= left
     return {
         "trades": len(verdict.trades),
         "rungs": reported(rungs),
@@ -221,6 +220,47 @@ def judge(
         "unrun": unrun,
         "every": answer == Answer.PASS.name and gates(rungs),
     } | ({} if answer is None else {"answer": answer})
+
+
+def _closing(
+    c: Cell,
+    own: Sequence[Bar],
+    pounds: Rates,
+    first: Verdict,
+    surface: plateau.Surface | plateau.Fixed | None,
+    rungs: Judged,
+    made: Sequence[Reproduction],
+    one: Deflated,
+    pooled_line: bool,
+) -> tuple[str | None, dict[str, str]]:
+    """The shuffle and plateau rungs added last, the cell's one answer, and the rungs not run;
+    a pooled line is asked neither, the pool judges them."""
+    if pooled_line:
+        return None, dict.fromkeys(POOL_ASKS, "not asked: the pool is judged")
+    if (last := shuffled(c, own, Settings(CAPITAL), pounds, rungs, made, EASED)) is not None:
+        rungs["shuffle"] = last
+    answer = one_answer({name: said for name, (said, _) in rungs.items()}, one.yearly)
+    #: the plateau is no input of the one answer (neither HARD nor SCORED): it gates `every`
+    return answer, _plateau_last(c, own, pounds, first, surface, rungs, answer)
+
+
+def _beside(
+    rungs: Judged,
+    pooled: Callable[[], Pooled] | None,
+    own: Sequence[Bar],
+    beside: Line,
+    held: Sequence[Bar],
+    pounds: Rates,
+    made: Sequence[Reproduction],
+    first: Verdict,
+) -> None:
+    """The folds, market and weather rungs added to `rungs`; no `pooled` (a pooled line) asks
+    neither the folds nor the weather."""
+    if pooled is not None:
+        rungs["folds"] = _folded(pooled)
+    rungs["market"] = _marketed(market.judge(first, own, beside, held, pounds), beside, rungs)
+    if pooled is not None:
+        rungs["regime"] = _weathered(own, first, made)
 
 
 def every(rungs: Judged) -> bool:

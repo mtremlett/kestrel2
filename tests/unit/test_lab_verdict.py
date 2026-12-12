@@ -516,3 +516,20 @@ def test_the_five_checks_give_one_answer_and_a_sixth_is_refused() -> None:
     book = _book(rng, 0.0)
     assert verdict.luck_bar(10_000) > verdict.luck_bar(1) == verdict.LUCK_T
     assert verdict.years_answer(book[-1000:]) is Answer.THIN
+
+
+@OFF
+def test_a_pooled_line_is_asked_no_folds_weather_shuffle_or_plateau() -> None:
+    def never() -> Pooled:
+        raise AssertionError("the pool is not read for a pooled line")
+
+    (one,) = deflated.judge([verdict.ready(CELL, EDGE, {}, ())], 5)
+    told = verdict.judge(CELL, EDGE, ISF, NOISE, {}, 6, (), never, None, None, one, None, True)
+    assert told["unrun"] == dict.fromkeys(verdict.POOL_ASKS, "not asked: the pool is judged")
+    assert (
+        not set(verdict.POOL_ASKS) & set(told["rungs"])
+        and told["every"] is False
+        and "answer" not in told
+    )
+    assert {"first", "stress"} <= set(told["rungs"]), "the first rung and stress stay"
+    assert set(verdict.POOL_ASKS) <= set(_judge()["rungs"]), "untold, nothing moves"
