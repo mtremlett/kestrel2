@@ -3,10 +3,13 @@ not run with theirs, and the one rule over them (`lab/ladder.py` holds the spec 
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
+from statistics import NormalDist, mean, stdev
 from typing import Any
 
 from desk.command import CAPITAL
@@ -610,3 +613,63 @@ def _weathered(own: Sequence[Bar], verdict: Verdict, made: Sequence[Reproduction
 
 def _n(number: Decimal | float | None) -> str:
     return "no" if number is None else f"{number:.2f}"
+
+
+#: THE FIVE CHECKS (DECISIONS, 12 Dec, "five checks and a paper trial"): the one rule over five
+#: named answers. Each bar is a number here, once; the reads below take a book's dated daily gains.
+FIVE = ("costs", "luck", "years", "market", "survival")
+LUCK_T = 3.16  #: the mean day, in standard errors above nothing, that passes luck
+LUCK_CHANCE = 0.05  #: the chance over every rule tried that luck's bar leaves
+TRIAL_T = 2.0  #: luck from here to its bar is the paper trial
+YEAR_T = 2.0  #: a whole year this many standard errors below nothing fails the years
+WHOLE_YEAR_DAYS = 240  #: gains a calendar year must hold to be whole
+YEARS_READ = 5
+Gains = Sequence[tuple[date, float]]  #: a book's gain on each day, after costs
+
+
+def _t(gains: Sequence[float]) -> float:
+    """The mean day in standard errors; nothing when too short or flat to say."""
+    if len(gains) < 2 or (spread := stdev(gains)) == 0:
+        return 0.0
+    return mean(gains) / (spread / math.sqrt(len(gains)))
+
+
+def luck_bar(tried: int) -> float:
+    """The higher of LUCK_T and the figure that leaves LUCK_CHANCE over `tried` rules."""
+    if tried < 1:
+        raise ValueError(f"the count of rules tried is {tried}: at least the rule itself")
+    return max(LUCK_T, NormalDist().inv_cdf(1 - LUCK_CHANCE / tried))
+
+
+def luck_answer(gains: Gains, tried: int) -> Answer:
+    """PASS at the bar, DOUBT from TRIAL_T to it (the paper trial), else FAIL."""
+    t = _t([gain for _, gain in gains])
+    return Answer.PASS if t >= luck_bar(tried) else Answer.DOUBT if t >= TRIAL_T else Answer.FAIL
+
+
+def years_answer(gains: Gains) -> Answer:
+    """The last five whole years together above nothing, none YEAR_T errors or more below."""
+    by_year: dict[int, list[float]] = {}
+    for day, gain in gains:
+        by_year.setdefault(day.year, []).append(gain)
+    whole = [by_year[y] for y in sorted(by_year) if len(by_year[y]) >= WHOLE_YEAR_DAYS]
+    if len(whole) < YEARS_READ:
+        return Answer.THIN
+    last = whole[-YEARS_READ:]
+    together = sum(sum(year) for year in last) > 0
+    return Answer.PASS if together and all(_t(y) > -YEAR_T for y in last) else Answer.FAIL
+
+
+def five_checks(
+    answers: Mapping[str, Answer], yearly_sharpe: float, reproduced: bool = True
+) -> str:
+    """PASS (all five), INCUBATE (all five, luck a DOUBT: the paper trial) or FAIL. THIN, FAULT,
+    a re-run that differs and a yearly Sharpe over SHARPE_STOP never pass; a sixth is refused."""
+    if set(answers) != set(FIVE):
+        raise ValueError(f"the five checks are {FIVE}: given {tuple(answers)}")
+    if yearly_sharpe > SHARPE_STOP or not reproduced:
+        return Answer.FAIL.name
+    rest = {name: said for name, said in answers.items() if name != "luck"}
+    if any(said is not Answer.PASS for said in rest.values()):
+        return Answer.FAIL.name
+    return {Answer.PASS: "PASS", Answer.DOUBT: INCUBATE}.get(answers["luck"], Answer.FAIL.name)
