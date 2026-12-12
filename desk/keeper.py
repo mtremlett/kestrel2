@@ -319,7 +319,7 @@ def keep(
     ends, told = clock() + SPENT, []
     five = live.ibkr(home) if five is None else five
     told += keeper_live.rounds(  # the fast round first, under half the call's time
-        home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED
+        home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED, SPENT / 2
     )
     daily_lines = lines if every is None else every
     for venue in sorted({line.venue for line in daily_lines}):
