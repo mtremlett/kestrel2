@@ -3,7 +3,10 @@
 A trial's trades, each as its return on the equity it was taken with, are drawn again with
 replacement PATHS times, as many to a path as the trial made, and each path is compounded.
 What comes back is the spread of the drawdowns and of the returns those paths make. It
-measures and never gates: no verdict reads it. The draw is seeded, so a trial run again is
+measures; no verdict reads it. `judge_book` is its one gate, a rule's BOOK (at most HOLDINGS
+lines at once, a free place taken at random among the day's buys) drawn again in blocks to ten
+years: PASS while the 95th-percentile worst fall is within `Settings.peak_fall`, else FAIL.
+The draw is seeded, so a trial run again is
 resampled the same; a faster draw (a GPU) may stand behind `resample` only if it gives the
 same answer.
 
@@ -27,11 +30,13 @@ from functools import cache
 from pathlib import Path
 from typing import Any, BinaryIO
 
+import numpy as np
+
 from desk.bars import LIVE
 from desk.command import CAPITAL
 from desk.lines import LINES, Line
-from desk.orders import Settings
-from lab import batch, cell, history_bars, ladder, ladder_parts, rung, sweep
+from desk.orders import HOLDINGS, Settings
+from lab import batch, cell, history_bars, ladder, ladder_parts, rung, rung_ci, sweep
 from lab.cell import Cell, Record, Trade
 from lab.reproduce import Reproduction
 
@@ -92,6 +97,73 @@ def _spread(values: list[Decimal]) -> Spread:
     ordered = sorted(values)
     low, median, high = (ordered[int(q * (len(ordered) - 1))] for q in QUANTILES)
     return Spread(low, median, high)
+
+
+YEARS, SESSIONS = 10, 252  #: a drawn history is ten years of sessions, whatever the record's length
+BOOKS = 10  #: the books drawn from a record; the PATHS paths are shared among them
+
+
+@dataclass(frozen=True)
+class Held:
+    """A trade a line held: the session it was bought on (an index) and each day's gain, a part
+    of the line's own part (`lab/basket.py`'s days), the first day's from the buy's fill."""
+
+    start: int
+    days: tuple[float, ...]
+
+
+def _book(
+    trades: Sequence[Held], length: int, places: int, rng: np.random.Generator
+) -> list[float]:
+    """One book's days, each a part of the account: at most `places` trades at once, each a
+    `places`th of it, a free place taken at random among the day's buys."""
+    buys: dict[int, list[Held]] = {}
+    for trade in trades:
+        buys.setdefault(trade.start, []).append(trade)
+    held: list[int] = []  #: the sessions the trades in hand end on
+    book = [0.0] * length
+    for day in range(length):
+        held = [end for end in held if end > day]
+        today = buys.get(day, [])
+        for pick in rng.choice(len(today), min(len(today), places - len(held)), replace=False):
+            trade = today[pick]
+            held.append(day + len(trade.days))
+            for at, gain in enumerate(trade.days[: length - day]):
+                book[day + at] += gain / places
+    return book
+
+
+def worst_fall(
+    trades: Sequence[Held], length: int, name: str, places: int = HOLDINGS, paths: int = PATHS
+) -> float:
+    """The 95th-percentile worst fall of `paths` ten-year histories, drawn in blocks of
+    `rung_ci.BLOCK` days from BOOKS books of the record's `length` sessions, seeded by the rule's
+    `name`: the same name and trades, the same fall."""
+    seed = int(hashlib.sha256(name.encode()).hexdigest()[:8], 16)
+    draw = np.random.default_rng(seed)
+    size = YEARS * SESSIONS
+    blocks, each = -(-size // rung_ci.BLOCK), -(-paths // BOOKS)
+    falls: list[float] = []
+    for _ in range(BOOKS):
+        book = np.array(_book(trades, length, places, draw))
+        starts = draw.integers(0, length, (each, blocks, 1))
+        days = book[(starts + np.arange(rung_ci.BLOCK)) % length].reshape(each, -1)[:, :size]
+        value = np.cumprod(1 + days, axis=1)
+        high = np.maximum.accumulate(np.maximum(value, 1), axis=1)
+        falls.extend((1 - value / high).max(axis=1))
+    return float(np.quantile(falls, 0.95))
+
+
+def judge_book(
+    trades: Sequence[Held], length: int, name: str, places: int = HOLDINGS
+) -> tuple[rung.Answer, str]:
+    """The rung's answer: PASS when the book's worst fall is within the account's limit, FAIL
+    above, THIN on a record too short for `rung_ci.BLOCKS` blocks or with no trade."""
+    if not trades or length < rung_ci.BLOCKS * rung_ci.BLOCK:
+        return rung.Answer.THIN, f"{len(trades)} trades over {length} sessions: too few to draw"
+    fall, limit = worst_fall(trades, length, name, places), float(Settings(CAPITAL).peak_fall)
+    why = f"worst fall {fall:.1%} (95th of {PATHS} {YEARS}-year paths), books of {places} places"
+    return (rung.Answer.PASS if fall <= limit else rung.Answer.FAIL), f"{why}, limit {limit:.0%}"
 
 
 @dataclass(frozen=True)
