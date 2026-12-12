@@ -19,7 +19,7 @@ import os
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -92,6 +92,20 @@ def _plan(tag: str) -> ladder.Plan:
     return next(p for p in (ladder_sets.EPON, ladder_sets.LEV) if p.tag == tag)
 
 
+def _running(home: Path, tag: str) -> str:
+    """Why the set's pass is running now, or "": a heartbeat under four beats old, unfinished."""
+    path = home / ladder.FOLDER / f"{tag}.heartbeat.json"
+    if not path.exists():
+        return ""
+    beat = json.loads(path.read_text("utf-8"))  # bounded: one small heartbeat
+    at = datetime.fromisoformat(beat["at"])
+    if beat.get("done", 0) >= beat.get("planned", 0):
+        return ""
+    if datetime.now(UTC) - at > timedelta(seconds=4 * ladder_pool.BEAT_SECONDS):
+        return ""
+    return f"its heartbeat of {at:%H:%M:%S}, {beat['done']} of {beat['planned']} cells"
+
+
 def sweep(
     home: Path,
     bars: Bars,
@@ -101,6 +115,8 @@ def sweep(
 ) -> str:
     """The set `tag`'s variants run under its own plan, kept beside its rows: the engine's line."""
     plan = _plan(tag)
+    if running := _running(home, tag):
+        raise ValueError(f"set {tag}'s pass is running: {running}")
     path = home / ladder.FOLDER / "sets" / f"{tag}.json"
     table = json.loads(path.read_text("utf-8"))  # bounded: one set table, written whole
     return go(home, bars, pounds, cells(table), plan=plan)
