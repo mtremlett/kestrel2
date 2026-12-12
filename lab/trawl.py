@@ -412,8 +412,8 @@ def generic_stop(
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
     named = {f"{line.symbol}.{line.venue}": tried for line, tried in by_line.items()}
     try:
-        walk, rerun = pooling(list(by_line))
-        return trawl_board.generic(row, tuple(spec.ranges.values()), named, family, walk, rerun)
+        _, rerun = pooling(list(by_line))
+        return trawl_board.generic(row, tuple(spec.ranges.values()), named, family, rerun)
     except JUDGING_FAULTS as why:
         said = f"{FAULT}{type(why).__name__}: {why}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import random
 import time
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from itertools import product
 from pathlib import Path
 
@@ -20,18 +22,21 @@ from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
     _square,
     _verdict,
 )
+from test_lab_rung import FREE, line_of
 
 from desk.lines import LINES, Line
-from lab import batch, cell, plateau, presets, rulebook, sweep, trawl, trawl_board
+from lab import batch, cell, plateau, presets, rulebook, rung, sweep, trawl, trawl_board
+from lab.cell import Cell, Key, Trade
 from lab.folds import Fold, Walked
 from lab.plateau import Grid, Setting
-from lab.rung import Verdict
+from lab.rung import Priced, Verdict
 from lab.trawl_board import Refused, Winner
 
 TEN_YEARS = (0, 3650)
 TEN_YEARS_FROM_2010 = (date(2010, 1, 1), date(2019, 12, 31))
 GRID = (SEVEN, SEVEN)
 SEVEN_AND_FORTY = 49  #: the grid's settings, each a trial
+NINE = ((20, 30, 40), (20, 30, 40))  #: a small grid for the planted worlds
 STRONG = "0.02"
 
 
@@ -125,24 +130,73 @@ def _weak() -> trawl_board.Walk:
     return lambda v: Walked((Fold(v, v), Fold(v, failing)))
 
 
-def test_a_setting_winning_on_one_line_is_never_generic() -> None:
-    both = {
-        "VUSA": _tried(),
-        "ISF": {s: _verdict(_strong(s), str(s), "ISF", (0, 7300)) for s in _tried()},
-    }
-    won = trawl_board.generic("row", GRID, both, SEVEN_AND_FORTY, _walk, lambda v: v)
-    assert isinstance(won, Winner) and won.kind == trawl_board.GENERIC and won.line == "ALL"
-    assert (
-        won.setting == ("30", "30")
-        and _judge(_tried(), _walk, lambda v: v).kind == "ticker-specific"
+def _world(symbol: str, mean: float, seed: int, rule: str = "r") -> Verdict:
+    """Ten years of one trade a weekday, each gaining `mean` and a spread of 0.01 (a daily Sharpe
+    of mean over that, so 0.0005 is a yearly 0.8): the same book at every setting of its line."""
+    rng = random.Random(seed)  # noqa: S311 - a planted world, never a secret
+    days = [date(2010, 1, 1) + timedelta(n) for n in range(10 * 365)]
+    priced = tuple(
+        Priced(
+            Trade(d, d),
+            1,
+            Decimal(1),
+            1 + Decimal(f"{rng.gauss(mean, 0.01):.5f}"),
+            FREE,
+            (d, d),
+            None,
+        )
+        for d in days
+        if d.weekday() < 5
     )
-    flat = {s: _verdict(FAIL, str(s), "ISF", (0, 7300)) for s in _tried()}
-    one = trawl_board.generic("row", GRID, {"VUSA": _tried(), "ISF": flat}, 49, _walk, lambda v: v)
-    assert isinstance(one, Refused) and "ticker-specific" in one.reason and "VUSA" in one.reason
-    with pytest.raises(ValueError, match="trials for 49 settings"):
-        trawl_board.generic("row", GRID, both, 3, _walk, lambda v: v)
+    key = Key(Cell(rule, line_of(symbol), days[0], days[-1]), "code", "data")
+    return rung.verdict(key, priced)
+
+
+def _at_each(book: Verdict) -> dict[Setting, Verdict]:
+    """The same book as each setting's own cell (a setting has a cell of its own)."""
+    return {
+        s: replace(book, key=replace(book.key, cell=replace(book.key.cell, strategy=str(s))))
+        for s in product(*NINE)
+    }
+
+
+def _generic(means: list[float], trials: int = 1680) -> Winner | Refused:
+    """A rule's lines, one per mean, pooled at the family's `trials`."""
+    by_line = {
+        line.symbol: _at_each(_world(line.symbol, mean, n))
+        for n, (line, mean) in enumerate(zip(LINES, means, strict=False))
+    }
+    return trawl_board.generic("row", NINE, by_line, trials, lambda v: v)
+
+
+def test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does() -> None:
+    won = _generic([0.0005] * 4)
+    assert isinstance(won, Winner) and won.kind == trawl_board.GENERIC and won.line == "ALL"
+    assert won.trials == 1680 and won.lines == 4 and won.worst_out is None, won
+    for seed_mean in (0.0, -0.0005):
+        lost = _generic([seed_mean] * 4)
+        assert isinstance(lost, Refused) and "five checks" in lost.reason, lost
+    thin = _generic([0.00022] * 4)
+    assert isinstance(thin, Refused) and "'luck': 'DOUBT'" in thin.reason, thin
+    isf = {s: _verdict(_strong(s), str(s), "ISF", (0, 7300)) for s in _tried()}
+    day = trawl_board.generic("row", GRID, {"VUSA": _tried(), "ISF": isf}, 49, lambda v: v)
+    assert isinstance(day, Refused) and "'years': 'THIN'" in day.reason, day  # one day's trades
+    with pytest.raises(ValueError, match="trials for 9 settings"):
+        _generic([0.0005] * 4, 3)
     with pytest.raises(ValueError, match="1 lines pooled"):
-        trawl_board.generic("row", GRID, {"VUSA": _tried()}, 49, _walk, lambda v: v)
+        _generic([0.0005])
+
+
+def test_a_setting_earning_a_little_on_each_line_is_generic_and_one_carried_by_a_line_is_not() -> (
+    None
+):
+    little = _generic([0.00022] * 20)  # a little on each of twenty lines
+    assert isinstance(little, Winner) and little.lines == 20, little
+
+
+def test_a_setting_winning_on_one_line_is_never_generic() -> None:
+    one = _generic([0.003] + [0.00005] * 19)  # all on the first
+    assert isinstance(one, Refused) and one.reason.endswith(f"carried by {LINES[0].symbol}"), one
 
 
 def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: Path) -> None:
@@ -235,22 +289,3 @@ def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(plateau, "choose", counted)
     won = trawl_board.judge("row", GRID, _tried(), SEVEN_AND_FORTY, _walk, lambda v: v)
     assert isinstance(won, Winner) and won.setting == ("30", "30") and len(asked) == 1
-
-
-def test_a_setting_earning_a_little_on_each_line_is_generic_and_one_carried_by_a_line_is_not() -> (
-    None
-):
-    def surface(who: str, edge: str) -> dict[Setting, Verdict]:
-        return {
-            s: _verdict("-0.01" if _square(s) in (FAIL, PEAK) else edge, str(s), who, TEN_YEARS)
-            for s in _tried()
-        }
-
-    for carried, edge in ((20, "0.004"), (1, "0.2")):  # a little on each; all on one line of twenty
-        names = [one.symbol for one in LINES[:20]]
-        by_line = {n: surface(n, edge if i < carried else "0.0005") for i, n in enumerate(names)}
-        out = trawl_board.generic("row", GRID, by_line, SEVEN_AND_FORTY, _walk, lambda v: v)
-        if carried == 20:
-            assert isinstance(out, Winner) and out.lines == 20, out
-        else:
-            assert isinstance(out, Refused) and out.reason.endswith(f"carried by {names[0]}"), out
