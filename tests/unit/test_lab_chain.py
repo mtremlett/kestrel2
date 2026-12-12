@@ -91,8 +91,8 @@ def test_a_set_chains_into_its_variants_through_the_real_published_door(
     (sets / "EPON.json").write_text(json.dumps({"rules": rows}))
     made = chain.cells({"rules": rows})
     said = chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
-    register = tmp_path / "ladder" / "EPON.trials.jsonl"
-    assert trials.count(register, ladder_set_epon.EPON.question) == len(own) + len(made)
+    register = tmp_path / "ladder" / "EPON-chain.trials.jsonl"
+    assert trials.count(register, ladder_set_epon.EPON.question) == len(made)
     assert len(list((tmp_path / "ladder" / "tapes").glob("*.tape"))) >= len(made)
     assert f"{len(made)} judged now" in said
     assert "0 judged now" in chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
@@ -118,12 +118,14 @@ def test_the_centre_of_a_block_is_reported_never_the_best_corner(
 
 
 def _register(home: Path, count: int) -> None:
-    """The EPON set's register with `count` trials entered, as its run leaves it."""
+    """The EPON set's register with `count` trials entered, and its chain's, as runs leave them."""
     plan = ladder_set_epon.EPON
+    for stem in (plan.stem, plan.stem + "-chain"):
+        register = home / "ladder" / f"{stem}.trials.jsonl"
+        register.parent.mkdir(parents=True, exist_ok=True)
+        trials.start(register)
+        trials.ask(register, plan.question)
     register = home / "ladder" / f"{plan.stem}.trials.jsonl"
-    register.parent.mkdir(parents=True, exist_ok=True)
-    trials.start(register)
-    trials.ask(register, plan.question)
     trials.enter(register, plan.question, [f"t{n}" for n in range(count)])
 
 
@@ -150,6 +152,32 @@ def test_the_chain_report_counts_the_trials_its_variants_added(
     assert path.name == "EPON-chain.md" and data["trials"] == 1 + added > 1
     assert data["status"] == "PRE-REVIEW" and len(data["rows"]) == 1
     assert f"Judged against {1 + added} trials." in path.read_text() and "VUSA" in path.read_text()
+
+
+def test_a_chain_leaves_its_sets_own_results_register_and_heartbeat_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_lab_ladder import EDGE, VUSA, _door
+
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
+    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
+    book = _door({VUSA: EDGE})
+    own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
+    ladder.run(tmp_path, book, {}, own, plan=ladder_set_epon.EPON)
+    folder = tmp_path / "ladder"
+    rows = [{"rule": own[0].strategy, "cells": [{"cell": ["d", "VUSA", "LSE", *WINDOW]}]}]
+    (folder / "sets").mkdir()
+    (folder / "sets" / "EPON.json").write_text(json.dumps({"rules": rows}))
+    beat = folder / "EPON.heartbeat.json"
+    beat.write_text('{"live": 37688}')
+    before = {p.name: p.read_bytes() for p in folder.glob("EPON.*")}
+    made = len(chain.cells({"rules": rows}))
+    chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
+    assert {p.name: p.read_bytes() for p in folder.glob("EPON.*")} == before
+    assert trials.count(folder / "EPON-chain.trials.jsonl", ladder_set_epon.EPON.question) == made
+    assert (folder / "EPON-chain.jsonl").exists()
+    data = json.loads(chain.report(tmp_path, book, {}, "EPON").with_suffix(".json").read_text())
+    assert data["trials"] == 1 + made
 
 
 def test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again(tmp_path: Path) -> None:
