@@ -16,6 +16,14 @@ TREND_SESSIONS = 200  #: sessions in the average
 INDEX = {"LSE": "ISF", "US": "SPY"}  #: each venue's index line, read from the one price door
 
 
+def by_symbol(
+    archive: Mapping[Line, Sequence[Bar]], market: Mapping[str, Sequence[Bar]] | None = None
+) -> dict[str, Sequence[Bar]]:
+    """The bars a refusal reads, by symbol: the archive's, over the index bars a round made again
+    hands beside the lines it trades (market), the one home of the lookup for every buyer."""
+    return {**(market or {}), **{line.symbol: bars for line, bars in archive.items()}}
+
+
 def _under(bars: Sequence[Bar]) -> bool:
     """Whether the last close is under the mean of the last sessions; False if too young."""
     if len(bars) < TREND_SESSIONS:
