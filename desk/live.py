@@ -59,9 +59,9 @@ FIRST = 3600  #: seconds of one-minute bars asked of a line with none held
 #: named stale line, never the whole job killed (the lines ask side by side, so one wait bounds all)
 MINUTE_SECONDS = 45.0
 MOST = 86400  #: the most one question of one-minute bars may reach back
-#: seconds one five-minute question may wait: each line is asked twice at worst (the history
-#: bar after a silence), in batches of SIDE_BY_SIDE, and the round must end inside the keeper
-#: job's 240 seconds, so a slow answer is a named stale line, never the whole round killed
+#: seconds one five-minute question may wait: a line that runs out its time is named at once,
+#: in batches of SIDE_BY_SIDE, and the round must end inside the keeper job's 240 seconds,
+#: so a slow answer is a named stale line, never the whole round killed
 ROUND_SECONDS = 45.0
 
 
@@ -141,6 +141,8 @@ def _answered(
         if got := newest(line, one.contract, one.exchange, HEAL, mine):
             return got
         fault: Exception = ValueError("no bars")
+    except TimeoutError as err:  # the whole wait is spent: asking again would double it
+        raise ValueError(f"{words}: timed out after {ROUND_SECONDS:g} seconds ({err})") from err
     except (OSError, ValueError) as err:
         fault = err
     if down := FARM_DOWN.search(str(fault)):
