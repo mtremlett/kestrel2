@@ -532,6 +532,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The greenkeeper's quality line ends with the run's own time, green or red, so a pass that died days ago never reads as today's green** (GOV-13, OPS-04; the twin of data-quality-record-says-when, which dated only the record run's line.)
       Red record: none yet; `monitor` returns `quality: green, ...` or `quality: RED, ...` with no time, so the greenkeeper's last green reads the same a week on. Wanted: the line's last word is the run's `now`, `at YYYY-MM-DDTHH:MMZ` in UTC, on a green line and a red one; a red line still begins `quality: RED, `, and nothing else in the line changes.
       {id: data-quality-monitor-says-when; outcome: fl; evidence: his-2026-12-12; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_every_line_the_quality_monitor_prints_ends_with_the_runs_own_time_green_or_red}
+- [ ] **When the broker cannot be asked for every line at once, the lines the desk trades are asked before the watched and studied ones, so a short call never leaves a traded line's bars behind** (his 12 Dec: "traded lines and the lines the ladder needs come first; every other ticker trickles in"; GOV-13)
+      Root: `keeper_rotate.order` sorts by "asked last call" and "is the yardstick" only, so within the lines not yet asked a watched or studied line stands ahead of a traded one by list position alone. Wanted: after the lines asked last call go to the back and the yardstick leads, the lines of `lines.TRADED` come next, the rest after, each group keeping its list order; the rotation that stops a refused line starving the others is unchanged. Change only `order`; the ladder's lines wait for a typed list of them to exist and are not carded here.
+      Deletes: no test.
+      {id: data-traded-lines-asked-first; outcome: fl; files: desk/keeper_rotate.py, tests/unit/test_keeper.py; evidence: his-2026-12-12; check: tests/unit/test_keeper.py::test_a_short_call_asks_the_traded_lines_before_the_watched_and_studied_and_still_rotates_past_a_refused_line}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1395,11 +1399,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; after: money-bar-rounds-by-cap; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
 - [x] **The account check is handed every line's signed shares, a short line included**
       {id: paper-clearance-signed-shares; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_held_short_reaches_the_account_check_signed}
-- [x] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
-      hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
-      a deleted or moved `keeper.HOT` database reads as a quiet price outage and every run does nothing in plausible words.
-      A line the store never kept (`LookupError`) stays Unpriced; a missing store file is raised naming its path. Gate,
-      written first: a run whose live store file does not exist raises naming that path, and the O380 no-price run is unchanged. Model: sonnet.
+- [x] **A conformance run with no live store is a named store fault, never 'no price of today'**
       {id: paper-conformance-store-missing; files: desk/conformance_parts.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_live_store_names_the_missing_store_never_a_price_outage}
 - [x] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
       paper-cap-counts-close if handed together, one file): `tests/unit/test_paper.py:503` asserts `MAX_ORDERS == 7` beside
