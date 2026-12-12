@@ -17,7 +17,7 @@ from test_lab_rung import POUND, SHAPE, TEN_K, _bars
 from desk import strategy
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, grid, published, published_tables, rung
+from lab import cell, grid, published, published_spec, published_tables, rulebook, rung, trawl
 from lab.cell import Cell
 from lab.published import Published
 
@@ -184,3 +184,31 @@ def test_a_ratio_rules_proof_is_handed_a_feed_of_ones(monkeypatch: pytest.Monkey
     bars, ones = fed["mansfield_rs_momentum"]
     assert [(b.day, b.close) for b in ones] == [(b.day, 1) for b in bars]
     assert fed[BREAKOUT][1] is None
+
+
+def test_every_ranged_row_of_the_grid_is_proven_on_its_worked_trades() -> None:
+    specs = rulebook.specs()
+    ranged = [n for n in trawl.daily_rows(specs) if specs[n].ranges]
+    failed = []
+    for name in ranged:
+        try:
+            published.proven(name)
+        except ValueError as fault:
+            failed.append(str(fault)[:120])
+    assert ranged and not failed
+
+
+def test_a_planted_spec_row_whose_worked_trade_is_one_bar_out_is_refused_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = "price_vs_ema_vs_time"
+    row = published_spec.SPEC_PUBLISHED[name]
+    case = replace(row.cases[0], trades=((121, 131),))
+    monkeypatch.setitem(published_spec.SPEC_PUBLISHED, name, replace(row, cases=(case,)))
+    published.proven.cache_clear()
+    try:
+        with pytest.raises(ValueError, match=name):
+            published.proven(name)
+    finally:
+        monkeypatch.undo()
+        published.proven.cache_clear()
