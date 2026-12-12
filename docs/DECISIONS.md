@@ -3855,14 +3855,14 @@ deleted `lab/montecarlo.py` to make that room: "do not remove the monte carlo te
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling, tests/unit/test_lab_montecarlo.py::test_the_command_resamples_each_cell_once_and_again_only_a_changed_one
 
 ## 2026-12-12 — The ladder is five checks and a paper trial, judged on a rule's pooled book
-His words, Sat 12 Dec 2026: "i need elite desk recommendations on building a suitable and appropriate ladder test to enable me to make use of multiple strategies across all weather regimes"; asked to replace today's ladder with the five checks and a paper trial: "Yes, five checks".
-Frozen before EPON's third pass publishes; its 11 Dec table had been read, so the bars come from planted worlds, never from it. A rule's lines are one book, marked daily, after costs:
+His words, Sat 12 Dec 2026, asked to replace today's ladder with the five checks and a paper trial: "Yes, five checks"; of speed: "10x the speed of the ladder testing".
+Frozen before EPON's third pass publishes; its 11 Dec table had been read, so the bars come from planted worlds. A rule's lines are one book, marked daily, after costs:
 1. Costs: the edge holds at twice the stated costs.
 2. Luck: its mean day at least 3.16 standard errors above nothing, or the figure that leaves a 5% chance over every rule ever tried, if higher.
 3. The last five whole years: together above nothing, none 2 or more standard errors below (B6's worst fold).
-4. The market: 2 standard errors beyond its own share of the market's moves.
-5. Survival: the named crashes cost at most 20% of its capital (his 16 Nov), and Monte Carlo's 95th-percentile worst fall at most 15% of the account with the rule given a fifth of it.
-PASS is all five. PAPER TRIAL is all five with luck from 2 to its bar: traded small, never counted until thirty effective paper trades are net positive and he says yes (easing 3, as built). A weather is named before judging or the rule is judged on every day. Every other rung is information; a fault, too few trades, a re-run that differs and a yearly Sharpe above 2 still never pass.
-Measured, 300 worlds a point, 15 and 25 years, checks 1 to 4: a true yearly Sharpe of 0.7 reaches the paper trial or better 47-68% of the time, 0.5 15-27%, none 0.3%. Options: today's ladder (none can pass); seven gates (shuffle and market overlap). The fifth of the account: in one rule, even a Sharpe of 1 falls 23-42%.
-Replaces PLUMB LINE v2's rule over the rungs. Later: Monte Carlo on the passed rules together, and the weathers none covers.
-Check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it (rungs-five-checks)
+4. The market: 2 standard errors beyond its share of the market's moves, and beyond its own lines held equally (they are survivors).
+5. Survival: the named crashes cost at most 20% of its capital (his 16 Nov); Monte Carlo's 95th-percentile worst fall over ten years at most 15% of the account, for a book of five lines in a fifth of it. It may trade no larger than that.
+PASS is all five. PAPER TRIAL is all five with luck from 2 to its bar: small, never counted until thirty effective paper trades are net positive and he says yes (easing 3). A weather is named before judging. Every other rung is information; a fault, too few trades, a re-run that differs and a yearly Sharpe above 2 never pass.
+Measured, 100 worlds a point, 25 (15) years, all but the crashes: a yearly Sharpe of 1 passes 95% (72%); 0.7 reaches the trial or better 62% (36%); 0.5 under 2%; none 0%. Options: today's ladder (none can pass); seven gates (overlap).
+Replaces PLUMB LINE v2's rule over the rungs. Later: Monte Carlo on the passed rules together.
+Check: gate: rungs-five-checks
