@@ -419,7 +419,7 @@ def test_epon_publishes_with_under_one_percent_faults() -> None:
     one = [fault] + [sound] * 99
     assert ladder_parts.faults(one) == (["FAULT: 1 of 100 cells at rung folds: no years"], True)
     stop, shown = ladder_parts.faults([fault, *one[:-1]])
-    assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT"
+    assert not shown and stop[-1] == "NOT PUBLISHED: 2 of 100 cells FAULT, 100 judged"
 
 
 FOLDED = (

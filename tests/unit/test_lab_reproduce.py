@@ -4,6 +4,7 @@ as the author counted, and set beside the figure the author printed."""
 from __future__ import annotations
 
 import importlib
+import json
 import operator
 import sys
 from collections import Counter
@@ -26,6 +27,7 @@ from desk.orders import Settings
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import (
+    batch,
     cell,
     history_bars,
     ladder,
@@ -452,13 +454,20 @@ def test_the_epon_table_publishes_only_behind_connors_double_7_reproduced_on_spy
 
         return bars
 
+    one = Cell(met.strategy, VUSA, date(2010, 1, 4), date(2010, 1, 29))
+    for plan in (EPON, ladder.FIRST):  #: its one cell judged, in each set's results
+        (tmp_path / "ladder" / f"{plan.stem}.jsonl").write_text(
+            json.dumps({"cell": batch.row(one), "trials": 1, "rungs": {"first": ["WEAK", ""]}})
+            + chr(10),
+            encoding="utf-8",
+        )
     for figure, book, shown in (
         (met, {VUSA: _bars()}, True),
         (missed, {VUSA: _bars()}, False),
         (met, {}, False),
     ):
         monkeypatch.setattr(reproduce, "FIGURES", (figure,))
-        judged = ((), [met.strategy], ())
+        judged = ((one,), [met.strategy], ())  #: a set that judged nothing is never published
         said = ladder_table.publish(tmp_path, _door(book), {}, judged, "n", EPON, 1)
         text = table.read_text("utf-8")
         assert ("## NOT PUBLISHED" in text, "NOT PUBLISHED" in said) == (not shown,) * 2, said

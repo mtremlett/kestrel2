@@ -134,7 +134,7 @@ def test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions(
     late = (usd[0], bars[1:])  #: a market whose first bar is a session after its cell's start
     assert folds.gaps([late]) == (f"AAPL has no bar on {bars[0].day}, a session of US",)
     #: 1% FAULT is published; over 1% is not
-    assert folds.published(1, 100) and not folds.published(1, 99) and folds.published(0, 0)
+    assert folds.published(1, 100) and not folds.published(1, 99) and not folds.published(0, 0)
 
 
 def test_each_kind_of_gap_in_a_sets_inputs_is_answered_by_its_rule() -> None:
@@ -217,3 +217,18 @@ def test_a_rule_that_trades_on_no_line_of_its_pool_is_a_fault_on_every_cell() ->
     alive = folds.pool([(_window(flat), flat), (_window(walk), walk)], TEN_K, POUND, 2)
     assert alive.traded > 0 and alive.answer is not Answer.FAULT, alive.reason
     assert Answer.FAULT not in {y.answer for y in alive.years}
+
+
+def test_a_pass_with_no_judged_cell_or_only_errors_is_never_published() -> None:
+    """An errored cell is a FAULT cell, and a set with no judged cell is withheld, in words."""
+    from lab import ladder_parts
+
+    ok, broke = {"rungs": {"first": ["WEAK", ""]}}, {"error": "no bars", "tried": "t"}
+    assert ladder_parts.faults([]) == (["NOT PUBLISHED: 0 of 0 cells FAULT, 0 judged"], False)
+    said, shown = ladder_parts.faults([broke] * 3)
+    assert not shown and said[0] == "FAULT: 3 of 3 cells ended in error: no bars"
+    said, shown = ladder_parts.faults([ok] * 98 + [broke])
+    assert not shown and said[-1] == "NOT PUBLISHED: 1 of 99 cells FAULT, 98 judged"
+    assert ladder_parts.faults([ok] * 99 + [broke])[1]
+    unrated = {"error": "ValueError: a gap in the pound's rates, to be filled from DEXUSUK: x"}
+    assert ladder_parts.faults([ok] * 99 + [unrated])[1]  #: not judged, never a FAULT
