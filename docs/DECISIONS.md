@@ -3838,5 +3838,5 @@ His words, Fri 11 Dec 11:5x: "if a card is justified and enables us to reach our
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — His ten video strategies, for L5 after EPON
-His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy to do this. probably after epon.": max_open_plan_boxes 23 -> 28, five cards (`rungs-ten-*`) for the ten rules, the video's own settings, long only, one set of their own.
+His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy to do this. probably after epon.": max_open_plan_boxes 22 -> 28, five cards (`rungs-ten-*`) for the ten rules, the video's own settings, long only, one set of their own.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
