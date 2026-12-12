@@ -201,6 +201,41 @@ def test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_
     server.close()
 
 
+def test_a_talk_given_its_callers_overall_limit_reads_on_past_the_doors_default() -> None:
+    """A stream that waits 0.05 s at each step and holds to `within=1` reads a byte sent at
+    0.5 s, though the door's own limit (FILL_SECONDS + SECONDS, here 0.2 s) is long spent."""
+    import threading
+
+    server = socket.create_server(("127.0.0.1", 0))
+
+    def gateway() -> None:
+        link, _ = server.accept()
+        with link:
+            threading.Event().wait(0.5)
+            link.sendall(b"x")
+            while link.recv(4096):
+                pass
+
+    def stream(wire: BinaryIO, _send: paper.Send) -> bytes:
+        while time.monotonic() - began < 0.9:  # a spent limit would spin here, never read
+            try:
+                return wire.read(1)
+            except TimeoutError:
+                continue
+        return b""
+
+    thread = threading.Thread(target=gateway, daemon=True)
+    thread.start()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(paper, "PORT", server.getsockname()[1])
+        patch.setattr(paper, "SECONDS", 0.1)
+        patch.setattr(paper, "FILL_SECONDS", 0.1)
+        began = time.monotonic()
+        assert paper.dial(stream, 0.05, within=1) == b"x"
+    thread.join(5)
+    server.close()
+
+
 def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline() -> None:
     """News every 0.1 s, never the bars: the question ends near HISTORY_SECONDS, 0.6 s."""
     import threading
