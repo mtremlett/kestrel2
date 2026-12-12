@@ -2444,7 +2444,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       its own day and held by the setting with none; every trial counted has a cell that ran; a second pass runs nothing again. `lab/cell.py` is not
       touched: a change there throws away every trade EPON has kept (its tapes are keyed by that file). A6 blind review. Model: opus.
       {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
-- [ ] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together** (GRID; his Sat 12 Dec "all tickers"; today `trawl.lines` gives
+- [x] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together** (GRID; his Sat 12 Dec "all tickers"; today `trawl.lines` gives
       35 lines): Root: 634 quick settings on 35 lines is 22,190 cells; on the 3,541 held it is 2.2 million before the stops, and a winner picked from single
       lines among so many tries could only be luck. `lines` gives every held line, a share of them a pass, oldest-asked first, so each pass ends and the next
       takes up the rest. The board judges a setting on its pooled trades over the lines done so far, against the row's whole trial count, and names the lines count
