@@ -36,7 +36,7 @@ from desk.bars import Five
 from desk.keeper_rotate import Kept, order
 from desk.keeper_rotate import load as _kept
 from desk.keeper_rotate import record as _record
-from desk.keeper_round import _due, _held
+from desk.keeper_round import TRIES, _due, _held
 from desk.keeper_round import _kept_in as _kept_in  # re-exported: store_scope tests
 from desk.keeper_round import pound_closes as pound_closes  # re-exported: desk.backfill
 from desk.lines import ADJUSTED, POLLED_LINES, POUND, REFERENCE, TRADED, YARDSTICK, Line
@@ -132,6 +132,8 @@ def _refresh(
         return None
     before = dict(last.parked) if last is not None and same else {}
     asked, tries = _due(last if same else None, lines, now)
+    if last and tries > TRIES:  # a line refused on every one of a date's calls is asked no more
+        asked = [line for line in asked if line.symbol not in last.refused]
     if not asked:
         return None
     answers = archive.gather(asked, readied, ask)

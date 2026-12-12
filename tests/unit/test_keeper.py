@@ -440,6 +440,18 @@ def test_a_parked_yardstick_is_a_first_light_fault_never_silent(tmp_path: Path) 
     assert kept[1][-1].startswith(f"FIRST-LIGHT FAULT: the yardstick {YARDSTICK.symbol} is parked")
 
 
+def test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date(
+    tmp_path: Path,
+) -> None:
+    pretend = Archive()
+    pretend.refuses = {"AAA"}
+    for call in range(keeper_round.TRIES + 2):
+        pretend.keep(tmp_path, _at(10, 5 * call, SAT))
+        assert ("AAA" in pretend.asked) == (call < keeper_round.TRIES)
+    pretend.keep(tmp_path, _at(10, 5, SAT + timedelta(1)))  # a new date asks it again
+    assert "AAA" in pretend.asked
+
+
 def test_a_line_the_archive_refuses_is_kept_from_the_brokers_bars_not_parked(
     tmp_path: Path,
 ) -> None:
