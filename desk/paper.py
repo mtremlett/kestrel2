@@ -405,16 +405,22 @@ class _Deadline:
         return got
 
 
-def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
+def dial(
+    talk: Callable[[BinaryIO, Send], T], seconds: float | None = None, within: float | None = None
+) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
     id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
     knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after.
-    Every talk also ends at one overall limit: `Slow.seconds`, else FILL_SECONDS + SECONDS."""
+    Every talk also ends at one overall limit: `within` if the caller gives one (a stream held
+    open for hours), else `Slow.seconds`, else FILL_SECONDS + SECONDS."""
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
-    limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
+    if within is not None:
+        limit = within
+    else:
+        limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
     with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:
         link.settimeout(seconds)
         try:
