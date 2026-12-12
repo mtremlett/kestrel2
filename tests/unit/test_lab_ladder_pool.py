@@ -92,19 +92,22 @@ def test_the_pool_writes_the_serial_runs_rows_in_its_order_and_a_workers_break_i
 
 
 @pytest.mark.usefixtures("eased_off")  #: its units are the off ladder's, with no placebo rung
-def test_a_unit_is_one_lines_one_fold_so_one_lines_history_spreads_over_the_workers(
+def test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A unit is one cell: its window and its five fold years warmed by one task that reads the
+    line once; a pooled plan warms the window alone, as no line runs folds there."""
     (one,) = _cells(VUSA)
     cut = ladder_pool.units([one, *_cells(ISF)])
-    assert len(cut) == 2 * (1 + folds.YEARS) and len({u for u in cut}) == len(cut)
-    assert [y for c, y in cut if c == one] == [None, *range(2021, 2026)]  # five folds, one cell
-    monkeypatch.setitem(ladder_pool._held, "bars", _book())  #: warmed here, as a worker would:
+    assert len(cut) == 2 and [c for c, _ in cut][0] == one
+    assert cut[0][1] == tuple(range(2021, 2026)) and len({u for u in cut}) == len(cut)
+    assert [y for _, y in ladder_pool.units([one], pooled=True)] == [()]
+    reads, door = list[Any](), _book()
+    monkeypatch.setitem(ladder_pool._held, "bars", lambda line: (reads.append(line), door(line))[1])
     with tape.on(tmp_path):  #: a spawned worker (Windows) never sees the switch set off above
-        for unit in (u for u in cut if u[0] == one):
-            ladder_pool._warm(unit)
-    warmed = len(list(tmp_path.glob("*.tape")))
-    assert 1 <= warmed <= 2  # the line, and its market where reached: never a tape per fold
+        ladder_pool._warm(cut[0])
+    assert reads.count(one.line) == 1, "the line is read once for its window and its five folds"
+    assert 1 <= len(list(tmp_path.glob("*.tape"))) <= 2  # the line, and its market: no tape a fold
 
 
 def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one_changes_nothing(
@@ -452,9 +455,9 @@ def test_a_planted_raising_end_names_its_group_and_frees_the_slot(tmp_path: Path
 
     two = _three_groups()[:2]  #: one group a rule, as every set lists them
     said = ladder_pool.run(tmp_path, _book, {}, two, CLOCK, size=1, memory=memory)
-    first, *rest = _rows(tmp_path)
-    assert "the memory read broke" in first["error"] and all("answer" in row for row in rest)
-    assert "FAULT: breakout_20_10 on VUSA: RuntimeError: the memory read broke" in said
+    first, second = _rows(tmp_path)  #: one task a rule's cell: the end read names the queued rule
+    assert "the memory read broke" in second["error"] and "answer" in first, (first, second)
+    assert "FAULT: trend_50_200 on ISF: RuntimeError: the memory read broke" in said
 
 
 def _no_book() -> Bars:
@@ -498,8 +501,8 @@ def test_a_worker_beats_after_each_cell_it_judges_and_each_part_it_warms(
     cells = [*_cells(VUSA, ISF)]
     ladder_pool._group((cells, cells, (1, 1, False), [None, None], FAULT_AT, Path("unused")))
     assert len(beats) == 2
-    ladder_pool._warm((cells[0], 2023))  #: a fold year: in-sample and out-of-sample
-    assert len(beats) == 4
+    ladder_pool._warm((cells[0], (2023,)))  #: its window, then a fold year's two parts
+    assert len(beats) == 5
 
 
 def test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells(
@@ -538,7 +541,7 @@ def test_a_worker_holds_no_lines_bars_after_its_group_ends(monkeypatch: pytest.M
             assert all("key" in row for row in pool.submit(ladder_pool._group, task).result()[0])
             assert not cell._HASHED, f"after {n} cells' groups a worker holds {len(cell._HASHED)}"
             for c in group:
-                pool.submit(ladder_pool._warm, (c, None)).result()
+                pool.submit(ladder_pool._warm, (c, ())).result()
                 assert not cell._HASHED, "a warm-up's bars are held after it ends"
         monkeypatch.setitem(ladder_pool._held, "bars", lambda _: EDGE)  #: bars the door holds
         pool.submit(ladder_pool._group, task).result()

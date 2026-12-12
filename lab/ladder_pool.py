@@ -5,7 +5,7 @@ worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`).
 run of consecutive cells of one rule, cut to four slices a worker (`_slices`), all judging it
 at once. A cell whose judging breaks in a worker is that cell's FAULT row, never the set's end.
 
-THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold: warmed, one task each, kept as
+THE UNIT OF WORK (R-RUNNER-166) is a rule's line, its window and folds: warmed, one task, kept as
 tapes, so a group reads tapes instead of simulating. The warm runs `AHEAD` rules before it.
 
 A RUNNING PASS SAYS WHERE IT IS (his 10 Dec): every process dumps its stack to
@@ -59,7 +59,7 @@ Task = tuple[
 ]
 SLICES_A_WORKER = 4  #: a rule's group is cut to this many slices a worker
 AHEAD = 2  #: rules warmed before the one whose group is being read
-Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
+Unit = tuple[Cell, tuple[int, ...]]  #: a line's cell and the fold years warmed beside its window
 Held = tuple[Callable[[], Bars], Rates, Path]  #: bars, rates and the ladder's folder
 _held: dict[str, Any] = {}  #: a worker's bars and rates, set once as it starts
 _kept = ExitStack()  #: holds the worker's tape context open
@@ -401,13 +401,13 @@ def _begin(
 _rule_kept: dict[str, Any] = {}
 
 
-def units(cells: Sequence[Cell]) -> list[Unit]:
-    """A rule's cells cut to units: each cell's whole window, then one per fold year, which
-    `lab/folds.py`'s `pool` takes as the last YEARS whole years before the cell's end."""
+def units(cells: Sequence[Cell], pooled: bool = False) -> list[Unit]:
+    """A unit per cell: its whole window and, unless the plan is pooled (no line runs folds
+    there), the fold years `lab/folds.py`'s `pool` takes: the last YEARS whole years."""
     out: list[Unit] = []
     for c in cells:
         last = c.end.year if c.end >= date(c.end.year, 12, 31) else c.end.year - 1
-        out += [(c, None), *((c, y) for y in range(last - YEARS + 1, last + 1))]
+        out.append((c, () if pooled else tuple(range(last - YEARS + 1, last + 1))))
     return out
 
 
@@ -426,14 +426,16 @@ def _parts(made: Cell, own: Sequence[Any], year: int | None) -> list[Cell]:
 
 
 def _warm(unit: Unit) -> None:
-    """One unit's simulations, kept as tapes by `_begin`'s context. A break is not told here: the
-    group meets it again in its own cell and says it as that cell's row."""
-    c, year = unit
+    """One unit's simulations, kept as tapes by `_begin`'s context: its window's, then each fold
+    year's, the line read once. A break is not told here: the group meets it again in its own
+    cell and says it as that cell's row."""
+    c, years = unit
     try:
         made, own, _ = ladder._resolve(c, _held["bars"])
-        for part in _parts(made, own, year):
-            cell.run(part, own)
-            _beat()
+        for year in (None, *years):
+            for part in _parts(made, own, year):
+                cell.run(part, own)
+                _beat()
     except Exception:  # noqa: BLE001 - the cell's group meets it and records it as its row
         return
 
@@ -538,7 +540,7 @@ def _read(
 
     def start(n: int) -> None:
         if n < len(tasks):
-            warm[n] = [pool.submit(_warm, u) for u in units(tasks[n][1])]
+            warm[n] = [pool.submit(_warm, u) for u in units(tasks[n][1], tasks[n][2][2])]
 
     for n in range(AHEAD):
         start(n)
