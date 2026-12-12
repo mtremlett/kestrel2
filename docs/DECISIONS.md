@@ -3879,6 +3879,6 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-12 — five-minute bars rewritten with no trace: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-five-minute-rewrite-kept; max_open_plan_boxes 20 -> 22.
+## 2026-12-12 — Monday's US stream: carded
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable; max_open_plan_boxes 21 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls

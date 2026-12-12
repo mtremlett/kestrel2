@@ -116,3 +116,29 @@ def test_an_intraday_zoo_fill_replays_from_its_own_five_minute_bars_before_its_m
     moved = replay(five, {}, [buy], {f"{oid}-stop": level - 1}, ROOM, RATES)
     assert [(m.field, m.recorded) for m in moved] == [("stop", str(level - 1))]
     assert replay(five, {}, [replace(buy, quantity=2)], stops, ROOM, RATES)[0].field == "size"
+
+
+def test_a_zoo_fill_whose_bars_were_rewritten_after_it_replays_its_signal_or_names_the_bar(
+    tmp_path: Path,
+) -> None:
+    """money-fills-replay-zoo-mu-holds: the bar the desk read is kept in its story; a store whose
+    bar was rewritten since names that bar (recorded close, stored close), never 'replayed HOLD'."""
+    line, on, store = intraday.zoo_lines()[0], date(2026, 11, 17), tmp_path / "bars.db"
+    start, n = venues.hours("LSE", on).open, [Decimal(100) + Decimal(k) / 5 for k in range(30)]
+    rewritten = [*n[:20], n[20] + 3, *n[21:]]  #: the 21st bar's close rewritten later
+    fives = [
+        bars.Five(start + timedelta(minutes=5 * k), c, c, c - 1, c, 1)
+        for k, c in enumerate(rewritten)
+    ]
+    with bars.writing(store) as round_:
+        round_.five(line, fives)
+    oid = f"20261117-zoo_micro_pullback_5m-{line.symbol}-0940B"
+    buy = Fill("e1", oid, line.symbol, 1, n[20], on)
+    five = partial(intraday.session, store)
+    (named,) = replay(five, {}, [buy], {}, ROOM, RATES, read={oid: n[20]})
+    assert (named.fill, named.field, named.recorded) == ("e1", "bar", f"{n[20]} read")
+    assert str(n[20] + 3) in named.replayed and "09:40" in named.replayed
+    (resent,) = replay(
+        five, {}, [replace(buy, order_id=f"{oid}-r1")], {}, ROOM, RATES, read={oid: n[20]}
+    )
+    assert resent.field == "bar"
