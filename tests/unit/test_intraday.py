@@ -10,11 +10,11 @@ from typing import ClassVar
 
 import pytest
 
-from desk import bars, intraday, venues
+from desk import bars, intraday, rollup, venues
 from desk.intraday import Span
 from desk.lines import Line
 from desk.rollup import Candle
-from desk.spans import Five
+from desk.spans import Five, Timed
 from desk.strategy import Action
 
 CLOSES = [10, 9, 8, 9, 10, 11, 10, 9, 10, 12, 11, 8]
@@ -91,3 +91,42 @@ def test_a_session_reads_only_its_own_bars_and_a_span_never_held_is_refused(tmp_
     )
     with pytest.raises(LookupError):
         intraday.session(store, line, Span.ONE_MINUTE, day)
+
+
+def test_a_rule_decides_on_ten_and_thirty_minute_bars_alike_in_the_backtest_and_at_the_desk(
+    tmp_path: Path,
+) -> None:
+    day, line, store = date(2026, 11, 16), Line("X", "LSE", "GBP", 1), tmp_path / "bars.db"
+    open_ = venues.hours("LSE", day).open
+    price = [Decimal(CLOSES[(n // 5) % len(CLOSES)]) for n in range(70)]
+    ones = [Timed("1m", open_ + timedelta(minutes=n), p, p, p, p, 1) for n, p in enumerate(price)]
+    fives = [
+        Five(open_ + timedelta(minutes=5 * n), p, p, p, p, 1) for n, p in enumerate(price[::5])
+    ]
+    with bars.writing(store) as round_:
+        round_.timed(line, "1m", ones)
+        round_.five(line, fives)
+    for span, base, whole in ((Span.TEN_MINUTES, "1m", 7), (Span.THIRTY_MINUTES, "5m", 2)):
+        got = intraday.session(store, line, span, day)
+        sources = bars.timed(store, line, "1m", open_, open_ + timedelta(hours=8))
+        held = [Candle(b.start, b.open, b.high, b.low, b.close, b.volume, "store") for b in sources]
+        if base == "5m":
+            held = [
+                Candle(b.start, b.open, b.high, b.low, b.close, b.volume, "store") for b in fives
+            ]
+        assert list(got) == rollup.rollup("LSE", held, f"{span.value}m", base)
+        assert len(got) == whole  # the part bar at the session's end is never shown
+
+        class _Rule:
+            span: ClassVar[Span] = Span.TEN_MINUTES
+
+            def step(self, bar: Candle, holding: bool) -> bool:
+                return bar.close <= 10 if holding else bar.close < 9
+
+        _Rule.span = span
+        every = [d.action for d in intraday.run("r", _Rule(), "LSE", "X", got)]
+        held_now = False
+        for n, action in enumerate(every):
+            step = intraday.latest("r", _Rule, "LSE", "X", got[: n + 1], held_now)
+            assert step.action == action
+            held_now = action is Action.BUY or (held_now and action is not Action.SELL)
