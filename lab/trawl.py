@@ -13,6 +13,13 @@ stops' blocks laid over it), one cell and one trial each, so the correction coun
 that ran. A row with no ranges is run as written, one trial. A row trades the span its
 rule declares (`Declared.bar`): today the daily one, the only one the cell can run.
 
+EVERY HELD LINE, A SHARE A PASS (his 12 Dec "all tickers"). `lines` gives every held line;
+`share` takes PASS_LINES of them a pass, oldest asked first, so each pass ends and the next takes
+up the rest (`remember` marks them in `<preset>.asked.json` beside the journals, after the pass).
+The trials of every line are entered before the first pass, so a winner is corrected for the whole
+search; the board pools each setting over the lines done so far (`trawl_board.generic`) and names
+how many (`Winner.lines`).
+
 THE BOARD (LAD-04, B6). A pass whose every line finished is read back as each row's surface on
 each line (`trawl_board.surfaces`), each surface judged after costs against its row's whole trial
 count (`trawl_board.judge`), and the board written beside the register, where set TRAWL reads it.
@@ -61,12 +68,13 @@ from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.plateau import Setting
 from lab.rung import Verdict
 from lab.spec import Reads, Spec, SpecRule
-from lab.universe import WATCHLIST
+from lab.universe import UNIVERSE, WATCHLIST
 
 SEED = 1  #: the draw of the interior values: fixed, so a second pass is the first's cells
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
 Pooling = Callable[[Sequence[Line]], tuple[trawl_board.Walk, trawl_board.Rerun]]
 Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun, Pooling]
+PASS_LINES = 300  #: the lines one pass takes: the pass ends, the next takes up the rest
 FAULT = "fault: "  #: a board row whose judging raised: counted apart from the refusals
 #: what one line's judging may raise: a refusal in words, a store's bad or missing row or rate,
 #: a sum that cannot be made, a locked or broken database (`StoreWait`), a read that finds no
@@ -446,10 +454,40 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
 
 
 def lines(data: Path) -> tuple[Line, ...]:
-    """The trawl's lines: the rules' declared universe and his watch lines the history database
-    holds daily bars for, London's too, once each (not every store line: the pass must finish)."""
-    held = history_bars.lines(data, WATCHLIST)
+    """The trawl's lines: the rules' declared universe and every line the history database holds
+    daily bars for, once each (a setting is judged on all of them together, his 12 Dec)."""
+    held = history_bars.lines(data, (*UNIVERSE, *WATCHLIST))
     return tuple(dict.fromkeys((*SpecRule.declared.universe, *held)))
+
+
+def named(line: Line) -> str:
+    """A line as the asked-file and the board name it."""
+    return f"{line.symbol}.{line.venue}"
+
+
+def share(
+    held: Sequence[Line], asked: Mapping[str, str], size: int = PASS_LINES
+) -> tuple[Line, ...]:
+    """The next pass's lines: the oldest-asked first, a line never asked before any, in the
+    store's order among equals; so each pass ends and the next takes up the rest."""
+    return tuple(sorted(held, key=lambda line: asked.get(named(line), "")))[:size]
+
+
+def remember(path: Path, asked: Mapping[str, str], taken: Sequence[Line], now: datetime) -> None:
+    """The lines a pass finished marked asked at `now`, beside those before: a pass stopped is
+    asked again from the same lines, and the cells it kept are never run twice (`batch.run`)."""
+    stamp = now.isoformat()
+    kept = {**asked, **{named(line): stamp for line in taken}}
+    path.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def read_asked(path: Path) -> dict[str, str]:
+    """The lines asked so far and when; none before the first pass."""
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8")  # bounded: one entry a held line
+    asked: dict[str, str] = json.loads(text)
+    return asked
 
 
 def main(argv: Sequence[str]) -> None:
@@ -463,13 +501,13 @@ def main(argv: Sequence[str]) -> None:
     args = parser.parse_args(argv)
     register = args.data / TRIALS
     if not register.exists():
-        if held := [
+        if earlier := [
             h for p in presets.Preset if (h := home(args.kept, p)).exists() and any(h.iterdir())
         ]:
-            raise RuntimeError(f"trawl: {register} is missing but {held[0]} holds earlier runs")
+            raise RuntimeError(f"trawl: {register} is missing but {earlier[0]} holds earlier runs")
         trials.start(register)
     now = datetime.now(UTC)
-    asked = lines(args.data)
+    held = lines(args.data)
     machine, threads = tune.windows(), sweep.workers(now)
 
     def go(todo: Sequence[Line], each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
@@ -477,15 +515,23 @@ def main(argv: Sequence[str]) -> None:
 
     book, preset = daily_rows(rulebook.specs()), presets.Preset[args.preset.upper()]
     path, window = args.data / bars.LIVE, (archive.SINCE, ladder.END)
-    made = plan(book, preset, asked, *window)
+    file = args.kept / f"{preset.name.lower()}.asked.json"
+    before = read_asked(file)
+    whole = plan(book, preset, held, *window)  #: every trial of every held line is counted
+    taken = share(held, before)
+    made = Plan({line: whole.cells[line] for line in taken}, whole.trials)
     sys.stdout.write(f"cells to ask first: {sum(map(len, made.cells.values()))}\n")
     report = run(made, preset, register, path, args.kept, go)
+    remember(file, before, taken, now)
+    seen = {**before, **dict.fromkeys(map(named, taken), "")}
+    done = {line: whole.cells[line] for line in held if named(line) in seen}
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
     judged = judging(sweep.reader(path), store.pounds)
-    taken = {f"{line.symbol}.{line.venue}" for line in store.held}
-    said = board(book, made.cells, register, home(args.kept, preset), judged, report.died, taken)
-    sys.stdout.write(json.dumps({"preset": args.preset, "died": died, "board": said}) + "\n")
+    store_lines = {named(line) for line in store.held}
+    said = board(book, done, register, home(args.kept, preset), judged, report.died, store_lines)
+    out = {"preset": args.preset, "lines": len(done), "of": len(held), "died": died, "board": said}
+    sys.stdout.write(json.dumps(out) + "\n")
 
 
 if __name__ == "__main__":
