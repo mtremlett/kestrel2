@@ -323,19 +323,19 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
         held = {
             span: stack.enter_context(closing(opened(file))) for span, file in files(path).items()
         }
-        with held[DAILY], held[FIVE]:
-            round_ = Round(held, source, path)
-            for home, one in held.items():
-                if one.execute(MADE).fetchone() is None:  # a first round makes the database
-                    round_._db(home)
-            try:
+        round_ = Round(held, source, path)
+        try:
+            with held[DAILY], held[FIVE]:
+                for home, one in held.items():
+                    if one.execute(MADE).fetchone() is None:  # a first round makes the database
+                        round_._db(home)
                 yield round_
                 if round_.dropped():
                     for home in round_._begun:  # SQLite dropped one database's round: none lands
                         held[home].rollback()
-            finally:
-                for home in round_._begun:  # the round's note goes as its hold does
-                    _note(files(path)[home]).unlink(missing_ok=True)
+        finally:  # the commit or rollback has ended, the hold is released: the note goes now
+            for home in round_._begun:
+                _note(files(path)[home]).unlink(missing_ok=True)
 
 
 T = TypeVar("T")  #: what a bounded piece of work gives

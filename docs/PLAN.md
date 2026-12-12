@@ -211,54 +211,26 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [x] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
       {id: data-keeper-roll-hang; files: desk/keeper_live.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_live.py::test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder}
-- [x] **The keeper's five-minute round never touches the long database** (O349 desk faults, chat 507 21:1x): the keeper
-      FAILED 81 times on 7 Dec; 5 were its 240 s kill inside `keeper_live.roll`'s NEW query on the long database while the
-      greenkeeper held it (the greenkeeper itself died at 3,300 s in `bars.daily`, 18:36 and 20:52). A third fix on the
-      roll after #2934/#2959 and #3146/#3156 (pattern 13), so the mechanism moves: the round (`keeper.keep`) stops calling
-      `keeper_live.roll`; only `--roll` copies the short database to the long one, and it copies from the oldest day the
-      long database lacks (O333's rule), never from 1970, so it can run every five minutes (runner ops sets the
-      keeper-roll job's cadence). Never a longer timeout and never a skip when locked: readers of the long database lag
-      one roll. Two steps, each its gate written first. Model: opus.
-  - [x] `--roll` copies from the oldest day the long database lacks of each line and span, never from 1970.
+- [x] **The keeper's five-minute round never touches the long database**
       {id: data-roll-from-lacking; files: desk/keeper_live.py, desk/bars.py, desk/bars_schema.py, tests/unit/test_keeper_live.py, tests/unit/test_bars.py; check: tests/unit/test_keeper_live.py::test_the_roll_copies_from_the_oldest_day_the_long_database_lacks}
-  - [x] The round never rolls: a planted held write lock on the long database never stops a keeper round, and the
       {id: data-round-no-roll; after: data-roll-from-lacking; files: desk/keeper.py, tests/unit/test_keeper_round_lock.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_round_lock.py::test_a_held_lock_on_the_long_database_never_stops_a_keeper_round}
-- [x] **The greenkeeper never holds the long database across a pass** (pattern 26, chat 507 21:1x): it ran 3,300 s
+- [x] **The greenkeeper never holds the long database across a pass**
       {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
-- [x] **A greenkeeper pass ends inside its limit on the long database** (O359, coordinator 819 Tue 8 Dec 05:1x; pattern
+- [x] **A greenkeeper pass ends inside its limit on the long database**
       {id: data-greenkeeper-reads-its-days; files: desk/history_write.py, desk/bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_roll_reads_only_the_days_since_its_start}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
       {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
-- [x] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
-      retail-buyable flag; the "simply holding the market" yardstick re-pointed (UNI-09)
+- [x] **First, by his ruling of 13 November (UNI-09):**
       {id: data-isa-twins; files: desk/lines.py, tests/unit/test_lines.py, tests/unit/test_lab_universe.py; after: rungs-epon-first, data-stamp-duty; check: tests/unit/test_lines.py::test_spy_and_qqq_are_price_references_never_traded_lines}
 - [x] A home for the research store on his PC, refreshed nightly, a ticker that left a list
       {id: data-research-home; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-parked-fifth}
 - [x] The hot bars' first source is the broker: he already pays for IBKR's market data, so
       not, say which setting he must turn on (DAT-02, DAT-07)
       {id: data-broker-bars; files: desk/keeper.py, tests/unit/test_keeper*.py; after: data-keeper-receipts; waits: R-DATA-9}
-- [x] **An ingest that cannot pile up, by construction:** one slot per ticker per minute, so a
-      read, when a benchmark shows SQLite slowing (DAT-07, DQ-12)
+- [x] **An ingest that cannot pile up, by construction:**
       {id: data-ingest; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py; after: data-keeper-receipts}
-- [x] **Two databases, both owned by the one store** (his ruling, 14 November), in the desk's
-      data folder, never in this public repository: `market_history.db`, long-term, every timeframe
-      from an hour up plus all imported intraday history; and `market_live.db`, live 1-minute
-      bars for the twenty lines and a watchlist of up to 100 within his IBKR line allowance.
-      The hot keeper runs every minute in each venue's hours, IBKR first, with the free
-      archive as a check; each night the day's live bars roll into `market_history.db`. Every useful
-      store on C: (`kestrel2_notes\data_register.md`, tagged IMPORT) is consolidated into
-      `market_history.db`, each source marked verified there. One consistent snapshot of both
-      databases and the ledger is written each night for his own backup to carry (DAT-11,
-      DQ-12, DQ-05)
-      Built: the two databases (#442, #510), the keeper and reference series on them (#486, #524), the
-      imports of Stooq, ibkr_store and mark_the_trend daily, hourly and 15/30-minute rows (#527-#566), the
-      history pull and its writer (#636, #674), pages back and keeps the line's currency (#710, #725). Remains: the rest of R-RUNNER-10 (5-minute parquet, market.db,
-      bars.db, per-source counts), paging back (R-RUNNER-216; #739: pull asks only 1m-30m and 1d; remains rollup of 1h, 4h, 1wk (#1243 15m/30m from 5m; #1301, #1305 2m/5m/10m from 1m; remains the monitor's filler writing them)
-      into the history database as rollup:<from>; #780: a rolled bar differing from a held one is a FAULT line on stderr; #797: `python -m desk.quality` audits, backfills and re-audits the daily timeframe; remains the other timeframes, market_live.db, local Stooq and rollup sources, the runner job; #930: backfill.fill takes one ordered source list, the rollup step needs Source.ROLLUP_5M in desk/bars_schema.py, outside the box's claim; #935: the audit counts a closed session of today), the long database for daily and up
-      Re-carded (coordinator 54, 22 Nov: claim scope, not his: the claim now holds desk/bars_schema.py, which the rollup step's Source.ROLLUP_5M needs; inside the desk/ ceiling)
-      Remainder (runner ops 106, 23 Nov, coordinator 103's D1: the rollups and both audits are on main, #1832; the runner reads the alarm every 5 min since runner c2dd0be): the five-minute parquet, market.db and bars.db imported with per-source counts, in `lab/headstart.py`, now claimed
-      Met (#2143, 23 Nov, read-only on market_history.db): every market.db and bars.db row is in the history database bar 156 the store refused on entry; per-source counts in #2143; no importer built; ticked on #2143's evidence
+- [x] **Two databases, both owned by the one store**
       {id: data-two-stores; files: desk/coverage.py, desk/history_write.py, desk/quality.py, tests/unit/test_coverage.py, tests/unit/test_history_write.py, tests/unit/test_quality.py, desk/bars.py, tests/unit/test_bars*.py, desk/keeper.py, tests/unit/test_keeper*.py, desk/bars_schema.py, lab/headstart.py, tests/unit/test_lab_headstart.py; after: data-ingest}
 - [x] **THE DATA MONITOR, FIRST (his priority, 22 Nov: "data quality needs to be top priority"; "the data monitor
       {id: data-monitor; files: desk/quality.py, tests/unit/test_quality.py, desk/archive.py, tests/unit/test_archive.py, desk/history.py, tests/unit/test_history.py, desk/bars.py, desk/spans.py, tests/unit/test_bars*.py, tests/unit/test_spans.py, docs/DECISIONS.md; check: tests/unit/test_quality.py::test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_archive}
@@ -276,9 +248,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-quality-broker-silence; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it}
 - [x] One pounds-per-dollar history back to the earliest bar held, so no fold reads FAULT for a missing rate
       {id: data-pound-history; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py, lab/universe.py, tests/unit/test_lab_universe*.py, desk/backfill.py, tests/unit/test_backfill.py}
-- [x] **Data in tiers, for 4,000+ tickers** (research of 14 November, kept in the notes
-      minutes. A name moves between tiers as it gains or loses a signal or position (DAT-01,
-      DAT-05)
+- [x] **Data in tiers, for 4,000+ tickers** (DAT-01 DAT-05)
       {id: data-tiers; files: desk/tiers.py, tests/unit/test_tiers.py; after: data-two-stores, money-epon-room; check: tests/unit/test_tiers.py::test_a_line_moves_tier_as_it_gains_or_loses_a_signal}
 - [x] The calendars carried past 2027, before 2027 ends
       {id: data-calendar-years; files: desk/venues.py, tests/unit/test_venues*.py}
@@ -331,7 +301,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] UK stamp duty and taxes confirmed line by line, in one table by instrument type
       (NS-05): the table is built, the five London funds confirmed, and every London line named a fund (exempt by
       {id: data-stamp-duty; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_line_has_its_confirmed_stamp_duty}
-- [x] **Stamp duty seen on a contract note, shares by name, Ireland's 1%** (R-DATA-4, split from data-stamp-duty by
+- [x] **Stamp duty seen on a contract note, shares by name, Ireland's 1%**
       {id: data-stamp-duty-named; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_every_london_share_and_irish_line_has_its_duty_by_name}
 - [x] Leveraged-product lifecycle watched: an issuer's closure, a compulsory redemption or
       an ISA eligibility change on any line held or researched raises an alert (BIC-11)
@@ -346,34 +316,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Built (#2297, R-RUNNER-523): `quality.rolloff_rows` lists a CSV of daily bars whose rows the store holds as safe to roll, any other file kept; parquet stores always kept. `quality rolloff-rows <folder>` writes the list to `rolloff_rows.json` in the data home (#2409); its check verified on main bbe8c837 by coordinator 281. The runner job that reads it is runner work, outside this repository.
       Built (#2409): the command writes `rolloff_rows.json` atomically; remains: the runner job that calls it.
       {id: data-rolloff-rows; files: desk/quality.py, tests/unit/test_quality*.py; after: data-disk-rolloff; check: tests/unit/test_quality.py::test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it}
-- [x] **IBKR's capacity, no new spend, 10% kept spare** (research of 14 November,
-      `free_data_2026-11-14.md` in the notes folder): 90 tickers streamed live, 1-minute bars
-      built from quotes; polled 1-minute bars for 27 tickers every 5 minutes, 81 every 15 and
-      324 hourly as the guaranteed floor, rising toward 270, 810 and 3,240 only as far as a
-      measured ramp on the paper port allows (every request counted with its error codes;
-      any pacing refusal halves the rate); daily bars for every ticker (DAT-01, DAT-05)
-      (runner ops 112, 23 Nov: claim adds desk/keeper_live.py, where the polled rounds must use keeper.pace and count each request, for the lines beyond today's twenty (the master's part is carded apart, coordinator 555); two runs stopped on it, real_loop)
-      Built (#1886): `keeper.pace` and the `POLLED` floor/ceiling table (a pacing refusal halves the rate, never below the floor; a clean round rises 25%, never above the ceiling); nothing calls it yet. Also (#1916): `keeper_live.polled_round` asks a rota's next `rate` lines for one-minute bars, counts requests and pacing refusals for `pace`; not yet in keeper.main (the rate must persist between runs). Left at the time: wire it into the polled 1-minute rounds in keeper_live.py with every request counted, the 90 streams and lines beyond twenty, the measured ramp on port 4002, daily bars for every ticker.
-      Built (#2553): a polled round short of its rate (a venue shut) keeps the rate; only a whole round raises it, a pacing refusal still halves. Left at the time: lines beyond 27 (54 and 297 more verified instruments for the 15- and 60-minute floors; reference data to supply), the 90 streams, the measured ramp on port 4002, daily bars for every ticker. Built (#2307, #2321): the polled 5-minute round asks 27 lines (LINES plus five watch-only US names in `lines.WATCHED`, never traded) and each polled round opens its own gateway client id (227 to 229).
-      NEXT, first (coordinator 423, Mon 30 Nov; his words 09:5x, "Please add the other ten into the zoo please", for
-      AI3 3SMH SOX4 MUSK 3NVD 3AMD ICDU IUSU ICSU IESU, superseding his 29 Nov 12:4x "studied ... never traded"):
-      each `STUDIED` line in the master records its ISA status from a cited source (the issuer's page or the
-      broker's contract details, quoted with the date read; never guessed: a line that cannot be shown is marked
-      unknown and named); `POLLED_LINES` takes the studied lines so their bars are hot; `keeper.POLLED`'s floors come
-      from len(POLLED_LINES), not the hand-kept 27 (pattern 18). The old check (polled round counts every request)
-      passes on main f64696fd. MONEY's money-zoo-his-ten trades the lines marked ISA. His words: docs/DECISIONS.md
-      Also 3ANT (his Thu 3 Dec, "3ANT went up 43% today"): it joins `STUDIED`, cited the same way, and
-      `universe.WATCHLIST`, so the keeper greens it and the hand signals (rungs-hand-door) read it Left at the time (#2920): cited ISA status per studied line (their ISA/retail stay unknown); 3ANT joined STUDIED and WATCHLIST (#2941, broker contract details 3 Dec); the seven Leverage Shares ETPs are cited ISA from issuer pages (#2958); retail unknown, the four iShares funds' ISA status unread (contract-details read on port 4002 or the factsheet); the 90 streams, the port-4002 ramp and daily bars for every ticker remain.
-      (coordinator 549, Fri 4 Dec: set aside 5 endings holding the master's lines file, one of its 3 slots, so R-RUNGS-21 could not be carded;
-      narrowed to the keeper's part (the 90 streams, the port-4002 ramp, daily bars for every ticker). The four iShares funds'
-      ISA status is lines.py work and is carded again when a lines.py slot frees.)
-      (coordinator 581, Fri 4 Dec, re-cut after 6 endings BLOCKED on its own id, the last 15:05: the 90 live streams
-      and the port-4002 ramp cannot be built or measured in one session, so they are the box below, after EPON. This
-      box's one step: its check, written first, pins that a polled round at its floor asks every line of
-      POLLED_LINES, his ten studied lines among them (floors from len(POLLED_LINES), already on main). Model: haiku. Left at the time after #3283 (check passes, no product change): the 90 live streams, the port-4002 ramp, daily bars for every ticker (the box after EPON); the four iShares funds' ISA status)
-      (coordinator 803, 7 Dec 20:4x: its keeper step is met, #3283; data-ibkr-streams no longer waits on it. Left
-      open for the four iShares funds' ISA status, a lines.py card for the DATA book.)
-      (coordinator, Wed 9 Dec 07:xx: ticked: its keeper step is met (#3283); the 90 streams, the port-4002 ramp and daily bars for every ticker are data-ibkr-streams; the four iShares funds' ISA status is under DATA's found, not fixed.)
+- [x] **IBKR's capacity, no new spend, 10% kept spare** (DAT-01 DAT-05)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **IBKR's 90 live streams and the measured ramp** (split from the box above, coordinator 581): 90 lines
       {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
@@ -728,7 +671,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
 - [x] **The data-quality red line says which price source refused each hole it could not fill, and its words** (set aside job-quality-red2-1145199638, root-blocker row 67: job quality RED twice on 3LGO's 7 sessions missing from 2015-06-08, its record only saying "unfilled N", so it cannot tell a source that refused from one that answered empty and the hole is asked again forever; pattern 10, the silent failure)
       {id: data-quality-red-names-refusals; outcome: fl; evidence: job-quality; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line}
-- [ ] **A daily or intraday history question waits long enough to hear IBKR's answer, and one late line never costs the lines after it**
+- [x] **A daily or intraday history question waits long enough to hear IBKR's answer, and one late line never costs the lines after it**
       (red record job-data-record: Fri 11 Dec 23:56, 3LGO, 2MU, SMGB and the lines after "no 1d bars heard in 30 s of asking"; measured
       on the paper gateway Sat 12 Dec 00:12: VUAG's ten daily bars came whole after 30.1 s, SPY had no answer in 110 s with ushmds at
       2105; pattern 24, one job's wait given to another: `paper.bars` was given its own `HISTORY_SECONDS`, `desk/history.py` was not).
@@ -743,7 +686,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       as unheard, and ends within `ANSWER_SECONDS`; today IDTL is lost and AAPL is never asked. The O370 check beside it keeps its
       meaning, its "rest unasked" words giving way to this. Model: sonnet.
       {id: data-history-answer-heard; outcome: fl; evidence: job-data-record; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_an_answer_at_thirty_seconds_is_kept_and_a_silent_line_costs_no_other_line}
-- [ ] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
+- [x] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
       (red record: ladder-epon-2026-12-11-store-read-stalled; root-blocker row 69): on Fri 11 Dec EPON's four workers made no progress
       from about 23:20 until the pool ended them at 23:49:58, and its first 1,965 cells are FAULT ("no progress for 1800 s, worker
       idle"). Their dumps stand in `bars._read`'s one SELECT on `market_history.db`, at about 0.02 of a core with nothing read from
@@ -755,6 +698,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       written first: a read planted to block before its first step ends as `StoreWait` within its limit, naming the file and the
       line, and a second reader of the store is served meanwhile. Model: sonnet.
       {id: data-stalled-read-ends-on-the-clock; outcome: ag; evidence: ladder-epon-2026-12-11-store-read-stalled; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line}
+- [x] **A daily line that neither IBKR nor the free archive gave is named in the keeper's miss with both sources' own words, never only "refused by the archive"**
+      (red record job-keeper-2026-12-11: "MISSED: US: daily bars before 2026-12-11: 14 of 14 lines clean, 14 refused by the archive (asked 32 times today)"; in `keeper._refresh` a line goes in `refused` only when the archive refused it AND IBKR was unheard (daily/US/kept.json, Fri 21:59: all 14 US lines `unasked`), but `_told` blames only the archive and gives neither source's reason, because `_kept_in` notes only the lines in `given`; so whether #4835's 45 s history wait fixed IBKR's silence cannot be read from Monday's miss; pattern 10, the silent failure; his ruling, IBKR first for every bar). Root: `_told` names each refused line once, with the archive's `Refused.reason` and IBKR's own answer (its refusal's words, or "not asked this call" for a line beyond `ROOM`), and calls the count "refused by IBKR and the archive". No retry, no new source. Gate, written first: one line the pretend archive refuses and a broker answering it `Refused("no 1d bars heard in 45 s")` gives a miss naming the line, the archive's reason and IBKR's words. Model: sonnet.
+      {id: data-daily-miss-names-both-sources; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/keeper.py, tests/unit/test_keeper_ibkr_daily.py; check: tests/unit/test_keeper_ibkr_daily.py::test_a_line_neither_ibkr_nor_the_archive_gave_names_both_sources_words_in_the_miss}
+- [ ] **When the live five-minute database is locked, a refused round always names the round holding it, never "holder unknown"** (red record job-keeper-2026-12-11: "desk.bars.NoRound: market_live.db: no round begun: database is locked (held by: holder unknown)", 5 times in 24 h. In `bars.writing` the `finally` that deletes each round's holder note runs inside `with held[DAILY], held[FIVE]:`. So the note is gone before the round commits and releases its write lock. A big round's commit (synchronous FULL, on a busy PC) keeps the lock with no note beside it, and the keeper that waited WAIT seconds can only say "holder unknown". The docstring "the round's note goes as its hold does" is not kept. Pattern 10, the silent failure.) Root: a note is deleted only after its database's commit or rollback has ended, i.e. outside the connections' `with`. No retry, no longer wait. Gate, written first: `Path.unlink` monkeypatched so that, for a `.holder` file, it first tries `BEGIN IMMEDIATE` on a second connection to that database with timeout 0. One `bars.writing` round of two five-minute bars then ends with every such try already able to take the lock. Today each try is refused "database is locked". Model: sonnet.
+      {id: data-holder-note-outlives-the-hold; outcome: fl; evidence: job-keeper-2026-12-11; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1558,7 +1506,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-halt-swap-under-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_swapped_in_whole_under_its_lock_and_a_held_lock_is_named}
 - [ ] **A real paper fill replays to the signal the desk recorded, or the replay names the bar that changed under it** (red record job-fills-replay: three nights running, 22:30 Wed 9, Thu 10 and Fri 11 Dec, the same fill fails: `0000dc8f.6c2bbe4e.01.01`, order `20261209-zoo_vwap_reversion_5m-MU-2040B`, MU 1 at 716.60 on 9 Dec, "signal recorded BUY, replayed HOLD" (9 Dec: its stop 701.02 recorded, 703.60 replayed); canon B5, every order traceable signal to fill; each night reads "1 in a row", so no liveness loop starts on it): the replay decides the buy again from the bars saved before its moment and gets another answer, so either the bars it reads were rewritten after the fill (a later fill or archive source replacing them) or the replay's door for a five-minute zoo rule is not the rule's own. Root, found first from the replay's own inputs for this fill: the replay reads the bars as the desk held them at the fill (a bar rewritten later is named, never silently used), or it asks the rule's own door. No special case for this fill. Gate, written first: a planted five-minute zoo fill whose bars are rewritten after its moment either replays to its recorded BUY or fails naming the rewritten bar, never "replayed HOLD". Money path: A6 blind review. Model: sonnet.
       {id: money-fills-replay-zoo-mu-holds; outcome: fl; evidence: job-fills-replay; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; check: tests/unit/test_simcity_fills.py::test_a_zoo_fill_whose_bars_were_rewritten_after_it_replays_its_signal_or_names_the_bar}
-- [ ] **SimCity's slow-step promise is judged at a moment no market is near, so the deep night is green on any day its world draws**
+- [x] **SimCity's slow-step promise is judged at a moment no market is near, so the deep night is green on any day its world draws**
       (red record: job-deep-2026-12-10, SIMCITY RED in 20 of 20 worlds since 8 Dec, "a rehearsal step whose gateway read times
       out is named, and the next step still runs"; pattern 20, a promise judging the day by its own reading): `slow_step` sets the
       rehearsal's clock to midnight UTC of the world's day, which in the US winter is 19:00 in New York, inside its extended hours,
@@ -1576,7 +1524,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       from outside, `call` raises `Held` naming halts.csv, the file's bytes are unchanged and no part file is left. Next box (not
       this one): readers take the shared lock. Money path: A6 blind review. Model: sonnet.
       {id: money-halt-writer-takes-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_writer_beside_a_held_lock_is_refused_naming_the_file_and_the_halts_stay_whole}
-- [ ] **SimCity's "a rehearsal step whose gateway read times out is named, and the next step still runs" holds on every day a world draws, so the deep night turns green** (re-cuts set-aside job-deep-608916805 and replaces open box money-slow-step-quiet-moment, whose wrapped quote of the promise the runner's search did not find; red record: job-deep, SIMCITY RED 19-20 of 20 worlds every night since 8 Dec; pattern 20, a promise judging the day by its own reading): `simcity_incidents.slow_step` runs the rehearsal at midnight UTC on the world's day. In the US winter that is 19:00 in New York, inside its extended hours, so `command._live` correctly stops with "New York near" before any step, and the promise reads that as broken (reproduced this session: `command.trading` at 00:00 UTC gives New York on 5 Mar 2024 and 10 Dec 2026, nothing on 11 May 2020). Root: the scenario takes its moment from the desk's one calendar (the first moment that day when `command.trading` is empty), never a fixed hour. Gate, written first: on a day New York trades at midnight UTC the promise holds, and a rehearsal that ends on the timeout still breaks it. Model: sonnet.
+- [x] **SimCity's "a rehearsal step whose gateway read times out is named, and the next step still runs" holds on every day a world draws, so the deep night turns green** (re-cuts set-aside job-deep-608916805 and replaces open box money-slow-step-quiet-moment, whose wrapped quote of the promise the runner's search did not find; red record: job-deep, SIMCITY RED 19-20 of 20 worlds every night since 8 Dec; pattern 20, a promise judging the day by its own reading): `simcity_incidents.slow_step` runs the rehearsal at midnight UTC on the world's day. In the US winter that is 19:00 in New York, inside its extended hours, so `command._live` correctly stops with "New York near" before any step, and the promise reads that as broken (reproduced this session: `command.trading` at 00:00 UTC gives New York on 5 Mar 2024 and 10 Dec 2026, nothing on 11 May 2020). Root: the scenario takes its moment from the desk's one calendar (the first moment that day when `command.trading` is empty), never a fixed hour. Gate, written first: on a day New York trades at midnight UTC the promise holds, and a rehearsal that ends on the timeout still breaks it. Model: sonnet.
       {id: money-slow-step-calendar-moment; outcome: fl; evidence: job-deep-608916805; files: desk/simcity_incidents.py, tests/unit/test_simcity_incidents.py; check: tests/unit/test_simcity_incidents.py::test_the_slow_step_promise_holds_on_a_day_new_york_trades_at_midnight_utc}
 
 ## Phase 3 — the money path, on paper
@@ -2289,9 +2237,12 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-one-message-one-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline}
 - [x] **A conformance run's buy of the desk's size passes the desk's own 3% open-risk cap, so a test of the broker never fails on its own sizing** (red record: job-conformance-us-2026-12-11-2019: MSTR's step "a buy of the desk's size" was refused on both the real and the pretend side, "no buy past 7029.73 pounds of open risk, over 3% of the capital of 234000 (7020.00 pounds)", so the stop-triggered step went untried and the run failed; pattern 8, two ways to size one buy): `conformance_parts.plan` sizes `conf3` through `orders.size` without the line's daily bars, so the sizer's risk cap (`orders.risk_cap`, his 4 Dec ruling O236) is skipped and only the room limits it, while the gate counts open risk. Root: the plan hands the sizer the line's daily bars, as the desk's day does, so the run's buy is sized by the same cap the gate holds. Gate, written first: a plan on a line whose room-sized buy would take open risk past 3% sizes `conf3` within `risk.open_risk_limit`, and the gate passes it. Model: sonnet.
       {id: paper-conformance-buy-within-risk-cap; outcome: fl; evidence: job-conformance-us-2026-12-11-2019; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds}
-- [ ] **A conformance run whose earlier sale filled while its read timed out enters that fill before the next run, so one slow answer never stops a market's runs for an hour**
+- [x] **A conformance run whose earlier sale filled while its read timed out enters that fill before the next run, so one slow answer never stops a market's runs for an hour**
       (red record: job-conformance-us failed 14 times in 24 h, 11 Dec 18:22-19:39: "NOT BEGUN, nothing sent: TSLA STK USD: the broker holds 0, this run's own book 1"; the 18:16 run's sale "FAILED, TimeoutError ... 30 s" while the broker sold the share, and `conformance._caught_up` did not enter that fill, so `conformance_tape.share` saw the two books differ on one line and barred every run until 19:45; pattern 20). Root: the catch-up enters every fill of the run's own orders the broker reports on a line its book holds, whatever read missed it. Gate, written first: a fake broker reports the sale's fill the run never noted; the next `trade` begins, its book flat, and the catch-up is named on its tape. Model: sonnet.
-      {id: paper-conformance-catchup-timed-out-sale; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins}
+      {id: paper-conformance-catchup-timed-out-sale; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins}
+- [ ] **How the broker lists a line is asked within the time its caller has, so a job given 55 seconds is never killed inside the listing's 150-second wait**
+      (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read; the bars questions are already capped at 45 s (`live.MINUTE_SECONDS`, `ROUND_SECONDS`), while `listing.kept` → `listing.read` dials with no limit of its own, so its talk takes the door's default of `FILL_SECONDS + SECONDS` (150 s); and a reading that fails keeps nothing, so every minute's job asks again and is killed again; pattern 24). Root: `listing.read` and `listing.kept` take the caller's overall limit (`within`, default unchanged) and dial it as a `paper.Slow` talk; the keeper-live caller passing its limit is DATA's own next card, not this one. Gate, written first: a fake gateway that accepts and never answers; `listing.read(LINES, within=1)` ends with a TimeoutError in under 2 s. Model: sonnet.
+      {id: paper-listing-callers-deadline; outcome: fl; evidence: job-keeper-live; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_read_given_its_callers_limit_ends_within_it}
 
 ## Phase 4 — the ladder
 
@@ -3613,7 +3564,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `workers` reaches the cores less one. Gate, written first: three workers judging one set map one bars file, their rows equal
       to a pool whose workers each load the bars, and `workers` on 8 cores with 22 GB free is 7. Model: sonnet.
       {id: rungs-pool-bars-shared; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_three_workers_share_one_bars_file_and_write_the_rows_of_workers_that_each_load_them}
-- [ ] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
+- [x] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
       39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
       05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
       register); runner side dd6027f spares a publishing pass 4 h): `judge` builds the store's bars twice through `make()`,
@@ -3648,6 +3599,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-baskets-from-judged-cells; outcome: ag; evidence: ladder-epon-2026-12-11-publish-198-min; files: lab/ladder_table.py, lab/ladder_pool.py, lab/ladder.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_table.py::test_publishing_a_judged_set_judges_no_line_again}
 - [x] **The ladder command stops re-telling the grid's transfer study, freeing room in lab/ for the EPON pass to finish publishing** (red record: rungs-epon-publish-beats was set aside after two failed endings, both blocked because lab/ stands at 20,500 of its 20,500-line ceiling, so the heartbeat-through-publishing fix cannot add a line; the 6 Dec raise to 20,500 promised "a deletion PR runs beside it" and none landed, canon A1.3): set 2 (`lab/ladder_set_transfer.py`, `python -m lab.ladder transfer`) only reads back the study that GRID's `lab/transfer.py` already writes as `ladder/sets/grid-transfer.md` and `.json`, and is "never a verdict", so it is a second home for one fact (pattern 8) with no A-GATE role. Root: the module, its manifest row, its `ladder_sets` entry and its tests go; the study's own file is untouched. Gate, written first: the ladder door lists no `transfer` set and `lab.ladder_set_transfer` cannot be imported; lab/ falls by at least 37 lines, which re-opens rungs-epon-publish-beats. Model: haiku.
       {id: rungs-delete-set-two-transfer; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_set_transfer.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_ladder_set_transfer.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study}
+- [ ] **The ladder drops set SCALP, which has never run, so lab/ has room for the three EPON speed-ups waiting on its ceiling** (red record: ladder-epon-2026-12-11-memory-bound: rungs-pool-bars-shared, rungs-kept-cell-keyed-by-its-own-rungs and rungs-baskets-from-judged-cells each add lab code while lab/ stands at 20,500 of its 20,500-line ceiling, so no EPON pass can be made to finish; canon A1.3): set SCALP (`lab/scalping.py`, `python -m lab.ladder scalping`) is research on one-minute bars the desk does not hold, in no desk mapping, imported by no other lab module, and has never written a table (`ladder/sets/` holds none), so it serves no A-GATE rule today. Root: the module, its manifest row, its `ladder_sets` entry, its test file and its name in the shared-body and own-table tests go; git keeps it for when one-minute bars exist. Gate, written first: the ladder door lists no `scalping` set and `lab.scalping` cannot be imported; lab/ falls by at least 170 lines. Model: haiku.
+      {id: rungs-delete-set-scalp; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/scalping.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_scalping.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_scalping_set_that_never_ran}
 
 ## Phase 5 — the edge
 

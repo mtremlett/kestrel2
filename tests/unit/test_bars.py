@@ -280,6 +280,30 @@ def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
     assert not list(tmp_path.glob("*.holder"))  # the round's end cleared its notes
 
 
+def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    tries: list[str] = []
+    real = Path.unlink
+
+    def unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".holder":  # a second writer's try, at the moment the note goes
+            with closing(sqlite3.connect(self.with_suffix(""), timeout=0)) as other:
+                try:
+                    other.execute("BEGIN IMMEDIATE")
+                    other.execute("ROLLBACK")
+                    tries.append("free")
+                except sqlite3.OperationalError as refusal:
+                    tries.append(str(refusal))
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.five(US, _fives(2))
+    assert tries and set(tries) == {"free"}
+
+
 def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
