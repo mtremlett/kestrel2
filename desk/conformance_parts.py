@@ -20,6 +20,7 @@ from desk.command import CAPITAL
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
+from desk.orders_size import risk_cap
 from desk.placing_parts import OVER, cancel
 from desk.running_notes import DAY
 from desk.store import Bar
@@ -168,6 +169,12 @@ def _drawable(line: Line, today: date, fx: Decimal, home: Path) -> tuple[Bar, De
     return bar, live
 
 
+def _held_to_risk(whole: Order) -> Order:
+    """The room's shares, held to the open risk the gate counts (ROOM.open_risk of the capital)."""
+    cap = risk_cap(ROOM.open_risk, ROOM, whole.price - whole.stop, whole.fx)
+    return replace(whole, quantity=min(whole.quantity, cap))
+
+
 def plan(
     lines: Sequence[Line],
     refused: Line,
@@ -214,7 +221,7 @@ def plan(
     gone = _named(line, today, f"zoo_conf5{its}")
     zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
     zoo = replace(sized("zoo_conf4"), quantity=1)
-    return Plan(today, refusal, first, sale, sized("conf3"), stamp, zoo, zoo_sale)
+    return Plan(today, refusal, first, sale, _held_to_risk(sized("conf3")), stamp, zoo, zoo_sale)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
