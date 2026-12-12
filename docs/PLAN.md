@@ -3321,7 +3321,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **A slow pass says so** (his "in gates, in goals, in loops, so we do not forget"; root-blocker row 97.) Root: the heartbeat (`ladder_pool.Heart`) gives no speed, so
       a slow pass is seen only by hand. It says cells an hour; a pass under 59,000 (39,674 measured beside a pass on 4 workers) says SLOW in its counts line, which its
       table prints.
-      {id: rungs-slow-pass-says-so; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not}
+      {id: rungs-slow-pass-says-so; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; waits: 2026-12-14; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not}
 - [ ] **A rule may name its weather before it is judged, and is judged only there; the triple EMA stack is the first** (his Sat 12 Dec "simple working
       strategies that make consistent money in a given regime. For example, using triple ema stack"; REG-01): a catalogue row may say `weather`, a
       label `lab/weather.py` already makes from the market's closes known that evening; without one it is judged on every day, as EPON's are. Root: the
@@ -3382,16 +3382,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **A line's warming is one task, its bars read and hashed once** (cause 15 of the stalls; the pass runs at about two thirds of its floor.)
       Red record: the 11 and 12 Dec passes (39,674 cells an hour measured). Wanted: a cell's window and its five fold years are warmed by one task that reads the line once and keeps
       its hash for all six; a plan that says pooled warms the window alone, as no line runs folds there. Rows and their order do not move. Blind review before it lands.
-      {id: rungs-line-warmed-in-one-task; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices, rungs-plan-says-pooled; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_once}
+      {id: rungs-line-warmed-in-one-task; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices, rungs-plan-says-pooled; waits: 2026-12-14; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_once}
 - [ ] **A rule whose worker hung is judged once more before it is a FAULT** (cause 15.)
       Red record: 11 Dec 23:49, one hung rule, 1,965 cells faulted, about eight hours. Wanted: a faulted group goes to the back of the queue once with its first reason kept; a second end is
       the FAULT, both reasons said, and no other rule is asked again. Blind review before it lands.
-      {id: rungs-hung-rule-asked-once-more; outcome: ag; evidence: his-2026-12-12; after: rungs-slow-pass-says-so; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_hung_rule_is_judged_once_more_and_no_other_rule_again}
+      {id: rungs-hung-rule-asked-once-more; outcome: ag; evidence: his-2026-12-12; after: rungs-slow-pass-says-so; waits: 2026-12-14; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_hung_rule_is_judged_once_more_and_no_other_rule_again}
 - [ ] **The workers are as many as their measured memory allows** (cause 15.)
       Red record: cores stand idle on the passes of 11 and 12 Dec: the memory a worker is assumed to reach was measured overnight before the bars were packed and the memos dropped, and a
       worker now holds a fraction of it. Wanted: measured again on one worker judging the longest rule, the figure and the day beside it, doubled for safety; the reserve and the spare cores do
       not move; the measurement is in the PR.
-      {id: rungs-workers-by-measured-peak; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_workers_a_free_memory_holds_follow_the_measured_peak}
+      {id: rungs-workers-by-measured-peak; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; waits: 2026-12-14; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_workers_a_free_memory_holds_follow_the_measured_peak}
 
 ## Phase 5 — the edge
 
