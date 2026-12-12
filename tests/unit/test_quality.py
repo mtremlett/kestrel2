@@ -677,11 +677,25 @@ def test_a_record_run_keeps_its_one_line_for_the_preflight(
     held = {b.day: b for b in bars.daily(seeded(tmp_path, set()), SPY)}
     day = quality._last_session(SPY, NOW)
     off = replace(held[day], close=held[day].close + 20)
-    assert quality.record_run(tmp_path, lambda _l, _d: [held[day]], NOW) == "green"
-    assert command._record(tmp_path, "quality.record") == "green"
+    assert quality.record_run(tmp_path, lambda _l, _d: [held[day]], NOW).startswith("green at ")
+    assert command._record(tmp_path, "quality.record").startswith("green at ")
     assert quality.record_run(tmp_path, lambda _l, _d: [off], NOW).startswith("RED: ")
     with pytest.raises(ValueError, match="RED: SPY"):
         command._record(tmp_path, "quality.record")
+
+
+def test_every_line_of_the_quality_record_ends_with_the_runs_own_time_green_or_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(quality, "LINES", (SPY,))
+    day = quality._last_session(SPY, NOW)
+    held = {b.day: b for b in bars.daily(seeded(tmp_path, set()), SPY)}[day]
+    off = replace(held, close=held.close + 20)
+    quality.record_run(tmp_path, lambda _l, _d: [held], NOW)
+    quality.record_run(tmp_path, lambda _l, _d: [off], NOW)
+    green, red = (tmp_path / "quality.record").read_text("utf-8").splitlines()
+    assert green == "green at 2026-11-17T00:00Z"
+    assert red.startswith("RED: SPY") and red.endswith(" at 2026-11-17T00:00Z")
 
 
 def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(

@@ -52,6 +52,7 @@ MIDNIGHT = timedelta(hours=1)  #: London's midnight in summer, behind UTC's by t
 #: the desk its own data): the pace is a fixed courtesy and the backoff learns from real refusals.
 PACE = 1.0
 BACKOFF = (5, 30, 120)
+ASK_LIMIT = 60  #: the whole of one ask, its waits included, in seconds: well inside the step's 240
 ASKED_TO_WAIT = 300  #: the longest wait the archive's own Retry-After is obeyed for, in seconds
 #: Where the runner reads whether the archive refuses: `{"refusing_since": <time or null>}`.
 STATE = "archive.json"
@@ -209,10 +210,19 @@ def alert(data: Path, now: datetime) -> str | None:
     return f"the price archive has refused every ask since {since}"
 
 
-def _once(address: str) -> bytes:
+def _once(address: str, left: Callable[[], float]) -> bytes:
+    """One try at an ask: each read waits no longer than the 30 s or what is left of the ask's
+    limit, and the whole answer, read piece by piece, ends when the limit does."""
+    if left() <= 0:
+        raise TimeoutError("the ask's time is spent")
     request = Request(address, headers={"User-Agent": "Mozilla/5.0"})  # noqa: S310
-    with urlopen(request, timeout=30) as answer:  # noqa: S310
-        return bytes(answer.read())
+    pieces = []
+    with urlopen(request, timeout=min(30, left())) as answer:  # noqa: S310
+        while piece := answer.read1(65536):
+            if left() <= 0:
+                raise TimeoutError("the answer trickled past the ask's limit")
+            pieces.append(piece)
+    return b"".join(pieces)
 
 
 def _turned_away(refusal: Exception) -> bool:
@@ -228,18 +238,26 @@ def _wait(refusal: Exception, wait: int) -> float:
     return max(wait, min(int(said), ASKED_TO_WAIT)) if said.isdigit() else wait
 
 
-def _ask(address: str) -> bytes:
+def _ask(address: str, clock: Callable[[], float] = time.monotonic) -> bytes:
     """One ask of the archive, slowly, backing off when it is turned away or does not answer.
-    When the last wait is spent the refusal stands, and archive.json says since when."""
+    The ask, its waits included, ends within ASK_LIMIT seconds of the clock: past it the refusal
+    names the line. When the last wait is spent the refusal stands, and archive.json says since
+    when."""
+    deadline = clock() + ASK_LIMIT
     waits = iter(BACKOFF)
     while True:
         time.sleep(PACE)
         try:
-            payload = _once(address)
+            payload = _once(address, lambda: deadline - clock())
         except (OSError, HTTPException) as refusal:
             wait = next(waits, None)
             if wait is not None and _turned_away(refusal):
-                time.sleep(_wait(refusal, wait))
+                pause = _wait(refusal, wait)
+                if pause >= deadline - clock():
+                    _record(refusing=True)
+                    line = address.removeprefix(SOURCE).split("?")[0]
+                    raise Refusing(f"{line}: no answer within {ASK_LIMIT} s") from refusal
+                time.sleep(pause)
                 continue
             if _turned_away(refusal):
                 _record(refusing=True)

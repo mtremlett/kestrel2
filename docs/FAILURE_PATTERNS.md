@@ -204,12 +204,12 @@ old Cancelled state: London's 09:00 round sent nothing (20 November).
 → *Caught by:* it is sent once more that day as `<id>-r1` (`tests/unit/test_book_retry.py`). Twin: `desk/rounds.py`'s round due again (#2569, #2735, #3813) took only ids stamped today, while a daily id carries its bar's session, the day before, so no carried or desk-cancelled order went again: a second home for 'today's orders' (→ the stamp dropped, `test_carried_orders_are_resent_once_at_the_next_step`).
 
 **26. The file read whole that grew.** The ladder re-read every verdict it ever wrote at each
-start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); 37 reads like it on main.
+start: at 1.2 GB it held 12.8 GB, EPON idle nine hours (21 Nov); thirty-seven reads like it on main.
 Twins: each SimCity day redid the desk's whole past (`desk/book_parts.py`, `desk/book_parts2.py`,
 `desk/orders.py`: every fill re-priced), deep 2.8 h (27 Nov); `desk/history_write.py` rolled each
 line's whole history under the store's one writer, narrowed one caller a fix (#2214 the keeper's round, 3 Dec the greenkeeper's). `desk/strategy.py` kept each rule's replay for tomorrow by copying every bar it had seen (#1687, #2410, #3415; the Sat deep night timed out in its deepcopy): its state is now the last bar and a count, `test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind`.
 Twin: `lab/batch.py` rebuilt every code's records on a resume (433f1f53, 1.4 GB) and its journal met each field late (e340d7b5, grid-journal-names-span). → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
-(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the 37
+(grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the thirty-seven
 stores streamed (ladder first, R-RUNNER-432); a roll from what a pull brought, every caller (one rule). Twin, the PC: orphan job trees held 36 GB and 47 idle model engines 13.4 GB (10 Dec), so EPON froze at 91-97% memory each trading step; the runner's census ends an orphan in its own job copies (`drive_censusends`, its batch 2).
 
 **27. The folder guessed from another.** `rates` read the store above the records folder
