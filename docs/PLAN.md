@@ -517,7 +517,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       clears the note after its lock is let go, so it can clear the next holder's. The roll leaves the same note, the words name the file held, a round clears only its
       own note.
       {id: data-locked-store-names-holder; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, desk/keeper_live.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_roll.py::test_a_writer_refused_beside_a_roll_is_told_the_long_file_and_the_rolls_name}
-- [ ] **The roll holds the long database only while it writes, so headstart's round begins beside it** Red record: 12 Dec 13:54, 14:48, 15:34: the roll began 14-16 s
+- [x] **The roll holds the long database only while it writes, so headstart's round begins beside it** Red record: 12 Dec 13:54, 14:48, 15:34: the roll began 14-16 s
       before each headstart red and ended 3-6 s after, copying 0 bars. Root: `desk/keeper_live.py:503` reads all it found again under the lock: two looks over 525,508
       changed days, 4.9 s and 4.7 s measured, past the 5 s a writer waits (`bars.WAIT`). It reads before the lock; under it, only the found days' stamps are looked up by
       key, and a day changed or rolled since is left to the next roll.
@@ -1885,7 +1885,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       only when it is two errors below nothing; the board also asks a plateau, which they do not. Wanted: the ALL row asks `verdict`'s own years and luck answers, one home, the family's
       whole trial count kept; a single line's row is unchanged. No figure is picked to let a named rule through: the planted worlds, no edge among them, are in the test. A6 blind review.
       {id: grid-pooled-row-by-the-five-checks; outcome: ag; evidence: his-2026-12-12; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does}
-- [ ] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one** (GRID; his 12 Dec "ensure the strategies are all logically split into sub-files".) Every spec row
+- [x] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one** (GRID; his 12 Dec "ensure the strategies are all logically split into sub-files".) Every spec row
       now ends the one `lab/catalogue.toml` (1,085 lines, 47 rows), so two lanes adding rows clash at the same line. Wanted: the one reader takes that file and every `.toml` of a
       catalogue folder beside it, in name order; a row named twice is refused by name; today's rows, keys and trades unchanged, so no kept cell is thrown away. The rows move later.
       {id: grid-catalogue-reads-a-folder; outcome: ag; evidence: his-2026-12-12; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twice_is_refused}
