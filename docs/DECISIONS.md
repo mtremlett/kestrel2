@@ -3842,7 +3842,7 @@ His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy 
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — The stalls of 11 and 12 December, cut into ten-minute cards
-His words, 12 Dec: "I need all previous blockers and issues to be mitigated. we need to build and land all remaining cards and we need to have card duration times below 10 minutes.": max_open_plan_boxes 28 -> 46, each stall and each card set aside as too big cut to one concern. The shuffled search is information, never a gate.
+His words, 12 Dec: "I need all previous blockers and issues to be mitigated. we need to build and land all remaining cards and we need to have card duration times below 10 minutes.": max_open_plan_boxes 27 -> 31, each stall and each card set aside as too big cut to one concern. The shuffled search is information, never a gate.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 ## 2026-12-12 — RUNGS is back to one session: the five checks are on
 His words, 12 Dec, were "Yes, run two" until `rungs-five-checks` was ticked; #4997 landed it and #5030 ticked it. `slots_per_lane` rungs 2 to 1, a tightening; the guard again allows no lane more than one. Driven (A7): rungs planted at 2 turns it red.
