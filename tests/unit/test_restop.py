@@ -308,13 +308,22 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
     tmp_path: Path, size: int, held_on_day_3: int
 ) -> None:
     """The broker has no market on day 2: the third is told, then sent again under a new id on
-    day 3. A buy of under 3 shares has no third, and its stop never rises to the buy price."""
-    bars = [Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in ((0, "10"), (1, "11"), (3, "11.5"))]
+    day 3. A buy of under 3 shares has no third, and its stop never rises to the buy price.
+    R is 0.3, so +1R (10.3) comes before the 5% lock (10.5): only the raise to the buy acts."""
+    bars = [
+        Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in ((0, "10"), (1, "10.4"), (3, "11.5"))
+    ]
     broker = Pretend({LINE: bars}, {})
     book.record_rates(tmp_path, DAYS[0], POUNDS)
     broker.open(DAYS[0])
     buy = Order("d-rule-1", LINE, size, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
     book.send(tmp_path, broker, buy, ROOM)
+    kept = {
+        **book.levels(tmp_path),
+        "d-rule-1-stop": Decimal("9.7"),
+        "d-rule-1-risk": Decimal("0.3"),
+    }
+    book_parts.keep(tmp_path / book.STOPS, [book.LEVELS, *kept.items()])
     told: list[book.Sent] = []
     for i in (1, 2, 3):
         broker.open(DAYS[i])
@@ -326,7 +335,7 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
     assert [s.filled for s in told] == (
         [0, 3] if size == 9 else []
     ), "told on the day with no market"
-    assert broker.resting_stops()["A"][1] == Decimal("10.75")
+    assert broker.resting_stops()["A"][1] == (10 if size == 9 else Decimal("9"))
 
 
 def test_a_link_lost_moving_one_lines_stop_names_that_line_and_every_other_stop_moves(
