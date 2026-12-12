@@ -1733,31 +1733,12 @@ Pinned figures moved, each re-derived by running the first rung on the same seed
   default is a cost of keeping to the claim (test_lab_folds and test_lab_plateau build
   `Priced` too and are another lane's files); the ask to make it required is under Remains.
 
-## 15 Nov - the lab's ceiling rises by 400 lines, by his yes
+## 15 Nov - the lab's ceiling rises to 8,000, then 12,000 lines, by his rulings (since superseded)
 
-His rulings (then to 8,000; since superseded), Sun 15 Nov 2026 in chat, each of three options: ~13:20
-"Raise research by 400" (to 7,400, for spec-epon's blocks in `lab/blocks.py`); ~16:00 "Raise to
-8,000" (five ladder pull requests, #342 #350 #351 #352 #354, were green but for
-`test_the_tree_is_inside_this_phases_ceiling`; the 13:20 rise had not counted the rungs already
-building, the coordinator's error, so the runner holds a card on the ceiling before a session
-starts). The desk's ceiling was unchanged at 10,500; the trading path untouched.
-
-## 15 Nov - the lab's ceiling rises from 8,000 to 12,000 lines, by his ruling
-
-In `BUDGET.json`, `lab_lines` goes from 8,000 to 12,000 for phases `3-money-paper` and
-`4-ladder`. The desk's ceiling is unchanged at 10,500. The lab is research code; the trading
-path is untouched.
-
-Why: main's lab held 7,690 lines with about 417 more riding the train, so 8,000 was full
-before the rest of LADDER READY's chain (rung-dsr, rung-folds, rung-trials-cluster,
-ladder-catalogue, spec-variants, ladder-gate, grid-chain, spec-epon's last slices,
-rung-registry, pool-unit; about 900-1,200 lines by their estimates) could land.
-
-His ruling, Sun 15 Nov 2026 ~16:30, in chat with the coordinator, offered 9,500 with or
-without a matching desk cut, or a hold to Tuesday: "for research, set to 12000 and we can
-iteratively refactor later". The refactor is owed: the rung registry, consolidation and the
-fan-in guard's split cards are expected to shrink the lab, and retire-epon deletes 1,593 desk
-lines.
+His words, Sun 15 Nov 2026 in chat: ~13:20 "Raise research by 400" (to 7,400, for spec-epon's blocks); ~16:00 "Raise to
+8,000" (#342 #350 #351 #352 #354 were green but for the ceiling); ~16:30 "for research, set to 12000 and we can
+iteratively refactor later". The desk's ceiling stood at 10,500; the trading path untouched.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 
 ## R-RUNNER-180 - the paper Gateway's wait, measured (Sun 15 Nov 2026, PAPER lane)
 
@@ -3882,3 +3863,9 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 ## 2026-12-12 — Monday's US stream: carded
 His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable, paper-day-figure-names-its-base, rungs-family-reads-its-own-lines; money-door-pound: met. max_open_plan_boxes 18 -> 22.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
+His words, Sat 12 Dec 2026 08:4x, of lab/ standing 10 lines under its 20,500: "increase the limit." lab_lines 20,500 -> 22,500 in
+3-money-paper: room for the Monte Carlo rung, EPON's speed cards and his ladder review's outcome. Of the card that would have
+deleted `lab/montecarlo.py` to make that room: "do not remove the monte carlo testing rungs". rungs-delete-montecarlo is cut unbuilt.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling, tests/unit/test_lab_montecarlo.py::test_the_command_resamples_each_cell_once_and_again_only_a_changed_one
