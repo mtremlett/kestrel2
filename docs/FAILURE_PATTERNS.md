@@ -131,7 +131,7 @@ check reads a session's question against the recorded rulings. Twin, 8 Dec (O376
 **18. The hand list beside the code.** A rule kept by hand drifts from what the code does: the
 trading-path merge hold missed `desk/bars.py`, which the trading day imports (16 November);
 conformance was scheduled inside the desk's rounds; a job pointed at a moved function; the hourly
-report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#2217, #2353);
+report repeated a state long past. Twins: `lab/basket.py`'s own date lookup (#2217, #2353), then its own calendar, capital and stress book (#4695, #4814, #4854);
 `desk/keeper_live.py`'s own list of spans, so 15m and 30m never came (O12); `lab/universe.py`'s
 hand-typed list named lines the broker cannot (IAD, IHG, JMGI), so EPON waited (#2601, 29 Nov); `desk/live.py`'s gateway client ids, picked by hand per job, met two jobs on one id live (#2321; 7 Dec 226: London 0 of 13 kept, #3476).
 → *Caught by:* rounds kept once in the runner; the report reads now; `test_lab_basket.py` plants
@@ -196,7 +196,7 @@ was met live. The same matrix, its rows run through `book.send`, is the table fo
 wait 120 seconds for its fill (da70408), while the runner still killed the whole desk step
 at 240 seconds: London's round died mid-send (20 November 08:22).
 Twin: `desk/supervisor.py` (fe046e46, e4066de3) held the desk's step by its own clock, not `paper.STEP_SECONDS`. → *Caught by:* the runner's drive `drive_atjobs`: the desk step's timeout is at least its
-worst-case waits plus a margin (6 orders x 120 s + 60 s; now 900 s).
+worst-case waits plus a margin (6 orders x 120 s + 60 s; now 900 s). Twin, 11-12 Dec: one time limit carried down `desk/paper.py` (bars, dial, talk, receive, the socket read) and its callers `desk/live.py`, `desk/keeper_live.py` one layer a fix, each met live at the next layer that dropped or re-wrapped it (#4718, #4745, #4778, #4780, #4785, #4891, #4897, #4905). → *Caught by:* `test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline`. *Debt:* every ending through every door in one test (paper-one-limit-every-ending).
 
 **25. The order the desk withdrew, never sent again.** An order id is fixed for its day, so
 an order the desk's own recovery cancelled at 0 filled answers every later send with its
