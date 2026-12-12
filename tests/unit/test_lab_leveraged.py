@@ -8,12 +8,9 @@ import pytest
 from lab import leveraged
 from lab.bills import Month
 
-DAYS = [date(2020, 1, 1) + timedelta(days=i) for i in range(400)]
+DAYS = [date(2020, 1, 1) + timedelta(days=i) for i in range(1100)]
 INDEX = [(d, Decimal(100) + i % 7 + i // 10) for i, d in enumerate(DAYS)]
-BILLS = [
-    Month(date(y, m, 1), Decimal(2), "TB3MS")
-    for y, m in [(2019, 12)] + [(2020, k) for k in range(1, 13)] + [(2021, 1)]
-]
+BILLS = [Month(date(2019 + k // 12, k % 12 + 1, 1), Decimal(2), "TB3MS") for k in range(48)]
 FEE, SPREAD = Decimal("0.0095"), Decimal("0.005")
 
 
@@ -28,6 +25,8 @@ def test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused() -> None:
     assert leveraged.checked(fund, real) is fund
     with pytest.raises(ValueError, match="a year, the real fund"):
         leveraged.checked(fund, made(fee=Decimal("0.019")).closes)
+    with pytest.raises(ValueError, match="does not follow"):
+        leveraged.checked(fund, fund.closes[::-1])
     with pytest.raises(ValueError, match="fewer than two days"):
         leveraged.checked(fund, [(date(2030, 1, 1), Decimal(1)), (date(2030, 1, 2), Decimal(1))])
 
