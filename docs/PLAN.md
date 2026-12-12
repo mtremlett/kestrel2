@@ -760,6 +760,33 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-five-minute-question-callers-limit; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds}
 - [ ] **The data-quality red line says which price source refused each hole it could not fill, and its words** (set aside job-quality-red2-1145199638, root-blocker row 67: job quality RED twice on 3LGO's 7 sessions missing from 2015-06-08, its record only saying "unfilled N", so it cannot tell a source that refused from one that answered empty and the hole is asked again forever; pattern 10, the silent failure)
       {id: data-quality-red-names-refusals; outcome: fl; evidence: job-quality; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line}
+- [ ] **A daily or intraday history question waits long enough to hear IBKR's answer, and one late line never costs the lines after it**
+      (red record job-data-record: Fri 11 Dec 23:56, 3LGO, 2MU, SMGB and the lines after "no 1d bars heard in 30 s of asking"; measured
+      on the paper gateway Sat 12 Dec 00:12: VUAG's ten daily bars came whole after 30.1 s, SPY had no answer in 110 s with ushmds at
+      2105; pattern 24, one job's wait given to another: `paper.bars` was given its own `HISTORY_SECONDS`, `desk/history.py` was not).
+      Root: `history.ask` ends at `paper.SECONDS` (30, measured for an account read), and `gather`, `run` and `recent` dial a plain talk,
+      whose socket step is the same 30 s, so an answer of 30.1 s is always lost; then `gather` refuses every later line unasked. Fix: one
+      constant in `desk/history.py`, `ANSWER_SECONDS` = 45 (the 30.3 s measured and half again), is `ask`'s wait, and the three dial
+      `paper.Slow(talk, ...)` so no socket step is shorter than it. `gather` asks its lines (at most `MOST`) side by side on its one
+      conversation, each under its own request id, and reads answers by id until all are in or ONE `ANSWER_SECONDS` is spent: twelve
+      lines asked in turn at 30 s would pass the keeper's 240 s. A line unheard is refused in today's words, by name; every line heard
+      is kept, whatever the order; a refusal naming pacing still waits `PACING`. No retry. Gate, written first: a scripted gateway
+      whose clock gives IDTL's bars at 30.2 s, VUAG's before it and nothing for AAPL: `gather` keeps VUAG and IDTL, names AAPL alone
+      as unheard, and ends within `ANSWER_SECONDS`; today IDTL is lost and AAPL is never asked. The O370 check beside it keeps its
+      meaning, its "rest unasked" words giving way to this. Model: sonnet.
+      {id: data-history-answer-heard; outcome: fl; evidence: job-data-record; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_an_answer_at_thirty_seconds_is_kept_and_a_silent_line_costs_no_other_line}
+- [ ] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
+      (red record: ladder-epon-2026-12-11-store-read-stalled; root-blocker row 69): on Fri 11 Dec EPON's four workers made no progress
+      from about 23:20 until the pool ended them at 23:49:58, and its first 1,965 cells are FAULT ("no progress for 1800 s, worker
+      idle"). Their dumps stand in `bars._read`'s one SELECT on `market_history.db`, at about 0.02 of a core with nothing read from
+      disk (measured 23:47). The greenkeeper (ended 23:52:26 at that same line) and `quality` (begun 23:15, ended 23:52:09) were open
+      over the same time. The next rule's workers loaded 6 GB each in four minutes, so the read is not merely slow. `READ_SECONDS`
+      (120) never fired: its clock is looked at only each `PROGRESS_STEPS` (1,000,000) of SQLite's steps, which a blocked or short
+      read never reaches. Root, NOT yet proved, found first by reproducing it: what those readers waited on (each other, a writer or
+      a checkpoint). Then that wait goes, and the limit holds by the wall clock whatever SQLite is doing. No limit is raised. Gate,
+      written first: a read planted to block before its first step ends as `StoreWait` within its limit, naming the file and the
+      line, and a second reader of the store is served meanwhile. Model: sonnet.
+      {id: data-stalled-read-ends-on-the-clock; outcome: ag; evidence: ladder-epon-2026-12-11-store-read-stalled; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line}
 
 ## Phase 2 — the money path, in simulation
 
@@ -3620,7 +3647,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       publish re-reads the 98 MB results file, and the pool's heartbeat stops with its workers. Root: the heartbeat goes on
       through publishing at its BEAT_SECONDS naming its phase ("publishing", "weather"); the set's cells come from the pass in
       hand and its bars from one `make()`. Gate, written first: a pass whose publish takes three beats writes three beats naming
-      its phase, with a second `make()` and a whole re-read of the results file forbidden. Model: sonnet.
+      its phase, with a second `make()` and a whole re-read of the results file forbidden. Already built: the work stands unlanded on
+      `lane/rungs-1211-154959-s1` (35722901), stopped only by lab/'s ceiling; it merges clean on main of Sat 12 Dec 00:18 and adds 43
+      lab lines where 40 are free since #4804: start from it, trim it to fit, never build it again. Model: sonnet.
       {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
 - [x] **A cell that fails the first rung is not run through the costly rungs, so a pass judges its 39,300 cells in a fraction of the time**
       (his Fri 11 Dec 16:5x, "'I'd do 1-3 first.'....yes"; red record: EPON judges about 5,900 cells an hour on 8 cores at 100%, a

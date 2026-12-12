@@ -28,13 +28,14 @@ from desk import (
     live,
     paper,
     placing,
+    risk,
 )
 from desk import conformance_parts as parts
 from desk.broker import Disconnected, Fill, Pretend, Report
 from desk.command import CAPITAL
 from desk.lines import LINES, REFERENCE, Line
 from desk.listing import Listing, Unlisted
-from desk.orders import Order, Refused, Sale
+from desk.orders import Order, Refused, Sale, Settings
 from desk.spans import Five
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -146,9 +147,20 @@ def test_the_runs_orders_are_on_the_line_that_traded_most_sized_by_the_desk_date
     with pytest.raises(ValueError, match="no plain line"):
         conformance.plan([], SPY, MON.date(), FX, STAMP, HOME)
     with pytest.raises(ValueError, match="VUAG: the store has no bar of 2026-11-16"):
-        conformance.plan(
-            [VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME
-        )  # Tuesday: Monday's
+        conformance.plan([VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME)
+
+
+def test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MSTR, 11 Dec: the room's shares took open risk past 3%; the gate refused the run's buy."""
+    at: Callable[[Order], Decimal] = lambda o: o.quantity * (o.price - o.stop)  # noqa: E731
+    whole, cap = _plan(monkeypatch).second, Decimal("0.01")
+    assert risk.open_risk_limit({}, at(whole), CAPITAL, cap)
+    monkeypatch.setattr(parts, "ROOM", Settings(CAPITAL, open_risk=cap))
+    capped = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second
+    assert 0 < capped.quantity < whole.quantity
+    assert not risk.open_risk_limit({}, at(capped), CAPITAL, cap)
 
 
 def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
