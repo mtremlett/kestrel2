@@ -113,7 +113,9 @@ def laid(
         last = read(line)
         on = f"{line.symbol}.{line.venue}"
         for todo in made:
-            row, setting = named[todo.strategy]
+            base, _, stop = todo.strategy.partition("|")  #: a stop's cells are its own surface
+            row, setting = named[base]
+            surface = f"{row}|{stop}" if stop else row
             found = last.get(tuple(batch.row(todo)), {"error": "never ran"})
             if "error" not in found and found["code"] != cell.LOADED:
                 found = {"error": f"kept under other code {found['code']}"}
@@ -121,7 +123,7 @@ def laid(
                 failed.append(f"{todo.strategy} on {on}: {found['error']}")
                 continue
             kept_as = batch.record(todo, found)
-            tried.setdefault((row, on), {})[setting] = judge(kept_as)
+            tried.setdefault((surface, on), {})[setting] = judge(kept_as)
     return Surfaces(tried, tuple(failed))
 
 

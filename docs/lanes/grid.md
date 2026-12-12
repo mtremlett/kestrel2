@@ -418,3 +418,13 @@ with recommended") is runner ops and `docs/PLAN.md`, outside the claim: left for
 - 12 Dec, grid-trawl-held-lines: `trawl.lines(data)` is the declared universe plus his WATCHLIST lines the history database holds (as the transfer study, grid-transfer-fits-on-held-lines); `main` prints its cell count first. Ruling "always go with recommended" (13 Nov): the grid-week restart and the re-dating of its wait in docs/PLAN.md are runner ops outside the lane's files (docs/PLAN.md), left to the runner.
 
 - 12 Dec, grid-transfer-names-unheld-fit-lines: `transfer.study` names each held line the store lacks (`Study.unheld`, the report line and the JSON), never drops it (pattern 10). The grid-week restart and its re-dating stay runner ops outside the claim, left for the runner (his "always go with recommended").
+
+## 12 Dec — the trawl runs each setting under his three stops (grid-trawl-runs-its-stops)
+Options: (a) keep counting the stops as trials while one cell ran, as before; (b) run a cell per stop. His 12 Dec
+"put three tests on all of the full grid backtests", "at least 3 exit strategies" settle it: (b). A setting's cell under
+a stop is `setting|<block>` (`presets.STOPS`: fixed 3, support trail 5/0.5, ATR ratchet 14/2/1, his 29 Nov), made by
+`rulebook.rule` with that block in the row's stop place; its trial is that cell's own name, so trials and cells are
+the same count and none is charged twice. The board reads each stop as its own surface against the row's whole family;
+a line's winner is the stop likeliest beyond luck (its rule names the stop), a FAULT is never hidden. Each stop replaces
+the row's stop block (the spec has one stop place); `lab/cell.py` is untouched. The grid-week restart and its re-dating
+(his "always go with recommended") stay runner ops outside the claim, left for the runner.
