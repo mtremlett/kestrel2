@@ -5,7 +5,7 @@ import socket
 import sqlite3
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -19,6 +19,7 @@ from desk.bars import Five, Source
 from desk.lines import POLLED_LINES, TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.spans import Timed
+from desk.store import Refused
 
 
 def test_a_line_with_no_one_minute_history_is_started_and_the_job_is_clean(tmp_path: Path) -> None:
@@ -108,27 +109,77 @@ def test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_clien
         assert len(held) == (line.symbol != "S07")
 
 
+class Held:
+    """One line that never answers, and the wait a round is handed in place of the wall clock: it
+    returns once the held line is asked and every other worker is done, noting the limit told."""
+
+    def __init__(self, symbol: str) -> None:
+        self.symbol, self.release, self.reached = symbol, threading.Event(), threading.Event()
+        self.threads: list[threading.Thread] = []
+        self.told: list[float | None] = []
+
+    def hold(self, line: Line) -> None:
+        """Called by the ask: the held line parks until the test ends."""
+        if line.symbol == self.symbol:
+            self.threads.append(threading.current_thread())
+            self.reached.set()
+            self.release.wait(30)
+
+    def wait(self, workers: Sequence[threading.Thread], seconds: float | None) -> None:
+        """The handed wait: no stopwatch, only the other lines' answers."""
+        self.told.append(seconds)
+        assert self.reached.wait(30), "the held line was never asked"
+        for worker in workers:
+            if worker not in self.threads:
+                worker.join(30)
+
+
+def test_the_wall_wait_returns_at_its_limit_leaving_a_worker_that_never_answers() -> None:
+    """The default wait production runs: it joins only up to `seconds` and leaves the worker
+    running (a daemon), so a request that never answers cannot hold a round past its limit."""
+    release = threading.Event()
+    worker = threading.Thread(target=lambda: release.wait(30), daemon=True)
+    worker.start()
+    keeper_live.wall([worker], 0.05)
+    assert worker.is_alive()
+    release.set()
+    worker.join(30)
+
+
+def test_a_rounds_deadline_is_the_wait_it_is_handed_never_the_wall() -> None:
+    """red record: the deadline tests raced a 0.3 s wall clock on a busy PC. `_answered` waits as
+    it is handed, is told its limit, and names the unanswered line with the others kept."""
+    now, held = datetime(2026, 11, 17, 10, tzinfo=UTC), Held("B")
+    lines = [Line(s, "LSE", "GBP", 1) for s in "AB"]
+
+    def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
+        held.hold(line)
+        return ()
+
+    got = keeper_live._answered(lines, now, ask, 2, 7.0, held.wait)
+    held.release.set()
+    assert got[lines[0]] == () and got[lines[1]] == Refused(f"{keeper_live.UNANSWERED} 7.0 s")
+    assert held.told == [7.0]
+
+
 def test_a_polled_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others(  # noqa: E501 - the box's named check
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """red record job-keeper-polled-5: an answer nothing limited ran past the runner's 1800 s and
     killed the round: it waits only POLLED_ROUND_SECONDS and counts the unanswered line stale."""
-    now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
+    now, hot, held = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT, Held("P0")
     lines = [Line(f"P{k}", "LSE", "GBP", 1) for k in range(3)]
-    monkeypatch.setattr(keeper_live, "POLLED_ROUND_SECONDS", 0.3)
-    release = threading.Event()
 
     def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
-        if line.symbol == "P0":
-            release.wait(30)
+        held.hold(line)
         price = Decimal(5)
         return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
 
-    started = time.monotonic()
-    words, requests, _ = keeper_live.polled_round(hot, lines, now, ask, 5, 3, keeper.SETTLED)
-    took = time.monotonic() - started
-    release.set()
-    assert took < 2 and requests == 3 and "1 stale" in words
+    words, requests, _ = keeper_live.polled_round(
+        hot, lines, now, ask, 5, 3, keeper.SETTLED, held.wait
+    )
+    held.release.set()
+    assert held.told == [keeper_live.POLLED_ROUND_SECONDS] and requests == 3 and "1 stale" in words
     for line in lines[1:]:
         assert len(bars.timed(hot, line, "1m", now - timedelta(hours=1), now)) == 1
 
@@ -371,51 +422,41 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
 
 
 def test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_other(  # noqa: E501 - the box's named check
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """124 failures in 24 h on 11 Dec: a history answer slower than the runner's 55 s killed the
     round with nothing kept: it waits only MINUTE_ROUND_SECONDS, names the unanswered line."""
-    now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
+    now, hot, held = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT, Held("IDTL")
     lines = [Line("VUSA", "LSE", "GBP", 1), Line("IDTL", "LSE", "GBP", 1)]
-    monkeypatch.setattr(keeper_live, "MINUTE_ROUND_SECONDS", 0.3)
-    release = threading.Event()
 
     def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
-        if line.symbol == "IDTL":
-            release.wait(30)
+        held.hold(line)
         price = Decimal(5)
         return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
 
-    started = time.monotonic()
-    words, stale = keeper_live.minute_round(hot, lines, now, ask)
-    took = time.monotonic() - started
-    release.set()
-    assert took < 2 and "1 stale" in words
-    assert stale == ["IDTL: IBKR history unanswered within 0.3 s"]
+    words, stale = keeper_live.minute_round(hot, lines, now, ask, held.wait)
+    held.release.set()
+    assert held.told == [keeper_live.MINUTE_ROUND_SECONDS] and "1 stale" in words
+    assert stale == [f"IDTL: {keeper_live.UNANSWERED} {keeper_live.MINUTE_ROUND_SECONDS} s"]
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
 
 
 def test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others(  # noqa: E501 - the box's named check
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """red record job-keeper: one request that never answers held the whole round to the runner's
     240 s: with seven lines it ends at its own limit, names that line and keeps the six."""
-    now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
+    now, hot, held = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT, Held("L3")
     lines = [Line(f"L{n}", "LSE", "GBP", 1) for n in range(7)]
-    monkeypatch.setattr(keeper_live, "FIVE_ROUND_SECONDS", 0.3)
-    release = threading.Event()
 
     def ask(line: Line, when: datetime) -> tuple[Five, ...]:
-        if line.symbol == "L3":
-            release.wait(30)
+        held.hold(line)
         price = Decimal(5)
         return (Five(when - timedelta(minutes=10), price, price, price, price, 1),)
 
-    started = time.monotonic()
-    told = keeper_live.rounds(hot, lines, now, ask, lambda *_: (), keeper.SETTLED)
-    took = time.monotonic() - started
-    release.set()
-    assert took < 2.3 and "6 of 7 lines kept" in told[0][0]
+    told = keeper_live.rounds(hot, lines, now, ask, lambda *_: (), keeper.SETTLED, held.wait)
+    held.release.set()
+    assert held.told == [keeper_live.FIVE_ROUND_SECONDS] and "6 of 7 lines kept" in told[0][0]
     assert "unanswered: L3; " in told[0][0]
     assert [bool(bars.sources(hot, line, bars.FIVE)) for line in lines] == [
         n != 3 for n in range(7)
