@@ -3500,6 +3500,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       planted rule that earns only in up days passes with its weather named and not without; a label never reads a later close; a changed
       weather raises the count. A6 blind review. Model: opus.
       {id: rungs-rule-judged-in-its-weather; outcome: ag; evidence: his-2026-12-12, REG-01; after: rungs-five-checks; files: lab/catalogue.toml, lab/spec.py, lab/basket.py, lab/weather.py, lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_basket.py, tests/unit/test_lab_weather.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}
+- [ ] **A leveraged fund is judged through 2000 and 2008, and set LEV is run on the five checks** (his Sat 12 Dec "make use of leveraged ETFs to help us get to this goal";
+      STR-18, his paramount case; red record: set LEV was built on 14 Nov and has published no result, and the real funds start in 2010, so no test of one has met a
+      crash that halves an index twice). Root: a leveraged line has only its own short history. A modelled daily history is made once from the index fund's closes:
+      the fund's multiple of the day's move, less its yearly fee and the cost of borrowing (multiple less one, at `lab/bills.py`'s short rate and a spread), for
+      3x and 2x QQQ and SPY from the index fund's first bar. It is named as modelled in every table and is never priced as a line the desk can buy; the line traded is the
+      London fund. Measured 12 Dec outside the repository: the same sum gives 37.3% a year beside TQQQ's real 37.5% since 2010, and 29.9% beside UPRO's 29.5% since 2009.
+      LEV's six rules, unchanged, are then judged on those histories by the five checks, on LEV's own trial count, after EPON's pass. Gate, written first: the modelled
+      fund is within one point a year of the real one over the days both have, or it is refused; a planted rule that earns only after 2010 fails; no day reads a later
+      close. The sizing of a leveraged line (by what it controls, his 13 Nov) is not touched. A6 blind review.
+      {id: rungs-leveraged-through-crashes; outcome: ag; evidence: his-2026-12-12, STR-18; after: rungs-five-checks; files: lab/ladder_set_lev.py, lab/leveraged.py, manifest/rungs.toml, tests/unit/test_lab_leveraged.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_leveraged_fund_matches_the_real_one_and_a_rule_is_judged_through_both_crashes}
 - [ ] **A short-term rule is judged by the same five checks as a daily one, on its pooled book, with the same bars** (his Sat 12 Dec "will our setup cater for this
       timeframe and intra-day strategy testing?"; `intraday.judge_set` asks the first rung alone, a line at a time, so no intraday rule can pass anything): Root: set
       INTRADAY runs its two rules on `DEEP_LINES` alone; each rule's trades on every line are one book, its gain a day the sum of that day's trades, and that book goes
