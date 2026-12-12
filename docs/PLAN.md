@@ -143,6 +143,11 @@ Checked 20 Nov (MONEY, s2): R-PAPER-35's field is on main (#1102) and set in day
 Checked 20 Nov (MONEY, s7): no blocking request is open; R-PAPER-30 (size the 0.05% half-spread, `orders_parts.HALF_SPREAD`/`SLIPPAGE` from one real VUAG buy 0.09 and sale 0.14 below the pretend close) needs a day of fills and moves golden numbers (B5), so it waits for more conformance tapes; nothing built.
 Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half is on main (`day.run(killed=...)` refuses a killed strategy's buys); what is left is reading `promotion.standing` into that set, which `desk/` may not import (lab wall) and whose caller `desk/running.py` is PAPER's; nothing built.
 
+- [ ] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN** Red record: greenkeeper 12 Dec 15:01-16:08, six reds
+      naming IWN while each pass had ended and the gateway was the fault. Root: `desk/bars.py:357`: `within` hands the fault to the caller and raises it again on its own
+      thread, which prints a traceback the runner reads as the job's last word; `quality.cell` had caught it. The thread hands it over and ends. IWN is watched at one
+      minute alone (his 29 Nov) and needs no five-minute bars.
+      {id: data-read-thread-tells-once; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed}
 - [x] **A resident keeper holds the US lines' trade streams**
       {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
 - [x] **In session a US line's five-minute bars come from its streamed minutes**
@@ -1875,6 +1880,11 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (GRID; LAD-03, B6; his 12 Dec "FIX AT ROOT" of the grid's 0 winners.) Measured 12 Dec on planted edges, 35 lines,
+      1,680 trials: a true yearly Sharpe of 1.09 won 5 of 5, 0.76 won 2 of 5, 0.53 none, no edge none of 3. The misses were folds at a positive t under 2, where the five checks fail a year
+      only when it is two errors below nothing; the board also asks a plateau, which they do not. Wanted: the ALL row asks `verdict`'s own years and luck answers, one home, the family's
+      whole trial count kept; a single line's row is unchanged. No figure is picked to let a named rule through: the planted worlds, no edge among them, are in the test. A6 blind review.
+      {id: grid-pooled-row-by-the-five-checks; outcome: ag; evidence: his-2026-12-12; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does}
 - [ ] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one** (GRID; his 12 Dec "ensure the strategies are all logically split into sub-files".) Every spec row
       now ends the one `lab/catalogue.toml` (1,085 lines, 47 rows), so two lanes adding rows clash at the same line. Wanted: the one reader takes that file and every `.toml` of a
       catalogue folder beside it, in name order; a row named twice is refused by name; today's rows, keys and trades unchanged, so no kept cell is thrown away. The rows move later.
@@ -2379,6 +2389,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
+- [ ] **Every catalogue rule EPON does not judge stands in a set of ten, named before any result, chained after EPON** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03.) 47 rules in the
+      catalogue, 20 in EPON, 2 are measuring baselines: 25 to place, in sets of at most ten by family (trend and breakout, mean reversion, the rest), the video and revert rows joining the
+      next set as they land; each new set of rows is its own file in the catalogue folder. Each set pools by the five checks under its own name in `ladder_sets.SETS`; a rule in no set fails a test, as does one in two. A rule another set already judges
+      stays there. Family trials counted as today, no bar moved. A6 blind review.
+      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/ladder_sets.py, lab/ladder_set_first.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
 - [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
 - [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,

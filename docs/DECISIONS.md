@@ -3829,10 +3829,6 @@ His words, 12 Dec: "put three tests on all of the full grid backtests, not just 
 The three are his own of 29 Nov, already built as blocks (`lab/block_stops.py`): fixed, support trail, ATR ratchet; a setting's own exit stays beside them as the fourth. A setting is judged on all its tickers pooled, never on its best one: among millions of tries the best single ticker is luck.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-12 — One more open card: the chain gets files of its own
-His words, Fri 11 Dec 11:5x: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 27 -> 28, one card, `grid-chain-own-place`, a fault in the full grid he asked for. EPON's register keeps every variation; the five checks charge luck by the rules tried, so no bar moves.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
 ## 2026-12-12 — His ten video strategies, for L5 after EPON
 His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy to do this. probably after epon.": max_open_plan_boxes 22 -> 28, five cards (`rungs-ten-*`) for the ten rules, the video's own settings, long only, one set of their own.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
@@ -3847,3 +3843,7 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 ## 2026-12-12 — Six rulings changed on his yes
 His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations." The bottleneck gets work first, not only: stall causes, written cards, then the put-off requirements. Fresh prices: traded lines and the ladder's first. A seat hands over later (`relay.py`). No closing paste box. His hours are no build rule. No Fable for reviews.
 Check: drive: drive_relay
+
+## 2026-12-12 — Saved cards move up: the open-card ceiling rises again
+His words, Fri 11 Dec: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 28 -> 31.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
