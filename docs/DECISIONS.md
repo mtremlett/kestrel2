@@ -3841,7 +3841,7 @@ His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the on
 Check: drive: drive_restart
 
 ## 2026-12-12 — Seven carding notes of 11 and 12 Dec, in one
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for red records: SimCity's two promises, EPON's one worker, US conformance, fills-replay, EPON's first table, the price history's 30 s wait, the stalled read, Monday's US stream; and, 12 Dec, 19 -> 21: two ladder cards read as "plainly over one session" cut in three each.
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for red records: SimCity's two promises, EPON's one worker, US conformance, fills-replay, EPON's first table, the price history's 30 s wait, the stalled read, Monday's US stream; and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
