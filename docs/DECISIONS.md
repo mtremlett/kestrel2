@@ -3840,3 +3840,7 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 ## 2026-12-12 — His ten video strategies, for L5 after EPON
 His words, 12 Dec: "add all 10 cards and run them through L5 when you are happy to do this. probably after epon.": max_open_plan_boxes 22 -> 28, five cards (`rungs-ten-*`) for the ten rules, the video's own settings, long only, one set of their own.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — The stalls of 11 and 12 December, cut into ten-minute cards
+His words, 12 Dec: "I need all previous blockers and issues to be mitigated. we need to build and land all remaining cards and we need to have card duration times below 10 minutes.": max_open_plan_boxes 28 -> 45, each stall and each card set aside as too big cut to one concern. The shuffled search is information, never a gate.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
