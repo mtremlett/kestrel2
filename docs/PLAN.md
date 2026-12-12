@@ -968,12 +968,6 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-door-slippage; files: lab/slippage.py, tests/unit/test_lab_slippage*.py}
 - [x] **The day's money prices at the rate it is handed** (one door for the pound, step 1 of 2; re-cut by chat 507, 8 Dec:
       {id: money-pound-day-money; files: desk/day_money.py, desk/day.py, desk/day_parts.py, desk/day_told.py, tests/unit/test_day_money.py; check: tests/unit/test_day_money.py::test_the_days_money_prices_at_the_rate_it_is_handed_never_the_rates_file}
-- [ ] **One door, the desk's pound** (step 2 of 2; his 22 Nov "paramount": every price from the databases alone): the rate
-      the day hands down comes from the database (`keeper.pound`, the Desk's `rates` door), never `rates.csv`, which stays
-      an audit record: `day.run` and `day.trade` take `rate: book.Rate` from their callers (rounds, SimCity's world and
-      command, the scenes) and hand it to step 1's readers and the book's priced fills. SimCity's own rates already
-      come from `keeper.pound` (#2149). Gate, written first: rates.csv disagreeing with the database loses
-      {id: money-door-pound; outcome: fl; evidence: his-2026-11-22; files: desk/day.py, desk/day_parts.py, desk/day_told.py, desk/book.py, desk/book_parts.py, desk/rounds.py, desk/simcity_world.py, desk/simcitycmd.py, desk/simcity_fills.py, tests/scenes/test_scenes.py, tests/unit/test_day.py, tests/unit/test_book.py, tests/unit/test_simcity.py; after: money-pound-day-money; check: tests/unit/test_day.py::test_rates_csv_disagreeing_with_the_database_loses}
 - [x] **Fault, the deep run (A3: a red deep test is a fault):** (#1813: ledger opened once per change, 50,412 -> 228 opens on the fixture night) deep SimCity on 067062cd ended 22 Nov 22:37
       {id: money-ledger-once; files: desk/book_parts2.py, desk/book.py, desk/day.py, desk/day_money.py,
       tests/unit/test_book*.py, tests/unit/test_day*.py, tests/unit/test_simcity*.py}
@@ -1148,12 +1142,23 @@ day's trading and reconciliation are built, and any broker can stand behind them
       and the row.
       {id: money-parked-row-named; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_blank_line_in_the_parked_file_is_no_row_and_a_short_row_is_named}
 
-- [ ] A buy whose venue's index line is missing from the day's prices is refused naming the index, never passed by the
-      market filter without a word (his 26 Nov ruling R-RUNNER-544; canon A2): trend.py:34 `_under(archive.get(index,
-      ()))` reads a missing ISF or SPY as too young and refuses nothing, for the day, zoo and incubation rounds alike.
-      Root: `trend.refusal` tells an index absent from the archive apart from one too young, and refuses with a GATE
-      reason naming it.
-      {id: money-trend-index-absent; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; files: desk/trend.py, tests/unit/test_trend.py; check: tests/unit/test_trend.py::test_a_buy_with_its_venues_index_line_missing_from_the_archive_is_refused_naming_the_index}
+- [ ] **A round made again keeps its market filter: the index line's bars are handed to it, and the index line itself is never
+      traded by it** (first half of set-aside money-trend-index-absent; found live in `desk/rounds.py` by its run of 9 Dec 02:31): when
+      orders the desk cancelled or carried go again, `_round` keeps only those lines' bars (`only`), so ISF or SPY drops out and
+      `trend.refusal` passes every re-sent buy. Root: the round hands the filter its venue's index bars beside the lines it may
+      trade, one path for a first round and a round again. Gate, written first: a round again for one London line, its index closed
+      under its 200-day average, sends no buy and names the index; with the index above it the buy goes, and no order in ISF is
+      made. Money path: A6 blind review. Model: sonnet.
+      {id: money-again-keeps-its-index; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; files: desk/rounds.py, tests/unit/test_rounds_index.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_index.py::test_a_round_made_again_still_refuses_a_buy_under_its_venues_index_and_never_trades_the_index}
+- [ ] **A round whose venue's index line has no fresh bars buys nothing, naming the index; its sells and stops go on** (second half; his
+      26 Nov ruling R-RUNNER-544; canon A2): `trend._under` reads no bars as too young, so a parked ISF or SPY passes every buy.
+      Re-cut: refusing inside `trend.refusal` broke about 90 tests over 15 files, whose worlds call `day.trade` with no index
+      (9 Dec). Root: the round decides it, where it already knows (`_round`'s `index in out`): its buys, the zoo's and
+      incubation's too, are refused through the same GATE reason, and SimCity's worlds, which pass through the
+      round, are given their index lines (test_running's desk: paper-test-desk-holds-its-index). Only those worlds change; `day.trade`'s own tests do not. Gate, written first: a round
+      with ISF parked refuses a London buy naming ISF and still sends that line's sell; with ISF fresh the buy goes. Money path:
+      A6 blind review. Model: sonnet.
+      {id: money-trend-index-absent; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; after: money-again-keeps-its-index, paper-test-desk-holds-its-index; files: desk/rounds.py, desk/trend.py, desk/simcity_world.py, tests/unit/test_rounds_index.py, tests/unit/test_trend.py; check: tests/unit/test_rounds_index.py::test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_and_still_sells}
 - [x] A line the book holds under supertrend whose served bars are too few for a band is held (its stop guards it) and
       {id: money-supertrend-held-no-band; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_line_the_book_holds_under_supertrend_with_too_few_bars_for_a_band_is_held_and_every_other_line_decides}
 - [x] Grimes's wide bar needs the 10 bars before it with some range among them; with fewer, or all ranges zero, it is no
@@ -2194,6 +2199,12 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-quiet-wait-leaves-the-wire-readable; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_read_that_timed_out_is_asked_again_and_gives_the_whole_message}
 - [ ] **A conversation the caller means to hold open (the resident US stream) runs to the caller's own time limit, never the door's 150 seconds** (red record: job-keeper-live; reproduced Sat 12 Dec on 2064b5db: `keeper_live.hold` dials with `seconds=live.QUIET` and no Slow, so `paper.dial` gives it the overall limit max(20, FILL_SECONDS + SECONDS) = 150 s; after that every read raises 'the overall time limit of the conversation is spent', which the stream takes for a quiet spell, so it spins deaf (about 470,000 empty reads a second), and a trade sent afterwards is never read; pattern 24). Root: `paper.dial` takes the caller's overall limit (`within`, default unchanged) apart from the wait at each step, so a talk can wait QUIET at each step and run until New York's close; the stream passing its limit is DATA's own next card, not this one. Gate, written first: with the door's default limit made short, a talk dialled with a step of 0.05 s and `within=1` still reads a message sent at 0.5 s; today it raises the spent limit. Money path: A6 blind review. Model: sonnet.
       {id: paper-dial-takes-callers-whole-limit; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_talk_given_its_callers_overall_limit_reads_on_past_the_doors_default}
+- [ ] **The tests' desk holds its venues' index lines, so MONEY can refuse a buy when the index is missing** (blocks
+      money-trend-index-absent; his 26 Nov ruling R-RUNNER-544): `test_running._desk`, used by 12 test files, is given bars for its own
+      lines only, never ISF or SPY, so a round that rightly refuses a buy with no index would refuse every buy there. Root: `_desk`
+      gives both index lines of `trend.INDEX` the same flat bars VUAG has; a caller's own bars still win. Tests only, no desk code.
+      Gate, written first: `_desk`'s saved bars hold each venue's index line. Model: sonnet.
+      {id: paper-test-desk-holds-its-index; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; files: tests/unit/test_running.py; check: tests/unit/test_running.py::test_the_tests_desk_holds_each_venues_index_line}
 - [ ] **A conversation's spent time limit is told apart from a quiet spell, so no caller that waits out silences can mistake it for one and spin deaf** (red record: job-keeper-live; reproduced Sat 12 Dec on 2064b5db: once `paper._Deadline`'s overall limit is spent, every read raises the same plain `TimeoutError` as a step's silence, so `keeper_live.hold`'s quiet-spell catch swallows it for ever; pattern 10, the silent failure). Root: `_Deadline.read` raises `paper.Spent`, a `TimeoutError` naming the limit in seconds, when the whole limit is gone, and a plain `TimeoutError` for a step's silence alone; every caller that catches `TimeoutError` today is unchanged; the stream re-raising `Spent` is DATA's own next card. Gate, written first: over a socket pair, a step's silence raises a TimeoutError that is not `Spent`, and the next read after the limit raises `Spent`. Money path: A6 blind review. Model: sonnet.
       {id: paper-spent-limit-never-a-quiet-spell; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_spent_overall_limit_is_told_apart_from_a_steps_silence}
 
