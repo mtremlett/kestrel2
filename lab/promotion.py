@@ -4,22 +4,24 @@ paper trades, net positive (STR-17, LAD-11).
 
 BEFORE PAPER. A candidate is a strategy of the desk's with the ladder's own row for its BASKET
 (`lab/basket.py`: its lines pooled, set beside their market; easing 2, R-RUNNER-225, O193), never
-a bare word and never a line's row: a line alone promotes nothing. Every rung asked of a basket
-(`basket.asked`, every rung asked of a line and its retail rung) said on it; the one verdict rule
-(`verdict.one_answer`: hard gates, scored rungs, the yearly stop) read again a pass, and the row
-saying the same, so one WEAK scored rung passes and one failed hard gate never does; and no rung
-listed unrun on it, reproduction among them: a rule no author's test binds is judged on
-determinism, a rule one binds is reproduced first (rungs-eponymous), and a row written before either
-(`verdict.NO_FIGURE`) is held back as unrun (O95 I9). It is one of the desk's five or an eponymous
+a bare word and never a line's row: a line alone promotes nothing. The five checks
+(`basket.asked`: costs, luck, years, market, survival) said on it, read again by the one rule
+(`verdict.five_checks`) a PASS, and the row saying the same; no rung is listed unrun on it,
+reproduction among them: a rule no author's test binds is judged on determinism, a rule one
+binds is reproduced first (rungs-eponymous), and a row written before either (`verdict.NO_FIGURE`)
+is held back as unrun (O95 I9). It is one of the desk's five or an eponymous
 rule (`lab/rulebook.py`), each graduating by the same gate; and with its kill condition: the
 numbers, written down before its first paper trade, at which it is stopped. Its line was judged for
 luck at its set's full count of trials, every one its register holds: a line judged when the
 register held fewer is luck corrected for less than was tried (rungs-eponymous). Written first,
 because a limit chosen while the losses are being watched is always a little further off. A
-candidate without the pass or without the condition cannot be made at all. The condition is two
-measured things, either one enough: its paper profit after every cost fallen so many pounds beneath
-its highest point (nothing made, until it has been ahead), or so many trades lost in a row. A fall
-deeper than the desk-wide stop's (AG-05) is no condition, and is refused.
+candidate without the pass or without the condition cannot be made at all. It carries the places it
+may trade at, no more than its Monte Carlo drew the book at (`passed_size`, from its survival
+rung); the sizing path that reads it is not built here. The
+condition is two measured things, either one enough: its paper profit after every cost fallen
+so many pounds beneath its highest point (nothing made, until it has been ahead), or so many
+trades lost in a row. A fall deeper than the desk-wide stop's (AG-05) is no condition, and is
+refused.
 
 ON PAPER. The facts are the desk's own ledger's: its fills (`book.fills`) and the round
 trips made of them (`book.round_trips`), in pounds after every cost of both legs; nothing is
@@ -84,7 +86,7 @@ from lab.ladder_kept import Kept
 from lab.progress import PLAN
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
-from lab.verdict import HARD, INCUBATE, SCORED, SHARPE_STOP, one_answer
+from lab.verdict import INCUBATE, five_checks
 from lab.verdict_parts import _keep
 
 #: The rules that may graduate to paper: the desk's five and every eponymous rule.
@@ -93,8 +95,8 @@ RULES = frozenset(STRATEGIES) | frozenset(eponymous())
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
 DEEPEST = Settings(CAPITAL).peak_fall * CAPITAL
-#: The rungs the one verdict rule reads off the basket's row; its yearly rung is the yearly stop.
-READ = (*HARD, *SCORED, "yearly")
+#: How its survival rung says the places its Monte Carlo drew the book at (`book_fall.judge_book`).
+PLACES = re.compile(r"books of (\d+) places")
 
 
 @dataclass(frozen=True)
@@ -151,24 +153,41 @@ class Candidate(_OnPaper):
         """Its name on the book: the desk's rule itself."""
         return self.rule
 
+    size: int  #: the places it trades at, at most the Monte Carlo's own (`passed_size`)
+
     def __post_init__(self) -> None:
         if self.strategy not in RULES:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
         _basket(self.strategy, self.ladder)
         super().__post_init__()
-        rungs, said = self.ladder.get("rungs", {}), self.ladder.get("answer")
-        graded = {name: _graded(rungs.get(name, [""])[0]) for name in READ}
+        rungs, said = self.ladder.get("rungs") or {}, self.ladder.get("answer")
+        graded = {name: _graded((rungs.get(name) or [""])[0]) for name in basket.asked()}
         answers = {name: said for name, said in graded.items() if said is not None}
-        if len(answers) < len(READ):
-            raise ValueError(f"{self.strategy} has not passed the ladder: no {READ} in {rungs}")
-        stop = None if answers["yearly"] is Answer.PASS else SHARPE_STOP + 1
-        verdict = one_answer(answers, stop)
+        if len(answers) != len(graded):
+            raise ValueError(f"{self.strategy} has not passed the ladder: no answer in {rungs}")
+        verdict = five_checks(answers, NO_YEARLY_SHARPE)
         if verdict != Answer.PASS.name or said != verdict or self.ladder.get("every") is not True:
-            raise ValueError(  #: `every`: the rungs it declares (`ladder_parts`) passed too
-                f"{self.strategy} has not passed the ladder: its rungs give {verdict}, "
+            raise ValueError(
+                f"{self.strategy} has not passed the ladder: its five checks give {verdict}, "
                 f"its line says {said}, every rung {self.ladder.get('every')}"
             )
+        passed = passed_size(self.ladder)
+        if not 1 <= self.size <= passed:
+            raise ValueError(
+                f"{self.strategy}: {self.size} places, its Monte Carlo passed at {passed}"
+            )
 
+
+def passed_size(row: Mapping[str, Any]) -> int:
+    """The places the row's survival rung drew its book at: the most a candidate may trade at."""
+    reason = str((row.get("rungs", {}).get("survival") or ["", ""])[1])
+    if (found := PLACES.search(reason)) is None:
+        raise ValueError(f"{reason!r}: its survival rung names no places its Monte Carlo passed at")
+    return int(found.group(1))
+
+
+#: The years rung is a graded check of its own here, so no separate yearly Sharpe is stopped on.
+NO_YEARLY_SHARPE = 0.0
 
 #: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
 GRADUATE, MEANT = (
@@ -196,7 +215,7 @@ def graduate(plan: str, row: Mapping[str, Any], register: int) -> Candidate:
     rule = str((row.get("cell") or [""])[0])
     if rule not in (graduates := named(plan)):
         raise ValueError(f"{rule} is not named in the plan with its kill condition: no paper day")
-    return Candidate(row, *graduates[rule], register)
+    return Candidate(row, *graduates[rule], register, passed_size(row))
 
 
 def _basket(strategy: str, ladder: Mapping[str, Any]) -> None:
