@@ -433,3 +433,5 @@ the row's stop block (the spec has one stop place); `lab/cell.py` is untouched. 
 
 ## 12 Dec: grid-week restart (runner ops) left to the runner
 His standing ruling, 13 Nov: "please always go with recommended to avoid waiting for me to attend". Recommended: restart the grid week from current main and re-date its wait to restart plus seven days. That edits the runner's job and docs/PLAN.md, neither in GRID's claim, so this session did not do it; the runner ops owner does. Options: restart now (recommended), or keep the 6 Dec wait.
+
+- 12 Dec, the grid week's held restart ("always go with recommended"): restarting the week job and re-dating its wait are runner ops and PLAN.md, outside this lane's claim; left to the runner, not done here.
