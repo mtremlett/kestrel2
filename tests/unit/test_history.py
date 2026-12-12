@@ -261,7 +261,7 @@ def test_a_pull_and_a_live_round_in_one_process_each_start_as_their_own_client(
         return (five,)
 
     monkeypatch.setattr(paper, "dial", lambda talk: talk(conversation(TAPE), sent.append))
-    ask = live.ibkr(tmp_path, lambda _: None, newest, lambda *_: {"VUAG": pence})
+    ask = live.ibkr(tmp_path, lambda _: None, newest, lambda *_, **__: {"VUAG": pence})
     for first in (history, live):  # both orders
         sent.clear()
         for one in (first, live if first is history else history):
