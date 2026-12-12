@@ -507,7 +507,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-archive-refusal-capped-in-round; outcome: fl; files: desk/keeper.py, tests/unit/test_keeper.py; evidence: job-keeper; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}
 - [x] **The greenkeeper's pass over the lines ends inside one time limit and names the lines it did not reach, so a slow store never holds the job until the runner kills it at 3300 seconds with the rest of the pass unsaid**
       {id: data-greenkeeper-pass-own-deadline; outcome: fl; files: desk/history_write.py, tests/unit/test_history_write.py; evidence: job-greenkeeper; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_past_its_limit_stops_and_names_the_lines_it_did_not_reach}
-- [ ] **A locked store names the file and the job that holds it, the roll too** Red record: headstart 15, keeper 14, "holder unknown". Root: `keeper_live.roll` takes the
+- [x] **A locked store names the file and the job that holds it, the roll too** Red record: headstart 15, keeper 14, "holder unknown". Root: `keeper_live.roll` takes the
       long database's lock (`desk/keeper_live.py:500`) and leaves no note; `desk/bars.py:136` prints the live file whichever is held; `writing` (`desk/bars.py:337`)
       clears the note after its lock is let go, so it can clear the next holder's. The roll leaves the same note, the words name the file held, a round clears only its
       own note.
@@ -3364,7 +3364,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       touched: until its own card lands it refuses a row it cannot read, so nothing can go forward early. Delete more lines than are written. Gate, written
       first: a pool that only rides its market FAILs; a sixth rung's FAIL changes no answer; five passes are a PASS; the row says the places `basket.survival` names. Golden moved with its reason (B5). The next pass's table gives each EPON rule's five answers, never a run in this box. A6 blind review. Model: opus.
       {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-five-checks-rule, rungs-pool-survival; files: lab/basket.py, lab/ladder_table.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
-- [ ] **A rule that passes the five checks can be put on paper, and never at a size larger than its Monte Carlo passed** (last third; LAD-11; pattern 20, a gate that
+- [x] **A rule that passes the five checks can be put on paper, and never at a size larger than its Monte Carlo passed** (last third; LAD-11; pattern 20, a gate that
       can never open: `promotion.Candidate` asks for the old rungs by name (`READ`) and for a trial count the table never charges, so a five-check PASS
       would be refused): Root: `Candidate` reads the five answers by the one rule again and the row's own answer, refuses a row judged on fewer rules
       than have been tried by then, and carries the size its Monte Carlo passed at, refused above it. `Incubating` reads the same row. The old names go. Gate,
@@ -3389,7 +3389,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Sets EPON and LEV are judged on the pool** Root: their plans (`ladder_set_epon.EPON`, `ladder_set_lev.LEV`) do not say so. They do. Gate: a planted set's pooled
       rows equal the ones before, byte for byte. A pass begun after it lands is the quick one. A6 blind review.
       {id: rungs-epon-lev-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-plan-says-pooled; files: lab/ladder_set_epon.py, lab/ladder_set_lev.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less}
-- [ ] **A worker builds a rule's pool once, however many slices of it come** (with the next two replaces rungs-pass-share-by-share, whose own files could not hold it; red
+- [x] **A worker builds a rule's pool once, however many slices of it come** (with the next two replaces rungs-pass-share-by-share, whose own files could not hold it; red
       record: EPON idle on weekly_reversal_jegadeesh, 1,938 lines, over an hour.) Root: `ladder_pool._group` (`lab/ladder_pool.py:426`) makes a fresh `ladder.Shared` a
       slice, so each reads, judges and hashes every line of the rule again. The worker keeps the last rule's and drops it at the next rule. Rows equal, byte for byte. A6
       blind review.
