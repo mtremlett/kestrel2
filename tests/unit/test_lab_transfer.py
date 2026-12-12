@@ -16,7 +16,7 @@ from test_lab_sweep import BAE, _keep
 
 from desk import bars, strategy
 from desk.lines import STAMP_DUTY, Line
-from lab import batch, cell, history_bars, ladder_parts, rulebook, rung, sweep, transfer
+from lab import batch, cell, history_bars, ladder_parts, published, rulebook, rung, sweep, transfer
 from lab.rung import Answer, Verdict
 from lab.spec import Reads
 
@@ -267,14 +267,25 @@ def test_the_study_holds_no_ratio_or_breadth_row() -> None:
 
 def test_a_catalogue_row_is_a_family_of_its_chain_settings() -> None:
     made = {f.rule: f for f in transfer.families() if f.rule in rulebook.specs() and f.grid}
-    one = made["avwap_mean_revert_week"]  #: a row with one setting
-    assert len(list(product(*one.grid))) == 3, "its published value and a step either side"
+    one = made["weekly_reversal_jegadeesh"]
+    assert len(list(product(*one.grid))) == 3 ** len(one.grid), "a value and a step either side"
     for family in made.values():  # the grid's two ends and its published setting, each a variant
         settings = list(product(*family.grid))
         for setting in (settings[0], settings[len(settings) // 2], settings[-1]):
             assert rulebook.rule(family.named(setting)), family.named(setting)
     assert all(rulebook.rule(one.named(s)) for s in product(*one.grid))
-    assert one.named(next(iter(product(*one.grid)))).startswith("avwap_mean_revert_week[")
+    assert one.named(next(iter(product(*one.grid)))).startswith("weekly_reversal_jegadeesh[")
+
+
+def test_a_row_with_no_published_rule_on_file_is_never_fitted_and_is_named_left_out() -> None:
+    held = {f.rule for f in transfer.families()}
+    left = transfer.left_out()
+    assert "keltner_breakout" in left and "donchian_channel_breakout" in held
+    assert not set(left) & held and all(n not in published.PUBLISHED for n in left)
+    done = transfer.study([], [], _asked(_score))
+    page, data = transfer.report(done, 0, left)
+    assert all(f"- left out, no published rule on file: {n}" in page for n in left)
+    assert data["left_out"] == list(left)
 
 
 def test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_every_other_line() -> (
