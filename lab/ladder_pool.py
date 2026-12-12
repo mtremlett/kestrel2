@@ -20,7 +20,6 @@ import math
 import mmap
 import multiprocessing
 import os
-import pickle
 import sys
 import threading
 import time
@@ -29,7 +28,9 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import BrokenExecutor, Future, ProcessPoolExecutor, wait
 from contextlib import ExitStack, contextmanager, suppress
+from dataclasses import astuple
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from functools import partial
 from itertools import groupby
 from pathlib import Path
@@ -400,21 +401,18 @@ def _named(todo: Sequence[Cell]) -> set[Line]:
 
 @contextmanager
 def _shared(path: Path, make_bars: Callable[[], Bars], todo: Sequence[Cell]) -> Iterator[Mapped]:
-    """Every line the cells name, read once by the parent into `path` (its break kept as the
-    line's answer, raised where a worker asks), the file gone when the pass ends. A broken pool's
-    worker may still be dying then, Windows holding the file: the next pass clears it first."""
+    """Every line the cells name, read once by the parent into `path` (a line that breaks is left
+    out: the worker that asks meets the break itself), the file gone when the pass ends. A broken
+    pool's worker may still be dying then, Windows holding it: the next pass clears it first."""
     path.unlink(missing_ok=True)
     bars, index = make_bars(), dict[Line, tuple[int, int]]()
     try:
         with path.open("wb") as out:
             for line in _named(todo):
-                try:
-                    held: tuple[str, Any] = ("bars", list(bars(line)))
-                except Exception as error:  # noqa: BLE001 - raised again in the worker that asks
-                    held = ("fault", error)
-                blob = pickle.dumps(held)
-                index[line] = (out.tell(), len(blob))
-                out.write(blob)
+                with suppress(Exception):  # a line that breaks stays out: its worker meets it
+                    blob = json.dumps([[str(v) for v in astuple(b)] for b in bars(line)]).encode()
+                    index[line] = (out.tell(), len(blob))
+                    out.write(blob)
         yield path, index
     finally:
         with suppress(PermissionError):  # a dying worker of a broken pool still maps it
@@ -432,10 +430,11 @@ def _door(mapped: Mapped, own: Bars) -> Bars:
         if line not in index:
             return own(line)
         at, size = index[line]
-        kind, held = pickle.loads(view[at : at + size])  # noqa: S301 - the parent's own file
-        if kind == "fault":
-            raise held
-        return held  # type: ignore[no-any-return]
+        held = json.loads(view[at : at + size])
+        return [
+            Bar(date.fromisoformat(d), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), int(v))
+            for d, o, h, lo, c, v in held
+        ]
 
     return bars
 
