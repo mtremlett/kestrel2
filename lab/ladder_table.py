@@ -182,7 +182,7 @@ def baskets(
             lines, Settings(CAPITAL), pounds, _made(rule, behind, bars), handed.books
         )
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
-        #: the folds and the stress are the rule's; the declared rungs read on the trades alone
+        #: the folds and the stress are the rule's; the rest read on the trades alone
         ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
         against = _against(firsts[0], bars, pounds, held.values())
         sessions = [b.day for b in against.bars]
