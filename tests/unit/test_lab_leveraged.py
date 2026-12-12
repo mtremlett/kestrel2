@@ -12,7 +12,7 @@ DAYS = [date(2020, 1, 1) + timedelta(days=i) for i in range(400)]
 INDEX = [(d, Decimal(100) + i % 7 + i // 10) for i, d in enumerate(DAYS)]
 BILLS = [
     Month(date(y, m, 1), Decimal(2), "TB3MS")
-    for y, m in [(2020, k) for k in range(1, 13)] + [(2021, 1), (2021, 2)]
+    for y, m in [(2019, 12)] + [(2020, k) for k in range(1, 13)] + [(2021, 1)]
 ]
 FEE, SPREAD = Decimal("0.0095"), Decimal("0.005")
 
@@ -40,3 +40,15 @@ def test_a_day_reads_no_later_close_and_a_bad_history_is_refused() -> None:
             made(bad)
     with pytest.raises(ValueError, match="no short rate"):
         leveraged.model(INDEX, BILLS[:3], 3, FEE, SPREAD)
+
+
+def test_a_days_cost_is_worked_by_hand_at_the_rate_of_the_month_before_its_own() -> None:
+    rates = [Month(date(2020, m, 1), Decimal(m), "TB3MS") for m in (1, 2, 3)]  # 1, 2, 3 percent
+    index = [(date(2020, 3, 2), Decimal(100)), (date(2020, 3, 3), Decimal(101))]
+    fund = leveraged.model(index, rates, 3, Decimal("0.01"), Decimal("0.005"))
+    yearly = Decimal("0.01") + 2 * (
+        Decimal("0.02") + Decimal("0.005")
+    )  # February's 2%, not March's
+    assert abs(fund.closes[1][1] - 100 * (1 + Decimal("0.03") - yearly / 365)) < Decimal("1e-9")
+    with pytest.raises(ValueError, match="wiped out"):
+        leveraged.model([index[0], (index[1][0], Decimal(60))], rates, 3, Decimal(0), Decimal(0))

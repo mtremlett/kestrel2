@@ -1,7 +1,8 @@
 """leveraged - A LEVERAGED FUND'S DAILY HISTORY made from its index fund's closes, so a test of one
 can meet 2000 and 2008 though the real funds start in 2010. Each day the fund takes its multiple of
 the index fund's move, less its yearly fee and the cost of borrowing (the multiple less one, at the
-US short rate of the month before, `lab/bills.py`, plus a spread), for the days between the closes.
+US short rate of the month before the day's own, known once it ends, `lab/bills.py`, plus a
+spread), for the days between the closes.
 It is named as modelled and is never a line the desk can buy. The gate: over the days a modelled
 fund and the real one both have, the two grow within one point a year, or the model is refused. A
 day reads no later close. Pure: closes in, closes out; fetch and store belong to the caller."""
@@ -38,12 +39,17 @@ def model(
     rates = {(m.day.year, m.day.month): m.rate / MOST_PERCENT for m in bills}
     closes = [index[0]]
     for (before, was), (day, now) in zip(index, index[1:], strict=False):
-        rate = rates.get((before.year, before.month))
+        rate = rates.get(_month_before(before))
         if rate is None:
-            raise ValueError(f"no short rate for the month of {before}")
+            raise ValueError(f"no short rate for the month before {before}")
         yearly = fee + (multiple - 1) * (rate + spread)
         step = Decimal((day - before).days) / YEAR_DAYS
-        closes.append((day, closes[-1][1] * (1 + multiple * (now / was - 1) - yearly * step)))
+        close = closes[-1][1] * (1 + multiple * (now / was - 1) - yearly * step)
+        if close <= 0:
+            raise ValueError(
+                f"{multiple}x modelled is wiped out on {day}: it would close at {close}"
+            )
+        closes.append((day, close))
     return Modelled(f"{multiple}x modelled", multiple, tuple(closes))
 
 
@@ -58,6 +64,11 @@ def checked(fund: Modelled, real: Closes) -> Modelled:
     if abs(mine - theirs) > ONE_POINT:
         raise ValueError(f"{fund.name} grows {mine:.1%} a year, the real fund {theirs:.1%}")
     return fund
+
+
+def _month_before(day: date) -> tuple[int, int]:
+    """The year and month before the month of `day`."""
+    return (day.year - 1, 12) if day.month == 1 else (day.year, day.month - 1)
 
 
 def _yearly(closes: Closes) -> Decimal:
