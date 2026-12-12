@@ -247,7 +247,15 @@ def test_a_line_neither_ibkr_nor_the_archive_gave_names_both_sources_words_in_th
     words, missed = keeper.keep(
         tmp_path, NOW, (UK,), barred, lambda *_: (), lambda: 0.0, series=(), broker=shut
     )
-    assert "1 refused by IBKR and the archive" in words[0], words
+    assert "1 refused by the archive" in words[0], words
     assert "BBB: archive: " in words[0] and "archive down" in words[0], words
     assert "IBKR: no 1d bars heard in 45 s" in words[0], words
     assert missed and "IBKR: no 1d bars heard in 45 s" in missed[0]
+
+
+def test_a_line_the_broker_was_never_asked_says_so_in_the_miss(tmp_path: Path) -> None:
+    def barred(_line: Line, _day: date) -> tuple[Bar, ...]:
+        raise OSError("archive down")
+
+    words, _ = keeper.keep(tmp_path, NOW, (UK,), barred, lambda *_: (), lambda: 0.0, series=())
+    assert "IBKR: not asked this call" in words[0], words

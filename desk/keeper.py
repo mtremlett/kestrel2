@@ -167,7 +167,13 @@ def _both(
     for line, theirs in answers.items():
         if line.symbol in refused and isinstance(theirs, Refused):
             ibkr = first.get(line)
-            said = ibkr.reason if isinstance(ibkr, Refused) else "not asked this call"
+            said = (
+                "not asked this call"
+                if line not in first
+                else ibkr.reason
+                if isinstance(ibkr, Refused)
+                else "gave no bars"
+            )
             told.append(f"{line.symbol}: archive: {theirs.reason}; IBKR: {said}")
     return tuple(told)
 
@@ -285,7 +291,7 @@ def _told(kept: Kept, mine: Sequence[Line]) -> tuple[str, bool]:
     clean, venue = len(mine) - len(kept.parked), mine[0].venue
     words = (
         f"{venue}: daily bars before {kept.day}: {clean} of {len(mine)} lines clean, "
-        f"{len(kept.refused)} refused by IBKR and the archive (asked {kept.tries} times today)"
+        f"{len(kept.refused)} refused by the archive (asked {kept.tries} times today)"
         f"{''.join('; ' + note for note in kept.notes)}"
     )
     return words, len(mine) in (len(kept.refused), len(kept.parked))
