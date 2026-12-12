@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from functools import cache
 from pathlib import Path
+from typing import Any, TypeVar, cast
 
 from desk.store import Bar
 from lab import cell, rulebook
@@ -32,6 +33,7 @@ from lab.spec import SpecRule
 
 FOLDER = "tapes"
 Run = Callable[[Cell, Sequence[Bar]], Record]
+T = TypeVar("T")
 
 
 def _own_text(source: bytes, mine: type, others: set[str]) -> bytes:
@@ -88,8 +90,7 @@ def kept(folder: Path, run: Run, code_of: Callable[[str], str] = rule_code) -> R
         text = "\n".join((code_of(c.strategy), now.code, now.data, str(whole)))
         path = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.tape"
         if path.exists():  # our own file, written whole by this module
-            raw = path.read_bytes()  # bounded: one rule on one line, written once, never added to
-            held = Record(now, *pickle.loads(zlib.decompress(raw)))  # noqa: S301
+            held = Record(now, *_load(path))
         else:
             held = run(whole, bars)
             _write(path, (held.bars, held.trades))
@@ -111,6 +112,12 @@ def _cut(c: Cell, whole: Record, bars: Sequence[Bar]) -> Record:
     return Record(cell.key(c, bars), inside, tuple(trades))
 
 
+def _load(path: Path) -> Any:
+    """What `_write` kept: one rule on one line, a cell's resamples or its first rung."""
+    raw = path.read_bytes()  # bounded: as above
+    return pickle.loads(zlib.decompress(raw))  # noqa: S301 - our own file, written by `_write`
+
+
 def _write(path: Path, held: object) -> None:
     """A tape written whole or not at all: aside, forced to disk, renamed."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -124,6 +131,17 @@ def _write(path: Path, held: object) -> None:
 #: The tapes' folder and the engine they keep, while `on` holds: the innermost block's last,
 #: the bare engine the outermost one's (a nested block's engine is a kept one).
 _ON: list[tuple[Path, Run]] = []
+
+
+def remembered(text: str, judge: Callable[[], T]) -> T:
+    """What `judge` answers, kept while tapes are on under the hash of `text`; a raise is not."""
+    if not _ON:
+        return judge()
+    path = _ON[-1][0] / f"{hashlib.sha256(text.encode()).hexdigest()}.first"
+    if path.exists():
+        return cast(T, _load(path))
+    _write(path, held := judge())
+    return held
 
 
 @contextmanager
@@ -143,8 +161,7 @@ def resamples(c: Cell, bars: Sequence[Bar], drawn: str) -> Iterator[Run]:
     path = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.shuffles"
     held: list[tuple[str, int, tuple[Trade, ...]]] = []
     if path.exists():  # our own file, written whole by this module
-        raw = path.read_bytes()  # bounded: one cell's resamples, a hundred trade lists at most
-        held = pickle.loads(zlib.decompress(raw))  # noqa: S301
+        held = _load(path)
     grew, asked = [False], [0]
 
     def resampled(c: Cell, history: Sequence[Bar]) -> Record:

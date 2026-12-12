@@ -615,3 +615,22 @@ def test_a_cell_that_fails_the_first_rung_runs_no_later_rung(
     assert set(judged["rungs"]) == {"first"}
     assert set(judged["unrun"]) == set(verdict.LATER)
     assert set(judged["unrun"].values()) == {verdict.FIRST_FAILED}
+
+
+def test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars(tmp_path: Path) -> None:
+    book, todo = {VUSA: EDGE, ISF: NOISE}, _set(VUSA, ISF)
+    beside = market.line_for(ladder.MARKETS[VUSA.venue])
+    full = _door({**book, beside: EDGE})
+    ladder.run(tmp_path, full, {}, todo)
+    shared = ladder.Shared(todo, tmp_path / "ladder")
+    pool = ladder.handed(todo[0], full, {}, shared)
+    allowed = {VUSA, beside, RATE_LINE}
+
+    def narrow(line: Line) -> Sequence[Bar]:
+        assert line in allowed, f"{line.symbol}: read beside the handed pool"
+        return full(line)
+
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    fresh = ladder.Shared(todo, shared.registers, shared.behind)  #: no pool of its own
+    row = ladder._one(todo[0], narrow, {}, (1, 2), None, fresh, now, pool)
+    assert row == _rows(tmp_path)[0]
