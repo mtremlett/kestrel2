@@ -386,31 +386,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-rollup-base-known; files: desk/rollup.py, tests/unit/test_rollup.py; check: tests/unit/test_rollup.py::test_a_base_timeframe_the_store_does_not_know_is_refused_never_read_as_one_minute_bars}
 - [x] **The Fed's and the Bank of England's decision days from 2019**
       {id: data-decision-days-2019; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_fed_and_boe_decision_days_are_known_from_2019}
-- [x] **The market weather is recorded each day** (coordinator cards, Wed 9 Dec 10:4x; the weather box's 'Still to build:
-      the keeper calling record daily'; REG-07 reads it first): `weather.record` and `weather.record_market` exist and
-      nothing calls them, so no reading of volatility, trend or breadth is ever kept. `python -m desk.weather HOME`
-      reads the desk's lines through the one door (`bars.daily`), records each line's volatility and the US reference
-      line's trend and breadth over them under HOME, and a second run the same day adds nothing; runner ops then
-      schedule it. Gate, written first: two runs over a store of two lines keep each day once. Model: sonnet.
+- [x] **The market weather is recorded each day** (REG-07)
       {id: data-weather-recorded-daily; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_the_weather_command_records_each_lines_day_once_however_often_run}
-- [x] **The unit rule has one home** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS DATA found, not fixed:
-      '`backfill.in_currency` alias awaits `test_backfill.py`'): `backfill.in_currency` is a second name for
-      `history.in_currency`, kept for one test. The test reads `history.in_currency` and the alias goes. Gate, written
-      first: the backfill names no unit rule of its own. Model: haiku.
+- [x] **The unit rule has one home**
       {id: data-unit-rule-one-home; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_backfill_keeps_no_second_name_for_the_unit_rule}
-- [x] **The broker's history pull stops at a desk round** (coordinator cards, Wed 9 Dec 10:4x; STATUS DATA found, not
-      fixed: '`history.run` checks the desk round once, not per page'): `history.run` asks `quiet` once, then pages
-      back line after line, so a long pull started before 08:00 still asks the broker inside the desk's round, on the
-      account the desk then owns. `pull` asks `quiet` before each ask, ends at a round and leaves the asks not made for
-      the next run (`plan` gives them again). Gate, written first: a pull whose clock reaches a desk round after its
-      first ask makes no further ask and says how many it made. Model: sonnet.
+- [x] **The broker's history pull stops at a desk round**
       {id: data-history-stops-at-round; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_pull_that_reaches_a_desk_round_asks_no_more}
-- [x] **The quality record keeps its line for the pre-flight** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-PAPER-52, O231 (4)): `python -m desk.quality
-      record` prints its verdict and keeps nothing, so the pre-flight's line (`command.JOB_RECORDS`, `quality.record`)
-      says "not run" every morning and a red record never stops a buy. The record run appends its one line to
-      `quality.record` where `command._record` reads it (the desk's root, as `simcitycmd` keeps `deep.record`): `RED: `
-      and its reasons first when red, else `green`. Gate, written first: a red record run leaves `RED: ...` as the file's
-      last line and a green one `green`. Model: sonnet.
+- [x] **The quality record keeps its line for the pre-flight**
       {id: data-quality-record-line; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_record_run_keeps_its_one_line_for_the_preflight}
 - [x] **A reader of the store never takes its write lock** (card writer, Wed 9 Dec 12:4x, his "we must always be able to trade"; outage
       8 Dec 14:00, desk-day FAILED: `StoreWait: pid 56324 (running.py) waited 5.0 seconds for market_live.db`, one round lost):
@@ -691,6 +673,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The one-minute keeper's lookup of how the broker lists its lines ends inside the job's 55 seconds beside its bars question, so a slow lookup is a named refusal, never the whole job killed every minute**
       (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read. The bars questions are already capped (`live.MINUTE_SECONDS` 45, `live.ROUND_SECONDS` 45), but `live._door` calls `listed(home, now, lines, via)` with no limit. So `listing.kept` → `listing.read` waits the door's default of 150 s, and a lookup that fails keeps nothing, so each minute's job asks again and is killed again. PAPER's paper-listing-callers-deadline (#4859) gives `listing.kept` a `within` and names this caller DATA's next card. Pattern 24; his ruling, IBKR first for every bar.) Root: one named constant `live.LISTING_SECONDS`, which `_door` passes to `listed(..., within=LISTING_SECONDS)` for both the minute and the five-minute rounds. `MINUTE_SECONDS` drops to 40 (30.2 s measured, a third again) so that `LISTING_SECONDS + MINUTE_SECONDS <= 50`, leaving 5 s for start-up and the write. `_answered` and `minutes` already word a TimeoutError as that line's refusal. No retry. Gate, written first: a `listed` stub records its `within`; one question through `live.minutes` asks it with `within <= live.LISTING_SECONDS` and `live.LISTING_SECONDS + live.MINUTE_SECONDS <= 50`. Today it is called with no `within`. Model: sonnet.
       {id: data-minute-listing-callers-limit; outcome: fl; evidence: job-keeper-live; after: paper-listing-callers-deadline; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_rounds_listing_lookup_ends_within_the_live_jobs_limit_beside_its_bars_question}
+- [ ] **A London or US line whose five-minute question runs out its 45 seconds is named stale at once, never asked the same question a second time, so a slow history farm costs the round one wait per batch and the round ends inside the keeper's 240 seconds**
+      (red record job-keeper: "LSE: five-minute round: 0 of 13 lines kept, 13 refused by the broker" and "no end after 240 seconds" in a socket read; `live._answered` treats every OSError as a silence, and TimeoutError is one, so a line that used its whole `ROUND_SECONDS` (45) is asked again, `history or newest`, the identical question when no history is given: a retry (A2) that doubles each batch. London's 13 lines in batches of `SIDE_BY_SIDE` (7) cost 2 x 90 = 180 s before the listing lookup's own wait, over the job's 240; pattern 24). Root: in `_answered` a TimeoutError from the first ask raises the line's `_unanswered` refusal with its words at once; only an empty answer or another refusal asks the history bar, as today. No limit changes, no retry. Gate, written first: a `newest` that raises TimeoutError and a `history` that records its calls; `live.ibkr(...)(line, NOW)` raises ValueError naming the line and "timed out", and `history` was never called. Today it is called once. Model: sonnet.
+      {id: data-five-minute-timeout-asked-once; outcome: fl; evidence: job-keeper; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_never_asked_again}
 
 ## Phase 2 — the money path, in simulation
 
