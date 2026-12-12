@@ -1,7 +1,8 @@
 """ladder_pool - THE LADDER ON ALL THE PC'S CORES (R-RUNNER-110): `lab/ladder.py`'s cells judged
 in workers at below-normal priority, as many as the cores and the FREE MEMORY allow
-(R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; a
-worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
+(R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; the
+parent writes the set's bars once to ONE FILE that every worker maps read-only (`share`), never
+loaded per worker, and a worker keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
 run of consecutive cells of one rule, cut to a slice a worker (`_slices`) so all of them judge it
 at once. A cell whose judging breaks in a worker is that cell's FAULT row, never the set's end.
 
@@ -16,8 +17,10 @@ from __future__ import annotations
 
 import json
 import math
+import mmap
 import multiprocessing
 import os
+import pickle
 import sys
 import threading
 import time
@@ -25,7 +28,7 @@ import traceback
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import BrokenExecutor, Future, ProcessPoolExecutor, wait
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 from datetime import UTC, date, datetime
 from functools import partial
 from itertools import groupby
@@ -33,19 +36,24 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, BinaryIO
 
-from lab import batch, cell, ladder, ladder_kept, tape, tune, verdict
+from desk.lines import Line
+from desk.store import Bar
+from lab import batch, bills, cell, ladder, ladder_kept, tape, tune, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.folds import YEARS
-from lab.ladder import FIRST, Plan
+from lab.ladder import FIRST, MARKETS, Plan
+from lab.market import line_for
 from lab.rung import Answer, Rates
 
-SPARE = 2  #: cores left to the rest of the PC
+SPARE = 1  #: cores left to the rest of the PC
 #: How every machine starts a worker (O95 I11): Linux would fork, handing the worker whatever
 #: the parent had set, which Windows never does; one way, so GitHub's run is the PC's
 START = "spawn"
 RESERVE = 0.2  #: the share of the PC's memory kept free of the pool
-PEAK = 5 * 2**30  #: bytes one worker reaches at its peak, as measured overnight
+#: bytes a worker holds beyond the bars, which all of them map from one file (11 Dec EPON: at 5 GB
+#: each, one worker ran on an 8-core PC with 22 GB of 64 free)
+PEAK = 2**30
 BELOW_NORMAL = 0x4000  #: Windows' BELOW_NORMAL_PRIORITY_CLASS
 Task = tuple[
     list[Cell],
@@ -57,7 +65,8 @@ Task = tuple[
 ]
 AHEAD = 2  #: rules warmed before the one whose group is being read
 Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
-Held = tuple[Callable[[], Bars], Rates, Path]  #: bars, rates and the ladder's folder
+Mapped = tuple[Path, dict[Line, tuple[int, int]]]  #: the shared bars file, each line's place in it
+Held = tuple[Callable[[], Bars], Mapped, Rates, Path]  #: bars' maker, their file, rates, folder
 _held: dict[str, Any] = {}  #: a worker's bars and rates, set once as it starts
 _kept = ExitStack()  #: holds the worker's tape context open
 
@@ -67,6 +76,7 @@ STOPPED = "stopped after a unit"  #: how a pass cut short by STOP begins its ans
 IDLE = 1800.0  #: seconds with no cell done and no task ended before a worker is idle (O342)
 LOOK_EVERY = 1.0  #: how often a waiting parent looks at the workers' progress
 BROKE = "worker"  #: the rung a cell FAULTs at when its worker broke judging it
+SHARED = "bars.shared"  #: the ladder's folder's one file of a pass's bars, mapped by its workers
 STACKS = "stacks"  #: the folder in the ladder's where each process of a pass dumps its stack
 STACK_SECONDS = 600.0  #: how often each process of a pass dumps where it waits
 BEAT_SECONDS = 120.0  #: how often the parent writes the pass's heartbeat
@@ -361,13 +371,14 @@ def _stacks(folder: Path, every: float) -> Iterator[None]:
 
 def _begin(
     make_bars: Callable[[], Bars],
+    mapped: Mapped,
     pounds: Rates,
     folder: Path,
     beats: Any,  #: the shared heartbeat, a ctypes value
     every: float,
 ) -> None:
-    """A worker's start: below normal priority, its own bars, its simulations kept as tapes in
-    the ladder's `folder`, its stack dumped there every `every` seconds (the parent's number)."""
+    """A worker's start: below normal priority, the set's shared bars, its simulations kept as
+    tapes in the ladder's `folder`, its stack dumped there every `every` seconds (the parent's)."""
     if sys.platform == "win32":
         import ctypes
 
@@ -375,10 +386,58 @@ def _begin(
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), BELOW_NORMAL)
     else:
         os.nice(10)
-    _held.update(bars=make_bars(), pounds=pounds, beats=beats)
+    _held.update(bars=_door(mapped, make_bars()), pounds=pounds, beats=beats)
     _beat()  #: started: a pool that never beat could not start at all
     _kept.enter_context(tape.on(folder / tape.FOLDER))  #: for the worker's whole life
     _kept.enter_context(_stacks(folder, every))
+
+
+def _named(todo: Sequence[Cell]) -> set[Line]:
+    """The lines a set's cells read: each one's own, its market's and the bills'."""
+    markets = {line_for(MARKETS[c.line.venue]) for c in todo if c.line.venue in MARKETS}
+    return {c.line for c in todo} | markets | {bills.RATE_LINE}
+
+
+@contextmanager
+def _shared(path: Path, make_bars: Callable[[], Bars], todo: Sequence[Cell]) -> Iterator[Mapped]:
+    """Every line the cells name, read once by the parent into `path` (its break kept as the
+    line's answer, raised where a worker asks), the file gone when the pass ends. A broken pool's
+    worker may still be dying then, Windows holding the file: the next pass clears it first."""
+    path.unlink(missing_ok=True)
+    bars, index = make_bars(), dict[Line, tuple[int, int]]()
+    try:
+        with path.open("wb") as out:
+            for line in _named(todo):
+                try:
+                    held: tuple[str, Any] = ("bars", list(bars(line)))
+                except Exception as error:  # noqa: BLE001 - raised again in the worker that asks
+                    held = ("fault", error)
+                blob = pickle.dumps(held)
+                index[line] = (out.tell(), len(blob))
+                out.write(blob)
+        yield path, index
+    finally:
+        with suppress(PermissionError):  # a dying worker of a broken pool still maps it
+            path.unlink(missing_ok=True)
+
+
+def _door(mapped: Mapped, own: Bars) -> Bars:
+    """A worker's bars: a named line's read from the shared file's map, one line at a time; a
+    line no cell named, from the worker's own door."""
+    path, index = mapped
+    with path.open("rb") as file:
+        view = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+
+    def bars(line: Line) -> Sequence[Bar]:
+        if line not in index:
+            return own(line)
+        at, size = index[line]
+        kind, held = pickle.loads(view[at : at + size])  # noqa: S301 - the parent's own file
+        if kind == "fault":
+            raise held
+        return held  # type: ignore[no-any-return]
+
+    return bars
 
 
 def units(cells: Sequence[Cell]) -> list[Unit]:
@@ -533,7 +592,7 @@ def _write(
         watch.beat()
         why = _asked(*asking)
         if why:
-            pool.shutdown(wait=False, cancel_futures=True)
+            pool.shutdown(cancel_futures=True)  #: its workers ended: none holds the bars' file
             asking[0].unlink()
             return why
         if suspects and not suspects & {_rule(t) for t in left}:
@@ -648,12 +707,13 @@ def run(
     tasks = _tasks(todo, last, ((plan.tag, count), stamp, folder))
     tally: Counter[str] = Counter()
     size = size or workers()
-    fresh = partial(_pool, memory, (make_bars, pounds, folder))
     heart = Heart(folder / f"{plan.tag}.heartbeat.json", tasks, faulted_at)
     with results.open("ab") as out, _stacks(folder, STACK_SECONDS):
         out.truncate(last.end)
         asking, clocks = (stop, began), (clock, faulted_at)
-        why, faults = _judge(fresh, size, tasks, out, tally, asking, clocks, heart)
+        with _shared(folder / SHARED, make_bars, todo) as mapped:
+            fresh = partial(_pool, memory, (make_bars, mapped, pounds, folder))
+            why, faults = _judge(fresh, size, tasks, out, tally, asking, clocks, heart)
     last.refresh()  #: the pass's own rows indexed
     if why:
         raise Stopped(why)

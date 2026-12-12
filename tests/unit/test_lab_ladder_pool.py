@@ -162,11 +162,45 @@ def test_a_run_reads_its_verdicts_once_by_key_and_skips_unchanged_cells(
 GB = 2**30
 
 
+def _made_by(calls: Path) -> Bars:
+    """`_book`'s door, each process that reads a line through it leaving its pid in `calls`."""
+    held = _book()
+
+    def bars(line: Line) -> Sequence[Bar]:
+        calls.mkdir(exist_ok=True)
+        (calls / str(os.getpid())).touch()
+        return held(line)
+
+    return bars
+
+
+def test_three_workers_share_one_bars_file_and_write_the_rows_of_workers_that_each_load_them(
+    tmp_path: Path,
+) -> None:
+    """11 Dec EPON: each worker loaded every bar, so memory set the pool at one. The parent reads
+    the set's bars once into one file the workers map; their rows are a pool that each loads."""
+    todo = [
+        *_cells(VUSA, ISF),
+        *(c.__class__("trend_50_200", c.line, c.start, c.end) for c in _cells(VUSA, ISF)),
+    ]
+    each = tmp_path / "each"
+    ladder.run(
+        each, _book(), {}, todo, CLOCK
+    )  #: what a worker that loads the bars for itself writes
+    calls, pooled = tmp_path / "calls", tmp_path / "pool"
+    said = ladder_pool.run(pooled, partial(_made_by, calls), {}, todo, CLOCK, size=3, memory=PLENTY)
+    assert _rows(pooled) == _rows(each) and "on 3 cores: 4 cells" in said
+    assert [p.name for p in calls.iterdir()] == [str(os.getpid())]  #: no worker read a line itself
+    assert not (pooled / ladder.FOLDER / ladder_pool.SHARED).exists()  #: the pass's file is gone
+    free = 22 * GB  #: an 8-core PC, 22 GB of 64 free
+    assert min(ladder_pool.workers(cores=8), ladder_pool.fits(64 * GB, free)) == 7
+
+
 def test_a_pass_begun_short_of_memory_takes_more_workers_when_it_returns() -> None:
     """10 Dec EPON: begun while orphans held 36 GB, it kept one worker all morning. The ceiling is
     the cores; `fits` alone sets how many tasks run and workers start, from the first task."""
-    assert ladder_pool.workers(cores=8) == 6 and ladder_pool.workers(cores=2) == 1
-    readings = iter([15, 15, *[33] * 9])  #: room for one, twice, then for four
+    assert ladder_pool.workers(cores=8) == 7 and ladder_pool.workers(cores=2) == 1
+    readings = iter([14, 14, *[17] * 9])  #: room for one, twice, then for four
     inner = SimpleNamespace(_max_workers=6, held=list[Future[None]]())  #: a pool ended by hand
     inner.submit = lambda *_: inner.held.append(Future()) or inner.held[-1]
     pool = ladder_pool.Yielding(inner, 6, lambda: (64 * GB, next(readings) * GB))  # type: ignore[arg-type]
@@ -174,7 +208,7 @@ def test_a_pass_begun_short_of_memory_takes_more_workers_when_it_returns() -> No
     for n, (running, most) in enumerate([(1, 1), (1, 1), (4, 4)]):
         assert sum(not f.done() for f in inner.held) == running and inner._max_workers == most
         inner.held[n].set_result(None)
-    assert ladder_pool.fits(64 * GB, 40 * GB) == 5 and ladder_pool.fits(64 * GB, 2 * GB) == 1
+    assert ladder_pool.fits(64 * GB, 40 * GB) == 27 and ladder_pool.fits(64 * GB, 2 * GB) == 1
 
 
 @pytest.mark.parametrize("eased", [True, False])
@@ -326,9 +360,16 @@ def test_the_pool_starts_its_workers_one_way_on_every_machine(
     assert started == ["spawn"] and "1 judged now" in said
 
 
+def _parent() -> bool:
+    """The parent also makes the bars (once, for the file workers map): a plant is for workers."""
+    return multiprocessing.parent_process() is None
+
+
 def _planted_book(parked: Path, dies: bool) -> Bars:
     """What each worker makes for itself, planted: judging rule `trend_50_200` parks the worker
     for good at 0 CPU, or (`dies`) ends its process. Only a worker calls this."""
+    if _parent():
+        return _book()
     one = ladder._one
 
     def planted(c: Any, *args: Any) -> Any:
@@ -422,6 +463,8 @@ def test_a_planted_raising_end_names_its_group_and_frees_the_slot(tmp_path: Path
 
 
 def _no_book() -> Bars:
+    if _parent():
+        return _book()
     raise OSError("the store cannot be opened")
 
 
@@ -555,6 +598,8 @@ def test_kill_fails_loudly_when_the_pool_has_no_process_table() -> None:
 def _warm_crash_book(once: Path | None) -> Bars:
     """What each worker makes for itself, planted: warming rule `trend_50_200` ends the worker's
     process, every time, or only until `once` is written. Only a worker calls this."""
+    if _parent():
+        return _book()
     warm = ladder_pool._warm
 
     def planted(unit: ladder_pool.Unit) -> None:
@@ -609,6 +654,8 @@ def test_a_break_that_does_not_come_back_faults_nothing(
 
 def _slow_book() -> Bars:
     """What each worker makes for itself, its every cell slept on first: a pass that waits."""
+    if _parent():
+        return _book()
     one = ladder._one
 
     def slow(*args: Any) -> Any:
