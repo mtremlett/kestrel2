@@ -33,7 +33,6 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
-from time import monotonic
 from typing import Any
 
 from desk.bars_form import barred, entered, restated
@@ -46,7 +45,7 @@ from desk.bars_parts import SOURCES as SOURCES
 from desk.bars_parts import WITHDRAW as WITHDRAW
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
-from desk.bars_parts import named
+from desk.bars_parts import named, within
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL as FILL
 from desk.bars_schema import HELD as HELD
@@ -73,8 +72,7 @@ HISTORY, LIVE = "market_history.db", "market_live.db"  #: database long, databas
 WAIT = 5.0
 #: The seconds a read of one line's span may run: a whole line's years read in under ten on the
 #: PC, while a read with no end held the greenkeeper's passes until killed at 3,300 s (11 Dec).
-READ_SECONDS = 120.0
-PROGRESS_STEPS = 1_000_000  #: SQLite's virtual-machine steps between looks at the clock
+READ_SECONDS = 120.0  #: by the wall clock, whatever SQLite is waiting on (`within`)
 
 
 def files(live: Path) -> dict[str, Path]:
@@ -346,27 +344,24 @@ def _read(
     key, path = (line.venue, line.symbol, span), files(path)[SPANS[span].home]
     if not path.is_file():
         raise FileNotFoundError(f"{path}: no store has been written there")
-    with closing(opened(path, reader=True)) as held:
-        held.execute("BEGIN")
-        if held.execute(MADE).fetchone() is None:
-            raise FileNotFoundError(f"{path}: no round of the store has landed there")
-        late = monotonic() + READ_SECONDS
-        held.set_progress_handler(lambda: monotonic() > late, PROGRESS_STEPS)
-        try:
+
+    def read(mine: list[sqlite3.Connection]) -> list[tuple[Any, ...]]:
+        with closing(opened(path, reader=True)) as held:
+            mine.append(held)
+            held.execute("BEGIN")
+            if held.execute(MADE).fetchone() is None:
+                raise FileNotFoundError(f"{path}: no round of the store has landed there")
             rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
-        except sqlite3.OperationalError as refusal:
-            if monotonic() <= late:
-                raise
-            raise StoreWait(
-                f"{path}: the read of {span} bars for {line.symbol} on {line.venue} from {first} "
-                f"to {end} was interrupted after {READ_SECONDS} seconds: {refusal}"
-            ) from refusal
-        held.set_progress_handler(None, 0)
-        if not rows and held.execute(HELD, key).fetchone() is None:
-            raise LookupError(
-                f"{path}: the store never held {span} bars for {line.symbol} on {line.venue}"
-            )
-    return rows
+            if not rows and held.execute(HELD, key).fetchone() is None:
+                raise LookupError(
+                    f"{path}: the store never held {span} bars for {line.symbol} on {line.venue}"
+                )
+        return rows
+
+    told = (
+        f"{path}: the read of {span} bars for {line.symbol} on {line.venue} from {first} to {end}"
+    )
+    return within(READ_SECONDS, told, read)
 
 
 UNDER = READ.replace("NOT EXISTS", "EXISTS")  #: the bars held under a withdrawn mark
