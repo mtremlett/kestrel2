@@ -36,7 +36,7 @@
   "max_lines_per_function": 50,
   "max_bytes_per_doc": {"docs/PLAN.md": 554824, "docs/STATUS.md": 142514, "docs/DECISIONS.md": 347987},
   "bytes_why": "O231 (e), his 4 Dec: the documents every session reads; set 9 Dec at their size plus 2%, only falling",
-  "max_open_plan_boxes": 28,
+  "max_open_plan_boxes": 24,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,
   "slots_per_lane": {"money": 1, "data": 1, "paper": 1, "grid": 1, "rungs": 1, "runner": 0},

@@ -576,6 +576,27 @@ def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.Mo
     assert unrun == 0 and stopped == ""
 
 
+def test_a_rehearsal_step_whose_read_times_out_is_named_and_the_next_step_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stepped = list[datetime]()
+
+    def step(_desk: object, at: datetime) -> None:
+        stepped.append(at)
+        if len(stepped) == 1:
+            raise TimeoutError("timed out")
+
+    monkeypatch.setattr(running, "step", step)
+    first = SUNDAY.replace(hour=12)
+    failed, stopped, unrun = command._live(
+        object(),  # type: ignore[arg-type]
+        [first, first + timedelta(minutes=5)],
+        lambda: first,
+    )
+    assert [len(failed), len(stepped), stopped, unrun] == [1, 2, "", 0]
+    assert "TimeoutError: timed out" in failed[0]
+
+
 def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_master_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

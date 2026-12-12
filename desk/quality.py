@@ -397,7 +397,7 @@ def monitor(
     told = named(path, every, today, kept)
     if not red:
         return f"quality: green, {len(every)} lines, {said}{told}"
-    return f"quality: RED, {said}; {'; '.join(red)}; unfilled {len(unfilled)}{told}"
+    return f"quality: RED, {said}; {'; '.join(red)}; unfilled {backfill.refusals(unfilled)}{told}"
 
 
 def register(path: Path, lines: Iterable[Line]) -> tuple[str, list[str]]:

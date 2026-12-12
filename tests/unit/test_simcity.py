@@ -489,7 +489,7 @@ def test_a_part_behind_a_wrapper_is_still_a_part() -> None:
             0,
         ),
         (book, "reckon", lambda *_: ({}, (), set(), ()), ["with no stop at the broker"], 0),
-        (book, "collect", lambda *_: None, ["the ledger is the broker's own fills"], 0),
+        (book, "collect", lambda *_, **__: None, ["the ledger is the broker's own fills"], 0),
         (book, "_settle", lambda *_: None, ["left working"], 0),
         (day, "_bare", lambda *_: None, ["on that day's list"], 2),
         (day, "pennies", lambda p: orders.pennies(p) + Decimal("0.01"), ["profits add up"], 0),

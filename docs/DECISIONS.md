@@ -288,15 +288,7 @@ all London lines priced in pounds and all US lines in dollars:
 | VUSA Vanguard S&P 500, in pounds | MU Micron |
 | SGLN iShares Physical Gold | GLD Gold |
 
-**How each was checked.** Every ticker was looked up in the free archive on 13 November
-2026. Two he named did not exist there: "aalp" and "1b1t.l". Asked whether he meant AAPL
-and IB1T, he answered "Yes, AAPL and IB1T (Recommended)". SPCX is SpaceX, listed on 12
-June 2026. 3LGO has no history in the free archive, though the same product in dollars,
-3GOL, has fourteen years; offered 3GOL, 3LGO or plain gold, he chose "Keep 3LGO in
-pounds", so it holds no history to test on until the archive gathers some. The last seven
-were proposed with a recommendation each: for London he chose "ISF, VUSA, SGLN
-(Recommended)", for the US "SPY, QQQ, MU, GLD (Recommended)" - a yardstick for "simply
-holding the market" on each venue (AG-04) and the plain version of each leveraged line.
+**How each was checked.** Each ticker in the free archive, 13 Nov; his answers chose AAPL, IB1T, 3LGO in pounds and the seven yardsticks (AG-04).
 
 **Leverage, told to him before anything trades it.** 3LGO is three times gold's daily
 move, 2MU twice Micron's, 5QQQ five times the Nasdaq's. They reset daily, so a 20% day
@@ -324,8 +316,7 @@ the official price, and the range is stretched to hold it; further out, the bar 
 refused. A stop is then judged as if the price reached that open or close, which errs
 toward a stop being hit. The rule applies on both venues; the US lines have no such day.
 Asked how to treat those days, with three options, he chose "Trust the close, small gaps
-(Recommended)". Driven: with no stretch, a close 2.9% out parks its line; with 5%, an
-open 4% out enters. Both are caught.
+(Recommended)".
 
 **Decided, second.** A bad day older than the last sixty trading days is removed and
 listed in the line's record, and no longer parks it; anything wrong in the last sixty
@@ -334,8 +325,6 @@ however old it is, because it makes every bar before it wrong. Asked, he chose "
 bad days, hold back on recent ones (Recommended)". A run of up to twenty days a hundredfold out of
 line with the days either side (pence among pounds) is bad days, not a step; any other fall
 and recovery is kept and parks, since a leveraged line can lose 40% and win it back.
-Driven: a window of 3000 sessions, a window of 3, a step not counted as lasting, a run
-limit of 1, and a 40% fall taken as a unit were each caught.
 
 ---
 
@@ -1022,32 +1011,14 @@ misses told at once even at night, and its return held for the morning.
 **Why.** Four drains this evening each idled lanes for up to 45 minutes while the last
 sessions finished: the opposite of the pace he asked for.
 
-**How.** Each session now writes its output to a file, not to the runner, and each slot keeps
-a record of its session on disk (process, output, work, branch, phase). `restart.cmd` (or
-`runner.py restart`) ends the runner once no merge, push or launch is half done, without
-touching a session; the next runner holds each recorded slot's claim before any slot takes
-work, waits for the session to end, reads its output, and lands its pull request as usual.
-A session is known by its program file and its start time, so an update between runners,
-or a process number Windows reused, is not mistaken for it. A stop still ends every session.
-A drain is needed only for a change to how sessions are launched.
-
-**Driven.** With stand-in sessions in a scratch home, 15 cases: a restart during three
-sessions (none killed, all three adopted, finished and landed, none started twice); during
-the pull requests' watch; with the sessions ending between runners; after an update between
-runners; with a reused process number; between a session's legs (its own session resumed);
-and a stop ending adopted sessions. A blind review found eleven faults, all fixed. Live at
-21:30: `runner.py restart` took 11 seconds; the new runner adopted five slots (three
-sessions still running, two pull requests being watched), started nothing twice, and the
-first adopted pull request landed four seconds later.
+**How.** A restart ends the runner once nothing is half done; the next runner adopts each
+recorded session and lands its pull request. Driven: 15 cases.
 
 **His standing ruling**, via #90: "please always go with recommended to avoid waiting for me
 to attend". When the doctor finds a halt is a decision for him, it takes the recommended
-option, gives it to the lane's next session to act on and record, restarts the lane, and
-sends him one line saying what was chosen and why. Going live, credentials and spending
+option, restarts the lane and tells him in one line why. Going live, credentials and spending
 money still wait for him, as does a lane the doctor has already restarted twice that day.
-Sessions follow the same ruling for their own questions. Driven: 11 cases. While his ruling
-raising the unit-test budget to 1.5 times the product (#90) lands, a pull request red on
-that budget alone is not counted toward a halt.
+Driven: 11 cases.
 
 ## 2026-11-14 — boxes that wait; requests the runner opens; the desk's jobs; the check's turns
 
@@ -1318,11 +1289,7 @@ the delayed kind; the data lane proves that first, read-only.
 
 ## 2026-11-14 — phase 3 begins: phase 2's scenes all pass
 
-**Found.** At 08:00 on Saturday 14 November, scenes passed 7 of 7: phase 2's goal, the money
-path in simulation, is met. The desk had 5,421 of phase 2's 7,000 lines and was growing about
-320 lines an hour across twelve sessions, so the ceiling would have turned every money, paper
-and data change red within about five hours. The paper lane has worked in phase 3 since his
-ruling of 13 November.
+**Found.** 08:00 Sat 14 Nov, scenes 7 of 7: phase 2's goal is met; desk near its ceiling.
 
 **Decided.** `BUDGET.json` names `3-money-paper`, whose ceilings (9,000 lines of desk code in
 55 files) were agreed before phase 0 began. Its lab ceiling is set to 7,000, not the 1,500
@@ -3891,3 +3858,27 @@ Check: tests/guards/test_guards.py::test_no_secret_is_committed
 ## 2026-12-11 — Seats hand over at 55% (his five token savings)
 His words, Fri 11 Dec 12:3x: "yes, take all five token savings". A seat hands over at 55%, not 70: each turn re-reads its history. No Fable unless he names it. Driven: drive_relay red 3 on 70, green on 55.
 Check: drive: drive_relay
+
+## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
+His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
+Check: drive: drive_restart
+
+## 2026-12-11 — The ladder judged faster: a first-rung FAIL ends a cell; a cell keyed by its rungs
+His words, Fri 11 Dec 16:5x to seat #859, to "I'd do 1-3 first": "yes". Two RUNGS boxes, rungs-first-fail-stops-the-cell and rungs-kept-cell-keyed-by-its-own-rungs. max_open_plan_boxes 28 -> 29. Item 3 is #860's.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — SimCity's red promises and EPON's one worker carded
+His words, Fri 11 Dec 17:4x to seat #862, on "SimCity: red. Last night's run broke two promises": "elite desk recommendations to fix in code, in gates, in goals, in loops, in whatever form necessary so we do not forget". Deep red 8-11 Dec, no box: two boxes, and rungs-group-cells-across-the-pool; max_open_plan_boxes 19 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — US conformance stopped by one share: carded
+His words, Fri 11 Dec, to seat #859: "if a card is justified ... always add". paper-conformance-own-book-follows-fills; max_open_plan_boxes 23 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — fills-replay red three nights on one fill: carded
+His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified ... if a card is justified and enables us to reach our goals and north star then always add." money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — the price history's 30 s wait, and the store read that stalls: carded
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls

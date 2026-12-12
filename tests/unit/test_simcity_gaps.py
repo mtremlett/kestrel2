@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from test_simcity import MARKET, busy
 
-from desk import book, day, orders, simcity, simcity_checks, simcity_night
+from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
 from desk.lines import Line
 from desk.orders import Settings
@@ -107,3 +107,38 @@ def test_the_first_days_interest_is_judged_at_the_desks_own_capital(tmp_path: Pa
     assert simcity_checks._earns(life, trips)
     poorer: Any = SimpleNamespace(desk=tmp_path, market=MARKET, room=Settings(Decimal(10_000)))
     assert not simcity_checks._earns(poorer, trips), "a first day with no idle cash earned"
+
+
+def test_the_gap_promise_reads_the_halt_by_its_order_and_kind_never_its_words(
+    tmp_path: Path,
+) -> None:
+    at = datetime(2026, 1, 5, 9, tzinfo=UTC)
+    halt.call(
+        tmp_path, at, "o1-stop: reworded, the desk says it another way", halt.GAP_CALLER, his=False
+    )
+    halt.call(tmp_path, at, "o2-stop: a halt for another cause", "the watch", his=False)
+    assert halt.gaps_on(tmp_path, "o1-stop"), "a reworded gap halt was not found by its order"
+    assert not halt.gaps_on(tmp_path, "o2-stop"), "another caller's halt was read as a gap"
+    assert not halt.gaps_on(tmp_path, "o3-stop"), "a halt on the wrong order kept the promise"
+    assert halt.gap_why("o1-stop", 5).startswith("o1-stop:")
+
+
+def test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    real, nights = simcity_checks._trading, [0]
+
+    def no_stop_before(night: int) -> Any:  #: a stop rests only from this night of the world on
+        def rests(stops: Any, market: Any, on: date) -> Any:
+            nights[0] += 1
+            return real(stops, market, on) if nights[0] >= night else {}
+
+        return rests
+
+    owed = "the gap is owed, never lived"
+    monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(10**6))
+    assert [b for b in busy(monkeypatch, tmp_path / "a", (0,)).broken if owed in b], "owed passed"
+    nights[0] = 0
+    monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(2))
+    assert not [b for b in busy(monkeypatch, tmp_path / "b", (0,)).broken if owed in b]

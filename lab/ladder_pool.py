@@ -2,17 +2,14 @@
 in workers at below-normal priority, as many as the cores and the FREE MEMORY allow
 (R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; a
 worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
-run of consecutive cells of one rule, pooled once for its folds. A cell whose judging breaks in
-a worker is that cell's FAULT row (`error`), never the set's end.
+run of consecutive cells of one rule, cut to a slice a worker (`_slices`) so all of them judge it
+at once. A cell whose judging breaks in a worker is that cell's FAULT row, never the set's end.
 
-THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold, never a whole line's history: the
-simulations the folds need are WARMED, one task each (rule, line, fold year), kept as tapes, so
-a group then reads tapes instead of simulating, and a pass spreads over every worker. The warm
-runs `AHEAD` rules before the group that reads them, so a rule's rows are written as it ends.
+THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold: warmed, one task each, kept as
+tapes, so a group reads tapes instead of simulating. The warm runs `AHEAD` rules before it.
 
-A RUNNING PASS SAYS WHERE IT IS (his 10 Dec): every process dumps its own stack to
-`stacks/<pid>.txt` (it runs elevated: no outside tool can read it), and the parent writes the
-group in hand to `<tag>.heartbeat.json`, both in the ladder's folder.
+A RUNNING PASS SAYS WHERE IT IS (his 10 Dec): every process dumps its stack to
+`stacks/<pid>.txt`, and the parent writes the group in hand to `<tag>.heartbeat.json`.
 """
 
 from __future__ import annotations
@@ -76,16 +73,14 @@ BEAT_SECONDS = 120.0  #: how often the parent writes the pass's heartbeat
 
 
 class Stopped(Exception):
-    """A pass cut short by STOP, why in its one argument: typed (O95 I5), so no table, chain or
-    phone is made of a part-way pass by reading its words."""
+    """A pass cut short by STOP, why in its one argument: typed (O95 I5), never read from words."""
 
     def __str__(self) -> str:
         return f"{STOPPED}: {self.args[0]}"
 
 
 class Faulted(RuntimeError):
-    """Workers gone idle or a pool broken (O342): why, and the rules whose work they held. It
-    never leaves `run`: those groups' cells say it and a fresh pool judges the rest."""
+    """Workers idle or a pool broken (O342): why, and the rules they held; it never leaves `run`."""
 
     def __init__(self, why: str, rules: frozenset[str]) -> None:
         super().__init__(why)
@@ -93,14 +88,12 @@ class Faulted(RuntimeError):
 
 
 class Broke(Faulted):
-    """The pool itself broke: every pending future fails with it, so with more than one worker
-    its `rules` are only suspects."""
+    """The pool itself broke: with more than one worker its `rules` are only suspects."""
 
 
 class Heart:
-    """The pass's heartbeat: at most every BEAT_SECONDS, `<tag>.heartbeat.json` written at once with
-    the moment, the group in hand (`left`'s first), its cells done of planned, the tasks ended and
-    the seconds since a worker last beat, so the runner reads progress, never the results' time."""
+    """The pass's heartbeat, at most every BEAT_SECONDS: `<tag>.heartbeat.json` with the moment, the
+    group in hand, cells done of planned, tasks ended and seconds since a worker last beat."""
 
     def __init__(self, path: Path, left: list[Task], wall: Callable[[], datetime]) -> None:
         self.path, self.left, self.wall = path, left, wall
@@ -125,9 +118,8 @@ class Heart:
 
 
 def _tell(path: Path, text: str) -> None:
-    """`text` over what `path` held, in place: never swapped (a reader holding it refuses a swap,
-    pattern 19), never empty between. A write refused (a reader sharing no writing, a full disk)
-    is told on stderr, never the pass's end: the file only says where the pass is."""
+    """`text` over what `path` held, in place (never swapped: pattern 19). A write refused is told
+    on stderr, never the pass's end: the file only says where the pass is."""
     try:
         path.touch()
         with path.open("r+", encoding="utf-8") as out:
@@ -444,6 +436,14 @@ def _group(task: Task) -> list[verdict.Row]:
     return rows
 
 
+def _slices(task: Task, size: int) -> list[Task]:
+    """A group cut to at most `size` runs of consecutive cells, a task each (its own `Shared`)."""
+    group, rule_cells, tagged, was, now, folder = task
+    step = max(1, math.ceil(len(group) / size))
+    cut = range(0, len(group), step)
+    return [(group[i : i + step], rule_cells, tagged, was[i : i + step], now, folder) for i in cut]
+
+
 def _forgetting(job: Callable[[Any], Any], arg: Any) -> Any:
     """A worker's task, then each of `cell`'s memos whose bars only it holds dropped (pattern 26):
     it kept every line's bars a worker read for its whole pass (8 Dec EPON, a worker at 19 GB)."""
@@ -503,9 +503,9 @@ def _read(
         rule = _rule(task)
         for done in warm.pop(n):
             _await(pool, watch, done, rule)
-        asked = pool.submit(_group, task)
+        asked = [pool.submit(_group, part) for part in _slices(task, pool.size)]
         start(n + AHEAD)
-        yield task, _await(pool, watch, asked, rule)
+        yield task, [row for future in asked for row in _await(pool, watch, future, rule)]
 
 
 def _append(out: BinaryIO, task: Task, rows: Sequence[verdict.Row], tally: Counter[str]) -> None:

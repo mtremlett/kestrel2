@@ -14,8 +14,10 @@ or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every
 from __future__ import annotations
 
 import csv
+import sqlite3
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import Enum
@@ -30,6 +32,7 @@ HALTS, BLOCKED = "halts.csv", "blocked"  #: the one record of halts; a folder, a
 WOULD = "would_have_halted.csv"  #: beside it, what a halt would have been on paper: no halt
 COLUMNS = ("called", "why", "by", "may_lift", "lifted", "lifted_why", "lifted_by")
 OPERATOR = "the operator"  #: who calls a halt by hand, and may lift any
+GAP_CALLER = "gap"  #: who calls the halt for a stop's sale that gapped past the loss limit
 ALONE, EITHER = "the operator alone", "whoever called it, or the operator"  #: who may lift one
 LISTED = ("order_id", "blocker", "filled", "reason")
 HALT_USAGE = 'usage: python -m desk.halt <records folder> call|lift "<why, in his words>"'
@@ -201,6 +204,16 @@ def in_force(root: Path) -> tuple[Halt, ...]:
     return tuple(halt for halt in kept(root) if halt.lifted is None)
 
 
+def gap_why(order_id: str, price: object) -> str:
+    """The reason of a gap halt: the stop's sale order id, then its words (one home)."""
+    return f"{order_id}: the stop sold at {price}, a gap past the loss limit"
+
+
+def gaps_on(root: Path, order_id: str) -> bool:
+    """A gap halt called for this sale order, by its caller and its id, never its words."""
+    return any(h.by == GAP_CALLER and h.why.partition(":")[0] == order_id for h in kept(root))
+
+
 def on(root: Path, day: date) -> tuple[Halt, ...]:
     """The halts in force at some moment of a day (Halt.on): the day's record names them."""
     return tuple(halt for halt in kept(root) if halt.on(day))
@@ -275,9 +288,30 @@ def drawdown(root: Path, at: datetime, standing: Standing, settings: Settings) -
     return f"DRAWDOWN ALERT: {why}."
 
 
+class Held(Exception):
+    """The file's lock is held: a writer is refused while any reader or writer holds it."""
+
+
+@contextmanager
+def _locked(path: Path, write: bool) -> Iterator[None]:
+    """The one lock beside a kept file: readers share it, a writer holds it alone. Held, it is
+    refused at once naming the file; never waited for, never retried (failure pattern 19)."""
+    held = Held(f"{path} is held by another reader or writer of it: try again when it is free")
+    with closing(sqlite3.connect(f"{path}.lock", timeout=0, isolation_level=None)) as lock:
+        try:
+            lock.execute("BEGIN EXCLUSIVE" if write else "BEGIN")
+            if not write:
+                lock.execute("SELECT count(*) FROM sqlite_master").fetchall()
+        except sqlite3.OperationalError as refused:
+            if refused.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            raise held from None
+        yield
+
+
 def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
     """A kept file's rows under its own names, or an error: never a file read as empty."""
-    with path.open(newline="", encoding="utf-8") as kept_file:
+    with _locked(path, write=False), path.open(newline="", encoding="utf-8") as kept_file:
         rows = list(csv.reader(kept_file))
     if rows[:1] != [list(names)]:
         raise ValueError(f"{path}: not the desk's record of halts and blockers")
@@ -285,17 +319,18 @@ def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
 
 
 def _keep(path: Path, names: tuple[str, ...], rows: Iterable[tuple[object, ...]]) -> None:
-    """Written whole to a part file, then swapped in, so a crash leaves the old file whole. Each
-    write has its own part, so two writers at once (the crash watch and a desk step) never take or
-    swap in each other's half-written one (failure pattern 19)."""
+    """Written whole to a part file, then swapped in, so a crash leaves the old file whole. The
+    swap is made holding the file's exclusive lock, so no reader has it open and none meets it
+    half written; each write has its own part, never another writer's (failure pattern 19)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(f"{path.name}.{uuid4().hex}.part")  #: one per writer, never shared
-    try:
-        with part.open("w", newline="", encoding="utf-8") as out:
-            csv.writer(out).writerows([names, *rows])
-        part.replace(path)
-    finally:
-        part.unlink(missing_ok=True)
+    with _locked(path, write=True):
+        try:
+            with part.open("w", newline="", encoding="utf-8") as out:
+                csv.writer(out).writerows([names, *rows])
+            part.replace(path)
+        finally:
+            part.unlink(missing_ok=True)
 
 
 def main(argv: Sequence[str], clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:

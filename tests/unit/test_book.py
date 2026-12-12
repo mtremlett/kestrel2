@@ -688,6 +688,16 @@ def test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller(
     assert bool(halt.in_force(tmp_path)) is stands_down and bool(told) is stands_down
 
 
+def _ends_alone(tmp_path: Path, broker: Pretend, filled: int) -> None:
+    """A 2110 ends o-1's send alone, `filled` shares counted, no note left; o-2 then fills."""
+    broker.open(MON)
+    sent = _send(tmp_path, broker)
+    assert (sent.order_id, sent.filled, sent.blocker) == ("o-1", filled, Blocker.BROKER)
+    assert "2110" in str(sent.reason) and not (tmp_path / book.GOING).exists()
+    assert (broker.submitted() == ()) is (filled == 0)
+    assert _send(tmp_path, broker, "o-2").filled == 10
+
+
 class _Blipping(Pretend):
     def report(self, order_id: str) -> Any:
         """The gateway's 2110 while the desk asks after o-1."""
@@ -699,13 +709,7 @@ class _Blipping(Pretend):
 def test_a_link_lost_while_asking_an_orders_report_ends_that_send_and_the_next_order_goes(
     tmp_path: Path,
 ) -> None:
-    broker = _Blipping(WEEK, {})
-    broker.open(MON)
-    sent = _send(tmp_path, broker)
-    assert (sent.order_id, sent.filled, sent.blocker) == ("o-1", 0, Blocker.BROKER)
-    assert "2110" in str(sent.reason)
-    assert broker.submitted() == () and not (tmp_path / book.GOING).exists()
-    assert _send(tmp_path, broker, "o-2").filled == 10
+    _ends_alone(tmp_path, _Blipping(WEEK, {}), 0)
 
 
 class _BlippingHoldings(Pretend):
@@ -722,13 +726,25 @@ class _BlippingHoldings(Pretend):
 def test_a_link_lost_while_reading_the_account_before_the_place_ends_that_send_and_the_next_order_goes(  # noqa: E501 - the box's named check
     tmp_path: Path,
 ) -> None:
-    broker = _BlippingHoldings(WEEK, {})
-    broker.open(MON)
-    sent = _send(tmp_path, broker)
-    assert (sent.order_id, sent.filled, sent.blocker) == ("o-1", 0, Blocker.BROKER)
-    assert "2110" in str(sent.reason)
-    assert broker.submitted() == () and not (tmp_path / book.GOING).exists()
-    assert _send(tmp_path, broker, "o-2").filled == 10
+    _ends_alone(tmp_path, _BlippingHoldings(WEEK, {}), 0)
+
+
+class _BlippingFills(Pretend):
+    blip = True
+
+    def fills(self) -> tuple[Fill, ...]:
+        """The gateway's 2110 on the first read of the fills after o-1 is placed."""
+        if self.blip and self.submitted():
+            self.blip = False
+            raise Disconnected("the gateway says 2110")
+        return super().fills()
+
+
+def test_a_link_lost_reading_the_fills_after_the_place_ends_that_send_its_fill_counted_and_the_next_order_goes(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    _ends_alone(tmp_path, _BlippingFills(WEEK, {}), 10)
+    assert book.summed(tmp_path) == {"A": 20}
 
 
 class _Gapping(Pretend):

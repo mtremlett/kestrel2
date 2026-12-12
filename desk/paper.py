@@ -11,6 +11,7 @@ refuses any other, so each message it reads has one known shape."""
 from __future__ import annotations
 
 import contextlib
+import io
 import re
 import socket
 import struct
@@ -380,15 +381,24 @@ class _Deadline:
     """The gateway's wire under one overall time limit: each read waits only what is left of it,
     so news that trickles in never holds it open past `seconds` in all (pattern 24)."""
 
-    def __init__(self, link: socket.socket, wire: BinaryIO, seconds: float) -> None:
-        self.link, self.wire, self.end = link, wire, time.monotonic() + seconds
+    def __init__(
+        self, link: socket.socket, wire: io.BufferedReader, step: float, limit: float
+    ) -> None:
+        self.link, self.wire, self.step = link, wire, step
+        self.end = time.monotonic() + limit
 
     def read(self, size: int) -> bytes:
-        """Read from the wire, or time out once the one limit is spent."""
-        if (left := self.end - time.monotonic()) <= 0:
-            raise TimeoutError("the overall time limit of the conversation is spent")
-        self.link.settimeout(left)
-        return self.wire.read(size)
+        """Read `size` bytes (fewer only at the gateway's close), each raw read waiting only
+        what is left of the one limit, or time out once it is spent."""
+        got = b""
+        while len(got) < size:
+            if (left := self.end - time.monotonic()) <= 0:
+                raise TimeoutError("the overall time limit of the conversation is spent")
+            self.link.settimeout(min(left, self.step))
+            if not (chunk := self.wire.read1(size - len(got))):
+                break
+            got += chunk
+        return got
 
 
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
@@ -396,19 +406,18 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     It dials the paper port and no other. A conversation that went well ends only when the
     gateway has closed its side: the desk shuts its own and reads on to the end, so the client
     id is free when the next conversation asks for it (IBKR 326 'already in use', 1 Dec). The
-    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after."""
+    knock always waits SECONDS; `seconds` (SECONDS unless given) is the wait at each step after.
+    Every talk also ends at one overall limit: `Slow.seconds`, else FILL_SECONDS + SECONDS."""
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
+    limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
     with (
         socket.create_connection((HOST, PORT), timeout=SECONDS) as link,
         link.makefile("rb") as wire,
     ):
         link.settimeout(seconds)
         try:
-            held = (
-                cast(BinaryIO, _Deadline(link, wire, seconds)) if isinstance(talk, Slow) else wire
-            )
-            answer = talk(held, link.sendall)
+            answer = talk(cast(BinaryIO, _Deadline(link, wire, seconds, limit)), link.sendall)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
@@ -459,12 +468,14 @@ def bars(
     seconds: int,
     read: Callable[[list[str]], T],
     door: Door | None = None,
+    within: float | None = None,
 ) -> tuple[T, ...]:
     """THE READ-ONLY QUESTION OF BARS AT ANY SIZE: the line's bars of the last `seconds`, each
     `size` long ("1 min", "5 mins"; the last may still be forming) as the paper gateway gives
     them, oldest first, trades only, outside regular hours too, each read from its first six
     fields by `read`. contract is the broker's number for the line (desk/listing.py), route
-    where it is priced. It places nothing, and it dials the paper port alone (`dial`)."""
+    where it is priced. It places nothing, and it dials the paper port alone (`dial`). It ends
+    within `within` seconds in all (HISTORY_SECONDS unless the caller has less to give)."""
     ask = message(
         ASK_BARS,
         1,
@@ -490,7 +501,10 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
-    return dial(Slow(talk, HISTORY_SECONDS))
+    try:
+        return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
+    except TimeoutError as silent:
+        raise TimeoutError(f"{line.symbol}: no bars answer: {silent}") from silent
 
 
 def _trade(value: str) -> tuple[datetime, Decimal, int] | None:

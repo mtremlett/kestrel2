@@ -46,9 +46,59 @@ def test_the_brokers_bars_are_ended_ones_in_pounds_and_its_silence_is_said(
     given["BBB"] = [Five(close + BAR * i, *(Decimal(250),) * 4, 5) for i in range(2)]
     assert [b.start for b in ask(UK, close + BAR * 2)] == [close]  # kept; the auction's is not
     given["BBB"] = []
-    with pytest.raises(ValueError, match="no IBKR real-time data on paper for BBB: no bars"):
+    with pytest.raises(ValueError, match="IBKR history question.*for BBB.*no bars"):
         ask(UK, NOW)
     assert waits == [live.PACING] * 2  # the second ask waited, the first did not
+
+
+def test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never_real_time_data(
+    tmp_path: Path,
+) -> None:
+    vuag = replace(UK, symbol="VUAG")
+
+    def timed_out(*_: Any) -> Any:
+        raise ConnectionError("timed out")
+
+    def listed(*_: Any) -> dict[str, listing.Listing | listing.Unlisted]:
+        return {"VUAG": PENCE, "NOPE": listing.Unlisted(vuag, "no definition")}
+
+    ask = live.ibkr(tmp_path, lambda _s: None, timed_out, listed)
+    with pytest.raises(ValueError, match="IBKR history.*5 mins.*VUAG.*timed out") as five:
+        ask(vuag, NOW)
+    minutes = live.minutes(tmp_path, tmp_path / "hot.db", lambda _s: None, timed_out, listed)
+    with pytest.raises(ValueError, match="IBKR history.*1 min.*VUAG.*timed out") as one:
+        minutes(vuag, NOW)
+    with pytest.raises(live.Untradeable) as untradeable:
+        ask(replace(vuag, symbol="NOPE"), NOW)
+    for refusal in (five, one, untradeable):
+        assert "real-time" not in str(refusal.value)
+
+
+def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap(
+    tmp_path: Path,
+) -> None:
+    asked: list[str] = []
+
+    def silent(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(f"real-time {line.symbol}")
+        if line.symbol == "AAA":
+            raise ConnectionError(
+                "the gateway says 2105: HMDS data farm connection is broken:ushmds"
+            )
+        return ()
+
+    def history(line: Line, *_: Any) -> tuple[Five, ...]:
+        asked.append(f"history {line.symbol}")
+        return (_bar(0, "250"),)
+
+    ask = live.ibkr(
+        tmp_path, lambda _s: None, silent, lambda *_: {"BBB": PENCE, "AAA": PENCE}, history
+    )
+    got = ask(UK, NOW)
+    assert isinstance(got, live.History) and [b.close for b in got] == [Decimal("2.5")]
+    with pytest.raises(live.Gap, match="ushmds reports 2105"):
+        ask(replace(UK, symbol="AAA"), NOW)
+    assert asked == ["real-time BBB", "history BBB", "real-time AAA"]  # a down farm: no bar asked
 
 
 def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_minutes(
@@ -68,6 +118,41 @@ def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_m
         tmp_path, tmp_path / "hot.db", lambda _s: None, newest, lambda *_: {"BBB": PENCE}
     )
     assert [b.close for b in ask(UK, NOW)] == [Decimal("2.5")] * 2 and asked == [live.FIRST]
+
+
+def test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    within: list[float | None] = []
+
+    def bars(*_: Any, within: float | None = None) -> tuple[Timed, ...]:
+        seen.append(within)
+        return ()
+
+    seen = within
+    monkeypatch.setattr(paper, "bars", bars)
+    listed = live.minutes(
+        tmp_path, tmp_path / "hot.db", lambda _s: None, listed=lambda *_: {"BBB": PENCE}
+    )
+    listed(UK, NOW)
+    assert within[0] is not None and within[0] <= live.MINUTE_SECONDS < 55
+
+
+def test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[float | None] = []
+
+    def bars(*_: Any, within: float | None = None) -> tuple[Five, ...]:
+        seen.append(within)
+        return ()
+
+    monkeypatch.setattr(paper, "bars", bars)
+    ask = live.ibkr(tmp_path, lambda _s: None, listed=lambda *_: {"BBB": PENCE})
+    with pytest.raises(ValueError, match="no bars"):
+        ask(UK, NOW)
+    assert len(seen) == 2 and all(w is not None and w <= live.ROUND_SECONDS for w in seen)
+    assert 2 * -(-13 // live.SIDE_BY_SIDE) * live.ROUND_SECONDS < 240
 
 
 def test_the_polled_minute_question_asks_the_broker_for_a_studied_line(tmp_path: Path) -> None:
@@ -130,7 +215,7 @@ def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
         "history": history.CLIENT,
         "five-minute round": live.CLIENT,
         "minute round": default,
-        **{f"polled {m}": c for m, c in live.POLLED_CLIENTS.items()},
+        **{f"polled {m}": c[0] for m, c in live.POLLED_CLIENTS.items()},
     }
     assert len(set(ids.values())) == len(ids), ids
 
@@ -147,7 +232,7 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
         live.GREEN_CLIENT,
         live.STREAM_CLIENT,
         *conformance.CLIENTS.values(),
-        *live.POLLED_CLIENTS.values(),
+        *sum(live.POLLED_CLIENTS.values(), ()),
         *live.ROUND_CLIENTS[1:],
     ]
     assert len(set(ids)) == len(ids), ids
@@ -170,7 +255,11 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
         return (_bar(0, "250"),)
 
     ask = live.ibkr(
-        tmp_path, lambda _s: None, newest, lambda *_: {ln.symbol: PENCE for ln in lines}
+        tmp_path,
+        lambda _s: None,
+        newest,
+        lambda *_: {ln.symbol: PENCE for ln in lines},
+        lambda *_: (),  # the history farm is as silent for L07, at once
     )
     started = time.monotonic()
     got = keeper_live.together(lines, NOW, ask)
