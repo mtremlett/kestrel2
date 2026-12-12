@@ -9,6 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 
 from desk import book, day_money, halt, venues
@@ -32,6 +33,15 @@ BEFORE_PARTS = [*MONEY, *HEADER[len(MONEY) + len(PARTS) :]]  #: before the sides
 ONE_ZOO = [*MONEY, "zoo", *BEFORE_PARTS[len(MONEY) :]]  #: when the record kept the zoo's part alone
 BEFORE_FX = [*MONEY[: -len(FX)], *BEFORE_PARTS[len(MONEY) :]]  #: by place: Charges has a currency
 BEFORE_HEAT = [name for name in BEFORE_FX if name != "heat"]  #: and until the heat
+
+
+class Clause(Enum):
+    """THE CLAUSES OF A CLEAN FIRST-LIGHT DAY (NS-06), each held or not by itself."""
+
+    BOOK = "the book was the broker's"
+    HALT = "no halt was in force"
+    SENT = "its orders were sent"
+    UNSTOPPED = "none of its orders was stopped by a halt or the kill switch"
 
 
 @dataclass(frozen=True)
@@ -78,13 +88,23 @@ class Record:
     counts: bool = field(init=False)  #: the verdict
 
     def __post_init__(self) -> None:
-        clear = self.profit is not None and not self.halted and self.stopped == 0
-        object.__setattr__(self, "counts", clear)
+        object.__setattr__(self, "counts", self.clauses == frozenset(Clause))
         if (self.profit is None) != bool(self.mismatches):
             raise ValueError(
                 f"{self.day}: a profit of {self.profit} with the book and the broker's "
                 f"differing on {list(self.mismatches)}"
             )
+
+    @property
+    def clauses(self) -> frozenset[Clause]:
+        """The clauses of a clean day this day held: it counts when it held them all."""
+        held = {
+            Clause.BOOK: self.profit is not None,
+            Clause.HALT: not self.halted,
+            Clause.SENT: self.stopped is not None,
+            Clause.UNSTOPPED: not self.stopped,
+        }
+        return frozenset(clause for clause, ok in held.items() if ok)
 
     def worth_of(self, on: book.Side) -> Decimal | None:
         """The worth this record kept for one side's holdings: the one pick of a side's column."""

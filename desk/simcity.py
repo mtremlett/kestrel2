@@ -265,7 +265,10 @@ def _night(
     money = (len(records) - len(plain), sum(life.trips for life in lives), profit, market)
     left = tuple(sorted({symbol for life in lives for symbol in life.left}))
     deaths = sum(life.deaths for life in lives)
-    return Night(at, len(lives), len(records), met, deaths, *money, idle, ran, tuple(broken), left)
+    weeks = {life.seed: tuple(r.clauses for r in life.records) for life in lives}
+    return Night(
+        at, len(lives), len(records), met, deaths, *money, idle, ran, tuple(broken), left, weeks
+    )
 
 
 if __name__ == "__main__":

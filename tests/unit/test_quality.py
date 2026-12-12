@@ -23,6 +23,7 @@ from desk.store import Bar, Refused
 SPY = next(line for line in LINES if line.symbol == "SPY")
 TODAY = date(2026, 11, 17)
 NOW = datetime.combine(TODAY, time(), UTC)
+STAMP = "2026-11-17T00:00Z"
 DAYS = [date(2026, 11, d) for d in (9, 10, 11, 12, 13, 16)]
 
 
@@ -50,9 +51,20 @@ def seeded(path: Path, planted: set[date]) -> Path:
 def test_planted_gaps_are_backfilled_and_the_line_is_green(tmp_path: Path) -> None:
     path = seeded(tmp_path, {DAYS[1], DAYS[3]})
     said = quality.monitor(path, [SPY], lambda _l, d: [bar(d)], lambda _l, _d: Refused("no"), NOW)
-    assert said == "quality: green, 1 lines, 2 bars backfilled, 1 rolled up, coverage 0.00"
+    assert (
+        said == "quality: green, 1 lines, 2 bars backfilled, 1 rolled up, coverage 0.00 at " + STAMP
+    )
     assert quality.gaps(path, [SPY], TODAY) == []
     assert quality.covered(path, [SPY], NOW) == ("coverage 0.00", True)
+
+
+def test_every_line_the_quality_monitor_prints_ends_with_the_runs_own_time_green_or_red(
+    tmp_path: Path,
+) -> None:
+    green = quality.monitor(seeded(tmp_path / "g", set()), [SPY], refuse, refuse, NOW)
+    red = quality.monitor(seeded(tmp_path / "r", {DAYS[2]}), [SPY], refuse, refuse, NOW)
+    assert green.startswith("quality: green, ") and green.endswith(" at " + STAMP)
+    assert red.startswith("quality: RED, ") and red.endswith(" at " + STAMP)
 
 
 def test_a_gap_with_five_minute_bars_is_rolled_up_from_them(tmp_path: Path) -> None:
@@ -108,7 +120,9 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     said = quality.monitor(path, [SPY], empty, empty, NOW)
     words = "asked 2026-11-17 of IBKR paper / archive, backfilled / rollup:5m"
     assert "RED" in said and "SPY: 1 sessions missing, the first 2026-11-16" in said
-    assert said.endswith(f"; answered empty: SPY 2 sessions, the first 2026-11-10, {words}")
+    assert said.endswith(
+        f"; answered empty: SPY 2 sessions, the first 2026-11-10, {words} at {STAMP}"
+    )
     first = len(asked)
     again = quality.monitor(path, [SPY], empty, empty, NOW)
     assert again.startswith(said.split("unfilled")[0] + "unfilled 1: SPY 2026-11-16")
@@ -151,7 +165,10 @@ def test_rolled_bars_are_built_and_a_pulled_bar_that_differs_is_red(tmp_path: Pa
     with bars.writing(path, bars.Source.IBKR) as held:
         held.timed(SPY, "30m", half)
     first = quality.monitor(path, [SPY], refuse, refuse, NOW)
-    assert first == "quality: green, 1 lines, 0 bars backfilled, 2 rolled up, coverage 0.00"
+    assert (
+        first
+        == "quality: green, 1 lines, 0 bars backfilled, 2 rolled up, coverage 0.00 at " + STAMP
+    )
     odd = Timed("1h", start, price, price + 3, price - 1, price + 2, 10)
     with bars.writing(path, bars.Source.IBKR) as held:
         held.timed(SPY, "1h", [odd])
