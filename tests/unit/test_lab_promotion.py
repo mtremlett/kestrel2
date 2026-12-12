@@ -299,7 +299,7 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
         with pytest.raises(ValueError, match=f"has not passed the ladder: .*{name}"):
             Candidate(owed, DAY, kill, looks)
     bare = basket.row(7, RULE, calm, looks, Answer.PASS, None, basket.LadderRungs(()))  #: none
-    assert set(bare["unrun"]) == {*handed, "retail"} and not verdict.goes(bare)
+    assert set(bare["unrun"]) == {*handed, "retail", "market"} and not verdict.goes(bare)
     #: a hard fail through the one rule (`verdict.stops`): a failed reproduction fails it
     failed = pooled(reproduce=Answer.FAIL)
     assert (failed["answer"], failed["every"]) == ("FAIL", False)
@@ -308,7 +308,7 @@ def test_the_pooled_basket_is_what_is_judged_and_a_line_alone_promotes_nothing(
         with pytest.raises(ValueError, match="has not passed the ladder"):
             Candidate(pooled(**{name: Answer.FAIL}), DAY, kill, looks)
     #: its own rungs are read from its pooled trades and its market, never handed in their place
-    for own in (*deflated.OWN, "retail", "a_hunch"):
+    for own in (*deflated.OWN, "retail", "market", "a_hunch"):
         with pytest.raises(ValueError, match=f"may hand a basket only .*: .*{own}"):
             basket.LadderRungs(((own, (Answer.PASS, "")),))
     with pytest.raises(ValueError, match="each once"):

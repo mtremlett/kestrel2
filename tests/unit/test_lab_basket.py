@@ -64,7 +64,7 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert "36 trades judged" in row["rungs"]["first"][1]
     assert "8.87 standard errors" in row["rungs"]["first"][1]
     #: handed no market and no rung of the ladder's: each is listed unrun, and it goes nowhere
-    assert set(row["unrun"]) == {*basket.handed(), "retail"}
+    assert set(row["unrun"]) == {*basket.handed(), "retail", "market"}
     assert not verdict.goes(row)
     stale = Against(LINES[0], (), {})  #: a market holding no bars: the retail rung FAULTs
     sour = basket.row(7, RULE, lines, 50, Answer.PASS, stale, UNRUN)
@@ -134,7 +134,14 @@ def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
     won = _rows(tmp_path)[0]  #: the planted edge: every rung run, none unrun
     assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
     own = set(basket.asked()) - set(basket.handed())
-    assert own == {"first", "luck", "deflated", "yearly", "retail"}  #: read off its pooled trades
+    assert own == {
+        "first",
+        "luck",
+        "deflated",
+        "yearly",
+        "retail",
+        "market",
+    }  #: read off its pooled trades
 
 
 def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
@@ -150,10 +157,21 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
     ladder_table.publish(tmp_path, door, {}, (done, [RULE], ()), "n", ladder.FIRST, 2)
     (mine,) = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))["rules"]
     pooled = mine["cells"][-1]
-    read = {"first", "luck", "deflated", "yearly", "costs", "cpcv", "folds", "stress", "retail"}
+    read = {
+        "first",
+        "luck",
+        "deflated",
+        "yearly",
+        "costs",
+        "cpcv",
+        "folds",
+        "stress",
+        "retail",
+        "market",
+    }
     assert read <= set(pooled["rungs"]) and not read & set(pooled["unrun"])
     assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
-    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"market", "shuffle"}
+    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"shuffle"}
     assert bars <= set(pooled["unrun"])  #: each reads one line's bars, never the pool
     spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
     door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
@@ -316,3 +334,24 @@ def test_a_basket_of_many_lines_is_one_capital_and_no_day_loses_more_than_it() -
     assert got == pytest.approx([float(part)]) and got[0] > -1
     with pytest.raises(ValueError, match="never falls past all it holds"):
         standing([0.01, -1.0])
+
+
+def test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A basket with an edge over a market drifting about flat says market PASS; one that only
+    rides its market fails (said WEAK), never unrun; the reason names the beta and excess."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    lines = [_line_verdict(s) for s in LINE_NAMES]
+    swing = [0.01 * (-1) ** n * (1 + 0.1 * (n % 3)) for n in range(30)]
+    noise = [0.0005 * (-1) ** (n // 2) for n in range(30)]
+    against = Against(YARDSTICK, _bars([100] * 3), POUND)
+    for name, made, answer in (
+        ("edge", [0.5 * m + 0.004 + e for m, e in zip(swing, noise, strict=True)], "PASS"),
+        ("rides", [m + e for m, e in zip(swing, noise, strict=True)], "WEAK"),  #: FAIL, said WEAK
+    ):
+        monkeypatch.setattr(basket, "days", lambda *_, made=made: (made, swing))
+        row = basket.row(7, RULE, lines, 50, Answer.PASS, against, UNRUN)
+        said, why = row["rungs"]["market"]
+        assert said == answer and "standard errors beyond" in why, name
+        assert "market" not in row["unrun"] and "market" not in basket.handed()

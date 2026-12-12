@@ -9,44 +9,37 @@ EASED switch (`lab/verdict.py`) asks for it; the row it gives stands among the r
 lines in the table, and it is the row that decides (O193): `lab/promotion.py` takes no other.
 
 EVERY RUNG A LINE IS ASKED (easing 2 changes what is judged, never which rungs). `asked` reads
-them from where each is declared: those read off the trades (`deflated.OWN`), the one rule's
-(`verdict.HARD`, `SCORED`, the retail rung among them), the hard fails (`verdict.HARD_FAILS`), the
-plateau and each rung module's (`rung.found`, as `ladder_parts._declared` adds them). The basket
-reads its own from its pooled trades and its market; the rest (`handed`) only the ladder runs, and
-hands it in a `LadderRungs`, which can name no other (a declared rung that reads the trades alone
-it reads on the pooled trades, `read_off`). One not said is listed unrun, so the basket goes
-nowhere; a hard fail stops it by the one rule (`verdict.stops`).
+them from where each is declared: `deflated.OWN`, the one rule's (`verdict.HARD`, `SCORED`,
+`HARD_FAILS`), the plateau and each rung module's (`rung.found`). The basket reads its own from its
+pooled trades and its market; the rest (`handed`) only the ladder runs, and hands it in a
+`LadderRungs` (a declared rung that reads the trades alone it reads on the pooled trades,
+`read_off`). One not said is listed unrun, so the basket goes nowhere; a hard fail stops it by the
+one rule (`verdict.stops`).
 
-THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market,
-on risk, as one retail trader would feel it?
-
-The basket's days (its lines pooled, as above) and the market's days over the same
-stretch, each a part of the capital, oldest first. Each is compounded into its STANDING: the
-return over the stretch, the WORST FALL (the deepest drop of the compounded value from its
-highest, as a part of that high) and the Sharpe (the mean of a day over its sample deviation; a
-ratio, so a year's scale cancels between the two).
+THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market, on
+risk? The basket's days (its lines pooled) and the market's over the same stretch, each a part of
+the capital, are compounded into a STANDING: the return, the WORST FALL (the deepest drop from the
+high, a part of it) and the Sharpe (mean day over its sample deviation).
 
 PRE-REGISTERED AND FROZEN (docs/DECISIONS.md, R-RUNNER-225, easing 4). PASS when the basket's
 Sharpe is at least the market's, OR its return is at least KEEPS (80%) of the market's and its
 worst fall at most FALL (60%) of the market's. Otherwise FAIL: the rung has a bar, not a doubt.
-
-FAILING FAIRLY (LAD-06). No day is a FAULT in the test; under MIN_TRADES days, THIN, never a
-fail. Refused loudly: series of different lengths; a series with no spread (no Sharpe to read).
+FAILING FAIRLY (LAD-06): under MIN_TRADES days THIN, never a fail; series of another length, or
+with no spread, are refused loudly.
 
 THE DAYS (`days`). The market's day is its close over the close before, in pounds at each day's
-rate. The basket's day is the pounds its trades sold that day made after every cost, a part of the
-capital (0 on a day none sold). Both run over the market's bars from the basket's first buy to its
-last sale.
+rate; the basket's, the pounds its trades sold that day made after every cost, a part of the
+capital (0 on a day none sold), over the market's bars from the first buy to the last sale.
 
-BEHIND THE LADDER'S ONE SWITCH. `grade` gives its answer only while `lab/verdict.py`'s EASED is
-on, and None while off, so nothing else changes; `row` reads it. It lives here, never as a
-`rung_*` module, because it reads the market's days, which the registry's rung (handed the first
-rung's verdict alone) is not given (rungs-each-rung: no rung module off the ladder's path).
+BEHIND THE LADDER'S ONE SWITCH. `grade` answers only while `lab/verdict.py`'s EASED is on, else
+None; `row` reads it twice: the retail rung, and the market rung (`excess`: the beta and excess
+beyond the market, as `market.banded` judges a line) on the same days. Both live here, never a
+`rung_*` module: they read the market's days, which the registry's rung is not given.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -58,6 +51,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.store import Bar
 from lab import batch, deflated, ladder_parts, rung, verdict
+from lab import market as market_rung
 from lab.cell import Cell
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
 
@@ -118,6 +112,9 @@ def judge(basket: Sequence[float], market: Sequence[float]) -> tuple[Answer, str
     return (Answer.PASS if beats(ours, theirs) else Answer.FAIL), why
 
 
+Reader = Callable[[Sequence[float], Sequence[float]], tuple[Answer, str]]
+
+
 @dataclass(frozen=True)
 class Against:
     """The market a basket is set beside: its line, its bars oldest first, the rates."""
@@ -161,8 +158,20 @@ def days(basket: Verdict, against: Against, lines: int) -> tuple[list[float], li
     return [float(sold[b.day]) for b in bars[1:]], market
 
 
-def grade(basket: Verdict, against: Against, lines: int) -> tuple[Answer, str] | None:
-    """The rung's answer on a pooled basket while EASED (None while not); a basket the first rung
+def excess(own: Sequence[float], market: Sequence[float]) -> tuple[Answer, str]:
+    """The market rung on the pair of days: `market.banded`'s answer, the beta and excess said."""
+    said = market_rung.banded(own, market)
+    if said in (Answer.FAULT, Answer.THIN):
+        return said, f"{len(own)} days: too few to read an excess beyond the market"
+    fit = market_rung.fit(own, market)
+    return said, f"{fit.t:.2f} standard errors beyond {fit.beta:.2f} of its market's moves"
+
+
+def grade(
+    basket: Verdict, against: Against, lines: int, read: Reader = judge
+) -> tuple[Answer, str] | None:
+    """The rung's answer on a pooled basket while EASED (None while not), `read` the retail rung's
+    or the market rung's (`excess`) on the same days; a basket the first rung
     could not judge gives that answer, which it inherits; a market whose bars end before the last
     sale (or that holds none) is stale, and a `Hole` in it is named: the rung is FAULT."""
     if not verdict.EASED:
@@ -174,7 +183,7 @@ def grade(basket: Verdict, against: Against, lines: int) -> tuple[Answer, str] |
     if not against.bars or against.bars[-1].day < sold:  #: stale: the rung's gap, never a crash
         return Answer.FAULT, f"{against.line.symbol}'s bars end {end}, before a sale on {sold}"
     try:
-        return judge(*days(basket, against, lines))
+        return read(*days(basket, against, lines))
     except Hole as hole:  #: a named hole leaves the rung FAULT, never the next bar
         return Answer.FAULT, str(hole)
 
@@ -194,8 +203,8 @@ def asked() -> tuple[str, ...]:
 
 def handed() -> tuple[str, ...]:
     """The rungs asked that only the ladder runs: all but those read off the pooled trades and
-    the retail rung, read off its market."""
-    return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL))
+    the retail and market rungs, read off its market."""
+    return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL, "market"))
 
 
 def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], ...]:
@@ -260,6 +269,7 @@ def row(
     rungs = verdict.named(basket, one) | dict(ran.said)  #: its trials the set's baskets
     if against is not None and (retail := grade(basket, against, len(lines))) is not None:
         rungs[RETAIL] = retail
+        rungs["market"] = grade(basket, against, len(lines), excess) or retail
     if rungs.get("stress", (stressed, ""))[0] is not stressed:
         raise ValueError(f"a basket stands on {stressed} stress, handed {rungs['stress']}")
     answers = {name: said for name, (said, _) in rungs.items()}
