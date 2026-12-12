@@ -505,6 +505,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-archive-refusal-asked-capped; outcome: fl; files: desk/keeper_round.py, tests/unit/test_keeper.py; evidence: job-keeper; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}
 - [ ] **A line the free archive refused on every call is asked no more that date after the same six calls a parked line gets, so the keeper stops asking the archive 32 times a day for 14 lines it keeps refusing (re-cuts the set-aside data-archive-refusal-asked-capped: the cap goes in `keeper.round`, never in `desk/keeper_round.py`)**
       {id: data-archive-refusal-capped-in-round; outcome: fl; files: desk/keeper.py, tests/unit/test_keeper.py; evidence: job-keeper; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}
+- [ ] **The greenkeeper's pass over the lines ends inside one time limit and names the lines it did not reach, so a slow store never holds the job until the runner kills it at 3300 seconds with the rest of the pass unsaid** (red record: job-greenkeeper failed 3 times in 24 h, 'no end after 3300 seconds' in `desk/bars.py` `_read`; `history_write.green` reads and rolls each line in turn under no limit of its own, and each store read may wait its own 120 s, so a slow store adds them up; pattern 24, a limit held by the callee, never by the whole pass). Root: `green` takes one pass deadline from the clock; before each line it checks it, and past it stops and returns the lines left as named faults ("not reached: <symbol>") so the next pass begins with them.
+      {id: data-greenkeeper-pass-own-deadline; outcome: fl; files: desk/history_write.py, tests/unit/test_history_write.py; evidence: job-greenkeeper; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_past_its_limit_stops_and_names_the_lines_it_did_not_reach}
 
 ## Phase 2 — the money path, in simulation
 
@@ -997,97 +999,25 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
 - [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line**
       {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
-- [x] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
-      validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
-      unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
-      file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
-      naming the file, the rule and the symbol, as it refuses an unknown rule; `rounds` already tells him "INCUBATE
-      refused". The test with the made-up symbols A, B and C is re-pinned to real lines (valid input, never weakened).
-      Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
-      (money path). Model: sonnet.
+- [x] **The INCUBATE file refuses a symbol no traded line has, naming it**
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
-- [x] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
-      Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
-      `book.Side.ZOO` (desk/day_parts.py:323), so an INCUBATE rule's day has no figure of its own and standing cannot leave
-      it out of the desk's loss nor give it its own limit. Root: `PARTS` gains `inc` and `inc_worth`, `Record` their two
-      fields, `_row` writes them, `sides` prices `Side.INC` through the one `side_profit` (its zoo-or-own worth pick read
-      per side, never a third copy), and `_made` reads a records file kept before them with blanks (one more header step,
-      as ONE_ZOO and BEFORE_PARTS). The test at test_day_standing.py:239 that slices `day.HEADER` by position is re-pinned
-      by name, never weakened. Gate, written first: an incubated buy's day records its profit and worth under inc, the
-      desk's own figure as before, and a records file kept before inc reads with inc blank. Money path: A6 blind review.
-      Model: sonnet.
+- [x] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's**
       {id: money-inc-part-kept; files: desk/day_parts.py, tests/unit/test_day_money.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_money.py::test_the_days_record_keeps_the_incubating_rules_profit_and_worth_apart}
-- [x] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold** (R-MONEY-50;
-      canon B2, the pretend behaves as IBKR does; pattern 15): `Pretend._execute` takes every sold share off the side's
-      stop (desk/broker.py, the Sale branch), so with 10 bought under a stop and 5 injected beside it, selling the 5 leaves
-      10 held under a stop of 5 (reproduced 10 Dec), and SimCity's stranger drill must pick lines the desk does not hold
-      (simcity_night._behind). Root: after a sale the side's stop keeps the lesser of its own shares and the shares still
-      held less the other side's stop; a sale into the stop's own shares shrinks it as now. Gate, written first: bought 10
-      under a stop, 5 injected and sold, the stop still rests on 10. Model: sonnet.
+- [x] **The pretend broker keeps a line's stop on the shares it guards when shares beside it are sold**
       {id: money-stranger-sale-keeps-stop; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_sale_of_shares_beside_the_stop_leaves_the_stop_on_the_shares_it_guards}
-- [x] **A link hung up before the order reaches the broker keeps every promise** (R-RUNNER-392, failure pattern 23; the
-      matrix's next row after #4292): `simcity_faults.PLAYS` builds the hang-up only "after accept" (Fault.CRASH), so a
-      hang-up before transmit, where the order never left, is listed as not yet built and the desk's promises (no order
-      sent twice, the book equals the broker, trading resumes, no kill switch) are unproven there. It plays as the pretend
-      broker's DISCONNECT on the line's first order, as the link messages' before-transmit cells do; the table test's
-      count moves from 11 to 12 built cells. Gate, written first: the cell keeps every promise and a planted resend or
-      kill turns it red. Model: sonnet.
+- [x] **A link hung up before the order reaches the broker keeps every promise**
       {id: money-faults-hang-up-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_hang_up_before_the_send_is_built_and_keeps_its_promises}
-- [x] **A crash halt New York called stays until New York ends a session clear** (EMG-01, EMG-03, canon B1 fail safe; the
-      lift half money-watch-us-after-london left under found, not fixed, #4308): `watch._halts` lifts every halt of the
-      watch's once London's last session ended clear and nothing raises now (desk/watch.py:259), and while London trades
-      it never reads New York. So a US crash halt called at 18:00 UK is lifted at the next London open by London's
-      session that ended before the crash, and New York's close is never read. Root: a halt of the watch's is lifted only
-      when every market the watch reads ended its last session clear: London's YARDSTICK and, when the daily bars hold
-      it, New York's index line (`trend.INDEX["US"]`) through the same `_end`. An unread New York end lifts nothing, as
-      London's does now. Black swans stay his alone. Gate, written first: a halt called at 18:00 UK on a US crash is
-      still in force at 08:30 UK the next morning, after London's clear end, while New York's last session ended at
-      its crash; it is lifted once New York's last session ended clear. Money path: A6 blind review. Model: opus.
+- [x] **A crash halt New York called stays until New York ends a session clear** (EMG-01 EMG-03)
       {id: money-watch-us-lift; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_halt_stays_until_new_york_ends_a_session_clear}
-- [x] **His typed command calls and lifts a halt, in his words** (R-MONEY-19, R-MONEY-27; EMG-01, canon B1): `halt.call` and
-      `halt.lift` are only reachable from the desk's own code. He has no command to stop the desk buying, or to lift a
-      crash halt once he has read the market. Root: `desk/halt.py` gains `main(argv)`, run as `python -m desk.halt
-      <records folder> call|lift "<why>"`. The folder is named, never guessed from another (pattern 27). `call` calls a
-      halt that is his (`by=OPERATOR`). `lift` lifts every halt in force by `OPERATOR` with his words. Each prints the
-      halt's own words (`Halt.words`) and every halt still in force. An empty reason or an unknown verb exits 1 naming
-      it. No other module changes. Gate, written first: on a folder with the watch's halt in force, `lift "read the
-      market"` leaves no halt in force, its record names the operator and his words; `call` puts one of his in force.
-      Money path: A6 blind review. Model: sonnet.
+- [x] **His typed command calls and lifts a halt, in his words** (EMG-01)
       {id: money-halt-command; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_his_typed_command_lifts_every_halt_in_force_in_his_words}
-- [x] **His typed command releases the kill switch, in his words** (R-MONEY-7's release half; EMG-02, canon B1):
-      `kill.release` is "the operator's act alone", but nothing in this repository lets him type it. A switch pulled by
-      a link fault (pattern 23) waits on a hand-written call. Root: `desk/kill.py` gains `main(argv)`, run as
-      `python -m desk.kill <records folder> release "<why>"`. It prints the switch's record and today's drill
-      (`drilled`). The switch off, or an empty reason, exits 1 naming it, never a quiet pass. Out of scope, said in the
-      pull request: a typed pull against the paper broker. `desk/placing.py` imports `desk.kill`, so `kill` cannot open
-      it, and that door is PAPER's. Gate, written first: on a folder whose switch is on, `release "book checked"` turns
-      it off with his words on the record; run again, it exits 1 saying the switch is not on. Money path: A6 blind
-      review. Model: sonnet.
+- [x] **His typed command releases the kill switch, in his words** (EMG-02)
       {id: money-kill-release-command; files: desk/kill.py, tests/unit/test_kill.py; check: tests/unit/test_kill.py::test_his_typed_release_turns_the_switch_off_in_his_words_and_refuses_when_off}
-- [x] **SimCity's stranger drill puts shares beside a line the desk holds** (R-MONEY-50's purpose; pattern 15, the pretend
-      as IBKR): `simcity_night._behind` draws only from lines the desk does not hold (desk/simcity_night.py:109). That
-      was because a sale beside the desk's shares took the pretend's stop down with it. So the drill never tries the case
-      that matters, a stranger's shares mixed with the desk's own. And a world where the desk holds every line stops on
-      `rng.choice` of nothing. Once money-stranger-sale-keeps-stop keeps the stop on its own shares, the drill draws from
-      every line the world has begun (`life.begun(on)`), held or not, under the same promise. A seeded world whose drawn
-      line moves is re-pinned with its reason (canon B5), never given a second draw. Gate, written first: with the
-      desk holding every line, the drill injects beside a held line, the stranger's shares are sold or named, and the
-      desk's stop still rests on its own shares. Model: sonnet.
+- [x] **SimCity's stranger drill puts shares beside a line the desk holds**
       {id: money-stranger-beside-held; after: money-stranger-sale-keeps-stop; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_the_stranger_drill_injects_beside_a_line_the_desk_holds}
-- [x] **A zoo rule's five-minute buy of a line the desk holds is judged on the zoo's own shares** (R-MONEY-76's intraday half; pattern 8, one rule two homes; his 'one share each', 'trade freely'):
-      `bar_rounds._order` (desk/bar_rounds.py:191) passes `day.refusal` the whole book's `held`, so a zoo intraday buy of any line the
-      desk holds is refused 'held already', while the daily zoo's `_zoo_buy` (desk/day_zoo.py:149) reads the zoo's side (`book.side`)
-      and buys beside it. Root: `_order` reads 'held already' on the order's own side for a zoo id, as the daily zoo does; the desk's
-      own intraday buy is unchanged (whole book, as `day._buy`). Gate, written first: with the desk holding 3 VUAG and the zoo none,
-      a zoo rule's buy of VUAG is an Order of one share, and the desk's own rule's buy is still refused 'held already'. Money path:
-      A6 blind review. Model: sonnet.
+- [x] **A zoo rule's five-minute buy of a line the desk holds is judged on the zoo's own shares**
       {id: money-zoo-intraday-own-side; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_a_zoo_rules_intraday_buy_of_a_line_the_desk_holds_is_never_refused_as_held_already}
-- [x] **SimCity draws the one-line-stops night** (O250 (A), "proven nightly"; pattern 20): `desk/incidents/one_line_stops.py` is built
-      and tested (#3400: a stop cancelled, a second stop for shares the book lacks, a fill for an unknown line; named once, every
-      other line trades), but it is not in `incidents.DRAWN` (desk/incidents/__init__.py:34), so no night lives it. Register it in
-      DRAWN, as money-draw-one-line-orders did (#4275); the seeded tests that slice `simcity.EVENTS` are re-pinned by name with their
-      reason (canon B5), never by a shifted index nor a second draw. one_line_store's registration is a later card. Gate, written
-      first: the night's events include the one-line-stops incident. Model: sonnet.
+- [x] **SimCity draws the one-line-stops night**
       {id: money-draw-one-line-stops; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_stops_incident}
 - [x] **An order the broker rejects after accepting it keeps every promise** (R-RUNNER-392, failure pattern 23; the matrix's next row
       after #4292): `simcity_faults.PLAYS` has no cell for IBKR's 201, order rejected, so the matrix never shows that a rejected buy is
