@@ -26,6 +26,7 @@ from lab import (
     rulebook,
     sweep,
     trawl,
+    trawl_board,
     trials,
     tune,
 )
@@ -347,3 +348,14 @@ def _nothing_run(
     _todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]
 ) -> tune.Report[Line]:
     return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+
+
+def test_a_stop_that_faulted_is_never_hidden_by_another_stop_that_won() -> None:
+    won = trawl_board.Winner(
+        "A.US", "row", "row[x=1]|fixed_stop", ("1",), 2, 9, 0.99, 1.0, None, None
+    )
+    fault = trawl_board.Refused("A.US", "row", f"{trawl.FAULT}OperationalError: database is locked")
+    thin = trawl_board.Refused("A.US", "row", "no plateau")
+    assert trawl.chosen([thin, won, fault]) is fault  # a stop unread is no stop beaten
+    assert trawl.chosen([thin, won]) is won
+    assert trawl.chosen([thin, fault]) is fault

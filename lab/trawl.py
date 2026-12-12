@@ -318,13 +318,14 @@ def judged(
 def chosen(
     made: Sequence[trawl_board.Winner | trawl_board.Refused],
 ) -> trawl_board.Winner | trawl_board.Refused:
-    """The surface that won, the likeliest beyond luck (its rule names the stop); else a FAULT
-    first, so a fault is never hidden by a refusal, else the setting's own exit's refusal."""
-    won = [m for m in made if isinstance(m, trawl_board.Winner)]
-    if won:
-        return max(won, key=lambda w: w.chance)
+    """A stop's FAULT first, so one stop unread never lets another be crowned and a fault is
+    never hidden (pattern 10); else the surface that won, the likeliest beyond luck (`chance`:
+    higher is likelier; its rule names the stop); else the setting's own exit's refusal."""
     refused = [m for m in made if isinstance(m, trawl_board.Refused)]
-    return next((m for m in refused if m.reason.startswith(FAULT)), refused[0])
+    if fault := next((m for m in refused if m.reason.startswith(FAULT)), None):
+        return fault
+    won = [m for m in made if isinstance(m, trawl_board.Winner)]
+    return max(won, key=lambda w: w.chance) if won else refused[0]
 
 
 def surface(
