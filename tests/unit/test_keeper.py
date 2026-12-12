@@ -183,7 +183,7 @@ def test_a_trading_day_is_kept_each_venue_on_its_own_hours(tmp_path: Path) -> No
     said, missed = pretend.keep(tmp_path, _at(6))
     assert (pretend.asked, missed) == (["BBB", "AAA", "CCC"], [])
     assert said[1] == (
-        "US: daily bars before 2026-11-16: 2 of 2 lines clean, 0 refused by the archive "
+        "US: daily bars before 2026-11-16: 2 of 2 lines clean, 0 refused by IBKR and the archive "
         "(asked 1 times today)"
     )
     assert keeper.saved(tmp_path, MON, LINES) == (

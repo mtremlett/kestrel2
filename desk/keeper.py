@@ -153,10 +153,23 @@ def _refresh(
         RULES,
         unasked,
         frozenset(ln.symbol for ln in first),
-        notes if broker else (),
+        (*(notes if broker else ()), *_both(answers, first, refused)),
     )
     _record(folder, kept)
     return kept
+
+
+def _both(
+    answers: Mapping[Line, object], first: Mapping[Line, object], refused: set[str]
+) -> tuple[str, ...]:
+    """Each line neither source gave, once, in the archive's words and IBKR's own."""
+    told = []
+    for line, theirs in answers.items():
+        if line.symbol in refused and isinstance(theirs, Refused):
+            ibkr = first.get(line)
+            said = ibkr.reason if isinstance(ibkr, Refused) else "not asked this call"
+            told.append(f"{line.symbol}: archive: {theirs.reason}; IBKR: {said}")
+    return tuple(told)
 
 
 def saved(
@@ -272,7 +285,7 @@ def _told(kept: Kept, mine: Sequence[Line]) -> tuple[str, bool]:
     clean, venue = len(mine) - len(kept.parked), mine[0].venue
     words = (
         f"{venue}: daily bars before {kept.day}: {clean} of {len(mine)} lines clean, "
-        f"{len(kept.refused)} refused by the archive (asked {kept.tries} times today)"
+        f"{len(kept.refused)} refused by IBKR and the archive (asked {kept.tries} times today)"
         f"{''.join('; ' + note for note in kept.notes)}"
     )
     return words, len(mine) in (len(kept.refused), len(kept.parked))
