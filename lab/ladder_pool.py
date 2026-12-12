@@ -26,6 +26,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import BrokenExecutor, Future, ProcessPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from functools import partial
 from itertools import groupby
@@ -382,6 +383,10 @@ def _begin(
     _kept.enter_context(_stacks(folder, every))
 
 
+#: The worker's last rule: its key (cells, registers folder) and its `Shared`
+_rule_kept: dict[str, Any] = {}
+
+
 def units(cells: Sequence[Cell]) -> list[Unit]:
     """A rule's cells cut to units: each cell's whole window, then one per fold year, which
     `lab/folds.py`'s `pool` takes as the last YEARS whole years before the cell's end."""
@@ -419,11 +424,21 @@ def _warm(unit: Unit) -> None:
         return
 
 
+def _shared(rule_cells: Sequence[Cell], registers: Path) -> ladder.Shared:
+    """The rule's `Shared`, its pool built once however many slices of it this worker is asked:
+    the last rule's is kept and dropped at the next rule's. Its `handed` is each slice's own."""
+    key = (tuple(rule_cells), registers)
+    if _rule_kept.get("key") != key:
+        _rule_kept.update(key=key, shared=ladder.Shared(rule_cells, registers))
+    shared: ladder.Shared = _rule_kept["shared"]
+    return replace(shared, handed=Handed())
+
+
 def _group(task: Task) -> tuple[list[verdict.Row], Handed]:
     """One group's rows, each cell's as `ladder._one` makes it, and what its cells leave the
     baskets (`ladder_parts.leave`): their first rungs and stress books, made here, in the worker."""
     group, rule_cells, tagged, was, now, registers = task
-    shared = ladder.Shared(rule_cells, registers)
+    shared = _shared(rule_cells, registers)
     rows: list[verdict.Row] = []
     for c, before in zip(group, was, strict=True):
         try:
