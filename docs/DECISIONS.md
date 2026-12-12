@@ -316,8 +316,7 @@ the official price, and the range is stretched to hold it; further out, the bar 
 refused. A stop is then judged as if the price reached that open or close, which errs
 toward a stop being hit. The rule applies on both venues; the US lines have no such day.
 Asked how to treat those days, with three options, he chose "Trust the close, small gaps
-(Recommended)". Driven: with no stretch, a close 2.9% out parks its line; with 5%, an
-open 4% out enters. Both are caught.
+(Recommended)".
 
 **Decided, second.** A bad day older than the last sixty trading days is removed and
 listed in the line's record, and no longer parks it; anything wrong in the last sixty
@@ -326,8 +325,6 @@ however old it is, because it makes every bar before it wrong. Asked, he chose "
 bad days, hold back on recent ones (Recommended)". A run of up to twenty days a hundredfold out of
 line with the days either side (pence among pounds) is bad days, not a step; any other fall
 and recovery is kept and parks, since a leveraged line can lose 40% and win it back.
-Driven: a window of 3000 sessions, a window of 3, a step not counted as lasting, a run
-limit of 1, and a 40% fall taken as a unit were each caught.
 
 ---
 
@@ -3880,4 +3877,8 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 
 ## 2026-12-11 — fills-replay red three nights on one fill: carded
 His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified ... if a card is justified and enables us to reach our goals and north star then always add." money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — the price history's 30 s wait, and the store read that stalls: carded
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
