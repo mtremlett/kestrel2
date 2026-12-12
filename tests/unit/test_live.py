@@ -38,7 +38,7 @@ def test_the_brokers_bars_are_ended_ones_in_pounds_and_its_silence_is_said(
         tmp_path,
         waits.append,
         lambda line, _contract, _route, _count, _door: tuple(given[line.symbol]),
-        lambda *_: {"BBB": PENCE},
+        lambda *_, **__: {"BBB": PENCE},
     )
     got = ask(UK, NOW)
     assert [b.close for b in got] == [Decimal("2.5"), Decimal("2.6")]
@@ -59,7 +59,7 @@ def test_a_line_the_history_farm_leaves_unanswered_is_named_a_history_wait_never
     def timed_out(*_: Any) -> Any:
         raise ConnectionError("timed out")
 
-    def listed(*_: Any) -> dict[str, listing.Listing | listing.Unlisted]:
+    def listed(*_: Any, **__: Any) -> dict[str, listing.Listing | listing.Unlisted]:
         return {"VUAG": PENCE, "NOPE": listing.Unlisted(vuag, "no definition")}
 
     ask = live.ibkr(tmp_path, lambda _s: None, timed_out, listed)
@@ -92,7 +92,7 @@ def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap
         return (_bar(0, "250"),)
 
     ask = live.ibkr(
-        tmp_path, lambda _s: None, silent, lambda *_: {"BBB": PENCE, "AAA": PENCE}, history
+        tmp_path, lambda _s: None, silent, lambda *_, **__: {"BBB": PENCE, "AAA": PENCE}, history
     )
     got = ask(UK, NOW)
     assert isinstance(got, live.History) and [b.close for b in got] == [Decimal("2.5")]
@@ -113,7 +113,9 @@ def test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_ne
         asked.append(line.symbol)
         return ()
 
-    ask = live.ibkr(tmp_path, lambda _s: None, out_of_time, lambda *_: {"BBB": PENCE}, history)
+    ask = live.ibkr(
+        tmp_path, lambda _s: None, out_of_time, lambda *_, **__: {"BBB": PENCE}, history
+    )
     with pytest.raises(ValueError, match="for BBB.*timed out"):
         ask(UK, NOW)
     assert asked == []
@@ -133,7 +135,7 @@ def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_m
         return (*both, replace(both[0], start=NOW))  # the last one still forming
 
     ask = live.minutes(
-        tmp_path, tmp_path / "hot.db", lambda _s: None, newest, lambda *_: {"BBB": PENCE}
+        tmp_path, tmp_path / "hot.db", lambda _s: None, newest, lambda *_, **__: {"BBB": PENCE}
     )
     assert [b.close for b in ask(UK, NOW)] == [Decimal("2.5")] * 2 and asked == [live.FIRST]
 
@@ -150,10 +152,27 @@ def test_a_minute_question_ends_within_the_live_jobs_limit_never_the_doors_120_s
     seen = within
     monkeypatch.setattr(paper, "bars", bars)
     listed = live.minutes(
-        tmp_path, tmp_path / "hot.db", lambda _s: None, listed=lambda *_: {"BBB": PENCE}
+        tmp_path, tmp_path / "hot.db", lambda _s: None, listed=lambda *_, **__: {"BBB": PENCE}
     )
     listed(UK, NOW)
     assert within[0] is not None and within[0] <= live.MINUTE_SECONDS < 55
+
+
+def test_a_minute_rounds_listing_lookup_ends_within_the_live_jobs_limit_beside_its_bars_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[float | None] = []
+
+    def listed(
+        *_: Any, within: float | None = None
+    ) -> dict[str, listing.Listing | listing.Unlisted]:
+        seen.append(within)
+        return {"BBB": PENCE}
+
+    monkeypatch.setattr(paper, "bars", lambda *_, **__: ())
+    live.minutes(tmp_path, tmp_path / "hot.db", lambda _s: None, listed=listed)(UK, NOW)
+    assert seen[0] is not None and seen[0] <= live.LISTING_SECONDS
+    assert live.LISTING_SECONDS + live.MINUTE_SECONDS <= 50
 
 
 def test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_doors_120_seconds(
@@ -166,7 +185,7 @@ def test_a_five_minute_question_ends_within_the_keeper_jobs_limit_never_the_door
         return ()
 
     monkeypatch.setattr(paper, "bars", bars)
-    ask = live.ibkr(tmp_path, lambda _s: None, listed=lambda *_: {"BBB": PENCE})
+    ask = live.ibkr(tmp_path, lambda _s: None, listed=lambda *_, **__: {"BBB": PENCE})
     with pytest.raises(ValueError, match="no bars"):
         ask(UK, NOW)
     assert len(seen) == 2 and all(w is not None and w <= live.ROUND_SECONDS for w in seen)
@@ -181,7 +200,7 @@ def test_the_polled_minute_question_asks_the_broker_for_a_studied_line(tmp_path:
     seen: list[tuple[Line, ...]] = []
 
     def listed(
-        _home: Path, _now: datetime, lines: tuple[Line, ...], _door: object
+        _home: Path, _now: datetime, lines: tuple[Line, ...], _door: object, **_: float
     ) -> dict[str, Any]:
         seen.append(lines)
         return {
@@ -276,7 +295,7 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
         tmp_path,
         lambda _s: None,
         newest,
-        lambda *_: {ln.symbol: PENCE for ln in lines},
+        lambda *_, **__: {ln.symbol: PENCE for ln in lines},
         lambda *_: (),  # the history farm is as silent for L07, at once
     )
     started = time.monotonic()
