@@ -325,6 +325,31 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
 
 
+def test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_other(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """124 failures in 24 h on 11 Dec: a history answer slower than the runner's 55 s killed the
+    round with nothing kept: it waits only MINUTE_ROUND_SECONDS, names the unanswered line."""
+    now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
+    lines = [Line("VUSA", "LSE", "GBP", 1), Line("IDTL", "LSE", "GBP", 1)]
+    monkeypatch.setattr(keeper_live, "MINUTE_ROUND_SECONDS", 0.3)
+    release = threading.Event()
+
+    def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
+        if line.symbol == "IDTL":
+            release.wait(30)
+        price = Decimal(5)
+        return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
+
+    started = time.monotonic()
+    words, stale = keeper_live.minute_round(hot, lines, now, ask)
+    took = time.monotonic() - started
+    release.set()
+    assert took < 2 and "1 stale" in words
+    assert stale == ["IDTL: IBKR history unanswered within 0.3 s"]
+    assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
+
+
 def test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_the_doors_default_limit(  # noqa: E501 - the box's named check
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
