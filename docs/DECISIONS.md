@@ -3832,3 +3832,7 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 His words, 12 Dec: "put three tests on all of the full grid backtests, not just leveraged tickers, all tickers" and "i also want to focus on the full grid back test (backtest 123456) to then highlight potential winners into ladder testing". `max_open_plan_boxes` 23 to 28 for its four cards (the stops, every ticker, every timeframe, his six missing strategies) (11 Dec: a justified card that serves the goals is added, the ceiling raised in the same change).
 The three are his own of 29 Nov, already built as blocks (`lab/block_stops.py`): fixed, support trail, ATR ratchet; a setting's own exit stays beside them as the fourth. A setting is judged on all its tickers pooled, never on its best one: among millions of tries the best single ticker is luck.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — One more open card: the chain gets files of its own
+His words, Fri 11 Dec 11:5x: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 27 -> 28, one card, `grid-chain-own-place`, a fault in the full grid he asked for. EPON's register keeps every variation; the five checks charge luck by the rules tried, so no bar moves.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
