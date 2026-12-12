@@ -409,7 +409,7 @@ def test_the_scorecard_hard_fails_only_as_registered(monkeypatch: pytest.MonkeyP
     assert [graded["rungs"][name][0] for name in ("folds", "market", "shuffle")] == ["FAIL"] * 3
     assert {"regime", "stress", "plateau"} <= set(graded["rungs"]), "none stopped the line"
     assert graded["answer"] == "FAIL" and graded["every"] is False
-    monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
+    monkeypatch.setattr(verdict, "stress_answer", lambda *_: (Answer.FAIL, "over the limit"))
     stopped = _judge()
     assert "shuffle" not in stopped["rungs"] and stopped["every"] is False
     assert stopped["answer"] == "THIN", "the one rule's answer: the fixture's thin folds, no PASS"
@@ -450,7 +450,7 @@ def test_a_cell_failing_a_later_rung_asks_no_plateau(monkeypatch: pytest.MonkeyP
         assert "answer" not in none and "plateau" in none["unrun"] and none["every"] is False
     monkeypatch.setattr(plateau, "of", lambda *_: plateau.Fixed("none", {}))  #: FIXED: judged
     assert _judge(sour=True)["rungs"]["plateau"][0] == "FAULT" and len(asked) == 2, "a failed cell"
-    monkeypatch.setattr(verdict, "_stressed", lambda *_: (Answer.FAIL, "over the limit"))
+    monkeypatch.setattr(verdict, "stress_answer", lambda *_: (Answer.FAIL, "over the limit"))
     stopped = _judge(sour=True)
     assert stopped["answer"] == "FAIL" and "plateau" not in stopped["rungs"] and len(asked) == 2
 

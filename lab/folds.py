@@ -14,11 +14,10 @@ rung's: marked open, sold at the fold's last close with a sale's costs (`lab/run
 The verdict is given on the worst fold, and it is that fold's own answer (`rung.Answer`).
 Thirty trades are asked of every fold. A fold that failed on enough trades is worst; then one
 with too few, none among them, which is not enough evidence and never a fail (his 11 Dec); then
-one that passed. Among folds of one answer, the worst is the one whose
-out-of-sample trades stand the fewest standard errors above nothing, a fold with under two
-trades standing lowest. The strategy passes this rung when that fold passes the first
-rung, which is every fold passing it. A fold is no trial: nothing is picked from it, so the
-ladder's luck rung is handed none (`lab/ladder.py`).
+one that passed. Among folds of one answer, the worst is the one whose out-of-sample trades
+stand the fewest standard errors above nothing, a fold with under two trades standing lowest.
+The strategy passes this rung when every fold passes the first rung. A fold is no trial: nothing
+is picked from it, so the ladder's luck rung is handed none (`lab/ladder.py`).
 
 THE LADDER'S OWN FOLDS are `pool`: the last YEARS whole calendar years of a window, the rule's
 trades pooled over all its lines in each, and the answer taken on the worst year as the
