@@ -180,6 +180,7 @@ def test_a_writer_on_the_long_database_begins_its_round_while_the_roll_still_rea
         monkeypatch.setattr(bars, "WAIT", 0.05)
         with bars.writing(hot, Source.IBKR) as kept:  # a round begins: no refusal, the roll reads
             kept.five(line, (Five(now, price, price, price, price, 2),))
+            kept.timed(line, "1h", (Timed("1h", now, price, price, price, price, 1),))
         return read
 
     monkeypatch.setattr(keeper_live, "_found", reading)
