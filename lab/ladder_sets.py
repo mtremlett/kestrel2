@@ -1,7 +1,7 @@
 """ladder_sets - THE LADDER'S SETS AS A COMMAND, the `python -m lab.ladder` door: `SETS` names each
 set by its word, its plan and its judge, each set in its own module, so a new set is a new file and
 one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1, `leveraged` set LEV,
-`intraday` set INTRADAY (five-minute rules), `scalping` set SCALP (one-minute rules), `variants`
+`intraday` set INTRADAY (five-minute rules), `variants`
 names set VAR's trials and `trawl` judges the trawl's winners (set
 TRAWL); `gap` studies his lines' nights against their days (set GAP); `power` reads the ladder's
 power curve on planted edges and noise (set POWER, `lab/power.py`). Every table is PRE-REVIEW until
@@ -32,7 +32,6 @@ from lab import (
     ladder_set_trawl,
     ladder_set_var,
     power,
-    scalping,
 )
 from lab.ladder import FOLDER, Plan
 from lab.ladder_set_epon import EPON as EPON
@@ -63,9 +62,6 @@ SETS = {
     "leveraged": Set(LEV, ladder_set_lev.judge),
     "intraday": Set(
         None, lambda home: intraday.judge_set(home, ladder_set_epon.store(home).pounds)
-    ),
-    "scalping": Set(
-        None, lambda home: scalping.judge_set(home, ladder_set_epon.store(home).pounds)
     ),
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
     "trawl": Set(ladder_set_trawl.TRAWL, ladder_set_trawl.judge),

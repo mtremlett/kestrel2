@@ -40,7 +40,6 @@ from lab import (
     members,
     reproduce,
     rulebook,
-    scalping,
     trials,
     universe,
     variants,
@@ -159,9 +158,14 @@ def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end
     assert "FAULT" not in capsys.readouterr().out
     assert _door(tmp_path / "m", ["FAIL"] * 3, monkeypatch, met=False) == 1  #: known answer missed
     assert "NOT PUBLISHED: missed" in capsys.readouterr().out
-    for i, own in enumerate(("intraday", "scalping")):  #: a set with its own table: EPON unread
-        assert _door(tmp_path / f"c{i}", ["FAULT"] * 3, monkeypatch, (own,)) == 0
-        assert "FAULT" not in capsys.readouterr().out
+    assert _door(tmp_path / "c", ["FAULT"] * 3, monkeypatch, ("intraday",)) == 0  #: own table
+    assert "FAULT" not in capsys.readouterr().out
+
+
+def test_the_ladder_door_has_no_scalping_set_that_never_ran() -> None:
+    assert "scalping" not in ladder_sets.SETS
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("lab.scalping")
 
 
 def test_epon_and_its_table_find_a_market_held_only_among_the_reference_lines(
@@ -318,9 +322,8 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     monkeypatch.setattr(intraday, "judge_set", lambda *_: "SET INTRADAY: judged again")
     assert ladder_sets.main(env, ["intraday"], door, lambda: noon) == 0  #: another answer: told
     assert phone == ["SET INTRADAY: stub", "SET INTRADAY: judged again"]
-    monkeypatch.setattr(scalping, "judge_set", lambda *_: "SET SCALP: stub")
-    assert ladder_sets.main(env, ["scalping"], messenger.telegram) == 1  #: no key: said, red
-    assert "SET SCALP: stub\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
+    assert ladder_sets.main(env, ["intraday"], messenger.telegram) == 1  #: no key: said, red
+    assert "judged again\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
     quarry = ladder_epon.QUARRY  #: the old desk's rows are never VAR's (B6)
