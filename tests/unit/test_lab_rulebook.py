@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import sys
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -254,3 +255,24 @@ def test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class(
     book.write_text(text.replace('"Faith, Way', '"R. Faith, Way', 1), encoding="utf-8")
     os.utime(book, ns=(old + 1, old + 1))
     assert rulebook.rule(name) is not asked.pop(), "an edited book gave back the old variant"
+
+
+def test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twice_is_refused(
+    tmp_path: Path,
+) -> None:
+    """Each `.toml` of the folder beside the book adds its rows, in name order; today's rows
+    and keys are unchanged; a row named in two files is refused by name."""
+    text = CATALOGUE.read_text("utf-8")
+    starts = [m.start() for m in re.finditer(r"^\[[a-z0-9_]+\]", text, re.M)]
+    head, first, others = text[: starts[0]], text[starts[0] : starts[1]], text[starts[1] :]
+    book, folder = tmp_path / "book.toml", tmp_path / "book"
+    folder.mkdir()
+    book.write_text(head + first, "utf-8")
+    (folder / "b.toml").write_text(others, "utf-8")
+    assert rulebook.specs(book).keys() == rulebook.specs().keys()
+    assert rulebook.row(next(iter(rulebook.specs())), book) == rulebook.row(
+        next(iter(rulebook.specs()))
+    )
+    (folder / "a.toml").write_text(first, "utf-8")
+    with pytest.raises(ValueError, match="named twice"):
+        rulebook.specs(book)

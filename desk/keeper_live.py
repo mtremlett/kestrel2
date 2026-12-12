@@ -441,9 +441,9 @@ NEW = (  #: each changed day's bars from a moment on that the long one lacks, ev
     " (d.open, d.high, d.low, d.close, d.volume, d.source) IS"
     " (b.open, b.high, b.low, b.close, b.volume, b.source))"
 )
-DUE = (  #: the changed days a roll from a moment copies whole, each with the stamp it rolls
+DUE = (  #: the changed days a roll from a moment reads, each with the stamp it read
     "SELECT c.venue, c.symbol, c.span, c.day, c.stamp FROM hot.changed c"
-    " WHERE c.day >= (? + 86399) / 86400 AND"  # a day begun at or after the moment
+    " WHERE c.day >= ? / 86400 AND"  # the day the moment falls in too: marked rolled only whole
     " NOT EXISTS (SELECT 1 FROM main.rolled r WHERE r.venue = c.venue AND r.symbol = c.symbol"
     " AND r.span = c.span AND r.day = c.day AND r.stamp = c.stamp)"
 )
@@ -465,10 +465,22 @@ def _found(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], l
     )
 
 
-def _any(dst: sqlite3.Connection, query: str, args: tuple[int, ...]) -> bool:
-    """Whether a look finds a row, its cursor closed at once, so its read ends before the lock."""
-    with closing(dst.execute(query, args)) as found:
-        return found.fetchone() is not None
+DAY_KEY = (  #: a changed day's stamp in the short database, and the stamp the long one rolled
+    "SELECT (SELECT stamp FROM hot.changed WHERE venue = ?1 AND symbol = ?2 AND span = ?3"
+    " AND day = ?4), (SELECT stamp FROM main.rolled WHERE venue = ?1 AND symbol = ?2"
+    " AND span = ?3 AND day = ?4)"
+)
+
+
+def _unmoved(dst: sqlite3.Connection, due: list[Any]) -> set[tuple[Any, ...]]:
+    """Of the days read before the lock, those still at the stamp read and not rolled since, each
+    looked up by its key: a day changed or rolled meanwhile is left to the next roll."""
+    kept = set()
+    for venue, symbol, span, day, stamp in due:
+        now, rolled = dst.execute(DAY_KEY, (venue, symbol, span, day)).fetchone()
+        if now == stamp and rolled != stamp:
+            kept.add((venue, symbol, span, day))
+    return kept
 
 
 def roll(hot: Path, since: datetime = EPOCH) -> str:
@@ -476,11 +488,12 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
     nightly `--roll`; a keeper round gives the week kept hot), copied, source kept and nothing
     changed, into the long one, which keeps every timeframe; in words. Only a day the writer
     changed since its last roll is read (bars.Round._landed marks it), and of it only a bar the
-    long one lacks or holds differently is written. It looks first without the long one's lock,
-    so a roll with nothing new never waits (the greenkeeper writes it all day: O205), then reads
-    again under it, so two rolls never cross (a bar's older value kept with its newer stamp); a
-    day begun before since is read, never marked rolled. No list of spans is kept here (failure
-    pattern 18)."""
+    long one lacks or holds differently is written. It reads without the long one's lock, so a
+    roll with nothing new never waits and a writer's round begins beside the read (12 Dec: two
+    reads of 4.9 s under the lock passed the 5 s a writer waits); under it only the found days'
+    stamps are looked up by key, and a day changed or rolled since is left to the next roll, so
+    two rolls never cross; a day begun before since is read, never marked rolled. No list of
+    spans is kept here (failure pattern 18)."""
     if not hot.is_file():
         raise FileNotFoundError(f"{hot}: no live day to roll")
     long = bars.files(hot)[bars.DAILY]
@@ -495,18 +508,21 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
                     dst.execute(table)
         dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
         start = int((since - EPOCH).total_seconds())
-        looks = ((DUE, (start,)), (NEW, (start,)), (NEW_HELD, ()))
-        if any(_any(dst, query, args) for query, args in looks):
+        found, rows = _found(dst, start), []  # read with no lock: a writer's round begins beside it
+        if any(found):
             dst.execute("BEGIN")
             words = ""
             try:
                 with dst:
                     dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE takes the short one's
                     words = bars.leave_note(long, "roll")
-                    due, rows, held = _found(dst, start)  # one moment of both databases
+                    due, rows, held = found
+                    unmoved = _unmoved(dst, due)  # under the lock, the found days' stamps by key
+                    due = [d for d in due if tuple(d[:4]) in unmoved]
+                    rows = [r for r in rows if (*r[:3], r[3] // 86400) in unmoved]
                     dst.executemany(bars.HOLD, held)
                     dst.executemany(bars.PUT, rows)
-                    dst.executemany(ROLLED, due)
+                    dst.executemany(ROLLED, [d for d in due if d[3] * 86400 >= start])
             finally:  # the commit has ended, the lock is let go: the roll's own note goes now
                 if words:
                     bars.clear_note(long, words)
