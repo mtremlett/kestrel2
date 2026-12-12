@@ -4,6 +4,8 @@ its retail rung beside the market, on known answers worked by hand (R-RUNNER-229
 from __future__ import annotations
 
 import json
+import random
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -14,6 +16,7 @@ import pytest
 from test_lab_ladder import EDGE, ISF, NOISE, VUSA, _door, _rows, _set
 from test_lab_rung import FREE, POUND, _bars
 
+from desk import venues
 from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Leg
@@ -21,6 +24,7 @@ from desk.store import Bar
 from lab import basket, ladder, ladder_table, rung, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
+from lab.market import fit
 from lab.rung import Answer, Priced, Verdict
 
 DAY = date(2010, 1, 1)
@@ -67,7 +71,7 @@ def test_three_thin_lines_make_one_basket_of_36_trades_judged_on_the_pooled_gain
     assert "36 trades judged" in row["rungs"]["first"][1]
     assert "8.87 standard errors" in row["rungs"]["first"][1]
     #: handed no market and no rung of the ladder's: each is listed unrun, and it goes nowhere
-    assert set(row["unrun"]) == {*basket.handed(), "retail"}
+    assert set(row["unrun"]) == {*basket.handed(), "retail", "market"}
     assert not verdict.goes(row)
     stale = Against(LINES[0], (), {}, {})  #: a market holding no bars: the retail rung FAULTs
     sour = basket.row(7, RULE, lines, 50, Answer.PASS, stale, UNRUN)
@@ -137,7 +141,14 @@ def test_a_basket_is_asked_every_rung_a_line_is_asked_and_its_retail_rung(
     won = _rows(tmp_path)[0]  #: the planted edge: every rung run, none unrun
     assert won["unrun"] == {} and {*won["rungs"], "retail"} == set(basket.asked())
     own = set(basket.asked()) - set(basket.handed())
-    assert own == {"first", "luck", "deflated", "yearly", "retail"}  #: read off its pooled trades
+    assert own == {
+        "first",
+        "luck",
+        "deflated",
+        "yearly",
+        "retail",
+        "market",
+    }  #: read off its pooled trades
 
 
 def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
@@ -153,10 +164,21 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
     ladder_table.publish(tmp_path, door, {}, (done, [RULE], ()), "n", ladder.FIRST, 2)
     (mine,) = json.loads((tmp_path / "ladder" / "sets" / "1.json").read_text("utf-8"))["rules"]
     pooled = mine["cells"][-1]
-    read = {"first", "luck", "deflated", "yearly", "costs", "cpcv", "folds", "stress", "retail"}
+    read = {
+        "first",
+        "luck",
+        "deflated",
+        "yearly",
+        "costs",
+        "cpcv",
+        "folds",
+        "stress",
+        "retail",
+        "market",
+    }
     assert read <= set(pooled["rungs"]) and not read & set(pooled["unrun"])
     assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
-    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"market", "shuffle"}
+    bars = {one.name for one in rung.found()[0] if one.redrawn} | {"shuffle"}
     assert bars <= set(pooled["unrun"])  #: each reads one line's bars, never the pool
     spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
     door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
@@ -391,3 +413,55 @@ def test_a_basket_of_many_lines_is_one_capital_and_no_day_loses_more_than_it() -
     assert got == pytest.approx([float(bought), float(part)]) and min(got) > -1
     with pytest.raises(ValueError, match="never falls past all it holds"):
         standing([0.01, -1.0])
+
+
+def _world(
+    drift: float, pick: Callable[[int, float, float], float]
+) -> tuple[tuple[Bar, ...], tuple[Bar, ...], dict[date, Decimal]]:
+    """250 sessions: a market with no drift, a line climbing `drift` a day, a basket whose day is
+    `pick(n, market's move, line's move)`, its book a part of the one capital."""
+    rand = random.Random(7)  # noqa: S311 - a repeatable test walk, not a secret
+    days = venues.sessions(YARDSTICK.venue, date(2010, 1, 4), date(2010, 12, 31))[:250]
+    moves = [(rand.gauss(0, 0.01), rand.gauss(drift, 0.01)) for _ in days]
+    closes: list[list[float]] = [[100.0], [100.0]]
+    for m, own in moves:
+        closes[0].append(closes[0][-1] * (1 + m))
+        closes[1].append(closes[1][-1] * (1 + own))
+    dated = (days[0] - timedelta(1), *days)
+
+    def dress(path: list[float]) -> tuple[Bar, ...]:
+        return tuple(replace(b, day=d) for b, d in zip(_bars(path), dated, strict=True))
+
+    book = {
+        d: CAPITAL * Decimal(pick(n, *mv))
+        for n, (d, mv) in enumerate(zip(days, moves, strict=True))
+    }
+    return dress(closes[0]), dress(closes[1]), book
+
+
+def test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market() -> None:
+    """The real `days`, on a market that drifts nowhere: a basket that earns its edge on top of its
+    market's move PASSes; one that only rides its market is never PASS; a pool of climbing lines
+    bought at random, though it beats its market, FAILs beside its own lines held equally."""
+    gate = ("a rule's basket is judged beside its market, never left unrun",)
+    assert "market" not in basket.handed(), gate
+    edge = _world(0.0, lambda _n, m, _own: m + 0.004)
+    tracks = _world(0.0, lambda _n, m, _own: m)
+    random_buy = _world(0.006, lambda n, _m, own: own * (n % 2) - 0.001)
+    said = {}
+    for name, (shown, line, book) in (("edge", edge), ("tracks", tracks), ("random", random_buy)):
+        against = Against(YARDSTICK, shown, POUND, book, ((YARDSTICK, line),))
+        said[name] = basket.beaten(against, 1)
+    assert said["edge"][0] is Answer.PASS and "standard errors beyond" in said["edge"][1]
+    assert said["tracks"][0] is Answer.DOUBT  #: no excess: a bar not cleared, never a pass or unrun
+    assert said["random"][0] is Answer.FAIL
+    shown, line, book = random_buy
+    old = replace(line[0], day=date(1990, 1, 1))  #: a bar before any pound rate, outside the days
+    rated = {b.day: Decimal(1) for b in line}
+    spy = next(one for one in LINES if one.symbol == "SPY")  #: dollars: a rate is asked of each day
+    past = Against(YARDSTICK, shown, rated, book, ((spy, (old, *line)),))
+    assert basket.beaten(past, 1)[0] is Answer.FAIL  #: its past is never priced
+    market_only = Against(YARDSTICK, shown, POUND, book)
+    assert basket.beaten(market_only, 1)[0] is Answer.FAULT  #: no own lines held: named, not PASS
+    wide = fit(*basket.days(market_only, 1))
+    assert wide.t > 2  #: beside its market alone the random buyer would have passed

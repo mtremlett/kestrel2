@@ -187,7 +187,9 @@ def _against(
         held = bars(beside)
     except keeper.Stale:  #: named by `basket.grade` as a market holding no bars, never dropped
         held = ()
-    return basket.Against(beside, held, pounds, basket.marked(lines, pounds))
+    kept = list(lines)  #: read twice: the book's marks, the lines held equally
+    own = tuple((one.key.cell.line, seen) for one, seen in kept)
+    return basket.Against(beside, held, pounds, basket.marked(kept, pounds), own)
 
 
 def tapes_held(home: Path) -> str:
