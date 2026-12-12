@@ -230,8 +230,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
       {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
-- [x] **First, by his ruling of 13 November:** SPY, QQQ and GLD leave the twenty for their
-      retail-buyable flag; the "simply holding the market" yardstick re-pointed (UNI-09)
+- [x] **First, by his ruling of 13 November (UNI-09):** SPY, QQQ and GLD leave the twenty for their
+      retail-buyable flag; the "simply holding the market" yardstick re-pointed
       {id: data-isa-twins; files: desk/lines.py, tests/unit/test_lines.py, tests/unit/test_lab_universe.py; after: rungs-epon-first, data-stamp-duty; check: tests/unit/test_lines.py::test_spy_and_qqq_are_price_references_never_traded_lines}
 - [x] A home for the research store on his PC, refreshed nightly, a ticker that left a list
       {id: data-research-home; files: lab/universe.py, tests/unit/test_lab_universe*.py; after: data-parked-fifth}
@@ -2291,7 +2291,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-conformance-buy-within-risk-cap; outcome: fl; evidence: job-conformance-us-2026-12-11-2019; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds}
 - [ ] **A conformance run whose earlier sale filled while its read timed out enters that fill before the next run, so one slow answer never stops a market's runs for an hour**
       (red record: job-conformance-us failed 14 times in 24 h, 11 Dec 18:22-19:39: "NOT BEGUN, nothing sent: TSLA STK USD: the broker holds 0, this run's own book 1"; the 18:16 run's sale "FAILED, TimeoutError ... 30 s" while the broker sold the share, and `conformance._caught_up` did not enter that fill, so `conformance_tape.share` saw the two books differ on one line and barred every run until 19:45; pattern 20). Root: the catch-up enters every fill of the run's own orders the broker reports on a line its book holds, whatever read missed it. Gate, written first: a fake broker reports the sale's fill the run never noted; the next `trade` begins, its book flat, and the catch-up is named on its tape. Model: sonnet.
-      {id: paper-conformance-catchup-timed-out-sale; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins}
+      {id: paper-conformance-catchup-timed-out-sale; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins}
 
 ## Phase 4 — the ladder
 
