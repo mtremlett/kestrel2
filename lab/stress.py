@@ -34,8 +34,8 @@ leave out a trade bought before it and held into an episode, so it is refused.
 THE LEAST IT LOST, in a flash crash: the stop is filled as the desk's pretend broker fills it,
 at its level or at the open under it, slipping as the one cost model says. On those two days real
 stops were filled far lower and no daily bar says how far, so an episode's figure for them is the
-least the rule lost, not the most. A trade bought within an episode and still held at its end has
-its buy's costs counted with its sale, after it.
+least the rule lost, not the most. A trade bought within an episode and still held at its end
+has its buy's costs counted with its sale, after it.
 
 THE GAP is planted, for the history holds too few: the stop sells at the stop only while the
 market trades, and a night's fall goes straight through it. The fall is the black swan's own
@@ -56,8 +56,7 @@ above, naming the scenario, the pounds and the limit. Nothing tested gives THIN,
 and nor does a gap within the limit with every episode untested: untested is not survived. A 3x
 line's gap takes thrice a plain one's share of each pound it holds, but the desk holds a third of
 the pounds of it (SIZ-09), so the two lose alike: leverage is judged in the sizing, never twice.
-A basket is the same bar on its own book (`pooled`): its lines at their parts of the one capital.
-A scenario the rule gained in reads as a cost under nothing.
+A basket is the same bar on its own book (`pooled`); a gain reads as a cost under nothing.
 """
 
 from __future__ import annotations
@@ -204,16 +203,15 @@ def pooled(books: Sequence[Stressed]) -> Stressed:
     """A basket's book: each line holds its part of the one capital, so a scenario costs what its
     lines lost, summed, over their number; one no line was shown through stays untested, and the
     gap is every line's worst night, summed (a fall hits all it holds). The limit does not move."""
-    lines = len(books)
 
     def scenario(n: int) -> Replay:
         seen = [r for b in books if (r := b.episodes[n]).made is not None]
         trades = tuple(t for b in books for t in b.episodes[n].trades)
-        made = sum((r.made for r in seen if r.made is not None), Decimal(0)) / lines
+        made = sum((r.made for r in seen if r.made is not None), Decimal(0)) / len(books)
         return Replay(EPISODES[n], trades, made if seen else None)
 
     gaps = [b.gap for b in books if b.gap]
-    lost = sum((g.lost for g in gaps), Decimal(0)) / lines
+    lost = sum((g.lost for g in gaps), Decimal(0)) / len(books)
     gap = replace(max(gaps, key=lambda g: g.lost), lost=lost) if gaps else None
     episodes = tuple(map(scenario, range(len(EPISODES))))
     return Stressed(books[0].verdict, books[0].share, episodes, gap)
