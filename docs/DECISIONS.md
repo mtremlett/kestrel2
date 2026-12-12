@@ -3824,10 +3824,6 @@ Measured 12 Dec, 13 weeks from March 2021 to now, five-minute mean bid and ask, 
 Risk: verdicts of intraday rules get rosier; a five-minute mean hides a spike, and a live fill may slip more than it. So the dearest figure is used, never the median, and a line unmeasured is refused. The paper trial's fills are set against it before any real use.
 Check: gate: money-quoted-spread-intraday
 
-## 2026-12-12 — RUNGS runs two sessions until the five checks are on
-His words, 12 Dec: "Yes, run two" (#881 asked: two ladder builders at once until the five checks are on?). `slots_per_lane` rungs 1 to 2; back to 1 when `rungs-five-checks` is ticked.
-Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
-
 ## 2026-12-12 — The full grid runs on every ticker, each setting under three stops
 His words, 12 Dec: "put three tests on all of the full grid backtests, not just leveraged tickers, all tickers" and "i also want to focus on the full grid back test (backtest 123456) to then highlight potential winners into ladder testing". `max_open_plan_boxes` 23 to 28 for its four cards (the stops, every ticker, every timeframe, his six missing strategies) (11 Dec: a justified card that serves the goals is added, the ceiling raised in the same change).
 The three are his own of 29 Nov, already built as blocks (`lab/block_stops.py`): fixed, support trail, ATR ratchet; a setting's own exit stays beside them as the fourth. A setting is judged on all its tickers pooled, never on its best one: among millions of tries the best single ticker is luck.
@@ -3845,5 +3841,9 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 His words, 12 Dec: "I need all previous blockers and issues to be mitigated. we need to build and land all remaining cards and we need to have card duration times below 10 minutes.": max_open_plan_boxes 27 -> 31, each stall and each card set aside as too big cut to one concern. The shuffled search is information, never a gate.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 ## 2026-12-12 — RUNGS is back to one session: the five checks are on
-His words, 12 Dec, were "Yes, run two" until `rungs-five-checks` was ticked; #4997 landed it and #5030 ticked it. `slots_per_lane` rungs 2 to 1, a tightening; the guard again allows no lane more than one. Driven (A7): rungs planted at 2 turns it red.
+His "Yes, run two" held until `rungs-five-checks` was ticked (#5030). `slots_per_lane` rungs 2 to 1. Driven: 2 turns it red.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
+
+## 2026-12-12 — Six rulings changed on his yes
+His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations." The bottleneck gets work first, not only: stall causes, written cards, then the put-off requirements. Fresh prices: traded lines and the ladder's first. A seat hands over later (`relay.py`). No closing paste box. His hours are no build rule. No Fable for reviews.
+Check: drive: drive_relay

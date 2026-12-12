@@ -196,5 +196,5 @@ Every rule names its check. A lesson is done only when its gate exists and was s
   step needs, his words, or a red record (a day that did not count, a failed job, a blocked ladder run, red main); the runner's code writes none, the card-writer session it starts under two READY does, bound by the same guard (`drive_cardsupply`); a finding is
   one line under found, not fixed; a review lands as one PR of deletions and checks seen failing, never a notes file (pattern 9). Check: `test_every_rule_names_a_check_that_exists`.
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
-  when no line covers it. Short leash (Karpathy): small steps, each verified; at 55% a seat writes, starts its own
+  when no line covers it. Short leash (Karpathy): small steps, each verified; at its hand-over line (`relay.py`) a seat writes, starts its own
   successor session (never a scheduled task), then ends. An alarm starts a session, never only tells a seat (9 Dec): Check: `drive_cardsupply`, `drive_ladderrestart`.
