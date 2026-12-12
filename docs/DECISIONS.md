@@ -288,15 +288,7 @@ all London lines priced in pounds and all US lines in dollars:
 | VUSA Vanguard S&P 500, in pounds | MU Micron |
 | SGLN iShares Physical Gold | GLD Gold |
 
-**How each was checked.** Every ticker was looked up in the free archive on 13 November
-2026. Two he named did not exist there: "aalp" and "1b1t.l". Asked whether he meant AAPL
-and IB1T, he answered "Yes, AAPL and IB1T (Recommended)". SPCX is SpaceX, listed on 12
-June 2026. 3LGO has no history in the free archive, though the same product in dollars,
-3GOL, has fourteen years; offered 3GOL, 3LGO or plain gold, he chose "Keep 3LGO in
-pounds", so it holds no history to test on until the archive gathers some. The last seven
-were proposed with a recommendation each: for London he chose "ISF, VUSA, SGLN
-(Recommended)", for the US "SPY, QQQ, MU, GLD (Recommended)" - a yardstick for "simply
-holding the market" on each venue (AG-04) and the plain version of each leveraged line.
+**How each was checked.** Each ticker in the free archive, 13 Nov; his answers chose AAPL, IB1T, 3LGO in pounds and the seven yardsticks (AG-04).
 
 **Leverage, told to him before anything trades it.** 3LGO is three times gold's daily
 move, 2MU twice Micron's, 5QQQ five times the Nasdaq's. They reset daily, so a 20% day
@@ -3884,4 +3876,8 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 
 ## 2026-12-11 — US conformance stopped by one share: carded
 His words, Fri 11 Dec, to seat #859: "if a card is justified ... always add". paper-conformance-own-book-follows-fills; max_open_plan_boxes 23 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-11 — fills-replay red three nights on one fill: carded
+His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified ... if a card is justified and enables us to reach our goals and north star then always add." money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
