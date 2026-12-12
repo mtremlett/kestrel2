@@ -6,7 +6,7 @@ also judged pooled, one basket a rule.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -29,7 +29,7 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
 from lab.ladder_kept import Kept
-from lab.ladder_parts import FAILED, HANDED, NOT_PUBLISHED, Handed, _made, _resolve, faults
+from lab.ladder_parts import FAILED, HANDED, NOT_PUBLISHED, Handed, _made, _resolve, faults, marked
 from lab.ladder_survivors import survivorship_said
 from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
@@ -134,16 +134,14 @@ def baskets(
     unjudged: int = 0,
     handed: Handed | None = None,
 ) -> list[verdict.Row]:
-    """One basket row for each rule that has a line to pool: the lines' first rungs (a line that
-    cannot be read or that the sizing refuses is left out), handed the rule's folds pooled over
-    those lines, their pooled books' stress and the rungs read on their pooled trades, each a look
-    among the set's baskets, one a rule, and one for each of the set's `unjudged` rules (L18: never
-    every line the register ever held; B6: a set cut short charges the looks it has yet to take).
-    `handed`: the first rungs and stress books the pass's workers left; a line it holds is never
-    judged again here, only one the pass did not judge (kept from before) is."""
+    """One basket row for each rule that has a line to pool: the lines' first rungs (one that cannot
+    be read or that the sizing refuses is left out), handed the rule's folds pooled over those
+    lines, their pooled stress and the rungs read on their pooled trades, each a look among the
+    set's baskets, one a rule, and one for each of the set's `unjudged` rules (L18, B6).
+    `handed`: what the pass's workers left; only a line the pass did not judge is judged here."""
     handed = Handed() if handed is None else handed
     behind: dict[str, tuple[Reproduction, ...]] = {}
-    pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs]]()
+    pooled = list[tuple[str, list[Verdict], Answer, basket.LadderRungs, basket.Against]]()
     for rule in rules:
         held: dict[Cell, tuple[Verdict, Sequence[Bar]]] = {}  #: a proxy pooled once
         for c in (one for one in todo if one.strategy == rule):
@@ -169,15 +167,18 @@ def baskets(
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
         #: the folds and the stress are the rule's; the declared rungs read on the trades alone
         ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
-        pooled.append((rule, firsts, stressed, basket.LadderRungs(ran)))
+        against = _against(firsts[0], bars, pounds, held.values())
+        pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against))
     looks = len(pooled) + unjudged
     return [  #: charged the baskets the set judges, never a rule that gave none
-        basket.row(plan.tag, rule, firsts, looks, stressed, _against(firsts[0], bars, pounds), ran)
-        for rule, firsts, stressed, ran in pooled
+        basket.row(plan.tag, rule, firsts, looks, stressed, against, ran)
+        for rule, firsts, stressed, ran, against in pooled
     ]
 
 
-def _against(first: Verdict, bars: Bars, pounds: Rates) -> basket.Against:
+def _against(
+    first: Verdict, bars: Bars, pounds: Rates, lines: Iterable[tuple[Verdict, Sequence[Bar]]]
+) -> basket.Against:
     """The market a basket is set beside: its first line's venue's (`ladder.MARKETS`), its bars
     and the pound rates; a market the keeper refuses is one with no bars, the retail rung's gap."""
     venue = first.key.cell.line.venue
@@ -186,7 +187,7 @@ def _against(first: Verdict, bars: Bars, pounds: Rates) -> basket.Against:
         held = bars(beside)
     except keeper.Stale:  #: named by `basket.grade` as a market holding no bars, never dropped
         held = ()
-    return basket.Against(beside, held, pounds)
+    return basket.Against(beside, held, pounds, marked(lines, pounds))
 
 
 def tapes_held(home: Path) -> str:
