@@ -637,9 +637,8 @@ def run(
     last: ladder_kept.Kept | None = None,
 ) -> str:
     """`ladder.run` on the pool: the same register, results file and keys; one line of counts.
-    A group whose workers went idle or broke is a `FAULT:` line below it, the rest judged.
-    A pass the runner's STOP cuts short raises `Stopped`, the rows so far kept. `last`, the
-    results read by the caller, is kept current with the pass's rows for the table to read."""
+    A group whose workers went idle or broke is a `FAULT:` line below it, the rest judged;
+    a pass the runner's STOP cuts short raises `Stopped`. `last`: the caller's read."""
     if cell.code_version(module=ladder.ME) != cell.RUNGS[ladder.ME]:
         raise RuntimeError("the code on disk has changed since this process loaded it")
     todo = ladder.cells() if todo is None else todo
