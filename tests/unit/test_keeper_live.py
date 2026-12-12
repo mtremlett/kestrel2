@@ -61,26 +61,48 @@ def test_a_polled_round_counts_its_requests_and_a_pacing_refusal_halves_the_rate
     )
 
 
-def test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line(  # noqa: E501 - the box's named check
+def test_a_polled_round_whose_lines_answer_slowly_asks_them_side_by_side_by_the_count_never_the_clock(  # noqa: E501 - the box's named check
     tmp_path: Path,
 ) -> None:
     """Every history question took 30 s on 11 Dec and 38 polled lines asked one by one outran the
-    runner's 1800 s: the lines ask side by side, one id each; a refused line leaves the rest."""
+    runner's 1800 s: the lines ask side by side, one id each; a refused line leaves the rest. The
+    proof counts asks in flight: each ask holds until every client is in flight."""
     hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
-    lines, slow = [Line(f"S{k:02d}", "LSE", "GBP", 1) for k in range(38)], 0.05
-    width = len(live.POLLED_CLIENTS[5])
+    lines = [Line(f"S{k:02d}", "LSE", "GBP", 1) for k in range(38)]
+    width, lock, all_in = len(live.POLLED_CLIENTS[5]), threading.Lock(), threading.Event()
+    flight = [0, 0]  # asks in flight now, the most at once
+
+    def ask(_one: Line, when: datetime) -> tuple[Timed, ...]:
+        with lock:
+            flight[0] += 1
+            flight[1] = max(flight)
+            if flight[0] == width:
+                all_in.set()
+        assert all_in.wait(30), "the asks did not overlap"
+        with lock:
+            flight[0] -= 1
+        price = Decimal(5)
+        return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 1),)
+
+    _, requests, _ = keeper_live.polled_round(hot, lines, now, ask, 5, 38, keeper.SETTLED)
+    assert (flight[1], requests) == (width, 38)
+
+
+def test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_client_and_keeps_every_line(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """A refused line is named stale and leaves the other 37 kept, with no stopwatch."""
+    hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
+    lines = [Line(f"S{k:02d}", "LSE", "GBP", 1) for k in range(38)]
 
     def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
-        time.sleep(slow)
         if one.symbol == "S07":
             raise ValueError("no data farm")
         price = Decimal(5)
         return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 1),)
 
-    started = time.monotonic()
     words, requests, _ = keeper_live.polled_round(hot, lines, now, ask, 5, 38, keeper.SETTLED)
-    assert time.monotonic() - started < (38 / width + 1) * slow * 2 and requests == 38
-    assert "1 stale" in words
+    assert requests == 38 and "1 stale" in words
     for line in lines:
         held = bars.timed(hot, line, "1m", now - timedelta(hours=1), now)
         assert len(held) == (line.symbol != "S07")
@@ -322,13 +344,13 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
 ) -> None:
     """Every history question took 30 s on 11 Dec, so two lines asked in turn overran the run:
     the due lines ask side by side, each on its own client id; one refused leaves the other kept."""
-    slow, now = 2.0, datetime(2026, 11, 17, 10, tzinfo=UTC)
+    now, both_in = datetime(2026, 11, 17, 10, tzinfo=UTC), threading.Barrier(2, timeout=30)
     hot, lines = tmp_path / keeper.HOT, [Line(f"M{n}", "LSE", "GBP", 1) for n in range(2)]
     seen: list[int] = []
     listed_on: list[int] = []  # the listing is read on an id the round holds, never a spare one
 
     def newest(line: Line, _c: str, _r: str, _n: int, door: paper.Door) -> tuple[Timed, ...]:
-        time.sleep(slow)
+        both_in.wait()  # in turn, the first would wait for ever: the count of asks, not a clock
         seen.append(door.client)
         if line.symbol == "M1":
             raise ValueError("no market data")
@@ -342,9 +364,7 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
         }
 
     ask = live.minutes(tmp_path, hot, lambda _s: None, newest, listed)
-    started = time.monotonic()
     words, stale = keeper_live.minute_round(hot, lines, now, ask)
-    assert time.monotonic() - started < slow * 1.5
     assert len(stale) == 1 and stale[0].startswith("M1:") and "1 stale" in words
     assert sorted(seen) == sorted(live.MINUTE_CLIENTS) and set(listed_on) <= set(seen)
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
