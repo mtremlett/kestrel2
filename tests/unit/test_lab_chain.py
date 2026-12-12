@@ -91,8 +91,8 @@ def test_a_set_chains_into_its_variants_through_the_real_published_door(
     (sets / "EPON.json").write_text(json.dumps({"rules": rows}))
     made = chain.cells({"rules": rows})
     said = chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
-    register = tmp_path / "ladder" / "EPON.trials.jsonl"
-    assert trials.count(register, ladder_set_epon.EPON.question) == len(own) + len(made)
+    register = tmp_path / "ladder" / f"{ladder_set_epon.EPON.stem}-chain.trials.jsonl"
+    assert trials.count(register, ladder_set_epon.EPON.question) == len(made)
     assert len(list((tmp_path / "ladder" / "tapes").glob("*.tape"))) >= len(made)
     assert f"{len(made)} judged now" in said
     assert "0 judged now" in chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
@@ -311,3 +311,30 @@ def test_a_rule_its_set_failed_is_given_no_variant_and_no_trial() -> None:
     made = chain.cells({"rules": [failed, kept]})
     assert made and {c.line.symbol for c in made} == {"SPY"}
     assert not any(c.strategy.startswith("donchian") for c in made)
+
+
+def test_a_chain_leaves_its_sets_own_results_register_and_heartbeat_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_lab_ladder import EDGE, VUSA, _door
+
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
+    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
+    book, plan = _door({VUSA: EDGE}), ladder_set_epon.EPON
+    own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
+    ladder.run(tmp_path, book, {}, own, plan=plan)
+    folder = tmp_path / "ladder"
+    row = {"rule": own[0].strategy, "cells": [{"cell": ["d", "VUSA", "LSE", *WINDOW]}]}
+    (folder / "sets").mkdir(parents=True)
+    (folder / "sets" / "EPON.json").write_text(json.dumps({"rules": [row]}))
+    beat = folder / f"{plan.tag}.heartbeat.json"
+    beat.write_text("{}")
+    names = (f"{plan.stem}.jsonl", f"{plan.stem}.trials.jsonl", beat.name)
+    before = {n: (folder / n).read_bytes() for n in names}
+    added = len(chain.cells({"rules": [row]}))
+    chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
+    assert {n: (folder / n).read_bytes() for n in names} == before
+    chained = f"{plan.stem}-chain"
+    assert (folder / f"{chained}.jsonl").exists() and (folder / f"{chained}.trials.jsonl").exists()
+    data = json.loads(chain.report(tmp_path, book, {}, "EPON").with_suffix(".json").read_text())
+    assert data["trials"] == 1 + added

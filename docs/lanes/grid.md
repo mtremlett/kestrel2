@@ -433,3 +433,5 @@ the row's stop block (the spec has one stop place); `lab/cell.py` is untouched. 
 
 ## 12 Dec: grid-week restart (runner ops) left to the runner
 His standing ruling, 13 Nov: "please always go with recommended to avoid waiting for me to attend". Recommended: restart the grid week from current main and re-date its wait to restart plus seven days. That edits the runner's job and docs/PLAN.md, neither in GRID's claim, so this session did not do it; the runner ops owner does. Options: restart now (recommended), or keep the 6 Dec wait.
+
+- 12 Dec, grid-chain-own-files: the chain runs under `replace(plan, tag=f"{tag}-chain", stem=f"{plan.stem}-chain")`, so the set's results, register and heartbeat are never opened; `report` states the set's register plus the chain's own. Blind review found two costs, taken knowingly: variants already in the set's live register are counted again once the chain re-enters them (the sum can only over-charge luck, never under; options: sum as the card says, chosen, or the union of names, which needs a trials door GRID does not own), and the first sweep after landing judges the variants again, as the chain's own results file starts empty.

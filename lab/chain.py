@@ -5,11 +5,11 @@ row is tried at settings fixed here, before any result, and written once (canon 
 and x3/2, whole numbers rounded half up), held inside its block's range; a parameter left with
 under three values is not ranged. `cells` makes every variant (`lab.variants`) of each such
 rule on each line the rule's rows name, over the row's own window. `sweep` runs them by the
-ladder's engine under the set's own plan, so they sit in its register beside its rows and the
-count every row is judged against includes them all. `report` asks, for each rule and line, the
-centre of the plateau of its variants' first rungs (`lab.plateau`, never the best score) and
-writes `<tag>-chain.md` and `.json` beside the set's table, PRE-REVIEW, with the trial count;
-a line with no plateau is named so, never dropped.
+ladder's engine under a plan of the chain's own (`<stem>-chain`), so they never enter the set's
+results, register or heartbeat, and the trial count is the two registers added. `report` asks, for
+each rule and line, the centre of the plateau of its variants' first rungs (`lab.plateau`, never
+the best score) and writes `<tag>-chain.md` and `.json` beside the set's table, PRE-REVIEW, with
+the trial count; a line with no plateau is named so, never dropped.
 """
 
 from __future__ import annotations
@@ -92,6 +92,12 @@ def _plan(tag: str) -> ladder.Plan:
     return next(p for p in (ladder_sets.EPON, ladder_sets.LEV) if p.tag == tag)
 
 
+def _own(plan: ladder.Plan) -> ladder.Plan:
+    """The chain's plan of a set: its results, register and heartbeat are its own files, so a
+    pass of the set is never written into by its variants."""
+    return replace(plan, tag=f"{plan.tag}-chain", stem=f"{plan.stem}-chain")
+
+
 def sweep(
     home: Path,
     bars: Bars,
@@ -99,11 +105,10 @@ def sweep(
     tag: str,
     go: Callable[..., str] = ladder_pool.run,
 ) -> str:
-    """The set `tag`'s variants run under its own plan, kept beside its rows: the engine's line."""
-    plan = _plan(tag)
+    """The set `tag`'s variants run under the chain's own plan of it: the engine's line."""
     path = home / ladder.FOLDER / "sets" / f"{tag}.json"
     table = json.loads(path.read_text("utf-8"))  # bounded: one set table, written whole
-    return go(home, bars, pounds, cells(table), plan=plan)
+    return go(home, bars, pounds, cells(table), plan=_own(_plan(tag)))
 
 
 def centre(spec: Spec, firsts: Mapping[str, Verdict]) -> plateau.Chosen:
@@ -146,8 +151,11 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
             rows.append({"rule": spec.name, "line": [symbol, venue], "plateau": False, "why": why})
             continue
         rows.append({"rule": spec.name} | _line(spec, MASTER[symbol, venue], window, bars, pounds))
-    plan = _plan(tag)  # the register holds the set's rows and its variants: the count they cost
-    judged = trials.count(folder.parent / (plan.stem + ".trials.jsonl"), plan.question)
+    plan = _plan(tag)  # the set's register and the chain's own, added: every look is charged
+    registers = [folder.parent / (p.stem + ".trials.jsonl") for p in (plan, _own(plan))]
+    judged = sum(
+        trials.count(r, plan.question) for r in registers if r.exists() or r == registers[0]
+    )
     code = code_version(module="lab.chain")  # the code that made it: B5
     data = {"set": tag, "status": "PRE-REVIEW", "code": code, "trials": judged, "rows": rows}
     out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Made by code {code}.", ""]
