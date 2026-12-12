@@ -3292,6 +3292,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       1.5 passes luck and years in eighteen or more, one with no edge in none; luck at 2.5 is INCUBATE; any one of the five failed is FAIL; a sixth
       answer handed in is refused; more rules tried raises the bar. A6 blind review. Model: opus.
       {id: rungs-five-checks-rule; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_the_five_checks_give_one_answer_and_a_sixth_is_refused}
+- [ ] **A ladder pass that judged nothing, or whose cells ended in errors, is never published** (LAD-03; his "I need all previous blockers and issues to be mitigated".) A cell
+      that ended in an error holds no rung answers, so `ladder_parts.faults` counts it neither as a cell nor as a fault, and `folds.published` passes 0 of 0. Wanted: an
+      errored cell is a FAULT cell, and a set with no judged cell is withheld, each in words. The pinned answer for no cells changes: its reason in the lane's
+      DECISIONS part. A6 blind review.
+      {id: rungs-empty-pass-never-published; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_parts.py, lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_folds.py::test_a_pass_with_no_judged_cell_or_only_errors_is_never_published}
 - [ ] **His six mean-revert strategies that are missing are in the spec book** (RUNGS; his Sat 12 Dec list, first asked 29 Nov, kestrel2_notes backtest-suite-ask.md): RSI_RANGE_GRID, BBANDS_, Z_SCORE_,
       STOCH_RSI_, WILLIAMS_R_ and MFI_MEAN_REVERT. Root: `lab/catalogue.toml` says they wait on room in the variants test (nine variants a row, 837 in all), a test's running time
       and not a fault in a rule. The six come in with his ranges whole and the test holds three variants of each (`HELD`), inside its count. Also put right to his
