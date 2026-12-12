@@ -23,7 +23,7 @@ from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import HOLDINGS, Charges, Leg
 from desk.store import Bar
-from lab import basket, book_fall, ladder, ladder_table, rung, rung_ci, verdict
+from lab import basket, book_fall, ladder, ladder_table, rung, rung_ci, verdict, weather
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.market import fit
@@ -554,3 +554,30 @@ def test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book(
     assert basket.survival([(held, bars)], POUND, sessions, "r", (Answer.FAIL, "x"))[0] is (
         Answer.FAIL
     )
+
+
+def test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone() -> None:
+    """A planted rule earns only after up days: pooled whole it fails, pooled in its named weather
+    it passes; the label a trade reads is the last before its buy, never a later close."""
+    pound = replace(FREE, commission=Decimal(1))
+    days = [date(2024, 1, 2) + timedelta(days=2 * n) for n in range(80)]
+    labels = {d - timedelta(days=1): "up" if n % 2 else "down" for n, d in enumerate(days)}
+    trades = tuple(
+        Priced(
+            Trade(d, d), 1, Decimal(100),
+            Decimal(100) + (Decimal(2 + n % 3) if n % 2 else Decimal(-4 - n % 3)), pound,
+            (d, d), None,
+        )
+        for n, d in enumerate(days)
+    )  # fmt: skip
+    window = Cell("triple_ema_stack", YARDSTICK, days[0], days[-1])
+    whole = rung.verdict(Key(window, "code", "x"), trades)
+    kept = basket.weathered([whole], "up", labels)
+    assert (basket.pool([whole]).answer, basket.pool(kept).answer) == (Answer.FAIL, Answer.PASS)
+    assert len(kept[0].trades) == 40
+    assert (
+        weather.decided(labels, days[1]) == "up"
+        and weather.decided(labels, date(2023, 1, 1)) is None
+    )
+    later = {**labels, days[-1] + timedelta(days=1): "down"}  # a later label changes nothing
+    assert basket.weathered([whole], "up", later)[0].trades == kept[0].trades

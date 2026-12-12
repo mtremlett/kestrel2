@@ -54,6 +54,13 @@ VOL_WINDOW, VOL_RANK = 20, 252
 CALM, STORMY = "calm", "stormy"
 
 
+def decided(labels: Mapping[date, str], buy: date) -> str | None:
+    """The label a trade bought on `buy` was decided under: that of the last session named before
+    it, known at its close and never a later one; None where no session was named before."""
+    before = [day for day in labels if day < buy]
+    return labels[max(before)] if before else None
+
+
 def volatility(bars: Sequence[Bar]) -> dict[date, str]:
     """Each bar's day as `stormy` when the standard deviation of the last VOL_WINDOW daily
     returns is above the median of the VOL_RANK values before it, else `calm`; `warming`

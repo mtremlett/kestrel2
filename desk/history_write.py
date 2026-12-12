@@ -23,6 +23,7 @@ from desk.store import Bar, Refused
 Keep = Callable[[Line, str, Got], int]
 Page = Callable[[Line, str, date], Got]  #: a deep page: line, frame, the day it ends before
 BATCH = 2000  #: bars of one frame a round of a roll holds the write lock for (O205)
+PASS_SECONDS = 2400.0  #: the greenkeeper's whole pass: inside the runner's 3300 s kill (pattern 24)
 LIMIT = 50  #: asks in one run: at the pacing, inside the broker's 60 in ten minutes
 
 
@@ -192,12 +193,20 @@ def _closing_split(line: Line, frame: str, built_: Candle, held_: Timed | Five) 
     )
 
 
-def green(path: Path, lines: Iterable[Line], now: datetime) -> tuple[int, list[str]]:
+def green(
+    path: Path, lines: Iterable[Line], now: datetime,
+    limit: float = PASS_SECONDS, clock: Callable[[], float] = clocks.monotonic,
+) -> tuple[int, list[str]]:  # fmt: skip
     """THE GREENKEEPER'S PASS over the lines' whole histories: how many bars rolled, and the
     faults. One line at a time (pattern 26, chat 507): its history read once, its faults told
-    and its bars rolled before the next line's read begins, so a writer waits one batch."""
-    rolled, faults = 0, []
-    for line in lines:
+    and its bars rolled before the next line's read begins, so a writer waits one batch. The pass
+    has one deadline (pattern 24): past `limit` seconds no line begins, each left is a fault."""
+    rolled, ends = 0, clock() + limit
+    faults: list[str] = []
+    waiting = list(lines)
+    for n, line in enumerate(waiting):
+        if clock() >= ends:
+            return rolled, faults + [f"not reached: {x.symbol}" for x in waiting[n:]]
         made = _made(path, line, now, EPOCH)
         faults += _clashed(path, line, now, EPOCH, made)
         rolled += _rolled(path, line, made)
