@@ -498,10 +498,16 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
         looks = ((DUE, (start,)), (NEW, (start,)), (NEW_HELD, ()))
         if any(_any(dst, query, args) for query, args in looks):
             dst.execute("BEGIN")
-            with dst:
-                dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE would take the short one's
-                due, rows, held = _found(dst, start)  # one moment of both databases
-                dst.executemany(bars.HOLD, held)
-                dst.executemany(bars.PUT, rows)
-                dst.executemany(ROLLED, due)
+            words = ""
+            try:
+                with dst:
+                    dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE takes the short one's
+                    words = bars.leave_note(long, "roll")
+                    due, rows, held = _found(dst, start)  # one moment of both databases
+                    dst.executemany(bars.HOLD, held)
+                    dst.executemany(bars.PUT, rows)
+                    dst.executemany(ROLLED, due)
+            finally:  # the commit has ended, the lock is let go: the roll's own note goes now
+                if words:
+                    bars.clear_note(long, words)
     return f"roll: {len(rows)} bars of the live store copied to the long database"
