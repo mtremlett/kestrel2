@@ -86,6 +86,31 @@ def test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_clien
         assert len(held) == (line.symbol != "S07")
 
 
+def test_a_polled_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others(  # noqa: E501 - the box's named check
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """red record job-keeper-polled-5: an answer nothing limited ran past the runner's 1800 s and
+    killed the round: it waits only POLLED_ROUND_SECONDS and counts the unanswered line stale."""
+    now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
+    lines = [Line(f"P{k}", "LSE", "GBP", 1) for k in range(3)]
+    monkeypatch.setattr(keeper_live, "POLLED_ROUND_SECONDS", 0.3)
+    release = threading.Event()
+
+    def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
+        if line.symbol == "P0":
+            release.wait(30)
+        price = Decimal(5)
+        return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
+
+    started = time.monotonic()
+    words, requests, _ = keeper_live.polled_round(hot, lines, now, ask, 5, 3, keeper.SETTLED)
+    took = time.monotonic() - started
+    release.set()
+    assert took < 2 and requests == 3 and "1 stale" in words
+    for line in lines[1:]:
+        assert len(bars.timed(hot, line, "1m", now - timedelta(hours=1), now)) == 1
+
+
 def test_a_polled_round_after_a_close_asks_the_shut_venues_lines_within_the_settle_time(
     tmp_path: Path,
 ) -> None:
