@@ -12,6 +12,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import BinaryIO, cast
 
 import pytest
 from test_reports import LISTED, OURS
@@ -231,6 +232,23 @@ def test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline
         assert time.monotonic() - began < 2.0
     thread.join(5)
     server.close()
+
+
+def test_a_read_that_timed_out_is_asked_again_and_gives_the_whole_message() -> None:
+    """Half a message, a silence past the step, then the rest: the first read times out, the
+    next gives the whole message (a makefile reader raised OSError for ever after)."""
+    mine, theirs = socket.socketpair()
+    with mine, theirs:
+        wire = paper._Deadline(mine, 0.2, 10.0)
+        told = paper.message("4", "2", "-1", "2104", "farm ok")
+        theirs.sendall(told[:3])
+        with pytest.raises(TimeoutError):
+            paper.receive(cast(BinaryIO, wire))
+        theirs.sendall(told[3:9])  # past the length, short of the body
+        with pytest.raises(TimeoutError):
+            paper.receive(cast(BinaryIO, wire))
+        theirs.sendall(told[9:] + told)
+        assert paper.receive(cast(BinaryIO, wire)) == paper.receive(cast(BinaryIO, wire))
 
 
 def test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline() -> None:
