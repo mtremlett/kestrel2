@@ -1021,13 +1021,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-draw-one-line-stops; files: desk/incidents/__init__.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_the_nights_events_include_the_one_line_stops_incident}
 - [x] **An order the broker rejects after accepting it keeps every promise**
       {id: money-faults-order-rejected; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_promises}
-- [x] **The signals the desk did not take, with what their lines did after** (R-PAPER-41, MSG-13; PAPER's paper-extras waits on it):
-      the morning's list (`halt.morning`) and the chain records (`book.intend`/`book.chain`: id, strategy, symbol, session, close,
-      filled, blocker) keep each refused signal, but nothing reads what its line did next, so the week cannot name a missed winner.
-      A new module `desk/missed.py` (registered first in manifest/money.toml): `missed(root, day, archive, upto)` gives each signal of
-      day whose chain filled nothing under a blocker, a line not read left out, with its line's close then and at upto and the move
-      in percent, typed, oldest first. Data in, data out; no message, no file written. Gate, written first: a GATE-refused buy whose
-      line rose from 10 to 11 is named with +10%, and a filled signal of the same day is never named. Model: sonnet.
+- [x] **The signals the desk did not take, with what their lines did after** (MSG-13)
       {id: money-missed-signals; files: desk/missed.py, tests/unit/test_missed.py, manifest/money.toml; check: tests/unit/test_missed.py::test_a_refused_buy_is_named_with_its_lines_later_move_and_a_filled_one_never}
 - [x] **A parked list saved by Excel or Notepad is read, never refused**
       {id: money-handpark-bom; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_parked_file_saved_with_a_byte_order_mark_parks_its_symbol}
@@ -1043,15 +1037,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-round-start-blip-sends-none; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_reading_the_fills_at_the_rounds_start_sends_nothing_and_lists_each_signal_under_the_broker}
 - [x] **A gateway blip while the desk looks for shares it did not buy ends that look alone, never the paper day**
       {id: money-strangers-blip-one-look; outcome: fl; evidence: job-desk-day; files: desk/day.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_link_lost_looking_for_shares_the_desk_did_not_buy_names_it_and_the_rounds_orders_go}
-- [x] **A loss carries its date, so one day's loss can never refuse another day's buy** (red record: Mon 23 Nov,
-      Friday's loss refused every Monday buy, #2039; pattern 27's debt, 'a loss has no date'; root-blocker row 11 (notes register);
-      his Fri 11 Dec 11:47 'they need to be top priority'): `day_parts.standing` takes the day's loss as 'the pounds the week's
-      last record lost', a bare Decimal found by its place in the list, so which day it belongs to is never checked. Root: a typed
-      loss, the session it was made in and its pounds, made once from a Record; the day limit compares only the loss dated the
-      session `risk.loss_limit` guards, and the week limit sums the losses dated in the week. No date guessed from position. Gate,
-      written first: a Friday record losing past the day limit and a Monday with no record yet: Monday's buy passes and the
-      standing names Friday's loss by its date under the week; a Monday record past the limit refuses Monday's next buy.
-      Money path: A6 blind review. Model: sonnet.
+- [x] **A loss carries its date, so one day's loss can never refuse another day's buy**
       {id: money-loss-carries-its-date; outcome: fl; evidence: his-2026-12-11; files: desk/day_parts.py, tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_a_loss_carries_its_date_so_fridays_never_refuses_mondays_buy}
 - [x] **SimCity's gap promise reads the desk's halt by its type, never its words and a rebuilt order** (red record: #2799, a
       gap's loss from an old buy price; pattern 20's debt, 'SimCity's promises match text and their own sums, not the desk's
@@ -3451,6 +3437,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-basket-one-book-every-figure; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; after: rungs-five-checks; files: lab/ladder_table.py, lab/basket.py, lab/folds.py, lab/verdict.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_every_basket_figure_reads_the_one_pooled_book}
 - [ ] **A line of a judged set is asked no folds, shuffle or plateau, its row saying "not asked: the pool is judged", so a pass's work falls before the weather and declared rungs go** (re-cut of rungs-line-runs-what-the-five-read, set aside 12 Dec: its run ended BLOCKED because its claim lacked the five test files it changes, tests/unit/test_lab_rung_golden.py, test_lab_rung_registry.py, test_lab_rung_known_answer.py, test_lab_ladder_pool.py and test_lab_ladder_epon.py; his Sat 12 Dec "10x the speed of the ladder testing"; red record: 2.4 core-seconds a cell): Root: a set judged on its pool is judged by its five checks, which read none of these three, yet every line still runs them. The line stops asking them when its set is judged on the pool; a reproduction still binds. Weather and declared rungs stay for a later card. Gate, written first: a set judged on the pool asks a line no shuffle, folds or plateau and its pools' answers equal the ones before; the golden figures move only by those three rungs' rows reading "not asked", their reason in docs/DECISIONS.md (B5). A6 blind review. Model: opus. Deletes: no test.
       {id: rungs-line-skips-folds-shuffle-plateau; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks; files: lab/ladder.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_rung_registry.py, tests/unit/test_lab_rung_known_answer.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_epon.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_judged_set_is_asked_no_folds_shuffle_or_plateau}
+- [ ] **A line of a judged set is asked no folds, shuffle or plateau, so EPON's idle worker stops spending its time on rungs the set does not read.** Re-cuts the set-aside `rungs-line-skips-folds-shuffle-plateau`: its premise lacked `lab/verdict.py`, where `verdict.judge` runs the folds, shuffle and plateau (the `_folded`, `shuffled` and `_plateau_last` calls). The one skip lives in `judge`, and `lab/ladder.py` only passes it through, so there is no second code path. A set's own rows are asked all three exactly as now. Deletes: no test
+      {id: rungs-judge-skips-folds-shuffle-plateau-for-a-line; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks; files: lab/verdict.py, lab/ladder.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_line_of_a_judged_set_is_asked_no_folds_shuffle_or_plateau}
 
 ## Phase 5 — the edge
 
