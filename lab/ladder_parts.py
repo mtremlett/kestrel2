@@ -15,13 +15,16 @@ from pathlib import Path
 from typing import Any
 
 from desk import keeper
+from desk.command import CAPITAL
 from desk.lines import Line
+from desk.orders import Settings
 from desk.store import Bar
 from lab import cell, folds, market, reproduce, trials, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.reproduce import Reproduction
-from lab.rung import Answer, Rates
+from lab.rung import Answer, Rates, Verdict
+from lab.stress import Stressed
 
 RUNGS = "lab"  #: the package whose `rung_*` modules declare the rungs the ladder runs
 PROXIES = {"VUAG": "SPY"}  #: a short-history line and the longer series that may stand in for it
@@ -36,6 +39,25 @@ NOT_PUBLISHED = "NOT PUBLISHED"  #: a set's table withheld: by its FAULT share o
 
 
 @dataclass
+class Handed:
+    """What a pass's judging leaves the baskets, so publishing judges no line again: by the cell
+    as asked, its first rung (None: refused or waiting, as the basket would find it), and by the
+    cell as resolved, its stress book."""
+
+    firsts: dict[Cell, Verdict | None] = field(default_factory=dict)
+    books: dict[Cell, Stressed] = field(default_factory=dict)
+
+    def spend(self) -> None:
+        """Nothing left: a pass begins with none, and publishing uses what it was handed once."""
+        self.firsts.clear()
+        self.books.clear()
+
+
+#: What the workers of the last pass left the baskets: the parent's, begun afresh by `ladder.begun`
+HANDED = Handed()
+
+
+@dataclass
 class Shared:
     """What the cells of one run hold in common, asked once for each rule."""
 
@@ -43,6 +65,28 @@ class Shared:
     registers: Path  #: the folder of every register of trials the desk keeps, its caller's to name
     behind: dict[str, tuple[Reproduction, ...]] = field(default_factory=dict)
     pools: dict[str, verdict.Pool] = field(default_factory=dict)
+    handed: Handed = field(default_factory=Handed)
+
+
+def leave(group: Sequence[Cell], shared: Shared, bars: Bars, pounds: Rates) -> Handed:
+    """The group's first rungs (from the rule's pool, made once) and stress books, left for the
+    rule's basket: a line the sizing refuses is None, one the pool lacks is not handed (the basket
+    judges it), a book the cell's own judging made is kept, one it did not reach is made here."""
+    left, pool = shared.handed, shared.pools.get(group[0].strategy) if group else None
+    for c in group:
+        try:
+            made, own, _ = _resolve(c, bars)
+            if pool is None or made not in pool.firsts:  #: the pool's door refused its span, not
+                continue  #: the cell: the basket judges it as before
+            first = pool.firsts[made]
+            left.firsts[c] = None if first.refused else first
+            if not first.refused:
+                reproduced = _made(c.strategy, shared.behind, bars)
+                settings = Settings(CAPITAL)
+                verdict.stress_answer([(made, own)], settings, pounds, reproduced, left.books)
+        except FAILED:  #: the basket meets it as it always did
+            left.firsts.pop(c, None)
+    return left
 
 
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
