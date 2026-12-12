@@ -136,13 +136,12 @@ def plan(
     lines: Sequence[Line],
     start: date,
     end: date,
-    left: Collection[str] | None = None,
+    left: Collection[str] = (),
 ) -> Plan:
     """Every cell of the pass and every trial it will try, from the book's rows and the lines,
-    but for the rows the first rung cannot judge (`unjudgeable`, unless `left` names them)."""
+    but for the `left` rows (`unjudgeable`: the first rung cannot judge them)."""
     cells: dict[Line, list[Cell]] = {line: [] for line in dict.fromkeys(lines)}
     asked: dict[str, list[str]] = {}
-    left = unjudgeable(book) if left is None else left
     for row, spec in daily_rows(book).items():
         if row in left:
             continue

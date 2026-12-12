@@ -416,7 +416,7 @@ def test_a_rule_the_first_rung_cannot_judge_is_named_and_never_run(
         lambda row: proven(row) if row != unjudged else _raise(ValueError("no rule on file"), row),
     )
     assert trawl.unjudgeable(book) == {unjudged: "no rule on file"}
-    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:2], *WINDOW)
+    made = trawl.plan(book, Preset.QUICK, UNIVERSE[:2], *WINDOW, trawl.unjudgeable(book))
     assert set(made.trials) == {f"trawl {kept}"}, "its trials are never entered: it never ran"
     assert not any(c.strategy.startswith(unjudged) for c in sum(made.cells.values(), ()))
     register = tmp_path / TRIALS
