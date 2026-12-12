@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import math
+from array import array
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, overload
 
 from desk import keeper
 from desk.command import CAPITAL
@@ -89,6 +91,52 @@ def leave(group: Sequence[Cell], shared: Shared, bars: Bars, pounds: Rates) -> H
     return left
 
 
+class Packed(Sequence[Bar]):
+    """A line's bars held as numbers (44 bytes a bar, not a `Bar`'s 628): each price a whole number
+    at the line's one count of decimals, the day as its ordinal, the volume beside them. Reading
+    gives the same `Bar`s, equal to the last digit."""
+
+    def __init__(self, bars: Sequence[Bar], places: int) -> None:
+        self._places = places
+        self._days = array("i", (bar.day.toordinal() for bar in bars))
+        self._prices = tuple(
+            array("q", (int(getattr(bar, name).scaleb(places)) for bar in bars)) for name in _PRICES
+        )
+        self._volumes = array("q", (bar.volume for bar in bars))
+
+    def __len__(self) -> int:
+        return len(self._days)
+
+    @overload
+    def __getitem__(self, at: int) -> Bar: ...
+    @overload
+    def __getitem__(self, at: slice) -> list[Bar]: ...
+    def __getitem__(self, at: int | slice) -> Bar | list[Bar]:
+        if isinstance(at, slice):
+            return [self._bar(i) for i in range(*at.indices(len(self)))]
+        return self._bar(at)
+
+    def _bar(self, at: int) -> Bar:
+        o, h, low, c = (Decimal(p[at]).scaleb(-self._places) for p in self._prices)
+        return Bar(date.fromordinal(self._days[at]), o, h, low, c, self._volumes[at])
+
+
+_PRICES = ("open", "high", "low", "close")
+
+
+def pack(bars: Sequence[Bar]) -> Sequence[Bar]:
+    """The bars packed, where every price has one count of decimals and fits a 64-bit whole
+    number; a line whose prices do not fit that form is kept as it is, never turned to a float."""
+    exponents = {getattr(bar, name).as_tuple().exponent for bar in bars for name in _PRICES}
+    (exponent,) = exponents if len(exponents) == 1 else (None,)
+    if not isinstance(exponent, int) or exponent > 0:
+        return bars
+    try:
+        return Packed(bars, -exponent)
+    except OverflowError:
+        return bars
+
+
 def _resolve(c: Cell, bars: Bars) -> tuple[Cell, Sequence[Bar], Line | None]:
     """The cell as judged from its first bar and its market's (no day is judged without its
     market), with its bars (a proxy's where one stands in, beside the proxy's own market). A
@@ -120,7 +168,7 @@ def _pool(rule: str, shared: Shared, bars: Bars, pounds: Rates) -> verdict.Pool:
                 continue
             entered.setdefault(made, trials.name(c))  #: a proxy's second line stays a trial apart
             if not firsts[made].refused:  #: a line the sizing refuses is judged alone, as refused
-                lines[made] = own
+                lines[made] = pack(own)
         dollars = any(c.line.currency != "GBP" for c in lines)
         data = ";".join(f"{c.line.symbol} {cell.key(c, own).data}" for c, own in lines.items())
         data = hashlib.sha256(data.encode()).hexdigest()
