@@ -601,6 +601,32 @@ def test_a_rule_with_one_slow_line_leaves_no_worker_idle_while_lines_wait(
     assert [r["cell"] for r in got[0][1]] == [batch.row(c) for c in group]
 
 
+def test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The counts line says SLOW, and the cells an hour, once a pass judges under FLOOR of them an
+    hour; the heartbeat says the speed too. The pass's own clock is stepped: no real wait."""
+    monkeypatch.setattr(ladder_pool, "IDLE", 1e18)  #: the stepped clock is no idleness
+    said: dict[str, str] = {}
+    for name, step in (("slow", 10_000.0), ("fast", 1e-9)):
+        ticks = itertools.count(1)
+        home = tmp_path / name
+        said[name] = ladder_pool.run(
+            home, _book, {}, _cells(VUSA, ISF), CLOCK, size=1, memory=PLENTY,
+            clock=partial(lambda t, k: next(t) * k, ticks, step),
+        )  # fmt: skip
+    assert "SLOW" in said["slow"] and f"under {ladder_pool.FLOOR:,}" in said["slow"]
+    assert "SLOW" not in said["fast"]
+    beat = next((tmp_path / "slow" / ladder.FOLDER).glob("*.heartbeat.json")).read_text("utf-8")
+    beat = json.loads(beat)
+    assert beat["cells_an_hour"] is not None and beat["cells_an_hour"] < ladder_pool.FLOOR
+    again = partial(lambda t, k: next(t) * k, itertools.count(1), 10_000.0)  #: nothing to judge
+    kept = ladder_pool.run(
+        tmp_path / "slow", _book, {}, _cells(VUSA, ISF), CLOCK, size=1, memory=PLENTY, clock=again
+    )
+    assert "0 judged now, 2 kept" in kept and "SLOW" not in kept
+
+
 def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> None:
     (mine,) = _cells(VUSA)
     other = mine.__class__("trend_50_200", mine.line, mine.start, mine.end)

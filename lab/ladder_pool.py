@@ -73,6 +73,7 @@ BROKE = "worker"  #: the rung a cell FAULTs at when its worker broke judging it
 STACKS = "stacks"  #: the folder in the ladder's where each process of a pass dumps its stack
 STACK_SECONDS = 600.0  #: how often each process of a pass dumps where it waits
 BEAT_SECONDS = 120.0  #: how often the parent writes the pass's heartbeat
+FLOOR = 59_000  #: cells an hour under which a pass says SLOW (39,674 measured beside a pass)
 
 
 class Stopped(Exception):
@@ -98,15 +99,19 @@ class Heart:
     """The pass's heartbeat, at most every BEAT_SECONDS: `<tag>.heartbeat.json` with the moment, the
     group in hand, cells done of planned, tasks ended and seconds since a worker last beat."""
 
-    def __init__(self, path: Path, left: list[Task], wall: Callable[[], datetime]) -> None:
-        self.path, self.left, self.wall = path, left, wall
+    def __init__(
+        self, path: Path, left: list[Task], wall: Callable[[], datetime], tally: Counter[str]
+    ) -> None:
+        self.path, self.left, self.wall, self.tally = path, left, wall, tally
         self.planned, self.last = sum(len(t[0]) for t in left), -math.inf
+        self.began: float | None = None  #: the clock at the first look
 
     def __call__(self, seen: tuple[int, int], now: float) -> None:
         """Write, unless written under BEAT_SECONDS ago; always once every group is done."""
         if self.left and now - self.last < BEAT_SECONDS:
             return
         self.last, (ended, beat) = now, seen
+        self.began = now if self.began is None else self.began
         group = self.left[0][0] if self.left else []
         said = {
             "at": self.wall().isoformat(),
@@ -114,10 +119,18 @@ class Heart:
             "lines": sorted({c.line.symbol for c in group}),
             "done": self.planned - sum(len(t[0]) for t in self.left),
             "planned": self.planned,
+            "cells_an_hour": self.speed(now),
             "tasks_ended": ended,
             "worker_beat_seconds_ago": (time.monotonic_ns() - beat) / 1e9 if beat else None,
         }
         _tell(self.path, json.dumps(said))
+
+    def speed(self, now: float) -> int | None:
+        """Cells this pass judged an hour since its first look (one kept is no speed), or None."""
+        done = self.tally["judged"]
+        if self.began is None or done == 0 or now <= self.began:
+            return None
+        return round(done * 3600 / (now - self.began))
 
 
 def _tell(path: Path, text: str) -> None:
@@ -687,7 +700,7 @@ def run(
     tally: Counter[str] = Counter()
     size = size or workers()
     fresh = partial(_pool, memory, (make_bars, pounds, folder))
-    heart = Heart(folder / f"{plan.tag}.heartbeat.json", tasks, faulted_at)
+    heart = Heart(folder / f"{plan.tag}.heartbeat.json", tasks, faulted_at, tally)
     with results.open("ab") as out, _stacks(folder, STACK_SECONDS):
         out.truncate(last.end)
         asking, clocks = (stop, began), (clock, faulted_at)
@@ -695,9 +708,13 @@ def run(
     last.refresh()  #: the pass's own rows indexed
     if why:
         raise Stopped(why)
+    rate = heart.speed(clock())
+    slow = (
+        "" if rate is None or rate >= FLOOR else f" SLOW: {rate:,} cells an hour, under {FLOOR:,}."
+    )
     return (
         f"ladder set {plan.tag} on {size} cores: {len(todo)} cells, judged against "
         f"{count} trials: {tally['judged']} judged now, {tally['kept']} kept from before, "
         f"{tally['error']} could not be judged and are tried again next run, "
-        f"{tally['refused']} refused by the desk's sizing."
+        f"{tally['refused']} refused by the desk's sizing.{slow}"
     ) + "".join(f"\n{line}" for line in faults)
