@@ -3861,7 +3861,7 @@ His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-hi
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — Monday's US stream: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable, paper-day-figure-names-its-base, rungs-family-reads-its-own-lines; money-door-pound: met. max_open_plan_boxes 18 -> 22.
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable, paper-day-figure-names-its-base, rungs-family-reads-its-own-lines, rungs-basket-days-marked. max_open_plan_boxes 20 -> 22.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
