@@ -42,7 +42,17 @@ class Span(Enum):
 
     ONE_MINUTE = 1
     FIVE_MINUTES = 5
+    TEN_MINUTES = 10  #: rolled from the session's one-minute bars, never asked for apart
     FIFTEEN_MINUTES = 15  #: rolled from the session's five-minute bars, never asked for apart
+    THIRTY_MINUTES = 30  #: rolled from the session's five-minute bars, never asked for apart
+
+
+#: The spans the store does not hold, each with the stored span it is rolled from: the one place.
+_ROLLED = {
+    Span.TEN_MINUTES: Span.ONE_MINUTE,
+    Span.FIFTEEN_MINUTES: Span.FIVE_MINUTES,
+    Span.THIRTY_MINUTES: Span.FIVE_MINUTES,
+}
 
 
 @dataclass(frozen=True)
@@ -89,13 +99,14 @@ def session(path: Path, line: Line, span: Span, day: date) -> tuple[Candle, ...]
     """One venue session's bars of the span the store holds for the line, from the open up to
     the close, as candles in time order; a span the store never held raises its LookupError."""
     found = venues.hours(line.venue, day)
-    if span is Span.ONE_MINUTE:
+    stored = _ROLLED.get(span, span)
+    if stored is Span.ONE_MINUTE:
         held: Sequence[Five | Timed] = bars.timed(path, line, "1m", found.open, found.close)
     else:
         held = bars.five(path, line, found.open, found.close)
     made = tuple(Candle(b.start, b.open, b.high, b.low, b.close, b.volume, "store") for b in held)
-    if span is Span.FIFTEEN_MINUTES:
-        made = tuple(rollup.rollup(line.venue, list(made), "15m", "5m"))
+    if span in _ROLLED:
+        made = tuple(rollup.rollup(line.venue, list(made), f"{span.value}m", f"{stored.value}m"))
     _checked(line.venue, span, made)
     return made
 
