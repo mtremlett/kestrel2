@@ -24,6 +24,7 @@ file, nothing counted; a rule a later run no longer passes drops out by itself.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -104,6 +105,15 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
     return Feasibility(passed, per_day, tuple(short))
 
 
+def pooled_rows(table: Path) -> list[verdict.Row]:
+    """The cells of a set's table, where a pooled set's basket answers for its rule (a pooled line
+    has no answer of its own and the basket is never kept in the results file); none without one."""
+    if not table.exists():
+        return []
+    tabled = json.loads(table.read_text("utf-8"))  # bounded: one table a set, written whole
+    return [cell for rule in tabled["rules"] for cell in rule["cells"]]
+
+
 def reviewed(path: Path) -> frozenset[str]:
     """The rules a blind review cleared, from the set's `.reviewed` file; none without one.
     A line naming a rule without its review's id is refused, naming the file and the line."""
@@ -126,7 +136,9 @@ def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
     if not path.exists():
         sys.stderr.write(f"no results file for set {argv[0]}: {path}\n")
         return 1
-    passed = passed_rules(list(Kept(path).rows()))
+    passed = passed_rules(
+        [*Kept(path).rows(), *pooled_rows(path.parent / "sets" / f"{argv[0]}.json")]
+    )
     cleared = reviewed(path.with_suffix(".reviewed"))
     named = ", ".join(passed) or "none"
     counted = [rule for rule in passed if rule in cleared]

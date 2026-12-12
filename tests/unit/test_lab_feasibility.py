@@ -100,3 +100,17 @@ def test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_rec
     review.write_text("a\n", encoding="utf-8")
     with pytest.raises(ValueError, match="no review id"):
         feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"])
+
+
+def test_a_pooled_sets_rule_passes_on_its_basket_row_in_the_sets_table(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = tmp_path / ladder.FOLDER / "set9.jsonl"
+    results.parent.mkdir()
+    results.write_text(json.dumps({"cell": ["a", "VUKE"]}) + "\n", encoding="utf-8")
+    table = results.parent / "sets" / "set9.json"
+    table.parent.mkdir()
+    cells = [{"cell": ["a", "VUKE"]}, row("a", "BASKET"), row("b", "BASKET", passed=False)]
+    table.write_text(json.dumps({"rules": [{"rule": "a", "cells": cells}]}), encoding="utf-8")
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
+    assert capsys.readouterr().out.startswith("set9: a passed, 0 of 3 asked")
