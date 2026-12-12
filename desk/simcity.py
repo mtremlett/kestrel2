@@ -212,6 +212,13 @@ def _live(life: _Life) -> None:
     life.held = {orders.strategy_of(fill.order_id) for fill in fills if fill.quantity > 0}
 
 
+def _long_only(life: _Life) -> None:
+    """The desk is long only: no line is ever held short at the pretend broker, each named."""
+    life.promise("the broker never holds a line short", not life.pretend.shorted())
+    for symbol in life.pretend.shorted():
+        life.promise(f"the broker held {symbol} short", False)
+
+
 def _shut(
     root: Path, lines: Iterable[Line], trips: Iterable[book.RoundTrip], fills: Sequence[broker.Fill]
 ) -> bool:
@@ -227,6 +234,10 @@ def _night(
     at: datetime, lives: Sequence[_Life], census: Census, alone: Sequence[strategy.Decision]
 ) -> Night:
     """What the worlds came to: a promise broken is named once, with its worlds."""
+    census.now(RECKONING)
+    for life in lives:
+        _long_only(life)
+    census.now(None)
     records = [record for life in lives for record in life.records]
     plain = [record for record in records if record.profit is not None]
     met = {fault: sum(life.pretend.met[fault] for life in lives) for fault in (None, *Fault)}

@@ -414,3 +414,5 @@ Options: keep `sweep.held(root)` (the CSV folder, last written 22 Nov: 6 America
 lines from the one door, `history_bars.lines`, over the research and watch lists (all 23 held lines). Recommended
 and taken: `transfer.lines(data)`; fitting stays on WATCHLIST. The grid-week restart and re-dating (his "always go
 with recommended") is runner ops and `docs/PLAN.md`, outside the claim: left for the runner.
+
+- 12 Dec, grid-trawl-held-lines: `trawl.lines(data)` is the declared universe plus his WATCHLIST lines the history database holds (as the transfer study, grid-transfer-fits-on-held-lines); `main` prints its cell count first. Ruling "always go with recommended" (13 Nov): the grid-week restart and the re-dating of its wait in docs/PLAN.md are runner ops outside the lane's files (docs/PLAN.md), left to the runner.

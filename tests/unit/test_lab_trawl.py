@@ -12,7 +12,9 @@ from typing import Any, NoReturn
 import pytest
 from test_lab_plateau import _verdict
 from test_lab_rung import POUND, _walk, line_of
+from test_lab_sweep import _keep
 
+from desk import bars
 from desk.lines import Line
 from lab import (
     batch,
@@ -30,7 +32,8 @@ from lab import (
 from lab.folds import Fold, Walked
 from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.presets import Preset
-from lab.universe import UNIVERSE
+from lab.spec import SpecRule
+from lab.universe import UNIVERSE, WATCHLIST
 
 WINDOW = (date(2020, 1, 1), date(2020, 12, 31))
 ROWS = ("faber_tactical", "weinstein_stage")
@@ -294,3 +297,12 @@ def test_a_ratio_or_breadth_row_never_enters_the_trawls_plan() -> None:
     assert not any(
         "mansfield" in c.strategy or "zweig" in c.strategy for cs in made.cells.values() for c in cs
     )
+
+
+def test_the_trawl_asks_the_declared_lines_and_his_held_lines_only(tmp_path: Path) -> None:
+    declared = SpecRule.declared.universe
+    held = [ln for ln in WATCHLIST if ln not in declared][:2]
+    other = next(ln for ln in UNIVERSE if ln not in declared and ln not in WATCHLIST)
+    for line in (*held, other):  #: the database holds all three
+        _keep(tmp_path / "elsewhere", line, path=tmp_path / bars.LIVE)
+    assert set(trawl.lines(tmp_path)) == {*declared, *held}
