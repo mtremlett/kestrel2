@@ -42,7 +42,7 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import HOLDINGS, Leg
 from desk.store import Bar
-from lab import batch, book_fall, deflated, ladder_parts, rung, rung_costs, verdict
+from lab import batch, book_fall, deflated, ladder_parts, rung, rung_costs, verdict, weather
 from lab.cell import Cell
 from lab.market import fit
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
@@ -113,6 +113,7 @@ class Against:
     rates: Rates
     book: Mapping[date, Decimal]  #: the basket's pounds each day it held, marked to the close
     lines: tuple[tuple[Line, Sequence[Bar]], ...] = ()  #: the rule's own lines, each its bars
+    weathered: bool = False  #: the rule is judged in its weather: only the days it held count
 
 
 class Hole(ValueError):
@@ -222,7 +223,16 @@ def spread(against: Against, lines: int) -> tuple[list[Bar], list[float], list[f
         sold[booked(day)] += pounds / (CAPITAL * lines)
     marks = [b.close * rung.rate(against.line, against.rates, b.day) for b in bars]
     market = [float(now / was - 1) for was, now in zip(marks, marks[1:], strict=False)]
-    return bars, [float(sold[b.day]) for b in bars[1:]], market
+    ours = [float(sold[b.day]) for b in bars[1:]]
+    if not against.weathered:
+        return bars, ours, market
+    kept = {booked(day) for day in against.book}  #: the market over the same held days only
+    pick = [i for i, b in enumerate(bars[1:]) if b.day in kept]
+    return (
+        [bars[0], *(bars[i + 1] for i in pick)],
+        [ours[i] for i in pick],
+        [market[i] for i in pick],
+    )
 
 
 def days(against: Against, lines: int) -> tuple[list[float], list[float]]:
@@ -297,6 +307,16 @@ def grade(
 MARKET_RUNG = "market"  #: the basket's rung beside its market and its own lines (`beaten`)
 NAME = ("BASKET", "all lines pooled")  #: the line and venue of a basket's cell, its window after
 RETAIL = "retail"  #: the basket's own rung beside its market (`grade`, rung 12 of the map)
+
+
+def weathered(lines: Sequence[Verdict], state: str, labels: Mapping[date, str]) -> list[Verdict]:
+    """The lines' first-rung verdicts left with the trades decided on a day labelled `state`
+    (`weather.decided`: the label of the last session before the buy, known that evening), every
+    other trade dropped; the pool, the days and the five checks read only these (REG-01)."""
+    return [
+        replace(v, trades=tuple(p for p in v.trades if weather.decided(labels, p.held[0]) == state))
+        for v in lines
+    ]
 
 
 def asked() -> tuple[str, ...]:

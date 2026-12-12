@@ -13,6 +13,7 @@ import pytest
 
 from desk.lines import LINES
 from lab import (
+    basket,
     cell,
     chain,
     history_bars,
@@ -297,3 +298,16 @@ def test_a_five_minute_row_is_never_chained() -> None:
     }
     assert rulebook.ranges(BOOK["vwap_mean_revert"])  # ranged, so only its bars keep it out
     assert chain.cells({"rules": [row]}) == ()
+
+
+def test_a_rule_its_set_failed_is_given_no_variant_and_no_trial() -> None:
+    def rule(name: str, symbol: str, venue: str, answer: str) -> dict[str, object]:
+        own = {"cell": [name, symbol, venue, *WINDOW]}
+        pooled = {"cell": [name, *basket.NAME, *WINDOW], "answer": answer}
+        return {"rule": name, "cells": [own, pooled]}
+
+    failed = rule("donchian_channel_breakout", "VUAG", "LSE", "FAIL")
+    kept = rule("keltner_channel_trend", "SPY", "US", "INCUBATE")
+    made = chain.cells({"rules": [failed, kept]})
+    assert made and {c.line.symbol for c in made} == {"SPY"}
+    assert not any(c.strategy.startswith("donchian") for c in made)
