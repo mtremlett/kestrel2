@@ -3570,14 +3570,16 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **A pass goes share by share, each share's prices read once for all its rules, so the five checks judge EPON at ten times today's pace**
       (his Sat 12 Dec "10x the speed of the ladder testing"; red record: about 5,900 cells an hour, 2.4 core-seconds each, every worker pricing all 1,965
       lines of a rule in `_pool`; root-blocker row 97, one hung rule cost the pass of 11 Dec; its workers sat in `trials.family`, 4 million lines each):
-      measured 12 Dec on 92 real cells, one core: 0.16 s a cell for what the five checks read, 1.00 s the old way on the same cells. Root: a
+      measured 12 Dec on 92 real cells, one core: 0.16 s a cell for what the five checks read, 1.00 s the old way on the same cells; on 232
+      beside a running EPON pass, 4 workers judged 39,674 an hour at 0.1 GB each, so `PEAK` (5 GB a worker) is measured again and every core
+      but `SPARE` works. `cell.shown` scans every bar at each call, 13% of the time: it cuts at the window's end once. Root: a
       worker's task is one share and every rule of the set; it reads its bars once and hands back each rule's trades, marked days and stress
       book; the parent pools by rule, asks checks 1 to 4, and the Monte Carlo only of a rule that has not failed them. A line's rungs the five
       checks do not read are not run. No worker reads a register: the parent counts the rules once. A worker ended costs its one share, judged
       once more with its first reason kept; a second ending stays a FAULT. Gate, written first: two rules on three shares read each share's bars
       once and give the same rows as before; a hung share is asked twice and no other share again; the heartbeat says cells an hour, and a
       pass under 59,000 says SLOW in its table. Delete more lines than are written. A6 blind review. Model: opus.
-      {id: rungs-pass-share-by-share; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks, rungs-first-rung-kept; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, lab/ladder_table.py, lab/ladder_kept.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_reads_each_shares_bars_once_for_all_its_rules}
+      {id: rungs-pass-share-by-share; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: rungs-five-checks, rungs-first-rung-kept; files: lab/cell.py, lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, lab/ladder_table.py, lab/ladder_kept.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_pool.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_reads_each_shares_bars_once_for_all_its_rules}
 - [ ] **A rule may name its weather before it is judged, and is judged only there; the triple EMA stack is the first** (his Sat 12 Dec "simple working
       strategies that make consistent money in a given regime. For example, using triple ema stack"; REG-01): a catalogue row may say `weather`, a
       label `lab/weather.py` already makes from the market's closes known that evening; without one it is judged on every day, as EPON's are. Root: the

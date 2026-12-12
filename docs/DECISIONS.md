@@ -3861,7 +3861,7 @@ Frozen before EPON's third pass publishes; its 11 Dec table had been read, so th
 2. Luck: its mean day at least 3.16 standard errors above nothing, or the figure that leaves a 5% chance over every rule ever tried, if higher.
 3. The last five whole years: together above nothing, none 2 or more standard errors below (B6's worst fold).
 4. The market: 2 standard errors beyond its share of the market's moves, and beyond its own lines held equally (they are survivors).
-5. Survival: the named crashes cost at most 20% of its capital (his 16 Nov); Monte Carlo's 95th-percentile worst fall over ten years at most 15% of the account, for a book of five lines in a fifth of it. It may trade no larger than that.
+5. Survival: the named crashes cost at most 20% of its capital (his 16 Nov); Monte Carlo's 95th-percentile worst fall over ten years at most AG-05's 15% of the account, for a book of five lines in a fifth of it. It may trade no larger than that.
 PASS is all five. PAPER TRIAL is all five with luck from 2 to its bar: small, never counted until thirty effective paper trades are net positive and he says yes (easing 3). A weather is named before judging. Every other rung is information; a fault, too few trades, a re-run that differs and a yearly Sharpe above 2 never pass.
 Measured, 100 worlds a point, 25 (15) years, all but the crashes: a yearly Sharpe of 1 passes 95% (72%); 0.7 reaches the trial or better 62% (36%); 0.5 under 2%; none 0%. Options: today's ladder (none can pass); seven gates (overlap).
 Replaces PLUMB LINE v2's rule over the rungs. Later: Monte Carlo on the passed rules together.
