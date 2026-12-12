@@ -1,0 +1,42 @@
+"""Contract: a modelled leveraged fund matches the real one or is refused; no day reads ahead."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+
+from lab import leveraged
+from lab.bills import Month
+
+DAYS = [date(2020, 1, 1) + timedelta(days=i) for i in range(400)]
+INDEX = [(d, Decimal(100) + i % 7 + i // 10) for i, d in enumerate(DAYS)]
+BILLS = [
+    Month(date(y, m, 1), Decimal(2), "TB3MS")
+    for y, m in [(2020, k) for k in range(1, 13)] + [(2021, 1), (2021, 2)]
+]
+FEE, SPREAD = Decimal("0.0095"), Decimal("0.005")
+
+
+def made(index: list[tuple[date, Decimal]] = INDEX, fee: Decimal = FEE) -> leveraged.Modelled:
+    return leveraged.model(index, BILLS, 3, fee, SPREAD)
+
+
+def test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused() -> None:
+    fund = made()
+    assert fund.name == "3x modelled" and fund.closes[0] == INDEX[0]
+    real = made(fee=Decimal("0.0145")).closes[100:]  # a real fund dearer by half a point
+    assert leveraged.checked(fund, real) is fund
+    with pytest.raises(ValueError, match="a year, the real fund"):
+        leveraged.checked(fund, made(fee=Decimal("0.05")).closes)
+    with pytest.raises(ValueError, match="fewer than two days"):
+        leveraged.checked(fund, [(date(2030, 1, 1), Decimal(1)), (date(2030, 1, 2), Decimal(1))])
+
+
+def test_a_day_reads_no_later_close_and_a_bad_history_is_refused() -> None:
+    changed = INDEX[:200] + [(d, c * 2) for d, c in INDEX[200:]]
+    assert made(changed).closes[:200] == made().closes[:200]
+    for bad in (INDEX[:1], INDEX[1:2] + INDEX[:1], [(DAYS[0], Decimal(0)), INDEX[1]]):
+        with pytest.raises(ValueError):
+            made(bad)
+    with pytest.raises(ValueError, match="no short rate"):
+        leveraged.model(INDEX, BILLS[:3], 3, FEE, SPREAD)
