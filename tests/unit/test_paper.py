@@ -240,11 +240,10 @@ def test_the_door_dials_the_paper_port_on_this_machine_and_no_other(
     sent: list[bytes] = []
     answer = _wire(HELLO, ACCOUNTS, READY, HELD, *ENDS)
     link = SimpleNamespace(
-        makefile={"rb": answer}.__getitem__,
         sendall=sent.append,
         shutdown=lambda _how: None,
         settimeout=int,
-        recv=lambda _n: b"",
+        recv=answer.read,
     )
 
     def dial(address: tuple[str, int], timeout: float) -> nullcontext[SimpleNamespace]:

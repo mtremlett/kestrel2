@@ -43,6 +43,7 @@ from lab import (
     ladder,
     ladder_parts,
     plateau,
+    published,
     rulebook,
     rung,
     sweep,
@@ -51,10 +52,11 @@ from lab import (
 from lab.batch import Bars, Failed
 from lab.cell import Cell
 from lab.plateau import Grid, Setting
+from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
 from lab.spec import Spec
-from lab.universe import WATCHLIST
+from lab.universe import UNIVERSE, WATCHLIST
 
 LABEL = "PRE-REVIEW"
 FOLDER, NAME = Path("ladder") / "sets", "grid-transfer"
@@ -101,7 +103,7 @@ def families() -> tuple[Family, ...]:
     """The desk's five at their published setting, then each daily catalogue row with settings:
     its grid the chain's, each setting named the variant the book resolves."""
 
-    def published(name: str) -> Callable[[Setting], str]:
+    def as_published(name: str) -> Callable[[Setting], str]:
         return lambda _setting: name
 
     def variant(row: Spec, keys: Sequence[tuple[str, str]]) -> Callable[[Setting], str]:
@@ -111,17 +113,33 @@ def families() -> tuple[Family, ...]:
 
         return named
 
-    made = [Family(name, (), published(name)) for name in STRATEGIES]
+    made = [Family(name, (), as_published(name)) for name in STRATEGIES]
     book = rulebook.specs()
-    for name, row in trawl.daily_rows(
-        book
-    ).items():  # own prices only: a ratio rule is never fitted on shares
-        grid = (
-            rulebook.ranges(row) if not row.order and name not in STRATEGIES else {}
-        )  # an order rule is no chain grid
-        if grid:
+    for name, grid in _gridded().items():
+        if _on_file(name):
             made.append(Family(name, tuple(grid.values()), variant(book[name], tuple(grid))))
     return tuple(made)
+
+
+def _gridded() -> dict[str, Mapping[tuple[str, str], Any]]:
+    """Each daily catalogue row with settings, its chain grid; an order rule is no chain grid."""
+    book = rulebook.specs()
+    gridded = {}
+    for name, row in trawl.daily_rows(book).items():  # own prices only: never a ratio on shares
+        if grid := (rulebook.ranges(row) if not row.order and name not in STRATEGIES else {}):
+            gridded[name] = grid
+    return gridded
+
+
+def _on_file(name: str) -> bool:
+    """Whether the rule has a published rule on file, which a ladder cell can be held to."""
+    return name in published.PUBLISHED or name in EPONYMOUS_PUBLISHED
+
+
+def left_out() -> tuple[str, ...]:
+    """The catalogue rows with settings that have no published rule on file: never fitted, so
+    never a cell faulting 'no published rule on file' and reading as 'no plateau'."""
+    return tuple(name for name in _gridded() if not _on_file(name))
 
 
 def _row(
@@ -267,7 +285,7 @@ def counts(done: Study, lines: int) -> str:
     )
 
 
-def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
+def report(done: Study, lines: int, left: Sequence[str] = ()) -> tuple[str, dict[str, Any]]:
     """The study as a page and as data, both labelled."""
     table = [
         "| rule | fitted on | setting | tried | scored on | t | answer |",
@@ -279,6 +297,7 @@ def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
         table.append("| " + " | ".join(str(c) for c in cells) + " |")
     head = [f"# Grid transfer study ({LABEL})", "", counts(done, lines), ""]
     named = [f"- {u}" for u in done.unfitted]
+    out = [f"- left out, no published rule on file: {name}" for name in left]
     rows = [
         {**vars(r), "setting": [str(v) for v in r.setting], "t": None if r.t is None else str(r.t)}
         for r in done.rows
@@ -289,9 +308,10 @@ def report(done: Study, lines: int) -> tuple[str, dict[str, Any]]:
         "fits": done.fits,
         "bare": done.bare,
         "unfitted": list(done.unfitted),
+        "left_out": list(left),
         "rows": rows,
     }
-    return "\n".join([*head, *table, "", *named, ""]), data
+    return "\n".join([*head, *table, "", *out, *named, ""]), data
 
 
 def dated(page: str, data: dict[str, Any], made: datetime) -> tuple[str, dict[str, Any]]:
@@ -304,27 +324,33 @@ def dated(page: str, data: dict[str, Any], made: datetime) -> tuple[str, dict[st
     return f"{title}\n\nMade {made.isoformat()}, code {code}, run {run}\n{rest}", stamp | data
 
 
+def lines(data: Path) -> tuple[Line, ...]:
+    """The study's lines: every research and watch line the history database holds daily bars
+    for, London's too, once each."""
+    return history_bars.lines(data, tuple(dict.fromkeys((*UNIVERSE, *WATCHLIST))))
+
+
 def main(argv: Sequence[str], now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
-    """The study over every line the store holds, written under DATA, dated by `now` when it
-    ends, its counts printed."""
-    root, kept, data = (Path(folder).resolve() for folder in argv[:3])
-    lines = sweep.held(root)
+    """The study over every line the history database holds (STORE is no longer read), written
+    under DATA, dated by `now` when it ends, its counts printed."""
+    kept, data = (Path(folder).resolve() for folder in argv[1:3])
+    held = lines(data)
     kinds = families()
-    sys.stdout.write(f"cells to ask first: {planned(kinds, lines, WATCHLIST)}\n")
+    sys.stdout.write(f"cells to ask first: {planned(kinds, held, WATCHLIST)}\n")
     with sweep.alone(kept):
         done = study(
             kinds,
-            lines,
+            held,
             scorer(data / LIVE, kept, history_bars.pounds(data), history_bars.reader(data)),
             WATCHLIST,
         )
-    page, rows = dated(*report(done, len(lines)), now())
+    page, rows = dated(*report(done, len(held), left_out()), now())
     (data / FOLDER).mkdir(parents=True, exist_ok=True)
     for suffix, text in ((".md", page), (".json", json.dumps(rows, indent=1))):
         made = data / FOLDER / (NAME + suffix + ".new")
         made.write_text(text, encoding="utf-8")
         made.replace(made.with_suffix(""))
-    sys.stdout.write(counts(done, len(lines)) + "\n")
+    sys.stdout.write(counts(done, len(held)) + "\n")
 
 
 if __name__ == "__main__":

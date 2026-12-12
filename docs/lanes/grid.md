@@ -403,3 +403,14 @@ Options: restart the grid week job and re-date its wait in PLAN (runner ops), or
 from current main and re-date to restart date + 7 days. This lane session cannot do it: it needs the runner's
 job control and `docs/PLAN.md`, both outside the claim. Left for the runner; this change only lands
 grid-pass-names-holder (`pass.holder` beside the lock names the holder's pid and UTC start).
+
+## 12 Dec — the transfer study fits only rules with a published rule on file (grid-transfer-published-rules-only)
+Options: fit every catalogue row (96 of 216 fits faulted "no published rule on file", read as "no plateau"), or leave
+out the 16 rows with none and name them in the report. Recommended and taken: leave them out, named. The
+grid-week restart (his "always go with recommended") is still runner ops, outside the claim: left for the runner.
+
+## 12 Dec — the transfer study's lines come from the history database (grid-transfer-lines-from-history)
+Options: keep `sweep.held(root)` (the CSV folder, last written 22 Nov: 6 American lines, no London), or take the
+lines from the one door, `history_bars.lines`, over the research and watch lists (all 23 held lines). Recommended
+and taken: `transfer.lines(data)`; fitting stays on WATCHLIST. The grid-week restart and re-dating (his "always go
+with recommended") is runner ops and `docs/PLAN.md`, outside the claim: left for the runner.

@@ -103,3 +103,37 @@ def test_a_cell_whose_market_is_stale_starts_from_its_own_first_bar(stale: bool)
     cell, got, proxy = ladder_parts._resolve(start, door)
     assert (cell.line, proxy, got) == (line, None, own)
     assert cell.start == (date(2020, 1, 5) if stale else date(2021, 1, 5))
+
+
+def _line(n: int, places: int, seed: int) -> list[Bar]:
+    def price(i: int, k: int) -> Decimal:
+        return Decimal(seed + i * k % 997).scaleb(-places)
+
+    return [
+        Bar(date.fromordinal(730000 + i), price(i, 1), price(i, 2), price(i, 3), price(i, 4), i)
+        for i in range(n)
+    ]
+
+
+def test_a_rules_pool_holds_its_bars_packed_and_gives_the_same_rows() -> None:
+    import tracemalloc
+
+    held = packed = 0
+    for seed in range(50):
+        tracemalloc.start()
+        own = _line(4500, 2, seed)
+        held += tracemalloc.get_traced_memory()[0]
+        tracemalloc.reset_peak()
+        before = tracemalloc.get_traced_memory()[0]
+        pool = ladder_parts.pack(own)
+        packed += tracemalloc.get_traced_memory()[0] - before
+        tracemalloc.stop()
+        assert isinstance(pool, ladder_parts.Packed) and len(pool) == len(own)
+        assert list(pool) == own and pool[7] == own[7] and pool[2:5] == own[2:5]
+        assert [str(b.close) for b in pool] == [str(b.close) for b in own]  #: to the last digit
+    assert packed * 5 < held
+    mixed = [*_line(3, 2, 1), *_line(3, 3, 1)]
+    assert (
+        ladder_parts.pack(mixed) is mixed
+    )  #: prices not at one count of decimals stay as they are
+    assert ladder_parts.pack([]) == []

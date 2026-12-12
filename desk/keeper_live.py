@@ -5,6 +5,8 @@ desk.keeper calls it in each venue's hours; the words it returns are the keeper'
 from __future__ import annotations
 
 import sqlite3
+import threading
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, suppress
@@ -25,12 +27,18 @@ MINUTES = live.MINUTES  #: the span of the live keeper's bars: the one-minute ba
 PER_RUN = (
     2  #: lines asked each minute: twenty lines, each once in ten minutes, inside IBKR's pacing
 )
+MINUTE_ROUND_SECONDS = (
+    45.0  #: how long the one-minute round waits for answers: inside the job's 55 s
+)
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
 STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
 Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
 STRAGGLE = timedelta(seconds=5)  #: how long after its end a minute waits for its late trades
+SESSION_SECONDS = (
+    18 * 3600.0
+)  #: the resident stream's one overall limit: a whole US session and its margins
 Stream = Callable[[Line, datetime], tuple[Quote, ...]]  #: a line's streamed trades from a moment on
 
 
@@ -160,17 +168,53 @@ def due(lines: Sequence[Line], now: datetime) -> tuple[Line, ...]:
     return tuple(lines[(slot * PER_RUN + k) % len(lines)] for k in range(PER_RUN))
 
 
+def _answered(
+    mine: Sequence[Line], now: datetime, ask: Minutes, side: int, seconds: float | None
+) -> dict[Line, Sequence[Timed] | Refused]:
+    """Each line's answer, `side` asked at once (one gateway id each), waiting `seconds` in all
+    (none: as long as it takes); a line unanswered by then is refused in words. The workers are
+    daemon threads, so an unfinished request never keeps the process from ending."""
+    waiting, answers, raised = list(reversed(mine)), {}, []
+
+    def work() -> None:
+        while waiting:
+            line = waiting.pop()
+            try:
+                answers[line] = archive.gather([line], now, ask)[line]
+            except Exception as fault:
+                raised.append(fault)
+                raise
+
+    workers = [threading.Thread(target=work, daemon=True) for _ in range(min(side, len(mine)))]
+    for worker in workers:
+        worker.start()
+    end = None if seconds is None else time.monotonic() + seconds
+    for worker in workers:
+        worker.join(None if end is None else max(0.0, end - time.monotonic()))
+    if raised:
+        raise raised[0]
+    return {
+        line: answers[line]
+        if line in answers
+        else Refused(f"IBKR history unanswered within {seconds} s")
+        for line in mine
+    }
+
+
 def _asked(
-    hot: Path, mine: Sequence[Line], now: datetime, ask: Minutes, side: int = 1
+    hot: Path,
+    mine: Sequence[Line],
+    now: datetime,
+    ask: Minutes,
+    side: int = 1,
+    seconds: float | None = None,
 ) -> tuple[list[str], list[str]]:
     """The lines asked for their one-minute bars and kept as IBKR's; each one refused, or whose
     newest bar is later than LATE, in words; and apart, each the broker has no definition for."""
     with bars.writing(hot, bars.Source.IBKR) as started:  # a line with no history is started
         for line in mine:
             started.timed(line, MINUTES, ())
-    with ThreadPoolExecutor(max_workers=side) as pool:  # `side` ids at the gateway, one per ask
-        asked = [pool.submit(archive.gather, [line], now, ask) for line in mine]
-    answers = {line: got.result()[line] for line, got in zip(mine, asked, strict=True)}
+    answers = _answered(mine, now, ask, side, seconds)
     with bars.writing(hot, bars.Source.IBKR) as kept:
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
@@ -192,7 +236,7 @@ def minute_round(
     """One run of `--live`: the due lines in session asked for their one-minute bars, kept as
     IBKR's; the words, and each line whose newest bar is later than LATE or was refused."""
     mine = [line for line in due(lines, now) if venues.open_at(line.venue, now)]
-    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS))
+    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS)
     paced = sum("pacing" in words.lower() for words in stale)
     untradeable = f", untradeable: {' '.join(none)}" if none else ""
     return (
@@ -350,7 +394,7 @@ def hold(
             send(paper.message(paper.STOP_TRADES, 1, number))
         return rounds
 
-    return paper.dial(talk, seconds=live.QUIET), refused
+    return paper.dial(paper.Slow(talk, SESSION_SECONDS), seconds=live.QUIET), refused
 
 
 def resident(home: Path, hot: Path, now: datetime) -> str:

@@ -3872,13 +3872,13 @@ His words, Fri 11 Dec, to seat #859: "if a card is justified ... always add". pa
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-11 — fills-replay red three nights on one fill: carded
-His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified ... if a card is justified and enables us to reach our goals and north star then always add." money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
+His words, Fri 11 Dec 2026 11:5x: "as a rule, raise it when it is justified". money-fills-replay-zoo-mu-holds, and EPON's first table: rungs-basket-one-capital, -stress-own-book, rungs-baskets-from-judged-cells; max_open_plan_boxes 20 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the price history's 30 s wait, and the store read that stalls: carded
 His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-12 — five-minute bars rewritten with no trace: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-five-minute-rewrite-kept; max_open_plan_boxes 20 -> 22.
+## 2026-12-12 — Monday's US stream, and a buy with no index: carded
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable; paper-test-desk-holds-its-index. money-door-pound dropped, met: keeper.pound alone. max_open_plan_boxes 22 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
