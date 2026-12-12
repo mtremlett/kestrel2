@@ -110,9 +110,7 @@ def _store(patch: pytest.MonkeyPatch, fetch: Callable[[Line, date], tuple[Bar, .
     """The desk's store holds what fetch says, and a price of today; the archive is never asked."""
     patch.setattr(bars, "five", lambda _path, line, *_: _today(line))
     patch.setattr(archive, "fetch", lambda *_: pytest.fail("the archive was asked"))
-    patch.setattr(
-        keeper, "saved", lambda _h, day, lines: ({x: fetch(x, day) for x in lines}, set())
-    )
+    patch.setattr(keeper, "saved", lambda _h, day, lns: ({x: fetch(x, day) for x in lns}, set()))
 
 
 def _plan(patch: pytest.MonkeyPatch) -> conformance.Plan:
@@ -184,10 +182,6 @@ def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.Monkey
 def test_conformance_holds_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.MonkeyPatch) -> None:
     run = _plan(monkeypatch)
     assert conformance.pretend(run) == _pretend(run.second.quantity)
-
-
-def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert conformance.pretend(_plan(monkeypatch)) == _pretend(_plan(monkeypatch).second.quantity)
 
 
 def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
@@ -646,7 +640,7 @@ def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named
     assert apart == [frozenset(), frozenset()]
 
 
-def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins(
+def test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     broker = _world(monkeypatch)
@@ -664,10 +658,16 @@ def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run
     monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or Told())
     _run(tmp_path, MON, "london")
     assert "NOT BEGUN" not in capsys.readouterr().out
-    rows = "".join(
-        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").glob("trades-*")
+    rows = (x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").glob("trades-*"))
+    assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in "".join(rows)
+
+
+def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins(
+        monkeypatch, tmp_path, capsys
     )
-    assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in rows
 
 
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
