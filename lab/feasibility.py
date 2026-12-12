@@ -106,8 +106,9 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
 
 
 def pooled_rows(table: Path) -> list[verdict.Row]:
-    """The cells of a set's table, where a pooled set's basket answers for its rule (a rule whose lines are judged whole has none counted) (a pooled line
-    has no answer of its own and the basket is never kept in the results file); none without one."""
+    """The cells of a set's table for each rule whose lines are pooled, where its basket answers
+    (a pooled line has no answer of its own; a rule judged line by line has no basket counted,
+    and the basket is never kept in the results file); none without a table."""
     if not table.exists():
         return []
     tabled = json.loads(table.read_text("utf-8"))  # bounded: one table a set, written whole
