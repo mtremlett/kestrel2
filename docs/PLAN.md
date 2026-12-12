@@ -3430,7 +3430,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       hand what its book falls; the trades' days add to `marked`'s; a pool whose stress passes and whose resampled fall is over the limit FAILs; a
       record too short is THIN, never a PASS. A6 blind review. Model: opus.
       {id: rungs-pool-survival; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-03; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/basket.py, lab/montecarlo.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_montecarlo.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book}
-- [ ] **EPON's pooled rules are judged by the five checks and no other rung holds one back, so a pass started after this is the new ladder** (second third;
+- [x] **EPON's pooled rules are judged by the five checks and no other rung holds one back, so a pass started after this is the new ladder** (second third;
       his Sat 12 Dec "Yes, five checks", "when will the new 5 rung ladder test be ready to start with epon?"): `basket.row` answers by `verdict.basket_answer`
       and `basket.asked` lists fifteen rungs, ten never run on a pool. Root: the row hands rungs-five-checks-rule its five answers, read where they are already
       made: costs (`rung_costs`, at twice), luck and years on the marked days, the market rung, survival (`basket.survival`, rungs-pool-survival's one answer), to `verdict.five_checks`;
