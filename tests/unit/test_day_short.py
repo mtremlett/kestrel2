@@ -1,0 +1,42 @@
+"""A sale booked twice with the broker flat (8 Dec, MSTR; pattern 20)."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+from test_day import DAYS, _short_z
+
+from desk import book, day, halt
+from desk.broker import Fill
+from desk.halt import Blocker
+
+
+def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(
+    tmp_path: Path,
+) -> None:
+    """One execution booked twice, the broker flat: reckon sees no difference, only the ledger's own
+    short (day.short) names the line and withholds the record's profit; nothing is bought back."""
+    broker, record = _short_z(tmp_path, twice=True)
+    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
+    assert len(listed) == 1 and "one booked twice" in listed[0].reason
+    assert (record.profit, "Z" in record.mismatches) == (None, True)
+    assert not [o for o in broker.submitted() if "-Z" in o], "bought back with the account flat"
+
+
+def test_a_buy_filled_in_parts_is_counted_whole_never_by_its_last_part(tmp_path: Path) -> None:
+    """A buy of 2 filled 1 + 1 and its stop selling 2 is within its buy: no order is named, and a
+    line short by another order names only that order."""
+    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})
+    buy, on = f"{DAYS[21]:%Y%m%d}-zoo_x-Z", DAYS[21]
+    parts = [Fill(f"p{n}.01", buy, "Z", 1, Decimal(10), on) for n in (1, 2)]
+    book._record(tmp_path, [*parts, Fill("z2.01", f"{buy}-stop", "Z", -2, Decimal(9), on)])
+    assert day.short(tmp_path) == {}, "a stop within its buy's parts named"
+    exits = [f"{buy}-tp1-d20250204", f"{on:%Y%m%d}-goflat-Z", f"{buy}y-stop"]
+    book._record(
+        tmp_path, [Fill(f"q{n}.01", i, "Z", -1, Decimal(9), on) for n, i in enumerate(exits)]
+    )
+    reason = day.short(tmp_path)["Z"]
+    assert f"{buy}y-stop sold 1 for a buy of 0" in reason, "a stop with no buy not named"
+    assert exits[0] not in reason and exits[1] not in reason, "a legitimate exit named"
+    assert f"{buy}-stop sold" not in reason

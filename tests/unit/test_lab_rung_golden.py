@@ -151,6 +151,11 @@ BASKET = (
             "basket 117.7% return, 2.5% worst fall, Sharpe 0.116; market 31.1%, 33.2%, 0.009; "
             "its Sharpe, or 80% of its return with 60% of its fall, asked",
         ),
+        "market": (
+            "PASS",
+            "over 6134 days, 9.21 standard errors beyond 0.03 of ISF's moves and 9.37 beyond "
+            "0.06 of its own lines held equally; 2 asked of both",
+        ),
     },
 )
 

@@ -177,6 +177,18 @@ def test_a_line_sold_beyond_its_buys_is_named_and_every_other_line_trades(tmp_pa
     assert book.positions(tmp_path)["A"] > 0, "one line's fault stopped the others"
 
 
+def test_a_short_line_names_the_stop_that_sold_more_than_its_buy(tmp_path: Path) -> None:
+    """The guilty order is named (8 Dec, MSTR: one stop sold 2 for a buy of 1); a ledger whose
+    every sale matches its buy names no order."""
+    book.record_rates(tmp_path, DAYS[21], {"GBP": Decimal(1)})
+    buy = f"{DAYS[21]:%Y%m%d}-zoo_x-Z"
+    book._record(tmp_path, [Fill("z1.01", buy, "Z", 2, Decimal(10), DAYS[21])])
+    book._record(tmp_path, [Fill("z2.01", f"{buy}-stop", "Z", -1, Decimal(9), DAYS[21])])
+    assert day.short(tmp_path) == {}, "a sale within its buy named"
+    book._record(tmp_path, [Fill("z3.01", f"{buy}-stop", "Z", -2, Decimal(9), DAYS[21])])
+    assert f"{buy}-stop sold 3 for a buy of 2" in day.short(tmp_path)["Z"]
+
+
 def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: Path) -> None:
     """A line the ledger and the account hold short is bought back to flat by the day's step, once,
     through the gate (no further), signal to fill, no stop or side left, its trip kept, replayed."""
@@ -195,18 +207,6 @@ def test_a_line_found_short_is_bought_back_once_through_the_risk_gate(tmp_path: 
     for name, n in ((back, 2), (back.replace("buyback", "zoo_x"), 1)):  #: past flat; not its own
         with pytest.raises(Refused, match="bought back to flat by its buy-back alone"):
             gate(Order(name, z, n, Decimal(10), Decimal(1), Decimal(9)), FIVE, {"Z": -1})
-
-
-def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(
-    tmp_path: Path,
-) -> None:
-    """One execution booked twice, the broker flat: reckon sees no difference, only the ledger's own
-    short (day.short) names the line and withholds the record's profit; nothing is bought back."""
-    broker, record = _short_z(tmp_path, twice=True)
-    listed = [b for b in halt.morning(tmp_path, DAYS[21])[Blocker.UNREAD] if b.order_id == "Z"]
-    assert len(listed) == 1 and "one booked twice" in listed[0].reason
-    assert (record.profit, "Z" in record.mismatches) == (None, True)
-    assert not [o for o in broker.submitted() if "-Z" in o], "bought back with the account flat"
 
 
 def test_a_held_line_with_no_rate_refuses_only_the_buys_its_market_cannot_count(
