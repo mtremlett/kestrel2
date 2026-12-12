@@ -995,22 +995,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
 - [x] **A US market crash after London shuts halts buying** (EMG-01 EMG-03)
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
-- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
-      pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
-      other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
-      which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
-      `TRADED`, the one list of every line the desk may trade; a symbol no traded line has is still refused by name.
-      Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
-      before. Model: sonnet.
+- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line**
       {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
-- [x] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
-      validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
-      unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
-      file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
-      naming the file, the rule and the symbol, as it refuses an unknown rule; `rounds` already tells him "INCUBATE
-      refused". The test with the made-up symbols A, B and C is re-pinned to real lines (valid input, never weakened).
-      Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
-      (money path). Model: sonnet.
+- [x] **The INCUBATE file refuses a symbol no traded line has, naming it**
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
 - [x] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
       Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
@@ -3494,6 +3481,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-cell-takes-its-pool; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars}
 - [ ] **A rule's folds and market rung are each read from the one pooled daily book, so neither re-sums the lines its own way** (re-cut of the G13 halt on `lab/ladder_table.py`, a third fix after #4854 and #4946; LAD-01): `ladder_table.baskets` builds the stress from its lines, the folds by `verdict.pool` and the retail rung from `basket.marked`, three routes for one book. Root: `basket.marked` is built once a rule and is the one book; the folds' years (`lab/folds.py`) and the retail rung are each read from its dated days. The stress is not touched: it is the named crashes of the whole history and a planned overnight gap, which no window's book holds (read 12:57). No threshold moves; the PR names each EPON rule's answers before and after. Gate, written first: two planted lines whose losses fall on different days give a basket whose folds and retail rung each equal what that one summed daily book gives. A6 blind review. Model: opus. Deletes: no test.
       {id: rungs-basket-one-book-every-figure; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; after: rungs-five-checks; files: lab/ladder_table.py, lab/basket.py, lab/folds.py, lab/verdict.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_every_basket_figure_reads_the_one_pooled_book}
+- [ ] **Set LEV's six trend rules each run under his three stops, each stop its own cell and its own trial, so the leveraged ladder can show the worst fall beside the gain** (re-cut of rungs-leveraged-through-crashes, set aside 12 Dec: its premise "Cell has no stop field" is met by #4995, which lays a stop over a named rule as `name|block` through `rulebook.rule`; his Sat 12 Dec "good stops to mitigate drawdown. this is what i want to ladder test"; STR-18): Root: `ladder_set_lev.judge` hands set EPON's runner `TREND` as bare names, so no LEV cell has ever carried a stop. It hands the runner each rule in `TREND` under each of his three stops, the names made by `trawl.stopped` (never a second way to name one), each a trial on LEV's own count. Gate, written first: set LEV's rules are the six times the three stops, each name one `rulebook.rule` accepts, and its trial count is eighteen a line. The histories and the crashes are not touched (rungs-leveraged-history, rungs-leveraged-through-crashes' later part).
+      {id: rungs-lev-three-stops; outcome: ag; evidence: his-2026-12-12, STR-18; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_runs_each_trend_rule_under_each_of_his_three_stops_one_trial_each}
 
 ## Phase 5 — the edge
 
