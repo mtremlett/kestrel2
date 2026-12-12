@@ -3879,6 +3879,6 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
-## 2026-12-12 — Monday's US stream, and a buy with no index: carded
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable; paper-test-desk-holds-its-index. money-door-pound dropped, met: keeper.pound alone. max_open_plan_boxes 22 -> 24.
+## 2026-12-12 — Monday's US stream: carded
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". paper-quiet-wait-leaves-the-wire-readable, paper-day-figure-names-its-base, rungs-family-reads-its-own-lines; money-door-pound: met. max_open_plan_boxes 20 -> 22.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
