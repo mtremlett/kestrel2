@@ -30,6 +30,7 @@ from lab import (
     ladder_pool,
     ladder_set_epon,
     ladder_set_lev,
+    market,
     published,
     reproduce,
     rulebook,
@@ -87,23 +88,21 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     assert "against the author's 2" in vusa["reproduction"][0] and "reproduce" not in vusa["unrun"]
     assert (
         "reproduction" not in plain_vusa
-        and plain_vusa["unrun"] == {}
+        and set(plain_vusa["unrun"]) == set(verdict.POOL_ASKS)  #: EPON is pooled: its pool judges
         and plain_vusa["rungs"]["reproduce"][1].startswith(verdict.DETERMINED)
     )
-    #: the trend rule made no trade at all in 2022 over the two lines it was pooled on: a
-    #: year with none is THIN (his 11 Dec), and the worst year is the verdict's
-    assert plain_vusa["answer"] == "THIN" and set(plain_vusa["rungs"]) >= {
-        "first",
-        "luck",
-        "market",
-    }
+    #: pooled: the line has no answer of its own, the pool's checks give it
+    assert "answer" not in plain_vusa and set(plain_vusa["rungs"]) >= {"first", "luck", "market"}
     md = table.read_text()
     head = "| rule | line | venue | answer | rungs | trials | holding | "
     head += "reproduction | goes forward |"
     assert md.startswith("# SET EPON - PRE-REVIEW") and md.count(head) == 2
     assert "first PASS:" in md and "no author's figure" in md
     assert (
-        "plateau UNRUN" not in md.replace(f"plateau UNRUN: {verdict.FIRST_FAILED}", "")
+        "plateau UNRUN"
+        not in md.replace(f"plateau UNRUN: {verdict.FIRST_FAILED}", "").replace(
+            "plateau UNRUN: not asked: the pool is judged", ""
+        )
         and "plateau " in md
     )  #: L17: the verdict builds its own
     assert "goes forward" in md and ": 0 of 3 lines go forward" in md
@@ -258,3 +257,25 @@ def test_a_ladder_run_writes_its_planned_cells_at_its_start(
     ladder_set_epon.pooled(lambda: door)(tmp_path, door, {}, todo, lambda: began, epon)
     keys = [[str(part) for part in batch.row(c)] for c in todo]
     assert seen == [{"run": began.isoformat(), "sha": cell.LOADED, "cells": 4, "keys": keys}]
+
+
+@pytest.mark.usefixtures("eased_off")
+def test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less(
+    tmp_path: Path,
+) -> None:
+    """EPON and LEV are pooled plans: a line is asked only the five checks, and its row is the
+    one a plan pooled by hand gives; unpooled it would be a whole-line row, another key."""
+    clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
+    todo = [Cell(ladder_set_lev.TREND[0], VUSA, ladder.START, ladder.END)]
+    book = {VUSA: EDGE, market.line_for(ladder.MARKETS[VUSA.venue]): EDGE}
+    rows = {}
+    for plan in (ladder_set_epon.EPON, ladder_set_lev.LEV):
+        for pooled in (None, False):
+            home = tmp_path / str(plan.tag) / str(pooled)
+            asked = plan if pooled is None else replace(plan, pooled=pooled)
+            ladder.run(home, _door(book), {}, todo, clock, asked)
+            rows[plan.tag, pooled] = json.loads(
+                (home / "ladder" / f"{plan.tag}.jsonl").read_text().splitlines()[0]
+            )
+        assert set(verdict.POOL_ASKS) <= set(rows[plan.tag, None]["unrun"])
+        assert rows[plan.tag, None]["key"] != rows[plan.tag, False]["key"]
