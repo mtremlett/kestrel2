@@ -3387,6 +3387,44 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       list: SuperTrend's 3.5 and EMA distance's 2%. Gate, written first: each of the six buys and sells on its own worked case; the book's held variants do not pass 837. It waits for
       the first pass on the five checks, as a changed block throws away kept trades.
       {id: rungs-six-revert-rows; outcome: ag; evidence: his-2026-12-12; after: rungs-five-checks; waits: 2026-12-15; files: lab/catalogue.toml, lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, tests/unit/test_lab_variants.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_his_six_mean_revert_rows_each_buy_and_sell_on_a_worked_case}
+- [ ] **Two of his ten video strategies, Donchian 20 and the 9/21 average cross, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards and run them through L5", TradeIQ's
+      video tSTd_kvNFGw). Root: two rows of blocks the book has, so no block changes and no kept trade is lost. The frame is the same for all ten: daily, long only, a buy
+      only with the close over its 200 average (`close_over_ema`, n 200), a stop 1.5 ATR(14) under the buying close that never moves (`atr_ratchet`, k 1.5, step 0), out on the
+      opposite signal. `highest_high` and `lowest_low` at 20; `ema_cross_over` and `ema_cross_under` at 9 and 21. Each row's source opens `QUARRY:`, so EPON's count and
+      kept cells do not move; no ranges, the video's own settings only. Gate, written first: each row buys, stops and sells on its own worked case, refuses a buy under the
+      200 average, and EPON's rules are the same before and after. Model: sonnet.
+      {id: rungs-ten-donchian-ema; outcome: ag; evidence: his-2026-12-12; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_the_videos_donchian_and_ema_rows_buy_stop_and_sell_and_epon_does_not_move}
+- [ ] **Three more of his ten, the averages: Zero-Lag MA, Hull Suite and the Williams Alligator, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards"). Root: each is a
+      buy and a sell block with its fast twin, in the frame of rungs-ten-donchian-ema, source `QUARRY:`, no ranges. Zero-Lag 15: e is the EMA of the close, z the EMA of
+      close + (close - e); buy z crossing over e, sell under. Hull 55: h is WMA 7 of (2 x WMA 27 - WMA 55); buy when h over h two bars back turns true, sell when it turns
+      false. Alligator: on (high + low) / 2, the jaw is Wilder's average of 13 read 8 bars back, the lips of 5 read 3 bars back, never a later bar; buy lips crossing
+      over the jaw, sell under. The sources' code was not read for Zero-Lag and the Alligator: each row says so. Gate, written first: each buys and sells on a case
+      worked by hand, and no answer up to a day moves when later bars are added. It waits for the first pass on the five checks, as a changed block
+      throws away kept trades. A6 blind review. Model: sonnet.
+      {id: rungs-ten-averages; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-donchian-ema, rungs-five-checks; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_zero_lag_hull_and_alligator_each_buy_and_sell_on_a_case_worked_by_hand}
+- [ ] **Two more of his ten, Ultimate RSI and the Nadaraya-Watson kernel, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards"). Root: as rungs-ten-averages, a buy and a
+      sell block each with a fast twin, same frame, source `QUARRY:`, no ranges. Ultimate RSI 14: hi and lo are the highest and lowest close of 14; d is hi - lo on a new hi, minus
+      that on a new lo, else the day's change; u is 50 + 50 x Wilder(d) / Wilder(size of d), 50 when the lower part is nothing; its signal is the EMA 14 of u; buy u crossing
+      over it, sell under. Kernel: y is the mean of the last 27 closes, the one i bars back weighing (1 + i x i / 1024) to the power -8; buy when y turns from falling to
+      rising, sell the reverse. Neither source's code was read: each row says so. Gate, written first: each buys and sells on a case worked by hand, and no
+      answer up to a day moves when later bars are added. A6 blind review. Model: sonnet.
+      {id: rungs-ten-oscillator-kernel; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-averages; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_ultimate_rsi_and_the_kernel_each_buy_and_sell_on_a_case_worked_by_hand}
+- [ ] **The last three of his ten, the trailing lines: AlphaTrend, Chandelier Exit and the Optimized Trend Tracker, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards").
+      Root: as rungs-ten-averages, same frame, source `QUARRY:`, no ranges. AlphaTrend 14: a is the plain mean of 14 true ranges; with the money flow index 14 of (high + low + close) / 3
+      at 50 or more the line is the higher of low - a and its last value, else the lower of high + a and its last value; buy it crossing over its value two bars back,
+      sell under. Chandelier 22 and 3: the long stop is the highest close of 22 less 3 Wilder ATR(22), only rising while the close before held over it, the short stop its
+      mirror; buy on the close over the last short stop after a down state, sell on the close under the last long stop after an up one. Tracker 2 and 1.4: the support is
+      an average whose weight is 2/3 of the size of the 9-bar momentum (ups less downs over both); a stop 1.4% off it only tightens and flips as the support crosses it; the
+      line is the stop x 1.007 with the support over it, else x 0.993; buy the support crossing over the line two bars back, sell under. Chandelier's code was not
+      read: its row says so. Gate, written first: each buys and sells on a case worked by hand, and no answer up to a day moves when later bars are
+      added. A6 blind review. Model: opus.
+      {id: rungs-ten-trailing-lines; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-oscillator-kernel; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_alphatrend_chandelier_and_the_tracker_each_buy_and_sell_on_a_case_worked_by_hand}
+- [ ] **His ten video strategies run through the five checks as a set of their own, after EPON** (RUNGS; his Sat 12 Dec "run them through L5 ... probably after epon"). Root: set TEN, its ten
+      rows named before any result as set LEV's are, on every line EPON runs, on its own register, judged by EPON's one runner and the five checks. The runner starts each
+      word of `SETS` after EPON by itself, so the word `ten` is all that starts it. Its count of rules tried is ten, with every look EPON already had at the same rule still
+      counted. The video's own scores are never evidence. Gate, written first: the set holds exactly the ten, a missing or an eleventh rule is refused, and
+      its register and EPON's never share a row. A6 blind review. Model: opus.
+      {id: rungs-ten-own-set; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-trailing-lines, rungs-five-checks; files: lab/ladder_set_ten.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_set_ten_holds_his_ten_video_rules_and_no_other}
 - [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
