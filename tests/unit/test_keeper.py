@@ -21,6 +21,7 @@ from desk import (
     keeper_live,
     keeper_rotate,
     keeper_round,
+    lines,
     paper,
     store,
     venues,
@@ -534,3 +535,16 @@ def test_a_change_to_any_store_rule_module_changes_the_rules_version(
         m.setattr(Path, "read_bytes", lambda p: real(p) + (b"#" if p == parts else b""))
         assert before != fresh()
     assert before == fresh()
+
+
+def test_a_short_call_asks_the_traded_lines_before_the_watched_and_studied_and_still_rotates_past_a_refused_line(  # noqa: E501 - the card names this check
+) -> None:
+    """The yardstick leads, then traded lines, then the rest; a line asked last call goes back."""
+    other = [line for line in lines.POLLED_LINES if line not in lines.TRADED]
+    traded = [line for line in lines.TRADED if line != YARDSTICK]
+    assert other and len(traded) > 1
+    mixed = [other[0], traded[0], YARDSTICK, other[1], traded[1]]
+    asked = keeper_rotate.order(mixed, set())
+    assert asked == [YARDSTICK, traded[0], traded[1], other[0], other[1]]
+    rotated = keeper_rotate.order(mixed, {YARDSTICK.symbol, traded[0].symbol})
+    assert rotated == [traded[1], other[0], other[1], YARDSTICK, traded[0]]

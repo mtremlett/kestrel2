@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from desk.lines import YARDSTICK, Line
+from desk.lines import TRADED, YARDSTICK, Line
 
 RECORD = "kept.json"  #: in each venue's folder of the daily store: its last refresh
 
@@ -55,5 +55,8 @@ def record(folder: Path, kept: Kept) -> None:
 
 def order(lines: Sequence[Line], tried: Collection[str]) -> list[Line]:
     """The lines in the order the broker is asked: those not asked on the last call first, the
-    yardstick ahead of the rest of them; the lines list order is kept otherwise."""
-    return sorted(lines, key=lambda line: (line.symbol in tried, line != YARDSTICK))
+    yardstick ahead of the rest of them, then the traded lines, then the watched and studied
+    ones (his 12 Dec); the lines list order is kept within each group."""
+    return sorted(
+        lines, key=lambda line: (line.symbol in tried, line != YARDSTICK, line not in TRADED)
+    )
