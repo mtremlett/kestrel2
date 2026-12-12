@@ -371,7 +371,7 @@ def monitor(
     local: backfill.Ask | None = None,
 ) -> str:
     """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
-    one line saying green, or what stays red."""
+    one line saying green, or what stays red, ending with the run's own time."""
     every, today = list(lines), now.date()
     fill_cells(path, every, pulls, now)
     asks: backfill.Asks = (
@@ -394,7 +394,7 @@ def monitor(
     if not within:
         red.append(f"parked lines exceed {coverage.PARKED_CAP:.0%} of the lines")
     said = f"{len(wrote)} bars backfilled, {sum(n for n, _ in built)} rolled up, {score}"
-    told = named(path, every, today, kept)
+    told = named(path, every, today, kept) + f" at {now:%Y-%m-%dT%H:%MZ}"
     if not red:
         return f"quality: green, {len(every)} lines, {said}{told}"
     return f"quality: RED, {said}; {'; '.join(red)}; unfilled {backfill.refusals(unfilled)}{told}"
