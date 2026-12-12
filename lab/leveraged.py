@@ -1,8 +1,8 @@
 """leveraged - A LEVERAGED FUND'S DAILY HISTORY made from its index fund's closes, so a test of one
 can meet 2000 and 2008 though the real funds start in 2010. Each day the fund takes its multiple of
 the index fund's move, less its yearly fee and the cost of borrowing (the multiple less one, at the
-US short rate of the month before the day's own, known once it ends, `lab/bills.py`, plus a
-spread), for the days between the closes.
+US short rate of the month before the earlier close's own, known once it ends, `lab/bills.py`, plus
+a spread), for the days between the closes.
 It is named as modelled and is never a line the desk can buy. The gate: over the days a modelled
 fund and the real one both have, the two grow within one point a year, or the model is refused. A
 day reads no later close. Pure: closes in, closes out; fetch and store belong to the caller."""

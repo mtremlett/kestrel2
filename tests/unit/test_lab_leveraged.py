@@ -27,7 +27,7 @@ def test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused() -> None:
     real = made(fee=Decimal("0.0145")).closes[100:]  # a real fund dearer by half a point
     assert leveraged.checked(fund, real) is fund
     with pytest.raises(ValueError, match="a year, the real fund"):
-        leveraged.checked(fund, made(fee=Decimal("0.05")).closes)
+        leveraged.checked(fund, made(fee=Decimal("0.019")).closes)
     with pytest.raises(ValueError, match="fewer than two days"):
         leveraged.checked(fund, [(date(2030, 1, 1), Decimal(1)), (date(2030, 1, 2), Decimal(1))])
 
@@ -50,5 +50,9 @@ def test_a_days_cost_is_worked_by_hand_at_the_rate_of_the_month_before_its_own()
         Decimal("0.02") + Decimal("0.005")
     )  # February's 2%, not March's
     assert abs(fund.closes[1][1] - 100 * (1 + Decimal("0.03") - yearly / 365)) < Decimal("1e-9")
+    over = [(date(2020, 2, 28), Decimal(100)), (date(2020, 3, 2), Decimal(101))]  # Friday to Monday
+    cost = Decimal("0.01") + 2 * (Decimal("0.01") + Decimal("0.005"))  # January's 1%, three days
+    got = leveraged.model(over, rates, 3, Decimal("0.01"), Decimal("0.005")).closes[1][1]
+    assert abs(got - 100 * (1 + Decimal("0.03") - cost * 3 / 365)) < Decimal("1e-9")
     with pytest.raises(ValueError, match="wiped out"):
         leveraged.model([index[0], (index[1][0], Decimal(60))], rates, 3, Decimal(0), Decimal(0))
