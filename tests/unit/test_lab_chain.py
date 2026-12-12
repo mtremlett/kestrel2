@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -311,3 +311,27 @@ def test_a_rule_its_set_failed_is_given_no_variant_and_no_trial() -> None:
     made = chain.cells({"rules": [failed, kept]})
     assert made and {c.line.symbol for c in made} == {"SPY"}
     assert not any(c.strategy.startswith("donchian") for c in made)
+
+
+def test_a_chain_asked_beside_a_live_pass_is_refused_by_name(tmp_path: Path) -> None:
+    folder = tmp_path / "ladder"
+    (folder / "sets").mkdir(parents=True)
+    (folder / "sets" / "EPON.json").write_text(json.dumps({"rules": []}))
+    beat = folder / "EPON.heartbeat.json"
+
+    def beats(done: int, ago: timedelta) -> None:
+        at = (datetime.now(UTC) - ago).isoformat()
+        beat.write_text(json.dumps({"at": at, "done": done, "planned": 10}))
+
+    def go(*_: object, **__: object) -> str:
+        return "chained"
+
+    beats(3, timedelta(minutes=1))
+    before = sorted(p.name for p in tmp_path.rglob("*"))
+    with pytest.raises(ValueError, match=r"set EPON's pass is running.*3 of 10 cells"):
+        chain.sweep(tmp_path, {}, {}, "EPON", go=go)  # type: ignore[arg-type]
+    assert sorted(p.name for p in tmp_path.rglob("*")) == before
+    beats(10, timedelta(minutes=1))
+    assert chain.sweep(tmp_path, {}, {}, "EPON", go=go) == "chained"  # type: ignore[arg-type]
+    beats(3, timedelta(hours=1))
+    assert chain.sweep(tmp_path, {}, {}, "EPON", go=go) == "chained"  # type: ignore[arg-type]
