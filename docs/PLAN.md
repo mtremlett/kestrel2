@@ -924,22 +924,22 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-unreconciled-limit; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_world_past_the_unreconciled_day_limit_is_red_by_name}
 - [x] **desk/orders.py split by concept: sizing and stop levels first**
       {id: money-split-orders; files: desk/orders.py, desk/orders_size.py, desk/orders_stop.py, tests/unit/test_orders.py, manifest/money.toml; check: tests/unit/test_orders.py::test_sizing_and_stop_levels_each_live_in_their_own_module}
-- [x] **desk/day.py and desk/book.py split before they queue the lane** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): day.py is named by six open boxes, book.py by five and is 765 lines of an 800-line cap. Split along the seams
+- [x] **desk/day.py and desk/book.py split before they queue the lane**
       {id: money-split-day-book; files: desk/day.py, desk/book.py, desk/book_parts2.py, desk/day_round.py, desk/book_fills.py, tests/unit/test_day.py, tests/unit/test_book.py, desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_book.py::test_the_books_fills_live_in_their_own_module}
 
-- [x] **A day with a known market event is a limit named by its event** (Q8, canon B1; card factory 804): a pure
+- [x] **A day with a known market event is a limit named by its event**
       {id: money-event-limit; files: desk/risk.py, tests/unit/test_risk.py; check: tests/unit/test_risk.py::test_a_day_with_a_known_event_is_a_limit_named_by_its_event}
-- [x] **An intraday buy meets the exposure and correlation caps** (Q4 desk-wide risk, R-PAPER-36; 804):
+- [x] **An intraday buy meets the exposure and correlation caps**
       {id: money-intraday-caps; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_correlated_past_the_cap_with_a_held_line_is_refused}
-- [x] **A black swan read twice sells every position** (Phase 5 deferred stops, STP-07, EMG-01, the 3LGO lesson;
+- [x] **A black swan read twice sells every position** (EMG-01 STP-07)
       {id: money-swan-goes-flat; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_black_swan_read_twice_calls_go_flat_and_says_the_sale_is_owed}
-- [x] **The INCUBATE file names the rules incubation trades** (Phase 5 small-size paper, B6 machinery: one share,
+- [x] **The INCUBATE file names the rules incubation trades**
       {id: money-incubate-file; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_hands_each_named_rule_and_refuses_an_unknown_one}
-- [x] **A round hands the day its incubated rules** (Phase 5 small-size paper; 804): `rounds._trade` passes no
+- [x] **A round hands the day its incubated rules**
       {id: money-incubate-handed; files: desk/rounds.py, tests/unit/test_rounds_incubated.py; after: money-incubate-file; check: tests/unit/test_rounds_incubated.py::test_a_round_hands_the_day_the_rules_the_incubate_file_names_and_none_without_it}
-- [x] **The deep run writes its verdict on deep.record** (Phase 3 deep run, R-PAPER-53, TST-22; 804): nothing writes
+- [x] **The deep run writes its verdict on deep.record** (TST-22)
       {id: money-deep-record; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_words}
-- [x] **A synthetic round trip of every order type through the pretend broker** (Phase 3 deep run, TST-20; 804):
+- [x] **A synthetic round trip of every order type through the pretend broker** (TST-20)
       {id: money-order-types-trip; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_order_type_makes_its_round_trip_through_the_pretend_broker}
 
 - [x] A crash-watch look whose message his phone did not take still hands back what it read, so a phone door that is down
@@ -971,14 +971,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       under its 200-day average, sends no buy and names the index; with the index above it the buy goes, and no order in ISF is
       made. Money path: A6 blind review. Model: sonnet.
       {id: money-again-keeps-its-index; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; files: desk/rounds.py, tests/unit/test_rounds_index.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_index.py::test_a_round_made_again_still_refuses_a_buy_under_its_venues_index_and_never_trades_the_index}
-- [x] **A round whose venue's index line has no fresh bars buys nothing, naming the index; its sells and stops go on** (second half; his
-      26 Nov ruling R-RUNNER-544; canon A2): `trend._under` reads no bars as too young, so a parked ISF or SPY passes every buy.
-      Re-cut: refusing inside `trend.refusal` broke about 90 tests over 15 files, whose worlds call `day.trade` with no index
-      (9 Dec). Root: the round decides it, where it already knows (`_round`'s `index in out`): its buys, the zoo's and
-      incubation's too, are refused through the same GATE reason, and SimCity's worlds, which pass through the
-      round, are given their index lines (test_running's desk: paper-test-desk-holds-its-index). Only those worlds change; `day.trade`'s own tests do not. Gate, written first: a round
-      with ISF parked refuses a London buy naming ISF and still sends that line's sell; with ISF fresh the buy goes. Money path:
-      A6 blind review. Model: sonnet.
+- [x] **A round whose venue's index line has no fresh bars buys nothing, naming the index; its sells and stops go on**
       {id: money-trend-index-absent; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; after: money-again-keeps-its-index, paper-test-desk-holds-its-index; files: desk/rounds.py, desk/trend.py, desk/simcity_world.py, tests/unit/test_rounds_index.py, tests/unit/test_trend.py; check: tests/unit/test_rounds_index.py::test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_and_still_sells}
 - [x] A line the book holds under supertrend whose served bars are too few for a band is held (its stop guards it) and
       {id: money-supertrend-held-no-band; files: desk/strategy.py, tests/unit/test_strategy.py; check: tests/unit/test_strategy.py::test_a_line_the_book_holds_under_supertrend_with_too_few_bars_for_a_band_is_held_and_every_other_line_decides}
@@ -2533,6 +2526,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Gate, written first: with held lines A, B and C and the store holding A and B only, C is named as not held and A and B
       are fitted as now. Net lab lines not up. Model: sonnet.
       {id: grid-transfer-names-unheld-fit-lines; outcome: ag; evidence: ladder-transfer-2026-12-12-run-188333c1, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_held_line_the_store_lacks_is_named_in_the_study_never_dropped}
+- [ ] **A cell's key on prices already keyed reads none of them again, so a share's rules are keyed without re-reading the share** (his Sat 12 Dec "10x the speed of the ladder testing"; red record: EPON's pass of 11 Dec, `cell.key` 19 s of a 58 s share; measured 12 Dec on 5,000 packed bars: every `cell.key` call unpacks 15,000 bars, the second and third too, though the data version is already memoised): `lab/cell.py` `key` goes through `_decided` and `shown` before `_version` looks at its memo, so the hash is saved and the reading is not. Root: a line's own-prices key looks up its memo (same bars object, same length, same line, end and span) before any bar is read; a ratio row's feed is hashed anew, as now. Gate, written first: on a counting packed line, the first `cell.key` gives the same key as now and a second one on the same bars unpacks no bar. Net lab lines not up. A6 blind review (the ladder's key). Model: sonnet.
+      {id: grid-key-memo-reads-no-bar; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_second_key_on_the_same_bars_reads_no_bar}
+- [ ] **A cell reads each bar of its line once, never three times** (his Sat 12 Dec "10x"; red record: EPON's pass of 11 Dec, `Packed._bar` 16.5 s of a 58 s share; measured 12 Dec: `cell.shown` unpacks every bar three times, once for the line, once for `bars[1:]` in its order check, once for the tuple): Root: `shown` reads the bars once into one tuple and checks their order and the window's end on that tuple; the error for bars out of order is unchanged. Gate, written first: `cell.run` on a counting packed line of n bars unpacks n bars, and its record and key equal the ones before. Net lab lines not up. Model: haiku.
+      {id: grid-shown-reads-each-bar-once; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; after: grid-key-memo-reads-no-bar; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_cell_run_reads_each_of_its_bars_once}
 
 ### The rungs lane's book
 
