@@ -433,3 +433,6 @@ the row's stop block (the spec has one stop place); `lab/cell.py` is untouched. 
 
 ## 12 Dec: grid-week restart (runner ops) left to the runner
 His standing ruling, 13 Nov: "please always go with recommended to avoid waiting for me to attend". Recommended: restart the grid week from current main and re-date its wait to restart plus seven days. That edits the runner's job and docs/PLAN.md, neither in GRID's claim, so this session did not do it; the runner ops owner does. Options: restart now (recommended), or keep the 6 Dec wait.
+
+## 12 Dec: the chain keeps its own files (grid-chain-own-files)
+Options: (a) change `lab/ladder.py` to take a chain flag (not GRID's file); (b) `chain.sweep` runs under `dataclasses.replace(plan, tag=f"{tag}-chain", stem=f"{plan.stem}-chain")`. (b), recommended by the card and his "always go with recommended": the set's results, register and heartbeat are never opened for writing; `report` counts a variant's trials as the set's register plus the chain's, so luck is charged for every look. A report with no chain register is a loud FileNotFoundError, never a silent zero. The grid-week restart stays runner ops outside the claim.
