@@ -27,6 +27,7 @@ Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's 
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
 EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing for the day
 EMPTY_SETTLED = timedelta(5)  #: a session this old every source has published: kept empty
+SHOWN = 3  #: holes the red line names with their sources' words; the rest are counted
 EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
 
 
@@ -83,6 +84,13 @@ def fill(
             if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered empty
                 _keep_empty(path, line, day, asks, today)
     return wrote, named
+
+
+def refusals(unfilled: Sequence[str]) -> str:
+    """How many holes no source filled, then the first SHOWN with every source's own words (a
+    refusal reads unlike an empty answer, pattern 10) and the rest counted."""
+    more = f"; and {len(unfilled) - SHOWN} more" if len(unfilled) > SHOWN else ""
+    return f"{len(unfilled)}: {'; '.join(unfilled[:SHOWN])}{more}" if unfilled else "0"
 
 
 def answered_at(path: Path) -> Path:
