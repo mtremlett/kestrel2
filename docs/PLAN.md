@@ -386,31 +386,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-rollup-base-known; files: desk/rollup.py, tests/unit/test_rollup.py; check: tests/unit/test_rollup.py::test_a_base_timeframe_the_store_does_not_know_is_refused_never_read_as_one_minute_bars}
 - [x] **The Fed's and the Bank of England's decision days from 2019**
       {id: data-decision-days-2019; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_fed_and_boe_decision_days_are_known_from_2019}
-- [x] **The market weather is recorded each day** (coordinator cards, Wed 9 Dec 10:4x; the weather box's 'Still to build:
-      the keeper calling record daily'; REG-07 reads it first): `weather.record` and `weather.record_market` exist and
-      nothing calls them, so no reading of volatility, trend or breadth is ever kept. `python -m desk.weather HOME`
-      reads the desk's lines through the one door (`bars.daily`), records each line's volatility and the US reference
-      line's trend and breadth over them under HOME, and a second run the same day adds nothing; runner ops then
-      schedule it. Gate, written first: two runs over a store of two lines keep each day once. Model: sonnet.
+- [x] **The market weather is recorded each day** (REG-07)
       {id: data-weather-recorded-daily; files: desk/weather.py, tests/unit/test_weather.py; check: tests/unit/test_weather.py::test_the_weather_command_records_each_lines_day_once_however_often_run}
-- [x] **The unit rule has one home** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS DATA found, not fixed:
-      '`backfill.in_currency` alias awaits `test_backfill.py`'): `backfill.in_currency` is a second name for
-      `history.in_currency`, kept for one test. The test reads `history.in_currency` and the alias goes. Gate, written
-      first: the backfill names no unit rule of its own. Model: haiku.
+- [x] **The unit rule has one home**
       {id: data-unit-rule-one-home; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_the_backfill_keeps_no_second_name_for_the_unit_rule}
-- [x] **The broker's history pull stops at a desk round** (coordinator cards, Wed 9 Dec 10:4x; STATUS DATA found, not
-      fixed: '`history.run` checks the desk round once, not per page'): `history.run` asks `quiet` once, then pages
-      back line after line, so a long pull started before 08:00 still asks the broker inside the desk's round, on the
-      account the desk then owns. `pull` asks `quiet` before each ask, ends at a round and leaves the asks not made for
-      the next run (`plan` gives them again). Gate, written first: a pull whose clock reaches a desk round after its
-      first ask makes no further ask and says how many it made. Model: sonnet.
+- [x] **The broker's history pull stops at a desk round**
       {id: data-history-stops-at-round; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_pull_that_reaches_a_desk_round_asks_no_more}
-- [x] **The quality record keeps its line for the pre-flight** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-PAPER-52, O231 (4)): `python -m desk.quality
-      record` prints its verdict and keeps nothing, so the pre-flight's line (`command.JOB_RECORDS`, `quality.record`)
-      says "not run" every morning and a red record never stops a buy. The record run appends its one line to
-      `quality.record` where `command._record` reads it (the desk's root, as `simcitycmd` keeps `deep.record`): `RED: `
-      and its reasons first when red, else `green`. Gate, written first: a red record run leaves `RED: ...` as the file's
-      last line and a green one `green`. Model: sonnet.
+- [x] **The quality record keeps its line for the pre-flight**
       {id: data-quality-record-line; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_record_run_keeps_its_one_line_for_the_preflight}
 - [x] **A reader of the store never takes its write lock** (card writer, Wed 9 Dec 12:4x, his "we must always be able to trade"; outage
       8 Dec 14:00, desk-day FAILED: `StoreWait: pid 56324 (running.py) waited 5.0 seconds for market_live.db`, one round lost):
@@ -3589,6 +3571,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The ladder drops set SCALP, which has never run, so lab/ has room for the three EPON speed-ups waiting on its ceiling** (red record: ladder-epon-2026-12-11-memory-bound: rungs-pool-bars-shared, rungs-kept-cell-keyed-by-its-own-rungs and rungs-baskets-from-judged-cells each add lab code while lab/ stands at 20,500 of its 20,500-line ceiling, so no EPON pass can be made to finish; canon A1.3): set SCALP (`lab/scalping.py`, `python -m lab.ladder scalping`) is research on one-minute bars the desk does not hold, in no desk mapping, imported by no other lab module, and has never written a table (`ladder/sets/` holds none), so it serves no A-GATE rule today. Root: the module, its manifest row, its `ladder_sets` entry, its test file and its name in the shared-body and own-table tests go; git keeps it for when one-minute bars exist. Gate, written first: the ladder door lists no `scalping` set and `lab.scalping` cannot be imported; lab/ falls by at least 170 lines. Model: haiku.
       Built whole on `lane/rungs-1212-040918-s1` (the run of Sat 12 Dec 04:09; lab/ at 20,317 there), refused only by the ticked box whose test it deletes, now gone from this plan: start from that branch.
       {id: rungs-delete-set-scalp; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/scalping.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_scalping.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_scalping_set_that_never_ran}
+- [ ] **A rule's pooled basket is given its confidence-interval answer, so the basket the ladder judges stops listing it unrun** (pattern 20, a gate that can never open; red record: EPON's table of 22:55 Fri 11 Dec 2026, its 18 baskets each list ci, late, liquidity, fit, shuffle, market, regime, regimes, reproduce and plateau "not judged on the basket: nothing goes forward without it", and `verdict.goes` takes only a row with nothing unrun, so no basket can ever count toward the A-GATE: donchian_channel_breakout's basket stands 6.60 standard errors above nothing after costs with luck, deflated and cpcv PASS, while all 131 lines that pass the first rung alone fail luck at 2,016 to 11,755 family trials; easing 2, his 16 Nov: "the pooled basket is what is judged"): `basket.read_off` reads only rungs with no `redrawn`, and ci's block bootstrap reads one line's bars. Root: the basket's ci is answered by `lab/rung_ci.py`'s own rule (the interval clear of the bills, then held to the block bootstrap), its bootstrap drawn on the basket's own pooled days (`basket.days`, at the lines' parts of the one capital), handed through `basket.LadderRungs` like folds and stress. No threshold moves and the other nine rungs stay unrun. Gate, written first: a basket of two planted-edge lines says ci from its pooled days and never lists it unrun, and a basket of noise lines says ci FAIL or DOUBT; `test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer` drops ci from the rungs it holds unrun. Blind review (A6). Model: sonnet.
+      {id: rungs-basket-ci-said; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-never-go, his-2026-11-16; files: lab/basket.py, lab/ladder_table.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_baskets_ci_is_said_from_its_pooled_days_and_never_listed_unrun}
 
 ## Phase 5 — the edge
 
