@@ -308,7 +308,7 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
         price = Decimal(250)
         return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
 
-    def listed(*args: Any) -> dict[str, Listing | Unlisted]:
+    def listed(*args: Any, **__: Any) -> dict[str, Listing | Unlisted]:
         listed_on.append(args[-1].client)
         return {
             ln.symbol: Listing(ln, "1", "LSE", 1, ((Decimal(0), Decimal("0.5")),)) for ln in lines

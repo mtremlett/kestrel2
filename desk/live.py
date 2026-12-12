@@ -55,9 +55,12 @@ Wait = Callable[[float], object]  #: what lets time pass between asks
 NewestMinutes = Callable[[Line, str, str, int, paper.Door], tuple[Timed, ...]]
 MINUTES = "1m"  #: the span of the one-minute bars
 FIRST = 3600  #: seconds of one-minute bars asked of a line with none held
-#: seconds one minute question may wait in all: under the keeper job's 55, so a slow answer is a
-#: named stale line, never the whole job killed (the lines ask side by side, so one wait bounds all)
-MINUTE_SECONDS = 45.0
+#: seconds the broker's listing of the lines may take, asked before the bars; with MINUTE_SECONDS
+#: it stays inside 50 of the keeper job's 55: a slow lookup is a named refusal, never the job killed
+LISTING_SECONDS = 10.0
+#: seconds one minute question may wait in all (30.2 measured): a slow answer is a named stale
+#: line (the lines ask side by side, so one wait bounds all)
+MINUTE_SECONDS = 40.0
 MOST = 86400  #: the most one question of one-minute bars may reach back
 #: seconds one five-minute question may wait: each line is asked twice at worst (the history
 #: bar after a silence), in batches of SIDE_BY_SIDE, and the round must end inside the keeper
@@ -176,7 +179,15 @@ def _door(
     def door(line: Line, now: datetime, via: paper.Door | None = None) -> listing.Listing:
         with turn:
             if not known:
-                known.update(listed(home, now, TRADED if lines is None else lines, via or mine))
+                known.update(
+                    listed(
+                        home,
+                        now,
+                        TRADED if lines is None else lines,
+                        via or mine,
+                        within=LISTING_SECONDS,
+                    )
+                )
             if (one := known.get(line.symbol)) is None:
                 raise ValueError(
                     f"{line.symbol} is not a line of the desk: the broker was not asked"
