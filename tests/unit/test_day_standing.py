@@ -617,12 +617,15 @@ def _listings_asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
     """The symbols of each listing asked of the paper broker; it lists none."""
     asked: list[tuple[str, ...]] = []
 
-    def read(wanted: Sequence[Line], _door: object = None) -> dict[str, object]:
-        asked.append(tuple(x.symbol for x in wanted))
-        return {}
-
+    read: Any = lambda w, *_, **__: asked.__iadd__([tuple(x.symbol for x in w)]) and {}  # noqa: E731
     monkeypatch.setattr(listing, "read", read)
     return asked
+
+
+def test_the_stand_in_for_the_listing_takes_every_argument_the_real_one_does() -> None:
+    """DATA's one-minute limit reaches the listing: the real read's every argument is accepted."""
+    with pytest.MonkeyPatch.context() as mp:
+        assert _listings_asked(mp) == [] and listing.read([], Mock(), within=1.0) == {}
 
 
 def _watch_stub(*_: Any, door: Any, **__: Any) -> watch.Look:
@@ -633,9 +636,7 @@ def _watch_stub(*_: Any, door: Any, **__: Any) -> watch.Look:
 
 def test_the_watch_stub_is_a_real_look() -> None:
     """A step that names the unsent messages reads them off the look: the stub's value is a Look."""
-    seen = _watch_stub(door=Mock())
-    assert isinstance(seen, watch.Look)
-    assert seen.unsent == {}
+    assert isinstance(seen := _watch_stub(door=Mock()), watch.Look) and seen.unsent == {}
 
 
 def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day(
