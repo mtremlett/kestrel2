@@ -376,12 +376,13 @@ def test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming
 
 
 def test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others(  # noqa: E501 - the box's named check
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """red record job-keeper: one request that never answers held the whole round to the runner's
     240 s: with seven lines it ends at its own limit, names that line and keeps the six."""
     now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
     lines = [Line(f"L{n}", "LSE", "GBP", 1) for n in range(7)]
+    monkeypatch.setattr(keeper_live, "FIVE_ROUND_SECONDS", 0.3)
     release = threading.Event()
 
     def ask(line: Line, when: datetime) -> tuple[Five, ...]:
@@ -391,7 +392,7 @@ def test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_n
         return (Five(when - timedelta(minutes=10), price, price, price, price, 1),)
 
     started = time.monotonic()
-    told = keeper_live.rounds(hot, lines, now, ask, lambda *_: (), keeper.SETTLED, 0.3)
+    told = keeper_live.rounds(hot, lines, now, ask, lambda *_: (), keeper.SETTLED)
     took = time.monotonic() - started
     release.set()
     assert took < 2.3 and "6 of 7 lines kept" in told[0][0]

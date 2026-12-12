@@ -54,7 +54,9 @@ SETTLED = timedelta(minutes=30)
 HELD = SETTLED + timedelta(minutes=5 + 4)  #: by this long after the auction the closes are held
 LATE = timedelta(minutes=15)  #: a line's five-minute bars are late, and it is parked, after this
 ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two venues fit in SPENT
-SPENT = 150.0  #: seconds of a call in which the archive is still asked (runner: 240)
+SPENT = (
+    2 * keeper_live.FIVE_ROUND_SECONDS
+)  #: seconds of a call in which the archive is still asked (runner: 240)
 DAY = timedelta(days=1)
 ANCIENT = partial(archive.fetch, since=archive.REFERENCE_SINCE)  #: the reference series
 #: polled tickers by minutes: (floor, ceiling), the floors from the lines asked (pattern 18)
@@ -319,7 +321,7 @@ def keep(
     ends, told = clock() + SPENT, []
     five = live.ibkr(home) if five is None else five
     told += keeper_live.rounds(  # the fast round first, under half the call's time
-        home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED, SPENT / 2
+        home / HOT, lines, now, _within(five, clock, clock() + SPENT / 2), back, SETTLED
     )
     daily_lines = lines if every is None else every
     for venue in sorted({line.venue for line in daily_lines}):

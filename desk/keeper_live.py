@@ -30,6 +30,9 @@ PER_RUN = (
 MINUTE_ROUND_SECONDS = (
     45.0  #: how long the one-minute round waits for answers: inside the job's 55 s
 )
+FIVE_ROUND_SECONDS = (
+    75.0  #: how long a venue's five-minute round waits for answers: half the keeper's call
+)
 POLLED_ROUND_SECONDS = (
     1500.0  #: how long a polled round waits for answers: inside the runner's 1800 s
 )
@@ -113,7 +116,6 @@ def round_(
     now: datetime,
     ask: Ask,
     back: Ask,
-    seconds: float | None = None,
 ) -> tuple[str, bool]:
     """A venue's five-minute round into the fast store, in words, and whether it was a miss. A
     line with streamed minutes today is folded from them (ROLLUP_1M); a US line in session with
@@ -129,7 +131,7 @@ def round_(
         now,
         ask,
         live.SIDE_BY_SIDE,
-        seconds,
+        FIVE_ROUND_SECONDS,
     )
     answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
@@ -160,16 +162,15 @@ def rounds(
     ask: Ask,
     back: Ask,
     settled: timedelta,
-    seconds: float | None = None,
 ) -> list[tuple[str, bool]]:
     """EVERY VENUE'S FIVE-MINUTE ROUND, before any daily ask: the venues in session (or settled
-    within `settled` of closing) each taken whole, each waiting `seconds` for its answers (none:
-    as long as it takes); a line unanswered by then is named refused and the rest kept."""
+    within `settled` of closing) each taken whole, each waiting FIVE_ROUND_SECONDS for its answers;
+    a line unanswered by then is named refused and the rest kept."""
     told = []
     for venue in sorted({line.venue for line in lines}):
         if venues.open_at(venue, now) or venues.open_at(venue, now - settled):
             mine = [ln for ln in lines if ln.venue == venue]
-            told.append(round_(hot, mine, now, ask, back, seconds))
+            told.append(round_(hot, mine, now, ask, back))
     return told
 
 
