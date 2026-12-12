@@ -87,12 +87,10 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     assert "against the author's 2" in vusa["reproduction"][0] and "reproduce" not in vusa["unrun"]
     assert (
         "reproduction" not in plain_vusa
-        and plain_vusa["unrun"] == {}
+        and set(plain_vusa["unrun"]) == set(verdict.POOL_ASKS)  #: the pool is judged, not the line
         and plain_vusa["rungs"]["reproduce"][1].startswith(verdict.DETERMINED)
     )
-    #: the trend rule made no trade at all in 2022 over the two lines it was pooled on: a
-    #: year with none is THIN (his 11 Dec), and the worst year is the verdict's
-    assert plain_vusa["answer"] == "THIN" and set(plain_vusa["rungs"]) >= {
+    assert set(plain_vusa["rungs"]) >= {
         "first",
         "luck",
         "market",
@@ -103,7 +101,10 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     assert md.startswith("# SET EPON - PRE-REVIEW") and md.count(head) == 2
     assert "first PASS:" in md and "no author's figure" in md
     assert (
-        "plateau UNRUN" not in md.replace(f"plateau UNRUN: {verdict.FIRST_FAILED}", "")
+        "plateau UNRUN"
+        not in md.replace(f"plateau UNRUN: {verdict.FIRST_FAILED}", "").replace(
+            "plateau UNRUN: not asked: the pool is judged", ""
+        )
         and "plateau " in md
     )  #: L17: the verdict builds its own
     assert "goes forward" in md and ": 0 of 3 lines go forward" in md
@@ -127,6 +128,29 @@ def test_set_lev_judges_its_declared_trend_rules_on_the_leveraged_lines_only_in_
     assert json.loads(table.with_suffix(".json").read_text())["trials"] == 2  #: not EPON's family
     assert (tmp_path / "ladder" / "LEV.trials.jsonl").is_file()
     assert not (tmp_path / "ladder" / "EPON.trials.jsonl").exists()
+
+
+@pytest.mark.usefixtures("eased_off")
+def test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert ladder_set_epon.EPON.pooled and ladder_set_lev.LEV.pooled
+    monkeypatch.setitem(strategy.STRATEGIES, RULES[0], strategy.STRATEGIES["breakout_20_10"])
+    monkeypatch.setitem(grid.RULES, RULES[0], grid.RULES["breakout_20_10"])
+    monkeypatch.setitem(published.PUBLISHED, RULES[0], published.PUBLISHED["breakout_20_10"])
+    book = {VUSA: EDGE, ISF: NOISE}
+    clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
+    answers = {}
+    for pooled in (False, True):
+        plan = replace(ladder_set_epon.EPON, pooled=pooled)
+        home = tmp_path / str(pooled)
+        ladder_set_epon.epon(home, _door(book), {}, [VUSA, ISF], clock, RULES[:1], plan=plan)
+        data = json.loads((home / "ladder" / "sets" / "EPON.json").read_text())
+        answers[pooled] = [c["rungs"] for c in data["rules"][0]["cells"]]
+    for asked, whole in zip(answers[True], answers[False], strict=True):
+        assert asked and asked == {
+            k: whole[k] for k in asked
+        }, "an answer a pooled line gives moved"
 
 
 def test_the_desks_folder_is_the_one_list_a_new_file_is_taken_and_keyed_a_bare_one_refused(

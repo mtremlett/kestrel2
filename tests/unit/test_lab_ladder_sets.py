@@ -485,6 +485,9 @@ def test_a_canary_set_on_its_fixture_faults_under_one_percent_and_publishes(
     assert all(f"| {rule} | " in table for rule in ladder_epon.eponymous())
 
 
+WHOLE = replace(ladder_set_epon.EPON, pooled=False)  #: these judge every rung of the whole line
+
+
 def test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not(tmp_path: Path) -> None:
     """O326 ('how will you know the updated rungs logic is good?'): one rule on two lines whose
     walks carry a planted edge (a rise after each breakout), judged by set EPON's own door and
@@ -503,7 +506,9 @@ def test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not(tmp_path: Pat
         }
         home = tmp_path / f"{push}"
         rule = ["breakout_20_10"]
-        ladder_set_epon.epon(home, _door(book | {SPY: NOISE}), pounds, [*book], rules=rule)
+        ladder_set_epon.epon(
+            home, _door(book | {SPY: NOISE}), pounds, [*book], rules=rule, plan=WHOLE
+        )
         (judged,) = json.loads((home / "ladder" / "sets" / "EPON.json").read_text())["rules"]
         return {one["cell"][1]: one["answer"] for one in judged["cells"]}
 
@@ -567,7 +572,7 @@ def test_each_finished_set_writes_its_results_file_and_summary(tmp_path: Path) -
 
     noon, rule = datetime(2026, 11, 14, 12, tzinfo=UTC), ["breakout_20_10"]
     book = _door({VUSA: EDGE, ISF: NOISE})
-    said = ladder_set_epon.epon(tmp_path, book, {}, [VUSA], lambda: noon, rule, ladder.run)
+    said = ladder_set_epon.epon(tmp_path, book, {}, [VUSA], lambda: noon, rule, ladder.run, WHOLE)
     table = tmp_path / "ladder" / "sets" / "EPON.md"
     assert said.splitlines()[-1].startswith("SET EPON: 1 rules, ")
     assert said.splitlines()[-1].endswith(f" passed, table {table}")

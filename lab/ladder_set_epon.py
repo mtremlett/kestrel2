@@ -57,7 +57,7 @@ def store(home: Path) -> Store:
 
 
 EPON = Plan(
-    "EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON", True
+    "EPON", "set EPON: does an eponymous rule earn on a line the store holds?", "EPON", True, True
 )
 
 

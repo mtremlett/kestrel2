@@ -11,7 +11,12 @@ from desk.lines import Line
 from lab.ladder import Plan
 from lab.ladder_set_epon import epon, pooled, store
 
-LEV = Plan("LEV", "set LEV: does a trend rule earn on a leveraged line the store holds?", "LEV")
+LEV = Plan(
+    "LEV",
+    "set LEV: does a trend rule earn on a leveraged line the store holds?",
+    "LEV",
+    pooled=True,
+)
 #: Set LEV's family, named before any result (STR-18): the eponymous rules that follow a trend,
 #: none that fades one. Adding a rule is a new set. Its trials are its rules times its lines,
 #: not the 63,920 of EPON, whose family is every rule on every line.
