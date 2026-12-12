@@ -146,19 +146,56 @@ def test_a_writer_refused_beside_a_roll_is_told_the_long_file_and_the_rolls_name
     with bars.writing(hot, Source.IBKR) as kept:
         kept.five(line, (Five(now, price, price, price, price, 1),))
     told: list[str] = []
-    found = keeper_live._found
+    unmoved = keeper_live._unmoved
 
-    def beside(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], list[Any]]:
+    def beside(dst: sqlite3.Connection, due: list[Any]) -> set[tuple[Any, ...]]:
         monkeypatch.setattr(bars, "WAIT", 0.05)
         with pytest.raises(bars.NoRound) as refused, bars.writing(hot, Source.IBKR) as kept:
             kept.timed(line, "1h", (Timed("1h", now, price, price, price, price, 1),))
         told.append(str(refused.value))
-        return found(dst, start)
+        return unmoved(dst, due)
 
-    monkeypatch.setattr(keeper_live, "_found", beside)
+    monkeypatch.setattr(keeper_live, "_unmoved", beside)
     keeper_live.roll(hot)
     assert str(long) in told[0] and "source roll" in told[0] and "unknown" not in told[0]
     assert not long.with_name(long.name + ".holder").exists()  # the roll cleared its own note
     words = bars.leave_note(long, "other")  # a later holder's note is never cleared by an old round
     bars.clear_note(long, "pid 0 job old source roll")
     assert long.with_name(long.name + ".holder").read_text("utf-8") == words
+
+
+def test_a_writer_on_the_long_database_begins_its_round_while_the_roll_still_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Red record 12 Dec 13:54, 14:48, 15:34: the roll read twice under the lock, 4.9 s each, past
+    the 5 s a writer waits. It reads before the lock; a day changed meanwhile waits for the next."""
+    hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
+    line, long = Line("BBB", "LSE", "GBP", 1), bars.files(tmp_path / keeper.HOT)[bars.DAILY]
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, (Five(now, price, price, price, price, 1),))
+    found = keeper_live._found
+
+    def reading(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], list[Any]]:
+        read = found(dst, start)
+        monkeypatch.setattr(bars, "WAIT", 0.05)
+        with bars.writing(hot, Source.IBKR) as kept:  # a round begins: no refusal, the roll reads
+            kept.five(line, (Five(now, price, price, price, price, 2),))
+            kept.timed(line, "1h", (Timed("1h", now, price, price, price, price, 1),))
+        return read
+
+    monkeypatch.setattr(keeper_live, "_found", reading)
+    assert keeper_live.roll(hot).startswith("roll: 0 bars")  # its day moved: left to the next roll
+    monkeypatch.setattr(keeper_live, "_found", found)
+    assert keeper_live.roll(hot).startswith("roll: 1 bars")
+    assert bars.five(long, line, now, now + timedelta(1))[0].volume == 2
+
+
+def test_a_roll_from_mid_day_still_copies_the_bars_of_the_day_it_begins_in(tmp_path: Path) -> None:
+    """A day begun before since is read, never marked rolled: its bars after since are copied."""
+    hot, price = tmp_path / keeper.HOT, Decimal(5)
+    line, since = Line("BBB", "LSE", "GBP", 1), datetime(2026, 11, 16, 6, tzinfo=UTC)
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.timed(
+            line, "15m", (Timed("15m", since + timedelta(hours=2), price, price, price, price, 1),)
+        )
+    assert keeper_live.roll(hot, since).startswith("roll: 1 bars")
