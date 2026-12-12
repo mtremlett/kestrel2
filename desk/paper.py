@@ -227,7 +227,12 @@ def receive(wire: BinaryIO) -> list[str]:
     """The gateway's next message, as its fields."""
     head = wire.read(4)
     size = struct.unpack(">I", head)[0] if len(head) == 4 else 0
-    body = wire.read(size)
+    try:
+        body = wire.read(size)
+    except TimeoutError:
+        if isinstance(wire, _Deadline):
+            wire.kept = head + wire.kept  # the silence cut the message: all of it is read again
+        raise
     if len(head) < 4 or len(body) < size:
         raise Disconnected("the gateway hung up before its answer was whole")
     fields = body.decode().split("\0")[:-1]

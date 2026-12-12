@@ -12,6 +12,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import BinaryIO, cast
 
 import pytest
 from test_reports import LISTED, OURS
@@ -239,11 +240,15 @@ def test_a_read_that_timed_out_is_asked_again_and_gives_the_whole_message() -> N
     mine, theirs = socket.socketpair()
     with mine, theirs:
         wire = paper._Deadline(mine, 0.2, 10.0)
-        theirs.sendall(b"abc")
+        told = paper.message("4", "2", "-1", "2104", "farm ok")
+        theirs.sendall(told[:3])
         with pytest.raises(TimeoutError):
-            wire.read(6)
-        theirs.sendall(b"def")
-        assert wire.read(6) == b"abcdef"
+            paper.receive(cast(BinaryIO, wire))
+        theirs.sendall(told[3:9])  # past the length, short of the body
+        with pytest.raises(TimeoutError):
+            paper.receive(cast(BinaryIO, wire))
+        theirs.sendall(told[9:] + told)
+        assert paper.receive(cast(BinaryIO, wire)) == paper.receive(cast(BinaryIO, wire))
 
 
 def test_a_bars_answer_trickled_byte_by_byte_ends_at_its_one_deadline() -> None:
