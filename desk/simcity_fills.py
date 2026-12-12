@@ -31,6 +31,7 @@ from desk.strategy import Action
 Sessions = Callable[[Line, Span, date], Sequence[Candle]]
 #: An intraday order's id: its day, then the start of the bar it was decided on (a resend `-r<n>`).
 _MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
+_RESENT = re.compile(r"-r\d+$")  #: the resend suffix of an order id
 
 
 @dataclass(frozen=True)
@@ -54,17 +55,21 @@ def replay(
     stops: Mapping[str, Decimal],
     room: Settings,
     rates: Mapping[str, Decimal],
+    *,
+    read: Mapping[str, Decimal] | None = None,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its recorded levels, "<buy>-stop"),
     decided again from the bars before its day with the book as the fills before it left it; a
     zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on; a
-    buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further."""
+    buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further. `read` is
+    each zoo order's decision bar close as the story kept it (book.chains): a bar rewritten since
+    is named, never replayed as another answer."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     for f in fills:
         name = orders.strategy_of(f.order_id)
         if f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
-            found += _intraday(f, name, sessions, stops, mine)
+            found += _intraday(f, name, sessions, stops, mine, read or {})
             holders.setdefault(f.symbol, name)
         elif (
             f.quantity > 0
@@ -122,7 +127,12 @@ def _one(
 
 
 def _intraday(
-    f: Fill, name: str, sessions: Sessions, stops: Mapping[str, Decimal], held: Mapping[str, str]
+    f: Fill,
+    name: str,
+    sessions: Sessions,
+    stops: Mapping[str, Decimal],
+    held: Mapping[str, str],
+    read: Mapping[str, Decimal],
 ) -> list[Mismatch]:
     """One zoo buy decided again as bar_rounds decided it: the rule worked up its line's session
     to the bar its id names, the position read from `held`; one share, its stop the zoo's level
@@ -142,6 +152,9 @@ def _intraday(
         return differs("rule", name, f"no {make().span.name} bars of {line.symbol}: {missing}")
     if [c.start for c in seen[-1:]] != [at]:
         return differs("rule", name, f"no {make().span.name} bar of {line.symbol} at {at}")
+    kept = read.get(_RESENT.sub("", f.order_id))
+    if kept is not None and kept != seen[-1].close:  #: the store's bar is not the one the desk read
+        return differs("bar", f"{kept} read", f"{seen[-1].close} now stored for {at}")
     (decision,) = intraday.today(line.venue, {line.symbol: seen}, held, {name: make})
     if decision.action is not Action.BUY:
         return differs("signal", Action.BUY.name, decision.action.name)
@@ -172,6 +185,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         book.levels(root),
         Settings(command.CAPITAL),
         command.rates(data, now.date()),
+        read={c.order_id: c.bar_close for c in book.chains(root)},
     )
     print(*(m.words() for m in found) or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
     return int(bool(found))
