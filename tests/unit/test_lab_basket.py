@@ -267,10 +267,10 @@ def test_days_pair_the_sale_days_pounds_with_the_markets_closes_and_grade_waits_
     b = _sold(bars[0].day, bars[2].day)
     against = Against(YARDSTICK, bars, POUND)
     #: one sale on the third day: 150 - 100 = 50 pounds, a part of the capital; none on the second
-    assert basket.days(b, against) == pytest.approx(([0.0, float(50 / CAPITAL)], [0.1, -0.1]))
-    assert basket.grade(b, against) is None  #: off: nothing is asked
+    assert basket.days(b, against, 1) == pytest.approx(([0.0, float(50 / CAPITAL)], [0.1, -0.1]))
+    assert basket.grade(b, against, 1) is None  #: off: nothing is asked
     monkeypatch.setattr(verdict, "EASED", True)
-    assert (basket.grade(b, against) or (None,))[0] is Answer.THIN
+    assert (basket.grade(b, against, 1) or (None,))[0] is Answer.THIN
 
 
 def test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_the_next_bar(
@@ -282,18 +282,18 @@ def test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_t
     isf = next(line for line in LINES if line.symbol == "ISF")
     held = _on(date(2010, 4, 1), date(2010, 4, 6))  #: Thursday, then Tuesday
     easter = _sold(held[0].day, date(2010, 4, 5))
-    assert basket.days(easter, Against(isf, held, POUND)) == pytest.approx(
+    assert basket.days(easter, Against(isf, held, POUND), 1) == pytest.approx(
         ([float(50 / CAPITAL)], [0.1])
     )
     holed = Against(isf, _on(date(2010, 4, 1), date(2010, 4, 7)), POUND)  #: no Tuesday bar
     monkeypatch.setattr(verdict, "EASED", True)
     for sold in (date(2010, 4, 5), date(2010, 4, 6)):
         with pytest.raises(basket.Hole, match="ISF holds no bar on 2010-04-06"):
-            basket.days(_sold(held[0].day, sold), holed)
-        said, why = basket.grade(_sold(held[0].day, sold), holed) or (None, "")
+            basket.days(_sold(held[0].day, sold), holed, 1)
+        said, why = basket.grade(_sold(held[0].day, sold), holed, 1) or (None, "")
         assert said is Answer.FAULT and "ISF holds no bar on 2010-04-06" in why
     with pytest.raises(ValueError, match="no bar on or after"):
-        basket.days(easter, Against(isf, held[:1], POUND))
+        basket.days(easter, Against(isf, held[:1], POUND), 1)
 
 
 def test_the_scorecard_rule_over_the_rungs() -> None:
@@ -302,3 +302,17 @@ def test_the_scorecard_rule_over_the_rungs() -> None:
     assert verdict.scorecard([weak, weak, weak], 1.0) == "FAIL"
     assert verdict.scorecard([ok, Answer.FAIL], 1.0) == "FAIL"
     assert verdict.scorecard([ok], 2.1) == "STOP"
+
+
+def test_a_basket_of_many_lines_is_one_capital_and_no_day_loses_more_than_it() -> None:
+    """Two hundred lines each losing 2% of their part on one day: the basket's day is -2%."""
+    first, day = date(2010, 1, 4), date(2010, 1, 5)
+    lose = Priced(Trade(first, day), 1, Decimal(100), Decimal(98), FREE, (first, day), None)
+    window = Cell("breakout_20_10", YARDSTICK, first, day)
+    pot = Verdict(Key(window, "code", "x"), "b", (lose,) * 200, Decimal(3), Answer.PASS, ())
+    bars = _on(first, day)
+    part = Decimal(-2) * 200 / (CAPITAL * 200)
+    got, _ = basket.days(pot, Against(YARDSTICK, bars, POUND), 200)
+    assert got == pytest.approx([float(part)]) and got[0] > -1
+    with pytest.raises(ValueError, match="never falls past all it holds"):
+        standing([0.01, -1.0])
