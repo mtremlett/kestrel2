@@ -524,6 +524,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-round-deadline-on-a-handed-wait; outcome: fl; evidence: his-2026-12-12; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_rounds_deadline_is_the_wait_it_is_handed_never_the_wall}
 - [x] **A polled round whose lines answer slowly is proved to ask them side by side by counting how many asks are in flight at once, never by the stopwatch, so the keeper's timing tests stay green on a loaded PC and the archive-cap card can ship (re-cuts the set-aside data-archive-refusal-capped-in-round: its ship was refused with four wall-clock tests in `test_keeper_live.py` red under load)**
       {id: data-keeper-live-timing-tests-count-not-clock; outcome: fl; files: tests/unit/test_keeper_live.py; evidence: check-data-archive-refusal-capped-in-round; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_asks_them_side_by_side_by_the_count_never_the_clock}
+- [ ] **A store audit of a line that never held five-minute bars names it as having none and goes on, so one such line (IWN on US) never ends the whole job with a LookupError (re-cuts the set-aside unproven-data-greenkeeper-pass-own-deadline: the deadline fix held, the fault it came back with is this uncaught read; `desk/history_write.py` and `desk/quality.py` already catch it, `desk/audit.py:38` does not)**
+      {id: data-audit-line-without-five-minute-bars; outcome: fl; files: desk/audit.py, tests/unit/test_audit.py; evidence: job-greenkeeper; check: tests/unit/test_audit.py::test_a_line_that_never_held_five_minute_bars_is_audited_as_none_held_never_a_lookup_error}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1062,16 +1064,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-gap-owed-named; outcome: fl; evidence: his-2026-12-11; files: desk/simcity_checks.py, desk/simcity_census.py, tests/unit/test_simcity_gaps.py; check: tests/unit/test_simcity_gaps.py::test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails}
 - [x] **Every share the fills sold is closed by a round trip, in every SimCity world**
       {id: money-round-trips-close-every-sale; outcome: fl; evidence: job-deep-2026-12-11; files: desk/book_fills.py, tests/unit/test_book_invariants.py; check: tests/unit/test_book_invariants.py::test_the_round_trips_close_every_share_the_fills_sold_in_simcity_world_six}
-- [x] **SimCity plays a link break after a part fill, for every link message, and keeps its four promises** (red record:
-      pattern 23, 20 Nov 08:27, 195 ISF working at the broker with no record in the book; R-RUNNER-392's matrix, 13 of 325 cells
-      built, none at 'after a part fill'; root-blocker row 17 (notes register); his Fri 11 Dec 11:47): the moments live faults
-      came at, a part fill then the link news, are unbuilt, so `book.send`'s edge there is met live first. Root: `PLAYS` gains
-      the cells (each `paper.LINK` message, 'after a part fill'), the pretend broker filling part of the buy and then breaking
-      the link; the one send path runs them. Gate, written first: each such cell keeps 'no order sent twice', 'the book equals
-      the broker after the next step', 'trading resumes without the operator' and 'the kill switch only for a true unknown';
-      a planted resend turns it red; the summary counts the new cells built. Money path: A6 blind review. Model: sonnet.
+- [x] **SimCity plays a link break after a part fill, for every link message, and keeps its four promises**
       {id: money-faults-after-part-fill; outcome: fl; evidence: R-RUNNER-392; files: desk/simcity_faults.py, desk/broker.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_after_a_part_fill_is_built_for_every_link_class_and_keeps_its_promises}
-- [x] **A halt is never lost to a crash or to another job's read: the halt file is swapped in whole while one lock is held, and a held lock names its file** (re-cuts set-aside money-halt-one-lock, whose premise "write in place, no replace" every blind review blocked: writing in place empties the file first, so a crash can lose a halt in force, #4773, #4784; pattern 19's debt; root-blocker row 29; his Fri 11 Dec 11:47): Windows refuses the swap while a reader holds the file. Root: `halt`'s one reader and one writer take one lock beside the file. The writer still writes its own part file and swaps it in, all under the exclusive lock; a reader takes the shared lock. #4773's approved head (9795fab8) is this design. Gate, written first: while a reader holds the lock, a writer is refused with `Held` naming the file and the file stays whole; a write that dies half way leaves the old file whole and no part file. Found, not fixed (in the PR): `call` reads and writes under two separate locks, and a refused halt call. Money path: A6 blind review. Model: sonnet.
+- [x] **A halt is never lost to a crash or to another job's read: the halt file is swapped in whole while one lock is held, and a held lock names its file**
       {id: money-halt-swap-under-lock; outcome: fl; evidence: his-2026-12-11; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_the_halt_file_is_swapped_in_whole_under_its_lock_and_a_held_lock_is_named}
 - [x] **A real paper fill replays to the signal the desk recorded, or the replay names the bar that changed under it** (red record job-fills-replay: three nights running, 22:30 Wed 9, Thu 10 and Fri 11 Dec, the same fill fails: `0000dc8f.6c2bbe4e.01.01`, order `20261209-zoo_vwap_reversion_5m-MU-2040B`, MU 1 at 716.60 on 9 Dec, "signal recorded BUY, replayed HOLD" (9 Dec: its stop 701.02 recorded, 703.60 replayed); canon B5, every order traceable signal to fill; each night reads "1 in a row", so no liveness loop starts on it): the replay decides the buy again from the bars saved before its moment and gets another answer, so either the bars it reads were rewritten after the fill (a later fill or archive source replacing them) or the replay's door for a five-minute zoo rule is not the rule's own. Root, found first from the replay's own inputs for this fill: the replay reads the bars as the desk held them at the fill (a bar rewritten later is named, never silently used), or it asks the rule's own door. No special case for this fill. Gate, written first: a planted five-minute zoo fill whose bars are rewritten after its moment either replays to its recorded BUY or fails naming the rewritten bar, never "replayed HOLD". Money path: A6 blind review. Model: sonnet.
       Root found (the run of Sat 12 Dec 03:59): the store keeps no old five-minute bar. #4867 keeps each order's bar as it was read, in MONEY's own story, so the replay compares with that and names the bar; no second store of old bars is built.
@@ -1880,6 +1875,10 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one** (GRID; his 12 Dec "ensure the strategies are all logically split into sub-files".) Every spec row
+      now ends the one `lab/catalogue.toml` (1,085 lines, 47 rows), so two lanes adding rows clash at the same line. Wanted: the one reader takes that file and every `.toml` of a
+      catalogue folder beside it, in name order; a row named twice is refused by name; today's rows, keys and trades unchanged, so no kept cell is thrown away. The rows move later.
+      {id: grid-catalogue-reads-a-folder; outcome: ag; evidence: his-2026-12-12; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twice_is_refused}
 - [x] **The transfer study fits on his held lines, so its pass can finish** (his Thu 10 Dec "Give GRID one session for the
       A-GATE"; red record: the study's only run, 9 Dec 07:37, run 4bce32e3, scored the desk's five as published on 1,066
       lines, 5,330 cells, 0 fits; on main today `transfer.families()` gives 36 catalogue rows a grid, 3,743 settings a
@@ -2380,11 +2379,6 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **Every catalogue rule EPON does not judge stands in a set of ten, named before any result, chained after EPON** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03.) 47 rules in the
-      catalogue, 20 in EPON, 2 are measuring baselines: 25 to place, in sets of at most ten by family (trend and breakout, mean reversion, the rest), the video and revert rows joining the
-      next set as they land. Each set pools by the five checks under its own name in `ladder_sets.SETS`; a rule in no set fails a test, as does one in two. A rule another set already judges
-      stays there. Family trials counted as today, no bar moved. A6 blind review.
-      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder_sets.py, lab/ladder_set_first.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
 - [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
 - [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
