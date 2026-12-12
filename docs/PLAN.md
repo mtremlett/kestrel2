@@ -500,10 +500,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **Years of five-minute and one-minute prices for seven easily traded lines, free from IBKR, so a short-term rule can be judged on them at all**
       {id: data-deep-minute-bars; outcome: ag; evidence: his-2026-12-12; files: desk/lines.py, desk/history.py, desk/history_write.py, tests/unit/test_history_write.py, tests/unit/test_history.py; check: tests/unit/test_history_write.py::test_a_deep_pull_stopped_part_way_goes_on_where_it_stopped_and_asks_no_page_twice}
 - [x] **A price job whose database read ran past its time limit ends as soon as its work is done, never kept alive until the stuck read finishes, so the one-minute keeper stops being killed at 55 seconds after reporting "0 stale"**
-      (red record job-keeper-live: 5 failures in 24 h, 'no end after 55 seconds' with the round's own words already out: "live: one-minute bars asked for 2 lines, 0 stale, pacing 0". `bars.within` runs each store read on a `multiprocessing.pool.ThreadPool(1)` and, on its limit, only `close()`s the pool, and its docstring says a blocked worker "must not hold the caller". But at interpreter exit multiprocessing's own finalizer waits for that worker, so the job outlives its words until the stuck read ends. Measured on the PC, 12 Dec, outside the repository: a stuck 20 s task on a closed ThreadPool held the process 28 s; the same task on a daemon `threading.Thread` let it end in 2 s. Pattern 24; pattern 10, a limit that holds the call but not the job.) Root: `within` runs `work` on one daemon `threading.Thread` and joins it for `seconds`, as `keeper_live._answered` already does; its answer or fault is handed back, and on the limit it interrupts the held connection and raises StoreWait as today. Delete the ThreadPool import and its MPTimeout. No limit changes, no retry. Gate, written first: a child `sys.executable` process calls `bars.within(0.2, ...)` on work that sleeps 30 s, catches StoreWait and returns. The process ends within 10 s. Today it waits out the 30 s. Model: sonnet.
       {id: data-stuck-read-never-holds-the-exit; outcome: fl; evidence: job-keeper-live; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_job_whose_store_read_ran_out_its_limit_ends_at_once_never_held_by_the_stuck_read}
 - [ ] **A line the free archive refuses is asked again only on the same capped calls as a parked line, then left until tomorrow, so the keeper stops asking the archive 32 times a day for 14 lines it keeps refusing**
       {id: data-archive-refusal-asked-capped; outcome: fl; files: desk/keeper_round.py, tests/unit/test_keeper.py; evidence: job-keeper; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}
+- [ ] **The archive's refusal of a line is counted where the keeper keeps its last refresh, so the keeper asks no more than its capped tries a day for a line the archive refuses, instead of 32 calls a day for 14 lines (re-cuts the set-aside data-archive-refusal-asked-capped, whose file desk/keeper_round.py hit the churn guard's third fix)**
+      {id: data-archive-refusal-capped-in-the-record; outcome: fl; files: desk/keeper_rotate.py, tests/unit/test_keeper.py; evidence: job-keeper; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}
 
 ## Phase 2 — the money path, in simulation
 
@@ -986,26 +987,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-park-per-parker; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_line_parked_by_two_hands_stays_parked_until_each_releases_it}
 - [x] **Two writers of the halt records never share one part file**
       {id: money-halt-part-per-writer; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_part_file_another_writer_left_is_never_taken_and_the_record_is_written_whole}
-- [x] **The rounds test counts by the step's cap, whatever the cap** (coordinator 508, Thu 10 Dec 03:3x; PAPER's
-      paper-cap-counts-close waits on it, pattern 16 the shared piece first): `tests/unit/test_bar_rounds.py`'s
-      `test_a_round_sends_only_the_orders_that_fit_the_step_and_the_next_sends_the_rest` hard-codes three rounds reaching 20,
-      true only while `paper.MAX_ORDERS` is 7. Its rounds step by `paper.MAX_ORDERS` until all 20 are sent: every order sent,
-      no round over the cap, at any cap. Gate, written first: the same case at a planted cap of 6 sends 6, 12, 18 and then 20.
-      Model: sonnet.
+- [x] **The rounds test counts by the step's cap, whatever the cap**
       {id: money-bar-rounds-by-cap; files: tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_rounds_send_the_cap_each_round_until_all_twenty_are_sent_at_any_cap}
-- [x] **The day-standing test's watch stub is a real `watch.Look`** (coordinator 508, Thu 10 Dec 04:2x; PAPER's
-      paper-running-tells-unsent BLOCKED on it, set aside after 3 runs; the lane wall gives `test_day_*` to `desk/day.py`'s
-      lane): `tests/unit/test_day_standing.py`'s
-      `test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day` stubs `watch.look` to return a `Paper`,
-      which has no `unsent`, so a step that names its unsent messages breaks it. The stub returns a real `watch.Look`, the
-      test's assertions unchanged. Gate, written first: the stub's value is a `watch.Look`. Model: haiku.
+- [x] **The day-standing test's watch stub is a real `watch.Look`**
       {id: money-day-standing-real-look; files: tests/unit/test_day_standing.py; check: tests/unit/test_day_standing.py::test_the_watch_stub_is_a_real_look}
-- [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message** (R-RUNNER-392, failure pattern 23):
-      `simcity_faults.PLAYS` builds only 1100 at "before transmit"; 1101, 1102, 2110 and 2157 there are listed as not yet
-      built, so the desk's promises (no order sent twice, the book equals the broker, no kill switch) are unproven where
-      a live blip lands. Each of the four plays as the pretend broker's DISCONNECT on the line's first order, as 1100's
-      does; the table test's count moves from 7 to 11 built cells. Gate, written first: each of the four cells keeps
-      every promise and a planted resend or kill turns it red. Model: sonnet.
+- [x] **A dropped link just before the order reaches the broker keeps every promise, for every link message**
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
 - [x] **A US market crash after London shuts halts buying** (EMG-01, EMG-03, canon B1; MONEY found, not fixed: "no market
       read after London shuts"): `watch._raised` reads only YARDSTICK (VUAG, London-listed) on London's sessions, so from
