@@ -3447,16 +3447,24 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       1.5 passes luck and years in eighteen or more, one with no edge in none; luck at 2.5 is INCUBATE; any one of the five failed is FAIL; a sixth
       answer handed in is refused; more rules tried raises the bar. A6 blind review. Model: opus.
       {id: rungs-five-checks-rule; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; files: lab/verdict.py, lab/verdict_parts.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_the_five_checks_give_one_answer_and_a_sixth_is_refused}
+- [ ] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
+      nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
+      priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
+      its first session's index on the market's sessions and each day's gain as a part of one place of the book. `basket.survival` hands them to `judge_book` at the
+      desk's HOLDINGS places and answers the lesser of that and the pool's stress, both reasons said, the places named. One walk for both, never a second way
+      to mark a trade. It is shown on the pool's row as information; no answer of a row moves in this box. Gate, written first: one planted trade in one place falls by
+      hand what its book falls; the trades' days add to `marked`'s; a pool whose stress passes and whose resampled fall is over the limit FAILs; a
+      record too short is THIN, never a PASS. A6 blind review. Model: opus.
+      {id: rungs-pool-survival; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-03; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/basket.py, lab/montecarlo.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_montecarlo.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book}
 - [ ] **EPON's pooled rules are judged by the five checks and no other rung holds one back, so a pass started after this is the new ladder** (second third;
       his Sat 12 Dec "Yes, five checks", "when will the new 5 rung ladder test be ready to start with epon?"): `basket.row` answers by `verdict.basket_answer`
       and `basket.asked` lists fifteen rungs, ten never run on a pool. Root: the row hands rungs-five-checks-rule its five answers, read where they are already
-      made: costs (`rung_costs`, at twice), luck and years on the marked days, the market rung, survival (the stress and the Monte Carlo, the lesser of the two);
+      made: costs (`rung_costs`, at twice), luck and years on the marked days, the market rung, survival (`basket.survival`, rungs-pool-survival's one answer), to `verdict.five_checks`;
       `basket.asked` is those five, every other rung is shown as information, never `unrun`. A fault, too few trades and the yearly stop are said as now. The
       table counts the rules ever tried once and hands that one number in. A line's own row promotes nothing, as now. `lab/promotion.py` is not
       touched: until its own card lands it refuses a row it cannot read, so nothing can go forward early. Delete more lines than are written. Gate, written
-      first: a pool that only rides its market FAILs; a sixth rung's FAIL changes no answer; five passes are a PASS; the row names the size its Monte Carlo
-      passed at. Golden moved with its reason (B5). The next pass's table gives each EPON rule's five answers, never a run in this box. A6 blind review. Model: opus.
-      {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-five-checks-rule, rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/basket.py, lab/ladder_table.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
+      first: a pool that only rides its market FAILs; a sixth rung's FAIL changes no answer; five passes are a PASS; the row says the places `basket.survival` names. Golden moved with its reason (B5). The next pass's table gives each EPON rule's five answers, never a run in this box. A6 blind review. Model: opus.
+      {id: rungs-five-checks; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-01; after: rungs-five-checks-rule, rungs-pool-survival; files: lab/basket.py, lab/ladder_table.py, lab/ladder_map.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_map.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_basket.py::test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it}
 - [ ] **A rule that passes the five checks can be put on paper, and never at a size larger than its Monte Carlo passed** (last third; LAD-11; pattern 20, a gate that
       can never open: `promotion.Candidate` asks for the old rungs by name (`READ`) and for a trial count the table never charges, so a five-check PASS
       would be refused): Root: `Candidate` reads the five answers by the one rule again and the row's own answer, refuses a row judged on fewer rules
