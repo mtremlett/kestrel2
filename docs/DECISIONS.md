@@ -303,13 +303,9 @@ tsla, nvda, spcx, mstr, amd."
 
 ## 2026-11-13 — London's auction prices, and old bad days
 
-**Found.** With the twenty lines fetched, all ten US lines came in clean and complete
-from 2010. All ten London lines were parked: on up to a quarter of their days the free
-archive's open or close sat outside that day's high and low, mostly by under 2%, at worst
-20% (2MU). London records its opening and closing auctions apart from the day's trading,
-which is the likely cause. And because a line is judged on its whole history, which never
-changes, one bad day years ago (ISF has a bar on 29 April 2011, when London was shut)
-parked a line for good.
+**Found.** The ten US lines came in clean from 2010. All ten London lines were parked: on up
+to a quarter of their days the free archive's open or close sat outside the day's range (likely
+its auctions), and one old bad day parked a line for good.
 
 **Decided, first.** An open or close no more than 3% outside the day's range is taken as
 the official price, and the range is stretched to hold it; further out, the bar is still
@@ -3881,4 +3877,8 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 
 ## 2026-12-12 — the price history's 30 s wait, and the store read that stalls: carded
 His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-history-answer-heard, data-stalled-read-ends-on-the-clock; max_open_plan_boxes 22 -> 24.
+Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-12 — five-minute bars rewritten with no trace: carded
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified". data-five-minute-rewrite-kept; max_open_plan_boxes 20 -> 22.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
