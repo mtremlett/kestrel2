@@ -5,16 +5,16 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from desk import bars, conformance_tape, history, listing
+from desk import bars, conformance_tape, history, listing, paper, venues
 from desk import keeper as rounds
-from desk.history_write import clashes, green, held, keeper, main, roll
+from desk.history_write import clashes, deep, green, held, keeper, main, roll
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH
@@ -345,3 +345,69 @@ def test_a_greenkeeper_roll_reads_only_the_days_since_its_start(
     assert roll(live, LINE, now, since) == 2  # the two whole weeks since its start, built
     assert read and min(read) >= since.date()
     assert len(read) == 14  # the two weeks' days since its start, never the 7,000 before
+
+
+AAPL = next(line for line in POLLED_LINES if line.symbol == "AAPL")
+NVDA = next(line for line in POLLED_LINES if line.symbol == "NVDA")
+SAT = datetime(2026, 11, 14, 12, tzinfo=UTC)
+
+
+def pretend(asked: list[date], silent: str = "") -> Any:
+    """A broker holding three years of five-minute bars (six a weekday, from 14:30 UTC): the deep
+    page's answer, each page asked noted."""
+
+    def page(line: Line, frame: str, end: date, *_: Any) -> Any:
+        if line.symbol == silent:
+            raise history.Unheard(f"{line.symbol}: no {frame} bars heard")
+        asked.append(end)
+        days = (end - timedelta(n) for n in range(1, history.DEEP_REACH[frame] + 1))
+        return tuple(
+            Candle(
+                datetime.combine(d, time(14, 30 + 5 * i), UTC),
+                PRICE,
+                PRICE,
+                PRICE,
+                PRICE,
+                1,
+                "ibkr",
+            )
+            for d in days
+            if d.weekday() < 5 and d >= date(2023, 11, 14)
+            for i in range(6)
+        )
+
+    return page
+
+
+def test_a_deep_pull_stopped_part_way_goes_on_where_it_stopped_and_asks_no_page_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live, asked = tmp_path / bars.LIVE, list[date]()
+    monkeypatch.setattr(history, "page", pretend(asked))
+    args = (live, [AAPL], {"AAPL": 1}, "5m", 2024, SAT, lambda _: None)
+    assert deep(*args, pages=2)[0].endswith("stopped at its page limit") and len(asked) == 2
+    assert "done" in deep(*args)[0] and len(set(asked)) == len(asked) > 30  # none asked twice
+    fives = bars.five(live, AAPL, EPOCH, SAT)
+    days = {b.start.date() for b in fives}
+    assert min(days) <= date(2024, 1, 1) and len(fives) == 6 * len(days)  # each day once
+    assert days == {d for d in map(date.fromordinal, range(min(days).toordinal(), SAT.toordinal()))
+                    if d.weekday() < 5}  # fmt: skip
+    for frame, per_day in (("15m", 2), ("30m", 1)):
+        open_days = venues.sessions(AAPL.venue, min(days), SAT.date())  # no rolled bar on a holiday
+        assert len(bars.timed(live, AAPL, frame, EPOCH, SAT)) == per_day * len(open_days)
+
+
+def test_a_silent_page_is_named_and_the_next_line_still_goes_and_a_round_is_never_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live, asked = tmp_path / bars.LIVE, list[date]()
+    monkeypatch.setattr(history, "page", pretend(asked, silent="AAPL"))
+    told = deep(live, [AAPL, NVDA], {"AAPL": 1, "NVDA": 1}, "5m", 2026, SAT, lambda _: None)
+    assert "AAPL 5m: the page before 2026-11-14 unheard" in told[0] and "NVDA" in told[1] and asked
+    monkeypatch.undo()
+    monkeypatch.setattr(paper, "dial", lambda *_: pytest.fail("a page was asked in a round"))
+    first = datetime.combine(date(2026, 11, 16), conformance_tape.ROUNDS[0][0], UTC)
+    told = deep(
+        live, [AAPL], {"AAPL": 1}, "5m", 2024, first + timedelta(minutes=10), lambda _: None
+    )
+    assert "desk round" in told[0] and len(told) == 1

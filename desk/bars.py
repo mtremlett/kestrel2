@@ -398,6 +398,12 @@ OFF_IBKR = (
     " AND b.source != k.source ORDER BY k.at"
 )
 
+#: A line's oldest bar of the broker's, by the span's moment.
+OLDEST = (
+    "SELECT source, min(at) FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+    " AND at >= ? AND at < ? GROUP BY source"
+)
+
 
 def daily(path: Path, line: Line, what: str = READ, since: date = date.min) -> tuple[Bar, ...]:
     """A line's daily history from since (its whole history unless said), oldest first, only
@@ -407,6 +413,17 @@ def daily(path: Path, line: Line, what: str = READ, since: date = date.min) -> t
         Bar(date.fromordinal(at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), volume)
         for at, o, h, lo, c, volume in rows
     )
+
+
+def oldest(path: Path, line: Line, span: str) -> datetime | None:
+    """The moment of a line's oldest bar of an intraday frame (5m, 1m...) that the broker gave (a
+    pull walks back from it), none if the store holds none of the broker's or never held it."""
+    try:
+        got = _read(path, line, FIVE if span == "5m" else span, 0, 2**62, OLDEST)
+    except (FileNotFoundError, LookupError):  # reason: no store, no frame: nothing to walk from
+        return None
+    first = dict(got).get(Source.IBKR.value)
+    return None if first is None else EPOCH + timedelta(seconds=first)
 
 
 def moved_off(path: Path, line: Line) -> list[date]:
