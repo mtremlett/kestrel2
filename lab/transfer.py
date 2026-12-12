@@ -97,6 +97,7 @@ class Study:
     bare: int  #: lines whose settings showed no plateau: nothing fitted, nothing sent on
     unfitted: tuple[str, ...] = ()  #: one "<rule> on <line>: <why>" per bare line (pattern 10)
     asked: int = 0  #: the cells the study asked of its score, one per setting and line
+    unheld: tuple[str, ...] = ()  #: each held line the store lacks, named, never dropped
 
 
 def families() -> tuple[Family, ...]:
@@ -238,7 +239,8 @@ def study(
             rows += [_row(family, None, (), line, said) for line in lines]
     for family, line, setting, tried in sent:
         rows += [_row(family, line, setting, o, said, tried) for o in lines if o != line]
-    return Study(tuple(rows), len(sent), len(unfitted), tuple(unfitted), asked)
+    unheld = tuple(f"{o.symbol} on {o.venue}" for o in fit_on or () if not _keyed(o, lines))
+    return Study(tuple(rows), len(sent), len(unfitted), tuple(unfitted), asked, unheld)
 
 
 def scorer(path: Path, kept: Path, rates: Rates, door: Bars) -> Score:
@@ -298,6 +300,8 @@ def report(done: Study, lines: int, left: Sequence[str] = ()) -> tuple[str, dict
     head = [f"# Grid transfer study ({LABEL})", "", counts(done, lines), ""]
     named = [f"- {u}" for u in done.unfitted]
     out = [f"- left out, no published rule on file: {name}" for name in left]
+    if done.unheld:
+        out.append(f"- {len(done.unheld)} held lines not in the store: {', '.join(done.unheld)}")
     rows = [
         {**vars(r), "setting": [str(v) for v in r.setting], "t": None if r.t is None else str(r.t)}
         for r in done.rows
@@ -308,6 +312,7 @@ def report(done: Study, lines: int, left: Sequence[str] = ()) -> tuple[str, dict
         "fits": done.fits,
         "bare": done.bare,
         "unfitted": list(done.unfitted),
+        "unheld": list(done.unheld),
         "left_out": list(left),
         "rows": rows,
     }

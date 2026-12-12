@@ -338,3 +338,13 @@ def test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_ever
     }, "A's fit is scored on B, C and D"
     assert done.asked == len(asked) == transfer.planned(kinds, lines, lines[:2]) + 2
     assert f"{done.asked} cells asked" in transfer.counts(done, len(lines))
+
+
+def test_a_held_line_the_store_lacks_is_named_in_the_study_never_dropped() -> None:
+    held = [Line(s, "LSE", "GBP", 1) for s in (A, B, C)]
+    family = transfer.Family("r", (FIVE,), lambda s: str(s[0]))
+    done = transfer.study([family], held[:2], _asked(_score), held)
+    assert done.unheld == (f"{C} on LSE",) and done.fits == 1, "A and B fitted as before"
+    page, data = transfer.report(done, 2)
+    assert f"1 held lines not in the store: {C} on LSE" in page
+    assert data["unheld"] == [f"{C} on LSE"]
