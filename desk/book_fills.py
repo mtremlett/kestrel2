@@ -20,7 +20,7 @@ from desk.book_parts import rates_kept
 from desk.book_parts2 import fills
 from desk.broker import Fill
 from desk.lines import Line
-from desk.orders import Charges, charges, is_zoo, leg_of, strategy_of
+from desk.orders import QUOTED, Charges, charges, is_intraday, is_zoo, leg_of, strategy_of
 from desk.store import Bar
 
 T = TypeVar("T")
@@ -200,7 +200,9 @@ def _priced(
         if (fx := rates.get((fill.day, line.currency))) is None:
             return None
         leg, whole = leg_of(fill.order_id, fill.quantity), abs(fill.quantity)
-        fee = charges(line, leg, whole, fill.price, fx).part(shares, whole)
+        #: an intraday fill on a line with a quoted spread pays it; one booked without stays so
+        quoted = is_intraday(fill.order_id) and line.symbol in QUOTED
+        fee = charges(line, leg, whole, fill.price, fx, quoted).part(shares, whole)
         return fill.price * shares * fx, fee
 
     return pounds

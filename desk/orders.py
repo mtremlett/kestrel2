@@ -6,6 +6,7 @@ ONE ROUNDING POLICY for what is published of it."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -334,6 +335,15 @@ ZOO_DAY = replace(ZOO_ROOM, holdings=1)
 def is_zoo(order_id: str) -> bool:
     """Whether the order, or the stop it left, is a zoo rule's: its strategy part begins ZOO."""
     return order_id.split("-")[1:2] != [] and order_id.split("-")[1].startswith(ZOO)
+
+
+_INTRADAY = re.compile(r"^\d{8}-.+-\d{4}[BS](-.+)?$")
+
+
+def is_intraday(order_id: str) -> bool:
+    """Whether the order, or the stop or re-send it left, is an intraday rule's: bar_rounds
+    names it day-rule-line-HHMM and the side's first letter."""
+    return _INTRADAY.match(order_id) is not None
 
 
 BUYBACK = "buyback"  #: the strategy name of a short line's buy-back to flat (day._buy_back)
