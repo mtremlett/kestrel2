@@ -8,6 +8,9 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from desk import bars, keeper, keeper_live
 from desk.bars import Five, Source
@@ -131,3 +134,31 @@ def test_a_roll_reaches_the_hot_week_by_its_key_never_scanning_the_whole_hot_tab
         dst.execute("ATTACH DATABASE ? AS hot", (str(hot),))
         plan = [row[3] for row in dst.execute("EXPLAIN QUERY PLAN " + keeper_live.NEW, (0,))]
     assert not [step for step in plan if step.startswith("SCAN b")], plan
+
+
+def test_a_writer_refused_beside_a_roll_is_told_the_long_file_and_the_rolls_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Red record: 'holder unknown' at headstart 15 and keeper 14. The roll leaves its note on the
+    long database, the refusal names that file, and a round clears only its own note."""
+    hot, now, price = tmp_path / keeper.HOT, datetime(2026, 11, 16, 10, tzinfo=UTC), Decimal(5)
+    line, long = Line("BBB", "LSE", "GBP", 1), bars.files(tmp_path / keeper.HOT)[bars.DAILY]
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(line, (Five(now, price, price, price, price, 1),))
+    told: list[str] = []
+    found = keeper_live._found
+
+    def beside(dst: sqlite3.Connection, start: int) -> tuple[list[Any], list[Any], list[Any]]:
+        monkeypatch.setattr(bars, "WAIT", 0.05)
+        with pytest.raises(bars.NoRound) as refused, bars.writing(hot, Source.IBKR) as kept:
+            kept.timed(line, "1h", (Timed("1h", now, price, price, price, price, 1),))
+        told.append(str(refused.value))
+        return found(dst, start)
+
+    monkeypatch.setattr(keeper_live, "_found", beside)
+    keeper_live.roll(hot)
+    assert str(long) in told[0] and "source roll" in told[0] and "unknown" not in told[0]
+    assert not long.with_name(long.name + ".holder").exists()  # the roll cleared its own note
+    words = bars.leave_note(long, "other")  # a later holder's note is never cleared by an old round
+    bars.clear_note(long, "pid 0 job old source roll")
+    assert long.with_name(long.name + ".holder").read_text("utf-8") == words

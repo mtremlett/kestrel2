@@ -112,6 +112,22 @@ def _holder(file: Path) -> str:
         return "holder unknown"
 
 
+def leave_note(file: Path, source: str) -> str:
+    """Note beside a database that this job holds it, for the source named; the note's words."""
+    words = f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} source {source}"
+    _note(file).write_text(words, encoding="utf-8")
+    return words
+
+
+def clear_note(file: Path, words: str) -> None:
+    """Clear the note beside a database if it is still the holder's own: never the next holder's."""
+    try:
+        if _note(file).read_text(encoding="utf-8") == words:  # bounded: a one-line note
+            _note(file).unlink(missing_ok=True)
+    except FileNotFoundError:
+        return
+
+
 class Round:
     """One round of a writer, open: what it is given lands when the round ends, each bar
     kept with the round's one source."""
@@ -119,6 +135,7 @@ class Round:
     def __init__(self, held: Mapping[str, sqlite3.Connection], source: Source, path: Path) -> None:
         self._held, self._source, self._path = held, source, path
         self._begun: set[str] = set()
+        self.notes: dict[str, str] = {}  #: each held home's own note words
 
     def _db(self, home: str) -> sqlite3.Connection:
         """The database of a home, its write lock taken at the round's first use of it: a round
@@ -133,13 +150,9 @@ class Round:
             except sqlite3.OperationalError as refusal:
                 held = files(self._path)[home]
                 raise NoRound(
-                    f"{self._path}: no round begun: {refusal} (held by: {_holder(held)})"
+                    f"{held}: no round begun: {refusal} (held by: {_holder(held)})"
                 ) from refusal
-            _note(files(self._path)[home]).write_text(
-                f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'}"
-                f" source {self._source.value}",
-                encoding="utf-8",
-            )
+            self.notes[home] = leave_note(files(self._path)[home], self._source.value)
             for table in SCHEMA:
                 one.execute(table)
             if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
@@ -333,8 +346,8 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                     for home in round_._begun:  # SQLite dropped one database's round: none lands
                         held[home].rollback()
         finally:  # the commit or rollback has ended, the hold is released: the note goes now
-            for home in round_._begun:
-                _note(files(path)[home]).unlink(missing_ok=True)
+            for home, words in round_.notes.items():
+                clear_note(files(path)[home], words)
 
 
 T = TypeVar("T")  #: what a bounded piece of work gives
