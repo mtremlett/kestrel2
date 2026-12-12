@@ -197,9 +197,16 @@ def test_a_pooled_cell_is_judged_among_its_rules_lines_eased_or_not(
         datetime(2026, 11, 14, tzinfo=UTC),
         tmp_path,
     )
-    (row,) = ladder_pool._group(task)
+    ((row,), _) = ladder_pool._group(task)
     assert "error" not in row and "answer" in row
     assert "times 1 trials" in row["rungs"]["luck"][1], "its family, from the folder's registers"
+
+    def _breaks(*_: Any) -> Any:
+        raise IndexError("an empty tape")
+
+    monkeypatch.setattr(ladder_pool, "leave", _breaks)
+    ((again,), handed) = ladder_pool._group(task)
+    assert again == row and not handed.firsts, "a break in handing over leaves rows whole"
 
 
 def test_the_pool_yields_memory_with_fewer_tasks_at_once_down_to_one_and_grows_back() -> None:
@@ -475,7 +482,7 @@ def test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells(
     monkeypatch.setitem(ladder_pool._held, "pounds", {})
     monkeypatch.setattr(ladder, "_one", lambda *_: (_ for _ in ()).throw(MemoryError("out")))
     cells = _cells(VUSA, ISF, AAPL)
-    rows = ladder_pool._group((cells, cells, (1, 1), [None] * 3, FAULT_AT, Path("unused")))
+    rows, _ = ladder_pool._group((cells, cells, (1, 1), [None] * 3, FAULT_AT, Path("unused")))
     assert [row["cell"] for row in rows] == [batch.row(c) for c in cells]
     assert all(row["error"] == "MemoryError: out" and "key" not in row for row in rows)
     said, shown = ladder_parts.faults(rows)
@@ -497,7 +504,7 @@ def test_a_worker_holds_no_lines_bars_after_its_group_ends(monkeypatch: pytest.M
         for n in (2, 20):
             group = [replace(one, end=one.end - timedelta(days=k)) for k in range(n)]
             task = (group, group, (1, 1), [None] * n, FAULT_AT, Path("unused"))
-            assert all("key" in row for row in pool.submit(ladder_pool._group, task).result())
+            assert all("key" in row for row in pool.submit(ladder_pool._group, task).result()[0])
             assert not cell._HASHED, f"after {n} cells' groups a worker holds {len(cell._HASHED)}"
             for c in group:
                 pool.submit(ladder_pool._warm, (c, None)).result()
@@ -521,7 +528,7 @@ def test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_row
     monkeypatch.setattr(ladder_pool, "_warm", lambda _: None)
     monkeypatch.setattr(ladder, "_one", lambda c, *_: {"cell": batch.row(c)})
     real = ladder_pool._group
-    serial = real(task)
+    serial = real(task)[0]
     monkeypatch.setattr(ladder_pool, "_group", lambda t: (meet.wait(), real(t))[1])
     with ThreadPoolExecutor(3) as inner:
         pool = ladder_pool.Yielding(inner, 3, PLENTY)  # type: ignore[arg-type]
