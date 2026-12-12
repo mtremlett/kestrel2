@@ -497,7 +497,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-polled-round-own-deadline; outcome: fl; evidence: job-keeper-polled-5; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
 - [x] **The keeper's five-minute round stops waiting after its own time limit, names each London or US line that did not answer, and keeps the rest, so one slow broker answer can no longer get the whole keeper job killed at 240 seconds**
       {id: data-five-minute-round-own-deadline; outcome: fl; evidence: job-keeper; files: desk/keeper_live.py, desk/keeper.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others}
-- [ ] **Years of five-minute and one-minute prices for seven easily traded lines, free from IBKR, so a short-term rule can be judged on them at all**
+- [x] **Years of five-minute and one-minute prices for seven easily traded lines, free from IBKR, so a short-term rule can be judged on them at all**
       (his Sat 12 Dec "we must test strategies that require 1min, 5min, 10m, 15m 30m data for scalping strategies"; asked of the paper gateway 12 Dec:
       five-minute bars of SPY of June 2006 and one-minute bars of June 2016, a month of five-minute bars in 1.2 s, a week of one-minute bars in 1.6 s, while
       the store holds five-minute bars from 13 Jan 2026 only, and `history.PAGES`'s words "IBKR's deepest history per bar size (1 min: a month ...)" are wrong).
@@ -1298,7 +1298,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-never-short; outcome: fl; evidence: records-2026-12-08; files: desk/simcity.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_world_whose_stop_sells_a_share_no_side_holds_breaks_the_never_short_promise}
 - [x] **A line found short names the order that sold more than its buy, so the next oversold day points at its cause** (red record records-2026-12-08: `day.short` told "the ledger sells 62 but bought 61 of MSTR" with all 11 sale ids, while the fault was one order, `20261207-zoo_micro_pullback_5m-MSTR-1920B-stop`, selling 2 shares for a buy of 1; pattern 10, a fault that hides its cause): the finding sums the whole ledger, so the guilty order sits among every old sale. Root: `day.short` names each stop or sale order whose fills sold more than its buy's shares, with both numbers, before the sums. Gate, written first: a ledger where one buy of 1 has its stop fill twice names that stop's order id, "sold 2 for a buy of 1"; a ledger where every sale matches its buy names no order. Model: sonnet.
       {id: money-short-names-oversold-order; outcome: fl; evidence: records-2026-12-08; files: desk/day.py, tests/unit/test_day.py; check: tests/unit/test_day.py::test_a_short_line_names_the_stop_that_sold_more_than_its_buy}
-- [ ] **A trade made and closed inside one day can be charged its share's own real spread, as IBKR quoted it, instead of one guess for every line**
+- [x] **A trade made and closed inside one day can be charged its share's own real spread, as IBKR quoted it, instead of one guess for every line**
       (his Sat 12 Dec "scalping strategies"; every line is charged 0.11% half spread and 0.11% slippage a leg, about 0.52% a US round trip, and check 1 asks twice
       the costs, so about 1% a trade, which no five-minute rule makes; the DECISIONS entry of 12 Dec, "an intraday trade pays its line's own quoted spread", gives the
       options and the risk). Root: `desk/orders_parts.py` holds one table, `QUOTED`, each line's half spread as IBKR quoted it: the dearer of the widest
@@ -3459,7 +3459,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rule PASSes, the same rule three times as wild FAILs; a pool whose own fall is inside the limit and whose five-line book's is not FAILs;
       twenty-five years of the same days fail no more than fifteen; the same seed, the same fall. The night job is untouched. A6 blind review. Model: opus.
       {id: rungs-montecarlo-fails-a-rule; outcome: ag; evidence: his-2026-12-12, LAD-01; after: rungs-basket-days-marked; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_book_whose_resampled_fall_passes_the_accounts_limit_fails_the_rung}
-- [ ] **The five checks' one rule, written once: five named answers in, PASS, PAPER TRIAL or FAIL out** (first third of rungs-five-checks, set aside
+- [x] **The five checks' one rule, written once: five named answers in, PASS, PAPER TRIAL or FAIL out** (first third of rungs-five-checks, set aside
       12 Dec 10:32: "plainly over one session"; his Sat 12 Dec "Yes, five checks"; red record: EPON's table, no pooled rule can pass): the bars are the
       DECISIONS entry of 12 Dec, "five checks and a paper trial", word for word. Root: `lab/verdict.py` gains one pure rule over five named answers
       (costs, luck, years, market, survival), each bar a constant there once, and the two reads no module has yet, each on a book's dated daily gains:
