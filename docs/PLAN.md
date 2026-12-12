@@ -993,22 +993,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-faults-link-before-send; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_before_the_send_is_built_for_every_link_class_and_keeps_its_promises}
 - [x] **A US market crash after London shuts halts buying** (EMG-01 EMG-03)
       {id: money-watch-us-after-london; files: desk/watch.py, tests/unit/test_watch.py; check: tests/unit/test_watch.py::test_a_us_crash_read_after_london_shuts_halts_buying}
-- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line** (Q2, canon B4; failure
-      pattern 20): `lab/slippage.py` `measure` looks each fill up in `LINES` (the desk's own lines) and raises "no line" on any
-      other, so one zoo fill of a line the master trades beyond the desk's (`lines.TRADED`, which the zoo picks from and
-      which money-zoo-his-ten widens) stops the whole cost report. Root: `measure` looks fills up, and orders its rows, by
-      `TRADED`, the one list of every line the desk may trade; a symbol no traded line has is still refused by name.
-      Gate, written first: with TRADED holding a line beyond LINES, a fill of it is measured and the others' rows are as
-      before. Model: sonnet.
+- [x] **The cost measurement counts every line the desk may trade, never stopping on a zoo line**
       {id: money-slippage-traded-lines; files: lab/slippage.py, tests/unit/test_lab_slippage.py; check: tests/unit/test_lab_slippage.py::test_a_fill_of_a_line_the_zoo_alone_trades_is_measured_never_refused}
-- [x] **The INCUBATE file refuses a symbol no traded line has, naming it** (Phase 5 small-size paper, B6; canon A2
-      validate at the boundary, A4 fail loudly): `incubation.handed` takes every word after a rule's name as a symbol
-      unchecked, and `trade` meets it only through `mine.symbols & due.keys()`, so a mistyped symbol in his hand-written
-      file leaves that rule trading nothing without a word. Root: `handed` refuses a symbol no line in `lines.TRADED` has,
-      naming the file, the rule and the symbol, as it refuses an unknown rule; `rounds` already tells him "INCUBATE
-      refused". The test with the made-up symbols A, B and C is re-pinned to real lines (valid input, never weakened).
-      Gate, written first: a file naming VUAG and a symbol on no line is refused naming that symbol. A6 blind review
-      (money path). Model: sonnet.
+- [x] **The INCUBATE file refuses a symbol no traded line has, naming it**
       {id: money-incubate-symbols-named; files: desk/incubation.py, tests/unit/test_incubation.py; check: tests/unit/test_incubation.py::test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it}
 - [x] **The day's record keeps the incubating rules' profit and worth apart, beside the desk's and the zoo's** (R-MONEY-87;
       Phase 5 small-size paper, canon B6; zoo-own-side's split, #2896): `day_parts.sides` prices only `book.Side.DESK` and
@@ -2466,6 +2453,10 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       the table is not FAIL, and enters a rule's variants only as that rule is begun. Gate, written first: a chain of a planted set leaves the set's results and heartbeat
       byte for byte as they were; one asked beside a live pass is refused; a failed rule is given no variant and no trial. A6 blind review. Model: opus.
       {id: grid-chain-own-place; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, lab/sweep.py, tests/unit/test_lab_chain.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_chain.py::test_a_chain_leaves_its_sets_own_results_and_heartbeat_untouched}
+- [ ] **A chain asked while its set's pass is running is refused by name, and never touches the pass's files** (re-cut of set-aside grid-chain-own-place, which ended BLOCKED on `lab/ladder.py`, a RUNGS file; this box keeps only what `lab/chain.py` and `lab/sweep.py` own). Root: `chain.main` and `chain.sweep` open the set's plan with no look at the pass's own lock (`sweep.LOCK`, `sweep.HOLDER`), so on 12 Dec the held pass 37688 and the chain wrote beside each other and grid-held stopped. The chain reads the lock the pass holds, says so with the holder's process id, and chains nothing that run. Gate, written first: with the lock held by a planted pass, `chain.main` exits without a cell run, names the holder, and leaves the set's results and heartbeat byte for byte as they were. A6 blind review. Model: opus.
+      {id: grid-chain-refuses-live-pass; outcome: ag; files: lab/chain.py, lab/sweep.py, tests/unit/test_lab_chain.py, tests/unit/test_lab_sweep.py; evidence: job-grid-held-2026-12-12, LAD-13; check: tests/unit/test_lab_chain.py::test_a_chain_asked_beside_a_live_pass_is_refused_by_name_and_leaves_its_files_as_they_were}
+- [ ] **The chain gives no variants, and enters no trial, to a rule whose pooled answer in its set's table is FAIL** (re-cut of set-aside grid-chain-own-place, which ended BLOCKED on `lab/ladder.py`; the register's own file stays RUNGS's). Root: `chain.cells` makes every variant of every ranged rule on every line, so a rule the set already failed cost 3,784,590 trials on 12 Dec and weeks of cells, and every one is charged to the set's luck count. `_walk` reads the rule's pooled row (`cell[1] == basket.NAME[0]`, its `answer`) and skips a rule whose answer is FAIL, by name in the chain's one line. Gate, written first: a planted table of one FAIL rule and one INCUBATE rule gives variants of the second only; the FAIL rule is named as left out and none of its variants is counted. A6 blind review. Model: opus.
+      {id: grid-chain-widens-unfailed-only; outcome: ag; files: lab/chain.py, tests/unit/test_lab_chain.py; evidence: job-grid-held-2026-12-12, LAD-13; check: tests/unit/test_lab_chain.py::test_a_rule_whose_pooled_answer_is_fail_is_given_no_variant_and_no_trial}
 
 ### The rungs lane's book
 
