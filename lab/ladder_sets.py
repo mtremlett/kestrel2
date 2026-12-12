@@ -3,7 +3,8 @@ set by its word, its plan and its judge, each set in its own module, so a new se
 one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1, `leveraged` set LEV,
 `intraday` set INTRADAY (five-minute rules), `variants`
 names set VAR's trials and `trawl` judges the trawl's winners (set
-TRAWL); `gap` studies his lines' nights against their days (set GAP); `power` reads the ladder's
+TRAWL); `ten1` and `ten2` pool the first two sets of ten catalogue rules;
+`gap` studies his lines' nights against their days (set GAP); `power` reads the ladder's
 power curve on planted edges and noise (set POWER, `lab/power.py`). Every table is PRE-REVIEW until
 the blind review (R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone
 once (LAD-09), through the one door. A set refused by its pre-flight for gaps in its inputs exits
@@ -29,6 +30,7 @@ from lab import (
     ladder_set_first,
     ladder_set_gap,
     ladder_set_lev,
+    ladder_set_tens,
     ladder_set_trawl,
     ladder_set_var,
     power,
@@ -63,6 +65,8 @@ SETS = {
     "intraday": Set(
         None, lambda home: intraday.judge_set(home, ladder_set_epon.store(home).pounds)
     ),
+    "ten1": Set(ladder_set_tens.PLANS[0], partial(ladder_set_tens.judge, n=1)),
+    "ten2": Set(ladder_set_tens.PLANS[1], partial(ladder_set_tens.judge, n=2)),
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
     "trawl": Set(ladder_set_trawl.TRAWL, ladder_set_trawl.judge),
     "gap": Set(None, ladder_set_gap.judge),  #: his lines, the night against the day: a study
