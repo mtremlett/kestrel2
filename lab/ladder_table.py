@@ -165,8 +165,9 @@ def baskets(
             lines, Settings(CAPITAL), pounds, _made(rule, behind, bars), handed.books
         )
         folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
-        #: the folds and the stress are the rule's; the declared rungs read on the trades alone
-        ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
+        #: the folds, stress and Monte Carlo are the rule's; the rest read on the trades alone
+        mc = ("montecarlo", basket.carlo(list(held.values()), pounds, rule))
+        ran = (("folds", folded), ("stress", (stressed, why)), mc, *basket.read_off(firsts))
         against = _against(firsts[0], bars, pounds, held.values())
         pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against))
     looks = len(pooled) + unjudged

@@ -118,15 +118,32 @@ GOLDEN = [
 
 
 #: rung 12, the basket (L18, easing 2): the fixture book's one rule, its two lines pooled
+#: B5, 12 Dec (his "five checks"): the answer is the five alone, so the folds' WEAK and the rest are
+#: information and it is a PASS, where the old scorecard said INCUBATE; luck and years are read on
+#: the marked days, and survival is the lesser of the stress and the Monte Carlo (five places).
 BASKET = (
-    "INCUBATE",
+    "PASS",
     {
         "first": (
             "PASS",
             f"158 trades judged, their mean gain {COST} 4.48 standard errors above nothing; "
             "30 trades and 2 asked",
         ),
-        "luck": ("PASS", "its chance of 7.1e-06, times 1 trials, is 7.1e-06; 0.05 or under asked"),
+        "luck": ("PASS", "6134 marked days, 3.16 standard errors asked of the 1 rules tried"),
+        "years": (
+            "PASS",
+            "the last 5 whole years together above nothing, none 2.0 standard errors below",
+        ),
+        "montecarlo": (
+            "PASS",
+            "worst fall 8.0% (95th of 1000 10-year paths), books of 5 places, limit 15%",
+        ),
+        "survival": (
+            "PASS",
+            "the lesser of the stress, worst: a black swan's night, waking 2020-07-29 lost "
+            "207.97 pounds; the limit is 400.00; untested: the 2008 crash, and the Monte Carlo, "
+            "worst fall 8.0% (95th of 1000 10-year paths), books of 5 places, limit 15%",
+        ),
         "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
         "yearly": ("PASS", "a yearly Sharpe of 1.09; over 2.0 is doubted"),
         "folds": (
