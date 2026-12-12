@@ -21,7 +21,8 @@ generic. The winner names the lines it was pooled over (`Winner.lines`).
 pass's journals, each read once for all its rows (`laid`), every cell that failed or never ran
 named, never a quiet hole.
 
-`write` puts the board in `trawl-winners.json` for the ladder: every winner with its setting,
+`write` puts the board in `trawl-winners.json` for the ladder: every ticker winner (the pooled
+`generic` winners beside them, a line the ladder's store does not hold) with its setting,
 depth, trial count, deflated chance, yearly Sharpe and its worst fold's in-sample and
 out-of-sample t side by side, and every line refused with its reason.
 """
@@ -32,16 +33,18 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from desk.lines import Line
 from lab import basket, batch, cell, deflated, luck, plateau, variants
+from lab import verdict as five
 from lab.cell import Cell, Record
 from lab.folds import Walked
 from lab.plateau import Grid, Setting
-from lab.rung import Answer, Verdict
+from lab.rung import Answer, Priced, Verdict
 from lab.spec import Spec
 
 Walk = Callable[[Verdict], Walked[Verdict]]  #: a setting's folds, the in-sample before each
@@ -156,18 +159,18 @@ def generic(
     grid: Grid,
     by_line: Mapping[str, Mapping[Setting, Verdict]],
     trials: int,
-    walk: Walk,
     rerun: Rerun,
 ) -> Winner | Refused:
-    """The rule's one generic setting: its lines pooled setting by setting and judged as one
-    surface, refused as ticker-specific unless it passes by itself on LEAST_LINES lines."""
+    """The rule's one generic setting: its lines pooled setting by setting, the centre of the
+    pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused as
+    ticker-specific unless it passes by itself on LEAST_LINES lines."""
     if len(by_line) < LEAST_LINES:
         raise ValueError(f"row {row}: {len(by_line)} lines pooled, {LEAST_LINES} or more")
     named = sorted(by_line)
     settings = {s for tried in by_line.values() for s in tried}
     pooled = {s: basket.pool([by_line[n][s] for n in named if s in by_line[n]]) for s in settings}
     centre = plateau.choose(grid, pooled)
-    out = _judged(row, ALL, centre, len(pooled), trials, walk, rerun, GENERIC)
+    out = _pooled(row, centre, len(pooled), trials, rerun)
     if not isinstance(out, Winner):
         return out
     at = {n: v for n in named for s, v in by_line[n].items() if tuple(map(str, s)) == out.setting}
@@ -176,6 +179,45 @@ def generic(
     if len(at) < LEAST_LINES or not basket.pool(rest).passed:
         return Refused(ALL, row, f"ticker-specific: carried by {carrier}", GENERIC)
     return replace(out, lines=len(at))
+
+
+def _book(trades: Sequence[Priced]) -> list[tuple[date, float]]:
+    """A pooled book's pounds after costs on each weekday, from its first buy to its last sale:
+    the dated gains the five checks read (a day with no sale is a day of nothing)."""
+    sold: dict[date, float] = {}
+    for trade in trades:
+        sold[trade.held[1]] = sold.get(trade.held[1], 0.0) + float(trade.gross - trade.costs.total)
+    first, last = min(t.held[0] for t in trades), max(sold)
+    days = (first + timedelta(n) for n in range((last - first).days + 1))
+    return [(day, sold.get(day, 0.0)) for day in days if day.weekday() < 5 or day in sold]
+
+
+def _pooled(
+    row: str, centre: plateau.Chosen, settings: int, trials: int, rerun: Rerun
+) -> Winner | Refused:
+    """The pooled centre of a generic row, asked what the ladder asks of any book: its luck, at
+    the whole family's trial count, and its years, never a plateau or a fold of its own."""
+    if trials < settings:
+        raise ValueError(f"row {row}: {trials} trials for {settings} settings tried")
+    verdict = centre.verdict
+    one = deflated.read(luck.correct([verdict], trials - 1), None)[0]
+    if one.yearly is None or one.yearly > five.SHARPE_STOP or not verdict.trades:
+        return Refused(ALL, row, f"yearly Sharpe {one.yearly}, over the flag or none", GENERIC)
+    gains = _book(verdict.trades)
+    said = {"luck": five.luck_answer(gains, trials), "years": five.years_answer(gains)}
+    if any(answer is not Answer.PASS for answer in said.values()):
+        return Refused(ALL, row, f"not believed on the five checks: {_named(said)}", GENERIC)
+    again = rerun(verdict)
+    if (again.trades, again.t) != (verdict.trades, verdict.t):
+        return Refused(ALL, row, "the desk's engine, run again, gives other trades", GENERIC)
+    return Winner(
+        ALL, row, verdict.key.cell.strategy, tuple(map(str, centre.setting)), centre.depth,
+        trials, one.deflated, one.yearly, None, None, GENERIC,
+    )  # fmt: skip
+
+
+def _named(said: Mapping[str, Answer]) -> dict[str, str]:
+    return {name: answer.name for name, answer in said.items()}
 
 
 def _judged(
@@ -196,7 +238,7 @@ def _judged(
         return Refused(line, row, f"no plateau: the deepest setting is {centre.depth} deep", kind)
     one = deflated.read(luck.correct([verdict], trials - 1), None)[0]
     if one.least is not Answer.PASS or one.sharpe is None or one.yearly is None:
-        said = {name: answer.name for name, answer in one.rungs.items()}
+        said = _named(one.rungs)
         return Refused(line, row, f"not believed after costs: {said}", kind)
     walked = walk(verdict)
     worst = walked.worst
@@ -220,9 +262,11 @@ def write(path: Path, board: list[Winner | Refused]) -> None:
     doubled = sorted(pair for pair, times in Counter(lines).items() if times > 1)
     if doubled:
         raise ValueError(f"a line and row twice on one board: {doubled}")
-    winners = [asdict(one) for one in board if isinstance(one, Winner)]
+    won = [one for one in board if isinstance(one, Winner)]
+    winners = [asdict(one) for one in won if one.kind == TICKER]  #: the ladder takes these up
+    pooled = [asdict(one) for one in won if one.kind == GENERIC]  #: a line of no store: kept apart
     refused = [asdict(one) for one in board if not isinstance(one, Winner)]
-    rows = {"code": cell.LOADED, "winners": winners, "refused": refused}
+    rows = {"code": cell.LOADED, "winners": winners, "generic": pooled, "refused": refused}
     path.write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 

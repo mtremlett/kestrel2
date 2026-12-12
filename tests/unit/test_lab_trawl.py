@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
-from test_lab_plateau import _verdict
 from test_lab_rung import POUND, _bars, _walk, line_of
 from test_lab_sweep import _keep
+from test_lab_trawl_board import _world
 
 from desk import bars
 from desk.lines import Line
@@ -139,12 +139,15 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
     said = trawl.board(book, made, register, kept, judging, (), taken)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+    assert [(w["line"], w["setting"]) for w in board["generic"]] == [
+        ("ALL", ["20", "10"])
+    ]  # no fold read
     assert board["winners"] == [], "every setting passes the first rung, its worst fold is thin"
     assert [(r["line"], r["reason"][:16]) for r in board["refused"]] == [
         ("VUSA.LSE", "worst fold THIN,"), ("VUSA.LSE", "the first rung c"),
         ("ISF.LSE", "1 of 9 settings "), ("ISF.LSE", "the first rung c"),
-        ("ALL", "under 2 lines wi"), ("ALL", "the first rung c")]  # fmt: skip
-    assert said == "trawl board: 0 winners, 6 refused, 0 faulted, 1 cells failed"
+        ("ALL", "the first rung c")]  # fmt: skip
+    assert said == "trawl board: 1 winners, 5 refused, 0 faulted, 1 cells failed"
 
     for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
         broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
@@ -160,14 +163,14 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     trawl.run(later_plan, Preset.QUICK, register, tmp_path, tmp_path, lambda *_: done)
 
     def passes(record: Any) -> Any:  # every setting passes, so a winner is crowned
-        return _verdict("0.02", record.key.cell.strategy, record.key.cell.line.symbol, (0, 3650))
+        return _world(record.key.cell.line.symbol, 0.0008, 0, record.key.cell.strategy)
 
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
     said = trawl.board(book, made, register, kept, crowned, (), {"ISF.LSE"})  # VUSA's untaken
     assert (
         said.startswith(
-            "trawl board: 1 winners"
-        )  # ISF wins on a stop: its own exit lacks a setting
+            "trawl board: 2 winners"
+        )  # ISF wins on a stop (its own exit lacks a setting), and the pooled row
         and trawl.UNTAKEN in (tmp_path / BOARD).read_text()
     )
     trawl.board(book, made, register, kept, crowned, (), taken)
@@ -275,16 +278,17 @@ def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Pa
         batch.run(cells, read, sweep.journal(kept, line))
 
     def passes(record: Any) -> Any:  # every setting passes, on both lines
-        return _verdict("0.012", record.key.cell.strategy, record.key.cell.line.symbol, (0, 3650))
+        return _world(record.key.cell.line.symbol, 0.0008, 0, record.key.cell.strategy)
 
     taken = {f"{line.symbol}.{line.venue}" for line in lines}
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
     trawl.board(book, made, register, kept, crowned, (), taken)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
-    assert [(w["line"], w["kind"]) for w in board["winners"]] == [("ALL", "generic")]
-    assert sorted(r["line"] for r in board["refused"]) == ["ISF.LSE", "VUSA.LSE"]  # beside it
+    assert [(w["line"], w["kind"]) for w in board["generic"]] == [("ALL", "generic")]
+    assert {w["kind"] for w in board["winners"]} == {"ticker-specific"}  # the ladder reads these
+    assert sorted(w["line"] for w in board["winners"]) == ["ISF.LSE", "VUSA.LSE"]  # beside it
     lone = {lines[0]: made[lines[0]]}  # one line is never pooled
-    assert trawl.board(book, lone, register, kept, crowned, (), taken).startswith("trawl board: 0")
+    assert trawl.board(book, lone, register, kept, crowned, (), taken).startswith("trawl board: 1")
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     assert [r["line"] for r in refused if r["kind"] == "generic"] == ["ALL"]
     assert [r["reason"][:11] for r in refused if r["kind"] == "generic"] == ["under 2 lin"]
