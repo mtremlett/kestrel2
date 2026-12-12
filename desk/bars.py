@@ -27,13 +27,15 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from collections.abc import Collection, Iterable, Iterator, Mapping
-from contextlib import ExitStack, closing, contextmanager
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import ExitStack, closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from multiprocessing import TimeoutError as MPTimeout
+from multiprocessing.pool import ThreadPool
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from desk.bars_form import barred, entered, restated
 from desk.bars_parts import CLOSES as CLOSES
@@ -45,7 +47,7 @@ from desk.bars_parts import SOURCES as SOURCES
 from desk.bars_parts import WITHDRAW as WITHDRAW
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
-from desk.bars_parts import named, within
+from desk.bars_parts import named
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL as FILL
 from desk.bars_schema import HELD as HELD
@@ -334,6 +336,27 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
             finally:
                 for home in round_._begun:  # the round's note goes as its hold does
                     _note(files(path)[home]).unlink(missing_ok=True)
+
+
+T = TypeVar("T")  #: what a bounded piece of work gives
+
+
+def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], T]) -> T:
+    """Run `work` on a daemon thread of its own and give its answer, or if it has not ended in
+    `seconds` by the wall clock, whatever SQLite is doing (a lock, a checkpoint, a read taking no
+    step), interrupt the connection it has opened and raise StoreWait with `told`: the caller is
+    never held past its limit. `work` is handed a list to put its connection in."""
+    held: list[sqlite3.Connection] = []
+    pool = ThreadPool(1)
+    try:
+        return pool.apply_async(work, (held,)).get(seconds)
+    except MPTimeout:
+        with suppress(sqlite3.ProgrammingError):  # the read ended that very moment
+            for one in held:
+                one.interrupt()
+        raise StoreWait(f"{told} did not end within {seconds} seconds") from None
+    finally:
+        pool.close()  # never joined: a worker still blocked must not hold the caller
 
 
 def _read(

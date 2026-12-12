@@ -13,13 +13,11 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib import contextmanager, suppress
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
-from multiprocessing import TimeoutError as MPTimeout
-from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from statistics import median_low
 from typing import TypeVar
@@ -29,7 +27,6 @@ from desk.lines import Line
 from desk.spans import Five, Timed
 from desk.store import FAR, JUMP, STRETCH
 
-T = TypeVar("T")  #: what a bounded piece of work gives
 B = TypeVar("B", bound=Five | Timed)  #: a bar of the five-minute kind or of any other span
 
 
@@ -125,24 +122,6 @@ READ = (
 
 class StoreWait(sqlite3.OperationalError):
     """A wait for a store's lock reached its limit: the waiter, the database, the seconds."""
-
-
-def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], T]) -> T:
-    """Run `work` on a daemon thread of its own and give its answer, or if it has not ended in
-    `seconds` by the wall clock, whatever SQLite is doing (a lock, a checkpoint, a read taking no
-    step), interrupt the connection it has opened and raise StoreWait with `told`: the caller is
-    never held past its limit. `work` is handed a list to put its connection in."""
-    held: list[sqlite3.Connection] = []
-    pool = ThreadPool(1)
-    try:
-        return pool.apply_async(work, (held,)).get(seconds)
-    except MPTimeout:
-        with suppress(sqlite3.ProgrammingError):  # the read ended that very moment
-            for one in held:
-                one.interrupt()
-        raise StoreWait(f"{told} did not end within {seconds} seconds") from None
-    finally:
-        pool.close()  # never joined: a worker still blocked must not hold the caller
 
 
 @contextmanager
