@@ -3,15 +3,13 @@ pooled as one portfolio at the desk's sizing, beside each line reported as it is
 
 The lines' priced trades (each line's first rung, sized by the desk's sizer from the one capital
 number) are one trial of the rule: the first rung's own rule on the pooled after-cost gains, the
-luck and the deflated Sharpe charged the set's baskets, one look a rule (L18). A line too thin to be
-judged alone adds its trades to the basket. Only the ladder's EASED switch (`lab/verdict.py`) asks
-for it; its row stands among the rule's lines in the table and is the row that decides (O193).
+luck and the deflated Sharpe charged the set's baskets, one look a rule (L18). Only the ladder's
+EASED switch (`lab/verdict.py`) asks for it; its row is the row that decides (O193).
 
-EVERY RUNG A LINE IS ASKED (easing 2 changes what is judged, never which rungs). `asked` reads them
-from where each is declared. The basket reads its own from its pooled trades and its market; the
-rest (`handed`) only the ladder runs, and hands in a `LadderRungs`, which can name no other (a
-rung that reads the trades alone is read on the pooled trades, `read_off`). One not said is listed
-unrun, so the basket goes nowhere; a hard fail stops it (`verdict.stops`).
+EVERY RUNG A LINE IS ASKED (`asked`, read from where each is declared). The basket reads its own
+from its pooled trades and its market; the rest (`handed`) only the ladder runs, and hands in a
+`LadderRungs` (a rung that reads the trades alone is read on the pooled trades, `read_off`). One
+not said is listed unrun, so the basket goes nowhere; a hard fail stops it (`verdict.stops`).
 
 THE RETAIL RUNG (EASING 4, R-RUNNER-225, 229): does the basket beat simply holding its market, on
 risk, as one retail trader would feel it? The basket's days and the market's, each a part of the
@@ -23,14 +21,15 @@ FAULT; under MIN_TRADES days, THIN. Refused loudly: series of different lengths,
 
 THE DAYS (`days`). The market's day is its close over the close before, in pounds at each day's
 rate. The basket's day is what its holdings gained that day, marked close over close (first day
-from the buy's fill, last to the sale's, each leg's costs on its own day: `ladder_parts.marked`),
-a part of the capital. BEHIND THE LADDER'S ONE SWITCH: `grade` answers only while EASED is on.
-It lives here, never as a `rung_*` module: it reads the market's days (rungs-each-rung).
+from the buy's fill, last to the sale's, each leg's costs on its own day: `marked`), a part of
+the capital. `grade` answers only while EASED is on; it is no `rung_*` module (rungs-each-rung).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -40,6 +39,7 @@ from typing import Any
 from desk import venues
 from desk.command import CAPITAL
 from desk.lines import Line
+from desk.orders import Leg
 from desk.store import Bar
 from lab import batch, deflated, ladder_parts, rung, verdict
 from lab.cell import Cell
@@ -116,6 +116,33 @@ class Hole(ValueError):
     """A session of the market's venue that a sale is booked to, without the market's bar."""
 
 
+def marked(
+    lines: Iterable[tuple[Verdict, Sequence[Bar]]], pounds: Rates
+) -> defaultdict[date, Decimal]:
+    """The lines' trades' pounds by day, marked to each close: the first day from the buy's fill,
+    the last to the sale's, each leg's costs on its own day; a trade's days add to its gain after
+    costs. A day of a trade its line holds no bar for is refused by name."""
+    book = defaultdict[date, Decimal](Decimal)
+    for first, own in lines:
+        line, held = first.key.cell.line, [bar.day for bar in own]
+        for p in first.trades:
+            buy, sale = p.held
+            run = held[bisect_left(held, buy) : bisect_right(held, sale)]
+            if run[:1] != [buy] or run[-1:] != [sale]:
+                raise ValueError(f"{line.symbol} holds no bar on {buy} or {sale}, a trade's day")
+            price = p.paid / (p.shares * rung.rate(line, pounds, buy))
+            bought = rung.leg(line, pounds, p.shares, Leg.BUY, price, buy)[1].total
+            at = (
+                own[bisect_left(held, day)].close * rung.rate(line, pounds, day) for day in run[:-1]
+            )
+            worth = [p.paid, *(p.shares * value for value in at), p.received]
+            for day, now, before in zip(run, worth[1:], worth, strict=False):
+                book[day] += now - before
+            book[buy] -= bought
+            book[sale] -= p.costs.total - bought
+    return book
+
+
 def days(against: Against, lines: int) -> tuple[list[float], list[float]]:
     """Each of the basket's `lines` holds CAPITAL over `lines` of the one capital, so a day's pounds
     (`against.book`) are a part of that part. The basket's days and its market's, paired, from the
@@ -179,14 +206,13 @@ def asked() -> tuple[str, ...]:
 
 
 def handed() -> tuple[str, ...]:
-    """The rungs asked that only the ladder runs: all but those read off the pooled trades and
-    the retail rung, read off its market."""
+    """The rungs asked that only the ladder runs: all but those it reads itself."""
     return tuple(name for name in asked() if name not in (*deflated.OWN, RETAIL))
 
 
 def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], ...]:
-    """Each declared rung that reads the priced trades alone (no `redrawn`, the bars and rates of
-    one line), read on the lines' pooled trades, for the ladder to hand its basket (O215)."""
+    """Each declared rung that reads the priced trades alone (no `redrawn`), read on the lines'
+    pooled trades, for the ladder to hand its basket (O215)."""
     pooled = pool(lines)
     declared = rung.found(ladder_parts.RUNGS)[0]
     return tuple((one.name, one.read(pooled)) for one in declared if one.redrawn is None)
@@ -194,8 +220,7 @@ def read_off(lines: Sequence[Verdict]) -> tuple[tuple[str, tuple[Answer, str]], 
 
 @dataclass(frozen=True)
 class LadderRungs:
-    """The rungs the ladder ran for a rule and hands its basket, each its name, answer and
-    reason: only rungs of `handed`, each once; never one the basket reads itself."""
+    """The rungs the ladder ran for a rule: each its name, answer and reason, of `handed`, once."""
 
     said: tuple[tuple[str, tuple[Answer, str]], ...]
 
@@ -206,8 +231,7 @@ class LadderRungs:
 
 
 def pool(lines: Sequence[Verdict]) -> Verdict:
-    """The lines' first-rung verdicts as one: every priced trade, the first rung's rule read on
-    their gains, the window from the earliest start to the latest end."""
+    """The lines' first-rung verdicts as one: every priced trade, the window earliest to latest."""
     if not lines:
         raise ValueError("a basket needs a line to pool; none was given")
     first = lines[0].key.cell
@@ -237,9 +261,8 @@ def row(
 ) -> dict[str, Any]:
     """The basket's line of the results file: its answer, the rungs read from its pooled trades
     and its reasons, charged `looks` trials, the set's baskets. `stressed` is the least of its
-    lines' stress answers; `against` the market it is set beside (while EASED, the retail rung);
-    `ran` the rungs the ladder ran for it. Each asked not said is listed unrun; a hard fail
-    (`verdict.stops`) is FAIL by the one rule, as a line's."""
+    lines' stress answers; `against` its market (while EASED, the retail rung); `ran` the rungs
+    the ladder ran for it. Each asked not said is listed unrun; a hard fail is FAIL."""
     basket = pool(lines)
     (one,) = deflated.judge([basket], looks - 1)  #: every other basket of the set
     rungs = verdict.named(basket, one) | dict(ran.said)  #: its trials the set's baskets

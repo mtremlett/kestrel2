@@ -29,7 +29,7 @@ from typing import Any
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import basket, cell, ladder, ladder_parts, market, members, verdict
+from lab import basket, cell, ladder, market, members, verdict
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.folds import gaps
@@ -152,7 +152,7 @@ def realised(world: World, door: Bars) -> float:
             firsts.append((verdict.ready(made, own, world.pounds, ()), own))
         except verdict.TooYoung:  #: a member window too short to trade, as the ladder leaves it
             continue
-    book = ladder_parts.marked(firsts, world.pounds)
+    book = basket.marked(firsts, world.pounds)
     gains, _ = basket.days(basket.Against(BESIDE, door(BESIDE), world.pounds, book), len(firsts))
     return basket.standing(gains).sharpe * math.sqrt(SESSIONS)
 

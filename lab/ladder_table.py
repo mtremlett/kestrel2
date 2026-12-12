@@ -29,7 +29,7 @@ from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
 from lab.ladder_kept import Kept
-from lab.ladder_parts import FAILED, HANDED, NOT_PUBLISHED, Handed, _made, _resolve, faults, marked
+from lab.ladder_parts import FAILED, HANDED, NOT_PUBLISHED, Handed, _made, _resolve, faults
 from lab.ladder_survivors import survivorship_said
 from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
@@ -187,7 +187,7 @@ def _against(
         held = bars(beside)
     except keeper.Stale:  #: named by `basket.grade` as a market holding no bars, never dropped
         held = ()
-    return basket.Against(beside, held, pounds, marked(lines, pounds))
+    return basket.Against(beside, held, pounds, basket.marked(lines, pounds))
 
 
 def tapes_held(home: Path) -> str:

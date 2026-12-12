@@ -18,7 +18,7 @@ from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Charges, Leg
 from desk.store import Bar
-from lab import basket, ladder, ladder_parts, ladder_table, rung, verdict
+from lab import basket, ladder, ladder_table, rung, verdict
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.rung import Answer, Priced, Verdict
@@ -279,7 +279,7 @@ def _against(
     b: Verdict, own: tuple[Bar, ...], market: tuple[Bar, ...], line: Line = YARDSTICK
 ) -> Against:
     """The market set beside a basket whose line holds `own` bars: its days marked to each close."""
-    return Against(line, market, POUND, ladder_parts.marked([(b, own)], POUND))
+    return Against(line, market, POUND, basket.marked([(b, own)], POUND))
 
 
 @pytest.mark.usefixtures("eased_off")  #: the first assert is of the switch off
@@ -321,7 +321,7 @@ def test_a_baskets_days_are_marked_to_each_close_and_a_holding_shows_the_fall_it
     )
     window = Cell("breakout_20_10", YARDSTICK, bars[1].day, bars[-1].day)
     held = Verdict(Key(window, "code", "x"), "b", (flat,), Decimal(3), Answer.PASS, ())
-    book = ladder_parts.marked([(held, bars)], POUND)
+    book = basket.marked([(held, bars)], POUND)
     assert (
         sum(book.values()) == flat.gross - flat.costs.total
     )  #: the days add to the gain, costs and all
