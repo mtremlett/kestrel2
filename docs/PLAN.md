@@ -534,6 +534,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Root: `keeper_rotate.order` sorts by "asked last call" and "is the yardstick" only, so within the lines not yet asked a watched or studied line stands ahead of a traded one by list position alone. Wanted: after the lines asked last call go to the back and the yardstick leads, the lines of `lines.TRADED` come next, the rest after, each group keeping its list order; the rotation that stops a refused line starving the others is unchanged. Change only `order`; the ladder's lines wait for a typed list of them to exist and are not carded here.
       Deletes: no test.
       {id: data-traded-lines-asked-first; outcome: fl; files: desk/keeper_rotate.py, tests/unit/test_keeper.py; evidence: his-2026-12-12; check: tests/unit/test_keeper.py::test_a_short_call_asks_the_traded_lines_before_the_watched_and_studied_and_still_rotates_past_a_refused_line}
+- [ ] **A job that takes the long price database writes its holder note even while another job is reading or clearing the old note, so the headstart job never dies on a refused note file and goes unrun until main moves again (a Windows file held open, failure pattern 19: no retry, no sleep)**
+      {id: data-holder-note-written-beside-a-reader; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-headstart; check: tests/unit/test_bars.py::test_a_holder_note_is_left_while_a_reader_holds_the_old_one_open_and_the_next_holder_is_never_refused}
 
 ## Phase 2 — the money path, in simulation
 
