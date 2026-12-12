@@ -153,7 +153,7 @@ def realised(world: World, door: Bars) -> float:
         except verdict.TooYoung:  #: a member window too short to trade, as the ladder leaves it
             continue
     against = basket.Against(BESIDE, door(BESIDE), world.pounds)
-    gains, _ = basket.days(basket.pool(firsts), against)
+    gains, _ = basket.days(basket.pool(firsts), against, len(firsts))
     return basket.standing(gains).sharpe * math.sqrt(SESSIONS)
 
 
