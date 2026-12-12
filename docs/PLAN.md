@@ -522,7 +522,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-keeper-live-timing-tests-count-not-clock; outcome: fl; files: tests/unit/test_keeper_live.py; evidence: check-data-archive-refusal-capped-in-round; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_asks_them_side_by_side_by_the_count_never_the_clock}
 - [ ] **A store audit of a line that never held five-minute bars names it as having none and goes on, so one such line (IWN on US) never ends the whole job with a LookupError (re-cuts the set-aside unproven-data-greenkeeper-pass-own-deadline: the deadline fix held, the fault it came back with is this uncaught read; `desk/history_write.py` and `desk/quality.py` already catch it, `desk/audit.py:38` does not)**
       {id: data-audit-line-without-five-minute-bars; outcome: fl; files: desk/audit.py, tests/unit/test_audit.py; evidence: job-greenkeeper; check: tests/unit/test_audit.py::test_a_line_that_never_held_five_minute_bars_is_audited_as_none_held_never_a_lookup_error}
-- [x] **A store opened only to gain a table or a day mark leaves the same note a round leaves while it holds the write lock, so a keeper refused by it is told who held the store and never "holder unknown"** Red record: job-keeper 3 failures in 24 h, `NoRound ... market_live.db: no round begun: database is locked (held by: holder unknown)`. Root: `Round._db` notes its hold only after `BEGIN IMMEDIATE`, but `bars.opened` (`desk/bars.py:314`) takes that same lock to migrate a store and leaves no note, cleared when it commits.
+- [x] **A store opened only to gain a table or a day mark leaves the same note a round leaves while it holds the write lock, so a keeper refused by it is told who held the store and never "holder unknown"**
       {id: data-opener-migration-names-itself-as-holder; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-keeper; check: tests/unit/test_bars.py::test_a_store_an_opener_is_migrating_names_that_opener_as_its_holder_to_a_refused_round}
 - [ ] **Every way a time-limited read of the price store can end, and the note of who holds the store, is settled by one rule with one test each, so the keeper's jobs stop meeting them one fix at a time (re-cuts the set-aside g13-desk/bars.py-2026-12-12: no further per-ending fix, the test drives them all)**
       Root: `bars.within` ends a read five ways (an answer, an error, past its limit, stuck before its first step, the job's exit) and its holder note is set and cleared by whichever round ends, each met live in turn (#4647, #4828, #4989, #5081; #4629, #4857, #5060). One test drives all five endings of `within` and checks the caller gets each once with nothing printed to the console; one more plants two writers taking turns on one store and checks the holder note always names the round that holds it. Fix only what those two tests show failing, in `desk/bars.py`; no new file, no `docs/FAILURE_PATTERNS.md`.
@@ -1117,6 +1117,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **Each line of the deep run's record says when it was written** (GOV-13, OPS-04; cut 1 of 3 of paper-preflight-refuses-a-stale-record, refused 12 Dec 21:41: the record carries no date, and its writer is MONEY's.)
       Red record: none yet; `_keep` writes the night's words alone, so no reader can tell last night's line from last week's. Wanted: the line's last word is its run's own clock, `at YYYY-MM-DDTHH:MMZ` in UTC, on a green line, a red one and a dead run's; a red line still begins `RED: `. Nothing else in the line changes.
       {id: money-deep-record-says-when; outcome: fl; evidence: his-2026-12-12; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_every_line_of_the_deep_record_ends_with_the_runs_own_time_green_red_or_dead}
+- [ ] **On a weekend, the gap-through-a-resting-stop promise is broken once on purpose, and the deep line says one planted and one caught** re-cuts the set-aside money-weekend-breaks-built, which planted a break in all 48 promises in one session, 38 of them in files its card did not name. This starts with one promise in desk/simcity_checks.py, and the deep line says "Breaks: not built" today.
+      {id: money-weekend-break-gap-stop; outcome: fl; files: desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-12; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught}
+
 ## Phase 3 — the money path, on paper
 
 Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
@@ -1360,98 +1363,33 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-backup-blocked-lists; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_copies_the_mornings_lists_of_blockers_beside_the_csv_records}
 - [x] **The paper account's check counts a short line**
       {id: paper-clearance-short-line; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_short_in_both_the_book_and_the_account_is_no_difference}
-- [x] **A buy that leaves a line flat rests no stop** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; money-short-buyback's blind review): `placing` sends every
-      buy with its stop, so a buy-back from -1 to 0 rests a stop on no shares, which a later price could fire as a fresh
-      short sale. A buy whose fill leaves the account holding none of the line goes alone, and `settle` leaves no stop on
-      it. Gate, written first: a one-share buy of a line held at -1 sends no stop and leaves the line under none. Model: opus.
+- [x] **A buy that leaves a line flat rests no stop**
       {id: paper-buyback-no-stop; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_buy_that_leaves_a_line_flat_rests_no_stop}
-- [x] **The supervisor gives the step the time its fills may take** (coordinator cards, Wed 9 Dec 10:4x; pattern 24, R-RUNNER-402):
-      the supervisor's one job, the desk's step (`supervisor.JOBS`), is ended at 4 minutes, while a round may send
-      `paper.MAX_ORDERS` (7) market orders each waiting `paper.FILL_SECONDS` (120 s) inside `paper.STEP_SECONDS` (900 s):
-      once the supervisor runs the desk, London's round would die mid-send as on 20 Nov 08:22. Root: the step's limit is
-      read from `paper.STEP_SECONDS`, its one home, never typed beside it. Gate, written first: the step's limit holds
-      MAX_ORDERS fill waits plus the margin. Model: sonnet.
+- [x] **The supervisor gives the step the time its fills may take**
       {id: paper-supervisor-step-limit; files: desk/supervisor.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_the_steps_limit_holds_every_fill_wait_a_round_may_take}
-- [x] **His phone is told when a daily message never went** (coordinator cards, Wed 9 Dec 10:4x; STATUS PAPER found, not
-      fixed: `messenger.watch` has no caller): the alarm on silence (`messenger.watch`: a morning or evening message
-      owed and not delivered, told once) is asked by nothing, so a desk that died before its evening message says
-      nothing at all. The watcher, run from outside the desk, asks it on each look beside the supervisor's lock. Gate,
-      written first: a look after the evening's hour with no evening message on the record sends the silence alarm
-      once, and a second look sends nothing more. Model: sonnet.
+- [x] **His phone is told when a daily message never went**
       {id: paper-watcher-tells-silence; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_look_tells_him_once_of_a_daily_message_never_delivered}
-- [x] **How long a market order waits for its fill is measured** (coordinator cards, Wed 9 Dec 10:4x; R-PAPER-34, canon A4
-      measure before tuning): `paper.FILL_SECONDS` (120 s) is a guess, while `order_times.csv` keeps each order's sent
-      and fill moments unread. `order_times` gives each kept order's seconds from sent to its first fill, an order never
-      filled named as such, never given a time; FILL_SECONDS is set from it by a later card. Gate, written first: a
-      record of two filled orders and one unfilled gives the two waits and names the third unfilled. Model: sonnet.
+- [x] **How long a market order waits for its fill is measured**
       {id: paper-order-waits-measured; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_each_orders_wait_from_sent_to_first_fill_is_measured_and_an_unfilled_one_named}
-- [x] **A moved desk holding is said by one function** (coordinator cards, Wed 9 Dec 10:4x; pattern 8, STATUS PAPER found,
-      not fixed: `tape.moved` is unused): `conformance_tape.moved` copies `conformance._moved` word for word but reads
-      the account through no door, and nothing calls it. It goes; `conformance._moved` stays the one home. Gate, written
-      first: the tape has no `moved`. Model: haiku.
+- [x] **A moved desk holding is said by one function**
       {id: paper-tape-one-moved; files: desk/conformance_tape.py, tests/unit/test_conformance_soak.py; check: tests/unit/test_conformance_soak.py::test_the_tape_keeps_no_copy_of_the_runs_moved_holding_check}
-- [x] **The gateway's 1101 and 1102 are link news** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-MONEY-75, pattern 23): `paper.LINK` is {1100, 2110, 2157},
-      so 1101 (connection restored, data lost) and 1102 (restored, data kept) reach `book._place`'s catch-all and pull the
-      kill switch on a blip the desk can ride. Both join LINK, read as link news with their own words. Gate, written first:
-      a 1101 and a 1102 mid-send are link news, never a kill. Model: sonnet.
+- [x] **The gateway's 1101 and 1102 are link news**
       {id: paper-link-codes-1101; files: desk/paper.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_gateways_1101_and_1102_are_link_news_never_a_kill}
-- [x] **A conformance run's shares are its own fills** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; the root of paper-conformance-beside-zoo's three blocked
-      reviews): the run reads its shares of a line as the account less the desk's and the zoo's, so a neighbour's buy or
-      sale mid-run moves them, and a share it left behind bars every later run. It reads them from its own fills on its
-      tape (`conformance_tape`), never from the account's remainder. Gate, written first: a zoo buy of the same line
-      mid-run leaves the run's own shares, and the stop it sizes, unchanged. Model: opus (paper path).
+- [x] **A conformance run's shares are its own fills**
       {id: paper-conformance-own-fills; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_zoo_buy_mid_run_never_moves_the_runs_own_shares}
-- [x] **A market buy the broker leaves unfilled is a named no-fill, and what needs its fill is not tried** (coordinator card, Wed 9 Dec; conformance-london failed 08:35 and 08:53, tapes trades-london-20261209-0835.csv and -0853.csv):
-      at IDTL the real broker left the 1-share market buy unfilled for 120 s and the desk withdrew it ('Cancelled by Trader'), 0 shares; the pretend filled it at
-      once, so the step was called a difference. `conformance_parts.live` marks a later step 'not tried' only after a step that raised, but an unfilled buy
-      answers '0 of 1 shares done' without raising, so the sale ran on a book holding 0 and failed too. The pretend has a part fill (`bought`) but no case for no
-      fill at all. A buy the real broker leaves unfilled is one named no-fill on both sides (the pretend run is given the same no-fill), never THE TWO SIDES DID
-      DIFFERENT THINGS; the sale that needs its fill is 'not tried: no fill'; the account is still left as found. Gate, written first: a run whose real buy
-      fills 0 shares notes 'no fill' for that step on both sides, the sale 'not tried', no difference named, and a real buy that fills is unchanged. Model: opus (paper path).
+- [x] **A market buy the broker leaves unfilled is a named no-fill, and what needs its fill is not tried**
       {id: paper-conformance-no-fill; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried}
 - [x] **The day's pound takes no broker it never asks**
-      Root: the door's signature outlived the IBKR-first route it once served (ONE DOOR FOR PRICES, paper-door-pound). `rates(home, day)` and `_desk(root, post, home)` lose the broker, the noqa goes, main stops building the unused history door; no behaviour moves. Gate, written first: the pound's door and the desk's doors take no broker. Model: sonnet.
       {id: paper-pound-no-broker; files: desk/command_parts.py, desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask}
-- [x] **A day's record is owed when the store holds its closes, never by the clock alone** (card writer, Wed 9 Dec 12:4x, his "we
-      must always be able to trade"; pattern 20; outage 8 Dec 21:43-21:55, desk-day FAILED three steps in a row,
-      `keeper.Stale: AAPL: no US bars before 2026-12-09 are held: last readied for 2026-12-08`, raised at `running._work`'s
-      `day.publish`): `running._owed` calls today's record owed at each venue's auction plus `keeper.HELD`, a guess beside
-      the keeper's own word, so a US refresh that is late (that evening IBKR gave no US data) failed every step until it came.
-      A session is owed only once the price store's door would serve it; until then the step is done, the record still
-      owed, and he is told once which venue the store has not readied. Gate, written first: a step past the auction whose
-      store has not readied the venue runs its rounds, publishes nothing, names the venue once, and publishes the day at
-      the step after the store readies it. Model: opus (money path, A6 blind review).
+- [x] **A day's record is owed when the store holds its closes, never by the clock alone**
       {id: paper-record-owed-when-held; files: desk/running.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_day_the_store_has_not_readied_is_not_yet_owed_and_the_step_is_done}
-- [x] **A venue the keeper has not readied leaves out only its own lines** (card writer, Wed 9 Dec 12:4x; pattern 20, "one line
-      never stops the desk"; the 24 Nov morning and 8 Dec 21:43 met it): the desk's price door (`command._desk`'s
-      `keeper.saved(home, lines=TRADED)`) refuses every line when one venue is a session short, so a US refresh missed
-      overnight would stop London's 08:00 round too. The door reads each venue apart: a venue the keeper refuses as Stale
-      puts its own lines among the parked (the round already names them, and a held one's resting stop), its words kept
-      once in a note, and every other venue's lines are served. Gate, written first: with the US venue a session short and
-      London readied, the desk's door serves every London line and parks every US line, naming the US venue once. Model: opus.
+- [x] **A venue the keeper has not readied leaves out only its own lines**
       {id: paper-stale-venue-own-lines; after: paper-record-owed-when-held; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines}
-- [x] **Each market's conformance run has its own gateway client id** (card writer, Wed 9 Dec 12:4x; pattern 18, one id per job;
-      outage 8 Dec 15:05, conformance-us NOT BEGUN: `326: Unable to connect as the client id is already in use`): London's
-      and the US's runs both talk as `conformance.CLIENT` (223), and in the hours both markets trade (14:30-16:30 UK) one
-      run still at work refuses the other. The US run takes its own id from a free row of the gateway's table (232 is
-      free on main), the London run keeps 223, and no id of desk/live.py's, desk/paper.py's or desk/history.py's is
-      reused. Gate, written first: the London and the US runs open their doors under two ids, neither used by another job.
-      Model: sonnet.
+- [x] **Each market's conformance run has its own gateway client id**
       {id: paper-conformance-own-client; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_each_markets_run_talks_to_the_gateway_under_its_own_client_id}
-- [x] **Go flat names a line held short, never passes it in silence** (pattern 10, fail loudly; R-RUNNER-162): `goflat.step` sells
-      only lines held above none, so a line the book holds short (MSTR -1, 8 Dec) is skipped with no word while he is told the
-      desk goes flat. Buying it back is MONEY's (money-short-buyback, one path); go flat names it, its shares and that it is
-      left to the day's buy-back. Gate, written first: under go flat, a line held at -1 is named with its shares and no
-      order is sent for it, and every long line is still sold. Model: sonnet.
+- [x] **Go flat names a line held short, never passes it in silence**
       {id: paper-goflat-names-short; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_held_short_and_still_sells_the_rest}
-- [x] **The step's order cap counts each order's close beside its fill wait** (pattern 24; paper.py's own debt line, "a step's
-      several of them beside STEP_MARGIN, not yet summed"): `MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // FILL_SECONDS` is 7,
-      but each order's conversation may also wait `CLOSE_SECONDS` (2 s) for the gateway's close, so 7 x 122 s = 854 s eats
-      14 s of the 60 s margin kept for the cancel and the reads after it. Root: the cap divides by FILL_SECONDS +
-      CLOSE_SECONDS (6 orders; the rest CARRIED as today), the debt comment goes. Gate, written first: MAX_ORDERS fill waits,
-      each with its close, leave STEP_MARGIN whole. Model: opus (money path).
-      Re-cut (coordinator 508, 10 Dec 03:3x): it waits for money-bar-rounds-by-cap, which makes MONEY's test_bar_rounds.py count
-      its rounds by `paper.MAX_ORDERS` (the test is MONEY's, as `desk/bar_rounds.py` is; 02:2x's widening was wrong), then lands.
+- [x] **The step's order cap counts each order's close beside its fill wait**
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; after: money-bar-rounds-by-cap; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
 - [x] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
       03:5x; MONEY's money-short-buyback BLOCKED on it; canon B1, a short line must be flattenable): `desk/clearance.py:236`
