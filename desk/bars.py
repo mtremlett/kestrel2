@@ -312,11 +312,17 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
             if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
                 if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
                     one.execute("BEGIN IMMEDIATE")
-                    if one.execute(MARKED).fetchone() is None:  # another opener may have done it
-                        for table in SCHEMA:
-                            one.execute(table)
-                        one.execute(MARK_ALL)
-                    one.execute("COMMIT")
+                    words = leave_note(file, "migration")  # the lock is ours: say so
+                    try:
+                        if one.execute(MARKED).fetchone() is None:  # another may have done it
+                            for table in SCHEMA:
+                                one.execute(table)
+                            one.execute(MARK_ALL)
+                        one.execute("COMMIT")
+                    finally:
+                        if one.in_transaction:
+                            one.execute("ROLLBACK")
+                        clear_note(file, words)
                 for table in SCHEMA:
                     one.execute(table)
     except BaseException:
