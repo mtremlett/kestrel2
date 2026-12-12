@@ -297,7 +297,8 @@ def kept(
     lacking = tuple(line for line in wanted if line.symbol not in known)
     if not lacking:
         return known
-    answer = read(wanted if not known else lacking, door, within)
+    asked = wanted if not known else lacking
+    answer = read(asked, door) if within is None else read(asked, door, within)
     rows.update({k: _kept_row(v) for k, v in answer.items()})
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(suffix=".tmp", prefix=f"{path.stem}-", dir=path.parent)
