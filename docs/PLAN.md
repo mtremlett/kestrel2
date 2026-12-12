@@ -1026,7 +1026,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       and the row.
       {id: money-parked-row-named; files: desk/handpark.py, tests/unit/test_handpark.py; check: tests/unit/test_handpark.py::test_a_blank_line_in_the_parked_file_is_no_row_and_a_short_row_is_named}
 
-- [ ] **A round made again keeps its market filter: the index line's bars are handed to it, and the index line itself is never
+- [x] **A round made again keeps its market filter: the index line's bars are handed to it, and the index line itself is never
       traded by it** (first half of set-aside money-trend-index-absent; found live in `desk/rounds.py` by its run of 9 Dec 02:31): when
       orders the desk cancelled or carried go again, `_round` keeps only those lines' bars (`only`), so ISF or SPY drops out and
       `trend.refusal` passes every re-sent buy. Root: the round hands the filter its venue's index bars beside the lines it may
@@ -2083,7 +2083,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-quiet-wait-leaves-the-wire-readable; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_read_that_timed_out_is_asked_again_and_gives_the_whole_message}
 - [x] **A conversation the caller means to hold open (the resident US stream) runs to the caller's own time limit, never the door's 150 seconds** (red record: job-keeper-live; reproduced Sat 12 Dec on 2064b5db: `keeper_live.hold` dials with `seconds=live.QUIET` and no Slow, so `paper.dial` gives it the overall limit max(20, FILL_SECONDS + SECONDS) = 150 s; after that every read raises 'the overall time limit of the conversation is spent', which the stream takes for a quiet spell, so it spins deaf (about 470,000 empty reads a second), and a trade sent afterwards is never read; pattern 24). Root: `paper.dial` takes the caller's overall limit (`within`, default unchanged) apart from the wait at each step, so a talk can wait QUIET at each step and run until New York's close; the stream passing its limit is DATA's own next card, not this one. Gate, written first: with the door's default limit made short, a talk dialled with a step of 0.05 s and `within=1` still reads a message sent at 0.5 s; today it raises the spent limit. Money path: A6 blind review. Model: sonnet.
       {id: paper-dial-takes-callers-whole-limit; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_talk_given_its_callers_overall_limit_reads_on_past_the_doors_default}
-- [ ] **A gateway conversation has one time limit, given one way, and every way it can end is proven through every door** (his daily audit,
+- [x] **A gateway conversation has one time limit, given one way, and every way it can end is proven through every door** (his daily audit,
       12 Dec 07:33, blocking: eight fixes in a day to one mechanism, each met live at the next layer; red record job-keeper-live; pattern 24's
       twin): `dial`'s `within` (#4897) is a second way nobody calls, beside `Slow`; and `dial` re-raises `Spent` as a plain `TimeoutError`, so a
       caller still cannot tell a spent limit from a silence. Root: `within` goes, `Slow` alone carries the limit, and an ending leaves `dial`
@@ -2097,7 +2097,7 @@ his PC with the desk's own client id (222), never 4001.
       gives both index lines of `trend.INDEX` the same flat bars VUAG has; a caller's own bars still win. Tests only, no desk code.
       Gate, written first: `_desk`'s saved bars hold each venue's index line. Model: sonnet.
       {id: paper-test-desk-holds-its-index; outcome: fl; evidence: his-2026-11-26, R-RUNNER-544; files: tests/unit/test_running.py; check: tests/unit/test_running.py::test_the_tests_desk_holds_each_venues_index_line}
-- [ ] **His hourly message names the close its Day figure is measured from, and lists only the lines the desk holds** (red record: his hourly
+- [x] **His hourly message names the close its Day figure is measured from, and lists only the lines the desk holds** (red record: his hourly
       messages of Fri 11 Dec, 14:04 to 20:04, read against the ledger and the records on 12 Dec; pattern 10): "Day -£408.40 since Thu
       close" was the loss since Fri 4 Dec, the last record that carried a profit (7 to 10 Dec carried none, book and account differing),
       about twice Friday's own; and "MSTR 1 sh", "NVDA 1 sh" were shorts bought back, held at nothing, so the figure rightly stood still
