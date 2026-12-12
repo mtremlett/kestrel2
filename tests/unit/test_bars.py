@@ -7,6 +7,7 @@ from __future__ import annotations
 import itertools
 import os
 import sqlite3
+import threading
 import timeit
 from collections.abc import Callable, Iterator
 from contextlib import closing
@@ -319,6 +320,34 @@ def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
         bars.daily(store, US, what=ENDLESS)
     assert timeit.default_timer() - began < 0.4
     assert bars.daily(store, US) == days  # a quick read returns its rows unchanged
+
+
+def test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_its_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, days = tmp_path / bars.LIVE, _days(3)
+    with bars.writing(store) as round_:
+        round_.daily(US, days)
+    release, resumed, opener = threading.Event(), threading.Event(), bars.opened
+    stalled: list[bool] = []
+
+    def stalling(file: Path, reader: bool = False) -> sqlite3.Connection:
+        if not stalled:  # only the first reader is blocked, before any step is taken
+            stalled.append(True)
+            release.wait(10)
+        one = opener(file, reader)
+        resumed.set()
+        return one
+
+    monkeypatch.setattr(bars, "opened", stalling)
+    monkeypatch.setattr(bars, "READ_SECONDS", 0.2)
+    began = timeit.default_timer()
+    with pytest.raises(bars.StoreWait, match=rf"{bars.HISTORY}.*{US.symbol} on {US.venue}"):
+        bars.daily(store, US)
+    assert timeit.default_timer() - began < 0.5
+    assert bars.daily(store, US) == days  # a second reader is served meanwhile
+    release.set()
+    assert resumed.wait(5)  # the blocked reader ends once let go
 
 
 def test_a_store_or_a_line_never_written_is_refused_not_read_as_empty(tmp_path: Path) -> None:

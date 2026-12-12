@@ -27,14 +27,15 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from collections.abc import Collection, Iterable, Iterator, Mapping
-from contextlib import ExitStack, closing, contextmanager
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import ExitStack, closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from multiprocessing import TimeoutError as MPTimeout
+from multiprocessing.pool import ThreadPool
 from pathlib import Path
-from time import monotonic
-from typing import Any
+from typing import Any, TypeVar
 
 from desk.bars_form import barred, entered, restated
 from desk.bars_parts import CLOSES as CLOSES
@@ -73,8 +74,7 @@ HISTORY, LIVE = "market_history.db", "market_live.db"  #: database long, databas
 WAIT = 5.0
 #: The seconds a read of one line's span may run: a whole line's years read in under ten on the
 #: PC, while a read with no end held the greenkeeper's passes until killed at 3,300 s (11 Dec).
-READ_SECONDS = 120.0
-PROGRESS_STEPS = 1_000_000  #: SQLite's virtual-machine steps between looks at the clock
+READ_SECONDS = 120.0  #: by the wall clock, whatever SQLite is waiting on (`within`)
 
 
 def files(live: Path) -> dict[str, Path]:
@@ -338,6 +338,27 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                     _note(files(path)[home]).unlink(missing_ok=True)
 
 
+T = TypeVar("T")  #: what a bounded piece of work gives
+
+
+def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], T]) -> T:
+    """Run `work` on a daemon thread of its own and give its answer, or if it has not ended in
+    `seconds` by the wall clock, whatever SQLite is doing (a lock, a checkpoint, a read taking no
+    step), interrupt the connection it has opened and raise StoreWait with `told`: the caller is
+    never held past its limit. `work` is handed a list to put its connection in."""
+    held: list[sqlite3.Connection] = []
+    pool = ThreadPool(1)
+    try:
+        return pool.apply_async(work, (held,)).get(seconds)
+    except MPTimeout:
+        with suppress(sqlite3.ProgrammingError):  # the read ended that very moment
+            for one in held:
+                one.interrupt()
+        raise StoreWait(f"{told} did not end within {seconds} seconds") from None
+    finally:
+        pool.close()  # never joined: a worker still blocked must not hold the caller
+
+
 def _read(
     path: Path, line: Line, span: str, first: int, end: int, what: str = READ
 ) -> list[tuple[Any, ...]]:
@@ -346,27 +367,24 @@ def _read(
     key, path = (line.venue, line.symbol, span), files(path)[SPANS[span].home]
     if not path.is_file():
         raise FileNotFoundError(f"{path}: no store has been written there")
-    with closing(opened(path, reader=True)) as held:
-        held.execute("BEGIN")
-        if held.execute(MADE).fetchone() is None:
-            raise FileNotFoundError(f"{path}: no round of the store has landed there")
-        late = monotonic() + READ_SECONDS
-        held.set_progress_handler(lambda: monotonic() > late, PROGRESS_STEPS)
-        try:
+
+    def read(mine: list[sqlite3.Connection]) -> list[tuple[Any, ...]]:
+        with closing(opened(path, reader=True)) as held:
+            mine.append(held)
+            held.execute("BEGIN")
+            if held.execute(MADE).fetchone() is None:
+                raise FileNotFoundError(f"{path}: no round of the store has landed there")
             rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
-        except sqlite3.OperationalError as refusal:
-            if monotonic() <= late:
-                raise
-            raise StoreWait(
-                f"{path}: the read of {span} bars for {line.symbol} on {line.venue} from {first} "
-                f"to {end} was interrupted after {READ_SECONDS} seconds: {refusal}"
-            ) from refusal
-        held.set_progress_handler(None, 0)
-        if not rows and held.execute(HELD, key).fetchone() is None:
-            raise LookupError(
-                f"{path}: the store never held {span} bars for {line.symbol} on {line.venue}"
-            )
-    return rows
+            if not rows and held.execute(HELD, key).fetchone() is None:
+                raise LookupError(
+                    f"{path}: the store never held {span} bars for {line.symbol} on {line.venue}"
+                )
+        return rows
+
+    told = (
+        f"{path}: the read of {span} bars for {line.symbol} on {line.venue} from {first} to {end}"
+    )
+    return within(READ_SECONDS, told, read)
 
 
 UNDER = READ.replace("NOT EXISTS", "EXISTS")  #: the bars held under a withdrawn mark
