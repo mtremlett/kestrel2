@@ -27,6 +27,9 @@ from desk.orders_parts import (
     HALF_SPREAD as HALF_SPREAD,
 )
 from desk.orders_parts import (
+    QUOTED as QUOTED,
+)
+from desk.orders_parts import (
     SLIPPAGE as SLIPPAGE,
 )
 from desk.orders_parts import (
@@ -196,10 +199,13 @@ def leg_of(order_id: str, shares: int) -> Leg:
     return Leg.STOP if order_id.endswith("-stop") else Leg.SALE
 
 
-def charges(line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal) -> Charges:
+def charges(
+    line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal, quoted: bool = False
+) -> Charges:
     """THE ONE COST MODEL: every cost of one leg of shares at a price, in pounds at fx. The
     broker's commission, with the regulators' fees on a sale; the spread and the slippage
-    assumed; the conversion of the money moved, on a line not in pounds; and the UK tax the
+    assumed (quoted: the line's own quoted half spread and as much again, a line without one
+    refused by name); the conversion of the money moved, on a line not in pounds; and the UK tax the
     line states, on a purchase."""
     if shares <= 0:
         raise ValueError(f"{line.symbol}: {shares} shares {leg.value}; the leg says which side")
@@ -218,11 +224,17 @@ def charges(line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal) -> C
         if leg is Leg.BUY
         else (value - commission) * fx - venue
     )
-    slips = SLIPPAGE * (STOP_SLIPS if leg is Leg.STOP else 1)
+    if quoted:
+        if line.symbol not in QUOTED:
+            raise ValueError(f"{line.symbol}: no quoted spread to charge an intraday trade")
+        half = slip = QUOTED[line.symbol]  #: the share's own quote: no leverage on top
+    else:
+        half, slip = HALF_SPREAD * line.leverage, SLIPPAGE * line.leverage
+    slips = slip * (STOP_SLIPS if leg is Leg.STOP else 1)
     return Charges(
         commission * fx + venue,
-        HALF_SPREAD * line.leverage * value * fx,
-        slips * line.leverage * value * fx,
+        half * value * fx,
+        slips * value * fx,
         Decimal(0) if line.currency == "GBP" else moved * CONVERSION,
         tax * fx,
     )
