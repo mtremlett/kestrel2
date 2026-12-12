@@ -427,7 +427,8 @@ def _group(task: Task) -> tuple[list[verdict.Row], Handed]:
     rows: list[verdict.Row] = []
     for c, before in zip(group, was, strict=True):
         try:
-            rows.append(ladder._one(c, _held["bars"], _held["pounds"], tagged, before, shared, now))
+            held, pool = _held["bars"], shared.pools.get(c.strategy)
+            rows.append(ladder._one(c, held, _held["pounds"], tagged, before, shared, now, pool))
         except Exception as error:  # noqa: BLE001 - a cell's break is its row, not the set's end
             rows.append(_broke(c, tagged, now, f"{type(error).__name__}: {error}"))
         _beat()
