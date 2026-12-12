@@ -10,7 +10,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from test_conformance import MON, PRETEND, _run, _world
+from test_conformance import (
+    MON,
+    PRETEND,
+    _run,
+    _world,
+)
+from test_conformance import (
+    test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins as sold,
+)
 
 from desk import book, clearance, conformance, conformance_parts, listing, paper
 from desk.orders import Refused, Sale
@@ -107,3 +115,10 @@ def test_settle_sells_its_own_leftover_on_a_day_not_yet_checked(
     said = conformance._settled(root, None, door, smgb, MON)  # type: ignore[arg-type]
     assert said == ("20261113-conf8lse1005-SMGB: sold 33 of 33 SMGB",)
     assert clearance.check(root, MON, door).found == ()
+
+
+def test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sold(monkeypatch, tmp_path, capsys)  # the sale unread, the broker's fills tell of it
+    assert "VUAG" not in book.positions(tmp_path / "conformance")  # the book is flat again
