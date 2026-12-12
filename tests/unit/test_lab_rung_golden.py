@@ -144,7 +144,7 @@ BASKET = (
         ),
         "retail": (
             "PASS",
-            "basket 348.4% return, 4.4% worst fall, Sharpe 0.055; market 32.8%, 33.2%, 0.010; "
+            "basket 115.0% return, 2.2% worst fall, Sharpe 0.055; market 32.8%, 33.2%, 0.010; "
             "its Sharpe, or 80% of its return with 60% of its fall, asked",
         ),
     },
