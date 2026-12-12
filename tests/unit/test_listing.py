@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import struct
+import threading
+import time
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -237,7 +240,9 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
         [TimeoutError("silent"), {"IITU": IN_PENCE, "AAPL": Unlisted(AAPL, "none")}]
     )
 
-    def read(lines: Iterable[Line], _door: paper.Door | None) -> dict[str, Listing | Unlisted]:
+    def read(
+        lines: Iterable[Line], _door: paper.Door | None, _within: float | None
+    ) -> dict[str, Listing | Unlisted]:
         asked.append(len(tuple(lines)))
         answer = next(answers)
         if isinstance(answer, Exception):
@@ -251,7 +256,9 @@ def test_the_broker_is_asked_once_a_day_and_a_failed_reading_keeps_nothing(
     kept = [listing.kept(tmp_path, at + timedelta(minutes=5 * n), (IITU, AAPL)) for n in range(40)]
     assert asked == [2, 2] and all(k == kept[0] for k in kept) and kept[0]["IITU"] == IN_PENCE
     assert kept[0]["AAPL"] == Unlisted(AAPL, "none")
-    monkeypatch.setattr(listing, "read", lambda _, _door: {"IITU": IN_PENCE, "AAPL": IN_CENTS})
+    monkeypatch.setattr(
+        listing, "read", lambda _, _door, _within: {"IITU": IN_PENCE, "AAPL": IN_CENTS}
+    )
     assert listing.kept(tmp_path, at + timedelta(days=1), (IITU, AAPL))["AAPL"] == IN_CENTS
     (tmp_path / listing.KEPT / "2026-11-16.json").write_text('{"IITU": {}, "AAPL": {}}')
     with pytest.raises(ValueError, match="cannot read"):
@@ -292,7 +299,9 @@ def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kep
     asked: list[list[str]] = []
     every = {"IITU": IN_PENCE, "AAPL": IN_CENTS}
 
-    def read(lines: Iterable[Line], _door: paper.Door | None) -> dict[str, Listing | Unlisted]:
+    def read(
+        lines: Iterable[Line], _door: paper.Door | None, _within: float | None
+    ) -> dict[str, Listing | Unlisted]:
         wanted = [line.symbol for line in lines]
         asked.append(wanted)
         return {symbol: every[symbol] for symbol in wanted}
@@ -310,7 +319,7 @@ def test_a_job_asking_fewer_or_more_lines_asks_the_broker_only_for_those_not_kep
 def test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(listing, "read", lambda _lines, _door: {"AAPL": IN_CENTS})
+    monkeypatch.setattr(listing, "read", lambda _lines, _door, _within: {"AAPL": IN_CENTS})
     other = tmp_path / listing.KEPT / "2026-11-16.tmp"
     other.mkdir(parents=True)
     at = datetime(2026, 11, 16, 6, 0, tzinfo=UTC)
@@ -334,3 +343,22 @@ def test_a_london_line_is_asked_and_known_by_the_brokers_own_spelling(
     assert sent[2] == _frame(f"9|8|0|0|{theirs}|STK||0.0|||SMART|LSEETF|GBP|||0|||".split("|"))
     assert isinstance(listed, Listing) and listed.line == line
     assert listing.name(line) == theirs and listing.name(AAPL) == "AAPL"
+
+
+def test_a_listing_read_given_its_callers_limit_ends_within_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A gateway that accepts and never answers: a caller with 1 s is not held for 150 s."""
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        held: list[socket.socket] = []
+        thread = threading.Thread(target=lambda: held.append(server.accept()[0]), daemon=True)
+        thread.start()
+        monkeypatch.setattr(paper, "PORT", server.getsockname()[1])
+        began = time.monotonic()
+        with pytest.raises(TimeoutError):
+            listing.read(LINES[:1], within=1)
+        thread.join(5)
+        held[0].close()
+    assert time.monotonic() - began < 2
