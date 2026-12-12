@@ -39,6 +39,16 @@ POLLED_ROUND_SECONDS = (
 UNANSWERED = "IBKR history unanswered within"  #: how a line the deadline cut off is refused
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
+Wait = Callable[[Sequence[threading.Thread], float | None], None]  #: how a round waits for workers
+
+
+def wall(workers: Sequence[threading.Thread], seconds: float | None) -> None:
+    """The default wait: every worker joined, together for at most `seconds` of the wall."""
+    end = None if seconds is None else time.monotonic() + seconds
+    for worker in workers:
+        worker.join(None if end is None else max(0.0, end - time.monotonic()))
+
+
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
 STREAMS = 90  #: lines streamed live at once: inside IBKR's 100 market-data lines, ten kept spare
 Quote = tuple[datetime, Decimal, int]  #: a trade: moment, price (the line's own unit), size
@@ -116,6 +126,7 @@ def round_(
     now: datetime,
     ask: Ask,
     back: Ask,
+    wait: Wait = wall,
 ) -> tuple[str, bool]:
     """A venue's five-minute round into the fast store, in words, and whether it was a miss. A
     line with streamed minutes today is folded from them (ROLLUP_1M); a US line in session with
@@ -132,6 +143,7 @@ def round_(
         ask,
         live.SIDE_BY_SIDE,
         FIVE_ROUND_SECONDS,
+        wait,
     )
     answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
@@ -162,6 +174,7 @@ def rounds(
     ask: Ask,
     back: Ask,
     settled: timedelta,
+    wait: Wait = wall,
 ) -> list[tuple[str, bool]]:
     """EVERY VENUE'S FIVE-MINUTE ROUND, before any daily ask: the venues in session (or settled
     within `settled` of closing) each taken whole, each waiting FIVE_ROUND_SECONDS for its answers;
@@ -170,7 +183,7 @@ def rounds(
     for venue in sorted({line.venue for line in lines}):
         if venues.open_at(venue, now) or venues.open_at(venue, now - settled):
             mine = [ln for ln in lines if ln.venue == venue]
-            told.append(round_(hot, mine, now, ask, back))
+            told.append(round_(hot, mine, now, ask, back, wait))
     return told
 
 
@@ -186,6 +199,7 @@ def _answered(
     ask: Callable[[Line, datetime], tuple[Bars, ...]],
     side: int,
     seconds: float | None,
+    wait: Wait = wall,
 ) -> dict[Line, tuple[Bars, ...] | Refused]:
     """Each line's answer, `side` asked at once (one gateway id each), waiting `seconds` in all
     (none: as long as it takes); a line unanswered by then is refused in words. The workers are
@@ -204,9 +218,7 @@ def _answered(
     workers = [threading.Thread(target=work, daemon=True) for _ in range(min(side, len(mine)))]
     for worker in workers:
         worker.start()
-    end = None if seconds is None else time.monotonic() + seconds
-    for worker in workers:
-        worker.join(None if end is None else max(0.0, end - time.monotonic()))
+    wait(workers, seconds)
     if raised:
         raise raised[0]
     return {
@@ -222,13 +234,14 @@ def _asked(
     ask: Minutes,
     side: int = 1,
     seconds: float | None = None,
+    wait: Wait = wall,
 ) -> tuple[list[str], list[str]]:
     """The lines asked for their one-minute bars and kept as IBKR's; each one refused, or whose
     newest bar is later than LATE, in words; and apart, each the broker has no definition for."""
     with bars.writing(hot, bars.Source.IBKR) as started:  # a line with no history is started
         for line in mine:
             started.timed(line, MINUTES, ())
-    answers = _answered(mine, now, ask, side, seconds)
+    answers = _answered(mine, now, ask, side, seconds, wait)
     with bars.writing(hot, bars.Source.IBKR) as kept:
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
@@ -245,12 +258,12 @@ def _asked(
 
 
 def minute_round(
-    hot: Path, lines: Sequence[Line], now: datetime, ask: Minutes
+    hot: Path, lines: Sequence[Line], now: datetime, ask: Minutes, wait: Wait = wall
 ) -> tuple[str, list[str]]:
     """One run of `--live`: the due lines in session asked for their one-minute bars, kept as
     IBKR's; the words, and each line whose newest bar is later than LATE or was refused."""
     mine = [line for line in due(lines, now) if venues.open_at(line.venue, now)]
-    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS)
+    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS, wait)
     paced = sum("pacing" in words.lower() for words in stale)
     untradeable = f", untradeable: {' '.join(none)}" if none else ""
     return (
@@ -268,6 +281,7 @@ def polled_round(
     minutes: int,
     rate: int,
     settled: timedelta,
+    wait: Wait = wall,
 ) -> tuple[str, int, int]:
     """One polled round of the `minutes` interval: the next `rate` lines of its rota, those in
     session or closed within `settled` (so a blip's last minutes are filled), asked once each for
@@ -280,7 +294,8 @@ def polled_round(
         for line in rota
         if venues.open_at(line.venue, now) or venues.open_at(line.venue, now - settled)
     ]
-    stale, _ = _asked(hot, mine, now, ask, len(live.POLLED_CLIENTS[minutes]), POLLED_ROUND_SECONDS)
+    clients = len(live.POLLED_CLIENTS[minutes])
+    stale, _ = _asked(hot, mine, now, ask, clients, POLLED_ROUND_SECONDS, wait)
     refusals = sum("pacing" in words.lower() for words in stale)
     words = (
         f"polled {minutes}-minute round: {len(mine)} requests, {len(stale)} stale, "
