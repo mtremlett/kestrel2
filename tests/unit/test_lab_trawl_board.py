@@ -153,7 +153,11 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
         {"cell": batch.row(c), "code": cell.LOADED, "data": "d", "bars": 9, "trades": []}
         for c in cells[one]
     ]
-    rows[2] = {"cell": batch.row(cells[one][2]), "code": cell.LOADED, "error": "ValueError: no bar"}
+    rows[len(presets.Overlay) * 2] = {
+        "cell": batch.row(cells[one][len(presets.Overlay) * 2]),
+        "code": cell.LOADED,
+        "error": "ValueError: no bar",
+    }
     text = "".join(f"{json.dumps(row)}\n" for row in rows)  # as the pass's worker kept them
     (tmp_path / "US" / "AAA.jsonl").write_text(text, encoding="utf-8")  # BBB's worker died
     read = trawl_board.laid(
@@ -162,14 +166,18 @@ def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: 
         book,
         lambda r: _verdict(PASS, r.key.cell.strategy),
     )
-    assert list(read.tried) == [("faber_tactical", "AAA.US")]
+    assert list(read.tried) == [  # each stop is its own surface, the setting's own exit first
+        (f"faber_tactical{stop}", "AAA.US")
+        for stop in ("", *(f"|{block}" for block, _ in presets.STOP_BLOCKS.values()))
+    ]
     surface = read.tried["faber_tactical", "AAA.US"]
     assert {s: v.key.cell.strategy for s, v in surface.items()} == {
         (8,): "faber_tactical[entry+exit.n=8]",
         (10,): "faber_tactical[entry+exit.n=10]",
     }
     assert read.failed[0] == "faber_tactical[entry+exit.n=12] on AAA.US: ValueError: no bar"
-    assert len(read.failed) == 4 and all("BBB.US: never ran" in f for f in read.failed[1:])
+    assert len(read.failed) == 1 + len(cells[two])
+    assert all("BBB.US: never ran" in f for f in read.failed[1:])
 
 
 def test_a_cell_kept_under_other_code_is_named_never_judged() -> None:

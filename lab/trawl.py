@@ -8,9 +8,9 @@ EVERY SETTING IS A TRIAL BEFORE ITS RUN (LAD-12, BT-08). `plan` makes the cells 
 of the trials together, and `run` enters the trials in the register (`lab.trials`, in the data
 folder) before it hands the first cell to a worker: a cell that fails or never runs has been
 counted already. A row's trials are one question, `trawl <row>`, opened once. A setting is
-entered once for each stop overlay laid over it (`presets.Overlay`), so the correction counts
-the stops tried; the cell is run once for the setting, the overlay's own run being the
-engine's to come. A row with no ranges is run as written, one trial. A row trades the span its
+run once under each stop overlay (`presets.Overlay`: its own exit with none, then his three
+stops' blocks laid over it), one cell and one trial each, so the correction counts every stop
+that ran. A row with no ranges is run as written, one trial. A row trades the span its
 rule declares (`Declared.bar`): today the daily one, the only one the cell can run.
 
 THE BOARD (LAD-04, B6). A pass whose every line finished is read back as each row's surface on
@@ -93,12 +93,17 @@ def settings(spec: Spec, preset: presets.Preset) -> dict[str, tuple[presets.Over
     made: dict[str, list[presets.Overlay]] = {}
     for one in presets.settings(spec, preset, SEED):
         made.setdefault(named[one.values], []).append(one.stop)
-    return {name: tuple(stops) for name, stops in made.items()}
+    ranged = any("stop" in places.split("+") for places, _ in spec.ranges)
+    #: a row that ranges its own stop has no stop to lay over it: each setting runs as written
+    return {
+        name: (presets.Overlay.NONE,) if ranged else tuple(stops) for name, stops in made.items()
+    }
 
 
-def label(cell: Cell, stop: presets.Overlay) -> str:
-    """The trial of a cell under a stop: the cell's own name when none is laid over it."""
-    return trials.name(cell) + ("" if stop is presets.Overlay.NONE else f", {stop.value} stop")
+def stopped(name: str, stop: presets.Overlay) -> str:
+    """The strategy a setting runs under a stop: its own name with none, else the name with
+    his stop's block laid over it (`rulebook.rule` makes it), so the trial is that cell's."""
+    return name if stop is presets.Overlay.NONE else f"{name}|{presets.STOP_BLOCKS[stop][0]}"
 
 
 def daily_rows(book: Mapping[str, Spec]) -> dict[str, Spec]:
@@ -121,9 +126,9 @@ def plan(
     for spec in daily_rows(book).values():
         for name, stops in settings(spec, preset).items():
             for line, made in cells.items():
-                one = Cell(name, line, start, end, span=DAILY)
-                made.append(one)
-                asked.setdefault(f"trawl {spec.name}", []).extend(label(one, s) for s in stops)
+                ran = [Cell(stopped(name, s), line, start, end, span=DAILY) for s in stops]
+                made.extend(ran)
+                asked.setdefault(f"trawl {spec.name}", []).extend(map(trials.name, ran))
     return Plan(
         {line: tuple(made) for line, made in cells.items()}, {q: tuple(t) for q, t in asked.items()}
     )
@@ -222,7 +227,7 @@ def board(
     store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
     one. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
-    whole: dict[str, dict[Line, Mapping[Setting, Verdict]]] = {}  #: each row's whole surfaces
+    whole: dict[str, dict[str, dict[Line, Mapping[Setting, Verdict]]]] = {}  #: by row, stop, line
     failed, journal = 0, partial(sweep.journal, kept)
     rows = families(book, register)
     refusals = {row: unproven(row) for row, spec in book.items() if spec.ranges}  # once a row
@@ -234,12 +239,12 @@ def board(
         # its journal read at its first row; a refused read is each row's own FAULT
         read = cache(partial(trawl_board.outcomes, journal(line)))
         for row, (family, names) in rows.items():
-            todo = [c for c in planned if c.strategy in names]
+            todo = [c for c in planned if c.strategy.partition("|")[0] in names]
             one, short, tried = judged(
                 row, book[row], line, todo, read, family, judging, refusals.get(row)
             )
-            if tried:
-                whole.setdefault(row, {})[line] = tried
+            for stop, surface in tried.items():
+                whole.setdefault(row, {}).setdefault(stop, {})[line] = surface
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
                 one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
             made.append(one)
@@ -286,21 +291,61 @@ def judged(
     family: int,
     judging: Judging,
     refusal: str | None,
-) -> tuple[trawl_board.Winner | trawl_board.Refused, int, Mapping[Setting, Verdict]]:
-    """One row on one line, its cells that failed or never ran, and its whole surface (empty
-    when it has none). Refused in words: a row with no ranges, a rule the first rung cannot
-    judge (its `refusal`, from `unproven`), a surface short of a setting. A row whose judging
-    raises (its journal or bars refused or locked, bars changed under a kept cell, too few to
-    fold) is a FAULT row naming the error, counted apart, never a refusal and never the end of
-    the board (pattern 20)."""
-    on, (judge, walk, rerun, _) = f"{line.symbol}.{line.venue}", judging
+) -> tuple[trawl_board.Winner | trawl_board.Refused, int, Mapping[str, Mapping[Setting, Verdict]]]:
+    """One row on one line, its cells that failed or never ran, and its whole surfaces by stop
+    (none when it has none). Each stop is its own surface (`surface`), judged against the row's
+    whole family, and the one that won is the line's (`chosen`). Refused in words: a row with no
+    ranges, a rule the first rung cannot judge (its `refusal`, from `unproven`)."""
+    on = f"{line.symbol}.{line.venue}"
     if not spec.ranges:
         return trawl_board.Refused(on, row, "a row with no ranges has no surface"), 0, {}
     if refusal is not None:  #: the first rung's own refusal of the rule, before any cell
         return trawl_board.Refused(on, row, f"the first rung cannot judge it: {refusal}"), 0, {}
+    by_stop: dict[str, list[Cell]] = {}
+    for one in todo:
+        by_stop.setdefault(one.strategy.partition("|")[2], []).append(one)
+    made = {
+        stop: surface(row, spec, line, cells, stop, read, family, judging)
+        for stop, cells in (by_stop or {"": []}).items()
+    }
+    return (
+        chosen([m[0] for m in made.values()]),
+        sum(m[1] for m in made.values()),
+        {stop: m[2] for stop, m in made.items() if m[2]},
+    )
+
+
+def chosen(
+    made: Sequence[trawl_board.Winner | trawl_board.Refused],
+) -> trawl_board.Winner | trawl_board.Refused:
+    """The surface that won, the likeliest beyond luck (its rule names the stop); else a FAULT
+    first, so a fault is never hidden by a refusal, else the setting's own exit's refusal."""
+    won = [m for m in made if isinstance(m, trawl_board.Winner)]
+    if won:
+        return max(won, key=lambda w: w.chance)
+    refused = [m for m in made if isinstance(m, trawl_board.Refused)]
+    return next((m for m in refused if m.reason.startswith(FAULT)), refused[0])
+
+
+def surface(
+    row: str,
+    spec: Spec,
+    line: Line,
+    todo: Sequence[Cell],
+    stop: str,
+    read: Callable[[], trawl_board.Outcomes],
+    family: int,
+    judging: Judging,
+) -> tuple[trawl_board.Winner | trawl_board.Refused, int, Mapping[Setting, Verdict]]:
+    """One stop's surface of a row on a line, its cells that failed or never ran, and its whole
+    surface (empty when it has none). Refused in words: a surface short of a setting. A surface
+    whose judging raises (its journal or bars refused or locked, bars changed under a kept cell,
+    too few to fold) is a FAULT row naming the error, counted apart, never a refusal and never
+    the end of the board (pattern 20)."""
+    on, (judge, walk, rerun, _) = f"{line.symbol}.{line.venue}", judging
     try:
         laid = trawl_board.laid(lambda _: read(), {line: todo}, {row: spec}, judge)
-        tried = laid.tried.get((row, on), {})
+        tried = laid.tried.get((f"{row}|{stop}" if stop else row, on), {})
         if short := len(todo) - len(tried):
             said = f"{short} of {len(todo)} settings failed or never ran: no whole surface"
             return trawl_board.Refused(on, row, said), len(laid.failed), {}
@@ -313,18 +358,33 @@ def judged(
 def generic(
     row: str,
     spec: Spec,
-    by_line: Mapping[Line, Mapping[Setting, Verdict]],
+    by_stop: Mapping[str, Mapping[Line, Mapping[Setting, Verdict]]],
     family: int,
     pooling: Pooling,
     refusal: str | None,
 ) -> trawl_board.Winner | trawl_board.Refused:
-    """A ranged row's one generic row: its lines' whole surfaces pooled and judged
-    (`trawl_board.generic`), the walk and the engine's second run over those lines pooled. Refused
-    in words: a rule the first rung cannot judge (its `refusal`, the reason no surface was laid),
-    under two lines with a whole surface; a fault in the pooled judging is named."""
+    """A ranged row's one generic row: each stop's lines' whole surfaces pooled and judged
+    (`trawl_board.generic`), the walk and the engine's second run over those lines pooled, and
+    the stop that won is the row's (`chosen`). Refused in words: a rule the first rung cannot
+    judge (its `refusal`, the reason no surface was laid), under two lines with a whole surface;
+    a fault in the pooled judging is named."""
     if refusal is not None:
         said = f"the first rung cannot judge it: {refusal}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
+    return chosen(
+        [generic_stop(row, spec, by_line, family, pooling) for by_line in by_stop.values()]
+        or [generic_stop(row, spec, {}, family, pooling)]
+    )
+
+
+def generic_stop(
+    row: str,
+    spec: Spec,
+    by_line: Mapping[Line, Mapping[Setting, Verdict]],
+    family: int,
+    pooling: Pooling,
+) -> trawl_board.Winner | trawl_board.Refused:
+    """One stop's pooled surface of a ranged row: refused under two lines, a fault named."""
     if len(by_line) < trawl_board.LEAST_LINES:
         said = f"under {trawl_board.LEAST_LINES} lines with a whole surface: {len(by_line)}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)

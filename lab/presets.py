@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import enum
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import combinations, product
@@ -38,6 +38,15 @@ class Overlay(enum.Enum):
     FIXED = "fixed"
     SUPPORT_TRAIL = "support_trail"
     ATR_RATCHET = "atr_ratchet"
+
+
+#: His three stops as the block each lays over a setting and the one value of each, his 29 Nov
+#: (`lab.block_stops`: fixed 3 per cent; support trail 5 bars, 0.5; ATR ratchet 14, 2, 1).
+STOP_BLOCKS: Mapping[Overlay, tuple[str, Mapping[str, int | Decimal]]] = {
+    Overlay.FIXED: ("fixed_stop", {"pct": Decimal(3)}),
+    Overlay.SUPPORT_TRAIL: ("support_trail", {"n": 5, "pct": Decimal("0.5")}),
+    Overlay.ATR_RATCHET: ("atr_ratchet", {"n": 14, "k": Decimal(2), "step": Decimal(1)}),
+}
 
 
 @dataclass(frozen=True)
