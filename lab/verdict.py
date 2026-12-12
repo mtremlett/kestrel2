@@ -30,6 +30,7 @@ from lab import (
     rung_regimes,
     shuffle,
     stress,
+    tape,
     trials,
     weather,
 )
@@ -480,7 +481,15 @@ def ready(c: Cell, own: Sequence[Bar], pounds: Rates, made: Sequence[Reproductio
             f"{c.line.symbol}: {inside} bars in its window {c.start} to {c.end}, no trade yet; "
             f"waits on {WINDOW_BARS}"
         )
-    return rung.judge(cell.run(c, own), own, Settings(CAPITAL), pounds, made)
+    reproduce.settled(c.strategy, made)  #: a figure on file but not reproduced refuses, kept or not
+    now, line = cell.key(c, own), c.line
+    facts = (line.currency, line.venue, line.leverage, line.factor, line.uk_tax)
+    rates = [(d, r) for d, r in pounds.items() if d <= c.end and line.currency != "GBP"]
+    code = (tape.rule_code(c.strategy), now.rung("lab.rung").code, now.data)  #: facts price a trade
+    text = chr(10).join((*code, str(c), str(made), str(rates), str(Settings(CAPITAL)), str(facts)))
+    return tape.remembered(
+        text, lambda: rung.judge(cell.run(c, own), own, Settings(CAPITAL), pounds, made)
+    )
 
 
 def pool(
