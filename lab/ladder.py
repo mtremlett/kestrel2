@@ -168,7 +168,9 @@ def run(
         out.truncate(last.end)
         for c in todo:
             was = last.get(tuple(batch.row(c)))
-            row = _one(c, bars, pounds, (plan.tag, count), was, shared, now())
+            row = _one(
+                c, bars, pounds, (plan.tag, count), was, shared, now(), shared.pools.get(c.strategy)
+            )
             if row != was:
                 out.write(json.dumps(row).encode() + b"\n")
                 out.flush()
@@ -187,6 +189,12 @@ def run(
     )
 
 
+def handed(c: Cell, bars: Bars, pounds: Rates, shared: Shared) -> verdict.Pool:
+    """The pool of the cell's rule, every line of it read and packed once for all its cells."""
+    _made(c.strategy, shared.behind, bars)  #: the pool judges each line by the rule's figures
+    return _pool(c.strategy, shared, _priced(bars, pounds, c.strategy, shared.todo), pounds)
+
+
 def _one(
     c: Cell,
     bars: Bars,
@@ -195,8 +203,9 @@ def _one(
     was: verdict.Row | None,
     shared: Shared,
     now: datetime,
+    pool: verdict.Pool | None,
 ) -> verdict.Row:
-    """The cell's row: kept under the key of its bars, rates, trials; else judged, or why not."""
+    """The cell's row, kept under its key or judged; its rule's `pool` handed in, else made."""
     tag, count = tagged
     head: dict[str, Any] = {"set": tag, "cell": batch.row(c), "trials": count}
     key = None  #: what this try covers, once the cell's bars are read
@@ -204,9 +213,8 @@ def _one(
         c, own, proxy = _resolve(c, bars)
         head |= {"proxy": f"proxy: {proxy.symbol} for {head['cell'][1]}"} if proxy else {}
         held = bars(beside := line_for(MARKETS[c.line.venue]))
-        made = _made(c.strategy, shared.behind, bars)
+        pool, made = pool or handed(c, bars, pounds, shared), _made(c.strategy, shared.behind, bars)
         months = {bar.day: bar.close for bar in bars(bills.RATE_LINE)}  #: rung 3 clears the bills
-        pool = _pool(c.strategy, shared, _priced(bars, pounds, c.strategy, shared.todo), pounds)
         mine = cell.key(c, own).rung(ME)
         market = cell.key(Cell(c.strategy, beside, c.start, c.end), held).data
         parts = [mine.code, mine.data, market, pool.data, f"{count}, family {len(pool.family)}"]
