@@ -743,7 +743,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       as unheard, and ends within `ANSWER_SECONDS`; today IDTL is lost and AAPL is never asked. The O370 check beside it keeps its
       meaning, its "rest unasked" words giving way to this. Model: sonnet.
       {id: data-history-answer-heard; outcome: fl; evidence: job-data-record; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_an_answer_at_thirty_seconds_is_kept_and_a_silent_line_costs_no_other_line}
-- [ ] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
+- [x] **A read of the store that stalls ends within its own limit and says what it waited on, so one stuck read never holds EPON, the greenkeeper and the quality job together**
       (red record: ladder-epon-2026-12-11-store-read-stalled; root-blocker row 69): on Fri 11 Dec EPON's four workers made no progress
       from about 23:20 until the pool ended them at 23:49:58, and its first 1,965 cells are FAULT ("no progress for 1800 s, worker
       idle"). Their dumps stand in `bars._read`'s one SELECT on `market_history.db`, at about 0.02 of a core with nothing read from
