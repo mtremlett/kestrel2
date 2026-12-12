@@ -10,13 +10,11 @@ settled entries into one short summary entry; git keeps every word.
 
 ### 2026-11-13 — summary of the first five decisions (folded 17 November; git keeps every word)
 - Pretend broker: behaves as the paper one will, with its five faults. Send path: ask the broker first, gate second, a fill written once. Book: the ledger's fills, read by the gate. Day run: whose position, which day, which rate. Reconciliation: shares and stops checked before every order; scenes 6 and 7 together.
-
 ### 2026-11-13 — summary: the book is the broker's; any broker behind the send path (folded 23 November; git keeps every word)
 - One rule decides whether the book is the broker's, for every broker, and the send path, ledger and day run know a broker by five questions, each asked once (R-PAPER-2). Decided by the lane as the desk's mentor.
 
 ### 2026-11-13 — summary: the kill switch first, files err wide, each strategy declares itself (folded 27 November; git keeps every word)
 - The kill switch refuses on the send path (`desk/kill.py`, `desk/broker.py`), the gate staying a pure rule; costs wait for it; file lists err wide so a session is never stranded; each strategy declares what it is (#76, #92). Decided by the lane as the desk's mentor.
-
 - Folded 29 November: the kill switch keeps stops, refuses buys and sales, goes on record before the broker is asked and is read by the send path itself (#95); costs are always modelled whole (#101). Git keeps every word.
 
 ### 2026-11-14 — summary: the three emergencies in numbers; the day's record (folded 1 December; git keeps every word)
@@ -798,3 +796,5 @@ Options: edit product code inside the test, or make the module's `TimeoutError` 
 - `book.send` hands the gate each desk line's pounds at risk (`book_parts2.at_risk`: shares x buy price less its kept stop, at the buy's own rate; `rest` keeps the stop and rate as the order goes); the zoo's and incubation's buys, sales and buy-backs meet no cap. Golden re-pinned (310, 52, 31, -98.60, 330.23, 783.73) to (310, 63, 39, 1316.58, 377.58, 783.73): with 3% open risk held, the Feb-Jun 2025 fall left 8 losers, under the fall halt (fewer stopped-out buys, so more days traded); a plain change of what the desk buys, not a measuring change. Found, not fixed: unfilled working buys are not counted; a desk line with no kept stop counts its whole value; simcity_fills replays the gate without at_risk. Check: tests/unit/test_book.py::test_a_buy_past_three_percent_open_risk_never_reaches_the_broker.
 ### 2026-12-12 - a round whose index line has no fresh bars buys nothing, naming it (money-trend-index-absent)
 - The round hands its buyers the index as empty when `_fit` left it out (`rounds._market`); `trend.refusal` refuses the buy naming the index; sells and stops go on. Reverses R-MONEY-83 (every buy passes with no index). Options: refuse inside `trend.refusal` on a missing key (broke about 90 day.trade tests); the round decides (taken, his 26 Nov ruling). Found, not fixed: intraday rounds (`bar_rounds._order`) still read a parked index on its stale bars. Check: tests/unit/test_rounds_index.py::test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_and_still_sells.
+### 2026-12-12 - `orders.charges(quoted=True)` charges a line's own quoted spread (money-quoted-spread-intraday)
+- `orders_parts.QUOTED` holds seven lines' half spreads; True charges it as spread and again as slippage (a stop's three times), no leverage multiplier on top (the figure is the share's own quote), a line without one refused by name. Nothing asks for it yet, so daily verdicts and the golden stay. Options: keep the leverage multiplier (double-counts a quoted leveraged share); a daily-charge fallback for a missing line (banned, A2). Check: tests/unit/test_orders.py::test_an_intraday_trade_pays_its_lines_own_quoted_spread_and_a_line_without_one_is_refused.
