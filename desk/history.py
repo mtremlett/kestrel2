@@ -52,13 +52,17 @@ REACH = {
     "1m": 1, "2m": 2, "5m": 7, "10m": 7, "15m": 7,
     "30m": 30, "1h": 30, "4h": 30, "1d": 365, "1wk": 365,
 }  # fmt: skip
-#: Pages one pull walks back, each REACH days before the one after it, stopping at the first the
-#: broker gives nothing for or refuses: IBKR's deepest history per bar size (1 min: a month;
-#: 2 to 15 mins: half a year; 30 mins to 4 hours: two years; daily and weekly: twenty years).
+#: Pages a pull of every polled line walks back, each REACH days before the one after it, stopping
+#: at the first the broker gives nothing for or refuses. Years of five- and one-minute bars are
+#: walked by `history_write.deep` (DEEP_REACH a page), not by these.
 PAGES = {
     "1m": 30, "2m": 90, "5m": 26, "10m": 26, "15m": 26,
     "30m": 25, "1h": 25, "4h": 25, "1d": 20, "1wk": 20,
 }  # fmt: skip
+
+#: Days back one deep page goes: IBKR answered a month of five-minute and a week of one-minute bars
+#: in seconds, from 2006 and 2016 (12 Dec, paper gateway).
+DEEP_REACH = {"5m": 30, "1m": 7}
 
 #: What an ask gives: a day's bars for the daily and weekly, candles (with their time) for the rest.
 Got = Answer | tuple[Candle, ...]
@@ -396,6 +400,23 @@ def back(wire: BinaryIO, send: paper.Send, line: Line, frame: str, day: date, wa
             break
         found.extend(got)
     return cast(Got, tuple(found))
+
+
+def page(line: Line, frame: str, end: date, at: datetime, wait: Wait = time.sleep) -> Got:
+    """One deep page: the line's bars of a frame in the DEEP_REACH days before end, over a
+    conversation of its own that ends at ANSWER_SECONDS whatever the broker says.
+    Not asked in a desk round at the moment `at` (Busy, nothing sent); unheard is a TimeoutError."""
+    if not quiet(at):
+        raise Busy(_busy())
+    door = paper.Door(CLIENT)
+
+    def talk(wire: BinaryIO, send: paper.Send) -> Got:
+        paper.start(wire, send, door)
+        got = ask(wire, send, line, end, end - timedelta(DEEP_REACH[frame]), frame)
+        slowed(got, wait)
+        return got
+
+    return paper.dial(paper.Slow(talk, ANSWER_SECONDS))
 
 
 def run(
