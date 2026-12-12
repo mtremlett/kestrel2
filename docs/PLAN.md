@@ -145,8 +145,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN**
       {id: data-read-thread-tells-once; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed}
-- [x] **Each line of the quality record says when it was written** (GOV-13, OPS-04; cut 2 of 3 of paper-preflight-refuses-a-stale-record, refused 12 Dec 21:41: the record carries no date, and its writer is DATA's.)
-      Red record: none yet; `record_run` writes `green` or `RED: ` and its reasons alone, so a job dead for a week reads as green. Wanted: the line's last word is the run's `now`, `at YYYY-MM-DDTHH:MMZ` in UTC, on a green line and a red one; a red line still begins `RED: `. Nothing else in the line changes.
+- [x] **Each line of the quality record says when it was written** (GOV-13 OPS-04)
       {id: data-quality-record-says-when; outcome: fl; evidence: his-2026-12-12; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_every_line_of_the_quality_record_ends_with_the_runs_own_time_green_or_red}
 - [x] **A resident keeper holds the US lines' trade streams**
       {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
@@ -530,6 +529,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-bars-every-ending-of-a-read-once; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-keeper-live; check: tests/unit/test_bars.py::test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_nothing_printed}
 - [ ] **One ask of the free archive ends inside one overall time limit, its back-off waits included, and names the line it gave up on, so a slow or trickling archive never holds the keeper's step until the runner kills it at 240 seconds with the rest of the round unsaid** Red record: job-keeper failed 3 times in 24 h, last "no end after 240 seconds", stack in `socket.py` `readinto`. Root: `archive._once` gives `urlopen` `timeout=30`, which bounds each socket read and not the whole answer, so a body that trickles holds `answer.read()` open; `_ask` then adds BACKOFF waits of 5, 30 and 120 s and a Retry-After of up to 300 s, so one refused line can outlast the step. One limit covers the ask and its waits, read from the clock handed in, never a sleep or a retry that hides it; past it the ask raises a refusal naming the line and the limit, and `keeper.round` keeps every other line, as it does for any refused line.
       {id: data-archive-ask-own-deadline; outcome: fl; files: desk/archive.py, tests/unit/test_archive.py; evidence: job-keeper; check: tests/unit/test_archive.py::test_an_ask_whose_answer_trickles_or_whose_waits_run_long_ends_at_one_limit_naming_the_line}
+- [ ] **The greenkeeper's quality line ends with the run's own time, green or red, so a pass that died days ago never reads as today's green** (GOV-13, OPS-04; the twin of data-quality-record-says-when, which dated only the record run's line.)
+      Red record: none yet; `monitor` returns `quality: green, ...` or `quality: RED, ...` with no time, so the greenkeeper's last green reads the same a week on. Wanted: the line's last word is the run's `now`, `at YYYY-MM-DDTHH:MMZ` in UTC, on a green line and a red one; a red line still begins `quality: RED, `, and nothing else in the line changes.
+      {id: data-quality-monitor-says-when; outcome: fl; evidence: his-2026-12-12; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_every_line_the_quality_monitor_prints_ends_with_the_runs_own_time_green_or_red}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1391,12 +1393,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-goflat-names-short; files: desk/goflat.py, tests/unit/test_goflat.py; check: tests/unit/test_goflat.py::test_go_flat_names_a_line_held_short_and_still_sells_the_rest}
 - [x] **The step's order cap counts each order's close beside its fill wait**
       {id: paper-cap-counts-close; files: desk/paper.py, tests/unit/test_paper.py; after: money-bar-rounds-by-cap; check: tests/unit/test_paper.py::test_the_steps_orders_with_their_fill_waits_and_closes_leave_the_margin_whole}
-- [x] **The account check is handed every line's signed shares, a short line included** (coordinator 508, Thu 10 Dec
-      03:5x; MONEY's money-short-buyback BLOCKED on it; canon B1, a short line must be flattenable): `desk/clearance.py:236`
-      gives `book.positions` only the lines the desk holds long, so a line the ledger holds one share short is dropped before
-      the compare (#4268 made the compare count a short line; nothing hands it one) and the check refuses the buy-back that
-      would flatten it. The check reads signed shares for every line (`book.summed`). Gate, written first: a ledger one share
-      short on a line the broker also shows short passes the check; one short only in the ledger is named. Model: opus.
+- [x] **The account check is handed every line's signed shares, a short line included**
       {id: paper-clearance-signed-shares; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_held_short_reaches_the_account_check_signed}
 - [x] **A conformance run with no live store is a named store fault, never 'no price of today'** (pattern 10, a default that
       hides missing data): `conformance_parts._live` reads a missing store file (`FileNotFoundError`) as no bar of today, so
