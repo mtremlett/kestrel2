@@ -145,7 +145,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 - [x] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN**
       {id: data-read-thread-tells-once; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed}
-- [ ] **Each line of the quality record says when it was written** (GOV-13, OPS-04; cut 2 of 3 of paper-preflight-refuses-a-stale-record, refused 12 Dec 21:41: the record carries no date, and its writer is DATA's.)
+- [x] **Each line of the quality record says when it was written** (GOV-13, OPS-04; cut 2 of 3 of paper-preflight-refuses-a-stale-record, refused 12 Dec 21:41: the record carries no date, and its writer is DATA's.)
       Red record: none yet; `record_run` writes `green` or `RED: ` and its reasons alone, so a job dead for a week reads as green. Wanted: the line's last word is the run's `now`, `at YYYY-MM-DDTHH:MMZ` in UTC, on a green line and a red one; a red line still begins `RED: `. Nothing else in the line changes.
       {id: data-quality-record-says-when; outcome: fl; evidence: his-2026-12-12; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_every_line_of_the_quality_record_ends_with_the_runs_own_time_green_or_red}
 - [x] **A resident keeper holds the US lines' trade streams**
