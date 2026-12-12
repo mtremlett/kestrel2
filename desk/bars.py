@@ -180,8 +180,8 @@ class Round:
         held.execute("SAVEPOINT line")
         try:
             held.execute(HOLD, key)
-            if span == DAILY and put == PUT:
-                rows = restated(held, self._source.value, key, prices, rows)
+            if span in (DAILY, FIVE) and put == PUT:
+                rows = restated(held, self._source.value, key, prices, rows, span == DAILY)
             landed = self._landed(held, put, key, rows, SPANS[span].home == FIVE)
         except BaseException:
             if held.in_transaction:
@@ -429,6 +429,31 @@ def five(path: Path, line: Line, since: datetime, until: datetime) -> tuple[Five
         Five(EPOCH + timedelta(seconds=at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), v)
         for at, o, h, lo, c, v in rows
     )
+
+
+#: Each five-minute moment as first held: its earliest kept value if it was rewritten, else the bar.
+AS_FIRST_HELD = (
+    "SELECT b.at, COALESCE(k.open, b.open), COALESCE(k.high, b.high), COALESCE(k.low, b.low),"
+    " COALESCE(k.close, b.close), COALESCE(k.volume, b.volume), k.at IS NOT NULL FROM bar b"
+    " LEFT JOIN correction k ON k.venue = b.venue AND k.symbol = b.symbol AND k.span = b.span"
+    " AND k.at = b.at AND k.rowid = (SELECT min(m.rowid) FROM correction m WHERE"
+    " m.venue = b.venue AND m.symbol = b.symbol AND m.span = b.span AND m.at = b.at)"
+    " WHERE b.venue = ? AND b.symbol = ? AND b.span = ? AND b.at >= ? AND b.at < ? ORDER BY b.at"
+)
+
+
+def five_first_held(
+    path: Path, line: Line, since: datetime, until: datetime
+) -> tuple[tuple[Five, ...], tuple[datetime, ...]]:
+    """A line's five-minute bars as first held (what a decision then saw), as `five`, and the
+    moments that were rewritten since, named. Bars overwritten before this was kept are gone."""
+    rows = _read(path, line, FIVE, _seconds(since), _seconds(until), AS_FIRST_HELD)
+    at = [EPOCH + timedelta(seconds=r[0]) for r in rows]
+    made = tuple(
+        Five(when, Decimal(o), Decimal(h), Decimal(lo), Decimal(c), v)
+        for when, (_, o, h, lo, c, v, _k) in zip(at, rows, strict=True)
+    )
+    return made, tuple(when for when, r in zip(at, rows, strict=True) if r[6])
 
 
 def timed(path: Path, line: Line, span: str, since: datetime, until: datetime) -> tuple[Timed, ...]:

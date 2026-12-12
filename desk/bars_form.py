@@ -68,16 +68,22 @@ def restated(
     key: tuple[str, str, str],
     prices: list[tuple[int, Row]],
     rows: list[tuple[Any, ...]],
+    daily: bool = True,
 ) -> list[tuple[Any, ...]]:
-    """The rows of a daily write that change something. A held day whose prices or volume differ
+    """The rows of a write that change something. A held day whose prices or volume differ
     is copied into `correction`; one the same under the same source is not written at all. The
-    archive never replaces a day the broker holds (B3: IBKR first, the archive fills gaps only)."""
+    archive never replaces a day the broker holds (B3: IBKR first, the archive fills gaps only).
+    A five-minute bar (not daily) is copied only when a price differs, a volume alone is no
+    signal, though a new volume is still written; the broker bars bar no moment."""
     now = _holding(held, key, [at for at, _ in prices])
-    barred = _barred(source, now)
+    barred = _barred(source, now) if daily else set()
     prices = [(at, p) for at, p in prices if at not in barred]
     rows = [r for r in rows if r[3] not in barred]
     moved = [(at, price) for at, price in prices if at in now and not same(now[at][1:6], price)]
-    held.executemany(NOTE, ((source, *key, at, *price) for at, price in moved))
+    noted = (
+        moved if daily else [(a, p) for a, p in moved if not same((*now[a][1:5], 0), (*p[:4], 0))]
+    )
+    held.executemany(NOTE, ((source, *key, at, *price) for at, price in noted))
     return [
         r
         for r in rows

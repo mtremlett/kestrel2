@@ -147,6 +147,28 @@ def test_a_short_call_never_loses_a_held_day_a_change_is_corrected_and_a_withdra
     assert days[5] in bars.daily(store, US)
 
 
+def test_a_five_minute_bar_rewritten_at_another_price_keeps_its_first_value_and_names_its_moment(
+    tmp_path: Path,
+) -> None:
+    store, fives = tmp_path / "bars.db", _fives(3)
+    with bars.writing(store, Source.IBKR) as round_:
+        round_.five(US, fives)
+    with bars.writing(store, Source.IBKR) as round_:  # the same bars again: nothing to keep
+        round_.five(US, fives)
+    with closing(sqlite3.connect(store)) as raw:
+        assert raw.execute("SELECT count(*) FROM correction").fetchone() == (0,)
+    again = replace(fives[1], close=Decimal("9.5"), volume=99)
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.five(US, (again, replace(fives[2], volume=1)))  # a volume alone keeps no row
+    first, moments = bars.five_first_held(store, US, fives[0].start, NEXT)
+    assert bars.five(store, US, fives[0].start, NEXT) == (
+        fives[0],
+        again,
+        replace(fives[2], volume=1),
+    )
+    assert (first, moments) == ((*fives[:2], replace(fives[2], volume=1)), (fives[1].start,))
+
+
 def test_a_store_made_before_withdrawals_is_read_and_gains_the_table(tmp_path: Path) -> None:
     store, days = tmp_path / "bars.db", _days(5)
     with bars.writing(store) as round_:
