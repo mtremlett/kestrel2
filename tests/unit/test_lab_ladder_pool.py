@@ -177,6 +177,34 @@ def test_a_pass_begun_short_of_memory_takes_more_workers_when_it_returns() -> No
     assert ladder_pool.fits(64 * GB, 40 * GB) == 5 and ladder_pool.fits(64 * GB, 2 * GB) == 1
 
 
+def test_two_slices_of_one_rule_on_one_worker_build_its_pool_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(ladder_pool._held, "bars", _book())
+    monkeypatch.setitem(ladder_pool._held, "pounds", {})
+    monkeypatch.setattr(ladder_pool, "_rule_kept", {})
+    built: list[Any] = []
+    real = ladder.Shared
+
+    def counting(*args: Any) -> Any:
+        built.append(real(*args))
+        return built[-1]
+
+    monkeypatch.setattr(ladder, "Shared", counting)
+    cells = _cells(VUSA)
+    task: ladder_pool.Task = (
+        cells[:1],
+        cells,
+        (ladder.FIRST.tag, 1),
+        [None],
+        datetime(2026, 11, 14, tzinfo=UTC),
+        tmp_path,
+    )
+    first, again = ladder_pool._group(task), ladder_pool._group(task)
+    assert len(built) == 1, "the second slice of the rule reads the pool the first made"
+    assert first[0] == again[0], "its rows equal, byte for byte"
+
+
 @pytest.mark.parametrize("eased", [True, False])
 def test_a_pooled_cell_is_judged_among_its_rules_lines_eased_or_not(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, eased: bool
