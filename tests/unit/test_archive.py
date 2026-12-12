@@ -246,11 +246,41 @@ def test_an_adjusted_twin_is_asked_by_its_series_name_and_read_with_adjusted_pri
     assert archive.parse(US, json.dumps(answer).encode())[1].close == Decimal("190.5")
 
 
-def _fail(refusal: Exception) -> Callable[[str], bytes]:
-    def once(_address: str) -> bytes:
+def _fail(refusal: Exception) -> Callable[[str, Callable[[], float]], bytes]:
+    def once(_address: str, _left: Callable[[], float]) -> bytes:
         raise refusal
 
     return once
+
+
+def test_an_ask_whose_answer_trickles_or_whose_waits_run_long_ends_at_one_limit_naming_the_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("KESTREL2_DATA", raising=False)
+    now = [0.0]
+    monkeypatch.setattr("time.sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    clock = lambda: now[0]  # noqa: E731
+
+    class Trickle:
+        def __enter__(self) -> Trickle:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def read1(self, _size: int) -> bytes:
+            now[0] += 20  # a byte every twenty seconds: no one read is slow enough to time out
+            return b"x"
+
+    monkeypatch.setattr(archive, "urlopen", lambda _request, **_kw: Trickle())
+    with pytest.raises(archive.Refusing, match=rf"AAA: no answer within {archive.ASK_LIMIT} s"):
+        archive._ask(archive.address(US, date(2025, 11, 17)), clock)  # noqa: SLF001
+    assert now[0] <= archive.ASK_LIMIT + 20
+    now[0] = 0.0
+    monkeypatch.setattr(archive, "_once", _fail(URLError("down")))
+    with pytest.raises(archive.Refusing, match="BBB.L: no answer within"):
+        archive._ask(archive.address(UK, date(2025, 11, 17)), clock)  # noqa: SLF001
+    assert now[0] < archive.ASK_LIMIT  # the 120 s back-off was never waited
 
 
 def test_a_refusing_archive_is_backed_off_from_and_told_in_archive_json(
@@ -263,7 +293,7 @@ def test_a_refusing_archive_is_backed_off_from_and_told_in_archive_json(
     told["Retry-After"] = "9"
     turned = [HTTPError("u", 429, "slow", told, None), URLError("down")]
 
-    def once(_address: str) -> bytes:
+    def once(_address: str, _left: Callable[[], float]) -> bytes:
         if turned:
             raise turned.pop(0)
         return b"{}"
