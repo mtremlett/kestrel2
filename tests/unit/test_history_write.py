@@ -321,6 +321,22 @@ def test_a_greenkeeper_pass_never_holds_the_long_database_between_lines(
     assert reads == ["VUAG", "ISF"]
 
 
+def test_a_greenkeeper_pass_past_its_limit_stops_and_names_the_lines_it_did_not_reach(
+    tmp_path: Path,
+) -> None:
+    """A slow store added its reads up until the runner killed the job at 3300 s with the rest
+    unsaid. The pass takes one deadline: past it no line begins, each left is named a fault."""
+    live, other = tmp_path / bars.LIVE, next(line for line in LINES if line.symbol == "ISF")
+    days = tuple(Bar(date(2026, 11, d), PRICE, PRICE, PRICE, PRICE, 5) for d in range(16, 21))
+    for line in (LINE, other):
+        keeper(live, {line.symbol: 1})(line, "1d", days)
+    ticks = iter([0.0, 5.0, 11.0, 99.0])  # start, first line in time, second line past the limit
+    got = green(
+        live, [LINE, other], datetime(2026, 11, 20, 18, tzinfo=UTC), 10.0, lambda: next(ticks)
+    )
+    assert got == (1, ["not reached: ISF"])
+
+
 def test_a_greenkeeper_roll_reads_only_the_days_since_its_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
