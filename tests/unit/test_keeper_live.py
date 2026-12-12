@@ -1,10 +1,12 @@
 """keeper_live: a line with no one-minute history yet is started from IBKR, not a failure."""
 
 import io
+import socket
 import sqlite3
+import threading
 import time
 from collections.abc import Callable
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -65,7 +67,7 @@ def test_a_polled_round_whose_lines_answer_slowly_ends_within_one_wait_per_clien
     """Every history question took 30 s on 11 Dec and 38 polled lines asked one by one outran the
     runner's 1800 s: the lines ask side by side, one id each; a refused line leaves the rest."""
     hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
-    lines, slow = [Line(f"S{k:02d}", "LSE", "GBP", 1) for k in range(38)], 0.05
+    lines, slow = [Line(f"S{k:02d}", "LSE", "GBP", 1) for k in range(38)], 0.1
     width = len(live.POLLED_CLIENTS[5])
 
     def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
@@ -236,6 +238,48 @@ def test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_i
     for line, price in zip(us, (10, 20), strict=True):
         kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
         assert [(b.start.minute, int(b.close)) for b in kept] == [(0, price)]
+
+
+def test_the_resident_stream_keeps_a_trade_that_comes_after_the_doors_default_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """red record job-keeper-live: the door ends every talk at FILL_SECONDS + SECONDS unless it
+    is Slow; a real socket sends a trade after that limit and the stream still takes it."""
+    stamp = 1794927600  # 2026-11-17 15:00:00 UTC
+    told = ["176|20261117 15:00:00 GMT", "9|1|7", "15|1|DU0000001"]
+    first = b"".join(paper.message(*m.split("|")) for m in told)
+    late = paper.message(*f"46|1|1|48|10;5;{stamp * 1000};9;1.0;true".split("|"))
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(1)
+
+    def gateway() -> None:
+        conn, _ = server.accept()
+        with conn:
+            conn.sendall(first)
+            with suppress(OSError):  # reason: the desk hangs up when its stream ends
+                while True:  # a trade every 0.05 s, never a silence longer than the step
+                    time.sleep(0.05)
+                    conn.sendall(late)
+
+    threading.Thread(target=gateway, daemon=True).start()
+    for name, value in (("PORT", server.getsockname()[1]), ("FILL_SECONDS", 0.2), ("SECONDS", 0.2)):
+        monkeypatch.setattr(paper, name, value)
+    monkeypatch.setattr(live, "QUIET", 0.1)
+    taken: list[float] = []
+    real, began = keeper_live.Tape.take, time.monotonic()
+
+    def note(self: keeper_live.Tape, fields: list[str]) -> None:
+        taken.append(time.monotonic() - began)
+        real(self, fields)
+
+    monkeypatch.setattr(keeper_live.Tape, "take", note)
+    line = next(ln for ln in TRADED if ln.venue == "US")
+    found = {line: Listing(line, "1", "SMART", 1, ((Decimal(0), Decimal("0.01")),))}
+    end = datetime.now(UTC) + timedelta(seconds=1.5)
+    keeper_live.hold(tmp_path / keeper.HOT, found, lambda: datetime.now(UTC), lambda t: t >= end)
+    server.close()
+    assert taken and max(taken) > 0.5  # a trade after the limit was still taken
 
 
 def test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_trades_for_the_next(
