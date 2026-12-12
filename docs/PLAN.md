@@ -2370,11 +2370,22 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 
 ### The rungs lane's book
 
-- [ ] **Every catalogue rule EPON does not judge stands in a set of ten, named before any result, chained after EPON** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03.) 47 rules in the
-      catalogue, 20 in EPON, 2 are measuring baselines: 25 to place, in sets of at most ten by family (trend and breakout, mean reversion, the rest), the video and revert rows joining the
-      next set as they land; each new set of rows is its own file in the catalogue folder. Each set pools by the five checks under its own name in `ladder_sets.SETS`; a rule in no set fails a test, as does one in two. A rule another set already judges
-      stays there. Family trials counted as today, no bar moved. A6 blind review.
-      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/ladder_sets.py, lab/ladder_set_first.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
+- [ ] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03; cut 1 of 3 of rungs-catalogue-in-tens, refused twice as too big for one session.) Of the 47 catalogue rules,
+      20 stand in EPON and 2 are measuring baselines; the other 25 are placed by one function that reads the catalogue, never typed names: a rule that decides on its own daily prices, is in no
+      other set and is no baseline is placed, in catalogue order; one function returns the placed rules in sets of at most ten. A rule no set can pool today is not forced into one: the
+      function names it with the reason the code gives. Today that is Mansfield's and Zweig's rows (they read ratio and breadth bars, and the pool feeds a cell none: the cell refuses them), the VWAP
+      row (five-minute bars; no daily set judges it) and the triple-EMA row (set SIMPLE already judges it, in its weather). No card of its own exists for their data, and none is invented here.
+      Pure reading of the catalogue; no set is run, `SETS` is not touched. New module registered in the rungs manifest first. Family trials counted as today, no bar moved.
+      {id: rungs-tens-membership; outcome: ag; evidence: his-2026-12-12; after: grid-catalogue-reads-a-folder; files: lab/ladder_set_tens.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives}
+- [ ] **The first two sets of ten are in the ladder's door, each told to his phone** (his 12 Dec, as above; cut 2 of 3.) `ladder_sets.SETS` gains the words `ten1` and `ten2`, each written out as a literal key
+      (the runner's set chain reads the keys by parsing the file), each after EPON's entry and in order. Each set pools by the five checks under its own name, on EPON's lines and runner, its rules the
+      next ten the membership function places, its own register and trial count, its summary told as every set's is. The next set waits on the previous one's told result; the runner's chain does that
+      gating, so this card writes no gate of its own. A rule judged by another set stays there. A6 blind review.
+      {id: rungs-tens-first-two; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-verdict-for-a-pooled-line; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_first_two_tens_are_sets_of_the_ladders_door_each_told_and_in_order}
+- [ ] **Every catalogue rule EPON does not judge stands in a set of ten, or is named with why not** (his 12 Dec, as above; LAD-03; cut 3 of 3, the card of the original id.) The remainder of the placed rules
+      stands in the third set, `ten3`, a literal key of `SETS` after `ten2`, judged and told as the first two are. Then the whole is held by one test: every catalogue rule is in EPON, a baseline, one set of
+      at most ten, or named as left out with its reason; none is in two. Family trials counted as today, no bar moved. A6 blind review.
+      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-tens-first-two, rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
 - [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
 - [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
