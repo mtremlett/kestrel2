@@ -8,12 +8,11 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, suppress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, TypeVar
 
 from desk import archive, bars, listing, live, paper, rollup, venues
 from desk.bars import Five
@@ -23,6 +22,7 @@ from desk.store import Refused
 
 RECENT = timedelta(days=7)  #: how far back a five-minute round asks: the week kept hot
 Ask = Callable[[Line, datetime], tuple[Five, ...]]
+Bars = TypeVar("Bars", Five, Timed)  #: what a line's request answers with
 MINUTES = live.MINUTES  #: the span of the live keeper's bars: the one-minute bars
 PER_RUN = (
     2  #: lines asked each minute: twenty lines, each once in ten minutes, inside IBKR's pacing
@@ -30,9 +30,13 @@ PER_RUN = (
 MINUTE_ROUND_SECONDS = (
     45.0  #: how long the one-minute round waits for answers: inside the job's 55 s
 )
+FIVE_ROUND_SECONDS = (
+    75.0  #: how long a venue's five-minute round waits for answers: half the keeper's call
+)
 POLLED_ROUND_SECONDS = (
     1500.0  #: how long a polled round waits for answers: inside the runner's 1800 s
 )
+UNANSWERED = "IBKR history unanswered within"  #: how a line the deadline cut off is refused
 LATE = timedelta(minutes=2)  #: how stale a due line's newest bar may be
 Minutes = Callable[[Line, datetime], tuple[Timed, ...]]
 NONE = live.Untradeable.__name__ + ":"  #: how a refusal begins for a line the broker cannot define
@@ -85,15 +89,25 @@ def unfolded(lines: Sequence[Line], now: datetime) -> tuple[list[Line], list[Lin
     return ([], mine) if now < opened.open + live.BAR + live.MINUTE + STRAGGLE else (mine, [])
 
 
-def together(
-    lines: Sequence[Line], now: datetime, ask: Ask
-) -> dict[Line, tuple[Five, ...] | Refused]:
-    """Every line's bars asked `live.SIDE_BY_SIDE` at a time, each on its own client id
-    (`live.ibkr`'s ask takes one per call): a slow history farm costs a round one wait, not one
-    per line; a line is refused alone."""
-    with ThreadPoolExecutor(max_workers=live.SIDE_BY_SIDE) as pool:
-        asked = [pool.submit(archive.gather, [line], now, ask) for line in lines]
-    return {line: got.result()[line] for line, got in zip(lines, asked, strict=True)}
+def _backfilled(hot: Path, mine: Sequence[Line], now: datetime, back: Ask) -> int:
+    """The archive's bars of the days before today kept as the backfill's; the lines it refused."""
+    old = archive.gather(mine, now, back)
+    past = {
+        line: answer
+        if isinstance(answer, Refused)
+        else [b for b in answer if b.start.date() < now.date()]
+        for line, answer in old.items()
+    }
+    bars.keep(hot, past, bars.Source.BACKFILL)
+    return sum(isinstance(answer, Refused) for answer in old.values())
+
+
+def _landed(now: datetime, answers: Sequence[Sequence[Five] | Refused]) -> str:
+    """How late the newest bar of any kept answer landed after it ended, in words."""
+    ends = [b.start + live.BAR for a in answers if not isinstance(a, Refused) for b in a]
+    if not ends:
+        return "no bar landed"
+    return f"newest bar landed {(now - max(ends)).seconds // 60} minutes after it ended"
 
 
 def round_(
@@ -112,36 +126,29 @@ def round_(
         line: fives for line in ordered if (fives := folded(line, held[line]))
     }
     mute, waits = unfolded([ln for ln in ordered if ln not in made], now)
-    answers = together(
-        [ln for ln in ordered if ln not in made and ln not in mute and ln not in waits], now, ask
+    answers = _answered(
+        [ln for ln in ordered if ln not in made and ln not in mute and ln not in waits],
+        now,
+        ask,
+        live.SIDE_BY_SIDE,
+        FIVE_ROUND_SECONDS,
     )
     answers.update({ln: Refused(f"{ln.symbol}: no streamed minutes this session") for ln in mute})
     refused = sum(isinstance(answer, Refused) for answer in answers.values())
     faults = bars.keep(hot, answers, bars.Source.IBKR)
     faults.update(bars.keep(hot, made, bars.Source.ROLLUP_1M))
     faulted = sum(bool(f) for f in faults.values()) - refused
-    old = archive.gather(mine, now, back)
-    gaps = sum(isinstance(answer, Refused) for answer in old.values())
-    past = {
-        line: answer
-        if isinstance(answer, Refused)
-        else [b for b in answer if b.start.date() < now.date()]
-        for line, answer in old.items()
-    }
-    bars.keep(hot, past, bars.Source.BACKFILL)
-    ends = [
-        b.start + live.BAR
-        for a in (*answers.values(), *made.values())
-        if not isinstance(a, Refused)
-        for b in a
+    gaps = _backfilled(hot, mine, now, back)
+    silent = [
+        ln.symbol for ln, a in answers.items() if isinstance(a, Refused) and UNANSWERED in a.reason
     ]
-    late = "no bar landed"
-    if ends:
-        late = f"newest bar landed {(now - max(ends)).seconds // 60} minutes after it ended"
+    mute_words = f", unanswered: {' '.join(silent)}" if silent else ""
+    late = _landed(now, (*answers.values(), *made.values()))
     words = (
         f"{mine[0].venue}: five-minute round: {len(mine) - refused} of {len(mine)} lines "
         f"kept, {faulted} of them with faults listed, {refused} refused by the broker "
-        f"({next((a.reason for a in answers.values() if isinstance(a, Refused)), 'none')}); "
+        f"({next((a.reason for a in answers.values() if isinstance(a, Refused)), 'none')}"
+        f"){mute_words}; "
         f"past days backfilled from the archive for {len(mine) - gaps} of {len(mine)} lines; "
         f"{late}"
     )
@@ -157,11 +164,13 @@ def rounds(
     settled: timedelta,
 ) -> list[tuple[str, bool]]:
     """EVERY VENUE'S FIVE-MINUTE ROUND, before any daily ask: the venues in session (or settled
-    within `settled` of closing) each taken whole, under the caller's own deadline."""
+    within `settled` of closing) each taken whole, each waiting FIVE_ROUND_SECONDS for its answers;
+    a line unanswered by then is named refused and the rest kept."""
     told = []
     for venue in sorted({line.venue for line in lines}):
         if venues.open_at(venue, now) or venues.open_at(venue, now - settled):
-            told.append(round_(hot, [ln for ln in lines if ln.venue == venue], now, ask, back))
+            mine = [ln for ln in lines if ln.venue == venue]
+            told.append(round_(hot, mine, now, ask, back))
     return told
 
 
@@ -172,8 +181,12 @@ def due(lines: Sequence[Line], now: datetime) -> tuple[Line, ...]:
 
 
 def _answered(
-    mine: Sequence[Line], now: datetime, ask: Minutes, side: int, seconds: float | None
-) -> dict[Line, Sequence[Timed] | Refused]:
+    mine: Sequence[Line],
+    now: datetime,
+    ask: Callable[[Line, datetime], tuple[Bars, ...]],
+    side: int,
+    seconds: float | None,
+) -> dict[Line, tuple[Bars, ...] | Refused]:
     """Each line's answer, `side` asked at once (one gateway id each), waiting `seconds` in all
     (none: as long as it takes); a line unanswered by then is refused in words. The workers are
     daemon threads, so an unfinished request never keeps the process from ending."""
@@ -197,9 +210,7 @@ def _answered(
     if raised:
         raise raised[0]
     return {
-        line: answers[line]
-        if line in answers
-        else Refused(f"IBKR history unanswered within {seconds} s")
+        line: answers[line] if line in answers else Refused(f"{UNANSWERED} {seconds} s")
         for line in mine
     }
 
