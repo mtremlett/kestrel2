@@ -337,6 +337,11 @@ TRADED: tuple[Line, ...] = LINES
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
 POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED, *STUDIED)))
 
+_BY_SYMBOL = {line.symbol: line for line in POLLED_LINES}
+#: The seven easily traded lines whose years of five- and one-minute bars are pulled (`python -m
+#: desk.history_write deep`), chosen on their spreads before any rule is run on them (his 12 Dec).
+DEEP_LINES = tuple(_BY_SYMBOL[s] for s in "NVDA TSLA AAPL AMD MSFT MU ISF".split())
+
 
 def named_duty(line: Line) -> Decimal:
     """The duty a purchase of the line pays by name (data-stamp-duty-named): none outside
