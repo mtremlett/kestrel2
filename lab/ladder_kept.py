@@ -24,10 +24,15 @@ class Kept:
         self._read()
 
     def _read(self) -> None:
-        self.at, self.end, self.lines = {}, 0, 0
-        if not self.path.exists():
-            return
+        self.at: dict[tuple[str, ...], tuple[int, int]] = {}
+        self.end = self.lines = 0
+        if self.path.exists():
+            self.refresh()
+
+    def refresh(self) -> None:
+        """Index the whole lines after `end` only."""
         with self.path.open("rb") as file:
+            file.seek(self.end)
             for line in file:
                 if not line.endswith(b"\n"):
                     break

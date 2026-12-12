@@ -34,11 +34,12 @@ def publish(
     counts: str,
     plan: Plan,
     lines: int,
+    kept: Kept | None = None,
 ) -> str:
     """A judged set's table, `rungs built: n of 12` in its header, and the set's closing lines;
     `judged` is its cells, rules and survivorship notes, of `lines` lines."""
     todo, rules, notes = judged
-    last = Kept(home / FOLDER / f"{plan.stem}.jsonl")
+    last = Kept(home / FOLDER / f"{plan.stem}.jsonl") if kept is None else kept
     whole, left = _whole(todo, rules, [last.get(tuple(batch.row(c))) for c in todo])
     if not whole[1]:  #: only rules whose every cell is judged: older rows never stand as this pass
         return counts  #: (a pass cut short by STOP never comes here: `ladder_pool.Stopped`)
