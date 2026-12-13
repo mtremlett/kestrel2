@@ -105,6 +105,12 @@ class Plan:
     stem: str
     known: bool = False
     pooled: bool = False
+    register: str = ""  #: the trials register's own stem, shared by plans that name it; else `stem`
+
+    @property
+    def trials_stem(self) -> str:
+        """The file stem of the plan's trials register."""
+        return self.register or self.stem
 
 
 FIRST = Plan(1, QUESTION, "set1")
@@ -141,14 +147,18 @@ def rates(ask: Callable[[Line, date], Sequence[Bar]] | None = None) -> dict[date
 def begun(home: Path, todo: Sequence[Cell], plan: Plan) -> tuple[Path, int]:
     """The set's results file and its count of trials entered; the register made on a first run."""
     HANDED.spend()  #: a pass begins with nothing handed to its baskets
-    results, register = (home / FOLDER / (plan.stem + e) for e in (".jsonl", ".trials.jsonl"))
+    results = home / FOLDER / f"{plan.stem}.jsonl"
+    register = home / FOLDER / f"{plan.trials_stem}.trials.jsonl"
     if not results.exists() and not register.exists():  #: the set's first run, and only that
         results.parent.mkdir(parents=True, exist_ok=True)
         (fresh := register.with_suffix(".new")).unlink(missing_ok=True)
         trials.start(fresh)
         trials.ask(fresh, plan.question)
         fresh.replace(register)  #: whole or not there: a stop before this begins it again
-    return results, trials.enter(register, plan.question, [n for c in todo for n in names(c)])
+    elif plan.register and not trials.asked(register, plan.question):  #: a second plan's first run
+        trials.ask(register, plan.question)
+    trials.enter(register, plan.question, [n for c in todo for n in names(c)])
+    return results, trials.held(register)
 
 
 def run(

@@ -230,7 +230,8 @@ def test_a_kept_shuffle_is_never_served_for_another_history(
 def test_a_shuffle_broken_off_keeps_the_resamples_it_finished(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """S5: a pass stopped mid-shuffle keeps what it ran, so the next runs only the rest."""
+    """S5: a pass stopped mid-shuffle keeps what it ran, so the next runs only the rest, and the
+    one after runs none: what the next one ran is kept beside it, never dropped for its name."""
     bars = _walk(1, 0.012, days=3000)
     c = Cell("breakout_20_10", VUSA, bars[0].day, bars[-1].day)
     real, asked = shuffle._t, [0]
@@ -253,5 +254,6 @@ def test_a_shuffle_broken_off_keeps_the_resamples_it_finished(
             return engine(*args)
 
         tape._ON[-1] = (tmp_path, counted)  #: the engine the tapes keep, counted; popped at the end
-        assert shuffle.share(c, bars, TEN_K, POUND, ()) == Decimal(1) / 101
-    assert runs[0] == shuffle.SHUFFLES - 50
+        for _ in range(2):
+            assert shuffle.share(c, bars, TEN_K, POUND, ()) == Decimal(1) / 101
+            assert runs[0] == shuffle.SHUFFLES - 50

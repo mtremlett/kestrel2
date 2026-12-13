@@ -241,6 +241,25 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert "the quality record: not run" in line
 
 
+def test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_age_and_a_fresh_one_passes(  # noqa: E501 - the box's named check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    (tmp_path / "desk").mkdir()
+    deep, quality = tmp_path / "desk" / "deep.record", tmp_path / "desk" / "quality.record"
+    deep.write_text("SIMCITY GREEN, 2026-11-13 21:40 UTC\n", encoding="utf-8")  # a weekend old
+    quality.write_text("ok at 2026-11-16T07:00Z\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
+    assert "the quality record: ok at 2026-11-16T07:00Z" in capsys.readouterr().out
+    deep.write_text("SIMCITY GREEN, 2026-11-10 21:40 UTC\n", encoding="utf-8")
+    quality.write_text("ok, no date\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    line = capsys.readouterr().out
+    assert "NOT READY. the last deep run: Stale: 130 hours old, over its 72" in line
+    assert "the quality record: Stale: no date on it" in line
+    assert not halt.in_force(tmp_path / "desk")
+
+
 def test_the_preflight_proves_his_phone_by_a_delivered_message(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
