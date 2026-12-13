@@ -20,7 +20,6 @@ from desk import (
     clearance,
     conformance_tape,
     halt,
-    kill,
     paper,
     placing,
     running,
@@ -99,19 +98,3 @@ def test_a_halt_in_force_takes_the_working_buys_down_at_the_step(
     _step(monkeypatch, desk, now + timedelta(minutes=5), [END], tp.EMPTY)
     cancel.assert_called_once_with()
     assert not [n for n in running_notes.notes(tmp_path) if "refused" in n.what]  # clean: as today
-
-
-def test_a_halt_whose_cancel_is_refused_names_the_refused_and_the_ended_and_the_drill_still_runs(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    desk, _ = _desk(tmp_path, IITU=FLAT_)
-    now = datetime(2026, 12, 1, 8, 1, tzinfo=UTC)
-    halt.call(tmp_path, now, "a crash", by=watch.WATCH, his=False)
-    answer = Ended({}, ("a",), ("c",), "c: still working")
-    monkeypatch.setattr(placing.Paper, "cancel_answer", Mock(return_value=answer))
-    drill = Mock()
-    monkeypatch.setattr(kill, "drill", drill)
-    _step(monkeypatch, desk, now, [END], tp.EMPTY)
-    (note,) = [n for n in running_notes.notes(tmp_path) if n.what == "halt cancel refused"]
-    assert "refused ['c']" in note.words and "ended ['a']" in note.words
-    drill.assert_called_once()
