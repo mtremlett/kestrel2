@@ -9,7 +9,8 @@ import sys
 import numpy as np
 import pytest
 
-from lab.worlds import LINES, SESSIONS, Plant, World, make
+from lab.judge import OWNER, PLANTED
+from lab.worlds import BROKEN, LINES, SESSIONS, Plant, World, make
 
 SEEDS = range(200)
 YEAR = np.sqrt(252)
@@ -66,6 +67,38 @@ def test_every_kind_of_market_comes_back_as_planted_over_many_seeds() -> None:
     assert _measure(Plant(None, ride=True))["ride"] == pytest.approx(0.4, abs=0.03)
     claimed = _measure(Plant(0.5))["edge"]  #: a market made with half of the edge it claims
     assert claimed == pytest.approx(0.5, abs=0.03) and claimed != pytest.approx(1.0, abs=0.05)
+
+
+def _found(w: World) -> set[str]:
+    """Each fault the plain arithmetic finds: a price that left its move, five sessions that lost
+    70%, a line whose last hundred moves are all nothing."""
+    step = np.diff(np.log(w.prices), axis=1) - w.returns[:, 1:]
+    five = np.cumsum(w.returns, axis=1)
+    seen = {
+        "pence": (abs(step) > np.log(20)).any(),
+        "fall": (five[:, :-5] - five[:, 5:] > 1.0).any(),
+        "died": (w.returns[:, -100:] == 0).all(axis=1).any(),
+    }
+    return {fault for fault, yes in seen.items() if yes}
+
+
+def _unfound(markets: dict[str, World]) -> list[str]:
+    """Each market whose own fault is not found, or where another fault is: named."""
+    return [f for f, w in markets.items() if _found(w) != ({f} & set(BROKEN))]
+
+
+def test_a_pence_day_a_true_fall_and_a_dead_line_each_stand_in_their_own_market() -> None:
+    """One fault a market, found again in its own market and no other; one left out is named, and
+    each has its row in the judge's table."""
+    assert set(BROKEN) <= set(PLANTED) and all(OWNER[f] for f in BROKEN)
+    for seed in range(20):
+        markets = {f: make(seed, Plant(None, fault=f)) for f in BROKEN}
+        markets["none"] = make(seed, Plant(None))
+        assert _unfound(markets) == []
+        assert _unfound({**markets, "died": markets["none"]}) == ["died"]
+        assert np.array_equal(markets["pence"].returns, markets["none"].returns)
+    with pytest.raises(ValueError, match="alone in its market"):
+        Plant(1.0, fault="died")
 
 
 def test_the_two_falls_are_in_the_market() -> None:
