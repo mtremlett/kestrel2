@@ -96,6 +96,24 @@ def test_a_hole_among_years_of_bars_is_judged_beside_both_sides_as_of_today(tmp_
     assert [b.day for b in bars.daily(path, ISF)] == sorted([*days, LOST])
 
 
+def test_a_settled_day_the_store_judged_unfit_for_every_source_is_kept_answered_and_not_asked_again(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    days = [
+        d for d in venues.sessions(ISF.venue, date(2022, 1, 3), date(2026, 11, 16)) if d != LOST
+    ]
+    with bars.writing(path) as held:
+        held.days(ISF, [bar(d, str(10 + d.day % 3)) for d in days])
+    unfit = backfill.ordered(lambda *_: [bar(LOST, "1100")], lambda *_: [bar(LOST, "1200")])
+    busy = backfill.ordered(lambda *_: [bar(LOST, "1100")], lambda *_: Refused("busy"))
+    backfill.fill(path, [(ISF, LOST)], busy, TODAY)
+    assert backfill.answered(path, [s for s, _ in busy], TODAY) == {}, "a refusal never counts"
+    backfill.fill(path, [(ISF, LOST)], unfit, TODAY)
+    kept = backfill.answered(path, [s for s, _ in unfit], TODAY)
+    assert list(kept) == [(ISF.symbol, LOST)]
+
+
 def test_the_pounds_gaps_are_filled_from_the_fed_and_a_day_it_lacks_is_named(
     tmp_path: Path,
 ) -> None:
