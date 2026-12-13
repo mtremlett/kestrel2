@@ -36,3 +36,29 @@ def test_a_line_of_two_units_or_an_unrecorded_split_is_refused_by_day_and_prices
         for n in judge_inputs.FALSE_SPLITS:
             assert judge_inputs.refusal(DAYS, _planted(seed, 1 / n), {DAYS[CUT]: n}) is None
         assert judge_inputs.refusal(DAYS, _planted(seed, 0.3), {}) is None
+
+
+def test_a_young_a_holed_and_an_adjusted_line_are_each_said_by_name_and_the_rest_are_fit() -> None:
+    """On 400 sessions: a six-month line is too young, five missing sessions are named, adjusted
+    prices for a traded figure are refused, and the rest are fit, in 20 of 20."""
+    sessions = [f"s{i:03d}" for i in range(400)]
+    first = sessions[300]
+    traded = judge_inputs.Basis.TRADED
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        gone = sorted(int(i) for i in rng.choice(np.arange(10, 399), 5, replace=False))
+        lines = {
+            "OLD": (traded, sessions),
+            "YOUNG": (traded, sessions[174:]),
+            "HOLED": (traded, [s for i, s in enumerate(sessions) if i not in gone]),
+            "NEWEST": (traded, sessions[:-1]),
+            "ADJ": (judge_inputs.Basis.ADJUSTED, sessions),
+            "FIT": (traded, sessions[int(rng.integers(0, 48)) :]),
+        }
+        got = judge_inputs.read_lines(lines, sessions, first, traded)
+        assert got.fit == ("OLD", "FIT") and got.count == 4
+        why = {left.line: left for left in got.left}
+        assert "too young" in why["YOUNG"].why and why["YOUNG"].missing == ()
+        assert why["HOLED"].missing == tuple(sessions[i] for i in gone)
+        assert why["NEWEST"].missing == (sessions[-1],)
+        assert "adjusted prices offered" in why["ADJ"].why
