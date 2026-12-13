@@ -167,9 +167,12 @@ def _tally(
     fates: Counter[str] = Counter()
     why: Counter[str] = Counter()
     for (line, group), had in zip(todo.items(), before, strict=True):
-        rows = batch.rows(journal(kept, line))
-        held = {(*row["cell"], row["code"], row.get("data")) for row in rows[:had]}
-        last = {tuple(row["cell"]): (n >= had, row) for n, row in enumerate(rows)}
+        held: set[tuple[Any, ...]] = set()
+        last: dict[tuple[str, ...], tuple[bool, dict[str, Any]]] = {}
+        for n, outcome in enumerate(batch.stream(journal(kept, line))):
+            if n < had:
+                held.add((*outcome["cell"], outcome["code"], outcome.get("data")))
+            last[tuple(outcome["cell"])] = (n >= had, outcome)
         for name in (tuple(batch.row(todo)) for todo in group):
             new, row = last.get(name, (False, {}))
             if not row or (line in report.died and not new):
@@ -237,7 +240,7 @@ def run(
     todo = {line: cells(line, start, end, transfer) for line in lines}
     with alone(kept):
         began = clock()
-        before = [len(batch.rows(journal(kept, line))) for line in lines]
+        before = [batch.count(journal(kept, line)) for line in lines]
         entered(
             kept / TRIALS,
             [] if transfer else [c for c in his(start, end) if c in todo.get(c.line, ())],
