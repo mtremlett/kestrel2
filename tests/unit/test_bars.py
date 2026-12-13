@@ -136,7 +136,7 @@ def test_a_short_call_never_loses_a_held_day_a_change_is_corrected_and_a_withdra
     store, days = tmp_path / "bars.db", _days(4000)
     with bars.writing(store) as round_:
         round_.daily(US, days)
-    changed = replace(days[-1], close=Decimal("7"))
+    changed = replace(days[-1], close=Decimal("0.2"))
     with bars.writing(store, Source.IBKR) as round_:  # the broker's recent 21 days, one changed
         round_.daily(US, (*days[-21:-1], changed), withdrawn=[days[-2].day, days[5].day])
     shown = {b.day: b for b in bars.daily(store, US)}
