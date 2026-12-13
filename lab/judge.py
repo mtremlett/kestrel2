@@ -9,13 +9,15 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import NamedTuple
 
+import numpy as np
+
 from lab import judge_inputs
-from lab.worlds import BROKEN, HISTORY, Plant, World, make
+from lab.worlds import BROKEN, HISTORY, MENDED, YEAR, Plant, World, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
 PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
 PLANTED |= {
-    f: Plant(None, fault=f) for f in BROKEN + HISTORY
+    f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED
 }  #: and one fault a market, each its own row
 
 
@@ -94,11 +96,31 @@ def read_units(world: World) -> judge_inputs.Reading:
     return judge_inputs.Reading(tuple(fit), tuple(left))
 
 
+FIRST_JUDGED = f"s{YEAR + 1:05d}"  #: a year of sessions before it, though a market lacks its first
+
+
+def read_histories(world: World) -> judge_inputs.Reading:
+    """The command's second question, of every line: is its history there, on traded prices? A line
+    too young, holed or adjusted is named and counted, never a fault; the others go on."""
+    held = ~np.isnan(world.prices)
+    sessions = [f"s{t:05d}" for t in np.flatnonzero(held.any(axis=0))]
+    lines = {
+        f"line-{i}": (
+            judge_inputs.Basis.ADJUSTED if i in world.adjusted else judge_inputs.Basis.TRADED,
+            [f"s{t:05d}" for t in np.flatnonzero(row)],
+        )
+        for i, row in enumerate(held)
+    }
+    return judge_inputs.read_lines(lines, sessions, FIRST_JUDGED, judge_inputs.Basis.TRADED)
+
+
 def market(seed: int, plant: Plant) -> World:
-    """A planted market as the command hands it to a rung: each line the units reader refuses is
-    left out, and the other lines go on; a split on record is mended in the days before it."""
+    """A planted market as the command hands it to a rung: each line the units or the histories
+    reader refuses is left out, and the other lines go on; a split on record is mended in the days
+    before it."""
     world = make(seed, plant)
-    out = {int(x.line.split("-")[1]) for x in read_units(world).left}
+    left = read_units(world).left + read_histories(world).left
+    out = {int(x.line.split("-")[1]) for x in left}
     keep = [i for i in range(world.prices.shape[0]) if i not in out]
     prices = world.prices.copy()
     for line, t, n in world.splits:  #: a recorded split mends the days before it
@@ -115,7 +137,8 @@ def show(
 
 
 OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
-OWNER |= dict(young="age", missing="sessions", short="span", late="span", holed="span")
+OWNER |= dict(young="command", missing="command", adjusted="command")
+OWNER |= dict(short="span", late="span", holed="span")
 #: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 

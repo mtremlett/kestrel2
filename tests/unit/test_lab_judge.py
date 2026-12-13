@@ -9,7 +9,7 @@ import pytest
 
 from lab import judge
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import BROKEN, HISTORY, UNIT_FAULTS, YEAR, Plant, World, make
+from lab.worlds import BROKEN, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
 
 SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
 MARKS = (("floor", 2e-4),)
@@ -30,7 +30,7 @@ def _follows(world: World, marks: dict[str, float]) -> bool:
 
 FOLLOW = Rung("follow", MARKS, _follows)
 OWN: dict[str, str] = dict.fromkeys(
-    ("none", "ride", *BROKEN, *HISTORY), "follow"
+    ("none", "ride", *BROKEN, *HISTORY, *MENDED), "follow"
 )  #: the one rung that must refuse each
 RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in PLANTED})
 
@@ -128,7 +128,9 @@ def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_
             got = judge.read_units(world)
             named = [f"line-{refused[fault][0]}"] if fault in refused else []
             assert [x.line for x in got.left] == named
-            assert judge.market(seed, plant).prices.shape[0] == len(got.fit) == 10 - got.count
+            both = got.count + judge.read_histories(world).count
+            assert judge.market(seed, plant).prices.shape[0] == 10 - both
+            assert len(got.fit) == 10 - got.count
             if fault in refused:  #: the day and both prices are said
                 line, year = refused[fault]
                 t = year * YEAR
@@ -150,3 +152,27 @@ def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_
     monkeypatch.setattr(judge, "READER", lambda *_: None)  #: the reader left out on purpose
     judge.board((seeing,), 1)
     assert seen[list(PLANTED).index("pence")] == 10, "the pence market is seen to be caught"
+
+
+def test_the_command_names_a_young_a_holed_and_a_wrongly_adjusted_line_and_judges_the_rest() -> (
+    None
+):
+    """PF17 a line six months old is too young and the rest judged; PF18 five missing sessions are
+    named, never filled; PF19 adjusted prices for a traded figure are refused; PF20 a market's own
+    first, last or middle gap leaves no line out; PF21 a line left out holds back no other."""
+    said = {"young": (3, "too young"), "missing": (5, "5 sessions missing"), "adjusted": (8, "")}
+    for seed in range(20):
+        for fault in (*HISTORY, *MENDED, "none"):
+            plant = Plant(None, fault=None if fault == "none" else fault)
+            got = judge.read_histories(make(seed, plant))
+            line, why = said.get(fault, (None, ""))
+            assert [x.line for x in got.left] == ([] if line is None else [f"line-{line}"])
+            assert len(got.fit) == 10 - got.count == len(judge.market(seed, plant).prices)
+            if line is not None:
+                assert why in got.left[0].why
+    holes = judge.read_histories(make(0, Plant(None, fault="missing"))).left[0].missing
+    assert holes == tuple(f"s{10 * YEAR + i:05d}" for i in range(5))
+    assert (
+        "adjusted prices offered for a figure from traded prices"
+        in judge.read_histories(make(0, Plant(None, fault="adjusted"))).left[0].why
+    )
