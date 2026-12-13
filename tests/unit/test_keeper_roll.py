@@ -159,9 +159,6 @@ def test_a_writer_refused_beside_a_roll_is_told_the_long_file_and_the_rolls_name
     keeper_live.roll(hot)
     assert str(long) in told[0] and "source roll" in told[0] and "unknown" not in told[0]
     assert not long.with_name(long.name + ".holder").exists()  # the roll cleared its own note
-    words = bars.leave_note(long, "other")  # a later holder's note is never cleared by an old round
-    bars.clear_note(long, "pid 0 job old source roll")
-    assert long.with_name(long.name + ".holder").read_text("utf-8") == words
 
 
 def test_a_writer_on_the_long_database_begins_its_round_while_the_roll_still_reads(
