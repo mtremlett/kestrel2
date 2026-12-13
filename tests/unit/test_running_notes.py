@@ -44,3 +44,17 @@ def test_a_note_row_cut_short_is_named_by_its_file_and_row(tmp_path: Path) -> No
         out.write(f"{START.isoformat()},gap\r\n")
     with pytest.raises(ValueError, match=r"running\.csv.*row 3"):
         notes(tmp_path)
+
+
+def test_a_put_right_the_same_as_the_last_is_kept_once_and_a_refusal_after_a_recovery_is_kept_again(
+    tmp_path: Path,
+) -> None:
+    """Five steps of one put-right leave one note; refused, recovered, refused leave three."""
+    for i in range(5):
+        _note(tmp_path, START + timedelta(minutes=5 * i), running_notes.RECOVERED, "put right")
+    assert [n.words for n in notes(tmp_path)] == ["put right"]
+    for i, words in enumerate(("refused", "left under", "refused")):
+        _note(tmp_path, START + timedelta(hours=1, minutes=i), running_notes.RECOVERED, words)
+    assert [n.words for n in notes(tmp_path)][1:] == ["refused", "left under", "refused"]
+    _note(tmp_path, START + timedelta(days=1), running_notes.RECOVERED, "refused")
+    assert len(notes(tmp_path)) == 5
