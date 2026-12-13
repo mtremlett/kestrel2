@@ -1,0 +1,530 @@
+"""The store fill: every held line's stale spans asked for in turn, traded lines first."""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from desk import bars, history_write, listing, store_fill
+from desk.lines import NO_TAX, Line
+from desk.rollup import Candle
+from desk.store import Refused
+
+NIGHT = datetime(2026, 11, 25, 22, 0, tzinfo=UTC)  # a Wednesday, both sessions ended: due the 25th
+OLD = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)
+DAY_TIME, SATURDAY = (
+    datetime(2026, 11, 25, 10, 0, tzinfo=UTC),
+    datetime(2026, 11, 28, 10, tzinfo=UTC),
+)
+
+
+def line(symbol: str, venue: str = "US") -> Line:
+    return Line(symbol, venue, "GBP" if venue == "LSE" else "USD", 1, NO_TAX)
+
+
+TR, A, B, C = line("IITU", "LSE"), line("MMM"), line("AOS"), line("III", "LSE")
+W, U, R = line("ABT"), line("ABBV"), line("AI3", "LSE")
+
+
+@dataclass(frozen=True)
+class Cell:
+    line: Line
+    span: str
+
+
+@dataclass(frozen=True)
+class Ask:
+    cell: Cell
+    frame: str
+    since: date
+    until: date
+
+
+def candle(start: datetime, price: int) -> Candle:
+    return Candle(start, Decimal(price), Decimal(price), Decimal(price), Decimal(price), 10, "ibkr")
+
+
+def candles(ln: Line, day: date, frame: str, price: int = 100) -> list[Candle]:
+    first, count = (8 * 60, 17) if ln.venue == "LSE" else (14 * 60 + 30, 13)
+    step = 30 if frame == "30m" else 15
+    midnight = datetime.combine(day, time(), UTC)
+    return [
+        candle(midnight + timedelta(minutes=first + step * k), price + k)
+        for k in range(count * 30 // step)
+    ]
+
+
+class Rig:
+    """A scratch store, a fake broker and a fake listing reader, and the call under test."""
+
+    def __init__(self, home: Path) -> None:
+        self.home, self.clock, self.pages = home, [1000.0], 1
+        self.asked: list[tuple[str, str]] = []
+        self.opens: list[int] = []
+        self.rows: list[dict[str, Any]] = []
+        self.reads: list[tuple[str, list[str]]] = []
+        self.empty: set[str] = set()
+        self.refuse: dict[str, str] = {}
+        self.units: dict[str, int] = {}
+        self.lines = {(x.venue, x.symbol): x for x in (TR, A, B, C, W, U, R)}
+        self.tiers: list[set[tuple[str, str]]] = [
+            {("LSE", "IITU")},
+            {(x.venue, x.symbol) for x in (A, B, C, W, U)},
+        ]
+        self.answer: Callable[[Ask], Any] = self.broker
+        with bars.writing(self.hot, bars.Source.IBKR):
+            pass  # both databases exist
+
+    hot = property(lambda self: self.home / bars.LIVE)
+    long = property(lambda self: self.home / bars.HISTORY)
+
+    def put(
+        self, path: Path, span: str, ln: Line, start: date | datetime, price: int = 100
+    ) -> None:
+        at = start.toordinal() if span == "daily" else int(start.timestamp())  # type: ignore[union-attr]
+        with closing(sqlite3.connect(path)) as db:
+            prices = [str(p) for p in (price, price * 1.3 if span == "daily" else price, price)]
+            row = (ln.venue, ln.symbol, span, at, *prices, str(price), 100, "IBKR paper")
+            db.execute("INSERT OR REPLACE INTO bar VALUES (?,?,?,?,?,?,?,?,?,?)", row)
+            db.execute("INSERT OR IGNORE INTO held VALUES (?,?,?)", row[:3])
+            db.commit()
+
+    def plant(self) -> None:
+        week = [date(2026, 11, d) for d in (16, 17, 18, 19, 20, 23, 24, 25)]
+        for ln in (A, B, C, W, U):
+            for day in week:
+                self.put(self.long, "daily", ln, day)
+        for ln, spans in (
+            (TR, ("30m", "1h", "15m")),
+            (A, ("1h",)),
+            (B, ("30m", "4h")),
+            (C, ("15m",)),
+            (U, ("1h",)),
+            (R, ("1h",)),
+        ):
+            for span in spans:
+                for path in (self.long, self.hot) if span in ("30m", "15m") else (self.long,):
+                    self.put(path, span, ln, OLD)
+        self.put(self.long, "daily", TR, NIGHT.date())
+        for ln in (TR, A, B, C, U):  # W alone holds no weekly
+            self.put(self.long, "1wk", ln, datetime(2026, 11, 23, tzinfo=UTC))
+
+    def broker(self, ask: Ask) -> Any:
+        symbol = ask.cell.line.symbol
+        if symbol in self.empty:
+            return ()
+        if symbol in self.refuse:
+            return Refused(self.refuse[symbol])
+        days = [ask.since + timedelta(k) for k in range((ask.until - ask.since).days)]
+        recent = [
+            d for d in days if d.weekday() < 5 and NIGHT.date() - timedelta(3) <= d <= NIGHT.date()
+        ]
+        return tuple(c for d in recent for c in candles(ask.cell.line, d, ask.frame))
+
+    def plan(self, wants: Any, now: datetime) -> list[Ask]:
+        one = [
+            Ask(Cell(w.line, w.frame), w.frame, w.since or OLD.date(), now.date() + timedelta(1))
+            for w in wants
+        ]
+        return [a for a in one for _ in range(self.pages)]
+
+    def fetch(
+        self,
+        asks: list[Ask],
+        answer: Callable[[Ask, Any], None],
+        most: int,
+        late: Callable[[], bool],
+    ) -> None:
+        self.opens.append(most)
+        for ask in asks:
+            if late():
+                return
+            self.asked.append((ask.cell.line.symbol, ask.frame))
+            answer(ask, self.answer(ask))
+
+    def read(self, root: Path, _now: datetime, lines: Any) -> dict[str, Any]:
+        self.reads.append((root.name, [x.symbol for x in lines]))
+        unit = self.units.get(root.name, 1)
+        return {
+            x.symbol: listing.Unlisted(x, "no security definition")
+            if x.symbol == "ABBV"
+            else listing.Listing(x, "1", "NASDAQ", unit, ((Decimal(0), Decimal("0.01")),))
+            for x in lines
+        }
+
+    def given(self) -> store_fill.Given:
+        notes = self.home / "greenkeeper-store.json"
+        return store_fill.Given(
+            self.lines,
+            self.tiers,
+            self.plan,
+            self.fetch,
+            45,
+            self.read,
+            self.rows.append,
+            notes,
+            lambda: self.clock[0],
+        )
+
+    def run(self, now: datetime = NIGHT, simcity: bool = False, room: float = 3000) -> str:
+        self.asked.clear()
+        self.reads.clear()
+        return store_fill.fill(self.home, now, self.given(), simcity, room)
+
+    def notes(self) -> dict[str, Any]:
+        return json.loads((self.home / "greenkeeper-store.json").read_text("utf-8"))  # type: ignore[no-any-return]
+
+    def newest(self, path: Path, span: str, ln: Line) -> tuple[int, int]:
+        with closing(sqlite3.connect(path)) as db:
+            sql = "SELECT max(at), count(*) FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
+            return db.execute(sql, (ln.venue, ln.symbol, span)).fetchone()  # type: ignore[no-any-return]
+
+
+@pytest.fixture
+def rig(tmp_path: Path) -> Rig:
+    made = Rig(tmp_path)
+    made.plant()
+    return made
+
+
+def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as_30m(
+    rig: Rig,
+) -> None:
+    said = rig.run()
+    order = list(dict.fromkeys(rig.asked))
+    assert order == [
+        ("IITU", "30m"),
+        ("IITU", "15m"),
+        ("MMM", "30m"),
+        ("AOS", "30m"),
+        ("III", "15m"),
+        ("AI3", "30m"),
+    ]
+    assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
+    figures = r"; lines we trade: \d+ of \d+ of their spans fresh; whole store, fresh of held: "
+    spans = ", ".join(rf"{span} \d+ of \d+" for span in ("15m", "30m", "1h", "4h", "1wk", "daily"))
+    assert re.search(figures + spans + "; store work left: ", said), said
+
+
+def test_inside_a_tier_the_hour_goes_first_then_30m_4h_and_weeklies_then_15m(rig: Rig) -> None:
+    rig.tiers = [{("US", "AOS"), ("US", "MMM"), ("LSE", "III"), ("LSE", "IITU")}]
+    rig.run()
+    assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "MMM", "AOS", "III", "AI3"]
+
+
+def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_rolled_from_dailies(
+    rig: Rig,
+) -> None:
+    rig.run()
+    assert rig.newest(rig.hot, "30m", TR)[0] > int(OLD.timestamp())
+    assert rig.newest(rig.long, "1h", A)[1] > 0 and rig.newest(rig.long, "1h", TR)[0] > int(
+        OLD.timestamp()
+    )
+    assert rig.newest(rig.long, "1wk", W)[1] > 0
+    assert "ABT" not in {s for s, _ in rig.asked}
+
+
+def test_each_page_is_counted_and_what_the_broker_refuses_or_leaves_empty_is_kept_by_line_and_span(
+    rig: Rig,
+) -> None:
+    rig.empty, rig.refuse = (
+        {"III"},
+        {"AOS": "the broker's 200: No security definition has been found"},
+    )
+    rig.run()
+    row = rig.rows[-1]
+    assert (row["pages"], row["with_bars"], row["empty"], row["refused"]) == (6, 4, 1, 1)
+    kept = rig.notes()["refused"]
+    assert kept["LSE/III/15m"] == {"why": store_fill.NONE_GIVEN, "on": "2026-11-25"}
+    assert kept["US/AOS/30m"] == {
+        "why": "the broker's 200: No security definition has been found",
+        "on": "2026-11-25",
+    }
+    assert rig.notes()["quiet"]["LSE/III/15m"]["on"] == "2026-11-25"
+
+
+def test_a_page_the_broker_never_answered_is_ignored_and_not_kept_as_refused(rig: Rig) -> None:
+    rig.refuse = {"AOS": "no answer in 120 s"}
+    rig.run()
+    assert rig.rows[-1]["silent"] == 1 and "US/AOS/30m" not in rig.notes()["refused"]
+    assert "US/AOS/30m" not in rig.notes()["asked"]
+
+
+def test_a_line_the_broker_will_not_list_is_noted_with_the_reason_and_not_asked(rig: Rig) -> None:
+    said = rig.run()
+    assert "no security definition" in rig.notes()["quiet"]["US/ABBV"]["why"]
+    assert "ABBV" not in {s for s, _ in rig.asked} and "pages asked" in said
+
+
+def test_the_next_batch_asks_nothing_again_and_says_no_store_work_is_left(rig: Rig) -> None:
+    rig.run()
+    said = rig.run(NIGHT + timedelta(minutes=1))
+    assert not rig.asked and not rig.reads and "store work left: none" in said
+
+
+@pytest.mark.parametrize(("days", "asked"), [(3, False), (8, True)])
+def test_a_line_the_broker_gave_nothing_for_rests_seven_days(
+    rig: Rig, days: int, asked: bool
+) -> None:
+    rig.empty = {"III"}
+    rig.run()
+    rig.put(rig.long, "15m", C, OLD)
+    rig.run(NIGHT + timedelta(days=days))
+    assert (("III", "15m") in rig.asked) is asked
+
+
+def test_the_same_symbol_on_both_venues_is_never_in_one_batch_and_each_line_has_its_own_unit(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(tmp_path)
+    uk, us = line("BA", "LSE"), line("BA", "US")
+    rig.lines, rig.units = {("LSE", "BA"): uk, ("US", "BA"): us}, {"lse": 100, "us": 1}
+    rig.tiers = [{("US", "BA")}]
+    for ln in (uk, us):
+        rig.put(rig.hot, "30m", ln, OLD)
+        rig.put(rig.long, "30m", ln, OLD)
+        rig.put(rig.long, "daily", ln, NIGHT.date(), 1 if ln is uk else 100)
+    rig.run()
+    assert rig.asked == [("BA", "30m")] and rig.reads == [("us", ["BA"])]
+    rig.run(NIGHT + timedelta(minutes=1))
+    assert rig.asked == [("BA", "30m")] and rig.reads == [("lse", ["BA"])]
+    day = datetime(2026, 11, 25, tzinfo=UTC)
+    got = {ln.venue: bars.timed(rig.hot, ln, "30m", day, day + timedelta(1)) for ln in (uk, us)}
+    assert got["US"][0].close == Decimal(100) and got["LSE"][0].close == Decimal(1)
+
+
+def test_a_batch_is_as_many_pages_as_its_time_holds_and_a_small_one_far_fewer(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(tmp_path)
+    many = [line(f"T{n:03}") for n in range(70)]
+    rig.lines, rig.tiers, rig.pages = {(x.venue, x.symbol): x for x in many}, [set()], 20
+    for ln in many:
+        rig.put(rig.long, "30m", ln, OLD)
+        rig.put(rig.long, "daily", ln, NIGHT.date())
+    rig.answer = lambda _: ()
+    rig.run()
+    assert len(rig.asked) == 1200 and len({s for s, _ in rig.asked}) == 60 and rig.opens == [45]
+    rig.run(DAY_TIME)
+    assert (
+        len({s for s, _ in rig.asked}) == 1 and rig.opens[-1] == 5
+    )  # a first line over the size goes alone
+    rig.pages = 5
+    rig.run(DAY_TIME)
+    assert len(rig.asked) == 30 and rig.opens[-1] == 5  # 33 pages fit six lines of five, not seven
+
+
+def test_a_moment_held_in_the_live_or_the_long_database_is_never_written_over(rig: Rig) -> None:
+    day = date(2026, 11, 24)
+    first, second, third = (datetime.combine(day, time(8 + n), UTC) for n in range(3))
+    rig.put(rig.hot, "30m", TR, first, 50)  # held in the live database
+    rig.put(rig.long, "30m", TR, second, 60)  # held in the long database alone, from an old desk
+    rig.put(rig.long, "daily", TR, day)
+    rig.answer = lambda _: tuple(candle(m, 100) for m in (first, second, third))
+    rig.run()
+
+    def closes(path: Path) -> dict[datetime, Decimal]:
+        window = (datetime.combine(day, time(), UTC), datetime.combine(day, time(23), UTC))
+        return {b.start: b.close for b in bars.timed(path, TR, "30m", *window)}
+
+    assert closes(rig.hot) == {first: Decimal(50), third: Decimal(100)}
+    assert closes(rig.long) == {second: Decimal(60)}
+
+
+def test_a_bar_outside_its_days_held_daily_bar_never_lands_so_a_split_or_a_wrong_unit_is_left(
+    rig: Rig,
+) -> None:
+    """Split two for one on the 25th: the broker's bars come adjusted, the held days as traded."""
+    before, split, none_held = date(2026, 11, 24), date(2026, 11, 25), date(2026, 11, 23)
+    rig.put(rig.long, "daily", TR, before, 200)
+    rig.put(rig.long, "daily", TR, split, 100)
+    days = [datetime.combine(d, time(9), UTC) for d in (none_held, before, split)]
+    rig.answer = lambda ask: tuple(candle(m, 100) for m in days) if ask.cell.line == TR else ()
+    said = rig.run()
+    got = bars.timed(rig.hot, TR, "30m", days[0], days[2] + timedelta(1))
+    assert [b.start for b in got] == [days[2]] and "unvouched" in said
+    assert rig.rows[0]["unvouched"] == 4  # two days of its 30m and of its 15m
+    assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.UNVOUCHED
+
+
+def test_a_write_that_holds_the_writer_over_two_seconds_ends_the_batch_and_no_roll_follows(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, written = history_write.keeper, []
+
+    def slow(path: Path, units: Any) -> Any:
+        inner = real(path, units)
+
+        def keep(ln: Line, frame: str, got: Any) -> int:
+            written.append(ln.symbol)
+            done = inner(ln, frame, got)
+            rig.clock[0] += 2.5
+            return done
+
+        return keep
+
+    monkeypatch.setattr(history_write, "keeper", slow)
+    said = rig.run()
+    row = rig.rows[-1]
+    assert len(written) == 1 and row["rolled"] == 0 and "2.5 s" in row["ended"] and "ENDED" in said
+    assert row["slowest_page"] == 2.5
+
+
+def test_bars_answered_after_the_batch_ended_are_not_written_and_their_line_is_asked_again(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The asker keeps many pages open, so some are answered after a slow write ended the batch."""
+    monkeypatch.setattr(store_fill, "SLOW", -1.0)  # the first write ends it
+
+    def every(asks: list[Ask], answer: Callable[[Ask, Any], None], _m: int, _l: Any) -> None:
+        for ask in asks:
+            answer(ask, rig.broker(ask))
+
+    monkeypatch.setattr(rig, "fetch", every)
+    rig.run()
+    row, asked = rig.rows[-1], rig.notes()["asked"]
+    assert row["with_bars"] == 1 and row["silent"] == row["pages"] - 1 > 0
+    assert [k for k in asked if not k.endswith("/roll")] == ["LSE/IITU/30m"]
+
+
+def test_what_was_asked_is_kept_when_the_asker_breaks(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def breaks(asks: list[Ask], answer: Callable[[Ask, Any], None], _m: int, _l: Any) -> None:
+        answer(asks[0], ())
+        raise OSError("the gateway went")
+
+    monkeypatch.setattr(rig, "fetch", breaks)
+    with pytest.raises(OSError, match="gateway went"):
+        rig.run()
+    assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
+
+
+def test_a_line_owed_only_a_roll_is_rolled_and_the_broker_is_asked_nothing_of_it(rig: Rig) -> None:
+    rig.lines = {("US", "ABT"): W}  # its dailies are held, no weekly
+    rig.run()
+    assert rig.reads == [] and rig.asked == [] and rig.newest(rig.long, "1wk", W)[1] > 0
+
+
+def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_there(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The writer fills the live database; the long one has the bars only once the roll copies."""
+    due, wants = {"US": NIGHT.date(), "LSE": NIGHT.date()}, list[store_fill.Want]()
+    rig.run()
+    filled = store_fill.scan(rig.home, due)["LSE", "IITU"]
+    assert filled["30m"] == filled["15m"] == (NIGHT.date(), True)
+    real = rig.plan
+
+    def seen(given: Any, now: datetime) -> list[Ask]:
+        wants.extend(given)
+        return real(given, now)
+
+    monkeypatch.setattr(rig, "plan", seen)
+    rig.run(NIGHT + timedelta(days=1))
+    assert {w.since for w in wants if w.line == TR and w.frame != "roll"} == {NIGHT.date()}
+
+
+@pytest.mark.parametrize(("newest", "rolls"), [(26, False), (27, True)])
+def test_a_weekly_is_rolled_once_the_next_weeks_friday_is_held(newest: int, rolls: bool) -> None:
+    held = {"daily": (date(2026, 11, newest), True), "1wk": (date(2026, 11, 16), True)}
+    assert bool(store_fill._owes(held)) is rolls
+
+
+def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
+    (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
+    rig.run()
+    assert rig.asked and rig.notes()["asked"]
+
+
+def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:
+    """A roll leaves such a row for each span it looked for (1,453 weeklies on 13 Dec)."""
+    with closing(sqlite3.connect(rig.long)) as db:
+        db.execute("DELETE FROM bar WHERE symbol = 'AI3'")
+        db.commit()
+    seen = store_fill.scan(rig.home, {"US": NIGHT.date(), "LSE": NIGHT.date()})
+    assert ("LSE", "AI3") not in seen and ("LSE", "IITU") in seen
+
+
+def test_a_roll_that_holds_the_writer_over_two_seconds_ends_the_batch_and_that_line_is_skipped(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, rolled = history_write.roll, []
+
+    def slow(path: Path, ln: Line, now: datetime, since: datetime) -> int:
+        rolled.append(ln.symbol)
+        rig.clock[0] += 3.0
+        return real(path, ln, now, since)
+
+    monkeypatch.setattr(history_write, "roll", slow)
+    rig.run()
+    first = rolled[0]
+    assert (
+        len(rolled) == 1
+        and "roll of" in rig.rows[-1]["ended"]
+        and rig.rows[-1]["slowest_roll"] == 3.0
+    )
+    assert [k for k in rig.notes()["quiet"] if k.endswith(f"{first}/roll")]
+    rolled.clear()
+    rig.run(NIGHT + timedelta(days=1))
+    assert first not in rolled
+
+
+@pytest.mark.parametrize(
+    ("now", "simcity", "why", "open_"),
+    [
+        (DAY_TIME, False, "a trading day's hours", 5),
+        (NIGHT, True, "SimCity runs", 5),
+        (NIGHT, False, None, 45),
+        (SATURDAY, False, None, 45),
+    ],
+)
+def test_a_batch_is_small_in_a_trading_days_hours_or_beside_simcity_and_full_otherwise(
+    rig: Rig, now: datetime, simcity: bool, why: str | None, open_: int
+) -> None:
+    assert store_fill.gentle(now, simcity) == why
+    rig.run(now, simcity)
+    assert rig.opens == [open_] and rig.rows[-1]["small"] == why
+
+
+def test_a_small_batch_is_out_of_time_after_300_seconds_and_a_full_one_after_1200(rig: Rig) -> None:
+    seen: list[bool] = []
+
+    def stop(_asks: Any, _answer: Any, _most: int, late: Callable[[], bool]) -> None:
+        seen.append(late())
+        rig.clock[0] += 301
+        seen.append(late())
+        rig.clock[0] += 900
+        seen.append(late())
+
+    for now, simcity in ((DAY_TIME, False), (NIGHT, False)):
+        rig.clock[0] = 1000.0
+        seen.clear()
+        store_fill.fill(rig.home, now, replace(rig.given(), fetch=stop), simcity, 3000)
+        assert seen == ([False, True, True] if now == DAY_TIME else [False, False, True])
+
+
+def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_not_rest(
+    rig: Rig,
+) -> None:
+    rig.pages, answers = 2, iter([True, False])
+    rig.tiers = [{("LSE", "IITU")}]
+    rig.answer = lambda ask: rig.broker(ask) if next(answers, False) else ()
+    rig.run()
+    assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
+    assert "LSE/IITU/30m" not in rig.notes()["quiet"] and "LSE/IITU/30m" in rig.notes()["asked"]
+
+
+def test_a_pass_that_leaves_no_time_makes_no_batch(rig: Rig) -> None:
+    said = rig.run(room=150)
+    assert not rig.asked and "the pass left no time" in said
