@@ -474,19 +474,26 @@ class Paper:
         A cancel the broker refuses is settled by the account read again:
         an order no longer working there was over before the cancel reached it; one still
         working is an error raised."""
-        account, named = paper.read(self._door), list[str]()
+        answer = self.cancel_answer()
+        if answer.why:
+            raise NotCancelled(answer.why, answer.ended, answer.refused)
+        return answer.ended
+
+    def cancel_answer(self) -> Ended:
+        """The kill switch's question as one answer, nothing raised: the desk's ids of the
+        orders that ended and of those refused, with the refusals' words (none when none)."""
+        account, ends = paper.read(self._door), list[Ended]()
         sides = (False, True) if self._door.client == paper.DESK else (False,)
-        failed: list[Ended] = []
         for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
             told = reports.orders(account.orders, self._listings, side._door)
             working = {o.number: o.ref for o in told.unsettled if _working(o)}
-            end = side._ended(working) if working else Ended({})
-            named += end.ended  #: the other side's cancels still go out, then this raises
-            failed += [end] * bool(end.why)
-        if failed:
-            refused = [ref for end in failed for ref in end.refused]
-            raise NotCancelled("; ".join(end.why for end in failed), named, refused)
-        return tuple(named)
+            ends.append(side._ended(working) if working else Ended({}))
+        return Ended(
+            {k: v for end in ends for k, v in end.said.items()},
+            tuple(ref for end in ends for ref in end.ended),
+            tuple(ref for end in ends for ref in end.refused),
+            "; ".join(end.why for end in ends if end.why),
+        )
 
     def _ended(self, working: Mapping[str, str]) -> Ended:
         """The cancels of the orders given (_cancelled), as one typed answer."""
