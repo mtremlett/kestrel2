@@ -595,3 +595,64 @@ def test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover
     assert told == ["stops-owed LSE", "stops-done LSE"], "each change told once"
     for module in (bar_rounds, rounds):
         assert not {"stops_owed", "STOPS_OWED", "STOP_LEFT"} & set(vars(module))
+
+
+@pytest.mark.parametrize("call", ["restop", "report", "sides"])
+def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_every_other_line_goes_on(  # noqa: E501 - the named check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, call: str
+) -> None:
+    """Pattern 28, 11-13 Dec: each call the stop pass makes got its own guard once its fault was
+    met. Now one door asks them all: each of the stop's move, the sale's question and the list of
+    stops, failing on the first of three lines, names that line in the broker's words and the
+    other two go on."""
+    bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
+    lines = [Line(n, "LSE", "GBP", 1) for n in names]
+    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), bought) for n in names]
+    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
+    level, held = Decimal({"report": 44}.get(call, 36)), call != "restop"  #: none else due
+    first = [(f"{i}-stop", level) for i in ids.values()] * held
+    first += [(f"{i}-risk", Decimal(4)) for i in ids.values()] * held
+    keep(tmp_path / book.STOPS, [book.LEVELS, *first])
+    closes = {
+        line: [
+            Bar(d, *(Decimal(p),) * 4, VOLUME)
+            for d, p in ((bought, 40), (today, 45 if call == "report" else 40))
+        ]
+        for line in lines
+    }
+    fault, moved, sold = Disconnected("the gateway says 2110"), list[str](), list[str]()
+
+    def restop_(symbol: str, *_: object) -> None:
+        if (symbol, call) == ("A", "restop"):
+            raise fault
+        moved.append(symbol)
+
+    def report(order_id: str) -> None:
+        if "-A-" in order_id:
+            raise fault
+
+    def sides() -> list[list[tuple[str, int]]]:
+        if (call, moved) == ("sides", []):
+            moved.append("-")
+            raise fault
+        return [[(n, 9) for n in names], []]
+
+    def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
+        sold.append(sale.order_id.split("-d")[0])
+        return book.Sent(sale.order_id, sale.quantity, None, None)
+
+    monkeypatch.setattr(day_send, "_send", sent)
+    owned = list(ids.values())[: 3 * (call == "sides")]  #: the sides case has its first third sold
+    monkeypatch.setattr(restop, "_sold", lambda _r: {f"{i}-tp1": 3 for i in owned})
+    answers = list[book.Sent]()
+    broker = Mock(restop=restop_, report=report, sides=sides)
+    room = None if call == "restop" else Settings(Decimal(4750))
+    restop.move(tmp_path, broker, lines, closes, room, answers, today)
+    named = {a.order_id: str(a.reason) for a in answers if a.reason}
+    one = f"{ids['A']}-{'tp1' if call == 'report' else 'stop'}"
+    assert list(named) == [one] and "A" in named[one] and "2110" in named[one], named
+    got: dict[str, tuple[list[str], list[str]]]
+    got = {"restop": (["B", "C"], []), "sides": (["B", "C"], [])}
+    got["report"] = ([], [f"{ids['B']}-tp1", f"{ids['C']}-tp1"])
+    assert (moved[call == "sides" :], sold) == got[call], (moved, sold)
