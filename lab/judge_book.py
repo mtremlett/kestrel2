@@ -12,7 +12,11 @@ a line that is held or asked for is refused by name, never guessed."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import repeat
+from operator import add, floordiv, mul, sub
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,7 +36,9 @@ class Costs:
 
     def of(self, traded: int) -> int:
         """The pence charged for a trade of `traded` pence, each part rounded half up."""
-        commission = max(self.minimum, (traded * self.commission_bp + FULL // 2) // FULL)
+        commission = (traded * self.commission_bp + FULL // 2) // FULL
+        if commission < self.minimum:
+            commission = self.minimum
         return commission + (traded * self.half_spread_bp + FULL // 2) // FULL
 
 
@@ -54,41 +60,88 @@ def take(asks: NDArray[np.bool_], places: int) -> NDArray[np.int64]:
     return np.where(asks & (rank <= places), TAKEN // places, 0).astype(np.int64)
 
 
-def _pence(
-    price: NDArray[np.int64], rate: NDArray[np.int64], need: NDArray[np.bool_], day: int
-) -> NDArray[np.int64]:
-    """Each line's share price in pence on `day`, refused by line when a needed one has no rate."""
-    if (need & (rate < 1)).any():
-        raise ValueError(
-            f"day {day} has no pound rate for lines {np.flatnonzero(need & (rate < 1))}"
-        )
-    pence = price * rate // PPM
-    if (need & (price > 0) & (pence < 1)).any():
-        under = np.flatnonzero(need & (price > 0) & (pence < 1))
-        raise ValueError(f"day {day} prices a share under a penny: lines {under}")
-    return pence
-
-
-def _target(
-    worth: int,
+def _check(
+    day: int,
     weight: NDArray[np.int64],
-    pence: NDArray[np.int64],
-    shares: NDArray[np.int64],
-    sat: NDArray[np.bool_],
-    costs: Costs,
-) -> NDArray[np.int64]:
+    shares: list[int],
+    split: list[int],
+    norate: NDArray[np.bool_],
+    thin: NDArray[np.bool_],
+) -> list[int]:
+    """The shares held after the day's split, refused when the day holds over the whole account,
+    or, by line, when a line held or asked for has no rate or a share under a penny."""
+    if (weight < 0).any() or int(weight.sum()) > FULL:
+        raise ValueError(f"day {day} holds {int(weight.sum())} of {FULL} basis points")
+    shares = list(map(mul, shares, split))
+    need = np.array([h > 0 or w > 0 for h, w in zip(shares, weight.tolist(), strict=True)])
+    if (need & norate).any():
+        raise ValueError(f"day {day} has no pound rate for lines {np.flatnonzero(need & norate)}")
+    if (need & thin).any():
+        raise ValueError(
+            f"day {day} prices a share under a penny: lines {np.flatnonzero(need & thin)}"
+        )
+    return shares
+
+
+class _Day(NamedTuple):
+    """What a day settles before any trade, a list a line: the weight each asks when its market
+    sat and it lives, the basis points a share costs, the pence of a share, the pence of a share
+    whose market did not sit (nothing otherwise), 1 for a live line kept as it is, and sat; and
+    whether any market did not sit."""
+
+    ask: list[int]
+    cost: list[int]
+    pence: list[int]
+    shut: list[int]
+    keeps: list[int]
+    sat: list[bool]
+    shut_any: bool
+
+
+def _target(worth: int, day: _Day, shares: list[int], costs: Costs) -> list[int]:
     """The shares each line is to hold: a shut market keeps its holding, a dead line none, and the
     lines trading share only the money the shut ones leave, less the most their trades can cost
     (all of it sold and bought again, a floor a line), weights cut alike if they ask more."""
-    live = pence > 0
-    ask = np.where(sat & live, weight, 0)
-    kept = int(np.where(sat, 0, shares * pence).sum())
-    trading = int((sat & ((shares > 0) | (ask > 0))).sum())
-    free = worth - kept
-    room = max(0, free - costs.of(2 * free) - trading * (costs.minimum + 1))
-    if kept and worth * int(ask.sum()) > room * FULL:
-        ask = ask * room * FULL // (worth * int(ask.sum()))
-    return np.where(sat, worth * ask // (FULL * np.maximum(pence, 1)), np.where(live, shares, 0))
+    ask = day.ask
+    kept = sum(map(mul, shares, day.shut)) if day.shut_any else 0
+    if kept:
+        trading = sum(s and (h > 0 or a > 0) for h, a, s in zip(shares, ask, day.sat, strict=True))
+        free = worth - kept
+        room = max(0, free - costs.of(2 * free) - trading * (costs.minimum + 1))
+        total = sum(ask)
+        if worth * total > room * FULL:
+            ask = [a * room * FULL // (worth * total) for a in ask]
+    return list(
+        map(add, map(floordiv, map(mul, ask, repeat(worth)), day.cost), map(mul, day.keeps, shares))
+    )
+
+
+def _days_pence(
+    closes: NDArray[np.int64], rates: NDArray[np.int64], sat: NDArray[np.bool_]
+) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
+    """Each day's last close of each line, a shut market keeping its last, and it in pence."""
+    seen = np.maximum.accumulate(np.where(sat, np.arange(len(closes))[:, None], -1), axis=0)
+    last = np.where(seen >= 0, np.take_along_axis(closes, np.maximum(seen, 0), axis=0), 0)
+    return last, last * rates // PPM
+
+
+def _days(
+    weights: NDArray[np.int64], pences: NDArray[np.int64], sat: NDArray[np.bool_]
+) -> Iterator[_Day]:
+    """Each day's `_Day`, all days settled at once."""
+    return map(
+        _Day._make,
+        zip(
+            np.where(sat & (pences > 0), weights, 0).tolist(),
+            (FULL * np.maximum(pences, 1)).tolist(),
+            pences.tolist(),
+            np.where(sat, 0, pences).tolist(),
+            (~sat & (pences > 0)).astype(np.int64).tolist(),
+            sat.tolist(),
+            (~sat).any(axis=1).tolist(),
+            strict=True,
+        ),
+    )
 
 
 def run(
@@ -103,7 +156,8 @@ def run(
     """The account of `capital` pence holding, at each close, `weights` (basis points of the account
     a line, `closes` its prices) in whole shares; `rates` (PPM, pence a unit), `open_` (the market
     sat) and `splits` (shares gained a share held) default to pounds, always open, none; refused
-    when a day holds over the whole account or the money to buy it is not there."""
+    when a day holds over the whole account or the money to buy it is not there; a day with no rate
+    for a line held or asked for, or a share under a penny, is refused by line."""
     ones = np.ones(closes.shape, dtype=np.int64)
     rates, splits = (ones * PPM if rates is None else rates), (ones if splits is None else splits)
     sat = np.ones(closes.shape, dtype=np.bool_) if open_ is None else open_
@@ -112,23 +166,23 @@ def run(
         raise ValueError(f"closes and the rest must be one grid of days by lines: {closes.shape}")
     if ((splits != 1) & ~sat).any() or (splits < 1).any():
         raise ValueError("a split is a whole number of shares each, on a day its market sat")
-    shares, last = (
-        np.zeros(closes.shape[1], dtype=np.int64),
-        np.zeros(closes.shape[1], dtype=np.int64),
-    )
-    cash, equity = capital, []
-    for day, (price, weight) in enumerate(zip(closes, weights, strict=True)):
-        if (weight < 0).any() or int(weight.sum()) > FULL:
-            raise ValueError(f"day {day} holds {int(weight.sum())} of {FULL} basis points")
-        shares, last = shares * splits[day], np.where(sat[day], price, last)
-        pence = _pence(last, rates[day], (shares > 0) | (weight > 0), day)
-        worth = cash + int((shares * pence).sum())
-        target = _target(worth, weight, pence, shares, sat[day], costs)
-        trade = (target - shares) * pence
-        cash -= int(trade.sum()) + sum(costs.of(abs(int(t))) for t in trade if t)
+    last, pences = _days_pence(closes, rates, sat)
+    norate, thin = rates < 1, (last > 0) & (pences < 1)
+    bad = (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
+    odd = (bad | (norate | thin).any(axis=1) | (splits != 1).any(axis=1)).tolist()
+    days = _days(weights, pences, sat)
+    shares, cash, equity = [0] * closes.shape[1], capital, []
+    for day, (row, split, rare) in enumerate(zip(days, splits.tolist(), odd, strict=True)):
+        if rare:
+            shares = _check(day, weights[day], shares, split, norate[day], thin[day])
+        worth = cash + sum(map(mul, shares, row.pence))
+        target = _target(worth, row, shares, costs)
+        trade = list(map(mul, map(sub, target, shares), row.pence))
+        fees = sum(map(costs.of, map(abs, filter(None, trade))))
+        cash -= sum(trade) + fees
         if cash < 0:
             raise ValueError(f"day {day} is over-invested by {-cash} pence")
         shares = target
-        equity.append(cash + int((shares * pence).sum()))
+        equity.append(worth - fees)
     prior = [capital, *equity[:-1]]
     return Book(tuple(equity), np.array([e / p - 1 for e, p in zip(equity, prior, strict=True)]))
