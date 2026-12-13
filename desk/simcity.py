@@ -115,12 +115,14 @@ def run(
     rates: Rates,
     at: datetime,
     worlds: Sequence[int] = WORLDS,
+    planted: bool = False,
 ) -> Night:
     """THE ONE COMMAND. In each world a desk that holds nothing lives every session of the
     archive after the yardstick's first, on a book of its own thrown away; the night's one
     record is added to those kept under root, dated at, and given back. Red or green, it is
     kept. worlds are the numbers of the worlds to live: one alone is that world again. A world
-    in which the desk refuses to go on ends there, and is a promise broken."""
+    in which the desk refuses to go on ends there, and is a promise broken. planted: the gap
+    promise is deliberately wrong by a penny, for a weekend's break (simcitycmd.breaks)."""
     if at.utcoffset() != timedelta(0):
         raise ValueError(f"SimCity's night at {at}: not a time in UTC")
     path, rows = root / NIGHTS, [list(HEADER)]
@@ -135,13 +137,11 @@ def run(
         alone = strategy.decide({line.symbol: bars for line, bars in archive.items()})
         for seed in worlds:
             census.now(None)  #: the making of a world is SimCity's own work, and no scenario's
-            folder = (
-                root / "worlds" / str(seed)
-            )  #: kept after the night, emptied as its world starts
+            folder = root / "worlds" / str(seed)  #: kept, emptied as its world starts
             if folder.exists():
                 rmtree(folder)  #: a leftover that cannot go fails loudly, naming its path
             folder.mkdir(parents=True)
-            lives.append(_Life(folder, archive, room, rates, seed, census))
+            lives.append(_Life(folder, archive, room, rates, seed, census, planted))
             try:
                 _live(lives[-1])
             except ValueError as refusal:  #: the desk's own word that it cannot go on
@@ -161,8 +161,7 @@ def run(
 
 
 def _live(life: _Life) -> None:
-    """The life, day by day, and its reckoning. On one in EVENTFUL of the mornings it holds a line
-    under its stop after a plain record, a thing is done to it, each in the seed's order."""
+    """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
     for on in sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began}):
         census.now(DAY)
@@ -173,9 +172,10 @@ def _live(life: _Life) -> None:
             _stops(life)
             life.done.add(STOPS)
             census.now(DAY)
-        if fit and life.rng.randrange(EVENTFUL) == 0:
+        weekend = life.planted and THROUGH not in life.done  #: the break waits for no draw
+        if fit and (weekend or life.rng.randrange(EVENTFUL) == 0):
             todo = todo or life.rng.sample(EVENTS, len(EVENTS))
-            scenario, happen = todo.pop()
+            scenario, happen = (THROUGH, _through) if weekend else todo.pop()
             census.now(scenario)
             ran = happen(life, on) is not False  #: False: it could not run today, still owed
             todo += [] if ran else [(scenario, happen)]
