@@ -42,6 +42,23 @@ def test_a_pulled_answer_lands_under_the_brokers_source_and_a_refusal_adds_nothi
         keep(LINE, "4h", (candle,))
 
 
+def test_a_day_in_pence_among_pounds_never_lands_through_a_pull_and_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    live, keep = tmp_path / bars.LIVE, keeper(tmp_path / bars.LIVE, {"VUAG": 1})
+    first, odd, last = (Bar(date(2026, 11, d), PRICE, PRICE, PRICE, PRICE, 7) for d in (10, 11, 12))
+    big = PRICE * 100
+    pence = Bar(odd.day, big, big, big, big, 7)
+    assert keep(LINE, "1d", (first, last)) == 2
+    assert keep(LINE, "1d", (pence,)) == 0 and bars.daily(live, LINE) == (first, last)
+    named = capsys.readouterr().err
+    assert all(word in named for word in ("VUAG", "2026-11-11", "IBKR paper")), named
+    with bars.writing(live, bars.Source.ARCHIVE) as door:  # the archive's door too
+        door.daily(LINE, [pence])
+    assert bars.daily(live, LINE) == (first, last) and "2026-11-11" in capsys.readouterr().err
+    assert keep(LINE, "1d", (odd,)) == 1 and bars.daily(live, LINE) == (first, odd, last)
+
+
 def test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight(tmp_path: Path) -> None:
     live, start = tmp_path / bars.LIVE, datetime(2026, 11, 12, 9, 30, tzinfo=UTC)
     five = bars.Five(start, PRICE, PRICE, PRICE, PRICE, 3)

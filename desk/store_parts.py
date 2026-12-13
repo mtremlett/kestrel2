@@ -99,14 +99,22 @@ def moves(line: Line, bars: Sequence[Bar], rates: Rates = NO_RATES) -> tuple[dat
     return tuple(bar.day for bar, ok in zip(bars[1:], links, strict=True) if not ok)
 
 
+def _hundredfold(price: Decimal, close: Decimal) -> bool:
+    """The price is FAR times, or one over FAR of, the close: in another unit."""
+    return price >= close * FAR or price * FAR <= close
+
+
 def _far(bar: Bar, close: Decimal, rate: Decimal | None) -> bool:
     """Some price of the bar sits in another unit from close: no market moves that far. The
     pound's rate is another unit's (dollars among pounds), when the bar's close is so; a
     rate of None, for a leveraged line whose real crashes sit as near it, is not tried."""
-    hundredfold = any(
-        p >= close * FAR or p * FAR <= close for p in (bar.open, bar.high, bar.low, bar.close)
-    )
+    hundredfold = any(_hundredfold(p, close) for p in (bar.open, bar.high, bar.low, bar.close))
     return hundredfold or same_as_pound(bar.close / close, rate, FX_FAR)
+
+
+def astray(bar: Bar, close: Decimal) -> bool:
+    """The bar's close is in another unit from a neighbouring close: no market moves so far."""
+    return _hundredfold(bar.close, close)
 
 
 def _stray(at: int, links: Sequence[bool]) -> bool:
