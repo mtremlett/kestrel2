@@ -372,7 +372,8 @@ def test_every_open_box_names_only_files_its_lane_may_change() -> None:
     session is spent, each open box of a lane's book names only files that lane may change
     (`test_a_lane_changes_only_its_own_files`'s wall); a file not yet made is named only by a
     box that also names its lane's manifest file, where it is registered first (canon A4), or
-    comes after the box that does."""
+    comes after the box that does. The test it is `check:`ed by is one of those files (GRID, 12 Dec
+    20:06: "the fix is in a test file my lane doesn't own")."""
     wrong = []
     for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
         if lane == RUNNER:
@@ -382,7 +383,8 @@ def test_every_open_box_names_only_files_its_lane_may_change() -> None:
         for text in boxes:
             fields = _box_fields(text)
             before = (p for a in fields.get("after", []) for p in named.get(a, []))
-            files = [*fields.get("files", []), *before]
+            tests = (c.split("::")[0] for c in fields.get("check", []) if not c.startswith(OUTSIDE))
+            files = [*fields.get("files", []), *before, *tests]
             wrong += [
                 f"{lane}: {(fields.get('id') or [text[:60]])[0]} names {path}"
                 for path in files
