@@ -109,3 +109,15 @@ def test_a_trade_held_over_new_year_pays_its_sale_costs_once() -> None:
             [marks.get(b.day, Decimal(0)) for b in bars if b.day.year == y.year]
         )
     assert y.t == want and y.trades == sum(p.trade.bought.year == y.year for p in trades)
+
+
+def test_a_dated_book_and_its_buys_give_the_years_the_lines_marks_give() -> None:
+    """The basket's one dated book and its buys fold as the lines' own marks do, same years."""
+    bars = _walk(4, EDGE, days=YEAR * 7)
+    c = Cell(RULE, VUSA, bars[0].day, bars[-1].day)
+    _, marks, bought = folds._marks(c, bars, TEN_K, DOLLARS, ())
+    booked = folds.pool_book(c.start, c.end, marks, bought, 1, 5)
+    lines = folds.pool([(c, bars)], TEN_K, DOLLARS, 5)
+    assert booked.years == lines.years and booked.traded == lines.traded == len(bought)
+    with pytest.raises(ValueError, match="no 9 whole years"):
+        folds.pool_book(c.start, c.end, marks, bought, 1, 9)

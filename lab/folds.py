@@ -213,33 +213,62 @@ def pool(
     named = {c: why for c, bars in cells if (why := unrated(c, ((c.line, bars),), rates))}
     if not (cells := [(c, bars) for c, bars in cells if c not in named]):
         raise ValueError(f"no line of the rule can be priced: {'; '.join(named.values())}")
+    left = tuple(named.values())
     last = max(
         c.end.year if c.end >= date(c.end.year, 12, 31) else c.end.year - 1 for c, _ in cells
     )
-    first = last - count + 1
-    if count < 1 or min(c.start for c, _ in cells) > date(first, 1, 1):
-        raise ValueError(
-            f"{cells[0][0].strategy}: no {count} whole years of history to fold"
-            + _left(tuple(named.values()))
-        )
+    folded = _span(cells[0][0].strategy, min(c.start for c, _ in cells), last, count, left)
+    traded = 0
+    for c, bars in cells:  #: one line's marks at a time, summed into each year and let go (O360)
+        _, marks, bought = _marks(c, bars, settings, rates, reproduced)
+        traded += len(bought)
+        for stretch in (s for two in folded.values() for s in two):
+            stretch.add(c.start, c.end, marks, bought)
+    return _pooled(folded, traded, left)
 
-    folded = {
+
+def pool_book(
+    start: date,
+    end: date,
+    marks: dict[date, Decimal],
+    bought: Sequence[date],
+    lines: int,
+    count: int = YEARS,
+    unrated: tuple[str, ...] = (),
+) -> Pooled:
+    """The same years from one dated daily book (what `lines` lines made each day of
+    [start, end], summed) and the days its trades were bought: no line marked a second time."""
+    folded = _span("the book", start, _last(end), count, unrated)
+    for stretch in (s for two in folded.values() for s in two):
+        stretch.add(start, end, marks, bought, lines)
+    return _pooled(folded, len(bought), unrated)
+
+
+def _last(end: date) -> int:
+    return end.year if end >= date(end.year, 12, 31) else end.year - 1
+
+
+def _span(
+    name: str, start: date, last: int, count: int, left: tuple[str, ...]
+) -> dict[int, tuple[_Stretch, _Stretch]]:
+    """Each year's two stretches, in-sample then out, for the `count` whole years to `last`."""
+    first = last - count + 1
+    if count < 1 or start > date(first, 1, 1):
+        raise ValueError(f"{name}: no {count} whole years of history to fold" + _left(left))
+    return {
         y: (_Stretch(None, date(y - 1, 12, 31)), _Stretch(date(y, 1, 1), date(y, 12, 31)))
         for y in range(first, last + 1)
     }
-    traded = 0
-    for c, bars in cells:  #: one line's marks at a time, summed into each year and let go (O360)
-        marked = _marks(c, bars, settings, rates, reproduced)
-        traded += len(marked[2])
-        for stretch in (s for two in folded.values() for s in two):
-            stretch.add(*marked)
 
+
+def _pooled(
+    folded: dict[int, tuple[_Stretch, _Stretch]], traded: int, left: tuple[str, ...]
+) -> Pooled:
     def year(y: int, inside: _Stretch, out: _Stretch) -> Year:
         lines, trades, t, mean = out.figures()
         return Year(y, lines, trades, t, inside.figures()[2], _answer(trades, t, mean))
 
-    years = tuple(year(y, *two) for y, two in folded.items())
-    return Pooled(years, traded, tuple(named.values()))
+    return Pooled(tuple(year(y, *two) for y, two in folded.items()), traded, left)
 
 
 def gaps(cells: Iterable[tuple[Cell, Sequence[Bar]]]) -> tuple[str, ...]:
@@ -320,14 +349,22 @@ class _Stretch:
     trades: int = 0
     gains: defaultdict[date, Decimal] = field(default_factory=lambda: defaultdict(Decimal))
 
-    def add(self, c: Cell, marks: dict[date, Decimal], bought: tuple[date, ...]) -> None:
-        """One line's whole-window marks on the stretch's days, and its trades bought in it."""
-        begin = c.start if self.start is None else max(self.start, c.start)
-        stop = min(self.end, c.end)
+    def add(
+        self,
+        first: date,
+        last: date,
+        marks: dict[date, Decimal],
+        bought: Sequence[date],
+        lines: int = 1,
+    ) -> None:
+        """The whole-window marks of `lines` lines (window first to last) on the stretch's days,
+        and their trades bought in it."""
+        begin = first if self.start is None else max(self.start, first)
+        stop = min(self.end, last)
         cut = self.start is not None and stop < self.end  #: a line ended inside a fold: not in it
         if cut or not any(begin <= d <= stop for d in marks):
             return
-        self.lines += 1
+        self.lines += lines
         self.trades += sum(begin <= d <= stop for d in bought)
         for day, made in marks.items():
             if begin <= day <= stop:
