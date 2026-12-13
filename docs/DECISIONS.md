@@ -3822,17 +3822,12 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations." The bottleneck gets work first, not only: stall causes, written cards, then the put-off requirements. Fresh prices: traded lines and the ladder's first. A seat hands over later (`relay.py`). No closing paste box. His hours are no build rule. No Fable for reviews. A session ends at its push; a red check is its lane's next session ("you are the expert. i trust your recommendations").
 Check: drive: drive_relay, drive_handoff
 
-## 2026-12-12 — Saved cards move up: the open-card ceiling rises again
-His words, Fri 11 Dec: "if a card is justified and enables us to reach our goals and north star then always add": max_open_plan_boxes 28 -> 31, then 31 -> 33: two cards, the set-of-ten card cut in three.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
-## 2026-12-12 — Audit and desk cards: the open-card ceiling rises 30 -> 38
-His words, Sat 12 Dec 21:23, typed to seat #885: "will you work on all cards 24x7 un attended? open all lanes?" and "focus on audit cards, desk cards, L5 to chain onto EPON." Seven cards (cause 15 x3, STP-03, TST-20, TST-22, GOV-13/OPS-04), max_open_plan_boxes 30 -> 38, since fallen; beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add". STP-07, TST-05, TST-21, TRD-11 are met.
-Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-
 ## 2026-12-13 — RUNGS: a basket's folds read the one pooled daily book
 Not each line's own marks: one book, as the retail rung reads it (LAD-01). No threshold moves. Fixture basket: WEAK 2022 stays; mean day -0.48 to -0.46, history 8.71 to 8.74. Check: `test_a_baskets_folds_are_read_from_the_one_pooled_daily_book`.
 
-## 2026-12-13 — One refusal for every buy: the open-card ceiling rises 24 -> 25
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified.". max_open_plan_boxes 24 -> 25: money-one-refusal-for-every-buy (pattern 8), then 23 -> 24 again: his Sat 12 Dec leveraged and intraday cards, cut in five.
+## 2026-12-13 — Every lane has cards ahead of it: the ceiling counts what a lane may start, five a lane
+His words, Sun 13 Dec, typed to seat #885 on "Are cards written ahead for each lane?": "this is urgent now. we keep having this issue" and "fix in code, in gates, in goals, in loops"; on the saved cards: "write them up in the correct format so they can be implemented". max_open_plan_boxes 21 -> 25, five for each of the five lanes that run, with five saved cards.
+Why: the ceiling counted goals and cards waiting for a date (11 of 20) and stood within two of the count, so five lanes shared two places and GRID and PAPER stood idle. Options: (a) raise it card by card, as on 11, 12 and 13 Dec; (b) count only what a lane may start, at most five a lane: chosen. A card still needs its outcome and its evidence.
+Merged here, each beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add": the rises of 12 and 13 Dec for the set-of-ten, audit and desk cards, and one refusal for every buy.
+Driven (A7): a ceiling of 26 is red; a card given `waits:` takes no place; 26 cards a lane may start are red.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
