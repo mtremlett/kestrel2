@@ -164,8 +164,14 @@ def _pool(rule: str, shared: Shared, bars: Bars, pounds: Rates) -> verdict.Pool:
             try:
                 made, own, _ = _resolve(c, bars)
                 firsts[made] = verdict.ready(made, own, pounds, shared.behind[rule])
-            except FAILED:
+            except (ValueError, keeper.Stale):  #: short of history: left out, the others judged
                 continue
+            except (
+                OSError
+            ) as error:  #: unread, not short: no cell is judged against a pool one line short
+                raise OSError(
+                    f"{c.line.symbol}: its first rung could not be read: {error}"
+                ) from error
             entered.setdefault(made, trials.name(c))  #: a proxy's second line stays a trial apart
             if not firsts[made].refused:  #: a line the sizing refuses is judged alone, as refused
                 lines[made] = pack(own)

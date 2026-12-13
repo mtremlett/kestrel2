@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +14,7 @@ import pytest
 from desk import keeper, lines
 from desk.lines import Line
 from desk.store import Bar
-from lab import ladder_parts, market, reproduce, shiller, verdict
+from lab import ladder_parts, market, reproduce, shiller, trials, verdict
 from lab.bills import RATE_LINE
 from lab.cell import Cell
 from lab.published import Case
@@ -137,3 +138,31 @@ def test_a_rules_pool_holds_its_bars_packed_and_gives_the_same_rows() -> None:
         ladder_parts.pack(mixed) is mixed
     )  #: prices not at one count of decimals stay as they are
     assert ladder_parts.pack([]) == []
+
+
+def test_a_line_whose_first_rung_cannot_be_read_faults_its_slice_by_name_and_no_cell_is_judged_one_line_short(  # noqa: E501 - the card's named check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    #: `_pool`: a line short of history is left out and the others judged; one whose first rung
+    #: refuses its read faults the slice, naming the line, and no pool is kept
+    one, two = [x for x in lines.LINES if x.venue == "LSE" and x.symbol not in ("ISF", "VUAG")][:2]
+    rule = "breakout_20_10"
+    todo = [Cell(rule, x, date(2015, 1, 1), date(2022, 1, 1)) for x in (one, two)]
+    trials.start(tmp_path / "set.trials.jsonl")
+    shared = ladder_parts.Shared(todo, tmp_path, behind={rule: ()})
+    bad: dict[str, Exception] = {}
+
+    def ready(c: Cell, *_: object) -> object:
+        if c.line == one and bad:
+            raise bad["error"]
+        return SimpleNamespace(refused=True)
+
+    monkeypatch.setattr(verdict, "ready", ready)
+    door = lambda *_: (_bar(2020),)  # noqa: E731
+    bad["error"] = PermissionError("denied: .first")
+    with pytest.raises(OSError, match=one.symbol):
+        ladder_parts._pool(rule, shared, door, {})
+    assert rule not in shared.pools
+    bad["error"] = ValueError("too young")
+    pool = ladder_parts._pool(rule, shared, door, {})
+    assert [c.line for c in pool.firsts] == [two]
