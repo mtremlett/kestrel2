@@ -5,16 +5,19 @@ leveraged lines the store holds only, judged by set EPON's runner on their own t
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
 from desk.lines import Line
-from lab import presets, rulebook, variants
+from lab import ladder_lev_bars, presets, rulebook, variants
 from lab.ladder import Plan
 from lab.ladder_set_epon import epon, pooled, store
 
 LEV = Plan(
     "LEV",
-    "set LEV: does a trend rule earn on a leveraged line the store holds?",
+    "set LEV: does a trend rule earn on a leveraged line the store holds, modelled from its index "
+    "fund back to 2000 where the model holds? A modelled day has four prices alike: a stop there "
+    "is met at the close only, and no stop is called better than another on those days without it.",
     "LEV",
     pooled=True,
 )
@@ -56,5 +59,8 @@ def leveraged(lines: Sequence[Line]) -> tuple[Line, ...]:
 
 def judge(home: Path) -> str:
     """Set LEV on the store's leveraged lines, on the pool."""
-    make, pounds, held = store(home)
-    return epon(home, make(), pounds, leveraged(held), rules=TRIED, go=pooled(make), plan=LEV)
+    _, pounds, held = store(home)
+    make = partial(ladder_lev_bars.reader, home)
+    lines = leveraged(held)
+    table = epon(home, make(), pounds, lines, rules=TRIED, go=pooled(make), plan=LEV)
+    return f"{table}; {ladder_lev_bars.told(home, lines)}"
