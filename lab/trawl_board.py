@@ -74,6 +74,7 @@ class Winner:
     worst_out: str | None  #: the worst fold's out-of-sample t
     kind: str = TICKER
     lines: int = 1  #: the lines its verdict is pooled over: one for a ticker's own winner
+    shuffled: str = ""  #: the share of searches on shuffled history as good (information only)
 
 
 @dataclass(frozen=True)
