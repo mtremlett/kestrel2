@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sqlite3
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -146,6 +146,30 @@ def test_an_old_bar_enters_only_vouched_for_and_checked_and_a_fresh_bar_wins(
     assert bars.keep(store, {UK: [late]}) == {UK: (gave,)}
     assert bars.five(store, UK, bars.EPOCH, NOON + timedelta(1)) == (fresh[0], late, *fresh[1:])
     assert bars.sources(store, UK, bars.FIVE) == {Source.ARCHIVE: 4}
+
+
+def test_a_keeper_round_begins_between_two_lines_of_an_old_stores_import(tmp_path: Path) -> None:
+    store, landed = tmp_path / "bars.db", list[int]()
+    with bars.writing(store) as round_:
+        round_.five(UK, [_at(0)])
+
+    class Answers(Mapping[Line, list[Five]]):
+        """Two lines' old bars; between them a keeper's round of its own writes a bar."""
+
+        def __getitem__(self, line: Line) -> list[Five]:
+            return [_at(0), _at(5, PENCE)] if line == UK else [_at(185)]
+
+        def __iter__(self) -> Iterator[Line]:
+            yield UK
+            with bars.writing(store) as keeper:  # refused for the whole import if one lock held it
+                landed.append(keeper.five(US, [_at(180)]))
+            yield US
+
+        def __len__(self) -> int:
+            return 2
+
+    got = headstart.adopt(store, Source.MATRICES, Answers(), {UK: [DAY], US: [DAY]})
+    assert (landed, got[UK].filled) == ([1], 1)
 
 
 def test_every_store_the_register_tags_import_is_adopted_once_and_counted(
