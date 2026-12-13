@@ -14,11 +14,11 @@ import re
 import shutil
 import sys
 import time as clocks
-from collections.abc import Callable, Container, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
 from pathlib import Path
-from typing import NamedTuple, cast
+from typing import NamedTuple, TypeVar, cast
 
 from desk import (
     archive,
@@ -41,6 +41,7 @@ from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Answer, Bar, Refused
 from desk.store import _clean as cleaned
 
+_T = TypeVar("_T")
 MONITOR_SECONDS = 1500.0  #: the quality run's whole length: inside the greenkeeper's pass limit
 
 
@@ -295,6 +296,25 @@ def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -
     return wrote
 
 
+def _before(
+    ends: float,
+    clock: Callable[[], float],
+    cut: list[str],
+    step: str,
+    items: Iterable[_T],
+    symbol: Callable[[_T], str],
+) -> Iterator[_T]:
+    """The items a step may begin, each tested against the deadline as it is taken; the first
+    step cut names the symbols it did not reach."""
+    left = list(items)
+    for n, item in enumerate(left):
+        if clock() >= ends:
+            if not cut:
+                cut.append(f"{step}: {', '.join(dict.fromkeys(symbol(x) for x in left[n:]))}")
+            return
+        yield item
+
+
 def monitor(
     path: Path,
     lines: Iterable[Line],
@@ -308,32 +328,31 @@ def monitor(
 ) -> str:
     """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
     one line saying green, or what stays red, ending with the run's own time. The whole run has
-    one deadline (pattern 24): past `limit` seconds no line begins in any step, and the first
-    step cut short is named red with the lines it did not reach."""
+    one deadline (pattern 24): past `limit` seconds no line or day begins in any step,
+    and the first step cut short is named red with the lines it did not reach."""
     every, today, ends = list(lines), now.date(), clock() + limit
     cut: list[str] = []
     built_by = partial(_built, path)
 
-    def reach(step: str) -> list[Line]:
-        """The lines this step may still begin before the deadline; the first cut is named."""
-        for n, _line in enumerate(every):
-            if clock() >= ends:
-                cut.extend([] if cut else [f"{step}: {', '.join(x.symbol for x in every[n:])}"])
-                return every[:n]
-        return every
+    def reach(step: str, items: Iterable[_T], symbol: Callable[[_T], str]) -> Iterator[_T]:
+        return _before(ends, clock, cut, step, items, symbol)
 
-    fill_cells(path, reach("fill cells"), pulls, now)
+    def lined(step: str) -> Iterator[Line]:
+        return reach(step, every, lambda line: line.symbol)
+
+    fill_cells(path, lined("fill cells"), pulls, now)
     asks: backfill.Asks = (*backfill.ordered(broker, archived, local), (Source.ROLLUP_5M, built_by))
     sources = [source for source, _ in asks]
-    asked = gaps(path, reach("gaps"), today, backfill.answered(path, sources, today))
-    wrote, unfilled = backfill.fill(path, asked, asks, today)
+    asked = gaps(path, lined("gaps"), today, backfill.answered(path, sources, today))
+    wanted = reach("backfill", asked, lambda ask: ask[0].symbol)
+    wrote, unfilled = backfill.fill(path, wanted, asks, today)
     kept = backfill.answered(path, sources, today)
-    built = [rolled(path, line, today) for line in reach("roll up")]
-    red = [why for line in reach("audit") for why in audit(path, line, now, kept)]
+    built = [rolled(path, line, today) for line in lined("roll up")]
+    red = [why for line in lined("audit") for why in audit(path, line, now, kept)]
     red += [why for _, faults in built for why in faults]
-    red += [why for line in reach("thin") for why in thin(path, line, today)]
-    red += [why for line in reach("volumes") for why in volumes(path, line, today)]
-    red += [why for line in reach("basis") for why in basis(path, line)]
+    red += [why for line in lined("thin") for why in thin(path, line, today)]
+    red += [why for line in lined("volumes") for why in volumes(path, line, today)]
+    red += [why for line in lined("basis") for why in basis(path, line)]
     red += [f"past its {limit:.0f} s limit, step not reached: {cut[0]}"] if cut else []
     red += disk(path.parent)
     red += [stale] if (stale := archive.alert(path.parent, now)) else []

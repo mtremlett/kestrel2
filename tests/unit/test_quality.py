@@ -735,11 +735,26 @@ def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(
     assert watched == [(SPY, studied), (SPY,)]
 
 
-def test_a_monitor_past_its_limit_stops_its_audits_and_reads_red_naming_the_step_and_the_lines_it_did_not_reach(  # noqa: E501
+def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_lines_left(
     tmp_path: Path,
 ) -> None:
     path = seeded(tmp_path, set())
-    ticks = iter(range(100))
-    said = quality.monitor(path, [SPY], refuse, refuse, NOW, limit=1.0, clock=lambda: next(ticks))
+    spent = [0.0]
+
+    def slow(_line: object, _span: object) -> Refused:
+        spent[0] += 10.0  # one pull outlasts the whole limit
+        return Refused("slow")
+
+    pair = [SPY, next(line for line in LINES if line.symbol != "SPY")]
+    said = quality.monitor(
+        path,
+        pair,
+        refuse,
+        refuse,
+        NOW,
+        [(bars.Source.IBKR, slow)],
+        limit=5.0,
+        clock=lambda: spent[0],
+    )
     assert said.startswith("quality: RED, ")
-    assert "past its 1 s limit, step not reached: fill cells: SPY" in said
+    assert f"step not reached: fill cells: {pair[1].symbol}" in said
