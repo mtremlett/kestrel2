@@ -165,6 +165,26 @@ def test_an_intraday_buy_of_a_line_under_its_200_day_average_is_refused_saying_w
     assert said == "1-zoo_flip-VUAG: not sent, VUAG closed under its 200-day average", said
 
 
+def test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_parked_or_stale_and_a_sell_still_goes(  # noqa: E501 - the named check
+    tmp_path: Path,
+) -> None:
+    at = venues.hours("LSE", MON.date()).open
+    buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
+    sell = intraday.IntradayDecision("flip", "VUAG", at, Action.SELL)
+    stale = _desk(tmp_path / "a", ISF=FLAT_[:-3])[0]
+    fresh = _desk(tmp_path / "b")[0]
+    parked = replace(fresh, held=lambda d: (fresh.held(d)[0], {*fresh.held(d)[1], "ISF"}))
+    for desk in (stale, parked):
+        said = bar_rounds._order(desk, desk.room, buy, YARDSTICK, "id", Decimal(40), {})
+        assert said == "id: not sent, ISF, the LSE index line, has no fresh bars", said
+        assert not isinstance(
+            bar_rounds._order(desk, desk.room, sell, YARDSTICK, "id", Decimal(40), {"VUAG": 5}), str
+        )
+    assert not isinstance(
+        bar_rounds._order(fresh, fresh.room, buy, YARDSTICK, "id", Decimal(40), {}), str
+    )
+
+
 def test_a_zoo_buy_is_sized_on_the_zoos_own_holdings_never_the_desks(tmp_path: Path) -> None:
     desk, at = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
     full = {s: 1 for s in ("A1", "B2", "C3", "D4", "E5")}  # the desk's five: no zoo fill names one

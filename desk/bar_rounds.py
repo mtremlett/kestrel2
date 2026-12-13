@@ -212,7 +212,10 @@ def _order(
     today = d.at.date()
     if d.action is Action.SELL:
         return Sale(oid, line, book.side(desk.root, held, oid)[d.symbol], session=today)
-    saved = {ln.symbol: bars for ln, bars in desk.held(today)[0].items()}  #: the daily bars
+    kept = desk.held(today)
+    saved = {ln.symbol: bars for ln, bars in kept[0].items()}  #: the daily bars
+    if (index := trend.INDEX[line.venue]) in _fit(kept, line.venue, today)[1]:
+        saved[index] = ()  #: a parked or stale index is read empty, so the buy is refused naming it
     mine = book.side(desk.root, held, oid)  #: a zoo's 'held already' on its side, as _zoo_buy
     if no := day.refusal(desk.root, oid, line, mine if is_zoo(oid) else held) or trend.refusal(
         oid, line, saved.get(line.symbol, ()), saved
