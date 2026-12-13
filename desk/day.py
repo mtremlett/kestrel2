@@ -97,7 +97,7 @@ def run(
     for venue in sorted({line.venue for line in archive}):  #: (R-RUNNER-220, B2)
         fit = {line: bars for line, bars in due.items() if line.venue == venue}
         last = max((bars[-1].day for bars in fit.values()), default=before)
-        restop.move(root, broker, archive, fit, settings, step, last)
+        restop.move(root, broker, archive, fit, settings, step, last, None, venue)
     for sent in step[first:]:
         _answer(root, day, sent)
     return publish(root, archive, broker, settings, day)

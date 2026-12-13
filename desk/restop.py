@@ -30,6 +30,7 @@ STOP_LEFT = (
 STOPS_CLEAR = "No stop's move is owed any more."
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
 NOT_ASKED_MARK = "-unasked"  #: a stop left unasked by a silent broker is marked so in the levels
+OWED_MARK = "-owed"  #: a stop whose move is owed is marked so in the levels
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 #: STP-03: (close over the buy, share of the open gain the stop holds): half at 5% up, 3/4 at 10%
 LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
@@ -358,6 +359,43 @@ def _owe(
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
+def _parked(
+    named: Mapping[str, Line], bars: Mapping[Line, Sequence[Bar]], venue: str | None
+) -> tuple[set[str], set[str]]:
+    """The symbols of the pass's `venue`, and those of them with no fit bars this pass: another
+    venue's lines are that venue's pass to say, and its marks stay as they are."""
+    mine = {symbol for symbol, line in named.items() if line.venue == venue}
+    return mine, {symbol for symbol in mine if not bars.get(named[symbol])}
+
+
+def _owing(
+    root: Path,
+    kept: dict[str, Decimal],
+    held: Mapping[str, tuple[str, int, Decimal, date]],
+    venue: tuple[set[str], set[str]],
+    lost: Lost,
+) -> None:
+    """A stop not moved is marked owed (`<id>-owed`, in the levels) until it is moved or its
+    position closed. One owed whose line has no fit prices this pass (`venue`'s second set, parked:
+    nothing can be found due) stays in `lost`, so the record still names it; a line of the venue
+    with prices and no move due is clear; a line of another venue keeps its mark."""
+    before = {k for k in kept if k.endswith(OWED_MARK)}
+    marks: set[str] = set()
+    mine, parked = venue
+    for order_id, (symbol, _, _, _) in held.items():
+        name, mark = f"{order_id}-stop", f"{order_id}{OWED_MARK}"
+        if name in lost.words or (mark in before and symbol not in mine):
+            marks.add(mark)
+        elif mark in before and symbol in parked:
+            lost.words[name] = f"{symbol}: its stop's move is still owed: its prices are parked"
+            marks.add(mark)
+    if marks != before:
+        for gone in before - marks:
+            del kept[gone]
+        kept.update(dict.fromkeys(marks, Decimal(0)))
+        keep(root / book.STOPS, [book.LEVELS, *kept.items()])
+
+
 def move(
     root: Path,
     broker: Restopping,
@@ -367,6 +405,7 @@ def move(
     round_: list[book.Sent] | None = None,
     day: date | None = None,
     tell: book.Tell | None = None,
+    venue: str | None = None,
 ) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
@@ -380,7 +419,7 @@ def move(
     profit in thirds (_profits), its sales dated the session `day` it was decided on, a
     disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
     buy held before its R was first kept still has its first stop to measure R by.
-    Kill switch on: nothing is sent."""
+    A stop owed on a `venue` line with no fit bars stays owed (_owing). Killed: nothing sent."""
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
@@ -399,6 +438,7 @@ def move(
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
         _profits(root, broker, held, named, bars, settings, round_, day, tell, lost)
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
+    _owing(root, kept, held, _parked(named, bars or {}, venue), lost)
     #: a sale not asked is carried to the next session, no order of the round's (day_send._asked)
     kind = {
         name: Blocker.BROKER if name.endswith("-stop") else Blocker.CARRIED for name in lost.words
