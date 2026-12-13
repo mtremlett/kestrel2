@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from desk.command import CAPITAL
-from lab import feasibility, ladder, verdict
+from lab import feasibility, ladder, ladder_sets, verdict
 from lab.feasibility import Earned
 
 
@@ -122,3 +122,33 @@ def test_a_pooled_sets_rule_passes_on_its_basket_row_in_the_sets_table(
     table.write_text(json.dumps({"rules": [{"rule": "a", "cells": cells}]}), encoding="utf-8")
     assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
     assert capsys.readouterr().out.startswith("set9: none passed")
+
+
+def test_the_three_are_counted_over_every_set_each_rule_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stems = [one.plan.stem for one in ladder_sets.SETS.values() if one.plan][:4]
+    folder = tmp_path / ladder.FOLDER
+    folder.mkdir()
+    for stem, rules in zip(stems, ("a", "ab", "c"), strict=False):  # a passed twice; the 4th unrun
+        (folder / f"{stem}.jsonl").write_text(
+            "".join(json.dumps(row(one)) + chr(10) for one in rules), encoding="utf-8"
+        )
+    (folder / f"{stems[0]}.reviewed").write_text("a #1" + chr(10), encoding="utf-8")
+    first = ladder_sets.SETS["first"].plan
+    assert first is not None and first.stem != str(first.tag)  # its table is named by its tag
+    with (folder / f"{first.stem}.jsonl").open("a", encoding="utf-8") as out:
+        out.write(json.dumps({"cell": ["p", "V"]}) + chr(10))
+    (folder / "sets").mkdir()
+    pooled = [{"cell": ["p", "V"], "unrun": {"folds": verdict.POOLED}}, row("p", "BASKET")]
+    (folder / "sets" / f"{first.tag}.json").write_text(
+        json.dumps({"rules": [{"rule": "p", "cells": pooled}]}), encoding="utf-8"
+    )
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
+    said = capsys.readouterr().out.splitlines()
+    named = f"a ({stems[0]}, {stems[1]}), b ({stems[1]}), p ({stems[1]}), c ({stems[2]})"
+    assert said[0] == (
+        f"all sets: {named} passed, 1 of 3 asked (reviewed: a; owed: b, p, c),"
+        " pounds a day not measured"
+    )
+    assert stems[3] in said[1] and stems[0] not in said[1]
