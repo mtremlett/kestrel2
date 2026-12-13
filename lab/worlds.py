@@ -13,6 +13,8 @@ SWING, LINK, RIDE = 0.01, 0.5, 0.4  #: a calm day's swing, the lines' link, the 
 BROKEN = ("pence", "fall", "died")  #: a day in pence, a true 70% fall, a line that died
 HISTORY = ("young", "missing", "short", "late", "holed")
 #: a line six months old; five sessions one line lacks; the market's last, first, a middle one
+UNIT_FAULTS = ("turn", "recorded", *(f"split-{n}" for n in (2, 3, 4, 5, 10)))
+#: line 5: pence for good; a 3-for-1 split on record; five splits nobody recorded
 YOUNG = 126  #: sessions of a young line's history
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
 
@@ -23,17 +25,20 @@ class Plant:
 
     edge: float | None
     ride: bool = False
-    fault: str | None = None  #: one of `BROKEN` or `HISTORY`, planted in a market that has no edge
+    fault: str | None = (
+        None  #: one of `BROKEN`, `HISTORY` or `UNIT_FAULTS`, planted in a market that has no edge
+    )
 
     def __post_init__(self) -> None:
         """One thing only: an edge, the ride or a fault together would plant two."""
         if self.edge and self.ride:
             raise ValueError("a world plants an edge or the ride, never both")
         if self.fault is not None and (
-            self.edge or self.ride or self.fault not in BROKEN + HISTORY
+            self.edge or self.ride or self.fault not in BROKEN + HISTORY + UNIT_FAULTS
         ):
             raise ValueError(
-                f"a fault is one of {BROKEN + HISTORY}, alone in its market: {self.fault!r}"
+                f"a fault is one of {BROKEN + HISTORY + UNIT_FAULTS}, alone in its market: "
+                f"{self.fault!r}"
             )
 
 
@@ -45,6 +50,17 @@ class World:
     swing: NDArray[np.float64]
     falls: tuple[tuple[int, int], ...]
     prices: NDArray[np.float64]
+    splits: tuple[tuple[int, int, int], ...] = ()  #: (line, session, shares for one) on record
+
+
+def _unit_fault(fault: str | None, line: NDArray[np.float64]) -> None:
+    """Line 5 from its quiet day on: in pence for good, or a split (3 for 1 when on record)."""
+    if fault == "turn":
+        line *= 100
+    elif fault == "recorded":
+        line /= 3
+    elif fault in UNIT_FAULTS:
+        line /= int(fault.split("-")[1])
 
 
 def make(seed: int, plant: Plant) -> World:
@@ -65,9 +81,12 @@ def make(seed: int, plant: Plant) -> World:
         moves[4, 6 * YEAR : 6 * YEAR + 5] += np.log(0.3) / 5
     if plant.fault == "died":  #: line 7 stops for good: no move, the last price held
         moves[7, 15 * YEAR :] = 0.0
+    if plant.fault in UNIT_FAULTS:  #: a quiet day for line 5, so its move is exactly the unit's own
+        moves[5, 9 * YEAR] = 0.0
     prices = 100 * np.exp(np.cumsum(moves, axis=1))
     if plant.fault == "pence":  #: line 2 is quoted in pence for one day among pounds
         prices[2, 8 * YEAR] *= 100
+    _unit_fault(plant.fault, prices[5, 9 * YEAR :])
     gaps = {  #: each history fault leaves prices out (NaN) where it is planted
         "young": (slice(3, 4), slice(0, SESSIONS - YOUNG)),
         "missing": (slice(5, 6), slice(10 * YEAR, 10 * YEAR + 5)),
@@ -77,4 +96,5 @@ def make(seed: int, plant: Plant) -> World:
     }
     if plant.fault in gaps:
         prices[gaps[plant.fault]] = np.nan
-    return World(moves, swing, tuple((f, f + n) for f, n, *_ in FALLS), prices)
+    on_record = ((5, 9 * YEAR, 3),) * (plant.fault == "recorded")
+    return World(moves, swing, tuple((f, f + n) for f, n, *_ in FALLS), prices, on_record)

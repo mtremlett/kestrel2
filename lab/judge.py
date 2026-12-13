@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from typing import NamedTuple
 
+from lab import judge_inputs
 from lab.worlds import BROKEN, HISTORY, Plant, World, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
@@ -57,7 +59,9 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
                 f"{rung.name}: no usable answer for {world}"
             )  #: only its own market is refused
             continue
-        ok = sum(rung.judge(make(s, plant), dict(rung.marks)) == a.passes for s in range(a.markets))
+        ok = sum(
+            rung.judge(market(s, plant), dict(rung.marks)) == a.passes for s in range(a.markets)
+        )
         if ok / a.markets < a.rate:
             out.append(f"{rung.name}: {world} must {'pass' if a.passes else 'refuse'} {a.rate}")
     return out
@@ -71,6 +75,37 @@ def go(rungs: tuple[Rung, ...], table: dict[str, Column], real: Callable[[], obj
     return real()
 
 
+READER: Callable[..., judge_inputs.Refusal | None] = judge_inputs.refusal  #: the units reader
+
+
+def read_units(world: World) -> judge_inputs.Reading:
+    """The command's first question, of every line: is it one unit? A refused line is named with
+    its day and both prices, and the other lines go on."""
+    days = [f"s{t:05d}" for t in range(world.prices.shape[1])]
+    fit: list[str] = []
+    left: list[judge_inputs.Left] = []
+    for i, closes in enumerate(world.prices):
+        on_record = {days[t]: n for line, t, n in world.splits if line == i}
+        got = READER(days, closes.tolist(), on_record)
+        if got is None:
+            fit.append(f"line-{i}")
+        else:
+            left.append(judge_inputs.Left(f"line-{i}", str(got)))
+    return judge_inputs.Reading(tuple(fit), tuple(left))
+
+
+def market(seed: int, plant: Plant) -> World:
+    """A planted market as the command hands it to a rung: each line the units reader refuses is
+    left out, and the other lines go on; a split on record is mended in the days before it."""
+    world = make(seed, plant)
+    out = {int(x.line.split("-")[1]) for x in read_units(world).left}
+    keep = [i for i in range(world.prices.shape[0]) if i not in out]
+    prices = world.prices.copy()
+    for line, t, n in world.splits:  #: a recorded split mends the days before it
+        prices[line, :t] /= n
+    return replace(world, returns=world.returns[keep], prices=prices[keep])
+
+
 def show(
     name: str, rungs: tuple[Rung, ...], table: dict[str, Column], run: Callable[[Rung], bool]
 ) -> str:
@@ -79,9 +114,9 @@ def show(
     return f"{name}: {open_}, {len(rungs) - len(open_)} rungs still to come"
 
 
-OWNER = {"none": "chance", "ride": "market", "pence": "units", "fall": "stress", "died": "alive"}
+OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="age", missing="sessions", short="span", late="span", holed="span")
-#: the one rung that must refuse each planted market
+#: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 
 
@@ -92,7 +127,8 @@ def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:
         r.name: {
             w: (
                 sum(
-                    r.judge(make(s, p), dict(r.marks)) == must_pass(r.name, w) for s in range(seeds)
+                    r.judge(market(s, p), dict(r.marks)) == must_pass(r.name, w)
+                    for s in range(seeds)
                 ),
                 seeds,
             )
