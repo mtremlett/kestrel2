@@ -539,37 +539,6 @@ def _trade(value: str) -> tuple[datetime, Decimal, int] | None:
     return when, number(price, parts), int(number(size, parts))
 
 
-def trades(
-    line: Line, contract: str, route: str, count: int, door: Door | None = None, within: float = 60
-) -> tuple[tuple[datetime, Decimal, int], ...]:
-    """THE READ-ONLY QUESTION OF A US LINE'S EVERY TRADE: market data with the generic tick 233
-    (RTVolume), read until `count` priced trades are in, each (moment UTC, price in the line's
-    unit, size), oldest first; an entry with no price is skipped, never a zero price. The
-    gateway's refusal of the question is its own words in a fault (`other`); `within` seconds with
-    too few trades is a TimeoutError, not a wait for ever. It places nothing."""
-    ask = message(ASK_TRADES, 11, 1, *_asked(line, contract, route), 0, RT_TRADES, 0, 0, "")
-
-    def talk(wire: BinaryIO, send: Send) -> tuple[tuple[datetime, Decimal, int], ...]:
-        start(wire, send, door)
-        send(ask)
-        got: list[tuple[datetime, Decimal, int]] = []
-        end = time.monotonic() + within
-        while len(got) < count:
-            if time.monotonic() > end:
-                raise TimeoutError(f"{line.symbol}: {len(got)} of {count} trades in {within} s")
-            fields = receive(wire)
-            if fields[0] != TICK_STRING and fields[0] not in TICKS:
-                other(fields)
-            elif fields[3:4] == [RT_VOLUME]:  # 46, version, question, kind, value
-                if len(fields) != 5:
-                    raise ValueError(f"a trade tick of a shape the desk does not read: {fields}")
-                got.extend(t for t in [_trade(fields[4])] if t is not None)
-        send(message(STOP_TRADES, 1, 1))
-        return tuple(got)
-
-    return dial(talk)
-
-
 def newest(
     line: Line, contract: str, route: str, count: int, door: Door | None = None
 ) -> tuple[Five, ...]:
