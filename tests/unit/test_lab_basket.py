@@ -143,11 +143,9 @@ def test_a_rule_passes_on_its_five_checks_and_no_other_rung_holds_it(
     assert "## INCUBATE: paper only" in table.read_text(encoding="utf-8")
 
 
-def test_a_trade_is_set_on_every_session_of_the_market_it_held(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """One line shut on a Wednesday its market trades: its trade's days stay on their own
-    sessions, the shut one a day of nothing, never shifted early."""
+def _week(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, Any, Any, Any]:
+    """A five-session week of flat bars, its Wednesday-less copy, a verdict maker, the book
+    the survival judge was handed, and the sessions."""
     bars = tuple(replace(b, day=MONDAY + timedelta(i)) for i, b in enumerate(_bars([100] * 5)))
     shut = bars[:2] + bars[3:]  #: no Wednesday
     shares = int(CAPITAL / 100)
@@ -168,15 +166,30 @@ def test_a_trade_is_set_on_every_session_of_the_market_it_held(
         return Answer.PASS, ""
 
     monkeypatch.setattr(book_fall, "judge_book", book)
-    sessions, ok = [b.day for b in bars], (Answer.PASS, "")
-    basket.survival([lined(0, 4, bars), lined(1, 3, shut)], POUND, sessions, "rule", ok)
+    return bars, shut, lined, seen, [b.day for b in bars]
+
+
+def test_a_trade_is_set_on_every_session_of_the_market_it_held(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One line shut on a Wednesday its market trades: its trade's days stay on their own
+    sessions, the shut one a day of nothing, never shifted early."""
+    bars, shut, lined, seen, sessions = _week(monkeypatch)
+    basket.survival(
+        [lined(0, 4, bars), lined(1, 3, shut)], POUND, sessions, "rule", (Answer.PASS, "")
+    )
     ((held, length),) = seen
     assert length == 5 and [(t.start, len(t.days)) for t in held] == [(0, 5), (1, 3)]
     assert held[1].days[1] == 0.0  #: Wednesday, its line shut
-    seen.clear()  #: a sale on a day the market is shut is booked to its next session, never lost
-    basket.survival(
-        [lined(0, 4, bars)], POUND, sessions[:4] + [sessions[4] + timedelta(3)], "r", ok
-    )
+
+
+def test_a_loss_sold_on_a_day_the_market_is_shut_is_in_the_survival_book(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A sale on a day the market is shut is booked to its next session, never lost."""
+    bars, _, lined, seen, sessions = _week(monkeypatch)
+    nights = sessions[:4] + [sessions[4] + timedelta(3)]
+    basket.survival([lined(0, 4, bars)], POUND, nights, "r", (Answer.PASS, ""))
     ((held, length),) = seen
     assert length == 5 and len(held[0].days) == 5
 
