@@ -537,6 +537,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-quality-monitor-own-deadline; outcome: fl; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-greenkeeper; check: tests/unit/test_quality.py::test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_lines_left}
 - [ ] **A settled day whose bar every source either gave nothing for or offered and the store judged unfit is kept as answered and asked no more until its keep ends, so the gap-filler's first pass after midnight stops re-asking the same dead days of a few studied US shares and ends inside its limit (re-cuts the set-aside fault-3796370822: GREENKEEPER hung in its step 'judged' twice in 24 h; cause: `backfill._accepted` returns the store's fault words for an unfit bar, never `EMPTY`, so `fill` never keeps the day, while a broker busy or closed refusal still never counts)**
       {id: data-backfill-unfit-day-kept-answered; outcome: fl; files: desk/backfill.py, tests/unit/test_backfill.py; evidence: job-greenkeeper; check: tests/unit/test_backfill.py::test_a_settled_day_the_store_judged_unfit_for_every_source_is_kept_answered_and_not_asked_again}
+- [ ] **The Gateway's own nightly restart (02:55 to 03:15 UK) reads as UNKNOWN on the hover and ends the job clean, with no red job and no alarm; only a Gateway down outside that window reads RED** Job data-hover-red3-775253779 was set aside red three runs running on "broker unreachable since 02:58: the paper Gateway restarts itself at 03:00". `desk/gateway.py` already says the restart needs no telling, yet the hover's command exits 1 and `watch` starts its alarm on any not-ok answer, so the alarm wakes Opus every night. One typed answer (green, UNKNOWN in the restart, RED) carries the exit code and the alarm; the hover stays never-green and still names since when.
+      {id: data-hover-restart-window-quiet; outcome: fl; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-data-hover-red3-775253779; check: tests/unit/test_quality.py::test_the_gateways_own_restart_reads_unknown_and_ends_the_hover_clean_with_no_alarm}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1109,7 +1111,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
 
 - [x] **A simulated week is judged by FIRST-LIGHT's own day clauses, and each drill turns exactly its own clause red** (TST-22)
       {id: money-simulated-week-by-first-light-clauses; outcome: fl; evidence: his-2026-12-12; files: desk/simcity_night.py, desk/simcity_checks.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactly_its_own_red}
-- [x] **On a weekend, the gap-through-a-resting-stop promise is broken once on purpose, and the deep line says one planted and one caught** re-cuts the set-aside money-weekend-breaks-built, which planted a break in all 48 promises in one session, 38 of them in files its card did not name. This starts with one promise in desk/simcity_checks.py, and the deep line says "Breaks: not built" today.
+- [x] **On a weekend, the gap-through-a-resting-stop promise is broken once on purpose, and the deep line says one planted and one caught**
       {id: money-weekend-break-gap-stop; outcome: fl; files: desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-12; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught}
 - [ ] **A world can be lived with one planted break of the money path, and each of the 3 gap-through-a-stop promises turns red under its own break** the 3 gap promises of desk/simcity_checks.py:51-71 have never been seen to fail, so a gap that sold above the open, went unrecorded or skipped the loss-limit halt would pass the deep night unnoticed
     {id: money-breaks-gap-promises-planted; outcome: fl; files: desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_gaps.py; evidence: TST-20, the deep line says "Breaks: not built" (desk/simcitycmd.py:59); check: tests/unit/test_simcity_gaps.py::test_each_gap_promise_turns_red_under_its_own_planted_break}
@@ -1395,17 +1397,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-cap-test-no-literal; after: paper-cap-counts-close; files: tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_cap_holds_at_a_doubled_fill_wait}
 - [x] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading**
       {id: paper-reports-correction-kept; files: desk/reports.py, tests/unit/test_reports.py; check: tests/unit/test_reports.py::test_a_corrected_fill_is_read_once_at_its_latest_version_and_a_repeat_still_raises}
-- [x] **The morning message tells each halt in force with its reason and the days it has run** (R-MONEY-18, MSG; his phone is where a halt is seen):
-      `messenger._gate` says only "halts: in force since <time> UTC", so he learns a halt exists but not why or for how long, while `halt.said(root, day)`
-      (each halt's plain-English words, its day count and reason) has no caller in the messages. The morning message carries `halt.said` for his UK day
-      beneath the kill line when a halt is on, and nothing on a day with none. Gate, written first: with one halt set two days ago, the morning message holds
-      that halt's `said` words (its reason and "day 3"); with none, the morning text is unchanged. Model: sonnet.
+- [x] **The morning message tells each halt in force with its reason and the days it has run**
       {id: paper-morning-halt-said; files: desk/messenger.py, tests/unit/test_messenger.py; check: tests/unit/test_messenger.py::test_the_morning_message_tells_each_halt_in_force_with_its_reason_and_days_run}
-- [x] **A stop's move counts the other side's cover through the one door, never its own sum** (pattern 20's debt "`Paper.restop` keeps a second copy of
-      the covered sum"; pattern 8): `placing.Paper.restop` (placing.py:380-386) sums the other client's resting stops to sell by hand, beside `paper.covered`,
-      which `running_parts` already uses for the same question, so a change to what counts as cover (a state, a kind) reaches one and not the other. Root:
-      `restop` takes `paper.covered(account, listed.contract, other, reports.HELD)`; its own sum goes; no behaviour moves. Gate, written first: with
-      `paper.covered` replaced to answer a planted figure, the moved stop's shares are the held less that figure. Model: sonnet.
+- [x] **A stop's move counts the other side's cover through the one door, never its own sum**
       {id: paper-restop-one-cover; files: desk/placing.py, tests/unit/test_placing_restop.py; check: tests/unit/test_placing_restop.py::test_a_stops_move_counts_the_other_sides_cover_through_paper_covered}
 - [x] **The messenger reads his UK clock from the one calendar, never the gateway's private wrapper** (CANON B3 one calendar, A1.3 less code;
       the blocked half of paper-gateway-no-uk-wrapper, whose run ended BLOCKED on desk/messenger.py): `desk/messenger.py` calls `gateway._uk` six
