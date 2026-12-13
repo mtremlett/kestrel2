@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import book
+from desk import book, placing
 from desk.broker import Crash, Fault, Pretend
 from desk.halt import Stopped
 from desk.lines import Line
@@ -51,6 +51,22 @@ def test_only_the_desks_own_nil_fill_cancel_is_sent_once_more(tmp_path: Path) ->
     both.cancel = lambda: ("o-1", "o-1-stop")  # type: ignore[method-assign]
     assert book.cancel_all(tmp_path / "d", both, today) == ("o-1", "o-1-stop")
     assert (tmp_path / "d" / "cancels.csv").read_text().split() == [f"o-1,{today}"]
+
+
+def test_a_refused_cancel_still_keeps_the_orders_that_were_cancelled(tmp_path: Path) -> None:
+    broker, order = _stranded(Fault.STRAND)
+    why = "o-2: 10147 refused"
+
+    def refuse() -> tuple[str, ...]:
+        raise placing.NotCancelled(why, ("o-1", "o-1-stop"), ("o-2",))
+
+    broker.cancel = refuse  # type: ignore[method-assign]
+    today = datetime.now(UTC).date()
+    with pytest.raises(placing.NotCancelled, match="o-2") as refused:
+        book.cancel_all(tmp_path, broker, today)
+    assert refused.value.refused == ("o-2",)
+    assert (tmp_path / "cancels.csv").read_text().split() == [f"o-1,{today}"]
+    assert book.send(tmp_path, broker, order, ROOM).order_id == "o-1-r1"
 
 
 def test_the_retry_is_refused_like_any_order_while_the_kill_switch_is_on(tmp_path: Path) -> None:

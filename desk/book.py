@@ -15,7 +15,7 @@ from decimal import Decimal
 from enum import Enum
 from functools import partial
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, ModuleType
 
 from desk import halt
 from desk.book_fills import (
@@ -51,9 +51,9 @@ from desk.book_parts import (
     SWITCH,
     TURNS,
     Switch,
-    cancel_all,
     entry,
     keep,
+    keep_cancelled,
     killed,
     pounds_per,
     rate,
@@ -169,14 +169,33 @@ class Reach(Enum):
     DESK = "desk"
 
 
+def cancel_all(root: Path, broker: Broker, day: date) -> tuple[str, ...]:
+    """The desk's one way to cancel: the broker cancels what is working, and each order id the
+    desk itself cancelled is kept by day. A refused cancel keeps the ones cancelled beside it,
+    then still ends the pass with its refusal, naming every order refused."""
+    try:
+        ids = tuple(broker.cancel())
+    except _placing().NotCancelled as refused:
+        keep_cancelled(root, refused.cancelled, day)
+        raise
+    keep_cancelled(root, ids, day)
+    return ids
+
+
+def _placing() -> ModuleType:
+    """The placing module, loaded on use: placing reaches book through paper, a load cycle."""
+    from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
+
+    return placing
+
+
 def reach(error: BaseException, *, sent: bool) -> Reach:
     """THE ONE HOME of how far a broker fault reaches. A refusal or a dropped link before the
     order arrived ends that order alone; a stop the broker ended ends its line;
     a desk that died, a cancel refused, or an order the broker may hold and the desk knows
     nothing of (sent), stops the whole desk (the kill switch). A fault met by none
     of these and not sent is refused loudly, never read as harmless."""
-    from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
-
+    placing = _placing()
     if isinstance(error, Crash | placing.NotCancelled):  #: an order the broker may still hold
         return Reach.DESK
     if isinstance(error, Refused | Disconnected):
