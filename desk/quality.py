@@ -8,16 +8,14 @@ built bar that differs from a pulled one is a red fault. Exit 0 only when green.
 
 from __future__ import annotations
 
-import csv
-import filecmp
 import json
 import os
 import re
 import shutil
 import sys
+import time as clocks
 from collections.abc import Callable, Container, Iterable, Sequence
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple, cast
@@ -32,6 +30,7 @@ from desk import (
     history,
     history_write,
     keeper,
+    quality_rolloff,
     venues,
 )
 from desk.bars import Source
@@ -41,6 +40,8 @@ from desk.lines import LINES, POLLED_LINES, Line
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Answer, Bar, Refused
 from desk.store import _clean as cleaned
+
+MONITOR_SECONDS = 1500.0  #: the quality run's whole length: inside the greenkeeper's pass limit
 
 
 def _missing(line: Line, held: tuple[Bar, ...], today: date) -> list[date]:
@@ -241,73 +242,6 @@ def disk(home: Path) -> list[str]:
     return [f"disk: {share:.0%} free on the drive of {home.name}, floor {FREE_FLOOR:.0%}"]
 
 
-def rolloff(old: Path, kept: Path) -> tuple[list[Path], list[Path]]:
-    """Roll old research files off the drive (OPS-07, his 23 Nov ruling): a file whose copy of
-    the same relative name under `kept` matches it byte for byte is a true duplicate and is
-    deleted; every other file is only returned, to be listed for his yes. -> (deleted, listed)."""
-    deleted, listed = [], []
-    for file in sorted(f for f in old.rglob("*") if f.is_file()):
-        twin = kept / file.relative_to(old)
-        if twin.is_file() and filecmp.cmp(file, twin, shallow=False):
-            file.unlink()
-            deleted.append(file)
-        else:
-            listed.append(file)
-    return deleted, listed
-
-
-def _held_rows(file: Path, home: Path, lines: Iterable[Line]) -> bool:
-    """True when the file is a CSV of daily bars (symbol, day, open, high, low, close, volume)
-    and the store holds every row exactly; unreadable, unknown or differing, False."""
-    by_name, held = {line.symbol: line for line in lines}, {}
-    try:
-        with file.open(newline="", encoding="utf-8") as rows:
-            for row in csv.DictReader(rows):
-                line = by_name[row["symbol"]]
-                if line.symbol not in held:
-                    held[line.symbol] = {b.day: b for b in backfill._held(home / keeper.HOT, line)}
-                at = held[line.symbol].get(date.fromisoformat(row["day"]))
-                o, h, lo, c = (Decimal(row[k]) for k in ("open", "high", "low", "close"))
-                if at is None or at != Bar(at.day, o, h, lo, c, int(row["volume"])):
-                    return False
-    except (
-        KeyError,
-        ValueError,
-        ArithmeticError,
-        OSError,
-    ):  # an unknown line, a bad row or file: kept, named
-        return False
-    return True
-
-
-def rolloff_rows(
-    files: Iterable[Path], home: Path, lines: Iterable[Line]
-) -> tuple[list[Path], list[Path]]:
-    """Old research files with no byte twin, checked row by row against the store: a file whose
-    every row the store holds is safe to roll; any other is kept. Nothing is deleted.
-    -> (safe, kept)."""
-    safe: list[Path] = []
-    kept: list[Path] = []
-    every = tuple(lines)
-    for file in files:
-        (safe if _held_rows(file, home, every) else kept).append(file)
-    return safe, kept
-
-
-def write_rolloff_rows(folder: Path, home: Path, lines: Iterable[Line]) -> Path:
-    """Every file under the folder judged by `rolloff_rows`; the lists are written to
-    `rolloff_rows.json` in the data home, where the runner job reads them. Nothing is deleted."""
-    files = sorted(p for p in folder.rglob("*") if p.is_file())
-    safe, kept = rolloff_rows(files, home, lines)
-    path = home / "rolloff_rows.json"
-    temp = path.with_suffix(".tmp")
-    temp.write_text(
-        json.dumps({"safe": [str(p) for p in safe], "kept": [str(p) for p in kept]}), "utf-8"
-    )
-    temp.replace(path)
-    return path
-
-
 Pull = Callable[
     [Line, str], Sequence[Timed | Five] | Refused
 ]  #: a source's bars of one line's span
@@ -369,25 +303,38 @@ def monitor(
     now: datetime,
     pulls: Pulls = (),
     local: backfill.Ask | None = None,
+    limit: float = MONITOR_SECONDS,
+    clock: Callable[[], float] = clocks.monotonic,
 ) -> str:
     """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
-    one line saying green, or what stays red, ending with the run's own time."""
-    every, today = list(lines), now.date()
-    fill_cells(path, every, pulls, now)
-    asks: backfill.Asks = (
-        *backfill.ordered(broker, archived, local),
-        (Source.ROLLUP_5M, partial(_built, path)),
-    )
+    one line saying green, or what stays red, ending with the run's own time. The whole run has
+    one deadline (pattern 24): past `limit` seconds no line begins in any step, and the first
+    step cut short is named red with the lines it did not reach."""
+    every, today, ends = list(lines), now.date(), clock() + limit
+    cut: list[str] = []
+    built_by = partial(_built, path)
+
+    def reach(step: str) -> list[Line]:
+        """The lines this step may still begin before the deadline; the first cut is named."""
+        for n, _line in enumerate(every):
+            if clock() >= ends:
+                cut.extend([] if cut else [f"{step}: {', '.join(x.symbol for x in every[n:])}"])
+                return every[:n]
+        return every
+
+    fill_cells(path, reach("fill cells"), pulls, now)
+    asks: backfill.Asks = (*backfill.ordered(broker, archived, local), (Source.ROLLUP_5M, built_by))
     sources = [source for source, _ in asks]
-    asked = gaps(path, every, today, backfill.answered(path, sources, today))
+    asked = gaps(path, reach("gaps"), today, backfill.answered(path, sources, today))
     wrote, unfilled = backfill.fill(path, asked, asks, today)
     kept = backfill.answered(path, sources, today)
-    built = [rolled(path, line, today) for line in every]
-    red = [why for line in every for why in audit(path, line, now, kept)]
+    built = [rolled(path, line, today) for line in reach("roll up")]
+    red = [why for line in reach("audit") for why in audit(path, line, now, kept)]
     red += [why for _, faults in built for why in faults]
-    red += [why for line in every for why in thin(path, line, today)]
-    red += [why for line in every for why in volumes(path, line, today)]
-    red += [why for line in every for why in basis(path, line)]
+    red += [why for line in reach("thin") for why in thin(path, line, today)]
+    red += [why for line in reach("volumes") for why in volumes(path, line, today)]
+    red += [why for line in reach("basis") for why in basis(path, line)]
+    red += [f"past its {limit:.0f} s limit, step not reached: {cut[0]}"] if cut else []
     red += disk(path.parent)
     red += [stale] if (stale := archive.alert(path.parent, now)) else []
     score, within = covered(path, every, now)
@@ -791,10 +738,12 @@ if __name__ == "__main__":
         sys.stdout.write(f"record: {said}\n")
         sys.exit(1 if said.startswith("RED") else 0)
     if sys.argv[1:2] == ["rolloff"]:
-        gone, left = rolloff(Path(sys.argv[2]), home)
+        gone, left = quality_rolloff.rolloff(Path(sys.argv[2]), home)
         sys.stdout.write(f"rolloff: {len(gone)} duplicates deleted; for his yes: {left}\n")
         sys.exit(0)
     if sys.argv[1:2] == ["rolloff-rows"]:
-        sys.stdout.write(f"rolloff-rows: {write_rolloff_rows(Path(sys.argv[2]), home, LINES)}\n")
+        sys.stdout.write(
+            f"rolloff-rows: {quality_rolloff.write_rolloff_rows(Path(sys.argv[2]), home, LINES)}\n"
+        )
         sys.exit(0)
     sys.exit(run(home, now))
