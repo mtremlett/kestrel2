@@ -13,10 +13,23 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import NamedTuple
 
 from lab.bills import MOST_PERCENT, Month
 
 Closes = Sequence[tuple[date, Decimal]]
+
+
+class Day(NamedTuple):
+    """One day's open, high, low and close."""
+
+    day: date
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+
+
 YEAR_DAYS = Decimal(365)
 ONE_POINT = Decimal("0.01")
 
@@ -28,29 +41,36 @@ class Modelled:
     name: str
     multiple: int
     closes: tuple[tuple[date, Decimal], ...]
+    days: tuple[Day, ...]
 
 
 def model(
-    index: Closes, bills: Sequence[Month], multiple: int, fee: Decimal, spread: Decimal
+    index: Sequence[Day], bills: Sequence[Month], multiple: int, fee: Decimal, spread: Decimal
 ) -> Modelled:
-    """The index fund's closes carried to a fund of `multiple` times its daily move; `fee` and
-    `spread` are a year's fraction (0.0095 is 0.95%); the fund starts at the index's first close."""
-    _ordered(index, "the index fund")
+    """The index fund's days carried to a fund of `multiple` times its daily move; `fee` and
+    `spread` are a year's fraction (0.0095 is 0.95%); the fund starts at the index's first day.
+    Its open, high and low are each its own move from the close before, times the multiple, less
+    that day's cost; the closes do not move."""
+    _ordered([(d.day, d.close) for d in index], "the index fund")
     rates = {(m.day.year, m.day.month): m.rate / MOST_PERCENT for m in bills}
-    closes = [index[0]]
-    for (before, was), (day, now) in zip(index, index[1:], strict=False):
-        rate = rates.get(_month_before(before))
+    first = index[0]
+    days = [first]
+    for before, today in zip(index, index[1:], strict=False):
+        rate = rates.get(_month_before(before.day))
         if rate is None:
-            raise ValueError(f"no short rate for the month before {before}")
+            raise ValueError(f"no short rate for the month before {before.day}")
         yearly = fee + (multiple - 1) * (rate + spread)
-        step = Decimal((day - before).days) / YEAR_DAYS
-        close = closes[-1][1] * (1 + multiple * (now / was - 1) - yearly * step)
-        if close <= 0:
+        cost = yearly * Decimal((today.day - before.day).days) / YEAR_DAYS
+        held = days[-1].close
+        made = [held * (1 + multiple * (p / before.close - 1) - cost) for p in today[1:]]
+        if min(made) <= 0:
             raise ValueError(
-                f"{multiple}x modelled is wiped out on {day}: it would close at {close}"
+                f"{multiple}x modelled is wiped out on {today.day}: it would reach {min(made)}"
             )
-        closes.append((day, close))
-    return Modelled(f"{multiple}x modelled", multiple, tuple(closes))
+        days.append(Day(today.day, *made))
+    return Modelled(
+        f"{multiple}x modelled", multiple, tuple((d.day, d.close) for d in days), tuple(days)
+    )
 
 
 def checked(fund: Modelled, real: Closes) -> Modelled:

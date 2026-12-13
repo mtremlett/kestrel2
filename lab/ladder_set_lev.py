@@ -16,8 +16,8 @@ from lab.ladder_set_epon import epon, pooled, store
 LEV = Plan(
     "LEV",
     "set LEV: does a trend rule earn on a leveraged line the store holds, modelled from its index "
-    "fund back to 2000 where the model holds? A modelled day has four prices alike: a stop there "
-    "is met at the close only, and no stop is called better than another on those days without it.",
+    "fund back to 2000 where the model holds? A modelled day carries its own open, high and low: a "
+    "stop there is met as on a real day.",
     "LEV",
     pooled=True,
 )
