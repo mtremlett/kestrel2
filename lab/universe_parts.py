@@ -123,7 +123,7 @@ def breadth(path: Path, lines: Sequence[Line]) -> dict[date, tuple[int, int]]:
     return {day: (up, down) for day, (up, down) in sorted(tally.items())}
 
 
-#: Ten kinds of asset: the US fund of the longest free history, the London fund a UK account may buy.
+#: Ten kinds of asset: the US fund of the longest history, the London fund a UK account may buy.
 BROAD = {
     "US shares": ("VTI", "VUSA"),
     "other developed shares": ("EFA", "XMWX"),
@@ -157,7 +157,7 @@ class Stand:
 
 
 def _returns(held: Sequence[Bar], pounds: Mapping[date, Decimal] | None) -> dict[int, float]:
-    """Monthly returns (key year * 12 + month) on last closes, in pounds given rates; none guessed."""
+    """Monthly returns (key year * 12 + month) on last closes, in pounds given rates."""
     last = {bar.day.year * 12 + bar.day.month: bar for bar in held}
     ends = {
         m: float(bar.close * (1 if pounds is None else pounds[bar.day]))

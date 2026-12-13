@@ -32,7 +32,7 @@ from desk import bars as database
 from desk.bars import Source
 from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
-from lab import universe_history, universe_parts
+from lab import universe_history
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
