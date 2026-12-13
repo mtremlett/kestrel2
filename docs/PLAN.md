@@ -548,6 +548,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **A finding of the quality monitor carries its kind beside its words, so what is asked, told or waited on is decided by the kind and never read out of the sentence** (failure pattern 8, `desk/quality.py`.)
       Red record: DATA halted 13 Dec 06:39 on a third fix to `desk/quality.py` (#5173, #5195, #5198). `cell` and the hover's line give one string; `_wants` asks `kind(why)` and whether "in its venue's feed" is in it, `in_restart` whether the line starts with RESTART_SAID, so a reworded message changes what the desk does and a new state is met live first. Wanted: one closed list of kinds (gap, stale, outage hole, other hole, fault, broker down, broker in its own restart, answered empty today), each with what follows from it (asked of a source or not; red, unknown or green; told or not) in one table; the finding holds its kind and its words; `_wants`, `in_restart`, the exit code and the alarm read the table. The printed words, the reds and the asks are today's: nothing is added, dropped or loosened. Gate, written first: every kind in the list has a row, each planted once gives today's words and today's next step, and no reader searches the sentence. A6 blind review. Model: opus.
       {id: data-finding-carries-its-kind; outcome: fl; evidence: job-data-hover; files: desk/quality.py, tests/unit/test_quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_waited_on}
+- [ ] **The data quality job's exit, its record's exit and the alarm's text are decided by each finding's kind, never by reading its sentence, so a reworded message can no longer turn a red job green or change what the alarm says** (replaces the set-aside g13-desk/quality.py-2026-12-13; failure pattern 28)
+      Red record: DATA halted on a third fix to `desk/quality.py` (#5173, #5195, #5198). #5211 made `_wants`, `quiet` and `woken` read the kind. Three readers still search the words: `run` exits 0 only when `" green," in said`, the record command exits 1 when `said.startswith("RED")`, and `alarm` strips `"data quality RED: "` off a broker-down finding. Wanted: `run`, the record's exit and `alarm` read `Finding.kind` and the `TREAT` table (add the one row field the exit needs, nothing else); the printed words and every exit are today's. Gate, written first: each `Kind` is planted once with words that read as another kind, and the cell's pull, the job's exit, the record's exit and the alarm's message each follow the kind alone.
+      {id: data-quality-cell-typed-kind; outcome: fl; after: data-finding-carries-its-kind; evidence: job-data-hover; files: desk/quality.py, desk/quality_kinds.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1131,7 +1134,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-one-refusal-for-every-buy; outcome: fl; evidence: R-RUNNER-436; after: money-intraday-index-fresh; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/bar_rounds.py, tests/unit/test_day_send.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_day_send.py::test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round}
 - [x] **An intraday buy is refused, naming the index, when its market's index line is parked or has no bar of the session before, as the daily round already does**
       {id: money-intraday-index-fresh-recut; outcome: fl; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; evidence: his-2026-11-26; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_parked_or_stale_and_a_sell_still_goes}
-- [x] **One function says whether a buy is refused, the trend and market filters included; the daily round, the zoo and the five-minute round each ask it** re-cut of the set-aside `money-one-refusal-for-every-buy` (4 endings without a tick, BLOCKED: its premise was wrong that the missing rate could move into `refusal`: the daily round drops the whole line before any decision in `desk/day.py` `_priced`, so the missing rate stays where it is). Wanted: `desk/day_send.py` `refusal` asks the trend and market filter after the hand gates (ISA, retail, parked by hand, held already), the one order, written in MONEY's part of docs/DECISIONS.md; the four callers (the daily round, the zoo, the five-minute round and `desk/incubation.py`, which asks it apart at :153) drop their own ask of it; `tests/unit/test_day.py:707-712` hand it the bars it now needs, in today's words; sells and stops are not touched, no check is dropped or loosened. Test first. A6 blind review.
+- [x] **One function says whether a buy is refused, the trend and market filters included; the daily round, the zoo and the five-minute round each ask it**
       {id: money-trend-in-the-one-refusal; outcome: fl; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/bar_rounds.py, desk/incubation.py, tests/unit/test_day_send.py, tests/unit/test_day.py; evidence: R-RUNNER-436; check: tests/unit/test_day_send.py::test_the_one_refusal_refuses_a_buy_against_the_trend_or_market_filter}
 
 ## Phase 3 — the money path, on paper
@@ -1435,127 +1438,37 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
 - [x] **A note row cut short is named by its file and row, never a bare unpacking error**
       {id: paper-notes-short-row-named; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_row_cut_short_is_named_by_its_file_and_row}
-- [x] **Whether the desk has an email door is one rule, in the email door's own module** (R-PAPER-28 the email fallback; pattern 8):
-      the rule "no SMTP_ setting: no email door; any set: all five, a missing one refused by name" lives only inside `command._doors`,
-      so the supervisor's watcher, run outside the desk, cannot ask it and posts by Telegram alone. `messenger_parts` gains it beside
-      `smtp`, giving the door or None; `command._doors`' own copy goes in a later card (command.py is held by paper-stale-venue-own-lines).
-      Gate, written first: an environment with no SMTP_ setting gives no door, one with only SMTP_HOST is refused naming the four
-      missing, and one with all five gives the email door. Model: haiku.
+- [x] **Whether the desk has an email door is one rule, in the email door's own module**
       {id: paper-email-door-one-rule; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_the_environment_gives_an_email_door_only_when_its_settings_are_set}
-- [x] **A supervisor gone while his Telegram is down still reaches him by email** (OPS-03; R-PAPER-28; pattern 10): `watcher.main`
-      posts through `messenger.telegram(os.environ)` alone, while the desk's step puts the email door behind Telegram
-      (`messenger.with_mail`), so with the supervisor dead and Telegram refusing he hears nothing at all. The watcher's look posts
-      through `with_mail` whenever the environment gives an email door (paper-email-door-one-rule), and through Telegram alone when it
-      gives none. Gate, written first: with Telegram refusing and the door record at `messenger.DOWN` strikes, a look that finds the
-      supervisor gone past RESTART_GRACE emails its words once; with no SMTP_ setting the look is unchanged. Model: sonnet.
+- [x] **A supervisor gone while his Telegram is down still reaches him by email** (OPS-03)
       {id: paper-watcher-mails-gone; after: paper-email-door-one-rule; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_supervisor_gone_while_telegram_refuses_is_emailed}
-- [x] **A restart gives a line back a kept stop only under the desk's own newest buy, never under an id made of nothing** (CANON A2,
-      no default that masks missing data; pattern 20's restart recovery): `running_parts.recover` looks the lost stop up as
-      `f"{newest.get(symbol)}-stop"`, so a held line with no buy of the desk's on the book is looked up as "None-stop", and finds
-      nothing only because no order is called None. A line with no desk buy has no kept stop to give back (`back` None), by its
-      absence from `newest`. Gate, written first: with the book's levels holding a level under "None-stop" and a held desk line with
-      no buy of the desk's and no resting stop, the restart sends no stop for it and says nothing of it. Model: haiku.
+- [x] **A restart gives a line back a kept stop only under the desk's own newest buy, never under an id made of nothing**
       {id: paper-recover-no-none-stop; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_line_with_no_buy_of_the_desks_is_given_no_kept_stop_back_after_a_restart}
-- [x] **A day's kept listings that cannot be read are named by their file, never a bare parse error** (pattern 10, the silent failure; canon A4
-      "errors say what failed, with which ids"; A2 validate once at the file boundary): `listing._load` reads the day's file with
-      `json.loads(path.read_text(...))` before its own try, so a file that is not JSON raises Python's "Expecting value: line 1 column 1"
-      naming neither the file nor the day, while a file of the wrong shape is already refused naming its path. Root: the read joins the
-      one refusal ("<path>: a kept listing the desk cannot read"), no second check beside it. Gate, written first: with the day's file
-      holding `{"IITU": ` (cut short), `kept` raises a ValueError naming that file's path and "cannot read"; a whole file reads as today. Model: haiku.
+- [x] **A day's kept listings that cannot be read are named by their file, never a bare parse error**
       {id: paper-listing-unreadable-named; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_kept_listings_file_that_is_not_json_is_refused_naming_its_path}
-- [x] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could** (pattern 10, the silent failure;
-      pattern 20's one-line re-stop fault, which carries these words into his record; canon A4 errors name their ids): `placing_parts.moved`
-      refuses with "{n} stops and {held} shares, none moved", so a line under one stop the broker holds as PendingCancel, or with no level,
-      reads "1 stops and 5 shares": the refusal hides why. The refusal names each stop's reference and state when none of them rests;
-      a line with two stops, or none held, keeps its words. Gate, written first: one stop in PendingCancel for 5 held shares raises a
-      ValueError naming its reference and "PendingCancel"; one resting stop still moves to the floored level. Model: haiku.
+- [x] **A stop that cannot be moved because it is not resting says so, never "1 stops" as if it could**
       {id: paper-restop-unmovable-named; files: desk/placing_parts.py, tests/unit/test_placing_parts.py; check: tests/unit/test_placing_parts.py::test_a_lone_stop_not_resting_is_refused_naming_its_reference_and_state}
-- [x] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError** (R-PAPER-34; pattern 10;
-      canon A4 errors name their ids; the twin of paper-notes-short-row-named): `order_times.keep` appends rows, so a step killed
-      mid-write can leave a short last row; `_firsts` reads it through `csv.DictReader`, so a row cut after its order id is skipped
-      in silence and one cut before its moment raises `fromisoformat(None)`'s TypeError, naming neither order_times.csv nor the row,
-      and `lab/slippage.py`'s read fails with it. A row not four fields wide is a ValueError naming the record's path and row number;
-      a whole record reads as today. Gate, written first: a record whose third row holds two fields (an order id and "fill") makes
-      `first_fills` raise naming order_times.csv and row 3, and a whole record still gives each order's first fill. Model: haiku.
+- [x] **A row of the order times cut short is named by its file and row, never skipped or a bare TypeError**
       {id: paper-times-short-row-named; files: desk/order_times.py, tests/unit/test_order_times.py; check: tests/unit/test_order_times.py::test_a_times_row_cut_short_is_named_by_its_file_and_row}
-- [x] **A drills log the backup cannot read is named by its path, never a bare IndexError** (DQ-05, DQ-09; pattern 10; canon A2 validate
-      once at the file boundary; pattern 19 names desk/records_kept.py): `records_kept.drill_due` takes `read_text().split()[-1]` of
-      drills.log, so an empty log raises IndexError and a last line with no stamp raises strptime's ValueError, neither naming the
-      file, and the backup's `__main__` catches neither, so every nightly backup ends in a traceback. A log whose last line holds no
-      stamp is one ValueError naming drills.log's path; a whole log reads as today. Gate, written first: with an empty drills.log,
-      `drill_due` raises a ValueError naming that path; after a real drill, it still answers by the 92 days. Model: haiku.
+- [x] **A drills log the backup cannot read is named by its path, never a bare IndexError** (DQ-05 DQ-09)
       {id: paper-drill-log-unreadable-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_drills_log_with_no_moment_is_refused_naming_its_path}
-- [x] **The rehearsal never calls an order the broker has ended still working** (pattern 20, a gate that can never open; pattern 8,
-      one home for an ended state, `placing_parts.OVER`): `paper.Resting` lists refused, cancelled and filled orders too, yet
-      `command_parts.Found.changes` reads every listed order of the rehearsal's as "still working" and judges a found one only by its
-      level, so an order the rehearsal itself cancelled, still listed Cancelled, turns a clean rehearsal NO-GO, and a found order now
-      Cancelled at its level goes unnamed. An order whose state is in `OVER` is not working: the rehearsal's own is not named, and a
-      found one now over is named ended. Gate, written first: with the rehearsal's own order listed "Cancelled" and a found order now
-      "Cancelled" at its old level, `changes` names only the found one, as ended; a working own order is still named. Model: sonnet.
+- [x] **The rehearsal never calls an order the broker has ended still working**
       {id: paper-rehearsal-ended-orders; files: desk/command_parts.py, tests/unit/test_command_parts.py; check: tests/unit/test_command_parts.py::test_the_rehearsal_calls_an_order_the_broker_ended_never_still_working}
-- [x] **A count the broker gives as no number is named as an answer the desk does not read, never a bare int() error** (pattern 15,
-      the broker the pretend never met, names desk/listing.py; pattern 10; canon A2 validate once at the boundary): `_listing` and
-      `_named` take `int(fields[30])`, and `_steps` `int(fields[2])`, before any shape check, so an answer whose count is not a number
-      raises Python's "invalid literal for int()" naming neither the answer nor the line, while every other odd shape says SHAPE with
-      its fields. A count that is not `_number` is SHAPE's ValueError with the fields; a whole answer reads as today. Gate, written
-      first: a contract answer with "x" at its count field, and a price-steps answer with "x" for its count, each raise matching
-      "shape the desk does not read"; IITU's real answer still lists. Model: haiku.
+- [x] **A count the broker gives as no number is named as an answer the desk does not read, never a bare int() error**
       {id: paper-listing-count-not-number; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_count_the_broker_gives_as_no_number_is_refused_as_a_shape_never_a_bare_int}
-- [x] **An email port no server can have is refused when the door is made, never at the first send** (OPS-03; R-PAPER-28; canon A2
-      validate once on entry; pattern 10): `messenger_parts.smtp` judges `SMTP_PORT` only by `isdigit`, so "0" or "70000" makes a door
-      that fails only when Telegram is already down and the email is his last word (70000 is not refused by the socket: it is dialled
-      and times out). A port outside 1 to 65535 is the same named ValueError as a port that is no number; 587 and 465 make a door as
-      today. Gate, written first: `smtp` with SMTP_PORT "0" and with "70000" each raise a ValueError naming SMTP_PORT, and "587" still
-      gives a door. Model: haiku.
+- [x] **An email port no server can have is refused when the door is made, never at the first send** (OPS-03)
       {id: paper-smtp-port-in-range; files: desk/messenger_parts.py, tests/unit/test_messenger_parts.py; check: tests/unit/test_messenger_parts.py::test_a_port_no_server_can_have_is_refused_when_the_door_is_made}
-- [x] **A watcher note that holds no UTC moment is named by its path, never a bare error that silences the watcher** (OPS-03; pattern 10,
-      the silent failure; canon A2 validate once at the file boundary): `watcher.watched` reads `watcher.since` with a bare
-      `datetime.fromisoformat`, so a note left empty by a look killed mid-write raises "Invalid isoformat string: ''" and one holding a
-      moment with no zone raises a TypeError at `now - since`, neither naming the file; every later look then dies the same way and he
-      is never told the supervisor is gone. A note that is not one UTC moment is one ValueError naming the note's path; a whole note reads
-      as today. Gate, written first: with an empty note, and with "2026-11-22T08:00:00" (no zone), `watched` raises a ValueError naming
-      watcher.since's path; a note written by a first look still tells him after RESTART_GRACE. Model: haiku.
+- [x] **A watcher note that holds no UTC moment is named by its path, never a bare error that silences the watcher** (OPS-03)
       {id: paper-watcher-note-unreadable-named; files: desk/watcher.py, tests/unit/test_watcher.py; check: tests/unit/test_watcher.py::test_a_watcher_note_that_is_no_utc_moment_is_refused_naming_its_path}
-- [x] **The pre-flight tells the day's pound from the price store, never from a log no code writes** (R-RUNNER-282; pattern 10, a check
-      that says what it does not know; canon A1.3 less code): since #1674 (paper-door-pound) the pound comes from the price store alone and
-      nothing writes `pound.log`, yet `command._pound` still reads its last line, so every pre-flight says "(kept before)" of a rate it has
-      just kept, and a leftover log from before #1674 is told as today's source. `_pound` reads no log: it says the rate is kept for the day
-      "from the price store"; command.py no longer imports POUND_LOG (its now-unused constant in command_parts.py is listed under found, not
-      fixed, because that file is another open card's). Gate, written first: a pre-flight whose root holds an old pound.log line "IBKR 1.25"
-      says "the pound: a dollar is £0.800000, kept for the day from the price store" and never the log's words. Model: haiku.
+- [x] **The pre-flight tells the day's pound from the price store, never from a log no code writes**
       {id: paper-preflight-pound-from-store; outcome: fl; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_preflight_tells_the_pound_from_the_price_store_never_a_log_no_one_writes}
-- [x] **A gateway that hangs up mid-answer is a broken link, never a fault that pulls the kill switch** (R-MONEY-75, second half;
-      pattern 23, the order the broker may hold): `paper.receive` raises a plain ConnectionError "the gateway hung up before its answer
-      was whole", which `book.send`'s catch-all reads as an unknown fault and turns the kill switch on, while link news (`paper.LINK`)
-      already raises `broker.Disconnected` and keeps the order's note for the next step. A message cut short by the gateway hanging
-      up is `Disconnected` (a ConnectionError, so every reader's "hung up" handling holds), its words unchanged. Gate, written first:
-      a wire that ends inside a message's body, and one that ends inside its length, each make `receive` raise `Disconnected` matching
-      "hung up". A6 blind review (the paper broker's path). Model: sonnet.
+- [x] **A gateway that hangs up mid-answer is a broken link, never a fault that pulls the kill switch**
       {id: paper-hangup-is-disconnected; outcome: fl; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_gateway_hanging_up_mid_answer_is_disconnected_never_a_plain_fault}
-- [x] **Link news that the gateway is back, with nothing of this step sent, ends no step** (red record: Thu 10 Dec 16:14, IBKR's
-      own link flapped 16:10-16:30 with the PC's internet fine; the gateway's 1102 'restored - data maintained' ended desk-day,
-      conformance-us and conformance-london in the same second, then 2110 three more steps; pattern 23): `paper.LINK` raises
-      `Disconnected` for every link code because an order sent just before is of unknown fate. That holds while an order of this
-      connection is in flight; a 1101 or 1102 that arrives before the step has sent anything leaves no order unknown, so the step
-      reads on and the news is written to its log. 1100, 2110 and 2157 (the link is down) stay `Disconnected` at any moment; no
-      retry, no wait added. Gate, written first: a step whose first answer is 1102 places its orders, each once; the same 1102
-      after a send still raises `Disconnected` with the order's note kept. A6 blind review (the paper broker's path). Model: sonnet.
+- [x] **Link news that the gateway is back, with nothing of this step sent, ends no step**
       {id: paper-link-back-before-send-reads-on; outcome: fl; evidence: job-desk-day-2026-12-10-1614; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_sec_def_farm_broken_before_any_send_ends_no_step}
-- [x] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's** (red record: Thu 10 Dec
-      15:26:08, checks.csv 'differs': the London conformance run, 15:25-15:27 on IDTL as client 223, had a market buy and its stop
-      resting when the desk's step checked the account, so that step was refused; 15:31 clean): the check already settles a held
-      line by the conformance ids by market; a resting order of those ids on the line the run drew is the run's, so the desk's
-      check is clean of it and the desk's step goes on. An order of those ids still resting once the run's tape says it ended is a
-      difference, named as before. Gate, written first: a check during a run with 223's buy and stop resting on IDTL is clean;
-      the same orders after the run's tape ends are named. A6 blind review. Model: sonnet.
+- [x] **The desk's check reads a conformance run's own resting orders as that run's, never a stranger's**
       {id: paper-check-reads-conformance-orders-as-its-own; outcome: fl; evidence: job-desk-day-2026-12-10-1526; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_conformance_runs_resting_orders_mid_run_never_refuse_the_desks_step}
-- [x] **An alert says what the machine did, never asks him to look at the PC** (his Thu 10 Dec ~16:40: "i cannot attend 24x7.
-      you must run unattended"): five lines ask him to act with no hard line, counted by
-      tests/guards/test_waits.py::test_the_desk_and_the_lab_never_ask_him_to_act (MAX_ASKS 5): desk/gateway.py SILENT and
-      WEEKLY, desk/messenger.py SILENT, desk/supervisor.py LATE, desk/watcher.py GONE_TOLD. Each names what was done and what
-      happens next (the supervisor restarted the job, the watcher started the supervisor's task, the Gateway is restarted
-      through its IBC task with his saved login); only a refused login names his hard line, credentials. No new message,
-      no retry. Gate, written first: each of the five texts, formatted, holds no ask. Model: sonnet.
+- [x] **An alert says what the machine did, never asks him to look at the PC**
       {id: paper-alerts-say-what-was-done; outcome: fl; evidence: his-2026-12-10; files: desk/gateway.py, desk/messenger.py, desk/supervisor.py, desk/watcher.py, tests/unit/test_supervisor.py; check: tests/unit/test_supervisor.py::test_every_alert_says_what_the_machine_did_and_asks_him_nothing}
 - [x] **A broken European contract-lookup service during a US run, with nothing of the step sent yet, ends no step** (red record: Thu 10 Dec
       17:48, the US conformance run on the paper account stopped: 'the gateway says 2157: Sec-def data farm connection is
