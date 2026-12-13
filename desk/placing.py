@@ -32,8 +32,9 @@ from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, is_zoo
 from desk.paper import Resting
-from desk.placing_parts import ASKED, OVER
+from desk.placing_parts import ASKED, OVER, Ended
 from desk.placing_parts import GONE as GONE
+from desk.placing_parts import NotCancelled as NotCancelled
 from desk.placing_parts import Stop as Stop
 
 MARKET = ("MKT", "", "", "DAY")  #: an order's kind: at the market, no price, for the day
@@ -44,17 +45,6 @@ SHUT_SECONDS = 3  #: the fill wait of a rehearsal's account: the market is shut,
 class Shut(paper.Door):
     """The door of a rehearsal, the markets shut: an order sent through it is given SHUT_SECONDS
     to fill, not paper.FILL_SECONDS (the one wait for each door, here)."""
-
-
-class NotCancelled(Exception):
-    """The broker refused to cancel an order of the desk's own, and still lists it working. It
-    carries the desk's ids of the orders cancelled in the same pass and of every one refused."""
-
-    def __init__(
-        self, why: str, cancelled: Sequence[str] = (), refused: Sequence[str] = ()
-    ) -> None:
-        super().__init__(why)
-        self.cancelled, self.refused = tuple(cancelled), tuple(refused)
 
 
 class Unprotected(Exception):
@@ -244,7 +234,7 @@ class Paper:
             )
             silent = last is None
             if silent:
-                last = self._cancelled({number: ref})[number]
+                last = self._ended({number: ref}).require()[number]
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
             if (
@@ -365,8 +355,8 @@ class Paper:
         door = replace(self._door, client=paper.DESK)
         desk = Paper(self._listings, self._root, self._clock, door, self._stamp, self._within)
         try:
-            ends = self._cancelled({o.number: o.ref for o in kept}) if kept else {}
-            ends |= desk._cancelled({o.number: o.ref for o in strays}) if strays else {}
+            ends = dict(self._ended({o.number: o.ref for o in kept}).require()) if kept else {}
+            ends |= desk._ended({o.number: o.ref for o in strays}).require() if strays else {}
             now = on(paper.read(self._door), listed, self._door)[0]
         except NotCancelled as error:  #: refused: the stop still stands, the sale was never sent
             self._putback(listed, ours)
@@ -401,7 +391,7 @@ class Paper:
         if due is not None and kept is None:
             paper.dial(lambda wire, send: _rest(wire, send, listed, due, self._door))
         spare = {o.number: o.ref for o in stops if o is not kept}
-        said = self._cancelled(spare) if spare else {}
+        said = self._ended(spare).require() if spare else {}
         odd = {spare[number]: word for number, word in said.items() if word not in GONE}
         if odd and (
             "Filled" in odd.values() or on(paper.read(self._door), listed, self._door)[0] != held
@@ -486,24 +476,25 @@ class Paper:
         working is an error raised."""
         account, named = paper.read(self._door), list[str]()
         sides = (False, True) if self._door.client == paper.DESK else (False,)
-        failed: list[NotCancelled] = []
+        failed: list[Ended] = []
         for side in (self._side(zoo)[0] for zoo in sides):  #: each cancels as its own
             told = reports.orders(account.orders, self._listings, side._door)
             working = {o.number: o.ref for o in told.unsettled if _working(o)}
-            try:
-                said = side._cancelled(working) if working else {}
-            except NotCancelled as err:  #: the other side's cancels still go out, then this raises
-                failed.append(err)
-                named += err.cancelled
-                continue
-            named += (ref for number, ref in working.items() if said[number] in GONE)
+            end = side._ended(working) if working else Ended({})
+            named += end.ended  #: the other side's cancels still go out, then this raises
+            failed += [end] * bool(end.why)
         if failed:
-            raise NotCancelled(
-                "; ".join(str(err) for err in failed),
-                cancelled=named,
-                refused=[ref for err in failed for ref in err.refused],
-            )
+            refused = [ref for end in failed for ref in end.refused]
+            raise NotCancelled("; ".join(end.why for end in failed), named, refused)
         return tuple(named)
+
+    def _ended(self, working: Mapping[str, str]) -> Ended:
+        """The cancels of the orders given (_cancelled), as one typed answer."""
+        try:
+            said = self._cancelled(working)
+        except NotCancelled as err:
+            return Ended({}, err.cancelled, err.refused, str(err))
+        return Ended(said, tuple(ref for number, ref in working.items() if said[number] in GONE))
 
     def _cancelled(self, working: Mapping[str, str]) -> dict[str, str]:
         """Send a cancel for each of the desk's own orders given, its order id by its number,
