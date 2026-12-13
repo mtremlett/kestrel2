@@ -12,13 +12,17 @@ close net of the sale that would close it. THE BOARD IS NOT JUDGED (`SAYS`, on e
 
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal, localcontext
+from pathlib import Path
 
-from desk import intraday, strategy
-from desk.lines import Line
+from desk import bars as store
+from desk import intraday, keeper, messenger, strategy, venues
+from desk.lines import LINES, Line
 from desk.orders import Leg, charges
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, Action, Rule
@@ -35,6 +39,9 @@ SIXTEEN = (
     "zoo_trend_50_200", "zoo_williams_r",
 )  # fmt: skip
 FOUR = ("connors_double_7", "weekly_reversal_jegadeesh", "weinstein_stage", "minervini_breakout")
+FIRST_DAY = date(2026, 12, 14)  #: his first Monday: no account holds a day before it
+TOLD_FROM = time(22)  #: UK: New York has closed and the keeper has stored its bars
+NO_ORDER = "None of the twenty is judged and no order was placed."
 _ROOM = Decimal("1.005")  #: the first guess at shares, over the price: the costs come to less
 
 
@@ -163,3 +170,61 @@ def render(rows: Sequence[Row]) -> str:
         f"£{r.worst_fall:.2f}, first day {r.first_day} - {SAYS}"
         for r in sorted(rows, key=lambda r: (-r.gain, r.name))
     )
+
+
+def _held(
+    home: Path, day: date
+) -> tuple[dict[Line, tuple[Bar, ...]], dict[str, dict[date, Decimal]], list[str]]:
+    """The stored daily bars of every line the desk trades, read only, and the pound's own rate
+    on each foreign day since the first. A line due a bar on `day` and without it, or a foreign
+    day without a rate, is named and left out; the rest go on."""
+    path, named = home / store.LIVE, list[str]()
+    held: dict[Line, tuple[Bar, ...]] = {}
+    rates: dict[str, dict[date, Decimal]] = {}
+    for line in LINES:
+        got = store.daily(path, line)
+        due = bool(venues.sessions(line.venue, day, day))
+        if due and not any(b.day == day for b in got):
+            named.append(f"{line.symbol}: no bar for {day}")
+            continue
+        days = {b.day for b in got if b.day >= FIRST_DAY}
+        if line.currency != "GBP":
+            try:
+                rates.setdefault(line.currency, {}).update({d: keeper.pound(home, d) for d in days})
+            except keeper.Stale as e:
+                named.append(f"{line.symbol}: {e}")
+                continue
+        held[line] = got
+    return held, rates, named
+
+
+def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
+    """Today's board of the twenty accounts from `FIRST_DAY`, told once under the day's own name
+    through `messenger.send` (a second run the same day gives the words delivered and sends
+    nothing); a line without its bar is named. Nothing is sent before `TOLD_FROM`, before the first
+    day or on a day no venue trades. Reads the store only: no order, book or broker."""
+    uk = venues.uk_time(now)
+    day = uk.date()
+    if uk.time() < TOLD_FROM:
+        return f"shadow: {day} is told from {TOLD_FROM:%H:%M} UK, once the closes are stored"
+    if day < FIRST_DAY or not any(venues.sessions(ln.venue, day, day) for ln in LINES):
+        return f"shadow: no accounts are kept for {day}"
+    held, rates, named = _held(home, day)
+    said = [f"The twenty accounts, {day}:", render(board(held, FIRST_DAY, rates))]
+    said += [f"Left out, {n}" for n in named] + [NO_ORDER]
+    words = "\n".join(said)
+    return messenger.send(records, now, f"shadow-{day}", words, post).text
+
+
+def main(argv: Sequence[str]) -> int:
+    """`python -m lab.shadow <records> <data home>`: today's board, told once, and printed."""
+    if len(argv) != 2:
+        sys.exit("usage: python -m lab.shadow <records> <data home>")
+    records, home = map(Path, argv)
+    post = messenger.telegram(os.environ)
+    sys.stdout.write(run(records, home, datetime.now(UTC), post) + chr(10))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
