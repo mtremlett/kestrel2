@@ -521,9 +521,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-keeper-live-timing-tests-count-not-clock; outcome: fl; files: tests/unit/test_keeper_live.py; evidence: check-data-archive-refusal-capped-in-round; check: tests/unit/test_keeper_live.py::test_a_polled_round_whose_lines_answer_slowly_asks_them_side_by_side_by_the_count_never_the_clock}
 - [x] **A day's price in another unit is never let into the history, whichever door brings it**
       {id: data-judge-one-unit-at-the-writer; outcome: ag; evidence: his-2026-12-13, LAD-01; files: desk/bars.py, desk/history_write.py, tests/unit/test_bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_day_in_pence_among_pounds_never_lands_through_a_pull_and_is_named}
-- [x] **The days already held in another unit are set aside, asked for again, and every line still broken is named** Must be true: one command puts each line's held daily prices through the store's own judgement; a day in a wrong unit is marked as not to be read, its row kept and never deleted, then asked again of the sources in their usual order, and a day none gives is named as a hole. A second run changes nothing.
-      Seen failing: 13 Dec, the store's judgement run over the 50 broken lines left 33 whole. Seventeen still jump, the odd stretch being longer than a short run or the price truly restated: London BGEO, BTRW, CBG, CLDN, DLN, FRAS, INCH, PNL; American AMPY, AREC, CHRD, DEC, DFTX, EHC, RCAT, SPRB, WT.
-      Done when: a planted history with two pence days reads whole after one run, its two raw rows still held; a long stretch in pence is named and left for the ladder to refuse; a sound line is untouched; and the run over the real history says how many days it set aside, filled and could not fill. The seventeen never hold up the broad funds. A6 blind review. Model: opus.
+- [x] **The days already held in another unit are set aside, asked for again, and every line still broken is named**
       {id: data-judge-held-days-one-unit; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-one-unit-at-the-writer; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_held_days_in_another_unit_are_set_aside_and_asked_again_and_a_long_run_is_named}
 - [ ] **The price store's reads and their time limit have a home of their own, apart from the one writer** Must be true: the file that writes prices only writes them; the reads, and the limit that ends a stuck one, stand in one file of their own; every caller reads and writes as before, and no line of logic changes.
       Seen failing: 11 to 13 Dec: the one file holding all three jobs was fixed eight times, for a stuck read, a note of who holds the store and a day in pence, and only grew.
@@ -1232,9 +1230,7 @@ his PC with the desk's own client id (222), never 4001.
 
 - [x] **A line the broker never answers for does not keep the lines behind it without their stops**
       {id: paper-silent-lines-asked-last; outcome: fl; evidence: his-2026-12-13, job-desk-day; after: paper-fills-unlisted-line-alone; files: desk/running_parts.py, desk/running_notes.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_two_lines_always_silent_never_keep_a_third_without_its_stop}
-- [x] **A sale that never left, as its line's old stop did not answer, holds back that line alone** Must be true: before a sale the line's old stop is cleared; when the broker is silent or refuses there, the sale was never sent, so the line is named with the broker's words, its stop is put back or owed at the next step, every other line trades on and the kill switch stays off. An order that did leave and whose fate is unknown still turns the switch on.
-      Seen failing: read 13 Dec: a silence at that moment is answered as an order of unknown fate, so one line's old stop turns the kill switch on and every line stops until he lifts it, though nothing was sent.
-      Done when: at the pretend broker one line's old stop is silent, then refused, before its sale: that line is named, its stop stands or is owed, the next line's order goes and the switch is off; the same silence after the sale has left turns it on. A6 blind review. Model: opus.
+- [x] **A sale that never left, as its line's old stop did not answer, holds back that line alone**
       {id: paper-sale-never-left-holds-its-line; outcome: fl; evidence: his-2026-12-13; after: paper-silent-lines-asked-last; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_sale_that_never_left_holds_back_its_own_line_and_the_switch_stays_off}
 - [ ] **A refused cancel says which orders were cancelled and names every one refused** Must be true: when the broker refuses the cancel of one leftover order, the error raised carries the ids of the orders it did cancel in that pass, on the desk's side and the zoo's, and names every order refused on either side. It is still raised: a refused cancel stops the desk, as the reach rule says.
       Seen failing: read 13 Dec: the error carries words alone, so the orders cancelled beside a refused one are lost to the caller and their buys are never sent again; when both sides are refused only the first is said.
@@ -1641,9 +1637,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       Done when: each matches its case worked by hand; a ninth raises the count; on 200 markets of no edge each passes the whole ladder in at most 2, and a rule that peeks a day ahead on purpose is caught. Until one passes, any is on paper only as the one-share machinery test. A6 blind review.
       Strategies whose daily returns move together over 0.6 count as one bet. Each says where its author ran it and where we do. Past faults PF73 to PF74, each named by a test (the past-faults guard).
       {id: grid-judge-eight-strategies; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-trend-strategies, rungs-judge-whole-ladder; files: lab/judge_strategies.py, manifest/grid.toml, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_each_of_the_eight_holds_what_its_published_rule_says_and_a_ninth_raises_the_count}
-- [x] **Twenty strategies each keep a pretend account of their own on his tickers, shown on one board each day** Must be true: after each close every one of twenty named strategies decides on the bars just stored, for every ticker the desk trades, and fills at the next open in an account of its own, £5,000 each, every cost taken; one board says for each its gain in pounds after costs, trades, worst fall and first day. No order goes to the broker and the desk's own book, cash and counted days are untouched. The twenty are fixed beforehand: the desk's sixteen daily paper rules, Double 7, weekly reversal, Weinstein's stages and Minervini's breakout.
-      Seen failing: his words, 13 Dec: "Is there any chance we can have 20 strategies to use for paper trading against a list of tickers". On the one broker account the first rule to buy a ticker keeps the rest off it: of 241 paper fills to 11 Dec only three of the sixteen daily rules had any, and none could be told from the others by its gain.
-      Done when: on planted bars two strategies buy the same ticker the same day and each board row equals a sum worked by hand, costs in; a run stopped and begun again gives the same board; a day already kept never changes when a later one comes; a send to the broker, planted, is refused. The board says on every row: not judged, a record from its first day only, never evidence for the ladder or for size. A6 blind review. Model: opus.
+- [x] **Twenty strategies each keep a pretend account of their own on his tickers, shown on one board each day**
       {id: grid-twenty-shadow-books; outcome: ag; evidence: his-2026-12-13, STR-05; after: rungs-judge-power-curve-deleted; files: lab/shadow.py, manifest/grid.toml, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_twenty_strategies_each_keep_their_own_account_and_no_order_leaves_the_machine}
 - [x] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (LAD-03)
       {id: grid-pooled-row-by-the-five-checks; outcome: ag; evidence: his-2026-12-12; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does}
@@ -1800,39 +1794,15 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
 - [x] **A variant asked by name is one class, its book read once**
       {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
-- [x] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
-      the whole plan in `run` (lab/trawl.py:192) and again for the board (:389), every cell and trial name twice; on
-      20 lines a standard plan took 50 s, so on the store's 3,541 lines each plan costs most of an hour and holds about
-      2.8 million cells. Root: `run` takes the plan made once by its caller, and the board reads that same plan. Gate,
-      written first: a pass handed a plan runs exactly its cells and enters exactly its trials, and `main` plans once.
-      Model: sonnet.
+- [x] **The trawl plans its pass once**
       {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_runs_the_plan_it_is_handed_made_once}
-- [x] **A worker loads the cell in a fraction of a second** (card writer, Wed 9 Dec 12:1x; speed-up, R-GRID-7; every
-      auto-tune batch and every ladder pool worker is a fresh process): importing `lab.cell` takes 1.5 s, 0.9 s of it
-      `rungs()` (lab/cell.py:227) even with the import graph in hand, for `_file` lists each folder afresh (22,047
-      `_listed` calls) and each rung's `code_version` stats every file again (5,516 stats for 55 rungs). Root: one
-      folder listing and one read of each file serve the whole of `rungs()`; the versions it gives are unchanged.
-      Gate, written first: `rungs()` over a planted tree lists each folder once and reads each file once, and gives
-      the versions it gave before. Model: sonnet.
+- [x] **A worker loads the cell in a fraction of a second**
       {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
-- [x] **The chain takes only the rows the one daily door hands it** (card writer, Wed 9 Dec 12:1x; R-RUNGS-71, the
-      variants named; canon A2, pattern 8): `chain._walk` (lab/chain.py:63) reads `rulebook.specs()` whole, so a row
-      whose rule declares other bars would be chained into variants run, and counted as trials, on daily bars, as the
-      trawl did before grid-trawl-daily-door. Root: `_walk` keeps only the rows `rulebook.daily` names. Gate, written
-      first: a set table naming a row whose rule declares 5-minute bars chains no variant of it. Model: sonnet.
+- [x] **The chain takes only the rows the one daily door hands it**
       {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_five_minute_row_is_never_chained}
-- [x] **A board refused for a pair written twice names that pair** (card writer, Wed 9 Dec 12:1x; canon A4 errors say
-      which ids, pattern 10): `trawl_board.write` (lab/trawl_board.py:203) refuses a board with one line and row twice,
-      but its words show the first three pairs in sorted order, not the doubled one, so the fault cannot be found from
-      them. Root: the refusal names each pair written more than once. Gate, written first: a board whose doubled pair
-      sorts last is refused naming that pair. Model: haiku.
+- [x] **A board refused for a pair written twice names that pair**
       {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_with_a_pair_twice_is_refused_naming_that_pair}
-- [x] **The rulebook builds a row's rule by the row's own maker** (rungs-trawl-rows-vwap-session's cut, card writer,
-      Wed 9 Dec 14:xx; pattern 8, one home): `lab/rulebook.py` `_made` builds a spec's rule class its own way,
-      declaring daily bars whatever the row says, so the one daily door (`daily`) would hand a five-minute row to the
-      grid's week. `_made` gives way to `spec.made`, so a row's rule declares the bar it names and `daily` leaves a
-      five-minute row out. Gate, written first: a book holding a row naming `span = "5m"` gives `rules` that row and
-      `daily` none of it. Model: sonnet.
+- [x] **The rulebook builds a row's rule by the row's own maker**
       {id: grid-rulebook-made-by-spec; after: rungs-spec-declares-span; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_daily_door_leaves_out_a_row_on_five_minute_bars}
 - [x] **The transfer study scores each setting on each line once** (pattern 26, speed-up; canon A2, no second path to one answer): `transfer.study`
       scores every setting of a family on every line to fit it (`tried`), then scores the fitted setting again on every other line
@@ -3302,6 +3272,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Every daily rule the rule book knows stands in one set of ten, and a rule it does not know (Grimes, the wiring rule) is left out by name, never a fault** (re-cut of the set-aside rungs-desk-rules-in-tens, which failed BLOCKED because `rulebook.rules` (lab/rulebook.py, GRID's) does not know GRIMES or WIRING and a set holding them faults at lab/cell.py:67; this cut changes only `lab/ladder_set_tens.py`, asks the rule book and never edits it; his Sat 12 Dec "i think we have over 100 strategies to test"; LAD-03). ema_9_21 is a WIRING rule, never an A-GATE candidate, and the intraday pair wait for their own set.
   Deletes: no test
   {id: rungs-tens-known-rules-only; outcome: ag; waits: 2026-12-15; evidence: his-2026-12-12, LAD-03; files: lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_the_rule_book_does_not_know_is_named_and_left_out_of_the_tens_never_faulted}
+- [ ] **A line too new for a rule is shown in the table as waiting on its bars, with how many it has and how many it needs, never as "no result"** Root-blocker row 161: about 1,100 cells read as no result when they only need more history. Must be true: a cell too young to judge appears in its set's table as waiting, naming its line, the bars it has and the bars it needs, and is never counted as a rule that had no result. Seen failing: 13 Dec: 1,173 cells were too new and the table showed them as no result, so nobody could tell a rule that failed from one that had not yet been tried. Done when: the test named in check: shows a too-young cell and a judged cell in one table, the first as waiting with both figures and the second as judged. Deletes: no test
+      {id: rungs-too-new-shows-as-waiting; outcome: ag; evidence: his-2026-12-11, LAD-01; files: lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_too_young_cell_is_listed_as_waiting_with_its_bars_never_as_no_result}
+- [ ] **When Faber's or Double 7's own run misses the author's printed figure, the row names which measure missed and by how much** Root-blocker row 160: both rules are not judged where our figure differs from the author's, and the row does not say why. Must be true: a published rule whose run differs from its author's figure is held at the reproduction step with the measure, our number, the author's number and the allowed gap named, and a rule within its gap passes. Seen failing: 13 Dec: Faber and Connors Double 7 sat unjudged on a differing figure, and the row gave no measure or gap, so no one could say whether the rule or the reading was wrong. Done when: the test named in check: plants one rule that misses on one measure and one that meets all of them, and shows the first named with both numbers and the second let through. Deletes: no test
+      {id: rungs-reproduction-miss-named; outcome: ag; evidence: his-2026-12-11, LAD-01; files: lab/reproduce.py, tests/unit/test_lab_reproduce.py; check: tests/unit/test_lab_reproduce.py::test_a_rule_missing_its_authors_figure_is_held_naming_the_measure_and_both_numbers}
 
 ## Phase 5 — the edge
 
