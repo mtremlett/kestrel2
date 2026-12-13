@@ -14,7 +14,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from desk import book, day, day_money, halt, orders
-from desk.broker import Crash, Fault, Pretend, Report
+from desk.broker import RANDOM_FAULTS, Crash, Fault, Pretend, Report
 from desk.lines import YARDSTICK, Line
 from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
 from desk.simcity_census import Census
@@ -42,7 +42,7 @@ class _Counted(Pretend):
         self.buys += isinstance(order, Order)
         self.bought[order.line.symbol] += isinstance(order, Order)
         if self._rng.randrange(FAULTY) == 0:
-            self._faults[order.line.symbol] = self._rng.choice(tuple(Fault))
+            self._faults[order.line.symbol] = self._rng.choice(RANDOM_FAULTS)
         waiting = self._faults.get(order.line.symbol)
         try:
             return super().place(order)
