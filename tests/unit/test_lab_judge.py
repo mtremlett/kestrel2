@@ -9,8 +9,9 @@ import pytest
 
 from lab import judge
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import BROKEN, HISTORY, World
+from lab.worlds import BROKEN, HISTORY, UNIT_FAULTS, Plant, World, make
 
+SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
 MARKS = (("floor", 2e-4),)
 
 
@@ -112,3 +113,38 @@ def test_one_rung_on_every_planted_market_answers_within_two_minutes() -> None:
     began = time.perf_counter()  # clock: the limit the card sets
     judge.board((FOLLOW,), 3)
     assert time.perf_counter() - began < 120  # clock: the limit the card sets
+
+
+def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_and_a_recorded_split(  # noqa: E501 the card names it
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF14 pounds turning to pence, or one day of it, is refused by day and prices; PF15 a true 70%
+    fall is judged; PF16 five splits nobody recorded are refused, a recorded one judged."""
+    refused = {"pence": (2, 8), "turn": (5, 9), **{f: (5, 9) for f in UNIT_FAULTS[2:]}}
+    for seed in range(20):
+        for fault in (*refused, "fall", "recorded", "none"):
+            plant = Plant(None, fault=None if fault == "none" else fault)
+            world = make(seed, plant)
+            got = judge.read_units(world)
+            named = [f"line-{refused[fault][0]}"] if fault in refused else []
+            assert [x.line for x in got.left] == named
+            assert judge.market(seed, plant).prices.shape[0] == len(got.fit) == 10 - got.count
+            if fault in refused:  #: the day and both prices are said
+                line, year = refused[fault]
+                t = year * 252
+                say = f"s{t:05d}: {world.prices[line, t - 1]} to {world.prices[line, t]}, "
+                assert got.left[0].why.startswith(say)
+    assert SHIPPED["pence"] == "command"  #: the command refuses it, no rung ever sees the line
+    seen: list[int] = []
+
+    def count(world: World, _: dict[str, float]) -> bool:
+        seen.append(len(world.prices))
+        return True
+
+    seeing = Rung("seeing", MARKS, count)
+    judge.board((seeing,), 1)
+    assert seen[list(PLANTED).index("pence")] == 9, "the pence line is left out of the market"
+    seen.clear()
+    monkeypatch.setattr(judge, "READER", lambda *_: None)  #: the reader left out on purpose
+    judge.board((seeing,), 1)
+    assert seen[list(PLANTED).index("pence")] == 10, "the pence market is seen to be caught"
