@@ -360,6 +360,7 @@ def pool(lines: Sequence[Verdict]) -> Verdict:
         first.line,
         min(v.key.cell.start for v in lines),
         max(v.key.cell.end for v in lines),
+        span=first.span,
     )
     priced = tuple(p for v in lines for p in v.trades)
     key = replace(lines[0].key, cell=window)
