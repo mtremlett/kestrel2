@@ -178,7 +178,7 @@ def survival(
         return Answer.FAULT, f"the market's {len(sessions)} sessions do not reach every day held"
     #: the book's own record, as `spread` cuts it: from the session before its first day to its last
     window = sessions[
-        max(bisect_left(sessions, min(every)) - 1, 0) : bisect_right(sessions, max(every))
+        max(bisect_left(sessions, min(every)) - 1, 0) : bisect_left(sessions, max(every)) + 1
     ]
     trades, place = list[book_fall.Held](), CAPITAL / HOLDINGS
     for trade in made:

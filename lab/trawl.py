@@ -34,8 +34,9 @@ import sqlite3
 import sys
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from functools import cache, partial
 from pathlib import Path
 
@@ -56,6 +57,7 @@ from lab import (
     published,
     rulebook,
     rung,
+    shuffled_search,
     sweep,
     trawl_board,
     trials,
@@ -65,7 +67,7 @@ from lab import (
 from lab.cell import Cell, Record
 from lab.cell import run as replay
 from lab.ladder_set_trawl import BOARD, TRIALS
-from lab.plateau import Setting
+from lab.plateau import Grid, Setting
 from lab.rung import Verdict
 from lab.spec import Reads, Spec, SpecRule
 from lab.universe import UNIVERSE, WATCHLIST
@@ -74,6 +76,9 @@ SEED = 1  #: the draw of the interior values: fixed, so a second pass is the fir
 Go = Callable[[Sequence[Line], Callable[[Sequence[Line]], None]], tune.Report[Line]]
 Pooling = Callable[[Sequence[Line]], tuple[trawl_board.Walk, trawl_board.Rerun]]
 Judging = tuple[trawl_board.Judge, trawl_board.Walk, trawl_board.Rerun, Pooling]
+Searched = Callable[[str, Grid, shuffled_search.Stops], Decimal]  #: a winner's shuffled share
+MOST_CELLS = 150  #: a row of more cells on a line is not asked its shuffled share (the hour)
+NOT_ASKED = "not asked"
 PASS_WINDOW = (archive.SINCE, ladder.END)  #: the one window every cell, plan and line list shares
 PASS_LINES = 300  #: the lines one pass takes: the pass ends, the next takes up the rest
 FAULT = "fault: "  #: a board row whose judging raised: counted apart from the refusals
@@ -232,6 +237,38 @@ def run(
         return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 
+def searching(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Searched:
+    """How often the search a winner came from does as well on shuffled history
+    (`shuffled_search.share`), each cell judged by the first rung after costs."""
+    settings = Settings(CAPITAL)
+
+    def judge(made: Cell, shuffled: Sequence[Bar]) -> rung.Verdict:
+        return rung.judge(replay(made, shuffled), shuffled, settings, rates)
+
+    def asked(row: str, grid: Grid, stops: shuffled_search.Stops) -> Decimal:
+        first = next(iter(next(iter(stops.values())).values()))
+        return shuffled_search.share(row, grid, stops, read(first.line), judge)
+
+    return asked
+
+
+def luck_asked(
+    one: trawl_board.Winner | trawl_board.Refused,
+    spec: Spec,
+    tried: Mapping[str, Mapping[Setting, Verdict]],
+    searched: Searched | None,
+) -> trawl_board.Winner | trawl_board.Refused:
+    """A winner with its share of shuffled searches as good: information only, no answer moves.
+    A refusal is never asked; a pooled winner, or a row over MOST_CELLS cells (it would pass the
+    hour), is NOT_ASKED; with no `searched` handed in, the board is as it was."""
+    if searched is None or not isinstance(one, trawl_board.Winner):
+        return one
+    stops = {s: {k: v.key.cell for k, v in surface_.items()} for s, surface_ in tried.items()}
+    if one.kind != trawl_board.TICKER or sum(map(len, stops.values())) > MOST_CELLS:
+        return replace(one, shuffled=NOT_ASKED)
+    return replace(one, shuffled=str(searched(one.row, tuple(spec.ranges.values()), stops)))
+
+
 def board(
     book: Mapping[str, Spec],
     cells: Mapping[Line, Sequence[Cell]],
@@ -240,6 +277,7 @@ def board(
     judging: Judging,
     died: Sequence[Line],
     taken: Collection[str],
+    searched: Searched | None = None,
 ) -> str:
     """The pass's board written beside its register: each died line's rows a FAULT (its journal
     is partial, `DIED`), never the end of the other lines' board (pattern 20): each row on each
@@ -268,13 +306,10 @@ def board(
                 whole.setdefault(row, {}).setdefault(stop, {})[line] = surface
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
                 one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
+            one = luck_asked(one, book[row], tried, searched)
             made.append(one)
             failed += short
-    for row, spec in book.items():
-        if spec.ranges:
-            made.append(
-                generic(row, spec, whole.get(row, {}), rows[row][0], judging[3], refusals.get(row))
-            )
+    made += pooled(book, whole, rows, refusals, judging, searched)
     trawl_board.write(register.parent / BOARD, made)
     won = sum(isinstance(one, trawl_board.Winner) for one in made)
     faults = sum(isinstance(o, trawl_board.Refused) and o.reason.startswith(FAULT) for o in made)
@@ -282,6 +317,27 @@ def board(
         f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
         f"{failed} cells failed"
     )
+
+
+def pooled(
+    book: Mapping[str, Spec],
+    whole: Mapping[str, Mapping[str, Mapping[Line, Mapping[Setting, Verdict]]]],
+    rows: Mapping[str, tuple[int, set[str]]],
+    refusals: Mapping[str, str],
+    judging: Judging,
+    searched: Searched | None,
+) -> list[trawl_board.Winner | trawl_board.Refused]:
+    """Each ranged row's generic board row (`generic`), its shuffled share said `NOT_ASKED`."""
+    return [
+        luck_asked(
+            generic(row, spec, whole.get(row, {}), rows[row][0], judging[3], refusals.get(row)),
+            spec,
+            {},
+            searched,
+        )
+        for row, spec in book.items()
+        if spec.ranges
+    ]
 
 
 def families(book: Mapping[str, Spec], register: Path) -> dict[str, tuple[int, set[str]]]:
@@ -567,7 +623,10 @@ def main(argv: Sequence[str]) -> None:
     store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
     judged = judging(sweep.reader(path), store.pounds)
     store_lines = {named(line) for line in store.held}
-    said = board(book, done, register, home(args.kept, preset), judged, report.died, store_lines)
+    asked = searching(sweep.reader(path), store.pounds)
+    said = board(
+        book, done, register, home(args.kept, preset), judged, report.died, store_lines, asked
+    )
     out = {"preset": args.preset, "lines": len(done), "of": len(held), "died": died, "board": said}
     sys.stdout.write(json.dumps(out) + "\n")
 
