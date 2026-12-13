@@ -198,6 +198,39 @@ def test_a_broker_silent_on_two_lines_is_not_asked_for_a_third_and_each_is_named
     assert all(running_parts.UNRESTED in d for d in did) and "not asked" in did[2]
 
 
+def test_two_lines_always_silent_never_keep_a_third_without_its_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """XXX and YYY never answer: the step after, the line not reached (ZZZ) is asked first and
+    gets its stop, and what was told of the two is not told again in the same words."""
+    account = _Account(monkeypatch, tmp_path, "gateway silent")
+    account.listings["ZZZ"] = account._listing(Line("ZZZ", "LSE", "GBP", 1), "3")
+    account.held.append(replace(account.held[0], symbol="ZZZ"))
+    book._record(tmp_path, [Fill("ZZZ", "20261113-r-ZZZ", "ZZZ", 3, Decimal(40), FRI)])
+    levels = {**book.levels(tmp_path), "20261113-r-ZZZ-stop": Decimal(36)}
+    keep(tmp_path / book.STOPS, [book.LEVELS, *levels.items()])
+    asked: list[str] = []
+
+    def settle(_b: placing.Paper, listed: Listing, *_rest: Any) -> None:
+        asked.append(listed.line.symbol)
+        if listed.line != Line("ZZZ", "LSE", "GBP", 1):
+            raise TimeoutError("timed out")
+
+    monkeypatch.setattr(placing.Paper, "settle", settle)
+    door = paper.Door(paper.DESK)
+    broker = placing.Paper(account.listings, tmp_path, lambda: MON, door)
+    step = partial(running.recover, tmp_path, broker, account.listings, MON.date(), door)
+    first = step(lambda: None)
+    running_notes._note(tmp_path, MON, running_notes.RECOVERED, "; ".join(first))
+    asked.clear()
+    second = step(lambda: None)
+    assert asked == ["ZZZ", "XXX", "YYY"], "the silent are asked last"
+    assert second == ("ZZZ left under one stop for 3 shares",), "a refusal is told once"
+    running_notes._note(tmp_path, SOON, running_notes.RECOVERED, "; ".join(second))
+    check = clearance.Check(SOON, ("XXX is for 0",))
+    assert running_parts.unrested(tmp_path, check), "the two still owed are tried again"
+
+
 def test_an_own_order_on_a_line_neither_listed_nor_held_still_stops_the_check(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
