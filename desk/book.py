@@ -215,7 +215,7 @@ def send(
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
         try:
-            report = _place(root, broker, order, tell)
+            report = _place(root, broker, order, tell, judged)
         except Disconnected as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
@@ -268,7 +268,13 @@ def _asked(root: Path, broker: Broker, order: Order | Sale) -> tuple[Order | Sal
     return order, report
 
 
-def _place(root: Path, broker: Broker, order: Order | Sale, tell: Tell | None) -> Report:
+def _place(
+    root: Path,
+    broker: Broker,
+    order: Order | Sale,
+    tell: Tell | None,
+    judged: Callable[[Path, Broker], None] | None = None,
+) -> Report:
     """The order goes to the broker, the desk's note of it kept until it has the last answer."""
     going = root / GOING
     if isinstance(order, Order):  #: the broker may lose a buy's stop; its rate prices its risk
@@ -284,13 +290,18 @@ def _place(root: Path, broker: Broker, order: Order | Sale, tell: Tell | None) -
     except Crash:
         raise
     except Exception as error:  # noqa: BLE001 - unknown: the desk does not guess; _disagreed alarms
-        report = _disagreed(root, broker, order, error, tell)
+        report = _disagreed(root, broker, order, error, tell, judged)
     going.unlink()
     return report
 
 
 def _disagreed(
-    root: Path, broker: Broker, order: Order | Sale, error: Exception, tell: Tell | None
+    root: Path,
+    broker: Broker,
+    order: Order | Sale,
+    error: Exception,
+    tell: Tell | None,
+    judged: Callable[[Path, Broker], None] | None = None,
 ) -> Report:
     """THE BROKER'S WORD, FILLS AND ACCOUNT DO NOT AGREE after the order has gone (R-PAPER-11,
     Unprotected): buying is halted until he lifts it, he is told (tell), and the broker's report
@@ -301,7 +312,7 @@ def _disagreed(
     from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
 
     disagrees = isinstance(error, placing.Unprotected)
-    unread = _unfound(root, broker, order.line) if disagrees and tell is None else ""
+    unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
         raise error
@@ -317,12 +328,15 @@ def _disagreed(
     return broker.report(order.order_id) or Report(order.order_id, (), words)
 
 
-def _unfound(root: Path, broker: Broker, line: Line) -> str:
+def _unfound(
+    root: Path, broker: Broker, line: Line, judged: Callable[[Path, Broker], None] | None
+) -> str:
     """Why the line is not found as the book has it: nothing ("") only when a read that COMPLETED
     finds the book the broker's on it, every share under its stop. A read that cannot finish is
-    said, never taken as agreement (fail safe, B1): the switch is then pulled."""
+    said, never taken as agreement (fail safe, B1): the switch is then pulled. The read takes the
+    fills by the send's own collect (judged), so a stop sold past the gap limit halts buying."""
     try:
-        differ = reconcile(root, broker)
+        differ = _compare(root, broker, collecting=judged)[1]
     except Exception as lost:  # noqa: BLE001 - fail safe: a line not read is not as found; said
         return f"; the line could not be read again: {lost!r}"
     return f"; the book is not the broker's on {line.symbol}" * (line.symbol in differ)

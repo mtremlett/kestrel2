@@ -4,15 +4,16 @@ and the order that has gone is never sent again; a sale still goes."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from desk import book, halt
+from desk import book, day_send, halt
+from desk.book_parts import keep
 from desk.broker import Disconnected, Pretend, Report
-from desk.halt import Stopped
+from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
 from desk.placing import Unprotected
@@ -88,6 +89,8 @@ def test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_s
         broker.open(MON)
     buy = Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))
     flat, bare, unknown, protected = (tmp_path / name for name in ("f", "b", "u", "p"))
+    for root in (flat, protected):  #: kept before any round: a stop's sale is judged a gap at it
+        book.record_rates(root, MON, {"GBP": Decimal(1)})
 
     _gone_then(worlds[0], lambda: worlds[0].open(fell.day))  #: its stop sold it: flat, as found
     _gone_then(worlds[1], lambda: worlds[1].cancel_stop("A"))  #: 10 held, no stop: bare
@@ -109,6 +112,31 @@ def test_with_no_one_to_tell_a_line_found_under_its_stop_raises_and_the_switch_s
     with pytest.raises(book.Alarm):
         book.send(unknown, worlds[2], buy, room)
     assert book.killed(unknown) is not None
+
+
+@pytest.mark.parametrize(("fell", "halted"), [(44, False), (25, True)])
+def test_a_stop_sold_at_a_gap_as_its_buy_disagreed_halts_buying_and_the_id_sent_is_the_one_said(
+    tmp_path: Path, fell: int, halted: bool
+) -> None:
+    """STP-10 through the same door: the line read again takes the stop's sale by the send's own
+    collect, so a gap past the limit halts as any other. The order the desk cancelled that morning
+    went again as -r1: its shares are said under that id, never none under the first."""
+    today = datetime.now(UTC).date()
+    bar = Bar(MON, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    gap = Bar(MON + timedelta(days=1), *(Decimal(fell),) * 4, 1)
+    broker = Pretend({A: (bar, gap)}, {})
+    broker.open(MON)
+    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
+    keep(tmp_path / book.CANCELS, [("o-1", today.isoformat())])
+    report = broker.report
+    ended = Report("o-1", (), "o-1: Cancelled")
+    broker.report = lambda order_id: ended if order_id == "o-1" else report(order_id)  # type: ignore[method-assign]
+    _gone_then(broker, lambda: broker.open(gap.day))
+    buy, room = Order("o-1", A, 39, *map(Decimal, (50, 1, 45))), Settings(Decimal(10_000))
+    sent = day_send._send(tmp_path, broker, buy, room, None, None)
+    assert (sent.order_id, sent.filled, sent.asked) == ("o-1-r1", 39, 39)
+    assert sent.blocker is Blocker.BROKER and "do not agree" in str(sent.reason)
+    assert bool(halt.in_force(tmp_path)) is halted and book.killed(tmp_path) is None
 
 
 @pytest.mark.parametrize(
