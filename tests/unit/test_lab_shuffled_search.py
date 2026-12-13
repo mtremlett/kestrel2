@@ -1,0 +1,62 @@
+"""The shuffled search: a search over noise is matched often, a planted edge hardly ever."""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Sequence
+from decimal import Decimal
+
+import pytest
+from test_lab_plateau import FIVE, _AnyRule
+from test_lab_rung import FREE, _bars, line_of
+
+from desk.store import Bar
+from lab import cell, rung, shuffled_search
+from lab.cell import Cell, Key, Trade
+from lab.plateau import Setting
+from lab.rung import Priced, Verdict
+
+VUSA = line_of("VUSA")
+
+
+def _judge(c: Cell, bars: Sequence[Bar]) -> Verdict:
+    """Thirty gains: the day's move times the sign of the one before, so only an order pays."""
+    moves = [b.close / a.close - 1 for a, b in zip(bars, bars[1:], strict=False)]
+    size = len(moves) // 30
+    gains = [
+        sum(
+            (
+                m * (1 if p > 0 else -1)
+                for p, m in zip(moves[n * size :], moves[n * size + 1 :][:size], strict=False)
+            ),
+            Decimal(0),
+        )
+        for n in range(30)
+    ]
+    day = bars[0].day
+    priced = tuple(
+        Priced(Trade(day, day), 1, Decimal(1), 1 + g, FREE, (day, day), None) for g in gains
+    )
+    return rung.verdict(Key(c, "code", "data"), priced)
+
+
+def _share(carry: float) -> Decimal:
+    """A walk whose each day carries this share of the day before: 0 is noise, 0.6 an edge."""
+    rng, closes, move = random.Random(1), [10.0], 0.0  # noqa: S311 - a repeatable walk
+    for _ in range(600):
+        move = carry * move + rng.gauss(0, 0.01)
+        closes.append(closes[-1] * (1 + move))
+    bars = _bars(closes)
+    cells: dict[Setting, Cell] = {
+        (a,): Cell(f"r{a}", VUSA, bars[0].day, bars[-1].day) for a in FIVE
+    }
+    return shuffled_search.share("r", [FIVE], {"": cells}, bars, _judge)
+
+
+def test_a_search_over_noise_is_matched_often_and_a_planted_edge_hardly_ever(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cell, "STRATEGIES", _AnyRule())
+    monkeypatch.setattr(shuffled_search, "SEARCHES", 20)
+    assert _share(0) > Decimal("0.15")
+    assert _share(0.6) <= Decimal("0.1")
