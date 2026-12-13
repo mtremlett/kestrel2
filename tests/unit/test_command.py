@@ -639,6 +639,24 @@ def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_mas
     assert "left working, now cancelled: ('a', 'f')" in capsys.readouterr().out
 
 
+def test_a_rehearsal_whose_cancel_is_refused_answers_no_go_naming_the_refused_orders(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """13 Dec: a refused cancel raised and hid the names; now it is a NO-GO naming each order
+    refused and each that ended."""
+    answers = _world(monkeypatch)
+
+    def refuse(_: object, __: object) -> dict[str, str]:
+        raise placing.NotCancelled("still working", ("a",), ("c",))
+
+    monkeypatch.setattr(running, "step", lambda *_: answers.update({tp.ACCOUNT: tp.WORKING}))
+    monkeypatch.setattr(placing.Paper, "_cancelled", refuse)
+    assert _run(tmp_path, SUNDAY, "--rehearse") == 1
+    line = capsys.readouterr().out
+    assert "REHEARSAL NO-GO" in line and "cancel refused for ['c']" in line
+    assert "left working, now cancelled: ('a'" in line
+
+
 def test_the_paper_capital_is_his_pot_of_234000() -> None:
     """His ruling of 4 Dec (DECISIONS, O233): the paper desk trades his pot, 234,000 pounds."""
     assert Decimal(234_000) == command.CAPITAL

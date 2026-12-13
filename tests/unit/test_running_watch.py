@@ -3,7 +3,8 @@ the daily bars, and London's morning round waits for the market's first bar."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
@@ -28,12 +29,14 @@ from desk import (
 )
 from desk.bars import Five, writing
 from desk.lines import YARDSTICK
+from desk.placing_parts import Ended
 
 
 def test_every_step_looks_at_the_market_first_and_london_waits_for_its_first_bar(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    desk, post = _desk(tmp_path, IITU=FLAT_)
+    monday = replace(FLAT_[-1], day=date(2026, 11, 30))  #: its last session's bar: a line to judge
+    desk, post = _desk(tmp_path, IITU=(*FLAT_, monday))
     look = Mock(wraps=watch.look)
     monkeypatch.setitem(conformance_tape.STARTS, "LSE", time(8))  # the first bar's own gate
     monkeypatch.setattr(watch, "look", look)
@@ -89,10 +92,11 @@ def test_a_halt_in_force_takes_the_working_buys_down_at_the_step(
 ) -> None:
     desk, _ = _desk(tmp_path, IITU=FLAT_)
     now = datetime(2026, 12, 1, 8, 1, tzinfo=UTC)
-    cancel = Mock(return_value=())
-    monkeypatch.setattr(placing.Paper, "cancel", cancel)
+    cancel = Mock(return_value=Ended({}))
+    monkeypatch.setattr(placing.Paper, "cancel_answer", cancel)
     _step(monkeypatch, desk, now, [END], tp.EMPTY)
     cancel.assert_not_called()  # no halt: nothing is cancelled
     halt.call(tmp_path, now, "a crash", by=watch.WATCH, his=False)
     _step(monkeypatch, desk, now + timedelta(minutes=5), [END], tp.EMPTY)
     cancel.assert_called_once_with()
+    assert not [n for n in running_notes.notes(tmp_path) if "refused" in n.what]  # clean: as today

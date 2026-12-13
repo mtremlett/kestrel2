@@ -29,7 +29,7 @@ from desk import (
 from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
-from desk.running_notes import HEAD, MACHINERY, ORDERS, VENUES, Desk, _note, notes
+from desk.running_notes import HEAD, MACHINERY, ORDERS, TROUBLE, VENUES, Desk, _note, notes
 from desk.store import Bar
 
 #: the ladder's kill verdicts, a file in the desk's root beside INCUBATE: one strategy name a line
@@ -224,14 +224,23 @@ def _round(
     words = f"{VENUES[venue]}, today's orders: {'; '.join(said) or 'none sent in this round'}."
     carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
     name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
-    held = _held_out(desk.root, out, kept[1], last)
+    text = words + _left(desk.root, out, kept[1], last, venue)
+    _record(desk.root, now, name, judged, [(s, s in kept[1]) for s in out], last)
+    if out and not only and not whole:  #: every due line left out: a fault, owed at the next step
+        _note(desk.root, now, f"{TROUBLE} no line judged {venue}", f"{name} judged no line. {text}")
+    else:
+        _note(desk.root, now, name, text)
+
+
+def _left(root: Path, out: list[str], parked: Collection[str], last: date, venue: str) -> str:
+    """The words on the lines left out: named, the held ones with their stop, and the market
+    filter's index when it is among them."""
+    held = _held_out(root, out, parked, last)
     index = trend.INDEX[venue]  #: left out, the buyers read it empty and refuse every buy
     blind = f" The market filter read no index this round: {index}, its index line, left out."
-    blind *= index in out
-    _record(desk.root, now, name, judged, [(s, s in kept[1]) for s in out], last)
-    out = [symbol for symbol in out if symbol not in held]
-    left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(out)}."
-    _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()) + blind)
+    names = [symbol for symbol in out if symbol not in held]
+    left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(names)}."
+    return left * bool(names) + "".join(held.values()) + blind * (index in out)
 
 
 def _record(
