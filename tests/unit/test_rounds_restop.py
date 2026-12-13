@@ -4,7 +4,7 @@ line at fault never stops a round's other lines (pattern 20)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import astuple, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -426,3 +426,27 @@ def test_six_stops_not_moved_never_carry_an_order_of_the_rounds() -> None:
     stops = [book.Sent(f"o-{n}-stop", 0, "not moved", halt.Blocker.BROKER) for n in range(6)]
     refused = book.Sent("o-7", 0, "refused", halt.Blocker.BROKER)
     assert (day_send._asked(stops), day_send._asked([*stops, refused])) == (0, 1)
+
+
+def test_a_line_left_unasked_by_a_silent_broker_is_asked_first_at_the_next_step(
+    tmp_path: Path,
+) -> None:
+    """13 Dec: the broker silent on the first of three stops, the two behind it were left unasked
+    step after step. The two left unasked go first at the next step."""
+    names = "ABC"
+    rows = [Fill(f"x-{n}", f"d-rule-{n}", n, 5, Decimal(10), LEVEL[0].day) for n in names]
+    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
+    asked = list[str]()
+
+    def ask(symbol: str, *_: object) -> None:
+        asked.append(symbol)
+        if symbol == "A" and len(asked) == 1:
+            raise TimeoutError("timed out")
+
+    broker = Mock(restop=ask)
+    broker.sides.return_value = [[(n, 5) for n in names], []]
+    lines = [Line(n, "LSE", "GBP", 1) for n in names]
+    flat = {line: [Bar(LEVEL[0].day, *(Decimal(10),) * 4, 10**7)] for line in lines}
+    for _ in range(2):
+        restop.move(tmp_path, broker, flat, None, None, [])
+    assert asked[1:3] == ["B", "C"] and asked[3] == "A", f"the unasked go first: {asked}"

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -33,14 +37,25 @@ def _measure(plant: Plant, seeds: range = SEEDS) -> dict[str, float]:
 
 
 def test_a_planted_edge_comes_back_as_planted_and_one_seed_is_one_market() -> None:
-    """The same seed is the same market to the last price, another seed another; over 200 seeds
-    each planted Sharpe, the link and the swings read back as planted, and a world planted with
-    half the edge it claims is caught."""
+    """The same seed is the same market to the last price, another seed another."""
     one, again, other = make(7, Plant(1.0)), make(7, Plant(1.0)), make(8, Plant(1.0))
     assert one.returns.shape == (LINES, SESSIONS)
     assert np.array_equal(one.returns, again.returns) and not np.array_equal(
         one.returns, other.returns
     )
+
+
+def test_every_kind_of_market_comes_back_as_planted_over_many_seeds() -> None:
+    """PF01 the same seed is the same market in another process; PF02 over 200 seeds each planted
+    Sharpe, the ten lines' link and the swings read back as planted; PF03 a world planted with
+    half the edge it claims is caught."""
+    one = make(7, Plant(1.0))
+    code = "from lab.worlds import Plant, make; import hashlib; print(hashlib.sha256("
+    code += "make(7, Plant(1.0)).returns.tobytes()).hexdigest())"
+    other_process = subprocess.run(  # noqa: S603 - our own interpreter and a fixed program
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert other_process == hashlib.sha256(one.returns.tobytes()).hexdigest()
     for sharpe in (1.0, 0.7, 0.4):
         got = _measure(Plant(sharpe))
         assert got["edge"] == pytest.approx(sharpe, abs=0.05 * sharpe)
@@ -50,7 +65,7 @@ def test_a_planted_edge_comes_back_as_planted_and_one_seed_is_one_market() -> No
     assert _measure(Plant(None))["edge"] == pytest.approx(0, abs=0.03)
     assert _measure(Plant(None, ride=True))["ride"] == pytest.approx(0.4, abs=0.03)
     claimed = _measure(Plant(0.5))["edge"]  #: a market made with half of the edge it claims
-    assert claimed != pytest.approx(1.0, abs=0.05)  #: the 1.0 reading refuses it
+    assert claimed == pytest.approx(0.5, abs=0.03) and claimed != pytest.approx(1.0, abs=0.05)
 
 
 def test_the_two_falls_are_in_the_market() -> None:

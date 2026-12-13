@@ -3,27 +3,33 @@
 from __future__ import annotations
 
 import ast
-import re
-import time
+import gc
 import tomllib
+import tracemalloc
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
-from test_lab_fast import _desk, _series
 from test_lab_plateau import FAIL, PASS, PEAK, _AnyRule, _verdict
+from test_strategy import _walk
 
+from desk.lines import LINES
 from desk.store import Bar
 from desk.strategy import Rule
-from lab import cell, fast, plateau, rulebook, trials, variants
-from lab.grid import Bools
+from lab import cell, plateau, rulebook, trials, variants
+from lab.cell import Cell
 from lab.spec import Spec, SpecRule
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
 ROW_RAW = {"name": "donchian_channel_breakout", **BOOK["donchian_channel_breakout"]}
 ROW = Spec.parse(ROW_RAW)
+#: What a variant's run of a 2,000-bar line may peak at, whatever the variant count (O360).
+CEILING = 2**20
 
 
 def test_twelve_variants_all_counted_and_the_pick_is_the_plateau_centre(
@@ -51,8 +57,11 @@ def test_twelve_variants_all_counted_and_the_pick_is_the_plateau_centre(
         Spec.parse({**shared, "params": {**ROW_RAW["params"], "exit": {"n": 40}}})
     four = {"entry": {"n": 4}, "stop": {"n": 4}}
     box = {"name": "darvas_box", **BOOK["darvas_box"], "params": four}
-    with pytest.raises(ValueError, match="case 0 gives"):  # the box's sessions reach its blocks
-        Spec.parse(box)
+    seven = {"entry": {"n": 7}, "exit": {"n": 7}}
+    demark = {"name": "demark_sequential", **BOOK["demark_sequential"], "params": seven}
+    for row in (box, demark):  # each setting reaches its blocks: the case's answers move
+        with pytest.raises(ValueError, match="case 0 gives"):
+            Spec.parse(row)
     for stray in (ROW.name, f"{ROW.name}[entry.n=30,exit.n=10]", "nobody[entry.n=10]"):
         with pytest.raises(ValueError, match="no variant"):
             variants.find({ROW.name: ROW}, stray)
@@ -120,100 +129,6 @@ def test_a_range_off_the_row_or_outside_its_block_is_refused(ranges: object) -> 
         variants.variants(Spec.parse({**ROW_RAW, "ranges": {}}))
 
 
-QUICK = 6  #: the quick preset's values a dimension, both ends in (grid-trawl-presets)
-
-
-def _held(row: Spec) -> tuple[variants.Variant, ...]:
-    """The variants a row is held to the desk on: every one up to 1,000, past that its ranges'
-    corners, its published setting and the quick preset's even spread (B2)."""
-    made = variants.variants(row)
-    if len(made) <= 1000:
-        return made
-    spread = [
-        {r[round(k * (len(r) - 1) / (QUICK - 1))] for k in range(QUICK)}
-        for r in row.ranges.values()
-    ]
-    own = tuple(row.params[place.split("+")[0]][param] for place, param in row.ranges)
-    sampled = (all(x in s for x, s in zip(v.setting, spread, strict=True)) for v in made)
-    return tuple(v for v, quick in zip(made, sampled, strict=True) if quick or v.setting == own)
-
-
-def _hold(made: tuple[variants.Variant, ...]) -> int:
-    """Each variant held as the desk's engine holds it on every golden series, bar by bar; the
-    desk engine's steps it took, counted."""
-    steps = 0
-    for label, raw in _series().items():  # the swinging volume of test_lab_fast, so volume trades
-        bars = tuple(
-            replace(b, volume=1000 + 900 * (k * 7 % 5 - 2) // 2) for k, b in enumerate(raw)
-        )
-        shared = fast.Shared(bars)
-        for each in made:
-            found, desk = fast.held(each.spec, shared).tolist(), _desk(each.spec, bars)
-            apart = {k for k, (a, b) in enumerate(zip(found, desk, strict=True)) if a != b}
-            assert not apart, f"{each.spec.name} on {label}: the engines part at {apart}"
-            steps += len(desk)
-    return steps
-
-
-#: Each ranged row's bound in variants held, each on every golden series (6,160 bars): the desk
-#: steps it may take, counted, never a clock (rungs-variants-per-row, coordinator 743). A row not
-#: named holds at most EACH, a row of three its three; all at most BOOK_HELD (744 on 6 Dec, 57 s
-#: on the PC, 87 s GitHub; 762 on 8 Dec with KELTNER_BREAKOUT; 816 with CCI_TREND and
-#: EMA_DISTANCE_REVERT, their 18 variants 3 s of the book's 110 s on the busy PC; 837 with his
-#: three AVWAP_MEAN_REVERT rows, their 21 variants 1.6 s on the PC).
-HELD = {"donchian_channel_breakout": 12, "connors_percent_b": 27, "ema_cross": 55}
-HELD |= {"triple_ema_stack": 165, "price_vs_ema_vs_time": 11, "ema_pullback_reclaim": 135}
-HELD |= {"rsi_trend_50": 33, "rsi_momentum_ema": 135, "donchian_breakout": 27}
-HELD |= dict.fromkeys(("weinstein_stage", "faber_tactical", "dual_momentum"), 3)
-HELD |= dict.fromkeys(("demark_sequential", "darvas_box", "mansfield_rs_momentum"), 3)
-HELD |= {"avwap_mean_revert_week": 3}
-EACH, BOOK_HELD, BARS = 9, 837, sum(len(bars) for bars in _series().values())
-
-
-def _ranged(book: dict[str, dict[str, object]]) -> list[str]:
-    """The rows held to the desk: every one with ranges but Zweig's, judged on ratio bars by the
-    desk alone, never the fast grid."""
-    return [n for n, row in book.items() if "ranges" in row and n != "zweig_breadth_thrust"]
-
-
-@pytest.mark.parametrize("name", _ranged(BOOK))
-def test_every_variant_matches_the_desk_engine_before_it_is_judged(name: str) -> None:
-    made = _held(Spec.parse({"name": name, **BOOK[name]}))
-    steps, bound = _hold(made), HELD.get(name, EACH) * BARS
-    assert steps <= bound, f"{name}: {len(made)} variants took {steps} desk steps, its {bound}"
-
-
-def test_every_catalogue_row_with_ranges_is_held_by_its_own_case() -> None:
-    (mark,) = vars(test_every_variant_matches_the_desk_engine_before_it_is_judged)["pytestmark"]
-    held, book = list(mark.args[1]), {**BOOK, "planted": BOOK["ema_cross"]}
-    assert held == _ranged(BOOK) and set(_ranged(book)) - set(held) == {"planted"}
-    assert sum(len(_held(Spec.parse({"name": n, **BOOK[n]}))) for n in held) > 150
-    assert sum(HELD.get(n, EACH) for n in _ranged(book)) <= BOOK_HELD and set(HELD) <= set(held)
-
-
-def test_a_big_row_is_held_on_its_corners_and_quick_sample(monkeypatch: pytest.MonkeyPatch) -> None:
-    begun = time.monotonic()
-    wide = {"n": {"from": 5, "to": 104, "step": 1}, "slow": {"from": 5, "to": 204, "step": 1}}
-    big = Spec.parse({"name": "kell_breakout", **BOOK["kell_breakout"], "ranges": {"filter": wide}})
-    held = _held(big)
-    assert len(variants.variants(big)) == 20_000 and len(held) == 37
-    corners = {(5, 5), (5, 204), (104, 5), (104, 204)}
-    assert corners | {(10, 20)} <= {v.setting for v in held}, "corners and its published setting"
-    _hold(held)
-    corner, real = held[0], fast.held
-    assert corner.setting == (5, 5)
-
-    def parted(spec: Spec, shared: fast.Shared) -> Bools:
-        out = real(spec, shared).copy()
-        out[-1] ^= spec.name == corner.spec.name  # the fast engine wrong on the corner's last bar
-        return out
-
-    monkeypatch.setattr(fast, "held", parted)
-    with pytest.raises(AssertionError, match=re.escape(corner.spec.name)):
-        _hold(held)
-    assert time.monotonic() - begun < 20, "a big row held in the 20 s the test has"
-
-
 def test_a_from_to_step_range_with_an_order_rule_expands_once() -> None:
     kell = {"name": "kell_breakout", **BOOK["kell_breakout"]}
     span = {"from": 5, "to": 201, "step": 1}
@@ -239,3 +154,62 @@ def test_a_from_to_step_range_with_an_order_rule_expands_once() -> None:
         variants.variants(replace(row, ranges={("entry", "n"): (10, 20)}))
     with pytest.raises(ValueError, match="no variant"):  # every pair is out of order: empty
         Spec.parse({**ema, "order": ["filter.n < filter.slow", "filter.slow < filter.n"]})
+
+
+def _peak(work: Callable[[], object]) -> int:
+    """The most memory `work` holds at once: the lower of two goes. Python rebuilds its table of
+    SpecRule's subclasses once in so many classes made (37 KB at 637 of them, measured 12 Dec), so
+    a rebuild inside one go read as a leak and turned main red; a leak is in both goes."""
+    peaks = []
+    for _ in range(2):
+        gc.collect()  # the collector's count where each go leaves it
+        tracemalloc.start()
+        work()
+        peaks.append(tracemalloc.get_traced_memory()[1])
+        tracemalloc.stop()
+    return min(peaks)
+
+
+def test_a_peak_leaves_out_what_is_built_once_and_keeps_what_every_go_leaks() -> None:
+    once, kept = [40_000], [bytearray(1)]
+    assert _peak(lambda: bytearray(once.pop()) if once else None) < 4_000
+    assert _peak(lambda: kept.append(bytearray(40_000))) > 40_000
+
+
+def test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count() -> None:
+    """O360: the plateau runs each variant of a cell's row on the cell's line (`verdict.ready`,
+    `cell.run`): what one builds is let go before the next, so nine peak as one does."""
+    bars, line = _walk(1, 2000), LINES[0]
+    made = variants.variants(rulebook.specs()["connors_rsi2"])
+    cell.run(Cell(made[0].spec.name, line, bars[0].day, bars[-1].day), bars)  # caches filled
+    peaks = []
+    for count in (1, len(made)):
+
+        def runs(some: int = count) -> None:
+            for each in made[:some]:
+                cell.run(Cell(each.spec.name, line, bars[0].day, bars[-1].day), bars)
+                gc.collect()  # rulebook.rule's classes are cycles, the collector's to free
+
+        peaks.append(_peak(runs))
+    assert len(made) == 9 and peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
+
+
+def test_a_cells_peak_at_a_thousand_variants_is_within_a_tenth_of_its_peak_at_ten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """rungs-fast-peak-bounded: a variant is made from its name (`variants.find`), never by
+    building every variant of its row, so a cell of a row of 1,000 peaks as one of 10 does."""
+    raw = tomllib.loads(rulebook.CATALOGUE.read_text(encoding="utf-8"))["connors_rsi2"]
+    wide = {"entry": {"pct": list(range(5, 15))}, "exit": {"n": list(range(3, 13))}}
+    bars, peaks = _walk(1, 2000), []
+    for ranges in ({"entry": wide["entry"]}, {**wide, "filter": {"n": list(range(195, 205))}}):
+        spec = Spec.parse({"name": "connors_rsi2", **raw, "ranges": ranges})
+        book: tuple[Any, ...] = ({spec.name: raw}, {spec.name: spec}, {})  # one row, unread
+        monkeypatch.setattr(rulebook, "_read", lambda _, kept=book: kept)
+        made = variants.variants(spec)
+        at = {(10,), (10, 5, 200)}  # the row's published settings
+        one = next(v.spec.name for v in made if v.setting in at)
+        held = Cell(one, LINES[0], bars[0].day, bars[-1].day)
+        cell.run(held, bars)  # caches filled
+        peaks.append((len(made), _peak(partial(cell.run, held, bars))))
+    assert peaks[0][0] == 10 and peaks[1][0] == 1000 and peaks[1][1] < peaks[0][1] * 1.1, peaks

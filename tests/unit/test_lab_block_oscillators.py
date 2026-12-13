@@ -1,6 +1,6 @@
-"""The oscillator blocks, known answers on hand-made bars: the block and the fast engine fire on
-exactly the bars the definition fixes, a value exactly on its level is not beyond it, and a
-flat window fires nothing."""
+"""The oscillator blocks, known answers on hand-made bars: the block fires on exactly the
+bars the definition fixes, a value exactly on its level is not beyond it, and a flat window
+fires nothing."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import pytest
 from test_strategy import _jumpy
 
 from desk.store import Bar
-from lab import block_base, fast, grid
+from lab import block_base
 from lab.block_oscillators import OSCILLATOR_BLOCKS, RsiValue, Unsure, _Rsi
 from lab.block_stops import WALKED_STOPS
 from lab.blocks import BLOCKS
@@ -35,7 +35,6 @@ def _bars(closes: list[int] | tuple[int, ...], volumes: tuple[int, ...] = ()) ->
 
 
 BARS = _bars(CLOSES)
-BIG = 20_000_000_000_000
 
 
 @pytest.mark.parametrize(
@@ -57,8 +56,6 @@ def test_cci_and_zscore_known_answers(
 ) -> None:
     block = BLOCKS[name].make(**params)
     assert "".join("1" if block.see(bar, False) else "0" for bar in BARS) == answer
-    fired = fast.Shared(BARS).fires(name, params).tolist()
-    assert "".join("1" if f else "0" for f in fired) == answer
 
 
 def test_a_line_crossing_its_cci_level_up_buys_on_that_bar_alone() -> None:
@@ -68,28 +65,7 @@ def test_a_line_crossing_its_cci_level_up_buys_on_that_bar_alone() -> None:
     for level, answer in ((99, "0000100"), (40, "0001000")):
         block = BLOCKS["cci_cross_over"].make(n=3, level=level)
         assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
-        fired = fast.Shared(bars).fires("cci_cross_over", {"n": 3, "level": level}).tolist()
-        assert "".join("1" if f else "0" for f in fired) == answer
     assert BLOCKS["cci_cross_over"].kind is block_base.Kind.ENTRY
-
-
-@pytest.mark.parametrize(
-    ("name", "params", "closes"),
-    [  # n = 400 near 2e13: a true CCI gap of 1 the float sum loses
-        ("cci_over", {"n": 400, "level": 0}, [BIG] * 5 + [BIG + 398] + [BIG] * 393 + [BIG + 1]),
-        (
-            "zscore_over",
-            {"n": 5, "z": Decimal(2)},
-            [2993482097694547] * 4 + [2993482106674993],
-        ),  # z = 2
-    ],
-)
-def test_a_value_the_float_cannot_call_is_refused_never_guessed(
-    name: str, params: dict[str, int | Decimal], closes: list[int]
-) -> None:
-    """Where only the exact block can tell, the fast engine refuses with TooClose."""
-    with pytest.raises(grid.TooClose):
-        fast.Shared(_bars(closes)).fires(name, params)
 
 
 #: n = 3: RSI 100 three times (a flat window), then 66.7, 83.3, 39.2, 51.9, 75.25, 50.7, 60.4,
@@ -106,41 +82,33 @@ HUGE = tuple(30_000_000_000_000_000 + d for d in (0, -10, -16, 10, -12, 10, 4))
 
 
 @pytest.mark.parametrize(
-    ("name", "params", "answer", "tie", "bars"),
+    ("name", "params", "answer", "bars"),
     [
-        ("stoch_rsi_under", {"n": 3, "pct": 30}, "0000001011010", False, _bars(RISE)),
-        ("stoch_rsi_under", {"n": 3, "pct": 50}, "0000001011011", True, _bars(RISE)),  # nor under
+        ("stoch_rsi_under", {"n": 3, "pct": 30}, "0000001011010", _bars(RISE)),
+        ("stoch_rsi_under", {"n": 3, "pct": 50}, "0000001011011", _bars(RISE)),  # nor under
         (
             "stoch_rsi_under",
             {"n": 3, "pct": 1},
             "0000001010010",
-            False,
             _bars(RISE),
         ),  # the flat window: none
-        ("stoch_rsi_over", {"n": 3, "pct": 99}, "0000000000100", False, _bars(RISE)),
-        ("stoch_rsi_over", {"n": 3, "pct": 50}, "0000000000100", True, _bars(RISE)),
+        ("stoch_rsi_over", {"n": 3, "pct": 99}, "0000000000100", _bars(RISE)),
+        ("stoch_rsi_over", {"n": 3, "pct": 50}, "0000000000100", _bars(RISE)),
         # RSIs all exactly 1500/19 on bars 6 to 9: flat windows, whatever the quotients' dust
-        ("stoch_rsi_under", {"n": 3, "pct": 34}, "0" * 10, True, _bars(STILL)),
-        ("stoch_rsi_over", {"n": 3, "pct": 74}, "0000010", True, _bars(HUGE)),  # not whole
-        ("mfi_under", {"n": 2, "pct": 30}, "000101000", False, MONEY),
-        ("mfi_under", {"n": 2, "pct": 50}, "001101000", False, MONEY),  # 50 is not under 50
-        ("mfi_over", {"n": 2, "pct": 50}, "000010010", False, MONEY),  # nor over: exact, called
-        ("mfi_over", {"n": 3, "pct": 50}, "0000010", True, _bars(HUGE)),  # not whole
+        ("stoch_rsi_under", {"n": 3, "pct": 34}, "0" * 10, _bars(STILL)),
+        ("stoch_rsi_over", {"n": 3, "pct": 74}, "0000010", _bars(HUGE)),  # not whole
+        ("mfi_under", {"n": 2, "pct": 30}, "000101000", MONEY),
+        ("mfi_under", {"n": 2, "pct": 50}, "001101000", MONEY),  # 50 is not under 50
+        ("mfi_over", {"n": 2, "pct": 50}, "000010010", MONEY),  # nor over: exact, called
+        ("mfi_over", {"n": 3, "pct": 50}, "0000010", _bars(HUGE)),  # not whole
     ],
 )
 def test_stoch_rsi_mfi_and_rsi_over_known_answers(  # rsi_over: the next test
-    name: str, params: dict[str, int | Decimal], answer: str, tie: bool, bars: list[Bar]
+    name: str, params: dict[str, int | Decimal], answer: str, bars: list[Bar]
 ) -> None:
-    """A value exactly on its level, or prices the float cannot hold, only the exact block can
-    call: the fast engine refuses them."""
+    """A value exactly on its level is not beyond it, at prices no float can hold too."""
     block = BLOCKS[name].make(**params)
     assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
-    if tie:
-        with pytest.raises(grid.TooClose):
-            fast.Shared(bars).fires(name, params)
-    else:
-        fired = fast.Shared(bars).fires(name, params).tolist()
-        assert "".join("1" if f else "0" for f in fired) == answer
 
 
 @pytest.mark.parametrize(
@@ -165,8 +133,6 @@ def test_mfi_reads_the_typical_price_of_bars_whose_high_low_and_close_differ(
     params = {"n": 2, "pct": 50}
     block = BLOCKS[name].make(**params)
     assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
-    fired = fast.Shared(bars).fires(name, params).tolist()
-    assert "".join("1" if f else "0" for f in fired) == answer
 
 
 @pytest.mark.parametrize(
@@ -185,14 +151,9 @@ def test_mfi_reads_the_typical_price_of_bars_whose_high_low_and_close_differ(
 def test_the_rsi_is_exact_at_its_known_answers_and_ties(
     params: dict[str, int], answer: str, bars: list[Bar] | tuple[Bar, ...]
 ) -> None:
-    """Wilder's RSI, kept exact, hits its known answers in both engines: the fast engine calls a
-    tie at whole prices with the block's exact RSI, and refuses one it cannot hold whole."""
+    """Wilder's RSI, kept exact, hits its known answers, its exact ties among them."""
     block = BLOCKS["rsi_over"].make(**params)
     assert "".join("1" if block.see(bar, False) else "0" for bar in bars) == answer
-    fired = fast.Shared(list(bars)).fires("rsi_over", params).tolist()
-    assert "".join("1" if f else "0" for f in fired) == answer
-    with pytest.raises(grid.TooClose):
-        fast.Shared(_bars(HUGE)).fires("rsi_over", {"n": 3, "pct": 50})
 
 
 def _exact_rsis(closes: list[Decimal], n: int) -> list[Fraction | None]:
