@@ -4,6 +4,7 @@ paper account is read at all, and every difference from the desk's book is named
 from __future__ import annotations
 
 import io
+import re
 import socket
 import struct
 from collections.abc import Callable, Sequence
@@ -540,3 +541,14 @@ def test_the_cap_holds_at_a_doubled_fill_wait() -> None:
         assert cap * each <= budget < (cap + 1) * each
     each = paper.FILL_SECONDS + paper.CLOSE_SECONDS
     assert paper.MAX_ORDERS * each <= budget < (paper.MAX_ORDERS + 1) * each
+
+
+def test_every_question_the_door_can_ask_is_asked_by_the_desk() -> None:
+    """No question of the door is asked only by tests: each is sent by desk code outside its
+    definition, and the reader of a US line's every trade is gone."""
+    assert not hasattr(paper, "trades")
+    code = Path(paper.__file__).parent
+    text = "\n".join(p.read_text(encoding="utf-8") for p in code.glob("*.py"))
+    for name in ("START", "ASK_HOLDINGS", "ASK_ORDERS", "ASK_BARS", "ASK_TRADES", "STOP_TRADES"):
+        sends = re.findall(rf"\b{name}\b", text)
+        assert len(sends) > 2, f"{name} is asked by no desk code"
