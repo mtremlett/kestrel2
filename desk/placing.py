@@ -361,6 +361,11 @@ class Paper:
             ends = self._cancelled({o.number: o.ref for o in kept}) if kept else {}
             ends |= desk._cancelled({o.number: o.ref for o in strays}) if strays else {}
             now = on(paper.read(self._door), listed, self._door)[0]
+        except NotCancelled as error:  #: refused: the stop still stands, the sale was never sent
+            self._putback(listed, ours)
+            raise Refused(
+                f"{order_id}: not sent, its stop could not be cancelled: {error}"
+            ) from error
         except Exception:  #: silent, hung up or unread: the stop may be gone
             self._putback(listed, ours)
             raise
