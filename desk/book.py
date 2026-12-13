@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import astuple, dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from enum import Enum
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType
@@ -158,6 +159,33 @@ def turn(root: Path, to: Switch, at: datetime, why: str) -> None:
 
 class Alarm(Exception):
     """The broker's place failed in a way the desk does not know: the kill switch is on."""
+
+
+class Reach(Enum):
+    """How far a broker fault reaches: the one order, its line, or the whole desk."""
+
+    ORDER = "order"
+    LINE = "line"
+    DESK = "desk"
+
+
+def reach(error: BaseException, *, sent: bool) -> Reach:
+    """THE ONE HOME of how far a broker fault reaches. A refusal or a dropped link before the
+    order arrived ends that order alone; a stop the broker ended ends its line;
+    a desk that died, a cancel refused, or an order the broker may hold and the desk knows
+    nothing of (sent), stops the whole desk (the kill switch). A fault met by none
+    of these and not sent is refused loudly, never read as harmless."""
+    from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
+
+    if isinstance(error, Crash | placing.NotCancelled):  #: an order the broker may still hold
+        return Reach.DESK
+    if isinstance(error, Refused | Disconnected):
+        return Reach.ORDER
+    if isinstance(error, placing.Unprotected):
+        return Reach.LINE
+    if sent:
+        return Reach.DESK
+    raise TypeError(f"a broker fault with no known reach: {error!r}")
 
 
 @dataclass(frozen=True)
@@ -309,9 +337,7 @@ def _disagreed(
     the book the broker's on it, every share under its stop, the disagreement is the caller's
     finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
     unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
-    from desk import placing  # noqa: PLC0415 - placing reaches book through paper: a load cycle
-
-    disagrees = isinstance(error, placing.Unprotected)
+    disagrees = reach(error, sent=True) is Reach.LINE
     unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
