@@ -75,14 +75,19 @@ def _target(
     pence: NDArray[np.int64],
     shares: NDArray[np.int64],
     sat: NDArray[np.bool_],
+    costs: Costs,
 ) -> NDArray[np.int64]:
     """The shares each line is to hold: a shut market keeps its holding, a dead line none, and the
-    lines trading share only the money the shut ones leave, weights cut alike if they ask more."""
+    lines trading share only the money the shut ones leave, less the most their trades can cost
+    (all of it sold and bought again, a floor a line), weights cut alike if they ask more."""
     live = pence > 0
     ask = np.where(sat & live, weight, 0)
-    free = worth - int(np.where(sat, 0, shares * pence).sum())
-    if worth * int(ask.sum()) > free * FULL:
-        ask = ask * free * FULL // (worth * int(ask.sum()))
+    kept = int(np.where(sat, 0, shares * pence).sum())
+    trading = int((sat & ((shares > 0) | (ask > 0))).sum())
+    free = worth - kept
+    room = max(0, free - costs.of(2 * free) - trading * (costs.minimum + 1))
+    if kept and worth * int(ask.sum()) > room * FULL:
+        ask = ask * room * FULL // (worth * int(ask.sum()))
     return np.where(sat, worth * ask // (FULL * np.maximum(pence, 1)), np.where(live, shares, 0))
 
 
@@ -118,7 +123,7 @@ def run(
         shares, last = shares * splits[day], np.where(sat[day], price, last)
         pence = _pence(last, rates[day], (shares > 0) | (weight > 0), day)
         worth = cash + int((shares * pence).sum())
-        target = _target(worth, weight, pence, shares, sat[day])
+        target = _target(worth, weight, pence, shares, sat[day], costs)
         trade = (target - shares) * pence
         cash -= int(trade.sum()) + sum(costs.of(abs(int(t))) for t in trade if t)
         if cash < 0:
