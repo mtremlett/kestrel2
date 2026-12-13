@@ -23,7 +23,7 @@ from desk.command import CAPITAL
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import HOLDINGS, Charges, Leg
 from desk.store import Bar
-from lab import basket, book_fall, ladder, ladder_table, rung, rung_ci, verdict, weather
+from lab import basket, book_fall, folds, ladder, ladder_table, rung, rung_ci, verdict, weather
 from lab.basket import Against, Standing, standing
 from lab.cell import Cell, Key, Trade
 from lab.market import fit
@@ -218,7 +218,8 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
         *basket.asked(),
     }
     assert read <= set(pooled["rungs"]) and pooled["unrun"] == {}
-    assert pooled["rungs"]["folds"] == lines[0]["rungs"]["folds"]  #: the rule's, as each line's
+    own, said = lines[0]["rungs"]["folds"], pooled["rungs"]["folds"]  #: the book's marks
+    assert said[0] == own[0] and said[1].split(", their mean")[0] == own[1].split(", their mean")[0]
     spy, vuag = (next(one for one in LINES if one.symbol == s) for s in ("SPY", "VUAG"))
     door = _door({spy: EDGE, vuag: EDGE[2000:]})  #: VUAG younger: SPY stands in, pooled once
     rates = {bar.day: Decimal("0.8") for bar in EDGE}
@@ -554,6 +555,35 @@ def test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book(
     assert basket.survival([(held, bars)], POUND, sessions, "r", (Answer.FAIL, "x"))[0] is (
         Answer.FAIL
     )
+
+
+def test_a_baskets_folds_are_read_from_the_one_pooled_daily_book() -> None:
+    """Two lines whose trades fall on different days: the basket's folds are the one summed daily
+    book's, the same days the retail rung reads, and its trades the lines' buys together."""
+    days = venues.sessions(YARDSTICK.venue, date(2010, 1, 4), date(2017, 12, 31))
+    bars = tuple(replace(b, day=d) for b, d in zip(_bars([100] * len(days)), days, strict=True))
+    shares = int(CAPITAL / 100)
+
+    def line(bought: date, sold: date, price: int) -> tuple[Verdict, tuple[Bar, ...]]:
+        trade = Priced(
+            Trade(days[days.index(bought) - 1], sold),  #: decided a session before its fill
+            shares,
+            Decimal(100 * shares),
+            Decimal(price * shares),
+            _leg(Leg.BUY, shares, 100) + _leg(Leg.SALE, shares, price),
+            (bought, sold),
+            None,
+        )
+        window = Cell("breakout_20_10", YARDSTICK, days[0], days[-1])
+        return Verdict(Key(window, "code", "x"), "b", (trade,), Decimal(3), Answer.PASS, ()), bars
+
+    held = [line(days[400], days[410], 90), line(days[800], days[810], 90)]
+    book = basket.marked(held, POUND)
+    assert len(book) > 20 and min(book.values()) < 0
+    answer, why = ladder_table.book_folds(held, book)
+    marks = dict.fromkeys(days, Decimal(0)) | dict(book)
+    want = folds.pool_book(days[0], days[-1], marks, [days[399], days[799]], 2, verdict.FOLDS)
+    assert (answer, why) == (want.answer, want.reason) and want.traded == 2
 
 
 def test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone() -> None:

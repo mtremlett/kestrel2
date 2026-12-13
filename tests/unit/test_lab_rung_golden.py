@@ -145,7 +145,7 @@ BASKET = (
         "folds": (
             "WEAK",
             "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
-            "-0.48 standard errors from nothing; on the history before it, 8.71",
+            "-0.46 standard errors from nothing; on the history before it, 8.74",
         ),
         "stress": (
             "PASS",
