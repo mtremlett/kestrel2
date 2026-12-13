@@ -227,6 +227,21 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     assert sent == [FILLS, ACCOUNT] and len(book.switch(summer.root)) == 1  # its drill, once
 
 
+def test_a_put_right_repeated_at_every_step_is_told_once_a_day_and_a_new_one_is_told_at_once(
+    tmp_path: Path,
+) -> None:
+    refused = "VUAG left as it is"
+    for step in range(5):  # one refused stop, put right at five steps
+        running_notes._note(tmp_path, MON + timedelta(minutes=5 * step), "recovered", refused)
+    running_notes._note(tmp_path, MON + timedelta(minutes=30), "recovered", "IITU left as it is")
+    running_notes._note(tmp_path, MON + DAY, "recovered", refused)  # the next day, told again
+    assert [(n.at, n.words) for n in running_notes.notes(tmp_path)] == [
+        (MON, refused),
+        (MON + timedelta(minutes=30), "IITU left as it is"),
+        (MON + DAY, refused),
+    ]
+
+
 def test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
