@@ -77,7 +77,7 @@ class _Life:
         rates: Rates,
         seed: int,
         census: Census,
-        planted: bool = False,
+        planted: str = "",
     ) -> None:
         self.desk, self.room, self.rates, self.seed, self.census = desk, room, rates, seed, census
         self.rng = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
@@ -88,7 +88,9 @@ class _Life:
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
-        self.planted = planted  #: a weekend's deliberate break: the gap promise a penny wrong
+        self.planted = (
+            planted  #: a weekend's deliberate break: the name of the gap promise made wrong
+        )
         self.stopped = ""  #: the day the desk said it could not go on, and its words
 
     def begun(self, on: date) -> list[Line]:

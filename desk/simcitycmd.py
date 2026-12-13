@@ -174,7 +174,9 @@ def breaks_told(
     """THE WEEKEND'S BREAK: world 0 lived once more on a scratch folder with the gap-through-a-
     stop promise planted a penny wrong; the promise must turn red, else it judges nothing."""
     with TemporaryDirectory() as scratch:
-        night = simcity.run(Path(scratch), archive, room, rates, now, range(1), planted=True)
+        night = simcity.run(
+            Path(scratch), archive, room, rates, now, range(1), planted=SELLS_AT_OPEN
+        )
     caught = any(SELLS_AT_OPEN in broken for broken in night.broken)
     told = f"Breaks: 1 planted ({SELLS_AT_OPEN}), {int(caught)} caught"
     return f"{told}." if caught else f"{told}: BROKEN: the planted break turned nothing red."
