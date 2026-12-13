@@ -62,8 +62,11 @@ CLOSE_SECONDS = 2
 CLOSE_BYTES = 4096
 #: The desk step's time (the runner kills it after this) and the margin kept beside the fills.
 STEP_SECONDS, STEP_MARGIN = 900, 60
+#: What a step may wait beside its orders, each SECONDS, when the broker is silent: the knock, a
+#: recovery's two lines (running_parts._one) and the stop pass's first stop (restop._moved).
+OTHER_SECONDS = 4 * SECONDS
 #: The most market orders one round sends, each waiting FILL_SECONDS and CLOSE_SECONDS in the step.
-MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN) // (FILL_SECONDS + CLOSE_SECONDS)
+MAX_ORDERS = (STEP_SECONDS - STEP_MARGIN - OTHER_SECONDS) // (FILL_SECONDS + CLOSE_SECONDS)
 #: The kinds of message, by the gateway's own numbers.
 ACCOUNTS, READY, NEWS, STATUS = "15", "9", "4", "3"
 HOLDING, HOLDINGS_END, ORDER, ORDERS_END = "61", "62", "5", "53"
