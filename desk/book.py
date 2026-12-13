@@ -310,14 +310,13 @@ def _place(
     keep(going, [(order.order_id,)])
     try:
         report = broker.place(order)
-    except Refused:
-        going.unlink()
-        raise
-    except Disconnected:  #: whether the broker received it is unknown: the note stays for _settle
-        raise
     except Crash:
         raise
     except Exception as error:  # noqa: BLE001 - unknown: the desk does not guess; _disagreed alarms
+        if reach(error, sent=True) is Reach.ORDER:  #: Disconnected: unknown whether it arrived,
+            if isinstance(error, Refused):  #: the note stays for _settle; a refusal never arrived
+                going.unlink()
+            raise
         report = _disagreed(root, broker, order, error, tell, judged)
     going.unlink()
     return report
