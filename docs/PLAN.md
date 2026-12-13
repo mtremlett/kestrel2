@@ -3392,6 +3392,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       worker now holds a fraction of it. Wanted: measured again on one worker judging the longest rule, the figure and the day beside it, doubled for safety; the reserve and the spare cores do
       not move; the measurement is in the PR.
       {id: rungs-workers-by-measured-peak; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; waits: 2026-12-14; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_the_workers_a_free_memory_holds_follow_the_measured_peak}
+- [ ] **The folds judge a rule's years from one dated daily book and the days its trades were bought, over the same five years with the same pass marks as today** so the basket can hand its one book to the folds without a second marking of the lines; this is the first half of the set-aside rungs-basket-folds-from-marked-book, which failed BLOCKED because `folds` had no reader of a dated book
+  Deletes: no test (the year-end check of rungs-folds-year-end, test_a_trade_held_over_new_year_pays_its_sale_costs_once, stays and must still pass unchanged)
+  {id: rungs-folds-judge-a-dated-book; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; files: lab/folds.py, tests/unit/test_lab_folds_pooled.py; check: tests/unit/test_lab_folds_pooled.py::test_a_dated_book_and_its_buys_give_the_years_the_lines_marks_give}
 
 ## Phase 5 — the edge
 
