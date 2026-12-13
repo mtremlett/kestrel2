@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import os
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -94,37 +94,54 @@ def _one(todo: Cell, bars: Bars, kept: Kept) -> Outcome:
         return Failed(todo, cell.LOADED, f"{type(error).__name__}: {error} [{where}]")
 
 
-def _whole(journal: Path) -> bytes:
-    """The journal up to a line a stop cut short; nothing where there is none yet."""
-    text = journal.read_bytes() if journal.exists() else b""
-    return text[: text.rfind(b"\n") + 1]
+def _lines(journal: Path) -> Iterator[tuple[dict[str, Any], int]]:
+    """Each whole line of the journal as its row and the journal's length up to its end, read a
+    line at a time; a line a stop cut short is not given. A garbled line is refused by journal
+    and number."""
+    if not journal.exists():
+        return
+    end = 0
+    with journal.open("rb") as lines:
+        for number, line in enumerate(lines, start=1):
+            if not line.endswith(b"\n"):
+                return
+            end += len(line)
+            try:
+                yield json.loads(line), end
+            except ValueError as error:
+                raise ValueError(
+                    f"journal {journal} line {number} cannot be read: {error}"
+                ) from error
+
+
+def stream(journal: Path) -> Iterator[dict[str, Any]]:
+    """Every outcome the journal holds, oldest first, one at a time."""
+    return (found for found, _ in _lines(journal))
+
+
+def count(journal: Path) -> int:
+    """How many outcomes the journal holds."""
+    return sum(1 for _ in _lines(journal))
 
 
 def rows(journal: Path) -> list[dict[str, Any]]:
     """Every outcome the journal holds, oldest first: a record, or a failure and its error."""
-    return _parsed(journal, _whole(journal))
-
-
-def _parsed(journal: Path, whole: bytes) -> list[dict[str, Any]]:
-    """The journal's whole lines as rows; a garbled line is refused by journal and number."""
-    found: list[dict[str, Any]] = []
-    for number, line in enumerate(whole.splitlines(), start=1):
-        try:
-            found.append(json.loads(line))
-        except ValueError as error:
-            raise ValueError(f"journal {journal} line {number} cannot be read: {error}") from error
-    return found
+    return list(stream(journal))
 
 
 def _resume(journal: Path) -> tuple[Kept, dict[tuple[str, ...], dict[str, Any]], int]:
     """The journal's records the loaded code can reuse by key (one under other code never
     matches, so it is never built), each cell's last outcome there, and the journal's length
     up to a line a stop cut short."""
-    whole = _whole(journal)
-    kept = _parsed(journal, whole)
-    reusable = (r for r in kept if r["code"] == cell.LOADED and "error" not in r)
-    found = {(*r["cell"], r["code"], r["data"]): r for r in reusable}
-    return found, {tuple(r["cell"]): r for r in kept}, len(whole)
+    found: Kept = {}
+    last: dict[tuple[str, ...], dict[str, Any]] = {}
+    whole = 0
+    for r, end in _lines(journal):
+        whole = end
+        last[tuple(r["cell"])] = r
+        if r["code"] == cell.LOADED and "error" not in r:
+            found[(*r["cell"], r["code"], r["data"])] = r
+    return found, last, whole
 
 
 def _id(key: Key) -> tuple[str, ...]:
