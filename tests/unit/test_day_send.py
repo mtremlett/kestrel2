@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import book, day_send, paper
+from desk import book, day_send, paper, trend
 from desk.broker import Pretend
 from desk.halt import Blocker
 from desk.lines import LINES
@@ -91,3 +91,28 @@ def test_a_link_lost_looking_for_shares_the_desk_did_not_buy_names_it_and_the_ro
     listed = halt.morning(tmp_path, on)[Blocker.BROKER]
     assert asked and broker.submitted()
     assert any("-strangers" in b.order_id and "2110" in b.reason for b in listed)
+
+
+def test_the_one_refusal_refuses_a_buy_against_the_trend_or_market_filter(tmp_path: Path) -> None:
+    """The trend and market filters sit in the one refusal, after the hand gates: a line under its
+    own 200-day average, a venue index under its own, an index left empty, each said as a GATE;
+    a line held already is told held first; above both, None."""
+    line = LINES[0]
+    index = trend.INDEX[line.venue]
+
+    def bars(closes: list[int]) -> tuple[Bar, ...]:
+        return tuple(
+            Bar(date(2024, 1, 1), Decimal(c), Decimal(c), Decimal(c), Decimal(c), 1) for c in closes
+        )
+
+    up, down = bars(list(range(100, 300))), bars(list(range(300, 100, -1)))
+    ask = day_send.refusal
+    assert ask(tmp_path, "n", line, {}, up, {index: up}) is None
+    own = ask(tmp_path, "n", line, {}, down, {index: up})
+    assert own and own[1] is Blocker.GATE and "200-day average" in own[0]
+    under = ask(tmp_path, "n", line, {}, up, {index: down})
+    assert under and under[1] is Blocker.GATE and index in under[0]
+    empty = ask(tmp_path, "n", line, {}, up, {index: ()})
+    assert empty and "no fresh bars" in empty[0]
+    held = ask(tmp_path, "n", line, {line.symbol: 5}, down, {index: down})
+    assert held and held[1] is Blocker.HELD
