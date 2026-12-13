@@ -51,6 +51,7 @@ from lab import (
     verdict,
 )
 from lab.batch import Bars
+from lab.ladder_parts import Handed
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
 PLENTY = lambda: (2**36, 2**36)  # noqa: E731  #: free memory read at every ended task
@@ -565,6 +566,39 @@ def test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_row
         watch = ladder_pool.Watch(pool.progress, lambda: 0.0)
         ((_, rows),) = ladder_pool._read(pool, [task], watch)
     assert rows == serial and pool.most == 3 and pool.ended >= 3
+
+
+def test_a_rule_with_one_slow_line_leaves_no_worker_idle_while_lines_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One slice held for as long as we like: the other worker still judges every other slice,
+    and the rows come back in the group's order once it is let go."""
+    (one,) = _cells(VUSA)
+    group = [replace(one, end=one.end - timedelta(days=k)) for k in range(8)]
+    task: Any = (group, group, (1, 1, False), [None] * 8, FAULT_AT, Path("unused"))
+    release, finished, seen = threading.Event(), threading.Event(), []
+    monkeypatch.setattr(ladder_pool, "_warm", lambda _: None)
+
+    def judge(part: Any) -> Any:
+        if part[0][0] is group[0]:
+            assert release.wait(30), "the slow slice was never let go"
+        else:
+            seen.append(part[0][0])
+            finished.set() if len(seen) == len(group) - 1 else None
+        return [{"cell": batch.row(c)} for c in part[0]], Handed()
+
+    monkeypatch.setattr(ladder_pool, "_group", judge)
+    got: list[Any] = []
+    with ThreadPoolExecutor(2) as inner:
+        pool = ladder_pool.Yielding(inner, 2, PLENTY)  # type: ignore[arg-type]
+        watch = ladder_pool.Watch(pool.progress, lambda: 0.0)
+        reader = threading.Thread(target=lambda: got.extend(ladder_pool._read(pool, [task], watch)))
+        reader.start()
+        every_other = finished.wait(30)
+        release.set()
+        reader.join(30)
+    assert every_other, "a worker sat idle while slices waited behind the slow one"
+    assert [r["cell"] for r in got[0][1]] == [batch.row(c) for c in group]
 
 
 def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> None:
