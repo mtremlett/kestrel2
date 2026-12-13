@@ -80,7 +80,7 @@ class _Swing(Block):
             return False
         levels = [level for level, _, _ in self._bars]
         since = list(self._bars)[len(levels) - 1 - levels[::-1].index(min(levels)) :]
-        worth, volume = sum(w for _, w, _ in since), sum(v for _, _, v in since)
+        worth, volume = sum((w for _, w, _ in since), ZERO), sum(v for _, _, v in since)
         return self._test(bar.close, volume, worth)
 
 
