@@ -451,3 +451,5 @@ The chain now runs under a copy of its set's plan with its own tag and results n
 ## 13 Dec - grid-cell-takes-intraday-names
 
 A cell takes the two intraday rules' names on a non-daily span only (`lab/intraday_names.py`, imports nothing; a daily cell or a made-up name is still refused by `rulebook.rule`). The constant is `INTRADAY_NAMES`, not the card's `NAMES`, because `NAMES` already has a home (`test_constants_with_two_homes_never_rise`). Held card (his "always go with recommended"): restarting the grid week job and re-dating its wait is runner ops and PLAN.md, outside the GRID claim; left for the runner.
+
+- 13 Dec: his standing ruling "always go with recommended": the grid-week restart and its re-dating in docs/PLAN.md are runner ops, outside this lane's claim (PLAN.md and the job's clone are not grid files); left to the runner. Option taken: build grid-search-shuffled (`lab/shuffled_search.py`, 200 searches, hash-ordered draw so no new suppression) and not touch the job.
