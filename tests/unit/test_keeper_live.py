@@ -215,7 +215,7 @@ def test_a_line_the_broker_has_no_definition_for_is_untradeable_not_a_miss(tmp_p
 
 
 def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A writer holding the hot database's lock never holds the roll: it reads the hot week as
     its WAL snapshot and ends at once with the bars copied (17 rounds hung on 4 Dec)."""
@@ -224,9 +224,8 @@ def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holde
         kept.five(Line("BBB", "LSE", "GBP", 1), (Five(now, price, price, price, price, 1),))
     with closing(sqlite3.connect(hot, timeout=0)) as second:
         second.execute("BEGIN IMMEDIATE")  # a second writer in flight on the hot database
-        began = time.monotonic()
+        monkeypatch.setattr(bars, "WAIT", 0.0)  # no wait for a lock: a roll needing one fails
         assert keeper_live.roll(hot).startswith("roll: 1 bars")
-        assert time.monotonic() - began < bars.WAIT
         second.rollback()
 
 
