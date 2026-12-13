@@ -1189,14 +1189,18 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: read 13 Dec: the refusal ends the pass before the day's cancels are written, so an order cancelled beside a refused one is kept nowhere and its buy is never sent again.
       Done when: the pretend broker cancels one leftover and refuses the next: the first is kept and sent again as its one retry, every refused order is named, and the kill switch still ends in the error. A6 blind review.
       {id: money-refused-cancel-keeps-the-others; outcome: fl; evidence: his-2026-12-13; after: paper-refused-cancel-names-the-cancelled; files: desk/book_parts.py, tests/unit/test_book_retry.py; check: tests/unit/test_book_retry.py::test_a_refused_cancel_still_keeps_the_orders_that_were_cancelled}
-- [x] **The record of a stop move still owed has one home beside the stop moves themselves** Must be true: whether a venue's stops still owe a move is written and read in the one place that moves stops, and the hourly round and the daily round only ask it. Seen failing: 13 Dec, the two round files took three and two fixes in two days, so a fix to the owed record there is refused as a patch on a patch. Done when: the test shows a failed stop move is still owed by the next step and then cleared, with the owed record read from the stop-moving module and neither round file holding its own copy of it.
-  {id: money-owed-stop-record-moves-to-restop; outcome: fl; files: desk/restop.py, desk/bar_rounds.py, desk/rounds.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover_alone}
+- [x] **The record of a stop move still owed has one home beside the stop moves themselves**
+      {id: money-owed-stop-record-moves-to-restop; outcome: fl; files: desk/restop.py, desk/bar_rounds.py, desk/rounds.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover_alone}
 - [ ] **A stop move owed on a line whose prices are then parked is still said to be owed** Must be true: while a line owed a move of its stop has no price fit to read, the record says the move is owed and names the line; only a move made, or a position closed, ends it. Seen failing: 13 Dec, with the line's prices parked nothing was found due and the round wrote that no stop's move was owed any more, while the line sat under its older, lower stop; the earlier box for this, money-owed-stop-outlives-a-parked-line, was set aside blocked by the two round files' repeated fixes, and this box replaces it once the record has one home. Done when: a line owed a move to its trail is parked before the next pass, the record still names it as owed, and when its prices are fit again the stop is moved.
   {id: money-owed-stop-survives-a-parked-line; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; after: money-owed-stop-record-moves-to-restop; check: tests/unit/test_rounds_restop.py::test_a_stop_move_owed_on_a_parked_line_is_still_said_to_be_owed}
 - [ ] **A broker that refuses to list its resting stops is named for that line and never ends the other lines' stop moves** Must be true: when the broker refuses to say which stops it holds, the stop-mover names the refusal in its words to him, keeps every level it already holds, and still moves the stops it can. This re-cuts the set-aside box money-restop-asks-fault-reach, whose premise was false for the move itself but not for the list the move asks first. Seen failing: the 13 Dec review of the stop pass found that a refusal of the broker's list of stops is asked outside the guard that names a refused move, so one refusal ends the whole pass unnamed. Done when: the test makes the broker refuse its list of stops with two stops due, and shows the refusal told by name, no level lost, and the pass ended without an unhandled fault.
   {id: money-restop-sides-refusal-named; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost}
 - [ ] **A stop that is due on a line the broker holds no resting stop for is said to him, never skipped without a word** Must be true: a due stop whose line has no resting stop at the broker on its side is put among the stops not moved, with its line and why, so he is told and the stop stays due for the next step. Seen failing: on 13 Dec the review of the stop pass found such a line passed over with no word, so a held line can sit with no stop and nothing said. Done when: the test holds one line with no resting stop at the broker among two due, and shows that line named as not moved with its reason while the other line's stop moves.
   {id: money-restop-line-without-a-stop-named; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; after: money-restop-sides-refusal-named; check: tests/unit/test_rounds_restop.py::test_a_due_stop_on_a_line_the_broker_holds_no_stop_for_is_named_and_stays_due}
+- [ ] **A stop the broker keeps refusing is told to him once, not at every step all day** Must be true: a stop the broker refuses to move is told to him when it first fails and again only when the reason changes or the stop moves, so a refusal that lasts does not send him a message at each step. This re-cuts the set-aside box money-restop-line-without-a-stop-named, whose premise was false (a line with no stop is already listed by the day's check), and takes root-blocker row 158 part (a) instead. Seen failing: 13 Dec, the review of the stop pass found a stop refused at every step sends him a message at each step. Done when: the test makes the broker refuse one line's stop over three steps and shows him told once, then told again when the reason changes, while the stop stays due until it moves.
+  {id: money-restop-refusal-told-once; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_a_stop_the_broker_keeps_refusing_is_told_once_until_its_reason_changes}
+- [ ] **A broker gone silent while stops are moved also ends the day's profit-taking sales, so one step cannot outrun its time** Must be true: once the broker has not answered one stop's move, no later sale of a third of a holding is sent in that step, each is named as not asked, and it is offered again at the next step. Seen failing: 13 Dec, the review of the stop pass found six silent sales plus the stops could pass the step's 900 seconds by arithmetic, because the sales do not stop at a silent broker as the stop moves do (root-blocker row 158 part (c)). Done when: the test makes the broker silent on the first stop with three sales due, and shows no sale sent, each named as not asked, and all three due again at the next step.
+  {id: money-profit-sales-stop-at-a-silent-broker; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_a_silent_broker_ends_the_steps_profit_sales_and_they_are_offered_again}
 
 ## Phase 3 — the money path, on paper
 
@@ -1827,42 +1831,13 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
 - [x] **The board chooses each line's plateau once**
       {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
-- [x] **A line's prices are made once for the desk's five rules, never once per rule** (card writer, Wed 9 Dec 19:0x;
-      speed-up, pattern 26, the same input re-made per caller): `cell._held` (lab/cell.py:303) calls `grid.prices(bars)`
-      for each of the five on the same line and window, and `prices` turns every bar's high, low and close into exact
-      whole steps: measured 24 ms on 5,000 bars against about 2 ms for each rule's `grid.held`, so five cells on one line
-      spent about 36% of their time making the same arrays five times. Root, beside the data memo `_HASHED` and in the
-      same way (one line at a time, keyed by the source bars object and its end): the cell keeps the last line's
-      `grid.Prices` and hands it to each of the five; a different bars object or end makes them anew. Gate, written
-      first: five cells of the five on one line and one window call `grid.prices` once, and each record equals the
-      record made without the memo. Model: sonnet.
+- [x] **A line's prices are made once for the desk's five rules, never once per rule**
       {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
-- [x] **A pass killed outright is named by the next pass, never left silent** (card writer, Wed 9 Dec 19:0x; pattern 10,
-      the silent failure; STATUS GRID found, not fixed: 'Busy flag stale if a pass is killed outright'): seen today, the
-      data folder's `autotune.json` read busy, last renewed 17:45 UTC and over an hour old at 19:02, though a running
-      pass renews it every 10 minutes (`tune.REFRESH`), and `passes.jsonl` has no line after 06:13 UTC. A killed pass
-      runs no `finally`, so it writes neither its line nor 'not busy', and the runner starts fewer sessions while the
-      flag says busy. Root, at the one place a pass starts (`tune.run`, lab/tune.py:188): before it flags itself
-      busy, a pass that finds the flag busy and older than twice REFRESH (never a live pass's) appends one line to
-      `passes.jsonl` naming that pass as killed outright with its last renewal. Gate, written first: a planted flag that
-      is busy and 25 minutes old gives the next pass's log a line naming that time before its own; a flag 5 minutes
-      old gives none. Model: sonnet.
+- [x] **A pass killed outright is named by the next pass, never left silent**
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
-- [x] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
-      pattern 14's 5 Dec twin, fixed where the wrong value is made; canon A2): `cell._decided` (lab/cell.py) refuses a
-      feed given to an own-prices row, but a row declared on ratio or breadth bars (`spec.reads`, Mansfield and Zweig)
-      given no feed runs on the line's own prices and is kept as its result. Root: `_decided` refuses such a cell by
-      name, saying the bars it reads; the batch records it as a failed cell and carries on. The session notes in its PR
-      that his held pass names these cells failed until the daily door leaves them out. Gate, written first: a cell of
-      Mansfield's row run on a share's bars alone is refused naming the cell and 'ratio', and keeps no record. Model: sonnet.
-      Re-cut (coordinator 508, 10 Dec 00:4x; its run BLOCKED on RUNGS's lab/published.py): its finished change is commit 37989c39 on lane/grid-1210-001351-s3; it waits for rungs-published-ratio-feed, then ships unchanged.
+- [x] **A ratio rule handed only share prices is refused, never run on them**
       {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-published-ratio-feed; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
-- [x] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
-      pattern 8, one home): `transfer.families` (lab/transfer.py) takes every row `rulebook.daily()` names, Mansfield and
-      Zweig among them, so the study fits and scores them on the line's own prices. Root: `families` takes its rows
-      through `trawl.daily_rows`, the grid's one list of daily rows read on their own prices. The catalogue-grids test's
-      one-setting example becomes `avwap_mean_revert_week`, an own-prices row of one setting, its asserts unchanged.
-      Gate, written first: `families()` holds no ratio or breadth row. Model: sonnet.
+- [x] **The transfer study never fits a ratio rule on share prices**
       {id: grid-transfer-own-prices-only; after: grid-trawl-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_holds_no_ratio_or_breadth_row}
 - [x] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
       which ids): `tune._log` (lab/tune.py) writes `passes.jsonl` with `died` as a count only, so the hourly log shows
