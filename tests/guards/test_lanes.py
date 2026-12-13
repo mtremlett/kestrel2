@@ -62,6 +62,8 @@ ITEM = re.compile(r"^([ \t]*)- \[([ x])\] (.*(?:\n[ \t]+(?!- \[)\S.*)*)", re.MUL
 #: a check is a pytest node id: a test file under tests/ and its test function; a RUNNER box's,
 #: a drive of the runner's drives folder (the runner runs it; this repository cannot)
 CHECK = re.compile(r"tests/[a-z0-9_/]+\.py::test_[a-z0-9_]+|drives:drive_[a-z0-9_]+\.py")
+#: the three parts of a new card, in words that outlive the code
+CARD_PARTS = ("Must be true:", "Seen failing:", "Done when:")
 RUNNER = "runner"  #: the lane whose boxes change the runner, never a file of this repository
 OUTSIDE = ("runner:", "drives:")  #: a RUNNER box's files: the runner's repository and its drives
 
@@ -476,3 +478,33 @@ def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
         not unproved
     ), f"open boxes whose `evidence:` names no requirement, words or record: {unproved}"
     assert not astray, f"open boxes whose id does not start with their book's lane: {astray}"
+
+
+def _stale_to_be(text: str) -> list[str]:
+    """What a new card's words lack, or quote that will go stale: the note names the files."""
+    prose = NOTE.sub("", text)
+    lacks = [part for part in CARD_PARTS if part not in prose]
+    quoted = re.findall(r"`[^`]*`|[\w/]+\.py\b[:\d]*|\(:\d+", prose)
+    return lacks + quoted
+
+
+def test_a_new_card_says_what_must_be_true_its_failure_and_its_test_and_quotes_no_code() -> None:
+    """A CARD THAT CANNOT GO STALE (his Sun 13 Dec: "A card should say what must be true, the
+    failure that proves it's needed, and the test that will show it's done"). One written that
+    morning asked for a fault that was not there; others named lines since moved. Each card new
+    in this change holds the three parts in words and quotes no code, file or line outside its
+    note, whose `files:` and `check:` are held to main by the guards above."""
+    base = _git("merge-base", "HEAD", "origin/main").strip()
+    was = set(re.findall(r"\{id: ([a-z0-9-]+)", _git("show", f"{base}:docs/PLAN.md")))
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    poor = {
+        name: wrong
+        for boxes in _open_work(plan).values()
+        for text in boxes
+        if (name := (_box_fields(text).get("id") or [text[:60]])[0]) not in was
+        and (wrong := _stale_to_be(text))
+    }
+    assert not poor, (
+        f"new cards lacking a part, or quoting code that will go stale: {poor}. Write "
+        f"{', '.join(CARD_PARTS)} in plain words; the session finds the code when it starts."
+    )
