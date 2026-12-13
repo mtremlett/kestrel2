@@ -613,6 +613,20 @@ def _fault(
     return said
 
 
+def _again(left: list[Task], fault: Faulted, first: dict[str, str]) -> list[Faulted]:
+    """Each rule the fault names that was not yet asked twice goes to the back of `left` and its
+    first reason is kept; one that was is returned as its own fault, both reasons said. A rule the
+    fault does not name is never moved (cause 15: one hung rule faulted 1,965 cells)."""
+    new = {rule for rule in fault.rules if rule not in first}
+    first |= dict.fromkeys(new, str(fault))
+    back = [t for t in left if _rule(t) in new]
+    left[:] = [t for t in left if _rule(t) not in new] + back
+    return [
+        Faulted(f"{first[rule]}; asked once more: {fault}", frozenset({rule}))
+        for rule in sorted(fault.rules - new)
+    ]
+
+
 def _judge(
     fresh: Callable[[int], Yielding],
     size: int,
@@ -624,12 +638,14 @@ def _judge(
     heart: Heart,
 ) -> tuple[str | None, list[str]]:
     """Every group judged, on as many pools as faults ask (pattern 20: one fault never stops the
-    set). A faulted group is not asked again this pass. A break on more than one worker faults
-    nothing: one worker takes up alone until the suspects are settled, so a break there names its
-    one task. Why the runner stopped the pass, if it did, and a line naming each faulted group."""
+    set). A faulted group is asked once more, at the back; its second end is its FAULT. A break on
+    more than one worker faults nothing: one worker takes up alone until the suspects are settled,
+    so a break there names its one task. Why the runner stopped the pass, if it did, and a line
+    naming each faulted group."""
     clock, faulted_at = clocks
     faults: list[str] = []
     suspects: frozenset[str] = frozenset()
+    first: dict[str, str] = {}  #: each rule asked once more, and why it was
     while left:
         suspects &= {_rule(t) for t in left}
         pool = fresh(1 if suspects else size)
@@ -646,7 +662,8 @@ def _judge(
                 if isinstance(fault, Broke) and pool.size > 1:
                     suspects = fault.rules
                 else:
-                    faults += _fault(left, fault, faulted_at(), out, tally)
+                    for ended in _again(left, fault, first):
+                        faults += _fault(left, ended, faulted_at(), out, tally)
                     suspects = frozenset()  #: found: the normal size again
     return None, faults
 
