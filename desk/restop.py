@@ -22,6 +22,8 @@ from desk.store import Bar
 
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
+#: STP-03: (close over the buy, share of the open gain the stop holds): half at 5% up, 3/4 at 10%
+LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
 #: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
 THIRDS = (("tp1", 1), ("tp2", 2))
 
@@ -36,6 +38,29 @@ def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
         return None
     trail = (max(held) - TRAIL_ATRS * atr(line, bars, TRAIL_WINDOW)).quantize(PLACES, ROUND_FLOOR)
     return trail if trail < bars[-1].close else None
+
+
+def locked(at: Decimal, close: Decimal) -> Decimal | None:
+    """STP-03 (money-stop-locks-the-gain): the level that holds half the open gain once the close
+    stands 5% over the buy price, three quarters at 10%, floored onto the store's price grid; None
+    below 5%. Always under the close, so a stop there never sells the holding at once."""
+    share = (
+        LOCKS[1][1]
+        if close >= at * LOCKS[1][0]
+        else LOCKS[0][1]
+        if close >= at * LOCKS[0][0]
+        else None
+    )
+    return None if share is None else (at + share * (close - at)).quantize(PLACES, ROUND_FLOOR)
+
+
+def _trail(line: Line, seen: Sequence[Bar], entered: date, at: Decimal) -> Decimal | None:
+    """The higher of the chandelier and the gain's lock, or None when neither is due."""
+    levels = [
+        chandelier(line, seen, entered),
+        locked(at, seen[-1].close) if seen and seen[-1].day > entered else None,
+    ]
+    return max((x for x in levels if x is not None), default=None)
 
 
 def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
@@ -95,7 +120,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = chandelier(line, seen, entered)
+        trail = _trail(line, seen, entered, at)
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (

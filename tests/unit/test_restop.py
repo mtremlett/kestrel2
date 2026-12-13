@@ -173,6 +173,29 @@ def test_a_held_lines_stop_ratchets_up_to_the_chandelier_and_never_down(tmp_path
     assert restop.move(tmp_path, broker, [LINE], {LINE: sold}) == {}, "a trail over the close"
 
 
+def test_a_stop_locks_half_the_gain_at_five_per_cent_up_and_three_quarters_at_ten_and_never_falls(
+    tmp_path: Path,
+) -> None:
+    """STP-03: bought 10, stop 9, a wide-range line whose chandelier is far under: a close 5% up
+    moves the stop to 10.25 (half the gain), 10% up to 10.75 (three quarters);
+    a fall never lowers it."""
+    fills = [Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0])]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    book_parts.keep(tmp_path / book.STOPS, [book.LEVELS, ("d-rule-1-stop", Decimal(9))])
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5)], []]
+    wide = [Bar(on, Decimal(10), Decimal(12), Decimal(8), Decimal(10), 10**7) for on in DAYS[:22]]
+
+    def after(close: str) -> list[Bar]:
+        return [*wide, Bar(DAYS[22], *(Decimal(close),) * 4, 10**7)]
+
+    assert restop.move(tmp_path, broker, [LINE], {LINE: after("10.4")}) == {}, "under 5% up"
+    assert restop.move(tmp_path, broker, [LINE], {LINE: after("10.5")}) == {"A": Decimal("10.25")}
+    assert restop.move(tmp_path, broker, [LINE], {LINE: after("11")}) == {"A": Decimal("10.75")}
+    assert restop.move(tmp_path, broker, [LINE], {LINE: after("10.2")}) == {}, "never lowered"
+    assert book.levels(tmp_path)["d-rule-1-stop"] == Decimal("10.75")
+
+
 def test_a_buy_held_before_its_r_was_kept_keeps_it_before_its_stop_rises_to_the_trail(
     tmp_path: Path,
 ) -> None:
@@ -197,7 +220,8 @@ def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
 ) -> None:
     """money-take-profit-thirds: bought 9 at 10, a stop at 9 (R = 1). A close at +1R sells 3 at
     the NEXT session's open (never at the close it was judged by, never in its own session);
-    the stop rests at 10; +2R sells 3 more; the last 3 leave by the stop at 10."""
+    the stop locks 3/4 of the gain (STP-03); +2R sells 3 more;
+    the last 3 leave by the stop at 11.5."""
     rows = (  #: open, close, low; the last is the fall that hits the stop
         ("10", "10", "10"),
         ("10", "11", "11"),
@@ -230,15 +254,21 @@ def test_a_holding_sells_a_third_at_1r_and_2r_and_its_stop_rises_to_the_buy(
     step(1)  #: day 1 closes at +1R, but that is not known to a sale filling in day 1
     assert book.positions(tmp_path)["A"] == 9
     step(2)
-    assert book.positions(tmp_path)["A"] == 6 and broker.resting_stops()["A"] == (6, Decimal(10))
+    assert book.positions(tmp_path)["A"] == 6 and broker.resting_stops()["A"] == (
+        6,
+        Decimal("10.75"),
+    )
     step(2, opens=False)  #: run again: the third is not sold twice, the stop is not moved again
     assert book.positions(tmp_path)["A"] == 6
     step(3)
-    assert book.positions(tmp_path)["A"] == 3 and broker.resting_stops()["A"] == (3, Decimal(10))
+    assert book.positions(tmp_path)["A"] == 3 and broker.resting_stops()["A"] == (
+        3,
+        Decimal("11.5"),
+    )
     step(4)
     assert "A" not in book.positions(tmp_path) and broker.resting_stops() == {}
     sells = [(f.quantity, f.price) for f in book.fills(tmp_path) if f.quantity < 0]
-    assert sells == [(-3, Decimal("11.5")), (-3, Decimal("12.5")), (-3, Decimal(10))]
+    assert sells == [(-3, Decimal("11.5")), (-3, Decimal("12.5")), (-3, Decimal("11.5"))]
 
 
 def test_a_buy_whose_stop_already_trailed_has_no_first_stop_to_measure_r_by(tmp_path: Path) -> None:
@@ -278,13 +308,22 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
     tmp_path: Path, size: int, held_on_day_3: int
 ) -> None:
     """The broker has no market on day 2: the third is told, then sent again under a new id on
-    day 3. A buy of under 3 shares has no third, and its stop never rises to the buy price."""
-    bars = [Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in ((0, "10"), (1, "11"), (3, "11.5"))]
+    day 3. A buy of under 3 shares has no third, and its stop never rises to the buy price.
+    R is 0.3, so +1R (10.3) comes before the 5% lock (10.5): only the raise to the buy acts."""
+    bars = [
+        Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in ((0, "10"), (1, "10.4"), (3, "11.5"))
+    ]
     broker = Pretend({LINE: bars}, {})
     book.record_rates(tmp_path, DAYS[0], POUNDS)
     broker.open(DAYS[0])
     buy = Order("d-rule-1", LINE, size, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
     book.send(tmp_path, broker, buy, ROOM)
+    kept = {
+        **book.levels(tmp_path),
+        "d-rule-1-stop": Decimal("9.7"),
+        "d-rule-1-risk": Decimal("0.3"),
+    }
+    book_parts.keep(tmp_path / book.STOPS, [book.LEVELS, *kept.items()])
     told: list[book.Sent] = []
     for i in (1, 2, 3):
         broker.open(DAYS[i])
@@ -296,7 +335,7 @@ def test_a_third_with_no_fill_is_sent_again_next_session_and_two_shares_have_no_
     assert [s.filled for s in told] == (
         [0, 3] if size == 9 else []
     ), "told on the day with no market"
-    assert broker.resting_stops()["A"][1] == (10 if size == 9 else 9)
+    assert broker.resting_stops()["A"][1] == (10 if size == 9 else Decimal("9"))
 
 
 def test_a_link_lost_moving_one_lines_stop_names_that_line_and_every_other_stop_moves(
