@@ -3821,11 +3821,11 @@ Why: measured 13 Dec, survival refused a true yearly Sharpe of 3 (worst fall 28.
 1. EPON's pass is not restarted. The simulator comes first, then a rung a card, none begun before the last is ticked, its rates fixed before it is written. No real set is judged until every planted world is right in the final table.
 Check: gate: rungs-judge-answer-table
 2. All five checks read one daily account book; luck's error is widened, never narrowed, for linked days.
-Check: gate: rungs-judge-one-daily-book
+Check: gate: grid-judge-one-daily-book
 3. The 15% and 20% limits stay. Survival is asked at the size the desk would trade: the largest whose fall stays inside 15%, the average gain halved first, earning at least 1% of the account a year. No smaller size rescues a crash failure. The size goes with the pass; paper trades no larger (the 12 Dec record: "It may trade no larger than that"). This reads check 5 anew: the operator was told 13 Dec, and an objection stops it.
 Check: gate: rungs-judge-survival
 4. No new grade. The 12 Dec paper trial stands as ruled; only full marks count for the A-GATE. Before a pass a listed strategy is on paper only as canon B6's one-share machinery test.
-Check: gate: rungs-judge-eight-strategies
+Check: gate: grid-judge-eight-strategies
 5. One answer is kept a rung, so a stopped pass resumes.
 Check: gate: rungs-judge-whole-ladder
 6. Its name is PLUMB, after the plumb line that shows whether a wall is true. His words, 13 Dec: "Will the new ladder test include backtesting , walk forward testing and Monte Carlo?" All three: the daily book is the backtest, survival is the Monte Carlo, and walk-forward, which the plan lacked, is a rung of its own after years.

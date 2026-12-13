@@ -56,12 +56,12 @@ FAULTS: dict[str, tuple[str, ...]] = {
         "PF20 a line was left out and nobody was told (P-18, 28 Nov)",
         "PF21 one hole no source can fill stopped every line, not its own (#3447, P-20)",
     ),
-    "rungs-judge-one-daily-book": (
+    "grid-judge-one-daily-book": (
         "PF22 each check read a different book, none the account could hold (REV, P-18)",
         "PF23 the whole gain was booked on the day of sale, hiding the falls before it (#4946)",
         "PF24 each line was given the whole capital, and a day could lose over 100% (#4814)",
     ),
-    "rungs-judge-book-hard-days": (
+    "grid-judge-book-hard-days": (
         "PF25 a sale on a market's holiday stopped the set or took the wrong day (#2217, #5240)",
         "PF26 a day with no pound rate faulted every line, or was guessed (#3431)",
         "PF27 a cost in pounds was divided by a trade in dollars (D1 walk-forward)",
@@ -128,12 +128,12 @@ FAULTS: dict[str, tuple[str, ...]] = {
         "PF68 an answer took days, so faults were met one at a time (P-11, RB-42, D1 L-0048)",
         "PF69 the published table held a figure no code made or measured (D1 L-0012, CPCV 8 Dec)",
     ),
-    "rungs-judge-trend-strategies": (
+    "grid-judge-trend-strategies": (
         "PF70 a rule was fed the wrong kind of price (P-14 Mansfield, #3585)",
         "PF71 a rule was built wrong, its stop or its indicator not its author's (D1 turtle, RSI)",
         "PF72 a test's open equalled its close, so a day's head start could not show (D1 K95)",
     ),
-    "rungs-judge-eight-strategies": (
+    "grid-judge-eight-strategies": (
         "PF73 strategies that are one bet were counted as many (REV, D1 letf pairs)",
         "PF74 a rule was judged where its author never ran it, and called a failure (D1 L-0044)",
     ),
