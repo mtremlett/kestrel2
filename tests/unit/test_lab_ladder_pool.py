@@ -18,6 +18,7 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock, call
 
 import pytest
 from test_lab_ladder import (  # noqa: F401 - eased_off is used by name
@@ -100,11 +101,11 @@ def test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_o
     assert len(cut) == 2 and [c for c, _ in cut][0] == one
     assert cut[0][1] == tuple(range(2021, 2026)) and len({u for u in cut}) == len(cut)
     assert [y for _, y in ladder_pool.units([one], pooled=True)] == [()]
-    reads, door = list[Any](), _book()
-    monkeypatch.setitem(ladder_pool._held, "bars", lambda line: (reads.append(line), door(line))[1])
+    door = Mock(side_effect=_book())
+    monkeypatch.setitem(ladder_pool._held, "bars", door)
     with tape.on(tmp_path):  #: a spawned worker (Windows) never sees the switch set off above
         ladder_pool._warm(cut[0])
-    assert reads.count(one.line) == 1, "the line is read once for its window and its five folds"
+    assert door.mock_calls.count(call(one.line)) == 1, "its line is read once for all six"
     assert 1 <= len(list(tmp_path.glob("*.tape"))) <= 2  # the line, and its market: no tape a fold
 
 
