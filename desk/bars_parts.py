@@ -5,16 +5,16 @@ and the closes held (DAT-11). desk/bars.py imports `checked` and passes it on.
 A WAIT FOR THE STORE'S LOCK IS NAMED (R-RUNNER-329). SQLite's busy timeout (bars.WAIT, 5
 seconds, far below the 240 a job is given) ends a wait for a file another holds; what it raises
 says only "database is locked". `named` tells that end as it was: who waited, for which
-database, how long. SQLite does not say who holds a lock, so the holder is named as unknown.
-No retry: the one wait ends in the one error."""
+database, how long, and whose tag it finds beside it (`holding` leaves it). No retry: the one
+wait ends in the one error."""
 
 from __future__ import annotations
 
 import os
 import sqlite3
 import sys
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
@@ -124,17 +124,56 @@ class StoreWait(sqlite3.OperationalError):
     """A wait for a store's lock reached its limit: the waiter, the database, the seconds."""
 
 
+def _tag(file: Path) -> Path:
+    """The tag a job leaves beside a database it holds, cleared before it lets go."""
+    return file.with_name(file.name + ".holder")
+
+
+def holder(file: Path) -> str:
+    """Who the tag beside a database says holds it, or that none is tagged."""
+    try:
+        with _tag(file).open(encoding="utf-8") as tag:
+            return tag.readline().strip() or "holder unknown"
+    except FileNotFoundError:
+        return "holder unknown"
+
+
+@contextmanager
+def holding(
+    file: Path, source: str, take: Callable[[], object], what: str = "no lock taken"
+) -> Iterator[None]:
+    """The one way a job holds a database it writes: `take` takes the lock (a refusal is a
+    StoreWait naming the database and the holder's tag), the job tags the lock with its pid, job
+    and source, and the tag is cleared as the block ends, while the lock is still held, so it can
+    never be the next holder's. A tag that cannot be written or cleared never ends the job."""
+    try:
+        take()
+    except sqlite3.OperationalError as refusal:
+        raise StoreWait(f"{file}: {what}: {refusal} (held by: {holder(file)})") from refusal
+    words = f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} source {source}"
+    with suppress(OSError):  # a courtesy to the next waiter: the lock holds without it
+        _tag(file).write_text(words, encoding="utf-8")
+    try:
+        yield
+    finally:
+        with suppress(OSError):  # a reader holds it open (Windows): the next holder rewrites it
+            _tag(file).write_text("", encoding="utf-8")
+            _tag(file).unlink(missing_ok=True)
+
+
 @contextmanager
 def named(file: Path, seconds: float) -> Iterator[None]:
     """Run a block that opens or reads the store at file, whose waits SQLite ends after
-    `seconds`: if it ends in a locked database, raise StoreWait saying so."""
+    `seconds`: if it ends in a locked database, raise StoreWait saying so and who holds it."""
     try:
         yield
+    except StoreWait:
+        raise
     except sqlite3.OperationalError as refusal:
         if "locked" not in str(refusal) and "busy" not in str(refusal):
             raise
         waiter = f"pid {os.getpid()} ({Path(sys.argv[0]).name or 'python'})"
         raise StoreWait(
-            f"{waiter} waited {seconds} seconds for {file}, held by another (holder unknown): "
-            f"{refusal}"
+            f"{waiter} waited {seconds} seconds for {file}, held by another "
+            f"({holder(file)}): {refusal}"
         ) from refusal

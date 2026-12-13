@@ -67,6 +67,9 @@ class Fills:
     #: The desk's own, as its ledger keeps them, in the order given: a line's in the order made.
     ours: tuple[Fill, ...]
     others: tuple[Execution, ...]  #: every other fill on the account, as the broker gave it
+    #: The desk's own fills on a line the broker no longer lists: parked alone, never priced,
+    #: each named by its symbol and execution id.
+    unlisted: tuple[Execution, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,13 +190,13 @@ def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = 
     return client in own and bool(ref.strip())
 
 
-def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: object) -> Listing:
-    """The desk's line the broker gives a number for. The desk orders listed lines alone, so
-    a fill of its own on anything else is one it cannot explain, nor price."""
+def _line(contract: str, listings: Mapping[str, Listing | Unlisted]) -> Listing | None:
+    """The desk's line the broker gives a number for, or none: the desk orders listed lines
+    alone, so a fill of its own on anything else it cannot explain, nor price."""
     for listed in listings.values():
         if isinstance(listed, Listing) and listed.contract == contract:
             return listed
-    raise ValueError(f"the desk's own, on no line the broker lists for it ({contract}): {whose}")
+    return None
 
 
 def adrift(
@@ -218,17 +221,22 @@ def fills(
     """The broker's fills told apart: the desk's own as its ledger keeps them, each priced
     in its line's currency, and everyone else's as given. listings is each line as the
     broker lists it now (listing.read). A fill of the desk's own that cannot be given whole
-    and once is an error raised, never left out: on no listed line, not in whole shares, its
-    day not told on its exchange's clock, made before the line's last, or given twice. A fill the
+    and once is an error raised, never left out: not in whole shares, its
+    day not told on its exchange's clock, made before the line's last, or given twice; one on no
+    listed line is parked alone in unlisted, the other lines' still read. A fill the
     broker corrects is read once, at its latest version (book_parts2._revision)."""
     own: list[Fill] = []
     others: list[Execution] = []
+    unlisted: list[Execution] = []
     last: dict[str, datetime] = {}
     for e in executions:
         if not ours(door, e.client, e.ref, e.symbol, zoo):
             others.append(e)
             continue
-        listed = _line(e.contract, listings, e)
+        listed = _line(e.contract, listings)
+        if listed is None:
+            unlisted.append(e)
+            continue
         symbol, price = listed.line.symbol, e.price / listed.magnifier
         faults = {
             "not in whole shares": e.shares != int(e.shares),
@@ -249,7 +257,7 @@ def fills(
         name = _revision(fill.execution_id)[0]
         held = latest.get(name, fill)
         latest[name] = max(held, fill, key=lambda f: _revision(f.execution_id)[1])
-    return Fills(tuple(latest.values()), tuple(others))
+    return Fills(tuple(latest.values()), tuple(others), tuple(unlisted))
 
 
 def orders(

@@ -2979,16 +2979,6 @@ bootstrap rung (`rung_ci`) draws with numpy, so another numpy is other draws: th
 carries `numpy <version>`. The box moves to RUNGS's book as rungs-cell-key (its file is RUNGS's).
 Driven: the new test failed with both cells kept under a planted numpy 0.0.0; green with the fix.
 `rung_ci.bootstrap_key` (numpy in it, called by its test alone) stays: deleting it is its own change.
-## 29 Nov - two tests that leaned on the order they ran in (TEST SPEED builder 1, found running the suite in parallel)
-Running the unit tests across cores (draft #2679) found two tests whose answer depended on what ran before them in
-the same process; neither assertion is changed. (1) `test_lab_tape.py`'s settings test counted two simulations when
-run alone: `published.proven` simulates each rule once per process and caches it, so its simulation fell to whichever
-test ran first. The file's `sims` fixture now proves the rules before it counts. Seen red alone, green alone and in
-the file. (2) `test_keeper.py`'s rules-version test reloaded `desk.keeper`, which swaps `keeper.Stale` for every later
-test while `lab/ladder_parts.FAILED` holds the first: the pool's stale-market test then crashed (red when the old test
-ran first, green with the fix). The version is now read from a private copy of the module, so nothing it touches is
-shared. The version test was driven red with an empty planted change.
-
 ## 29 Nov - the tests run on every core; two new pinned tools (TEST SPEED builder 1; his words 15:5x: "yes approve both")
 Asked "Approve the two new test tools, pytest-xdist and tzdata?", he answered "yes approve both" (Sun 29 Nov 15:5x,
 through the operator seat). **pytest-xdist 3.6.1** (with **execnet 2.1.1**, its one dependency) runs the unit and
@@ -3239,27 +3229,6 @@ exit code the quality job's, so runner ops repoint that job and a day the broker
 
 ## 3 Dec - the gap's spread and standard error computed by lab.slippage (MONEY lane, money-slippage-at-the-fill, part)
 The 3 Dec figures (spread 1.9455%, standard error 0.1588%) came from scaffolding; `lab.slippage` now says them itself: its report gains `gap spread X% standard error Y% over N fills` (sample deviation of each fill's slip less its own charge; none under two fills), seen red first in `test_the_ledgers_measured_slippage_is_set_beside_the_cost_model`. Not done: setting each fill against the price at its moment. The ledger (`desk/book_parts2.py`) keeps a fill's day only, so no moment exists to read; options: (a) guess a bar from the day (no, it is the close's flaw again); (b) the ledger keeps the fill's time, then a five-minute bar is read through `bars.five` (needs `desk/broker.py`, `desk/book_parts2.py` outside this claim). Taken (b), left as the remainder. Charges unchanged: the gap is one standard error, and a change waits on a measure that sees 0.1%.
-
-## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
-
-His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
-reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193,
-30 Nov): the ladder also failed a rule's basket when its deflated Sharpe, or a graded rung (the retail rung), was
-short (PLAN L19 "decision c", built #1803, #1869, #1942, never entered here). Options: (a) the code meets the
-registration; (b) keep the stricter rule and enter it as a counted trial. This session first chose (b) and was
-overruled by the coordinator on his recorded ruling, which settles intended behaviour (CLAUDE.md): (a).
-Built, in `lab/verdict.py` alone. What stops a line is written once: `verdict.HARD_FAILS` (first, reproduce, stress)
-read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean; every other rung is run, graded
-and printed with its reason. What is judged is the basket (easing 2), by `verdict.basket_answer`: a PASS is still
-only the full card (every gate passed, no graded FAIL, at most two WEAK); a basket short of it with no hard fail,
-its after-cost mean at least one standard error above nothing and its stress within the limit (easing 3's own bar,
-unchanged) is INCUBATE, never PASS, whatever its deflated Sharpe or retail rung say. Still said as they are: a
-negative or sub-one-standard-error mean and stress over the limit (FAIL), too few trades (THIN), a fault in a test
-(FAULT) and a yearly Sharpe over 2 (STOP, canon B6). A line's own answer is its grade, as before: it promotes nothing
-(easing 2). No threshold moved. No live risk: INCUBATE is paper only, one small size, promoted only on its paper
-record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
-('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
-planted among the stops the same test fails.
 
 ## 3 Dec - with no one to tell, a disagreement pulls the switch only when its line may not be as found (MONEY/PAPER, money-unprotected-line-found, paper-conformance-progress)
 His Thu 3 Dec: "how can we mechanically ensure conformance trades always progress and proceed". At 15:25 conformance's
@@ -3835,3 +3804,30 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 ## 2026-12-13 — No third patch
 His words: "fix at root not patch". A third fix to a file in two days shortens it, or its replacement is carded.
 Check: tests/guards/test_churn.py::test_a_third_fix_makes_its_file_shorter_or_its_replacement_is_carded
+
+## 2026-12-13 — A new ladder, built one rung at a time on planted worlds, replaces EPON's pass
+His words, 13 Dec: "stop epon now. fix the L5 rungs now"; "build a best in class ladder test for a single person small retail quant desk. give me strategies to use"; "Build a ladder test that works. Build it one rung at a time so we can test each run very well. Or, use a simulator to test it. Do it right and do it properly."; "I need all previous blockers and issues to be mitigated"; "can we ensure that any L5 test can stop and resume from where it left off and not have to start again?".
+Why: measured 13 Dec, survival refused a true yearly Sharpe of 3 (worst fall 28.5%), the checks judged three different books, and no test ran the five on a known answer. Options, an independent review's scores of ten:
+
+| setup | score | setup | score |
+|---|---|---|---|
+| 1 repair L5, rerun 39,300 cells | 5.0 | 6 zipline or backtrader | 3.0 |
+| **2 small calibrated ladder: chosen** | **8.5** | 7 vectorbt as a cross-check | 5.5 |
+| 3 walk-forward only | 4.5 | 8 wide share ranking | 3.5 |
+| 4 published premia, then paper | 7.0 | 9 forward paper only | 4.0 |
+| 5 LEAN | 3.5 | 10 random-rule tournament | 5.0 |
+
+2 beats 4: it tells a broken sum from a weak strategy. Decided:
+1. EPON's pass is not restarted. The simulator comes first, then a rung a card, none begun before the last is ticked, its rates fixed before it is written. No real set is judged until every planted world is right in the final table.
+Check: gate: rungs-judge-answer-table
+2. All five checks read one daily account book; luck's error is widened, never narrowed, for linked days.
+Check: gate: rungs-judge-one-daily-book
+3. The 15% and 20% limits stay. Survival is asked at the size the desk would trade: the largest whose fall stays inside 15%, the average gain halved first, earning at least 1% of the account a year. No smaller size rescues a crash failure. The size goes with the pass; paper trades no larger (the 12 Dec record: "It may trade no larger than that"). This reads check 5 anew: the operator was told 13 Dec, and an objection stops it.
+Check: gate: rungs-judge-survival
+4. No new grade. The 12 Dec paper trial stands as ruled; only full marks count for the A-GATE. Before a pass a listed strategy is on paper only as canon B6's one-share machinery test.
+Check: gate: rungs-judge-eight-strategies
+5. One answer is kept a rung, so a stopped pass resumes.
+Check: gate: rungs-judge-whole-ladder
+6. Its name is PLUMB, after the plumb line that shows whether a wall is true. His words, 13 Dec: "Will the new ladder test include backtesting , walk forward testing and Monte Carlo?" All three: the daily book is the backtest, survival is the Monte Carlo, and walk-forward, which the plan lacked, is a rung of its own after years.
+7. Both desks' ladder faults, 196 rows read 13 Dec, are 76 by cause, each owed a test: `test_every_past_fault_of_a_ladder_test_is_named_by_a_test_of_the_step_that_catches_it`.
+Check: gate: rungs-judge-walk-forward
