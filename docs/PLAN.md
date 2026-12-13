@@ -3309,7 +3309,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       slice, so each reads, judges and hashes every line of the rule again. The worker keeps the last rule's and drops it at the next rule. Rows equal, byte for byte. A6
       blind review.
       {id: rungs-worker-keeps-its-rules-pool; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_two_slices_of_one_rule_on_one_worker_build_its_pool_once}
-- [ ] **A long rule is cut fine, so no worker idles while its lines wait** Root: `_read` cuts a rule into exactly as many slices as workers (`_slices(task, pool.size)`,
+- [x] **A long rule is cut fine, so no worker idles while its lines wait** Root: `_read` cuts a rule into exactly as many slices as workers (`_slices(task, pool.size)`,
       `lab/ladder_pool.py:521`) and waits for the slowest, the others idle. Four slices a worker, taken as each comes free; rows in the same order. A6 blind review.
       {id: rungs-long-rule-in-small-slices; outcome: ag; evidence: his-2026-12-12; after: rungs-worker-keeps-its-rules-pool; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_rule_with_one_slow_line_leaves_no_worker_idle_while_lines_wait}
 - [ ] **A slow pass says so** (his "in gates, in goals, in loops, so we do not forget"; root-blocker row 97.) Root: the heartbeat (`ladder_pool.Heart`) gives no speed, so
