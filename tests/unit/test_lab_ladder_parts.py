@@ -166,3 +166,20 @@ def test_a_line_whose_first_rung_cannot_be_read_faults_its_slice_by_name_and_no_
     bad["error"] = ValueError("too young")
     pool = ladder_parts._pool(rule, shared, door, {})
     assert [c.line for c in pool.firsts] == [two]
+
+
+def test_a_line_too_new_or_refused_for_its_bars_waits_and_never_withholds_a_sets_table() -> None:
+    """EPON, 12 Dec: 1,173 lines too new and 442 part in dollars, of 39,300, no fault of the judging
+    (verdict.TooYoung says so), passed the 1% that withholds a table. They are counted aloud, and
+    an error of any other kind is still a fault."""
+    judged: verdict.Row = {"rungs": {"first": ["WEAK", ""]}}
+    waits: list[verdict.Row] = [
+        {"error": f"{type(why).__name__}: {why}"}
+        for why in (verdict.TooYoung("ARES: 233 bars"), verdict.UnitStep("TSCO: a step"))
+    ]
+    said, shown = ladder_parts.faults([judged] * 90 + waits * 5)
+    assert shown and said == ["WAITS: 10 of 100 cells wait on their bars: TooYoung: ARES: 233 bars"]
+    broke: verdict.Row = {"error": "ValueError: a line like TooYoung: it is not"}
+    said, shown = ladder_parts.faults([judged] * 90 + waits * 5 + [broke])
+    assert not shown and said[-1] == "NOT PUBLISHED: 1 of 91 cells FAULT, 90 judged"
+    assert not ladder_parts.faults(waits)[1], "a pass that judged nothing is never published"
