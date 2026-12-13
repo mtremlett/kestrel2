@@ -1,7 +1,6 @@
 """block_box - the spec book's blocks for Darvas's box: an entry on a close over the box's top
 and a stop on a close under the raised stop. The two share one reading of the boxes, which
-depends on whether the position is held, so a row names both, and the fast engine
-(`lab.fast`) walks such a row bar by bar."""
+depends on whether the position is held, so a row names both."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 # Each holds its blocks, their parameters, its source and known answers, and may hold the ranges
 # its variants try (lab/variants.py), lowest first (lab/spec.py parses it;
 # tests/unit/test_lab_catalogue.py demands the same decisions as the Python rule, day by day).
-# A rule needing a block lab/blocks.py lacks is not here yet: that block is added there, and its firing in lab/fast.py.
+# A rule needing a block lab/blocks.py lacks is not here yet: that block is added there.
 
 [donchian_channel_breakout]
 entry = "highest_high"

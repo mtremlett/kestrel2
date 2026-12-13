@@ -18,8 +18,7 @@ from desk.store import Bar
 from desk.strategy import ZERO
 from lab.block_base import Block, Kind, Param, Spot
 
-Sum = Decimal | int  #: the desk's decimals, or the fast engine's whole numbers of a place
-Test = Callable[[Sum, int, Sum], bool]  #: a close, the volume since the anchor, its worth
+Test = Callable[[Decimal, int, Decimal], bool]  #: a close, the volume since the anchor, its worth
 _DISTANCE = Param(Decimal, 0, 50)  #: per cent under the average: his 0.2 to 2
 #: The blocks anchored to the session: on daily bars each bar is its own session, its average
 #: only its own typical price, so a row naming one trades five-minute bars (`lab.spec`)
@@ -43,7 +42,7 @@ def under(pct: Decimal) -> Test:
     return lambda close, volume, worth: 100 * bottom * (worth - 3 * close * volume) > top * worth
 
 
-def back(close: Sum, volume: int, worth: Sum) -> bool:
+def back(close: Decimal, volume: int, worth: Decimal) -> bool:
     """A close at or over the average, there being one."""
     return volume > 0 and 3 * close * volume >= worth
 
@@ -81,7 +80,7 @@ class _Swing(Block):
             return False
         levels = [level for level, _, _ in self._bars]
         since = list(self._bars)[len(levels) - 1 - levels[::-1].index(min(levels)) :]
-        worth, volume = sum(w for _, w, _ in since), sum(v for _, _, v in since)
+        worth, volume = sum((w for _, w, _ in since), ZERO), sum(v for _, _, v in since)
         return self._test(bar.close, volume, worth)
 
 
