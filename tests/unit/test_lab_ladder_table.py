@@ -11,7 +11,17 @@ import pytest
 from test_lab_ladder import EDGE, ISF, VUSA, _door, _set
 from test_lab_stress import GFC, MAY, _flash, _stress
 
-from lab import ladder, ladder_pool, ladder_table, stress, trials, verdict
+from lab import (
+    basket,
+    ladder,
+    ladder_pool,
+    ladder_set_simple,
+    ladder_table,
+    stress,
+    trials,
+    verdict,
+    weather,
+)
 from lab.rung import Answer
 from lab.stress import Stressed
 
@@ -75,3 +85,26 @@ def test_publishing_a_judged_set_judges_no_line_again(
     monkeypatch.setattr(verdict, "ready", never)
     monkeypatch.setattr(stress, "judge", never)
     assert ladder_table.baskets(door, {}, done, [rule], ladder.FIRST, 0, handed) == again
+
+
+def test_a_basket_whose_rule_names_a_weather_pools_only_that_weathers_trades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rule in `ladder_set_simple.WEATHER` is pooled on the trades bought after its weather's
+    label alone and its market read over those days; a rule not named is pooled whole."""
+    monkeypatch.setattr(verdict, "EASED", True)
+    door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
+    rule, seen = done[0].strategy, []
+    monkeypatch.setattr(basket, "row", lambda *a: seen.append((a[2], a[5])))
+    ladder_table.baskets(door, {}, done, [rule], ladder.FIRST)
+    whole, against = seen.pop()
+    assert not against.weathered and all(v.trades for v in whole)
+
+    monkeypatch.setitem(ladder_set_simple.WEATHER, rule, weather.UP)
+    ladder_table.baskets(door, {}, done, [rule], ladder.FIRST)
+    kept, against = seen.pop()
+    assert against.weathered
+    for v, w in zip(kept, whole, strict=True):
+        labels = weather.named(door(v.key.cell.line))
+        assert v.trades and len(v.trades) <= len(w.trades)
+        assert {weather.decided(labels, p.held[0]) for p in v.trades} == {weather.UP}
