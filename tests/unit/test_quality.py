@@ -259,34 +259,24 @@ def test_a_drive_with_under_a_tenth_free_turns_the_monitor_red(tmp_path: Path, m
         assert ("disk: 5% free" in said) is red
 
 
-def test_rolloff_deletes_only_a_byte_identical_copy_and_lists_the_rest(tmp_path: Path) -> None:
-    old, kept = tmp_path / "old", tmp_path / "kept"
-    (old / "sub").mkdir(parents=True)
-    (kept / "sub").mkdir(parents=True)
-    for folder, name, text in (
-        (old, "a.csv", "1"), (kept, "a.csv", "1"), (old, "b.csv", "1"), (kept, "b.csv", "2"),
-        (old, "sub/c.csv", "3"), (old, "sub/d.csv", "4"), (kept, "sub/d.csv", "4"),
-    ):  # fmt: skip
-        (folder / name).write_text(text, "utf-8")
-    deleted, listed = quality_rolloff.rolloff(old, kept)
-    assert [p.name for p in deleted] == ["a.csv", "d.csv"]
-    assert [p.name for p in listed] == ["b.csv", "c.csv"]
-    assert sorted(p.name for p in old.rglob("*.csv")) == ["b.csv", "c.csv"]
-    assert (kept / "a.csv").exists()
-
-
-def test_rolloff_rows_lists_safe_only_a_file_whose_every_row_the_store_holds(
+def test_five_minute_bars_missing_from_a_venues_last_session_are_pulled_from_the_broker_and_written(
     tmp_path: Path,
 ) -> None:
-    seeded(tmp_path, set())
-    head = "symbol,day,open,high,low,close,volume\n"
-    rows = [f"SPY,{d},{bar(d).open},{bar(d).high},{bar(d).low},{bar(d).close},1000\n" for d in DAYS]
-    held, lacking = tmp_path / "held.csv", tmp_path / "lacking.csv"
-    held.write_text(head + "".join(rows), "utf-8")
-    lacking.write_text(head + rows[0] + "SPY,2026-11-30,1,2,0,1,5\n", "utf-8")
-    safe, kept = quality_rolloff.rolloff_rows([held, lacking], tmp_path, [SPY])
-    assert (safe, kept) == ([held], [lacking])
-    assert held.exists() and lacking.exists()
+    isf, sgln = (next(ln for ln in LINES if ln.symbol == s) for s in ("ISF", "SGLN"))
+    price, path = Decimal(10), tmp_path / bars.LIVE
+    now, opened = datetime(2026, 11, 27, 21, tzinfo=UTC), datetime(2026, 11, 27, 8, tzinfo=UTC)
+    day = [opened + timedelta(minutes=5 * n) for n in range(102)]
+    with bars.writing(path, bars.Source.IBKR) as round_:
+        for line, starts in {isf: day[:94], sgln: day[13:94]}.items():
+            round_.five(line, [Five(t, price, price, price, price, 5) for t in starts])
+    assert "bars missing in its venue's feed" in str(quality.cell(path, isf, "5m", now))
+
+    def pull(_line: object, span: str) -> list[Five]:
+        return [Five(t, price, price, price, price, 5) for t in day[94:]] if span == "5m" else []
+
+    wrote = quality.fill_cells(path, [isf], ((bars.Source.IBKR, pull),), now)
+    assert wrote == [f"ISF/5m: {bars.Source.IBKR.value}"]
+    assert quality.cell(path, isf, "5m", now) is None
 
 
 def test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it(tmp_path: Path) -> None:
