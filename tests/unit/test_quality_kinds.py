@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
-from desk import quality
+from desk import backfill, quality
 from desk.quality_kinds import TREAT, Finding, Kind
 
 NOW = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
@@ -35,3 +36,13 @@ def test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_wait
             assert quality.alarm(NOW, NOW, False, said, LATER)[2] == (
                 f"data quality still RED: {MISLEADING}"
             )
+
+
+def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(backfill, "_broker", lambda _h, _n: None)
+    for kind in Kind:
+        said = Finding(MISLEADING, kind)
+        monkeypatch.setattr(quality, "monitor", lambda *_a, held=said, **_k: held)
+        assert quality.run(tmp_path, NOW) == (0 if kind is Kind.FRESH else 1)
