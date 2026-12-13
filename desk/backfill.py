@@ -51,15 +51,17 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
 
 
-def _land(path: Path, line: Line, source: Source, got: Bar) -> None:
+def _land(path: Path, line: Line, source: Source, got: Bar) -> bool:
     """Write the day: a day set aside takes the bar through the restating write, which lifts its
-    mark and keeps the raw row in `correction`; any other day only fills."""
+    mark and keeps the raw row in `correction`; any other day only fills. Whether it landed: the
+    writer refuses an archive bar over the broker's row, and the day then stays set aside."""
     if any(held.day == got.day for held in _held(path, line, bars.UNDER)):
         with bars.writing(path, source if source.fresh else Source.ARCHIVE) as opened:
             opened.daily(line, [got])
-    else:
-        with bars.writing(path, source) as opened:
-            opened.days(line, [got])
+        return all(held.day != got.day for held in _held(path, line, bars.UNDER))
+    with bars.writing(path, source) as opened:
+        opened.days(line, [got])
+    return True
 
 
 def ordered(broker: Ask, archived: Ask, local: Ask | None = None) -> Asks:
@@ -85,9 +87,10 @@ def fill(
             answer = ask(line, day)
             got = _accepted(path, line, day, answer, today)
             if isinstance(got, Bar):
-                _land(path, line, source, got)
-                wrote.append(f"{line.symbol} {day}: {source.value}")
-                break
+                if _land(path, line, source, got):
+                    wrote.append(f"{line.symbol} {day}: {source.value}")
+                    break
+                got = "the store would not take it over the broker's bar"
             why.append(f"{source.value}: {got}")
             empty = empty and not isinstance(answer, Refused)  # empty or judged unfit: answered
         else:
