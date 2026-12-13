@@ -1709,7 +1709,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}
 - [x] TRAWL, the pass: `python -m lab.trawl <preset>` runs every row of the spec book at its preset's (#2981; remains: stop overlays have no run of their own, non-daily spans wait on the cell reading Timed bars)
       (LAD-12, BT-08, BT-04). Gate: a two-row, two-line fixture pass enters every setting as a trial before
-      {id: grid-trawl-pass; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-cell-span, grid-trawl-presets, rungs-trawl-parity-sample; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_enters_every_setting_as_a_trial_before_it_runs}
+      {id: grid-trawl-pass; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-cell-span, grid-trawl-presets; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_enters_every_setting_as_a_trial_before_it_runs}
 - [x] TRAWL, progress and ETA: (#3001; remains: runner ops restart the grid week job, outside the claim) each pass logs cells done, cells per second, and the hours left for each
       only if exhaustive needs more than a weekend on the CPU (LAD-10). Gate: a fixture pass
       {id: grid-trawl-eta; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_reports_cells_per_second_and_its_eta}
@@ -2225,8 +2225,6 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: rungs-agate-exact; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_sum_exactly_at_the_target_is_never_short_by_a_last_digit}
 - [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
       {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; after: money-clenow-rolling-score; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
-- [x] **The engine parity test is held row by row** (T0, chat 505 Sat 5 Dec 16:3x; pattern 26 twin, the job that
-      {id: rungs-variants-per-row; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_catalogue_row_with_ranges_is_held_by_its_own_case}
 - [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
       {id: rungs-hand-epon; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_choice.py::test_an_epon_survivor_is_a_candidate_and_counted_a_trial}
 - [x] **A rule row says which bars it reads** (O296 row 31, chat 505 Sat 5 Dec 12:5x; pattern 14 twin: a rule's name
@@ -2399,11 +2397,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
         Remains (#2345, #2383, #2425): all 21 rows are pinned by a fixture-trades fingerprint and parity holds; MONEY deletes the 19 `desk/eponymous_*.py` twins (R-RUNGS-51), then `_twin` goes from the test and the box ticks.
         {id: rungs-rows-as-rules; files: lab/catalogue.toml, tests/unit/test_lab_catalogue*.py; after: rungs-spec; check: tests/unit/test_lab_catalogue.py::test_zweig_breadth_thrust_row_trades_as_its_python_twin}
   - [x] B5 variants generated from a row's setting ranges, every one counted as a trial. Built: `lab/variants.py` (#364) makes every combination and counts trials; one home after #1307/#1315; a repeated value in a range is refused (#1321). Rows with ranges: Donchian 3x4 (#1459), RSI-2 3x3 (#1469), Williams %R 3x3 (#1473), Keltner 3x3 (#1489), Connors three-day 3x3 (#1496), Connors %b 3x3x3 (#1503; first row ranging two settings in one place), Turtle Soup 3x3 (#1521), Jegadeesh 3x3 (#1529), Zanger (#1527), Bollinger squeeze 3x3 (#1538), Kell 3x3 (#1543), Donchian fade 3x3 (#1546), Minervini 3x3 (#1551), Clenow 3x3 (#1564), Weinstein ago 3x1 (#1570), Mansfield 3x3 (#1578), Faber and dual momentum 3x3 each (#1587, joined key `entry+exit` in #1574), Zweig's hold 115/230/345 (#1595), Darvas's box sessions 2/3/4 (#1604), DeMark's setup length 7/9/11 (#1615); a row's name may not carry `[` (#1591); set VAR enters all 84 variants as trials before any run (#1535); a rule's variants count in its trials family (#1507), validated on entry by `Spec.parse`; a test holds each to the plateau's rules with the published setting at the centre. `lab/variants.py` reads `lab.spec` alone (#1620), so R-RUNGS-33 is unblocked for GRID. Left at the time: judging the variants through the grid chain (GC; needs R-RUNGS-33, `lab/rulebook.rule` resolving a variant's name; settle one trial name per judged variant); entering the new rows' variants in the register from a caller; every row with a setting is ranged (Weinstein's shared 150-day lookback is deliberately not ranged); every variant is held to the desk engine on every golden series in 20 s (#2524), the desk's Keltner tie-rounding pinned as a set that may only shrink (walk 5 bars 85-87, walk 9 bar 374, walk 36 bars 860, 1094); Zweig's apart; the Clenow bar-830 disagreement no longer reproduces. Left at the time, since met: judging the variants through the grid chain (GC, rungs-grid-chain, ticked) and the Keltner rounding fix (KELTNER_TIES and DESK_ROUNDS gone from main, #2636); test_lab_fast's overlapping loop is under RUNGS's found, not fixed
-        {id: rungs-b5; files: lab/spec.py, lab/variants.py, lab/catalogue.toml, tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_every_variant_matches_the_desk_engine_before_it_is_judged}
+        {id: rungs-b5; files: lab/spec.py, lab/variants.py, lab/catalogue.toml, tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_twelve_variants_all_counted_and_the_pick_is_the_plateau_centre}
   - [x] B6 the old desk's families listed and entered as sets of rows marked QUARRY, their
         {id: rungs-quarry-rows; files: lab/catalogue.toml, tests/unit/test_lab_catalogue*.py, lab/ladder_epon.py, tests/unit/test_lab_ladder_epon*.py; check: tests/unit/test_lab_catalogue.py::test_quarry_rows_carry_hand_derived_cases}
-  - [x] P1 a fast engine for rows, vectorised in `lab/`, matching the desk's engine on the
-        {id: rungs-fast-engine; files: lab/fast.py, tests/unit/test_lab_fast.py; after: rungs-blocks; check: tests/unit/test_lab_fast.py::test_the_fast_engine_matches_the_desk_on_the_golden_fixture}
   - [x] GC the grid chained onto each set: rows swept over their ranges and the research
         universe, through the same tapes and rungs, the plateau's centre reported (canon B6)
         (waits on R-RUNGS-50: its session said so in #2636. GRID built the chain, #2617; the real ladder still refuses its variant names until a row's ranges have one home. Runner ops proposes re-pointing this box's check and files to the chain's own test and module, #2652; judging the variants on the real store waits on the EPON rerun, R-RUNGS-40)
@@ -2536,8 +2532,6 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [x] TRAWL, ranges written from-to-step: a row's range may be `{ from = 5, to = 201, step = 1 }`, expanded once
         `Spec.parse` (LAD-13). Gate: EMA_CROSS's 5-201 with fast < slow gives 19,306 pairs
         {id: rungs-trawl-range-form; files: lab/spec.py, lab/variants.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_variants.py; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_from_to_step_range_with_an_order_rule_expands_once}
-  - [x] TRAWL, parity for big rows: a row whose variants pass 1,000 is held to the desk's engine on every golden
-        {id: rungs-trawl-parity-sample; files: tests/unit/test_lab_variants.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_variants.py::test_a_big_row_is_held_on_its_corners_and_quick_sample}
   - [x] TRAWL, EMA blocks: `ema_cross_over`, `ema_cross_under`, `ema_stack` (a > b > c) and `close_off_ema` (the
         {id: rungs-trawl-block-ema; files: lab/block_trend.py, lab/fast_trend.py, lab/blocks.py, lab/fast.py, tests/unit/test_lab_block_trend.py; waits: 2026-12-03; check: tests/unit/test_lab_block_trend.py::test_ema_cross_and_stack_known_answers}
   - [x] TRAWL, MACD and ADX: `macd_over_zero` and `macd_under_zero` (Appel), and the `adx_over` filter (Wilder 1978),
@@ -2559,7 +2553,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
   - [x] TRAWL, an RSI row's entry and exit share one RSI (coordinator 704, Sat 5 Dec 08:5x: rungs-trawl-rows-trend's
         {id: rungs-rsi-shared; files: lab/spec.py, lab/block_oscillators.py, lab/block_trend.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_block_trend.py; after: rungs-desk-step-quick; check: tests/unit/test_lab_spec.py::test_an_rsi_rules_entry_and_exit_compute_one_rsi_per_bar}
   - [x] TRAWL, his trend rows (EMA_CROSS landed, #2992; TRIPLE_EMA_STACK and PRICE_VS_EMA_VS_TIME landed with their two blocks, #3188; RSI_TREND_50 landed, #3261, and EMA_PULLBACK_RECLAIM, #3272 at step 40, 135 trials, published 165/45: five of six trade their cases, `test_his_trend_rows_trade_their_cases`; RSI_MOMENTUM_EMA landed, #3351, at 135 trials with its RSI length fixed at Wilder's 14 (left unranged, as the catalogue's comment says: range it 7 to 21 once one RSI variant costs the variants test less, `_Rsi.add`), and `test_his_six_trend_rows_trade_their_cases` over all six; the other five waited on blocks: a stack-broken exit, a close-reclaims-EMA entry, an RSI at-or-under filter, RSI-cross entry and exit, a close-under-EMA stop, a single-EMA filter; proposed card rungs-trawl-block-trend2): EMA_CROSS, TRIPLE_EMA_STACK, EMA_PULLBACK_RECLAIM, RSI_TREND_50, RSI_MOMENTUM_EMA and
-        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-trawl-parity-sample, rungs-rsi-exact, rungs-desk-step-quick, rungs-rsi-shared; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
+        {id: rungs-trawl-rows-trend; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py; after: rungs-trawl-block-stoch-mfi, rungs-rsi-exact, rungs-desk-step-quick, rungs-rsi-shared; check: tests/unit/test_lab_catalogue.py::test_his_six_trend_rows_trade_their_cases}
   - [x] TRAWL, his breakout rows at his ranges: DONCHIAN_BREAKOUT (n_hi 10-80, n_lo 8-80, an EMA filter),
         {id: rungs-trawl-rows-breakout; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py, lab/block_bands.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, lab/block_trend.py, lab/blocks.py, lab/fast_bands.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_variants.py; after: rungs-trawl-block-supertrend, rungs-trawl-rows-trend; check: tests/unit/test_lab_catalogue.py::test_his_four_breakout_rows_trade_their_cases}
   - [x] His CCI-over buy and close-back-over-the-EMA sell, in half per cent steps (coordinator 821, Tue 8 Dec 06:4x;
@@ -2792,8 +2786,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-plateau-only-passers; after: rungs-cash-hurdle-wired; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_cell_failing_a_later_rung_asks_no_plateau}
 - [x] **His three stops are building blocks a catalogue row can name**
       {id: rungs-stops-in-blocks; files: lab/blocks.py, lab/fast.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_blocks.py::test_his_three_stops_are_blocks_a_catalogue_row_can_name}
-- [x] **The fast ADX hands a long flat run to the desk, never misfires**
-      {id: rungs-fast-adx-flat-run; files: lab/fast_trend.py, tests/unit/test_lab_block_trend.py; check: tests/unit/test_lab_block_trend.py::test_the_fast_adx_after_a_long_flat_run_matches_the_desk_or_refuses}
 - [x] **The wall says what his hand signals tell**
       {id: rungs-hand-signals-wall-line; files: manifest/rungs.toml, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_the_manifest_says_the_hand_signals_tell_the_chosen_rule_hourly_and_the_zoo}
 - [x] **A trade's size has one home, the desk's sizer** (B1's remainder, 'the simulator acting on a spec's size'; card
@@ -2868,8 +2860,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `lane/rungs-1209-193457-s1` (d53e879e); ship it, but put the old test name
       `test_a_rules_pool_peaks_the_same_whatever_its_line_count` back on the memory test (no PLAN change is needed or allowed).
       {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
-- [x] **A row with several filters holds in the fast engine as the desk holds it**
-      {id: rungs-fast-every-filter; files: lab/fast.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_row_with_two_filters_holds_as_the_desk_holds_it}
 - [x] **An RSI rule's buy and sell read one RSI**
       Gate, written first: a row with entry `rsi_under` and exit `rsi_over` of one `n`, its blocks passed through `share_rsi`, holds one RSI object; `RsiUnder` becomes an `RsiReader` beside `RsiOver` (its exact-level "not under" kept, a decision its bounds cannot settle Unsure, never guessed), the old class and its own RSI deleted from `lab/blocks.py`, its BLOCKS entry pointing at the one class; the known answers of `rsi_under` unchanged
       {id: rungs-rsi-under-one-rsi; files: lab/blocks.py, lab/block_oscillators.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_blocks.py::test_an_rsi_rows_entry_and_exit_read_one_rsi}
@@ -2907,8 +2897,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-preflight-one-session; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_ladder_survivors.py; check: tests/unit/test_lab_ladder_preflight.py::test_one_lost_session_is_said_as_one_session}
 - [x] **A cell whose market is stale starts from its own first bar, pinned**
       {id: rungs-resolve-stale-market; files: tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_cell_whose_market_is_stale_starts_from_its_own_first_bar}
-- [x] **The fast Bollinger edge is sure or refused at fifteen-digit prices**
-      {id: rungs-fast-band-edge-sure; files: lab/fast_bands.py, tests/unit/test_lab_fast_bands.py; check: tests/unit/test_lab_fast_bands.py::test_a_close_on_its_band_at_fifteen_digit_prices_matches_the_desk_or_is_refused}
 - [x] **The published proof hands a ratio rule its feed** (coordinator 508, Thu 10 Dec 00:4x; O419; GRID's
       grid-cell-ratio-needs-its-feed BLOCKED on this file, pattern 16 the interface first): `lab/published.py`'s `_cell`
       proves Mansfield's published rule on one series with no index feed, so a cell that refuses a ratio rule given no
@@ -2929,12 +2917,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-mfi-typical-price; files: tests/unit/test_lab_block_oscillators.py; check: tests/unit/test_lab_block_oscillators.py::test_mfi_reads_the_typical_price_of_bars_whose_high_low_and_close_differ}
 - [x] **A cell's memory peak is bounded whatever its variant count, proven at scale** (coordinator 508, Thu 10 Dec 03:1x;
       GRID's grid-rulebook-book-stat-once BLOCKED on this test; canon A3, a test is never loosened): once the rule book is no
-      longer read whole on every ask (133 KB), `tests/unit/test_lab_fast.py::test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count`
+      longer read whole on every ask (133 KB), `tests/unit/test_lab_variants.py::test_a_cell_of_a_long_line_peaks_the_same_whatever_its_variant_count`
       shows the transient peak 15% higher with more variants (72,934 to 84,000 bytes; its bound 10%), a difference the old
       read hid. Find why the peak rises with the variant count and remove the growth, or prove it bounded: the same cell's
       peak at 1,000 variants within 10% of its peak at 10, the bound unchanged. Gate, written first: that 1,000-variant
       case. Model: opus.
-      {id: rungs-fast-peak-bounded; files: lab/fast.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_cells_peak_at_a_thousand_variants_is_within_a_tenth_of_its_peak_at_ten}
+      {id: rungs-fast-peak-bounded; files: tests/unit/test_lab_variants.py; check: tests/unit/test_lab_variants.py::test_a_cells_peak_at_a_thousand_variants_is_within_a_tenth_of_its_peak_at_ten}
 - [x] **The ladder command reports faults for every set that keeps a results file**
       Gate, written first: in `tests/unit/test_lab_ladder_sets.py`, `ladder.door(env, ["trawl"])` with `ladder_sets.main` patched to 0 and a planted `TRAWL.jsonl` of FAULTed cells reports each faulted rung and returns 1. Then `door` reads `ladder_sets.SETS[word].plan`, a set with no plan or an unknown word returns the command's own code, and the hand dict is deleted. Every existing door test stays unedited and green. Editing `lab/ladder.py` changes the code fingerprint every kept verdict carries, so each set's next run judges its cells again; say so in the PR. Model: sonnet.
       {id: rungs-door-every-set; files: lab/ladder.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_door_says_the_faults_of_every_set_that_keeps_a_results_file}
@@ -3129,14 +3117,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       over the jaw, sell under. The sources' code was not read for Zero-Lag and the Alligator: each row says so. Gate, written first: each buys and sells on a case
       worked by hand, and no answer up to a day moves when later bars are added. It waits for the first pass on the five checks, as a changed block
       throws away kept trades. A6 blind review. Model: sonnet.
-      {id: rungs-ten-averages; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-donchian-ema, rungs-five-checks; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_zero_lag_hull_and_alligator_each_buy_and_sell_on_a_case_worked_by_hand}
+      {id: rungs-ten-averages; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-donchian-ema, rungs-five-checks; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_zero_lag_hull_and_alligator_each_buy_and_sell_on_a_case_worked_by_hand}
 - [ ] **Two more of his ten, Ultimate RSI and the Nadaraya-Watson kernel, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards"). Root: as rungs-ten-averages, a buy and a
       sell block each with a fast twin, same frame, source `QUARRY:`, no ranges. Ultimate RSI 14: hi and lo are the highest and lowest close of 14; d is hi - lo on a new hi, minus
       that on a new lo, else the day's change; u is 50 + 50 x Wilder(d) / Wilder(size of d), 50 when the lower part is nothing; its signal is the EMA 14 of u; buy u crossing
       over it, sell under. Kernel: y is the mean of the last 27 closes, the one i bars back weighing (1 + i x i / 1024) to the power -8; buy when y turns from falling to
       rising, sell the reverse. Neither source's code was read: each row says so. Gate, written first: each buys and sells on a case worked by hand, and no
       answer up to a day moves when later bars are added. A6 blind review. Model: sonnet.
-      {id: rungs-ten-oscillator-kernel; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-averages; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_ultimate_rsi_and_the_kernel_each_buy_and_sell_on_a_case_worked_by_hand}
+      {id: rungs-ten-oscillator-kernel; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-averages; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_ultimate_rsi_and_the_kernel_each_buy_and_sell_on_a_case_worked_by_hand}
 - [ ] **The last three of his ten, the trailing lines: AlphaTrend, Chandelier Exit and the Optimized Trend Tracker, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards").
       Root: as rungs-ten-averages, same frame, source `QUARRY:`, no ranges. AlphaTrend 14: a is the plain mean of 14 true ranges; with the money flow index 14 of (high + low + close) / 3
       at 50 or more the line is the higher of low - a and its last value, else the lower of high + a and its last value; buy it crossing over its value two bars back,
@@ -3146,7 +3134,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       line is the stop x 1.007 with the support over it, else x 0.993; buy the support crossing over the line two bars back, sell under. Chandelier's code was not
       read: its row says so. Gate, written first: each buys and sells on a case worked by hand, and no answer up to a day moves when later bars are
       added. A6 blind review. Model: opus.
-      {id: rungs-ten-trailing-lines; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-oscillator-kernel; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, lab/fast_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_alphatrend_chandelier_and_the_tracker_each_buy_and_sell_on_a_case_worked_by_hand}
+      {id: rungs-ten-trailing-lines; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-oscillator-kernel; waits: 2026-12-15; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_alphatrend_chandelier_and_the_tracker_each_buy_and_sell_on_a_case_worked_by_hand}
 - [ ] **His ten video strategies run through the five checks as a set of their own** (RUNGS; his Sat 12 Dec "run them through L5 ... probably after epon"; EPON is stopped, his 13 Dec, so the new ladder judges them). Root: set TEN, its ten
       rows named before any result as set LEV's are, on every line EPON runs, on its own register, judged by the new ladder
       once every planted world is right. Its count of rules tried is ten, with every look EPON already had at the same rule still

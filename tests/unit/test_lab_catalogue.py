@@ -18,7 +18,6 @@ from desk.store import Bar
 from desk.strategy import Rule, Timeframe, _run
 from lab import cell, ladder_epon, rulebook
 from lab.blocks import BLOCKS
-from lab.fast import FIRES
 from lab.spec import Holding, Spec, SpecRule, ratio_bars
 
 BOOK = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
@@ -148,7 +147,7 @@ def test_the_overnight_baseline_buys_every_close_and_holds_one_night() -> None:
     assert {spec.name, day.name} == NIGHTS and day.name not in ladder_epon.eponymous()
     assert "row 101 of set-catalogue.md" in spec.source and spec.params["exit"] == {}
     assert "overnight_baseline" not in ladder_epon.eponymous()
-    assert "after_one_night" not in BLOCKS.keys() | FIRES.keys()
+    assert "after_one_night" not in BLOCKS
     for seed in range(5):
         bars = _bars(seed, 300)
         days = [bar.day for bar in bars]
