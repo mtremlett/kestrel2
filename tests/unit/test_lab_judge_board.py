@@ -29,3 +29,34 @@ def test_a_strategys_file_dated_after_its_first_run_is_refused() -> None:
             jb.accept(_file(late), first)
     with pytest.raises(jb.Refused, match="trend blend: no settings"):
         jb.accept({}, first)
+
+
+def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_dates_its_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each row is that strategy's own holdings, every standing rung's answer and its day."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    import numpy as np
+
+    from desk.store import Bar
+    from lab import judge_strategies, universe
+
+    everything = lambda c: np.full(c.shape, 900, dtype=np.int64)  # noqa: E731
+    nothing = lambda c: np.zeros(c.shape, dtype=np.int64)  # noqa: E731
+    both = {"all in": everything, "idle": nothing}
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", both)
+    monkeypatch.setattr(jb, "THE_FOUR", both)
+    lines = universe.UNIVERSE[:10]
+    asked: list[str] = []
+    days = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(420)) if d.weekday() < 5]
+
+    def door(line: object) -> list[Bar]:
+        asked.append(str(line))
+        return [Bar(d, *(Decimal(10000 + 20 * i),) * 4, 0) for i, d in enumerate(days)]
+
+    got = jb.rows(door, lines, RAN)
+    assert len(asked) == 10
+    assert got[0].startswith("all in: costs yes (floor 0.0)") and got[0].endswith(f"judged {RAN}")
+    assert got[1].startswith("idle: costs no (floor 0.0)") and got[1].endswith(f"judged {RAN}")

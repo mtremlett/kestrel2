@@ -119,7 +119,11 @@ def market(seed: int, plant: Plant) -> World:
     """A planted market as the command hands it to a rung: each line the units or the histories
     reader refuses is left out, and the other lines go on; a split on record is mended in the days
     before it."""
-    world = make(seed, plant)
+    return mend(make(seed, plant))
+
+
+def mend(world: World) -> World:
+    """A market, planted or real, as a rung is handed it: the readers' refusals left out."""
     left = read_units(world).left + read_histories(world).left
     out = {int(x.line.split("-")[1]) for x in left}
     keep = [i for i in range(world.prices.shape[0]) if i not in out]
@@ -129,12 +133,24 @@ def market(seed: int, plant: Plant) -> World:
     return replace(world, returns=world.returns[keep], prices=prices[keep])
 
 
+def standing(rungs: tuple[Rung, ...], table: dict[str, Column]) -> tuple[Rung, ...]:
+    """The rungs whose answers are all right: the ones that stand and may judge a strategy."""
+    return tuple(r for r in rungs if not faults(r, table.get(r.name)))
+
+
 def show(
     name: str, rungs: tuple[Rung, ...], table: dict[str, Column], run: Callable[[Rung], bool]
 ) -> str:
     """A strategy's row: each rung whose answers are all right, its answer and reason (its marks)
     as the rung itself gave it; the rest counted. A pass is read only with no rung to come."""
-    open_ = [(r, run(r)) for r in rungs if not faults(r, table.get(r.name))]
+    return row(name, rungs, standing(rungs, table), run)
+
+
+def row(
+    name: str, rungs: tuple[Rung, ...], up: tuple[Rung, ...], run: Callable[[Rung], bool]
+) -> str:
+    """A strategy's row from the rungs already found standing, so a board checks them once."""
+    open_ = [(r, run(r)) for r in up]
     cells = "; ".join(
         f"{r.name} {'yes' if got else 'no'} ({', '.join(f'{k} {v}' for k, v in r.marks)})"
         for r, got in open_
