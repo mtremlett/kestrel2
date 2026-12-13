@@ -12,9 +12,10 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from desk import bars, listing, paper, venues
 from desk.bars import Five
@@ -92,37 +93,9 @@ def ibkr(
     listings are read once, from the desk's kept ones in home. A line the answer leaves silent is
     asked once for IBKR's history bar (`history`, else the same question), returned as `History`;
     one whose farm the gateway reports down is a `Gap`; else the refusal names the history wait."""
-    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()  # a lone asker keeps CLIENT
-    for client in reversed(ROUND_CLIENTS):
-        free.put(paper.Door(client))
-    door = _door(home, wait, listed, paper.Door(CLIENT))
-
-    def ask(line: Line, now: datetime) -> tuple[Five, ...]:
-        one = door(line, now)
-        mine = (
-            free.get()
-        )  # at most SIDE_BY_SIDE asks run at once (`keeper_live.together`), so one is always free
-        try:
-            got = _answered(line, one, mine, newest, history or newest)
-        finally:
-            free.put(mine)
-        scale = one.magnifier
-        out = tuple(
-            replace(
-                b,
-                open=b.open / scale,
-                high=b.high / scale,
-                low=b.low / scale,
-                close=b.close / scale,
-            )
-            for b in got
-            if b.start + BAR <= now
-            and (session := venues.open_at(line.venue, b.start))
-            and b.start < session.close
-        )
-        return History(out) if isinstance(got, History) else out
-
-    return ask
+    return _asker(
+        BY_FIVES, home, wait, listed, newest, history, ROUND_CLIENTS, TRADED, lambda *_: HEAL
+    )
 
 
 class History(tuple[Five, ...]):
@@ -135,26 +108,95 @@ class Gap(ValueError):
     for the backfill's ranked sources to fill; no bar is written."""
 
 
+@dataclass(frozen=True)
+class Size:
+    """What differs between the questions: the bar's label and length, the seconds its question
+    may wait in all, and whether a silent answer is asked once again (as IBKR's history bar)."""
+
+    label: str
+    bar: timedelta
+    seconds: float
+    again: bool
+
+
+BY_FIVES = Size("5 mins", BAR, ROUND_SECONDS, True)
+BY_MINUTES = Size("1 min", MINUTE, MINUTE_SECONDS, False)
+
+
+def _asker(
+    size: Size,
+    home: Path,
+    wait: Wait,
+    listed: Callable[..., dict[str, listing.Listing | listing.Unlisted]],
+    newest: Callable[..., tuple[Any, ...]],
+    history: Callable[..., tuple[Any, ...]] | None,
+    clients: tuple[int, ...],
+    lines: tuple[Line, ...],
+    reach: Callable[[Line, datetime], int],
+) -> Callable[[Line, datetime], tuple[Any, ...]]:
+    """The one question of a line's ended bars, at either size: up to len(clients) run at once,
+    each on its own client id; `reach` is how much each asks for (bars or seconds)."""
+    doors = [paper.Door(client) for client in clients]
+    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()
+    for spare in reversed(doors):
+        free.put(spare)
+    door = _door(home, wait, listed, doors[0], lines)
+
+    def ask(line: Line, now: datetime) -> tuple[Any, ...]:
+        mine = free.get()  # the caller asks at most len(clients) at once, so one is free
+        try:  # the id is put back whatever fails, and the listing is read on it too
+            one = door(line, now, mine)
+            got = _answered(line, one, mine, size, newest, history or newest, reach(line, now))
+        finally:
+            free.put(mine)
+        scale = one.magnifier
+        out = tuple(
+            replace(
+                b,
+                open=b.open / scale,
+                high=b.high / scale,
+                low=b.low / scale,
+                close=b.close / scale,
+            )
+            for b in got
+            if b.start + size.bar <= now
+            and (session := venues.open_at(line.venue, b.start))
+            and b.start < session.close
+        )
+        return History(out) if isinstance(got, History) else out
+
+    return ask
+
+
 def _answered(
-    line: Line, one: listing.Listing, mine: paper.Door, newest: Newest, history: Newest
-) -> tuple[Five, ...]:
-    """A line's bars as the broker gives them; if silent, its history bar asked once, and marked."""
-    words = _unanswered(line, "5 mins")
+    line: Line,
+    one: listing.Listing,
+    mine: paper.Door,
+    size: Size,
+    newest: Callable[..., tuple[Any, ...]],
+    history: Callable[..., tuple[Any, ...]],
+    amount: int,
+) -> tuple[Any, ...]:
+    """A line's bars as the broker gives them; if silent and the size asks again, its history bar
+    asked once, and marked."""
+    words = _unanswered(line, size.label)
     try:
-        if got := newest(line, one.contract, one.exchange, HEAL, mine):
+        got = newest(line, one.contract, one.exchange, amount, mine)
+        if got or not size.again:
             return got
         fault: Exception = ValueError("no bars")
     except TimeoutError as err:  # the whole wait is spent: asking again would double it
-        raise ValueError(f"{words}: timed out after {ROUND_SECONDS:g} seconds ({err})") from err
+        raise ValueError(f"{words}: timed out after {size.seconds:g} seconds ({err})") from err
     except (OSError, ValueError) as err:
         fault = err
     if down := FARM_DOWN.search(str(fault)):
         raise Gap(f"{words}: gap, {down['farm']} reports {down['code']} (down)") from fault
-    try:
-        if got := history(line, one.contract, one.exchange, HEAL, mine):
-            return History(got)
-    except (OSError, ValueError) as err:
-        raise ValueError(f"{words}: {fault}; asked again: {err}") from err
+    if size.again:
+        try:
+            if got := history(line, one.contract, one.exchange, amount, mine):
+                return History(got)
+        except (OSError, ValueError) as err:
+            raise ValueError(f"{words}: {fault}; asked again: {err}") from err
     raise ValueError(f"{words}: {fault}")
 
 
@@ -233,40 +275,12 @@ def minutes(
     clients: tuple[int, ...] = MINUTE_CLIENTS,
 ) -> Callable[[Line, datetime], tuple[Timed, ...]]:
     """The question of a line's ended one-minute bars since the last held in hot (an hour's if
-    none), in the line's own currency. Refusals are worded as the five-minute question's. Up to
-    len(clients) questions may run at once, each on its own client id."""
-    doors = [paper.Door(client) for client in clients]
-    free: queue.LifoQueue[paper.Door] = queue.LifoQueue()
-    for spare in reversed(doors):
-        free.put(spare)
-    door = _door(home, wait, listed, doors[0], POLLED_LINES)
+    none), in the line's own currency. Refusals are worded as the five-minute question's."""
 
-    def ask(line: Line, now: datetime) -> tuple[Timed, ...]:
-        mine = free.get()  # the caller asks at most len(clients) at once, so one is free
-        try:  # the id is put back whatever fails, and the listing is read on it too
-            one = door(line, now, mine)
-            back = now - timedelta(seconds=MOST)
-            held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
-            since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
-            try:
-                got = newest(line, one.contract, one.exchange, min(max(since, 120), MOST), mine)
-            except (OSError, ValueError) as fault:
-                raise ValueError(f"{_unanswered(line, '1 min')}: {fault}") from fault
-        finally:
-            free.put(mine)
-        scale = one.magnifier
-        return tuple(
-            replace(
-                b,
-                open=b.open / scale,
-                high=b.high / scale,
-                low=b.low / scale,
-                close=b.close / scale,
-            )
-            for b in got
-            if b.start + MINUTE <= now
-            and (session := venues.open_at(line.venue, b.start))
-            and b.start < session.close
-        )
+    def reach(line: Line, now: datetime) -> int:
+        back = now - timedelta(seconds=MOST)
+        held = bars.timed(hot, line, MINUTES, back, now) if hot.is_file() else ()
+        since = int((now - held[-1].start).total_seconds()) + 60 if held else FIRST
+        return min(max(since, 120), MOST)
 
-    return ask
+    return _asker(BY_MINUTES, home, wait, listed, newest, None, clients, POLLED_LINES, reach)
