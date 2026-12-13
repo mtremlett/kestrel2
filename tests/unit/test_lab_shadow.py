@@ -21,7 +21,15 @@ from lab import shadow
 LINE = next(x for x in LINES if x.venue == "LSE" and x.currency == "GBP" and x.leverage == 1)
 START = date(2020, 1, 6)
 OPENS = [100, 100, 100, 120, 130, 130, 130]  #: each day closes 2 under its open
-BANNED = {"desk.broker", "desk.paper", "desk.book", "desk.live", "desk.placing", "desk.day_send"}
+BANNED = {
+    "desk.broker",
+    "desk.paper",
+    "desk.book",
+    "desk.live",
+    "desk.placing",
+    "desk.day_send",
+    "desk.messenger",
+}
 
 
 def _bars(opens: list[int]) -> list[Bar]:
@@ -103,60 +111,68 @@ def test_a_foreign_line_is_priced_at_each_days_own_rate_and_a_day_without_one_is
         shadow.board(bars, START, {}, rule)
 
 
+DAYS = [date(2026, 12, d) for d in (10, 11, 14, 15, 16)]  #: the first day is the 14th
+HOLED = LINES[0]  #: its bar of the 15th is missing
+ONCE: dict[str, Any] = {
+    "a": type("In", (), {"step": lambda _s, bar, _h: bar.day >= shadow.FIRST_DAY})
+}
+
+
+def _read(day: date) -> Any:
+    def read(_: Path, line: Any) -> tuple[Bar, ...]:
+        keep = (d for d in DAYS if d <= day and (line, d) != (HOLED, DAYS[3]))
+        return tuple(Bar(d, p := Decimal(100 + 3 * DAYS.index(d)), p, p, p, 1000) for d in keep)
+
+    return read
+
+
+def _rate(_home: Path, day: date) -> Decimal:
+    return Decimal(80 + day.day) / 100
+
+
+def _at(monkeypatch: pytest.MonkeyPatch, root: Path, day: date, hour: int = 22) -> str:
+    monkeypatch.setattr(store, "daily", _read(day))
+    monkeypatch.setattr(keeper, "pound", _rate)
+    monkeypatch.setattr(shadow, "twenty", lambda: ONCE)
+    return shadow.run(root, root, datetime(day.year, day.month, day.day, hour, tzinfo=UTC))
+
+
+def test_the_days_board_is_printed_once_marked_to_send_and_the_command_needs_no_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    assert "told from 22:00" in _at(monkeypatch, tmp_path, DAYS[3], 21)
+    assert (
+        _at(monkeypatch, tmp_path, date(2026, 12, 11))
+        == "shadow: no accounts are kept for 2026-12-11"
+    )
+    assert not list(tmp_path.iterdir())  # no board, no mark, nothing kept
+    first = _at(monkeypatch, tmp_path, DAYS[2])
+    assert first.startswith(shadow.SEND) and first.count(shadow.SEND) == 1  # one marked block
+    again = _at(monkeypatch, tmp_path, DAYS[2])  # run twice the same day: the words, no mark
+    assert again == first.removeprefix(shadow.SEND) and shadow.SEND not in again
+    assert _at(monkeypatch, tmp_path, DAYS[3]).startswith(shadow.SEND)  # the next day, marked
+    assert not _reaches(Path(shadow.__file__).read_text(encoding="utf-8"))
+
+
 def test_the_twenty_accounts_go_on_each_day_from_one_first_day_and_are_told_to_him_once(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    days = [date(2026, 12, d) for d in (10, 11, 14, 15, 16)]  #: the first day is the 14th
-    holed = LINES[0]  #: its bar of the 15th is missing
-    prices = {d: 100 + 3 * n for n, d in enumerate(days)}
-
-    class In:
-        def step(self, bar: Bar, _holding: bool) -> bool:
-            return bar.day >= shadow.FIRST_DAY
-
-    once: dict[str, Any] = {"a": In}
-
-    today = [days[-1]]  #: the newest day the store holds
-
-    def read(_: Path, line: Any) -> tuple[Bar, ...]:
-        keep = (d for d in days if d <= today[0] and (line, d) != (holed, days[3]))
-        return tuple(Bar(d, p := Decimal(prices[d]), p, p, p, 1000) for d in keep)
-
-    def rate(_home: Path, day: date) -> Decimal:
-        return Decimal(80 + day.day) / 100
-
-    monkeypatch.setattr(store, "daily", read)
-    monkeypatch.setattr(keeper, "pound", rate)
-    monkeypatch.setattr(shadow, "twenty", lambda: once)
-    sent: list[str] = []
-
-    def post(text: str) -> int:
-        sent.append(text)
-        return len(sent)
-
-    def at(day: date) -> str:
-        today[0] = day
-        return shadow.run(
-            tmp_path, tmp_path, datetime(day.year, day.month, day.day, 22, tzinfo=UTC), post
-        )
-
-    early = datetime(2026, 12, 15, 21, 59, tzinfo=UTC)
-    assert "told from 22:00" in shadow.run(tmp_path, tmp_path, early, post) and not sent
-    assert at(date(2026, 12, 11)) == "shadow: no accounts are kept for 2026-12-11" and not sent
-    first, second, third = at(days[2]), at(days[3]), at(days[4])
-    assert at(days[3]) == second and len(sent) == 3  # run twice, told once
-    assert f"{holed.symbol}: no bar for 2026-12-15" in second and "no bar" not in third
+    first, second, third = (
+        _at(monkeypatch, tmp_path, d).removeprefix(shadow.SEND) for d in DAYS[2:]
+    )
+    assert f"{HOLED.symbol}: no bar for 2026-12-15" in second and "no bar" not in third
     assert shadow.NO_ORDER in third and "first day 2026-12-14" in third
 
     def expect(last: int, left_out: Any) -> str:
-        today[0], bars = days[-1], {}
-        for ln in LINES:
-            got = tuple(b for b in read(tmp_path, ln) if b.day <= days[last])
-            bars[ln] = got
+        bars = {
+            ln: tuple(b for b in _read(DAYS[-1])(tmp_path, ln) if b.day <= DAYS[last])
+            for ln in LINES
+        }
         return shadow.render(
             shadow.board({k: v for k, v in bars.items() if k != left_out}, shadow.FIRST_DAY,
-                         {"USD": {d: rate(tmp_path, d) for d in days}}, once)
+                         {"USD": {d: _rate(tmp_path, d) for d in DAYS}}, ONCE)
         )  # fmt: skip
 
-    assert expect(2, None) in first and expect(3, holed) in second and expect(4, None) in third
+    assert expect(2, None) in first and expect(3, HOLED) in second and expect(4, None) in third
     assert expect(2, None) != expect(4, None)
