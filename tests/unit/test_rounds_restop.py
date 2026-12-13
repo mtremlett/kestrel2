@@ -549,6 +549,37 @@ def test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_o
     assert "C: its stop not moved" in named[f"{ids['C']}-stop"]
 
 
+@pytest.mark.parametrize("place", ["due stops", "raise to the buy price"])
+def test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, place: str
+) -> None:
+    """13 Dec: both asks for the broker's resting stops sat outside every guard, so one refused
+    list ended the pass unnamed. Refused at either, with two lines due: named in the broker's
+    words once a stop, the levels kept as they were, both stops owed, nothing moved, no fault."""
+    day_, names = LEVEL[0].day, "AB"
+    lines = [Line(n, "LSE", "GBP", 1) for n in names]
+    ids = {n: f"{day_:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), day_) for n in names]
+    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
+    raised = place == "raise to the buy price"
+    held = {f"{i}-stop": Decimal(36) for i in ids.values()} if raised else {}
+    held |= {f"{i}-risk": Decimal(4) for i in ids.values()} if raised else {}
+    keep(tmp_path / book.STOPS, [book.LEVELS, *held.items()])
+    if raised:
+        monkeypatch.setattr(restop, "_sold", lambda _r: {f"{i}-tp1": 3 for i in ids.values()})
+    broker = Mock()
+    broker.sides.side_effect = Disconnected("the gateway says 2110")
+    closes = {line: [Bar(day_, *(Decimal(40),) * 4, VOLUME)] for line in lines}
+    answers = list[book.Sent]()
+    restop.move(tmp_path, broker, lines, closes, Settings(Decimal(4750)), answers, day_)
+    said = {a.order_id: str(a.reason) for a in answers if a.order_id.endswith("-stop")}
+    assert sorted(said) == sorted(f"{i}-stop" for i in ids.values()), "each stop named once"
+    assert all("2110" in words for words in said.values()), said
+    assert not broker.restop.called and book.levels(tmp_path).keys() >= held.keys()
+    assert all(book.levels(tmp_path)[k] == v for k, v in held.items())
+    assert {f"{i}{restop.OWED_MARK}" for i in ids.values()} <= book.levels(tmp_path).keys()
+
+
 def test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover_alone(
     tmp_path: Path,
 ) -> None:
