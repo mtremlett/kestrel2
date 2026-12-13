@@ -123,9 +123,7 @@ def breadth(path: Path, lines: Sequence[Line]) -> dict[date, tuple[int, int]]:
     return {day: (up, down) for day, (up, down) in sorted(tally.items())}
 
 
-#: The ten kinds of asset the eight strategies are judged on, each with the US fund of the longest
-#: free history to judge on and the London fund a UK retail account may buy (chosen 13 Dec from the
-#: funds' own names; a London fund the broker does not know is refused by name, never swapped).
+#: Ten kinds of asset: the US fund of the longest free history, the London fund a UK account may buy.
 BROAD = {
     "US shares": ("VTI", "VUSA"),
     "other developed shares": ("EFA", "XMWX"),
@@ -143,8 +141,7 @@ AGREE, YEARS = 0.95, 2  #: below AGREE the London fund does not stand for its US
 
 @dataclass(frozen=True)
 class Stand:
-    """One kind of asset's two funds: each one's first day and holes, and how closely the monthly
-    returns in pounds agree over the months both traded (none: under YEARS years of them)."""
+    """One kind's two funds: first days, holes, and the monthly returns' agreement in pounds."""
 
     kind: str
     first: tuple[date, date]  #: the US fund's, then the London fund's
@@ -160,9 +157,7 @@ class Stand:
 
 
 def _returns(held: Sequence[Bar], pounds: Mapping[date, Decimal] | None) -> dict[int, float]:
-    """Each month's return (keyed year * 12 + month) from the month before it, on each month's
-    last close, in pounds when given the rate (pounds per dollar) of its day: a day with no rate is
-    left out, never guessed, and a month after a missing one has no return."""
+    """Monthly returns (key year * 12 + month) on last closes, in pounds given rates; none guessed."""
     last = {bar.day.year * 12 + bar.day.month: bar for bar in held}
     ends = {
         m: float(bar.close * (1 if pounds is None else pounds[bar.day]))
@@ -179,26 +174,21 @@ def stand(
     listed: Mapping[tuple[str, str], Line],
     missing: Callable[[Path, Line, date], Sequence[date]],
 ) -> tuple[Stand, ...]:
-    """Each kind's standing, read from the history database at path, its holes counted by
-    `missing` (given, so this module never reaches the ladder's imports). A kind short of a fund on
-    `listed`, or whose fund the database holds no bar of, raises LookupError naming the kind."""
+    """Each kind's standing from the history database at path, holes counted by `missing` (given,
+    so this module never reaches the ladder); a kind short of a held fund raises LookupError."""
     if not rates:
         raise LookupError("no rates: the pound table holds none, so no fund is read in pounds")
     found = []
     for kind, (us, london) in BROAD.items():
-        funds = [listed.get((us, "US")), listed.get((london, "LSE"))]
-        lines = [fund for fund in funds if fund is not None]
+        lines = [ln for ln in (listed.get((us, "US")), listed.get((london, "LSE"))) if ln]
         held = [database.daily(path, ln) for ln in lines]
         if len(lines) < 2 or not all(held):
             raise LookupError(f"{kind}: {us} or {london} is not held on the research list")
-        mine, theirs = (
-            _returns(held[0], rates),
-            _returns(held[1], rates if lines[1].currency == "USD" else None),
-        )
-        both = sorted(mine.keys() & theirs.keys())
-        agree = None
+        mine = _returns(held[0], rates)
+        theirs = _returns(held[1], rates if lines[1].currency == "USD" else None)
+        both, agree = sorted(mine.keys() & theirs.keys()), None
         if len(both) >= 12 * YEARS:
             agree = float(np.corrcoef([[mine[m] for m in both], [theirs[m] for m in both]])[0, 1])
-        us_holes, london_holes = (len(missing(path, ln, day)) for ln in lines)
-        found.append(Stand(kind, (held[0][0].day, held[1][0].day), (us_holes, london_holes), agree))
+        holes = (len(missing(path, lines[0], day)), len(missing(path, lines[1], day)))
+        found.append(Stand(kind, (held[0][0].day, held[1][0].day), holes, agree))
     return tuple(found)

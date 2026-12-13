@@ -17,11 +17,12 @@ loosened: the desk cannot import this module, so the rule can decide no trade.""
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import importlib
 import os
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -312,8 +313,6 @@ SMALLCAP600 = _lines(
 #: London's yardstick, the iShares FTSE 100, which the ladder sets a London line beside: studied,
 #: never traded here (it is also a trading line, so the instrument master's own line).
 YARDSTICKS = _lines("LSE", "GBP", "ISF")
-#: The broad funds beside the lists above: the US fund of each kind and the London fund a UK account
-#: may buy (`BROAD`), the rest of them kept so that each one's history is held.
 BROADS = _lines("US", "USD", "EWU DBC") + _lines("LSE", "GBP", "VUSA SGLN IWDP ERNS")
 BROADS += _lines("LSE", "USD", "IDTL XMWX EIMI CBU7 CMOD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
@@ -322,15 +321,7 @@ UNIVERSE = tuple(
         SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + RUSSELL + FTSE350 + ETFS + YARDSTICKS + BROADS
     )
 )
-
-
-def stand(
-    path: Path, day: date, rates: Mapping[date, Decimal], listed: Mapping[tuple[str, str], Line]
-) -> tuple[universe_parts.Stand, ...]:
-    """Each broad kind's standing, its holes counted by the history writer's own reading."""
-    return _stand(path, day, rates, listed, universe_history.missing)
-
-
+stand = functools.partial(_stand, missing=universe_history.missing)
 #: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
 #: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
 #: every span. Not in UNIVERSE: being watched widens no study.
@@ -462,8 +453,7 @@ LISTS = {
 
 
 def pound_gaps(path: Path, day: date) -> str:
-    """The pound's sessions with no rate held, named: their count and the latest three (a day the
-    Fed gave none; the ladder carries a UK-only holiday); empty when none."""
+    """The pound's sessions with no rate held: their count and the latest three; empty when none."""
     lost = universe_history.missing(path, POUND, day)
     last = ", ".join(map(str, lost[-3:]))
     return f"; the pound has no rate on {len(lost)} sessions, last {last}" if lost else ""
@@ -498,11 +488,7 @@ def nightly(
 
 def import_history(data: Path, day: date) -> str:
     """The yardsticks' and reference lines' sessions missing from the history database, named."""
-    return universe_history.run(
-        data / bars.LIVE,
-        (*YARDSTICKS, *REFERENCE),
-        day,
-    )
+    return universe_history.run(data / bars.LIVE, (*YARDSTICKS, *REFERENCE), day)
 
 
 if __name__ == "__main__":
@@ -520,11 +506,10 @@ if __name__ == "__main__":
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
         # loaded by name: an import line would make the ladder reach this list's code (lab.cell)
-        history_bars = importlib.import_module("lab.history_bars")
-
-        held = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
-        standing = stand(DATA / bars.LIVE, TODAY, history_bars.pounds(DATA), held)
-        sys.stdout.write(chr(10).join(s.says() for s in standing) + chr(10))
+        pounds = importlib.import_module("lab.history_bars").pounds(DATA)
+        listed = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
+        found = stand(DATA / bars.LIVE, TODAY, pounds, listed)
+        sys.stdout.write(chr(10).join(s.says() for s in found) + chr(10))
     elif sys.argv[1:] == ["noon"]:
         sys.stdout.write(universe_history.noon(DATA / bars.LIVE) + chr(10))
     else:

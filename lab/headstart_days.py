@@ -106,16 +106,9 @@ def matrix_rows(line: Line, folder: Path) -> list[Bar]:
     stamps = np.load(folder / f"{name}_ts.npy").tolist()
     table = np.load(folder / f"{name}_ohlcv.npy").T
     return [
-        Bar(
-            (bars.EPOCH + timedelta(milliseconds=at)).date(),
-            _d(row[0]),
-            _d(row[1]),
-            _d(row[2]),
-            _d(row[3]),
-            int(row[4]),
-        )
-        for at, row in zip(stamps, table, strict=True)
-        if np.isfinite(row).all()
+        Bar((bars.EPOCH + timedelta(milliseconds=at)).date(), _d(o), _d(h), _d(lo), _d(c), int(v))
+        for at, (o, h, lo, c, v) in zip(stamps, table, strict=True)
+        if np.isfinite((o, h, lo, c, v)).all()
     ]
 
 
