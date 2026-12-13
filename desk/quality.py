@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import sys
 import time as clocks
@@ -35,9 +34,9 @@ from desk import (
 )
 from desk.bars import Source
 from desk.gateway import Known
-from desk.keeper_receipt import RECEIPTS
 from desk.lines import LINES, POLLED_LINES, Line
-from desk.quality_kinds import TREAT, Finding, Kind
+from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
+from desk.quality_kinds import emptied as emptied
 from desk.quality_kinds import kind as kind
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Answer, Bar, Refused
@@ -422,7 +421,6 @@ def check_records(path: Path, lines: Iterable[Line], ask: backfill.Ask, now: dat
 
 
 BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alarm share it
-GOLDEN = ("SPY", "QQQ", "VUAG", "IITU")  #: always green, or the table says why (his 22 Nov)
 OFFERED = {"VUAG": ("1m", "15m", "30m", "4h")}  #: spans a line's venue never supplies: not a gap
 HOVER_SPANS = ("5m", "15m", "30m", "1h", "4h", "daily", "1wk", "1m")  #: every span, as stored
 REMIND = timedelta(minutes=30)  #: while red, one reminder this often
@@ -572,46 +570,6 @@ def silent_since(state: Path, broker: Known, now: datetime) -> datetime | None:
     return datetime.fromisoformat(held) if held else now
 
 
-class Emptied(NamedTuple):
-    """A venue whose five-minute round kept no line: since when, and the broker's words."""
-
-    since: datetime
-    venue: str
-    why: str
-
-
-ROUND = re.compile(r"(\w+): five-minute round: (\d+) of \d+ lines kept")
-BROKER_WORDS = re.compile(r"refused by the broker \((.*?)\);")
-FRESH = timedelta(minutes=30)  #: a round older than this says nothing of now
-
-
-def emptied(home: Path, now: datetime) -> Emptied | None:
-    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
-    such venue if several), and when its run of empty rounds began; None when every venue's newest
-    round kept lines or none ran within FRESH. The day's file is streamed whole, so the run's start
-    is never cut by a window; a round line in words it cannot read is a fault."""
-    days = sorted((home / RECEIPTS).glob("*.jsonl"), reverse=True)[:1]
-    state: dict[str, tuple[datetime, int, str, datetime]] = {}  # newest round and its run's start
-    for row in days[0].open(encoding="utf-8") if days else []:
-        try:
-            call = json.loads(row)
-        except json.JSONDecodeError:  # a row torn by a kill: the ones beside it speak
-            continue
-        at = datetime.fromisoformat(call["at"])
-        for words in (w for w in call["done"] if "five-minute round" in w):
-            if (m := ROUND.match(words)) is None:
-                raise ValueError(f"receipt at {at.isoformat()}: round in words unread: {words!r}")
-            why = BROKER_WORDS.search(words)
-            run = state[m[1]][3] if m[1] in state and not int(m[2]) and not state[m[1]][1] else at
-            state[m[1]] = (at, int(m[2]), why[1] if why else words, run)
-    found = [
-        Emptied(run, venue, said)
-        for venue, (at, kept, said, run) in state.items()
-        if not kept and now - at <= FRESH
-    ]
-    return max(found, key=lambda e: e.since) if found else None
-
-
 def quiet(said: Finding) -> bool:
     """Whether the finding is UNKNOWN for the Gateway's own nightly restart: never green, yet
     neither a red job nor an alarm, as only a Gateway down outside the restart reads RED."""
@@ -638,7 +596,13 @@ def hover(
     if emptied is not None:
         gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
         return Finding(f"data quality UNKNOWN: {gone}: {emptied.why}", Kind.EMPTIED), False
-    cells = [(f"{c.db}/{c.line.symbol}/{c.span}", c.line, c.why) for c in judged(paths, lines, now)]
+    every = judged(paths, lines, now)
+    apart = silent_lines(every, lambda line: _last_session(line, now))
+    cells = [
+        (f"{c.db}/{c.line.symbol}/{c.span}", c.line, c.why)
+        for c in every
+        if c.line.symbol not in apart
+    ]
     behind = sorted(
         {
             n.split("/")[0] + "/" + n.split("/")[-1]
@@ -655,6 +619,7 @@ def hover(
     share = 100 * (len(cells) - len(bad)) // max(len(cells), 1)
     said = f"data quality: {share}% fresh, {len(bad) - gap} faults, {gap} gaps, worst {worst}"
     said += f"; stale spans {', '.join(behind)}" if behind else ""
+    said += silent_words(apart)
     return Finding(said, first[2].kind if first else Kind.FRESH), not any(
         line.symbol in GOLDEN for _, line, _ in bad
     )
