@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 import pytest
 
@@ -26,7 +28,15 @@ def _follows(world: World, marks: dict[str, float]) -> bool:
 
 
 FOLLOW = Rung("follow", MARKS, _follows)
-RIGHT = (MARKS, {w: Answer(w.startswith("edge"), 1.0, 3) for w in PLANTED})
+OWN = {"none": "follow", "ride": "follow"}  #: the one rung that must refuse each market
+RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in PLANTED})
+
+
+@pytest.fixture(autouse=True)
+def _owners(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(judge, "OWNER", OWN)
+
+
 CALLS: list[str] = []  #: cleared by each test that reads it
 
 
@@ -74,3 +84,29 @@ def test_a_rung_opens_to_a_strategy_only_when_its_answers_are_right_and_never_re
         "follow": (MARKS, {**RIGHT[1], "edge-0.4": Answer(False, 1.0, 3)})
     }
     assert "1 rungs still to come" in judge.show("trend", (FOLLOW,), changed, _yes)
+
+
+def test_the_board_names_for_each_planted_market_the_one_rung_that_must_refuse_it() -> None:
+    """PF04 a market refused by another rung is wrong; PF05 a rung that refuses every true edge is
+    wrong on them; a rung broken on purpose is red on the board."""
+    other = Rung("other", MARKS, _no)
+    one = judge.board((FOLLOW,), 1)
+    assert set(one["follow"]) == set(PLANTED) and all(a == (1, 1) for a in one["follow"].values())
+    shut = judge.board((FOLLOW._replace(judge=_no), other), 1)  #: broken on purpose
+    assert shut["follow"]["edge-1.0"] == (0, 1) and shut["follow"]["none"] == (1, 1)
+    assert shut["other"]["none"] == (0, 1) and shut["other"]["edge-1.0"] == (0, 1)
+    assert "follow: edge-1.0 1/1" in judge.render(one)
+
+
+def test_one_rung_on_one_planted_market_answers_within_five_seconds() -> None:
+    """The board's smallest step: one rung on one seed of one market."""
+    began = time.perf_counter()  # clock: the limit the card sets
+    judge.board((FOLLOW,), 1)
+    assert time.perf_counter() - began < 5  # clock: the limit the card sets
+
+
+def test_one_rung_on_every_planted_market_answers_within_two_minutes() -> None:
+    """A rung on all its markets, three seeds each; every rung stays under ten minutes."""
+    began = time.perf_counter()  # clock: the limit the card sets
+    judge.board((FOLLOW,), 3)
+    assert time.perf_counter() - began < 120  # clock: the limit the card sets

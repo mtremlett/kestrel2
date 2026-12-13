@@ -4,7 +4,8 @@ messages that place an order and a stop, what the gateway says of orders by thei
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import BinaryIO, NamedTuple
 
@@ -19,6 +20,35 @@ GONE = frozenset({"Cancelled", "ApiCancelled"})
 OVER = GONE | {"Filled"}
 #: The broker's word for an order whose cancel is already asked: not working to cancel.
 ASKED = frozenset({"PendingCancel"})
+
+
+class NotCancelled(Exception):
+    """The broker refused to cancel an order of the desk's own, and still lists it working. It
+    carries the desk's ids of the orders cancelled in the same pass and of every one refused."""
+
+    def __init__(
+        self, why: str, cancelled: Sequence[str] = (), refused: Sequence[str] = ()
+    ) -> None:
+        super().__init__(why)
+        self.cancelled, self.refused = tuple(cancelled), tuple(refused)
+
+
+@dataclass(frozen=True)
+class Ended:
+    """What one pass of cancels came to, built where the cancel is sent (Paper._ended): the
+    broker's last word of each (by number), the desk's ids of the orders that ended, and of
+    those refused with the refusal's words. A pass with no refusal has no words."""
+
+    said: Mapping[str, str]
+    ended: tuple[str, ...] = ()
+    refused: tuple[str, ...] = ()
+    why: str = ""
+
+    def require(self) -> Mapping[str, str]:
+        """The broker's words of a pass none of which was refused, else NotCancelled."""
+        if self.why:
+            raise NotCancelled(self.why, self.ended, self.refused)
+        return self.said
 
 
 class Stop(NamedTuple):
