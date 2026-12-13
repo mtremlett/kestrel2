@@ -115,14 +115,14 @@ def run(
     rates: Rates,
     at: datetime,
     worlds: Sequence[int] = WORLDS,
-    planted: bool = False,
+    planted: str = "",
 ) -> Night:
     """THE ONE COMMAND. In each world a desk that holds nothing lives every session of the
     archive after the yardstick's first, on a book of its own thrown away; the night's one
     record is added to those kept under root, dated at, and given back. Red or green, it is
     kept. worlds are the numbers of the worlds to live: one alone is that world again. A world
-    in which the desk refuses to go on ends there, and is a promise broken. planted: the gap
-    promise is deliberately wrong by a penny, for a weekend's break (simcitycmd.breaks)."""
+    in which the desk refuses to go on ends there, and is a promise broken.
+    planted: the gap promise made wrong, for a weekend's break."""
     if at.utcoffset() != timedelta(0):
         raise ValueError(f"SimCity's night at {at}: not a time in UTC")
     path, rows = root / NIGHTS, [list(HEADER)]

@@ -20,6 +20,8 @@ T = TypeVar("T")
 Archive = Mapping[Line, Sequence[Bar]]
 THROUGH = "a gap opens below a resting stop"
 SELLS_AT_OPEN = "a gap through a stop sells at the open below it"  #: the promise a weekend breaks
+RECORDED = "the day of a gap through a stop is recorded"
+HALTS = "a gap past the loss limit halts buying as the stop's sale is collected"
 BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
 
 
@@ -49,8 +51,10 @@ def _through(life: _Life, on: date) -> bool:
     sold = [
         f for f in book.fills(life.desk) if f.symbol == symbol and f.day == on and f.quantity < 0
     ]
-    life.promise(SELLS_AT_OPEN, [f.price for f in sold] == [start + life.planted])
-    life.promise("the day of a gap through a stop is recorded", record.profit is not None)
+    life.promise(
+        SELLS_AT_OPEN, [f.price for f in sold] == [start + (life.planted == SELLS_AT_OPEN)]
+    )
+    life.promise(RECORDED, (record.profit is not None) != (life.planted == RECORDED))
     buys = {f.order_id: f for f in book.fills(life.desk) if f.quantity > 0}
     for sale in sold:
         if (buy := buys.get(sale.order_id.removesuffix("-stop"))) is None:
@@ -65,10 +69,8 @@ def _through(life: _Life, on: date) -> bool:
             orders.stop_under(line, buy.price),
         )
         halted = halt.gaps_on(life.desk, sale.order_id)
-        life.promise(
-            "a gap past the loss limit halts buying as the stop's sale is collected",
-            halted == orders.gapped(priced, sale.price, life.room),
-        )
+        owed = orders.gapped(priced, sale.price, life.room)
+        life.promise(HALTS, halted == (owed != (life.planted == HALTS)))
     return True
 
 
