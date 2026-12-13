@@ -410,6 +410,12 @@ def test_what_was_asked_is_kept_when_the_asker_breaks(
     assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
 
 
+def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
+    (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
+    rig.run()
+    assert rig.asked and rig.notes()["asked"]
+
+
 def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:
     """A roll leaves such a row for each span it looked for (1,453 weeklies on 13 Dec)."""
     with closing(sqlite3.connect(rig.long)) as db:

@@ -264,7 +264,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     """One store batch, its words said after the pass's own: what the store owes in order, as many
     pages as its time holds, asked, written, rolled. `simcity`: it is on; `room`: seconds left."""
     notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}}
-    if given.notes.exists():
+    with suppress(FileNotFoundError, ValueError):  # none yet, or cut short by a kill: ask anew
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
     venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
     due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
@@ -285,9 +285,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     try:
         given.fetch(asks, b.answer, open_, b.late)
         b.roll(wants)
-    finally:  # what was asked is kept whatever broke, whole or not at all
-        (part := given.notes.with_suffix(".part")).write_text(json.dumps(notes), "utf-8")
-        part.replace(given.notes)
+    finally:  # what was asked is kept whatever broke
+        given.notes.write_text(json.dumps(notes), "utf-8")
     after = scan(home / bars.HISTORY, due) if row["bars"] or row["rolled"] else seen
     row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
     given.record(row)
