@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import inspect
 import io
-import time
+import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -279,13 +279,17 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
 def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_every_line(
     tmp_path: Path,
 ) -> None:
-    """A history farm that takes `slow` seconds for each question cost a 13-line round 13 waits
-    (08:04, 11 Dec: 0 of 13 kept): the lines ask side by side, each on its own client id."""
-    slow, lines = 0.3, [Line(f"L{n:02d}", "LSE", "GBP", 1) for n in range(13)]
+    """A history farm that answers slowly cost a 13-line round 13 waits (08:04, 11 Dec: 0 of 13
+    kept): the lines ask side by side, each on its own client id. The first SIDE_BY_SIDE questions
+    each wait for all the others to be asked: a round that asks one line at a time never meets."""
+    lines = [Line(f"L{n:02d}", "LSE", "GBP", 1) for n in range(13)]
     seen: list[int] = []
+    meet, asked = threading.Barrier(live.SIDE_BY_SIDE, timeout=30), []
 
     def newest(line: Line, _c: str, _r: str, _n: int, door: Any) -> tuple[Five, ...]:
-        time.sleep(slow)
+        asked.append(line.symbol)
+        if len(asked) <= live.SIDE_BY_SIDE:
+            meet.wait()
         seen.append(door.client)
         if line.symbol == "L07":
             raise ValueError("no market data")
@@ -298,9 +302,7 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
         lambda *_, **__: {ln.symbol: PENCE for ln in lines},
         lambda *_: (),  # the history farm is as silent for L07, at once
     )
-    started = time.monotonic()
     got = keeper_live._answered(lines, NOW, ask, live.SIDE_BY_SIDE, None)
-    assert time.monotonic() - started < slow * 3  # two waves of WIDTH lines, never thirteen waits
     assert [ln.symbol for ln, a in got.items() if isinstance(a, Refused)] == ["L07"]
     assert sum(not isinstance(a, Refused) for a in got.values()) == 12
     assert set(seen) <= set(live.ROUND_CLIENTS) and len(set(seen)) == live.SIDE_BY_SIDE
