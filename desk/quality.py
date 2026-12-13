@@ -279,20 +279,27 @@ def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
     pulls in their rank, the broker first and the free archives behind it, each answer written
     through the one writer under its own source until the cell is fresh: a feed that refuses
-    or answers behind is replaced by the next. A fresh cell asks nothing. What was written."""
-    wrote = []
+    or answers behind is replaced by the next. A fresh cell asks nothing, and a cell every pull
+    answered empty is kept and not asked again that day. What was written."""
+    wrote, names = [], [source for source, _ in pulls]
+    spent = backfill.cells_empty(path, names, now.date())
     for line in lines:
         for span in HOVER_SPANS:
-            if not _pulled(line, span) or not _wants(cell(path, line, span, now)):
+            skip = (line.symbol, span) in spent or not _pulled(line, span)
+            if skip or not _wants(cell(path, line, span, now)):
                 continue
+            answers = []
             for source, pull in pulls:
                 got = pull(line, span)
+                answers.append(got)
                 if isinstance(got, Refused) or not got:
                     continue
                 _write(path, source, line, span, got)
                 wrote.append(f"{line.symbol}/{span}: {source.value}")
                 if not _wants(cell(path, line, span, now)):
                     break
+            if pulls and not any(isinstance(a, Refused) or a for a in answers):
+                backfill.keep_cell_empty(path, line, span, names, now.date())
     return wrote
 
 
