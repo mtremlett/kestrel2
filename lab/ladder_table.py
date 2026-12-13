@@ -6,8 +6,9 @@ also judged pooled, one basket a rule.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from functools import partial
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from desk import keeper
@@ -17,6 +18,7 @@ from desk.store import Bar
 from lab import (
     basket,
     batch,
+    folds,
     history_bars,
     ladder,
     market,
@@ -181,10 +183,11 @@ def baskets(
         stressed, why = verdict.stress_answer(
             lines, Settings(CAPITAL), pounds, _made(rule, behind, bars), handed.books
         )
-        folded = verdict._folded(partial(verdict.pool, lines, pounds, behind.get(rule, ())))
+        book = basket.marked(held.values(), pounds)  #: the one pooled daily book, read once
+        folded = book_folds(held.values(), book)
         #: the folds and the stress are the rule's; the rest read on the trades alone
         ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
-        against = _against(firsts[0], bars, pounds, held.values())
+        against = _against(firsts[0], bars, pounds, held.values(), book)
         sessions = [b.day for b in against.bars]
         survived = basket.survival(list(held.values()), pounds, sessions, rule, (stressed, why))
         pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against, survived))
@@ -195,8 +198,29 @@ def baskets(
     ]
 
 
+def book_folds(
+    lines: Iterable[tuple[Verdict, Sequence[Bar]]], book: Mapping[date, Decimal]
+) -> tuple[Answer, str]:
+    """The rule's folds read from its pooled daily `book` (`basket.marked`), the very days the
+    retail rung reads: a quiet day of any line's bars is a day of nothing."""
+    kept = list(lines)
+    start = min(first.key.cell.start for first, _ in kept)
+    end = max(first.key.cell.end for first, _ in kept)
+    quiet = sorted({b.day for _, own in kept for b in own if start <= b.day <= end})
+    marks = dict.fromkeys(quiet, Decimal(0))
+    marks.update(book)
+    bought = [p.trade.bought for first, _ in kept for p in first.trades]
+    return verdict._folded(
+        lambda: folds.pool_book(start, end, marks, bought, len(kept), verdict.FOLDS)
+    )
+
+
 def _against(
-    first: Verdict, bars: Bars, pounds: Rates, lines: Iterable[tuple[Verdict, Sequence[Bar]]]
+    first: Verdict,
+    bars: Bars,
+    pounds: Rates,
+    lines: Iterable[tuple[Verdict, Sequence[Bar]]],
+    book: Mapping[date, Decimal],
 ) -> basket.Against:
     """The market a basket is set beside: its first line's venue's (`ladder.MARKETS`), its bars
     and the pound rates; a market the keeper refuses is one with no bars, the retail rung's gap."""
@@ -208,7 +232,7 @@ def _against(
         held = ()
     kept = list(lines)  #: read twice: the book's marks, the lines held equally
     own = tuple((one.key.cell.line, seen) for one, seen in kept)
-    return basket.Against(beside, held, pounds, basket.marked(kept, pounds), own)
+    return basket.Against(beside, held, pounds, book, own)
 
 
 def tapes_held(home: Path) -> str:
