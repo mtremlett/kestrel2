@@ -3198,7 +3198,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       on or before the last day held, so a sale on a day that market is shut is put one past the end, and `book_fall._book` drops it: a loss unseen. The window ends at
       the next session, as `spread` books it. A6 blind review.
       {id: rungs-survival-keeps-last-shut-day; outcome: ag; evidence: his-2026-12-12; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_loss_sold_on_a_day_the_market_is_shut_is_in_the_survival_book}
-- [ ] **A modelled leveraged history is whole days, not closes alone** Root: `leveraged.model` gives closes; a rule and its stop read the open, high and low.
+- [x] **A modelled leveraged history is whole days, not closes alone** Root: `leveraged.model` gives closes; a rule and its stop read the open, high and low.
       Each is its own move from the index fund's close before, times the multiple, less that day's cost; the closes do not move. A day whose low would wipe the fund out
       is refused as its close is. A6 blind review.
       {id: rungs-leveraged-whole-days; outcome: ag; evidence: his-2026-12-12; files: lab/leveraged.py, tests/unit/test_lab_leveraged.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_day_carries_its_open_high_and_low_by_the_multiple}
