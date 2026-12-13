@@ -1,0 +1,101 @@
+"""The twenty shadow books: each strategy's own account, worked by hand, never reaching a broker."""
+
+from __future__ import annotations
+
+import ast
+import socket
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from desk.lines import LINES
+from desk.orders import Leg, charges
+from desk.store import Bar
+from lab import shadow
+
+LINE = next(x for x in LINES if x.venue == "LSE" and x.currency == "GBP" and x.leverage == 1)
+START = date(2020, 1, 6)
+OPENS = [100, 100, 100, 120, 130, 130, 130]  #: each day closes 2 under its open
+BANNED = {"desk.broker", "desk.paper", "desk.book", "desk.live", "desk.placing", "desk.day_send"}
+
+
+def _bars(opens: list[int]) -> list[Bar]:
+    return [
+        Bar(START + timedelta(days=n), Decimal(p), Decimal(p), Decimal(p - 2), Decimal(p - 2), 1000)
+        for n, p in enumerate(opens)
+    ]
+
+
+class _Until:
+    """A planted rule: in the market while the day is before its last, whatever the bar says."""
+
+    def __init__(self, last: int) -> None:
+        self.last = START + timedelta(days=last)
+
+    def step(self, bar: Bar, _holding: bool) -> bool:
+        return bar.day < self.last
+
+
+def _reaches(source: str) -> set[str]:
+    """The modules a source imports that open a way to a broker."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            found |= {f"{node.module}.{a.name}" for a in node.names} | {node.module}
+        elif isinstance(node, ast.Import):
+            found |= {a.name for a in node.names}
+    return found & BANNED
+
+
+def test_twenty_strategies_each_keep_their_own_account_and_no_order_leaves_the_machine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(*_: Any, **__: Any) -> None:
+        raise AssertionError("a send to the broker")
+
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    assert len(shadow.twenty()) == 20 and len(shadow.SIXTEEN) == 16
+    # two rules buy the same line the same day; each row is a sum worked by hand, costs in
+    rules: dict[str, Any] = {"a": lambda: _Until(2), "b": lambda: _Until(3)}
+    bars = {LINE: _bars(OPENS)}
+    a, b = shadow.board(bars, START, {}, rules)
+    buy = charges(LINE, Leg.BUY, 49, Decimal(100), Decimal(1)).total  # 49 = int(5000/100.5)
+    gains = {
+        a: 49 * 20 - buy - charges(LINE, Leg.SALE, 49, Decimal(120), Decimal(1)).total,
+        b: 49 * 30 - buy - charges(LINE, Leg.SALE, 49, Decimal(130), Decimal(1)).total,
+    }
+    assert {r.gain for r in (a, b)} == set(gains.values()) and (a.trades, b.trades) == (1, 1)
+    sale = charges(LINE, Leg.SALE, 49, Decimal(98), Decimal(1)).total  # day 1 closes at 98
+    assert a.worst_fall == b.worst_fall == 98 + buy + sale and a.first_day == START
+    # begun again, the same board; a later day never changes a day already kept
+    assert shadow.board(bars, START, {}, rules) == (a, b)
+    later = shadow.board({LINE: _bars(OPENS + [90, 80])}, START, {}, rules)
+    assert all(x.equity == y.equity[: len(x.equity)] for x, y in zip((a, b), later, strict=True))
+    # a send to a broker, planted, is refused; the module has none
+    assert _reaches("from desk.broker import Broker\n") == {"desk.broker"}
+    assert not _reaches(Path(shadow.__file__).read_text(encoding="utf-8"))
+
+
+def test_the_board_says_on_every_row_it_is_not_judged_and_the_twenty_run() -> None:
+    prices = [100 + (n * 7) % 23 + n // 5 for n in range(260)]
+    rows = shadow.board({LINE: _bars(prices)}, START + timedelta(days=210), {})
+    assert [r.name for r in rows] == sorted(shadow.twenty())
+    text = shadow.render(rows).splitlines()
+    assert len(text) == 20 and all(shadow.SAYS in line for line in text)
+
+
+def test_a_foreign_line_is_priced_at_each_days_own_rate_and_a_day_without_one_is_refused() -> None:
+    us = next(x for x in LINES if x.venue == "US" and x.currency == "USD" and x.leverage == 1)
+    rule: dict[str, Any]
+    bars, rule = {us: _bars(OPENS)}, {"a": lambda: _Until(9)}
+    rates = {START + timedelta(days=n): Decimal("0.8") for n in range(7)}
+    (now,) = shadow.board(bars, START, {"USD": rates}, rule)
+    later = {**rates, START + timedelta(days=5): Decimal("0.5")}
+    (then,) = shadow.board(bars, START, {"USD": later}, rule)
+    assert now.equity[:5] == then.equity[:5] and now.equity[5:] != then.equity[5:]
+    with pytest.raises(ValueError, match="no rate of pounds to USD"):
+        shadow.board(bars, START, {}, rule)
