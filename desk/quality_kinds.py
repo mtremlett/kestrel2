@@ -57,3 +57,8 @@ class Finding(str):
         held = super().__new__(cls, words)
         held.kind, held.first = kind, first
         return held
+
+
+def kind(why: Finding) -> str:
+    """The kind of a red cell for the greenkeeper (`quality.kind`): its word from the table."""
+    return TREAT[why.kind].label
