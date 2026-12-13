@@ -2,8 +2,8 @@
 the index's first bar (`lab/leveraged.py`), so a rule meets 2000 and 2008 though the real fund
 starts in 2010. Its days before the real fund's first are modelled, the real bars standing from
 there; the model stands only where it grows within a point a year of the real fund, else the real
-bars stand and the refusal's words come back. A modelled day has four prices alike, so a stop
-there is met at the close only. A modelled line is never one the desk can buy."""
+bars stand and the refusal's words come back. A modelled day carries its own open, high and
+low, so a stop there is met as on a real day. A modelled line is never one the desk can buy."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from desk.lines import Line
 from desk.store import Bar
 from lab import bills, history_bars, leveraged, universe
 from lab.batch import Bars
+from lab.leveraged import Day
 
 #: Each 2x or 3x line of the research list and the index fund it follows: (symbol, index, multiple).
 MODELLED = (
@@ -26,7 +27,9 @@ MODELLED = (
     ("SPXL", "SPY", 3),
 )
 FEE, SPREAD = Decimal("0.0095"), Decimal("0.005")  #: a year's fee and borrowing spread
-STOP_WORDS = "a modelled day has four prices alike: a stop there is met at the close only"
+STOP_WORDS = (
+    "a modelled day carries its own open, high and low: a stop there is met as on a real day"
+)
 
 
 def served(read: Bars, line: Line) -> tuple[Sequence[Bar], str]:
@@ -39,20 +42,20 @@ def served(read: Bars, line: Line) -> tuple[Sequence[Bar], str]:
         return own, ""
     by_symbol = {one.symbol: one for one in universe.UNIVERSE}
     try:
-        index = [(bar.day, bar.close) for bar in read(by_symbol[row[1]])]
+        index = [Day(b.day, b.open, b.high, b.low, b.close) for b in read(by_symbol[row[1]])]
         months = [bills.Month(bar.day, bar.close, "") for bar in read(bills.RATE_LINE)]
         fund = leveraged.model(index, months, row[2], FEE, SPREAD)
         fund = leveraged.checked(fund, [(bar.day, bar.close) for bar in own])
     except ValueError as refused:
         return own, f"{line.symbol} on its own history: {refused}"
-    join = dict(fund.closes).get(own[0].day)
+    join = {d.day: d.close for d in fund.days}.get(own[0].day)
     if join is None:
         return own, f"{line.symbol} on its own history: the model has no close on {own[0].day}"
     scale = own[0].close / join  #: the modelled days carried to meet the real fund's first close
     before = tuple(
-        Bar(d, c * scale, c * scale, c * scale, c * scale, 0)
-        for d, c in fund.closes
-        if d < own[0].day
+        Bar(d.day, d.open * scale, d.high * scale, d.low * scale, d.close * scale, 0)
+        for d in fund.days
+        if d.day < own[0].day
     )
     return (
         *before,
