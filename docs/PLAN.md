@@ -1102,22 +1102,17 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [x] **An intraday rule's new fills are priced at their line's own quoted spread and a daily rule's are not, while fills already in the ledger on lines with no quoted spread keep the price they were booked at, so the book still prices whole.**
       {id: money-intraday-fills-quoted-ledger; outcome: ag; evidence: his-2026-12-12; after: money-intraday-lines-quoted-first; files: desk/orders.py, desk/book_fills.py, tests/unit/test_orders.py, tests/unit/test_book_story.py; check: tests/unit/test_book_story.py::test_a_ledger_holding_an_intraday_fill_on_an_unquoted_line_still_prices_whole_and_a_new_intraday_fill_pays_its_quoted_spread}
 
-- [x] **A holding that is well up cannot fall back to a loss: its stop locks half the gain at five per cent up and three quarters at ten** (STP-03: "A green trade should not become a red one.")
-      Red record: none; his spec's own numbers, which the desk's stop does not yet keep (its trail is three ranges under the highest high and its first third sells at one R, so a line five per
-      cent up may still rest its stop under its buy). Wanted: every stop move a desk buy is due also takes the level that holds half the open gain once the line stands five per cent over its
-      buy, and three quarters at ten, never lower than the stop resting, the broker stop moved in the same pass; a zoo buy's own level is not touched. Written under the day's golden run:
-      its figures change only with a reason in the decisions record.
+- [x] **A holding that is well up cannot fall back to a loss: its stop locks half the gain at five per cent up and three quarters at ten** (STP-03)
       {id: money-stop-locks-the-gain; outcome: fl; evidence: his-2026-12-12; files: desk/restop.py, tests/unit/test_restop.py; check: tests/unit/test_restop.py::test_a_stop_locks_half_the_gain_at_five_per_cent_up_and_three_quarters_at_ten_and_never_falls}
 
-- [x] **A simulated week is judged by FIRST-LIGHT's own day clauses, and each drill turns exactly its own clause red** (TST-22: whole weeks, a UK bank holiday with the US open, a gap through a stop, a disconnect, a partial fill, a stale pound.)
-      Red record: none; SimCity lives each world day by day and tells its promises, but no night says per day which clause of a clean FIRST-LIGHT day held, so a drill turning the wrong clause, or none, goes unseen.
-      Wanted: the night's record names, for each world's week, the clauses that held each day; a clean world holds all of them, and each planted drill (one per kind above) turns its own clause red and no other.
-      The hundred worlds still fit the night's time. Sim fills stay apart from the paper ledger.
+- [x] **A simulated week is judged by FIRST-LIGHT's own day clauses, and each drill turns exactly its own clause red** (TST-22)
       {id: money-simulated-week-by-first-light-clauses; outcome: fl; evidence: his-2026-12-12; files: desk/simcity_night.py, desk/simcity_checks.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactly_its_own_red}
 - [ ] **On a weekend, the gap-through-a-resting-stop promise is broken once on purpose, and the deep line says one planted and one caught** re-cuts the set-aside money-weekend-breaks-built, which planted a break in all 48 promises in one session, 38 of them in files its card did not name. This starts with one promise in desk/simcity_checks.py, and the deep line says "Breaks: not built" today.
       {id: money-weekend-break-gap-stop; outcome: fl; files: desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-12; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught}
 - [ ] **A world can be lived with one planted break of the money path, and each of the 3 gap-through-a-stop promises turns red under its own break** the 3 gap promises of desk/simcity_checks.py:51-71 have never been seen to fail, so a gap that sold above the open, went unrecorded or skipped the loss-limit halt would pass the deep night unnoticed
     {id: money-breaks-gap-promises-planted; outcome: fl; files: desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_gaps.py; evidence: TST-20, the deep line says "Breaks: not built" (desk/simcitycmd.py:59); check: tests/unit/test_simcity_gaps.py::test_each_gap_promise_turns_red_under_its_own_planted_break}
+- [ ] **An intraday buy is refused, naming the index, when its market's index line is parked or has no bar of the session before, as the daily round already does** his 26 Nov market filter (R-RUNNER-544) holds in `rounds._market` only: the bar round hands `trend.refusal` the raw saved bars, so a parked index (absent) or a stale one (old bars) lets an intraday buy through on a market the desk would not buy into; sells and stops go on
+      {id: money-intraday-index-fresh; outcome: fl; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; evidence: his-2026-11-26; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_parked_or_stale_and_a_sell_still_goes}
 
 ## Phase 3 — the money path, on paper
 
