@@ -48,14 +48,9 @@ Options: move the SimCity start past 2019-06-18 (rejected: it hides the fault); 
 ### 2026-11-23 — #2098 (data-members): unmeasured sources named, never bought (DATA)
 Options: buy FTSE Russell/funds data (rejected: no paid data before profit; his 22 Nov "nothing parks on him but hard lines"); store by-date members in a file (left: the nightly line is the record for now); name them UNMEASURED in the nightly line (chosen).
 
-### 2026-11-26 — #2201 (R-RUNNER-522): only stale spans are named (DATA)
-Options: name held-but-behind spans only (chosen: they are faults; never-held spans are gaps, already counted, and the line stays short); name both; a new command. No new command.
+### 2026-11-26 — three settled keeper checks, folded (#2201, #2205, #2208)
 
-### 2026-11-26 — #2205 (R-RUNNER-525): a missing old bar is named, vouching not repeated (DATA)
-Options: judge vouching again for each old bar (rejected: the check must not repeat the adoption); name every old bar absent from the one store as missing, whether never vouched or lost (chosen). Checksums use 6-decimal prices.
-
-### 2026-11-26 — #2208 (R-RUNNER-524): the live-day copy is silent in `keep` (DATA)
-Options: add a report line, or stay silent. Silent keeps the output the runner and tests read unchanged. The `--live` one-minute round does not copy; the next five-minute round does.
+Settled: only held-but-behind spans are named stale; a missing old bar is named, vouching not judged again; the live-day copy is silent in `keep`. Git keeps every word.
 
 ### 2026-11-29 — the keeper receipt is never replaced under a reader (DATA, #2587)
 
@@ -798,3 +793,6 @@ Decided on his standing ruling ("always go with recommended"). Options: (a) keep
 
 ## 12 Dec: years of five- and one-minute bars (data-deep-minute-bars)
 Decided on his standing ruling ("always go with recommended"). `python -m desk.history_write deep <5m|1m> <first year> [pages]` walks each of `DEEP_LINES` back from the oldest broker bar the store holds, a page (30 days of five-minute, 7 of one-minute) on a conversation of its own ended at `ANSWER_SECONDS`, each page rolled over its own days from the Monday before. Options: one conversation for the whole walk (rejected: `ask` checks its 45 s only after a read), a page-count store file (rejected: the store's oldest bar is the place). An unheard or refused page ends that line, named; a desk round ends the run. data-quality-broker-silence stays the coordinator's (FAILURE_PATTERNS.md outside the claim). Found, not fixed: `held` asks `bars.sources` with "5m", a KeyError its LookupError catch reads as "nothing held". Check: `test_a_deep_pull_stopped_part_way_goes_on_where_it_stopped_and_asks_no_page_twice`. 12 Dec, data-archive-refusal-asked-capped: Decided on his standing ruling ("always go with recommended"). Options: (a) keep asking an archive-refused line on every call (32 asks a day for 14 lines); (b) ask it on the same `TRIES` calls as a parked line, then leave it until tomorrow's first call. Took (b) in `keeper_round._due`; a line the broker alone never answered is still asked on every call. Also for data-quality-broker-silence: the pattern-15 twin line naming `desk/backfill.py` is on main and `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` already passes there, so nothing was left to build. Check: `test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date`. 13 Dec, data-headstart-lock-one-line-at-a-time: Decided on his standing ruling ("always go with recommended"). Options: (a) one round for the whole old-store import (a keeper round refused "held by: job headstart" for all of it); (b) one round a line in `headstart.adopt`. Took (b). Cost, said: a crash between two lines leaves the earlier lines in and `held` (any line holds the source) skips the store on the re-run: found, not fixed. Check: `test_a_keeper_round_begins_between_two_lines_of_an_old_stores_import`.
+
+## 13 Dec: a cell every pull answered empty rests the day (data-cell-answered-empty-not-asked-again)
+`fill_cells` keeps a (line, span) cell all its pulls answered empty in `<db>.cells.jsonl` (backfill.keep_cell_empty) and skips it until tomorrow. Options: keep it in memory (rejected: each pass is a new process), or beside the database as the daily holes are (chosen); a refusal is no answer and is asked again. His standing "always go with recommended". data-quality-broker-silence stays held: it needs FAILURE_PATTERNS.md, outside every lane claim; the coordinator writes the pattern-15 twin line first.

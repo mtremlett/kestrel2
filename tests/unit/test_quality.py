@@ -636,6 +636,33 @@ def test_a_failing_feed_is_replaced_from_the_ranked_second_source(
     assert ("archive", "15m") not in asked and ("broker", "15m") not in asked
 
 
+def test_an_intraday_cell_every_pull_answered_empty_is_not_asked_again_that_day(
+    tmp_path: Path,
+) -> None:
+    path, asked = seeded(tmp_path, set()), []
+
+    def pull(name: str, answer: object):  # type: ignore[no-untyped-def]
+        def ask(_line: object, span: str) -> object:
+            asked.append((name, span))
+            return answer
+
+        return ask
+
+    pulls = ((bars.Source.IBKR, pull("broker", [])), (bars.Source.BACKFILL, pull("archive", [])))
+    quality.fill_cells(path, [SPY], pulls, NOW)
+    first = len(asked)
+    assert first and ("archive", "15m") in asked
+    quality.fill_cells(path, [SPY], pulls, NOW)
+    assert len(asked) == first  # the second pass of the day asks nothing
+    quality.fill_cells(path, [SPY], pulls, NOW + timedelta(1))
+    assert len(asked) == 2 * first  # tomorrow it asks again
+    asked.clear()  # a refusal is not an answer: the refused cell is asked again
+    refusing = ((bars.Source.IBKR, pull("broker", Refused("no"))), pulls[1])
+    quality.fill_cells(path, [SPY], refusing, NOW + timedelta(2))
+    quality.fill_cells(path, [SPY], refusing, NOW + timedelta(2))
+    assert len(asked) == 2 * first
+
+
 def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:
     path, one = seeded(tmp_path, set()), Decimal(600)
     isf = next(line for line in LINES if line.symbol == "ISF")
