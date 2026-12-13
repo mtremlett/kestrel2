@@ -6,8 +6,9 @@ import time
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
-from lab import judge
+from lab import judge, judge_book, judge_costs
 from lab.judge import PLANTED, Answer, Rung
 from lab.worlds import BROKEN, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
 
@@ -176,3 +177,52 @@ def test_the_command_names_a_young_a_holed_and_a_wrongly_adjusted_line_and_judge
         "adjusted prices offered for a figure from traded prices"
         in judge.read_histories(make(0, Plant(None, fault="adjusted"))).left[0].why
     )
+
+
+def _only(world: str) -> tuple[Rung, judge.Column]:
+    """The costs rung asked of one planted world, and its column of the frozen answer."""
+    marks, answers = judge.DOOR_COLUMNS["costs"]
+    return judge.COSTS._replace(asked={world: judge.COSTED[world]}), (
+        marks,
+        {world: answers[world]},
+    )
+
+
+def test_an_edge_thinner_than_twice_its_costs_is_refused_over_many_planted_worlds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF30 costs are read at the desk's one schedule, doubled, never half of it; PF31 only that
+    schedule prices the verdict, no other broker's; PF32 the answer is the whole book's mean gain
+    with every cost doubled, shown with how many times costs could rise, never a raw figure."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)  #: the owners as shipped, costs-1.5 its own
+    rung, column = _only("costs-1.5")
+    assert column[1]["costs-1.5"].markets == 200  #: 200 seeded worlds, refused at the frozen rate
+    assert judge.faults(rung, column) == []
+    thin = judge.paid(judge.market(0, judge.COSTED["costs-1.5"]))
+    assert thin.times < 2 and thin.doubled <= 0  #: shown beside it: costs could rise under twice
+    assert judge.paid(make(0, Plant(None))).times == 0, "no edge: the gain is gone before costs"
+    seen: list[object] = []
+    real = judge_costs.read
+
+    def single(
+        closes: NDArray[np.int64], weights: NDArray[np.int64], capital: int, costs: judge_book.Costs
+    ) -> judge_costs.Read:
+        seen.append(costs)
+        got = real(closes, weights, capital, costs)
+        return judge_costs.Read(got.gain, got.gain, got.times)  #: only the single costs
+
+    monkeypatch.setattr(judge_costs, "read", single)
+    few = (column[0], {w: judge.Answer(a.passes, a.rate, 4) for w, a in column[1].items()})
+    assert judge.faults(rung, few) == ["costs: costs-1.5 must refuse 0.97"], "caught"
+    assert seen[0] == judge_book.Costs(), "the desk's one schedule, no other broker's"
+
+
+def test_an_edge_of_three_times_its_costs_passes_over_many_planted_worlds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    rung, column = _only("costs-3")
+    assert column[1]["costs-3"].markets == 200
+    assert judge.faults(rung, column) == []
+    three = judge.paid(judge.market(0, judge.COSTED["costs-3"]))
+    assert three.times > 2 and three.doubled > 0  #: costs could rise three times, shown beside it
