@@ -16,6 +16,7 @@ from desk.broker import Disconnected, Fill, Pretend
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Order, Settings
+from desk.placing import Unprotected
 from desk.store import Bar
 
 DAYS = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:23]
@@ -365,3 +366,38 @@ def test_a_link_lost_moving_one_lines_stop_names_that_line_and_every_other_stop_
     assert "2110" in str(told[0].reason)
     with pytest.raises(ValueError, match="2110"):
         restop.move(tmp_path, broker, flat)
+
+
+def test_a_stop_the_broker_will_not_raise_to_the_buy_is_named_and_the_other_lines_third_is_sold(
+    tmp_path: Path,
+) -> None:
+    """Pattern 20: A's first third is sold but its stop is refused at the buy price: no level is
+    kept for A, A is named once, and B after it still sells its third and has its stop raised.
+    R is 0.3, so +1R (10.4) comes before the 5% lock: only the raise to the buy price acts."""
+    lines = (LINE, Line("B", "LSE", "GBP", 1))
+    bars = [Bar(DAYS[i], *(Decimal(p),) * 4, 10**7) for i, p in enumerate(("10", "10.4", "10.4"))]
+    broker = Pretend(dict.fromkeys(lines, bars), {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    for n, line in enumerate(lines):
+        buy = Order(f"d-rule-{n}", line, 9, *map(Decimal, (10, 1, 9)), session=DAYS[0])
+        book.send(tmp_path, broker, buy, ROOM)
+    kept = book.levels(tmp_path)
+    for n in (0, 1):
+        kept |= {f"d-rule-{n}-stop": Decimal(9), f"d-rule-{n}-risk": Decimal("0.3")}
+    book_parts.keep(tmp_path / book.STOPS, [book.LEVELS, *kept.items()])
+    broker.open(DAYS[2])
+    move, told = broker.restop, list[book.Sent]()
+
+    def refused(symbol: str, level: Decimal, zoo: bool = False) -> None:
+        if symbol == "A":
+            raise Unprotected("the broker ended the stop")
+        move(symbol, level, zoo)
+
+    broker.restop = refused  # type: ignore[method-assign]
+    restop.move(tmp_path, broker, lines, dict.fromkeys(lines, bars[:2]), ROOM, told, DAYS[1])
+    assert book.positions(tmp_path) == {"A": 6, "B": 6}
+    assert {s: level for s, (_, level) in broker.resting_stops().items()} == {"A": 9, "B": 10}
+    named = [(s.order_id, s.blocker) for s in told if s.blocker]
+    assert named == [("d-rule-0-stop", Blocker.BROKER)] and "ended the stop" in str(told[-1].reason)
+    assert "d-rule-0-trail" not in book.levels(tmp_path)
