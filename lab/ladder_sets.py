@@ -30,6 +30,7 @@ from lab import (
     ladder_set_first,
     ladder_set_gap,
     ladder_set_lev,
+    ladder_set_simple,
     ladder_set_tens,
     ladder_set_trawl,
     ladder_set_var,
@@ -68,6 +69,7 @@ SETS = {
     "ten1": Set(ladder_set_tens.PLANS[0], partial(ladder_set_tens.judge, n=1)),
     "ten2": Set(ladder_set_tens.PLANS[1], partial(ladder_set_tens.judge, n=2)),
     "ten3": Set(ladder_set_tens.PLANS[2], partial(ladder_set_tens.judge, n=3)),
+    "simple": Set(ladder_set_simple.SIMPLE, ladder_set_simple.judge),
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
     "trawl": Set(ladder_set_trawl.TRAWL, ladder_set_trawl.judge),
     "gap": Set(None, ladder_set_gap.judge),  #: his lines, the night against the day: a study
