@@ -219,3 +219,50 @@ def test_the_command_fills_a_studied_lines_day_and_names_a_symbol_it_does_not_kn
     assert [b.day for b in bars.daily(path, studied)] == [date(2025, 10, 23), LOST]
     assert backfill.main(tmp_path, now, ["NOSUCH", str(LOST)]) == 1
     assert "NOSUCH" in capsys.readouterr().err
+
+
+def _pence(path: Path, days: list[date]) -> None:
+    """Plant held days in another unit, as an old write left them (the writer now refuses them)."""
+    with bars.writing(path) as held:
+        held.days(ISF, [bar(d, str(10 + d.day % 3)) for d in _ISF_DAYS])
+    one = bars.opened(bars.files(path)[bars.DAILY])
+    for day in days:
+        one.execute(
+            "UPDATE bar SET open = '1100', high = '1101', low = '1099', close = '1100'"
+            " WHERE symbol = ? AND at = ?",
+            (ISF.symbol, day.toordinal()),
+        )
+    one.close()
+
+
+_ISF_DAYS = [d for d in venues.sessions(ISF.venue, date(2022, 1, 3), date(2026, 11, 16))]
+
+
+def test_held_days_in_another_unit_are_set_aside_and_asked_again_and_a_long_run_is_named(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    odd = [_ISF_DAYS[300], _ISF_DAYS[700]]
+    _pence(path, odd)
+    asks = backfill.ordered(lambda _l, d: [bar(d, "11")], lambda *_: pytest.fail("archive asked"))
+    aside, filled, unfilled, lasting = backfill.reset(path, [ISF], asks, TODAY)
+    assert len(aside) == 2 and len(filled) == 2 and not unfilled and not lasting
+    assert [b.day for b in bars.daily(path, ISF)] == _ISF_DAYS and not bars.daily(
+        path, ISF, bars.UNDER
+    )
+    kept = bars.opened(bars.files(path)[bars.DAILY])
+    assert kept.execute("SELECT count(*) FROM correction WHERE close = '1100'").fetchone() == (2,)
+    kept.close()
+    assert backfill.reset(path, [ISF], asks, TODAY) == ([], [], [], [])
+    held = tmp_path / "gone" / bars.LIVE
+    _pence(
+        held, _ISF_DAYS[400:430]
+    )  # a stretch longer than a short run: named, left, not set aside
+    nothing = backfill.ordered(lambda *_: Refused("none"), lambda *_: [])
+    aside, filled, unfilled, lasting = backfill.reset(held, [ISF], nothing, TODAY)
+    assert not aside and not filled and lasting and len(bars.daily(held, ISF)) == len(_ISF_DAYS)
+    stray = tmp_path / "stray" / bars.LIVE
+    _pence(stray, [_ISF_DAYS[500]])
+    aside, filled, unfilled, _ = backfill.reset(stray, [ISF], nothing, TODAY)
+    assert len(aside) == 1 and not filled and len(unfilled) == 1
+    assert len(bars.daily(stray, ISF, bars.UNDER)) == 1

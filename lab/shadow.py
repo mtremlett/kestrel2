@@ -1,0 +1,165 @@
+"""shadow - TWENTY STRATEGIES, EACH KEEPING A PRETEND ACCOUNT OF ITS OWN (his 13 Dec, STR-05).
+
+After each close every one of the twenty decides on the bars stored, for every line it is
+given, and fills at the next open in its own account of £5,000, every cost of `orders.charges`
+taken on both legs. The account is cut into one equal slot a line, so a rule buying a line never
+keeps another off it. A pure function of the bars: bars in, a board out, and a run begun again
+or a later day added gives the same earlier days. It imports no broker, book or paper door: no
+order leaves it, and the desk's own book, cash and counted days are never read.
+
+An account enters only on a rule's fresh BUY on or after its first day, and is valued at each
+close net of the sale that would close it. THE BOARD IS NOT JUDGED (`SAYS`, on every row)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, localcontext
+
+from desk import intraday, strategy
+from desk.lines import Line
+from desk.orders import Leg, charges
+from desk.store import Bar
+from desk.strategy import ARITHMETIC, Action, Rule
+from lab import rulebook
+
+ACCOUNT = Decimal(5000)  #: each strategy's account, in pounds
+SAYS = "not judged, a record from its first day only, never evidence for the ladder or for size"
+#: The desk's sixteen daily paper rules (the zoo's, less its ten Grimes rules), then four more.
+SIXTEEN = (
+    "zoo_bollinger_squeeze", "zoo_breakout_20_10", "zoo_clenow_momentum", "zoo_connors_rsi2",
+    "zoo_connors_three_day_high_low", "zoo_darvas_box", "zoo_donchian_channel_breakout",
+    "zoo_donchian_fade_chop", "zoo_dual_momentum", "zoo_ema_9_21", "zoo_faber_tactical",
+    "zoo_keltner_channel_trend", "zoo_raschke_swing", "zoo_supertrend_10_3",
+    "zoo_trend_50_200", "zoo_williams_r",
+)  # fmt: skip
+FOUR = ("connors_double_7", "weekly_reversal_jegadeesh", "weinstein_stage", "minervini_breakout")
+_ROOM = Decimal("1.005")  #: the first guess at shares, over the price: the costs come to less
+
+
+def twenty() -> dict[str, Callable[[], Rule]]:
+    """The twenty, by name, each a maker of a fresh rule."""
+    return {
+        **{n: intraday.ZOO_DAILY[n] for n in SIXTEEN},
+        **{n: rulebook.rule(n) for n in FOUR},
+    }
+
+
+@dataclass(frozen=True)
+class Row:
+    """One strategy's line of the board; `equity` is its account's value at each day's close."""
+
+    name: str
+    gain: Decimal  #: pounds after every cost, open holdings valued net of their sale
+    trades: int  #: shares bought, in times
+    worst_fall: Decimal  #: pounds, the deepest fall from a high of the account
+    first_day: date
+    equity: tuple[tuple[date, Decimal], ...]
+
+
+def _rate(line: Line, fx: Mapping[str, Mapping[date, Decimal]]) -> Callable[[date], Decimal]:
+    """Pounds per unit of the line's currency on a day, the day's own: a later day never moves an
+    earlier one. A day with no rate is refused by name."""
+    if line.currency == "GBP":
+        return lambda _: Decimal(1)
+    rates = fx.get(line.currency, {})
+
+    def on(day: date) -> Decimal:
+        if day not in rates:
+            raise ValueError(f"{line.symbol}: no rate of pounds to {line.currency} on {day}")
+        return rates[day]
+
+    return on
+
+
+def _paid(line: Line, shares: int, price: Decimal, fx: Decimal) -> Decimal:
+    """Pounds a purchase takes: the shares and every cost of the leg."""
+    return shares * price * fx + charges(line, Leg.BUY, shares, price, fx).total
+
+
+def _shares(line: Line, price: Decimal, fx: Decimal, cash: Decimal) -> int:
+    """The most whole shares the cash buys, costs in."""
+    shares = int(cash / (price * fx * _ROOM))
+    while shares and _paid(line, shares, price, fx) > cash:
+        shares -= 1
+    return shares
+
+
+def _line(
+    make: Callable[[], Rule],
+    line: Line,
+    bars: Sequence[Bar],
+    since: date,
+    slot: Decimal,
+    fx: Callable[[date], Decimal],
+) -> tuple[dict[date, Decimal], int]:
+    """One line's slot: its value at each close from `since`, and the times it bought."""
+    rule, marks, cash, held, buys = make(), {}, slot, 0, 0
+    decided = list(strategy._run("shadow", rule, line.symbol, bars))
+    for n, bar in enumerate(bars):
+        if bar.day < since:
+            continue
+        rate = fx(bar.day)
+        if n and bars[n - 1].day >= since:
+            act = decided[n - 1].action
+            if act is Action.BUY and not held:
+                held = _shares(line, bar.open, rate, cash)
+                cash -= _paid(line, held, bar.open, rate) if held else 0
+                buys += bool(held)
+            elif act is Action.SELL and held:
+                cash += held * bar.open * rate - charges(line, Leg.SALE, held, bar.open, rate).total
+                held = 0
+        sale = charges(line, Leg.SALE, held, bar.close, rate).total if held else 0
+        marks[bar.day] = cash + held * bar.close * rate - sale
+    return marks, buys
+
+
+def _combined(
+    per_line: Sequence[dict[date, Decimal]], slot: Decimal
+) -> tuple[tuple[date, Decimal], ...]:
+    """The lines' slots added up each day a line has a bar, a line without one at its last value."""
+    last, out = [slot] * len(per_line), []
+    for day in sorted(set().union(*per_line)):
+        last = [m.get(day, v) for m, v in zip(per_line, last, strict=True)]
+        out.append((day, sum(last, Decimal(0))))
+    return tuple(out)
+
+
+def _fall(equity: Sequence[tuple[date, Decimal]]) -> Decimal:
+    peak = fall = Decimal(0)
+    for _, value in equity:
+        peak = max(peak, value)
+        fall = max(fall, peak - value)
+    return fall
+
+
+def board(
+    bars: Mapping[Line, Sequence[Bar]],
+    since: date,
+    fx: Mapping[str, Mapping[date, Decimal]],
+    rules: Mapping[str, Callable[[], Rule]] | None = None,
+) -> tuple[Row, ...]:
+    """Every strategy's row, by name: each decides on the bars up to a close and fills at the next
+    open, from `since`'s close. fx: each foreign currency's pounds per unit, by day."""
+    if not bars or not any(b.day >= since for series in bars.values() for b in series):
+        raise ValueError(f"no line has a bar on or after {since}")
+    slot, rows = ACCOUNT / len(bars), []
+    with localcontext(ARITHMETIC):
+        for name, make in sorted((rules or twenty()).items()):
+            parts = [_line(make, ln, bs, since, slot, _rate(ln, fx)) for ln, bs in bars.items()]
+            equity = _combined([m for m, _ in parts], slot)
+            rows.append(
+                Row(name, equity[-1][1] - ACCOUNT, sum(b for _, b in parts), _fall(equity),
+                    equity[0][0], equity)
+            )  # fmt: skip
+    return tuple(rows)
+
+
+def render(rows: Sequence[Row]) -> str:
+    """The board in words, the best gain first; every row says it is not judged."""
+    return "\n".join(
+        f"{r.name}: gain £{r.gain:.2f} after costs, {r.trades} trades, worst fall "
+        f"£{r.worst_fall:.2f}, first day {r.first_day} - {SAYS}"
+        for r in sorted(rows, key=lambda r: (-r.gain, r.name))
+    )
