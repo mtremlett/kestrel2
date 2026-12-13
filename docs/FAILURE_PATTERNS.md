@@ -89,7 +89,7 @@ store fitted a line at a time (14 Nov: three rule changes in twenty minutes on s
 day as unheld, the writer as held, so each re-clean met the gap live. → *Caught by:* the runner's
 halt on a lane's second `fix` to a file within ten landed changes; `tests/unit/test_store_rules.py`
 (#225) pins every store rule to a fixture row (R-RUNNER-43, #227); the hover names off-IBKR days;
-`test_every_withdraw_rule_of_the_keeper_and_the_writer_is_pinned_by_a_row` each mark rule (27 Nov).
+`test_every_withdraw_rule_of_the_keeper_and_the_writer_is_pinned_by_a_row` each mark rule (27 Nov). Twin, 13 Dec: what the writer lets in was judged only where prices are read, so `desk/bars_parts.py` (#801, #841, #5278) and `desk/bars.py` learned one bad day at a time, a day in pence the last → the writer asks the store's own judgement of a unit before it keeps a day (card data-judge-one-unit-at-the-writer, #5278); `desk/bars.py` also holds three jobs, the writer, the reads and their time limit, so each one's fixes fall on one file (→ card data-price-reads-own-home).
 
 **14. The judge fixed from the outside in.** `lab/ladder.py` took four fixes in ten changes
 (#402, #419, #405, #410, #427): each review found a new edge in the one 400-line module that judges,
