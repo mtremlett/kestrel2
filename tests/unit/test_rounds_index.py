@@ -13,7 +13,7 @@ from unittest.mock import Mock
 
 import pytest
 from test_day_standing import BARS, ROOM, TUE, A, _In
-from test_running import DIP, MON, _desk
+from test_running import DIP, FLAT_, MON, _desk
 
 from desk import book, day, day_zoo, intraday, restop, rounds, running_notes, trend
 from desk.broker import Pretend
@@ -160,3 +160,25 @@ def test_a_due_round_records_its_pairs_and_names_each_line_left_out_with_its_rea
     assert "bollinger_pullback barred: killed by the ladder (KILLED)" in record
     assert "judged" not in kept["orders LSE"] and "pairs" not in kept["orders LSE"]
     assert kept["orders LSE"].startswith("London, today's orders: none sent in this round.")
+
+
+def test_a_round_that_was_due_and_judged_no_line_is_told_as_a_fault_never_done(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """With every London line left out the round is told once a day as a fault and stays owed at
+    the next step; with its lines back it is made. New York's round trades on beside it."""
+    trade = Mock(return_value=())
+    monkeypatch.setattr(day, "trade", trade)
+    monkeypatch.setattr(restop, "move", lambda *_: {})
+    desk = _desk(tmp_path, AAPL=FLAT_)[0]
+    given, parked = desk.held(MON.date())
+    gone = (given, set(parked) | {line.symbol for line in given if line.venue == "LSE"})
+    for _ in range(2):
+        rounds._round(replace(desk, held=Mock(return_value=gone)), None, "LSE", MON)  # type: ignore[arg-type]
+        said = [n.what for n in running_notes.notes(desk.root)]
+        assert said.count("trouble no line judged LSE") == 1 and "orders LSE" not in said
+    rounds._round(replace(desk, held=Mock(return_value=gone)), None, "US", MON)  # type: ignore[arg-type]
+    assert "orders US" in [n.what for n in running_notes.notes(desk.root)]
+    assert "AAPL" in {line.symbol for line in trade.call_args.args[1]}
+    rounds._round(replace(desk, held=Mock(return_value=(given, parked))), None, "LSE", MON)  # type: ignore[arg-type]
+    assert "orders LSE" in [n.what for n in running_notes.notes(desk.root)]
