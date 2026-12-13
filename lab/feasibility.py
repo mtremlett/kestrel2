@@ -107,19 +107,12 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
     return Feasibility(passed, per_day, tuple(short))
 
 
-def pooled_rows(table: Path) -> list[verdict.Row]:
-    """The cells of a set's table for each rule whose lines are pooled, where its basket answers
-    (a pooled line has no answer of its own; a rule judged line by line has no basket counted,
-    and the basket is never kept in the results file); none without a table."""
-    if not table.exists():
+def pooled_rows(pooled: Path) -> list[verdict.Row]:
+    """The pooled rules' cells a set's table writer left in its `.pooled.json`; none without one."""
+    if not pooled.exists():
         return []
-    tabled = json.loads(table.read_text("utf-8"))  # bounded: one table a set, written whole
-    return [
-        cell
-        for rule in tabled["rules"]
-        if any(c.get("unrun", {}).get("folds") == verdict.POOLED for c in rule["cells"])
-        for cell in rule["cells"]
-    ]
+    rows: list[verdict.Row] = json.loads(pooled.read_text("utf-8"))  # bounded: the pooled cells
+    return rows
 
 
 def reviewed(path: Path) -> frozenset[str]:
@@ -144,7 +137,7 @@ def _set_answer(data: Path, stem: str, table: str) -> tuple[tuple[str, ...], fro
     if not path.exists():
         return None
     passed = passed_rules(
-        [*Kept(path).rows(), *pooled_rows(path.parent / "sets" / f"{table}.json")]
+        [*Kept(path).rows(), *pooled_rows(path.parent / "sets" / f"{table}.pooled.json")]
     )
     return passed, reviewed(path.with_suffix(".reviewed"))
 

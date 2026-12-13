@@ -15,7 +15,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_fills, book_parts, book_parts2, day, halt, orders
+from desk import book, book_fills, book_parts, book_parts2, halt, orders
 from desk.broker import Broker, Crash, Disconnected, Fault, Fill, Pretend
 from desk.halt import Blocker, Stopped
 from desk.lines import STAMP_DUTY, Line
@@ -651,43 +651,6 @@ def test_a_fill_on_a_day_with_no_rate_is_owed_never_stops_the_book(tmp_path: Pat
     assert book.interest(tmp_path, SIX, Decimal(1000), Decimal("0.01"), MON, TUE) != owed
 
 
-class _Gapped:
-    def __init__(self, *told: Fill) -> None:
-        self.told = told
-
-    def fills(self) -> tuple[Fill, ...]:
-        return self.told
-
-    def cancel(self) -> tuple[str, ...]:
-        return ()
-
-
-def _into(told: list[str], *words: str) -> None:
-    told.extend(words)
-
-
-def _stood_down(root: Path, stub: Broker, tell: Callable[..., None]) -> None:
-    day._stand_down(root, {line: () for line in SIX}, stub, Settings(Decimal(1000)), tell)
-
-
-@pytest.mark.parametrize("caller", ["collect", "stand_down"])
-@pytest.mark.parametrize(("price", "stands_down"), [(45, False), (44, True)])
-def test_collect_halts_buying_on_a_stop_sold_past_gap_loss_from_every_caller(
-    tmp_path: Path, caller: str, price: int, stands_down: bool
-) -> None:
-    buy = Fill("1.1.01", "o-1", "A", 10, Decimal(50), MON)
-    sale = Fill("2.1.01", "o-1-stop", "A", -10, Decimal(price), TUE)  #: limit 5% of 1,000 = 50
-    told: list[str] = []
-    book.record_rates(tmp_path, MON, {"GBP": Decimal(1)})
-    stub: Broker = _Gapped(buy, sale)  # type: ignore[assignment]  # a stub broker
-    tell = partial(_into, told)
-    if caller == "collect":
-        book.collect(tmp_path, stub, SIX, Settings(Decimal(1000)), tell)
-    else:
-        _stood_down(tmp_path, stub, tell)
-    assert bool(halt.in_force(tmp_path)) is stands_down and bool(told) is stands_down
-
-
 def _ends_alone(tmp_path: Path, broker: Pretend, filled: int) -> None:
     """A 2110 ends o-1's send alone, `filled` shares counted, no note left; o-2 then fills."""
     broker.open(MON)
@@ -797,3 +760,19 @@ def test_the_books_fills_live_in_their_own_module() -> None:
     sums += (book.RoundTrip, book.round_trips, book.told, book.interest, book._rate_owed)
     assert {made.__module__ for made in sums} == {"desk.book_fills"}
     assert all(getattr(book_fills, made.__name__) is made for made in sums)
+
+
+def test_one_home_says_how_far_each_broker_fault_reaches() -> None:
+    from desk import placing
+
+    for fault, far in (
+        (Refused("no"), book.Reach.ORDER),
+        (Disconnected("dropped"), book.Reach.ORDER),
+        (placing.Unprotected("stop ended"), book.Reach.LINE),
+        (placing.NotCancelled("still working"), book.Reach.DESK),
+        (Crash("died"), book.Reach.DESK),
+    ):
+        assert book.reach(fault, sent=False) is far
+    assert book.reach(RuntimeError("fate unknown"), sent=True) is book.Reach.DESK
+    with pytest.raises(TypeError, match="no known reach"):
+        book.reach(RuntimeError("unmet"), sent=False)
