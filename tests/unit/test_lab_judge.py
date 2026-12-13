@@ -9,7 +9,7 @@ import pytest
 
 from lab import judge
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import World
+from lab.worlds import BROKEN, HISTORY, World
 
 MARKS = (("floor", 2e-4),)
 
@@ -29,7 +29,7 @@ def _follows(world: World, marks: dict[str, float]) -> bool:
 
 FOLLOW = Rung("follow", MARKS, _follows)
 OWN: dict[str, str] = dict.fromkeys(
-    ("none", "ride", "pence", "fall", "died"), "follow"
+    ("none", "ride", *BROKEN, *HISTORY), "follow"
 )  #: the one rung that must refuse each
 RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in PLANTED})
 
