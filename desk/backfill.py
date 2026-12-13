@@ -71,17 +71,18 @@ def fill(
             continue
         why, empty = [], bool(asks)
         for source, ask in asks:
-            got = _accepted(path, line, day, ask(line, day), today)
+            answer = ask(line, day)
+            got = _accepted(path, line, day, answer, today)
             if isinstance(got, Bar):
                 with bars.writing(path, source) as opened:
                     opened.days(line, [got])
                 wrote.append(f"{line.symbol} {day}: {source.value}")
                 break
             why.append(f"{source.value}: {got}")
-            empty = empty and got == EMPTY
+            empty = empty and not isinstance(answer, Refused)  # empty or judged unfit: answered
         else:
             named.append(f"{line.symbol} {day}: no source gives it ({'; '.join(why)})")
-            if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered empty
+            if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered
                 _keep_empty(path, line, day, asks, today)
     return wrote, named
 
