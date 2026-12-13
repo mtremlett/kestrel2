@@ -1,18 +1,19 @@
-"""The trend family's blocks (`lab.block_trend`, fired by `lab.fast_trend`): each one's known
-answer on a hand-worked series, by both engines, and the two engines agreeing on the golden data."""
+"""The trend family's blocks (`lab.block_trend`): each one's known answer on a hand-worked
+series, and the SuperTrend blocks holding what the desk's own rule holds on the golden data."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
 
-from test_lab_fast import _series
 from test_lab_grid import _desk as _desk_holds
-from test_strategy import _bars
+from test_strategy import GOLDEN, _bars, _jumpy, _walk
 
 from desk.store import Bar
-from lab import blocks, fast, grid, spec
+from lab import blocks, spec
 from lab.block_base import Kind
-from lab.fast_bands import Params
+
+Params = Mapping[str, int | Decimal]
 
 #: name, settings, closes, the bars it fires on. Worked by hand: the 2-bar EMA weighs a close
 #: 2/3 and starts on the 2nd bar, the 3-bar 1/2 on the 3rd, the 4-bar 2/5 on the 4th.
@@ -59,26 +60,14 @@ MACD_ADX: tuple[tuple[str, Params, list[int], list[int]], ...] = (
     ("close_over_keltner_atr", {"n": 3, "atr": 3, "mult": Decimal(1)}, [10] * 5 + [20], [5]),
     ("close_over_keltner_atr", {"n": 3, "atr": 3, "mult": Decimal(2)}, [10] * 5 + [20], []),
 )
-#: Settings each block is held to the desk's engine with on every golden series.
-GOLDEN: tuple[tuple[str, Params], ...] = (
-    ("ema_cross_over", {"n": 9, "slow": 21}),
-    ("ema_cross_under", {"n": 5, "slow": 20}),
-    ("ema_stack", {"a": 5, "b": 10, "c": 20}),
-    ("ema_stack_broken", {"a": 5, "b": 10, "c": 20}),
-    ("close_over_ema", {"n": 20}),
-    ("close_off_ema", {"n": 20, "pct": Decimal("1.5")}),
-    ("close_back_over_ema", {"n": 20}),
-    ("adx_over", {"n": 14, "pct": 25}),
-    ("close_under_ema_stop", {"n": 20}),
-    ("rsi_cross_over", {"n": 14, "pct": 50}),
-    ("rsi_cross_under", {"n": 14, "pct": 50}),
-    ("rsi_at_or_under", {"n": 14, "pct": 40}),
-    ("close_reclaims_ema", {"n": 50, "fast": 10}),
-    #: his SUPER_TREND's centre: 'jumpy 332' closes at 139 exactly on its upper band (bar 24)
-    ("supertrend_up", {"n": 14, "mult": Decimal("2.5")}),
-    ("supertrend_down", {"n": 14, "mult": Decimal("2.5")}),
-    ("close_over_keltner_atr", {"n": 20, "atr": 10, "mult": Decimal("1.5")}),
-)
+
+
+def _series() -> dict[str, tuple[Bar, ...]]:
+    out = {}
+    for label in GOLDEN:
+        kind, seed = label.split()
+        out[label] = _walk(int(seed), 1200) if kind == "walk" else _jumpy(int(seed))
+    return out
 
 
 def _desk(name: str, params: Params, bars: tuple[Bar, ...]) -> list[int]:
@@ -88,13 +77,9 @@ def _desk(name: str, params: Params, bars: tuple[Bar, ...]) -> list[int]:
 
 
 def _known(cases: tuple[tuple[str, Params, list[int], list[int]], ...]) -> None:
-    """Each case fires on its hand-worked bars, in both engines."""
+    """Each case fires on its hand-worked bars."""
     for name, params, closes, wants in cases:
-        bars = _bars(closes)
-        assert _desk(name, params, bars) == wants, (name, closes)
-        if closes[-1] != 6:  # the tie is too close for floating point: the desk decides it
-            got = fast.Shared(bars).fires(name, params).nonzero()[0].tolist()
-            assert got == wants, (name, closes)
+        assert _desk(name, params, _bars(closes)) == wants, (name, closes)
 
 
 def test_ema_cross_and_stack_known_answers() -> None:
@@ -123,21 +108,10 @@ def test_a_close_back_over_its_ema_sells_at_a_half_per_cent_distance() -> None:
     assert blocks.BLOCKS["close_back_over_ema"].kind is Kind.EXIT
 
 
-def test_fast_and_slow_agree_on_the_golden_data() -> None:
-    for name, params in GOLDEN:
-        fired = 0
-        for label, bars in _series().items():
-            found = fast.Shared(bars).fires(name, params).nonzero()[0].tolist()
-            assert found == _desk(name, params, bars), (name, label)
-            fired += len(found)
-        assert fired, name  # a parity on nothing fired proves nothing
-
-
 def test_the_supertrend_block_matches_the_desk_rule() -> None:
     """Bought on `supertrend_up`, sold on `supertrend_down`, it holds what the desk's
-    `supertrend_10_3` holds after every bar; the fast engine fires as the blocks do wherever
-    it answers (it refuses a close exactly on a band, as the grid does)."""
-    answered = 0
+    `supertrend_10_3` holds after every bar."""
+    traded = 0
     for label, bars in _series().items():
         up, down = (blocks.BLOCKS[name].make(**ST) for name in ("supertrend_up", "supertrend_down"))
         held, ups, downs = [False], [], []
@@ -146,27 +120,13 @@ def test_the_supertrend_block_matches_the_desk_rule() -> None:
             downs.append(down.see(bar, held[-1]))
             held.append(not downs[-1] if held[-1] else ups[-1])
         assert held[1:] == _desk_holds(bars)["supertrend_10_3"], label
-        try:
-            shared = fast.Shared(bars)
-            fired = [
-                shared.fires(name, ST).tolist() for name in ("supertrend_up", "supertrend_down")
-            ]
-        except grid.TooClose:
-            continue
-        assert fired == [ups, downs], label
-        answered += any(ups) and any(downs)
-    assert answered, "a parity on nothing fired proves nothing"
+        traded += any(ups) and any(downs)
+    assert traded, "a parity on nothing fired proves nothing"
 
 
-def test_the_fast_adx_after_a_long_flat_run_matches_the_desk_or_refuses() -> None:
-    """Seven moving bars then 1,300 flat: the desk's exact smoothing keeps the moves' ratio, so
-    its ADX stays over; floating point decays it to nothing, so the fast engine refuses."""
-    params: Params = {"n": 2, "pct": 20}
+def test_the_adx_stays_over_its_level_through_a_long_flat_run() -> None:
+    """Seven moving bars then 1,300 flat: the exact smoothing keeps the moves' ratio, so the
+    ADX stays over, where floating point would decay it to nothing."""
     for moves in ([10, 11, 12, 13, 12, 14, 15], [10, 9, 8, 9, 8, 7, 6]):
         bars = _bars(moves + [moves[-1]] * 1300)
-        assert _desk("adx_over", params, bars)[-1] == len(bars) - 1, moves
-        try:
-            fired = fast.Shared(bars).fires("adx_over", params).nonzero()[0].tolist()
-        except grid.TooClose:
-            continue
-        assert fired == _desk("adx_over", params, bars), moves
+        assert _desk("adx_over", {"n": 2, "pct": 20}, bars)[-1] == len(bars) - 1, moves
