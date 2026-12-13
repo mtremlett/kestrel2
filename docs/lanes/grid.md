@@ -447,3 +447,7 @@ His standing ruling "always go with recommended". The runner's held-back ruling 
 ## 13 Dec - grid-chain-own-files
 
 The chain now runs under a copy of its set's plan with its own tag and results name (`EPON-chain`) and the set's one register (`Plan.register`), so the set's results and heartbeat stand and a variant is judged on the set's trials plus the chain's. Held card (his "always go with recommended"): restarting the grid week job and re-dating its wait is runner ops, outside the GRID claim; left for the runner.
+
+## 13 Dec - grid-cell-takes-intraday-names
+
+A cell takes the two intraday rules' names on a non-daily span only (`lab/intraday_names.py`, imports nothing; a daily cell or a made-up name is still refused by `rulebook.rule`). The constant is `INTRADAY_NAMES`, not the card's `NAMES`, because `NAMES` already has a home (`test_constants_with_two_homes_never_rise`). Held card (his "always go with recommended"): restarting the grid week job and re-dating its wait is runner ops and PLAN.md, outside the GRID claim; left for the runner.

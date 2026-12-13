@@ -43,6 +43,7 @@ from desk.spans import DAILY, SPANS
 from desk.store import Bar
 from desk.strategy import ARITHMETIC, STRATEGIES, Action, Rule, _run
 from lab import grid, rulebook
+from lab.intraday_names import INTRADAY_NAMES
 from lab.spec import Holding, Reads, SpecRule
 
 ROOT = Path(__file__).parents[1]
@@ -62,7 +63,7 @@ class Cell:
     ) -> None:
         if not isinstance(line, Line):
             raise TypeError(f"a cell names a Line, not {type(line).__name__} {line!r}")
-        if strategy not in STRATEGIES:
+        if strategy not in STRATEGIES and not (span != DAILY and strategy in INTRADAY_NAMES):
             rulebook.rule(strategy)  #: refuses a name the rule book does not know
         if span not in SPANS:
             raise ValueError(f"{span!r} is no span the store holds: one of {', '.join(SPANS)}")

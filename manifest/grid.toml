@@ -2,6 +2,7 @@
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
 "lab/chain.py" = "the grid's chain: reads a published set table and makes each rule's variants, each parameter at its published value and one step either side, on every line the rule was judged on"
+"lab/intraday_names.py" = "the two intraday rules' names, importing nothing, so a cell may know them on an intraday span without a cycle"
 "lab/cell.py" = "the ladder's unit of work: one strategy on one line over one window, keyed by the code's and the data's versions"
 "lab/rulebook.py" = "the lab's one list of rules by name: the desk's five and every rule of every eponymous file, found by the folder; only the five are A-GATE candidates"
 "lab/batch.py" = "the ladder's batch service: runs many cells, records a bad one and carries on, and takes up where a stopped run left off"
