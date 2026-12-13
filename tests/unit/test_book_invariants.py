@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from desk import book, day, simcity, venues
-from desk.broker import Crash, Fault, Fill, Pretend, Report
+from desk.broker import RANDOM_FAULTS, Crash, Fill, Pretend, Report
 from desk.lines import STAMP_DUTY, YARDSTICK, Line
 from desk.orders import Charges, Order, Refused, Sale, Settings, charges, leg_of, pennies
 from desk.store import Bar
@@ -57,7 +57,8 @@ class World:
         self.rng, self.root = random.Random(seed), root  # noqa: S311 - a repeatable draw
         self.market = _market(self.rng)
         self.lines = {line.symbol: line for line in self.market}
-        faults = {s: f for s in self.lines if (f := self.rng.choice((None, None, *Fault)))}
+        kinds = (None, None, *RANDOM_FAULTS)
+        faults = {s: f for s in self.lines if (f := self.rng.choice(kinds))}
         self.broker = Pretend(self.market, faults)
         self.bars = {(line.symbol, b.day): b for line, bars in self.market.items() for b in bars}
         self.orders, self.seen = list[Order | Sale](), dict[str, Report]()
