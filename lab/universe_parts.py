@@ -18,7 +18,6 @@ from desk import bars as database
 from desk import store
 from desk.lines import Line
 from desk.store import Bar
-from lab import universe_history
 
 #: Research's rule for a move the store parks for (docs/DECISIONS.md, the data lane's). Read
 #: on the list's 406 such moves of 13 November 2026: a fall made wholly between two sessions
@@ -174,9 +173,14 @@ def _returns(held: Sequence[Bar], pounds: Mapping[date, Decimal] | None) -> dict
 
 
 def stand(
-    path: Path, day: date, rates: Mapping[date, Decimal], listed: Mapping[tuple[str, str], Line]
+    path: Path,
+    day: date,
+    rates: Mapping[date, Decimal],
+    listed: Mapping[tuple[str, str], Line],
+    missing: Callable[[Path, Line, date], Sequence[date]],
 ) -> tuple[Stand, ...]:
-    """Each kind's standing, read from the history database at path. A kind short of a fund on
+    """Each kind's standing, read from the history database at path, its holes counted by
+    `missing` (given, so this module never reaches the ladder's imports). A kind short of a fund on
     `listed`, or whose fund the database holds no bar of, raises LookupError naming the kind."""
     found = []
     for kind, (us, london) in BROAD.items():
@@ -193,6 +197,6 @@ def stand(
         agree = None
         if len(both) > 12 * YEARS:
             agree = float(np.corrcoef([[mine[m] for m in both], [theirs[m] for m in both]])[0, 1])
-        us_holes, london_holes = (len(universe_history.missing(path, ln, day)) for ln in lines)
+        us_holes, london_holes = (len(missing(path, ln, day)) for ln in lines)
         found.append(Stand(kind, (held[0][0].day, held[1][0].day), (us_holes, london_holes), agree))
     return tuple(found)

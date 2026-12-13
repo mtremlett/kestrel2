@@ -18,9 +18,10 @@ loosened: the desk cannot import this module, so the rule can decide no trade.""
 from __future__ import annotations
 
 import hashlib
+import importlib
 import os
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -30,7 +31,7 @@ from desk import bars as database
 from desk.bars import Source
 from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
-from lab import universe_history
+from lab import universe_history, universe_parts
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
@@ -38,7 +39,7 @@ from lab.universe_parts import History as History
 from lab.universe_parts import breadth as breadth
 from lab.universe_parts import matrix as matrix
 from lab.universe_parts import read as read
-from lab.universe_parts import stand as stand
+from lab.universe_parts import stand as _stand
 
 
 def _lines(venue: str, currency: str, symbols: str, tax: Decimal = NO_TAX) -> tuple[Line, ...]:
@@ -321,6 +322,15 @@ UNIVERSE = tuple(
         SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + RUSSELL + FTSE350 + ETFS + YARDSTICKS + BROADS
     )
 )
+
+
+def stand(
+    path: Path, day: date, rates: Mapping[date, Decimal], listed: Mapping[tuple[str, str], Line]
+) -> tuple[universe_parts.Stand, ...]:
+    """Each broad kind's standing, its holes counted by the history writer's own reading."""
+    return _stand(path, day, rates, listed, universe_history.missing)
+
+
 #: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
 #: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
 #: every span. Not in UNIVERSE: being watched widens no study.
@@ -509,7 +519,8 @@ if __name__ == "__main__":
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
-        from lab import history_bars  # heavy: imports the ladder
+        # loaded by name: an import line would make the ladder reach this list's code (lab.cell)
+        history_bars = importlib.import_module("lab.history_bars")
 
         held = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
         standing = stand(DATA / bars.LIVE, TODAY, history_bars.pounds(DATA), held)
