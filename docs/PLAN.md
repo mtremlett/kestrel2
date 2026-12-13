@@ -535,6 +535,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-holder-note-written-beside-a-reader; outcome: fl; files: desk/bars.py, tests/unit/test_bars.py; evidence: job-headstart; check: tests/unit/test_bars.py::test_a_holder_note_is_left_while_a_reader_holds_the_old_one_open_and_the_next_holder_is_never_refused}
 - [ ] **The quality monitor's whole run, the greenkeeper's holes check before the fill and after it included, ends inside one time limit and names the step and the lines it did not reach, so a slow store never holds the job until the runner kills it with "its pass never ended" (re-cuts the set-aside fault-1873071746: the greenkeeper's FAULT came twice in 24 h in its step 'holes after'; `history_write.green` already stops at `PASS_SECONDS` and names the lines it left, `desk/quality.py` `monitor` has no limit on its audits)**
       {id: data-quality-monitor-own-deadline; outcome: fl; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-greenkeeper; check: tests/unit/test_quality.py::test_a_monitor_past_its_limit_stops_its_audits_and_reads_red_naming_the_step_and_the_lines_it_did_not_reach}
+- [ ] **A settled day whose bar every source either gave nothing for or offered and the store judged unfit is kept as answered and asked no more until its keep ends, so the gap-filler's first pass after midnight stops re-asking the same dead days of a few studied US shares and ends inside its limit (re-cuts the set-aside fault-3796370822: GREENKEEPER hung in its step 'judged' twice in 24 h; cause: `backfill._accepted` returns the store's fault words for an unfit bar, never `EMPTY`, so `fill` never keeps the day, while a broker busy or closed refusal still never counts)**
+      {id: data-backfill-unfit-day-kept-answered; outcome: fl; files: desk/backfill.py, tests/unit/test_backfill.py; evidence: job-greenkeeper; check: tests/unit/test_backfill.py::test_a_settled_day_the_store_judged_unfit_for_every_source_is_kept_answered_and_not_asked_again}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1389,19 +1391,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-clearance-signed-shares; files: desk/clearance.py, tests/unit/test_clearance.py; check: tests/unit/test_clearance.py::test_a_line_held_short_reaches_the_account_check_signed}
 - [x] **A conformance run with no live store is a named store fault, never 'no price of today'**
       {id: paper-conformance-store-missing; files: desk/conformance_parts.py, tests/unit/test_conformance_store.py; check: tests/unit/test_conformance_store.py::test_a_run_with_no_live_store_names_the_missing_store_never_a_price_outage}
-- [x] **The fill-wait test reads the cap from its one home, never a pinned 7** (canon A4 one home per number; merge into
-      paper-cap-counts-close if handed together, one file): `tests/unit/test_paper.py:503` asserts `MAX_ORDERS == 7` beside
-      the formula, a second home for the cap that turns red on any tuning of FILL_SECONDS. It asserts the step's budget
-      holds MAX_ORDERS fill waits plus the margin, never the literal. Gate, written first: with FILL_SECONDS doubled the test
-      still passes. Model: haiku.
+- [x] **The fill-wait test reads the cap from its one home, never a pinned 7**
       {id: paper-cap-test-no-literal; after: paper-cap-counts-close; files: tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_cap_holds_at_a_doubled_fill_wait}
-- [x] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading** (R-MONEY-38; pattern 20, one line never stops the desk;
-      pattern 8, one home for a fill's version): `reports.fills` raises "fills of the desk's own given twice, or corrected by the broker" when IBKR sends a fill
-      and its correction (execution id ending .01.01 then .01.02), so one corrected fill stops `placing.Paper.fills` and with it the day's `book.collect`, while
-      the ledger already keeps the latest version (`book_parts2._revision`, #288). Root: the reading keeps, for each fill, its highest version as the ledger
-      reads it (`book_parts2._revision`, never a second split of the id); the same version given twice still raises. The parametrized `"corrected"` case of
-      `test_a_fill_of_the_desks_own_that_it_cannot_give_whole_and_once_stops_the_reading` moves into the new test (a contract change, said in the PR). Gate,
-      written first: a buy and its .02 correction read as the one corrected fill at the correction's price and shares; a buy given twice at .01 still raises. Model: opus (paper path).
+- [x] **A fill the broker corrects is read once, at its latest version, never a refusal of the whole reading**
       {id: paper-reports-correction-kept; files: desk/reports.py, tests/unit/test_reports.py; check: tests/unit/test_reports.py::test_a_corrected_fill_is_read_once_at_its_latest_version_and_a_repeat_still_raises}
 - [x] **The morning message tells each halt in force with its reason and the days it has run** (R-MONEY-18, MSG; his phone is where a halt is seen):
       `messenger._gate` says only "halts: in force since <time> UTC", so he learns a halt exists but not why or for how long, while `halt.said(root, day)`
