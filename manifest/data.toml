@@ -9,6 +9,7 @@
 "desk/backfill.py" = "the filler of a missing daily bar for any named line and day: the broker first, the archive for what it does not give, each judged by the one store and written through its one writer only where none is held, a day neither gives named and never filled"
 "desk/daily_local.py" = "a local file of daily bars as a backfill source: a reader outside desk/ hands plain bars in (desk/ reads no price file), one line's day answered, a file it cannot find refused by its name"
 "desk/quality.py" = "the data quality monitor: each line's daily bars audited against the venue calendar and the store's own checks, every gap backfilled through desk/backfill.py, audited again, one line printed: green, or what stays red and why"
+"desk/quality_rolloff.py" = "old research files rolled off the drive: a byte-identical duplicate deleted, every other file only listed, or checked row by row against the store"
 "desk/rollup.py" = "the one builder of the coarser intraday timeframes from the finest bars: session-aligned per venue, no bar across a session break, a partial interval never written, each bar marked rollup:<from>"
 "desk/store.py" = "the one price store and its one writer: bars cleaned on entry, bad lines parked"
 "desk/store_parts.py" = "what judges a line's neighbouring bars for the one store, split from desk/store.py: the bar and fault types, the limits of a move, and the pass that drops a bar or run out of line with its neighbours or keeps the move as a lasting fault"

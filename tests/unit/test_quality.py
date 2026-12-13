@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from desk import backfill, bars, command, quality, venues
+from desk import backfill, bars, command, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
 from desk.spans import FIVE, Five, Timed
@@ -268,7 +268,7 @@ def test_rolloff_deletes_only_a_byte_identical_copy_and_lists_the_rest(tmp_path:
         (old, "sub/c.csv", "3"), (old, "sub/d.csv", "4"), (kept, "sub/d.csv", "4"),
     ):  # fmt: skip
         (folder / name).write_text(text, "utf-8")
-    deleted, listed = quality.rolloff(old, kept)
+    deleted, listed = quality_rolloff.rolloff(old, kept)
     assert [p.name for p in deleted] == ["a.csv", "d.csv"]
     assert [p.name for p in listed] == ["b.csv", "c.csv"]
     assert sorted(p.name for p in old.rglob("*.csv")) == ["b.csv", "c.csv"]
@@ -284,7 +284,7 @@ def test_rolloff_rows_lists_safe_only_a_file_whose_every_row_the_store_holds(
     held, lacking = tmp_path / "held.csv", tmp_path / "lacking.csv"
     held.write_text(head + "".join(rows), "utf-8")
     lacking.write_text(head + rows[0] + "SPY,2026-11-30,1,2,0,1,5\n", "utf-8")
-    safe, kept = quality.rolloff_rows([held, lacking], tmp_path, [SPY])
+    safe, kept = quality_rolloff.rolloff_rows([held, lacking], tmp_path, [SPY])
     assert (safe, kept) == ([held], [lacking])
     assert held.exists() and lacking.exists()
 
@@ -301,7 +301,7 @@ def test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it(tmp_path: Pa
     )
     (old / "lacking.csv").write_text(head + "SPY,2026-11-30,1,2,0,1,5\n", "utf-8")
     (old / "store.parquet").write_bytes(b"\x00\xff")
-    path = quality.write_rolloff_rows(old, tmp_path, [SPY])
+    path = quality_rolloff.write_rolloff_rows(old, tmp_path, [SPY])
     assert path == tmp_path / "rolloff_rows.json"
     said = json.loads(path.read_text("utf-8"))
     assert [Path(p).name for p in said["safe"]] == ["held.csv"]
@@ -733,3 +733,28 @@ def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(
     quality.run(tmp_path, NOW)
     quality.record_run(tmp_path, refuse, NOW)
     assert watched == [(SPY, studied), (SPY,)]
+
+
+def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_lines_left(
+    tmp_path: Path,
+) -> None:
+    path = seeded(tmp_path, set())
+    spent = [0.0]
+
+    def slow(_line: object, _span: object) -> Refused:
+        spent[0] += 10.0  # one pull outlasts the whole limit
+        return Refused("slow")
+
+    pair = [SPY, next(line for line in LINES if line.symbol != "SPY")]
+    said = quality.monitor(
+        path,
+        pair,
+        refuse,
+        refuse,
+        NOW,
+        [(bars.Source.IBKR, slow)],
+        limit=5.0,
+        clock=lambda: spent[0],
+    )
+    assert said.startswith("quality: RED, ")
+    assert f"step not reached: fill cells: {pair[1].symbol}" in said
