@@ -260,8 +260,9 @@ def _pulled(line: Line, span: str) -> bool:
 
 
 def _wants(why: str | None) -> bool:
-    """Whether a cell asks a pull: a gap or a stale span; a hole or a fault is not a pull's."""
-    return why is not None and kind(why) in ("gap", "stale")
+    """Whether a cell asks a pull: a gap, a stale span, or bars a venue's feed outage left out of
+    its last session; any other hole or a fault is not a pull's."""
+    return why is not None and (kind(why) in ("gap", "stale") or "in its venue's feed" in why)
 
 
 def _write(path: Path, source: Source, line: Line, span: str, got: Sequence[Timed | Five]) -> None:
