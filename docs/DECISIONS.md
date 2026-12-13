@@ -3831,3 +3831,7 @@ Why: the ceiling counted goals and cards waiting for a date (11 of 20) and stood
 Merged here, each beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add": the rises of 12 and 13 Dec for the set-of-ten, audit and desk cards, and one refusal for every buy.
 Driven (A7): a ceiling of 26 is red; a card given `waits:` takes no place; 26 cards a lane may start are red.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
+
+## 2026-12-13 — No third patch
+His words: "fix at root not patch". A third fix to a file in two days shortens it, or its replacement is carded.
+Check: tests/guards/test_churn.py::test_a_third_fix_makes_its_file_shorter_or_its_replacement_is_carded

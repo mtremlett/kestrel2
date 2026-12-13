@@ -190,9 +190,9 @@ def test_a_night_ends_inside_its_time_and_a_world_blocked_on_its_store_names_it(
 ) -> None:
     """The twenty worlds on the fixture end inside a stated time; a read of the price store
     that never returns ends the night with an error naming the phase and the waiting line."""
-    began = time.monotonic()
+    began = time.monotonic()  # clock: ends a hang
     assert simcitycmd.main([], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) in (0, 1)
-    assert time.monotonic() - began < 300
+    assert time.monotonic() - began < 300  # clock: ends a hang
     gate = threading.Event()
     monkeypatch.setattr(keeper, "saved", lambda *_: gate.wait())
     monkeypatch.setattr(simcitycmd, "LIMIT", 0.2)

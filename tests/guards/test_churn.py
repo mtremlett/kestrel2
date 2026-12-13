@@ -1,7 +1,9 @@
 """THE CHURN GUARD. Fixes on fixes to one file are the doom loop the first desk died of: each
 fix true, the mechanism never found. A product file whose last ten changes on main hold
 three fixes, counting this change when it is one, fails the check until
-`docs/FAILURE_PATTERNS.md` names the file beside the mechanism that keeps breaking it.
+`docs/FAILURE_PATTERNS.md` names the file beside the mechanism that keeps breaking it. Named
+once, a file is not excused for ever: a third fix inside LATELY leaves it shorter, or the plan
+holds the open card that replaces the part (his Sun 13 Dec, "fix at root not patch").
 
 A fix is a change whose title starts `fix` (main's history is one squashed change per pull
 request, titled as the pull request was). This change's title is its pull request's on
@@ -17,13 +19,19 @@ import json
 import os
 import re
 import subprocess
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCT = ("desk/", "lab/")
 WINDOW = 10  #: a file's last this many changes, this one included when it is a fix
 FIXES = 3  #: this many fixes among them is a recurring problem
+#: three fixes to one file inside this are patches on patches: 14 files on 13 Dec; three in ten
+#: changes of any age were 78, most of them quiet for days
+LATELY = timedelta(days=2)
 FIX = re.compile(r"fix\b", re.IGNORECASE)
+#: the note of an open box, never that of the box after one that has none
+OPEN = re.compile(r"^- \[ \] (?:(?!^- \[).)*?\{(id: [^}]*)\}", re.MULTILINE | re.DOTALL)
 
 
 def _git(*args: str) -> str:
@@ -75,4 +83,49 @@ def test_a_file_fixed_again_and_again_names_its_mechanism() -> None:
         "docs/FAILURE_PATTERNS.md naming the file in backquotes. A lane cannot: it writes "
         "the finding under 'Found, not fixed' in its STATUS section and its session ends, "
         "and a session the operator starts records the pattern."
+    )
+
+
+def _own_boxes() -> set[str]:
+    """The boxes this pull request itself ticks: none is the card that comes after it."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return set()
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    ticks = re.findall(r"^Ticks:(.*)$", event["pull_request"]["body"] or "", re.MULTILINE)
+    return set(re.findall(r"[a-z0-9-]+", " ".join(ticks)))
+
+
+def _patched(base: str, plan: str, own: set[str]) -> dict[str, int]:
+    """Each file this fix is the third or later inside LATELY to mend that it makes longer, no
+    open box of the plan but its `own` naming the file: a patch, and no one to replace the part."""
+    since = datetime.fromisoformat(_git("log", "-1", "--format=%cI", base).strip()) - LATELY
+    notes = [n.split(";") for n in OPEN.findall(plan)]
+    carded = {
+        path.strip()
+        for note in notes
+        if note[0].removeprefix("id: ") not in own
+        for field in note
+        if field.strip().startswith("files:")
+        for path in field.split(":", 1)[1].split(",")
+    }
+    out = {}
+    for path in _git("diff", "--name-only", "--no-renames", base, "--", *PRODUCT).splitlines():
+        late = _git("log", f"--since={since.isoformat()}", "--format=%s", base, "--", path)
+        fixes = sum(bool(FIX.match(s)) for s in late.splitlines()) + 1
+        added, gone, _ = _git("diff", "--numstat", base, "--", path).split("\t")
+        if fixes >= FIXES and int(added) > int(gone) and path not in carded:
+            out[path] = fixes
+    return out
+
+
+def test_a_third_fix_makes_its_file_shorter_or_its_replacement_is_carded() -> None:
+    """NO THIRD PATCH (his Sun 13 Dec). A file named in the patterns could be patched for ever."""
+    base = _git("merge-base", "HEAD", "origin/main").strip()
+    if not any(FIX.match(t) for t in _titles(base)):
+        return
+    patched = _patched(base, (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"), _own_boxes())
+    assert not patched, (
+        f"a third fix in {LATELY.days} days, and the file only grows: {patched}. Replace or delete "
+        "the part that keeps breaking; or, when the fault cannot wait, card its replacement "
+        "first: an open box of docs/PLAN.md whose `files:` name the file"
     )
