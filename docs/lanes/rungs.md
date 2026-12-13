@@ -13,9 +13,7 @@ Settled entries folded by the scribe (git keeps every word); each is one decisio
 - **Luck, trials, deflated Sharpe (#98, #91):** a chance multiplied by every trial, one 5% test across the set, bands 0.90 and 0.50, a yearly Sharpe above 2 flagged, one register of every trial ever tried (a dropped candidate stays counted); the test is fixed before any result.
 - **Folds, plateaus, regimes, failing fairly (#79, #107, #109, #112):** in- and out-of-sample side by side, the verdict on the worst fold, each fold a trial then; the centre of a plateau, never a lone peak; a one-regime specialist kept for its regime and tagged outside; too few trades is "not enough evidence", no trades a fault in the test.
 - **Costs, reproduction, promotion, market, bets (#115, #120, #127, #131, #136, #139, #141, #143, #149, #169, #186, #195):** each leg charged by the desk's one cost model at its own day's rate; a published rule run on its author's market and period; a replication stands in for the book's figure, labelled second hand; promotion only on a ladder pass with a kill condition; the edge judged against the market risk taken; clusters of lines as independent bets; the box handed out no more while blocked (build nothing while it waits).
-
-### 2026-12-04 — folded: cash hurdle, RSI blocks and rung costs (#3200-#3226)
-Settled (git keeps every word): bills simple annual/365 by month; RSI_MOMENTUM_EMA one class for its second exit; rung costs follow the desk's rates, the planted-edge test re-derived, never re-seeded.
+- **Cash hurdle, RSI blocks, rung costs (#3200-#3226):** bills simple annual/365 by month; RSI_MOMENTUM_EMA one class for its second exit; rung costs follow the desk's rates, the planted-edge test re-derived, never re-seeded.
 
 ### 2026-11-14 — folded: pyarrow for the head start, a source for each old store, and the data lane's early stores and jobs (R-RUNNER-24, #188-#209)
 
@@ -796,3 +794,6 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 
 ### 2026-12-13 — a weather rule's basket is pooled on its weather's trades; its stress stays whole (rungs-pool-keeps-its-weather, REG-01)
 - Options: (a) pool the weathered trades and read the market over the same days (`ladder_table._lines_of`, `Against.weathered`), the stress still judged on the rule's whole history; (b) also re-stress on the weathered book. Took (a): the weathered book has no stress path of its own yet, and the whole-history stress is the stricter read (debt: a weathered stress, a later card). A line with no trade in the weather is left out for a weather rule only; other rules keep every line. Check: `test_a_basket_whose_rule_names_a_weather_pools_only_that_weathers_trades`.
+
+### 2026-12-13 — set LEV's 24 names are `TRIED`, not the card's `RULES` (rungs-lev-stops-by-name)
+- Options: (a) `RULES` as the card says; (b) `TRIED`. Took (b): `test_constants_with_two_homes_never_rise` refuses a second module-level `RULES` (lab/grid.py and five others own that name). Behaviour as the card: each of six rules on its own exit and its published setting under his three stops. Check: `test_each_lev_rule_is_named_under_its_own_exit_and_each_of_his_three_stops`.
