@@ -1428,20 +1428,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
 - [x] **A rehearsal is refused while any market's fill window opens inside its longest run**
       {id: paper-hours-whole-run; files: desk/trading_hours.py, tests/unit/test_trading_hours.py, tests/unit/test_command.py; check: tests/unit/test_trading_hours.py::test_a_rehearsal_is_refused_when_new_yorks_pre_market_opens_inside_its_longest_run}
-- [x] **The day's listings are kept beside another job's unfinished copy, never refused by it** (pattern 19, replaced while read; R-PAPER-17's
-      "own temp name or one writer"): `listing.kept` writes every job's day file through one shared `<day>.tmp` before its replace, while
-      the desk step, the history pulls, the keeper's round and the resident stream all ask it on the first call of a day, so one
-      job's half-written copy fails another (the desk step's among them, before it trades). Root: each writer writes its own temporary
-      file in the folder and replaces from it, still one replace (`test_file_replaces_never_rise` unchanged); no retry, no sleep. Gate,
-      written first: with another job's unfinished `<day>.tmp` planted (a folder of that name), `kept` keeps and returns the day's
-      listings and leaves the planted copy as it was. Model: sonnet.
+- [x] **The day's listings are kept beside another job's unfinished copy, never refused by it**
       {id: paper-listing-own-temp; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_a_listing_kept_beside_another_jobs_unfinished_copy_is_kept}
-- [x] **A note row cut short is named by its file and row, never a bare unpacking error** (pattern 10, the silent failure; canon A4
-      "errors say what failed, with which ids"): `running_notes.notes` unpacks `for at, what, words in rows[1:]`, and since notes are
-      appended (paper-running-notes-append, #4132) a step killed mid-write can leave a short last row; every later step's read then
-      fails with Python's "not enough values to unpack", naming neither running.csv nor the row. A row not three fields wide is a
-      ValueError naming the record's path and its row number; a record of whole rows reads exactly as today. Gate, written first: a
-      record whose third row holds two fields raises naming running.csv and row 3, and a whole record still reads every note. Model: sonnet.
+- [x] **A note row cut short is named by its file and row, never a bare unpacking error**
       {id: paper-notes-short-row-named; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_row_cut_short_is_named_by_its_file_and_row}
 - [x] **Whether the desk has an email door is one rule, in the email door's own module** (R-PAPER-28 the email fallback; pattern 8):
       the rule "no SMTP_ setting: no email door; any set: all five, a missing one refused by name" lives only inside `command._doors`,
@@ -3353,6 +3342,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-set-simple-runs-at-the-door; outcome: ag; files: lab/ladder_sets.py, lab/ladder_set_simple.py, tests/unit/test_lab_ladder_sets.py; evidence: his-2026-12-12, REG-01; after: rungs-pool-keeps-its-weather; check: tests/unit/test_lab_ladder_sets.py::test_the_door_given_simple_judges_only_the_rules_weather_names_under_its_own_plan}
 - [ ] **A rule whose worker hung is told to him per line, never with every line of its group in each row** (EPON, 12 Dec: `donchian_channel_breakout` faulted all 1,965 cells, "no progress for 1800 s, worker idle", and each row of the 94 MB table repeats the group's whole list of 1,966 lines, 10 KB a row, so the table and the told FAULT line are unreadable and the cause of the hang cannot be found in them.) Root: `lab/ladder_pool.py` `_fault` builds one `why` from every line of the group and `_broke` hands that text to every cell's row. Test first: plant a hung group of three lines; each cell's row names its rule, its own line and the idle reason once, the told `FAULT:` line names the rule, the count of lines and the first few, and the second-ask text still says both endings. The test goes in a new file, `tests/unit/test_lab_ladder_pool_faults.py`: `test_lab_ladder_pool.py` is at its 800-line cap. No other pool behaviour moves.
       {id: rungs-fault-names-its-own-line; outcome: ag; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool_faults.py; evidence: ladder-epon-2026-12-12; check: tests/unit/test_lab_ladder_pool_faults.py::test_a_hung_groups_rows_each_name_only_their_own_line}
+- [ ] **A hung rule's told fault names its own line per row, never the group's whole list of lines** (re-cuts the set-aside `rungs-fault-names-its-own-line`, whose first cut named no file for the check because `tests/unit/test_lab_ladder_pool.py` is at its 800-line cap; EPON, 12 Dec: `donchian_channel_breakout` faulted all 1,965 cells and each row of the 94 MB table repeats the group's 1,966 lines, so the cause of the hang cannot be read.) Root: `lab/ladder_pool.py` `_fault` builds one `why` from every line of the group and hands it to `_broke` for every cell's row. Test first, in the new file `tests/unit/test_lab_ladder_pool_faults.py`: plant a faulted group of three lines; each cell's row `error` names the rule, that cell's own line and the idle reason once, and no other line of the group; the told `FAULT:` line names the rule, the count of lines and the first few. No other pool behaviour moves.
+      {id: rungs-fault-row-own-line-only; outcome: ag; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool_faults.py; evidence: ladder-epon-2026-12-12; check: tests/unit/test_lab_ladder_pool_faults.py::test_a_faulted_groups_rows_each_name_only_their_own_line}
 
 ## Phase 5 — the edge
 
