@@ -20,7 +20,8 @@ the book the broker's and no order left working. CALIBRATION: the rungs' pass ra
 night's noise worlds, which is lab/ work the desk may not import: the line says it was not run.
 LIFECYCLE: every order the stress replay sent, counted by where it ended; a stuck one is red.
 ROUND TRIP: each order type sent once on a fresh pretend broker; one ending otherwise is red.
-BREAKS (the money path's deliberate breaks, due on a weekend) say "not built"."""
+BREAKS: on a weekend the gap-through-a-stop promise is planted a penny wrong in world 0, and the
+line says one planted and whether it was caught; a weekday says the breaks are not due."""
 
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ from desk import command, day, keeper, simcity
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
+from desk.simcity_checks import SELLS_AT_OPEN
 from desk.store import Bar
 
 USAGE = "python -m desk.simcity [--full | --soak]"
@@ -56,7 +58,6 @@ NO_CALIBRATION = (
     "Calibration: NOT RUN - the rungs' pass rate on noise worlds is lab/ work and the desk "
     "may not import lab/; the rungs lane owes it."
 )
-NO_BREAKS = "Breaks: not built - the money path's deliberate breaks are owed."
 OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
 DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
 DEEP_RECORD = dict(command.JOB_RECORDS)["the last deep run"]  #: read by the pre-flight
@@ -164,6 +165,21 @@ def round_trip(archive: Mapping[Line, Sequence[Bar]]) -> str:
     return f"{told}, {bar.day}: each ended as sent."
 
 
+def breaks_told(
+    archive: Mapping[Line, Sequence[Bar]],
+    room: Settings,
+    rates: Mapping[str, Decimal],
+    now: datetime,
+) -> str:
+    """THE WEEKEND'S BREAK: world 0 lived once more on a scratch folder with the gap-through-a-
+    stop promise planted a penny wrong; the promise must turn red, else it judges nothing."""
+    with TemporaryDirectory() as scratch:
+        night = simcity.run(Path(scratch), archive, room, rates, now, range(1), planted=True)
+    caught = any(SELLS_AT_OPEN in broken for broken in night.broken)
+    told = f"Breaks: 1 planted ({SELLS_AT_OPEN}), {int(caught)} caught"
+    return f"{told}." if caught else f"{told}: BROKEN: the planted break turned nothing red."
+
+
 def soak(data: Path, now: datetime) -> range:
     """THE NEXT BLOCK: the seeds after the highest logged, logged before they are lived."""
     path, start = data / SOAKED, FIRST
@@ -268,9 +284,9 @@ def _lived(
     if argv == []:
         return not night.green, night.words()
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates))
-    breaks = NO_BREAKS if now.weekday() >= 5 else OFF_DAY
+    breaks = breaks_told(saved, room, rates, now) if now.weekday() >= 5 else OFF_DAY
     trip = round_trip(saved)
     lines = (deep, NO_CALIBRATION, trip, breaks, census.words())
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
-    red = not night.green or "BROKEN" in deep + trip or census.stuck > 0
+    red = not night.green or "BROKEN" in deep + trip + breaks or census.stuck > 0
     return red, " ".join((night.words() + block, *lines))
