@@ -11,6 +11,9 @@ from numpy.typing import NDArray
 LINES, SESSIONS, YEAR = 10, 20 * 252, 252  #: lines, sessions (2006-2025), a year's sessions
 SWING, LINK, RIDE = 0.01, 0.5, 0.4  #: a calm day's swing, the lines' link, the ride's Sharpe
 BROKEN = ("pence", "fall", "died")  #: a day in pence, a true 70% fall, a line that died
+HISTORY = ("young", "missing", "short", "late", "holed")
+#: a line six months old; five sessions one line lacks; the market's last, first, a middle one
+YOUNG = 126  #: sessions of a young line's history
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
 
 
@@ -20,14 +23,18 @@ class Plant:
 
     edge: float | None
     ride: bool = False
-    fault: str | None = None  #: one of `BROKEN`, planted in a market that has no edge
+    fault: str | None = None  #: one of `BROKEN` or `HISTORY`, planted in a market that has no edge
 
     def __post_init__(self) -> None:
         """One thing only: an edge, the ride or a fault together would plant two."""
         if self.edge and self.ride:
             raise ValueError("a world plants an edge or the ride, never both")
-        if self.fault is not None and (self.edge or self.ride or self.fault not in BROKEN):
-            raise ValueError(f"a fault is one of {BROKEN}, alone in its market: {self.fault!r}")
+        if self.fault is not None and (
+            self.edge or self.ride or self.fault not in BROKEN + HISTORY
+        ):
+            raise ValueError(
+                f"a fault is one of {BROKEN + HISTORY}, alone in its market: {self.fault!r}"
+            )
 
 
 @dataclass(frozen=True)
@@ -61,4 +68,13 @@ def make(seed: int, plant: Plant) -> World:
     prices = 100 * np.exp(np.cumsum(moves, axis=1))
     if plant.fault == "pence":  #: line 2 is quoted in pence for one day among pounds
         prices[2, 8 * YEAR] *= 100
+    gaps = {  #: each history fault leaves prices out (NaN) where it is planted
+        "young": (slice(3, 4), slice(0, SESSIONS - YOUNG)),
+        "missing": (slice(5, 6), slice(10 * YEAR, 10 * YEAR + 5)),
+        "short": (slice(None), slice(SESSIONS - 1, None)),
+        "late": (slice(None), slice(0, 1)),
+        "holed": (slice(None), slice(12 * YEAR, 12 * YEAR + 1)),
+    }
+    if plant.fault in gaps:
+        prices[gaps[plant.fault]] = np.nan
     return World(moves, swing, tuple((f, f + n) for f, n, *_ in FALLS), prices)

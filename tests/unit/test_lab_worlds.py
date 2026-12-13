@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from lab.judge import OWNER, PLANTED
-from lab.worlds import BROKEN, LINES, SESSIONS, Plant, World, make
+from lab.worlds import BROKEN, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
 
 SEEDS = range(200)
 YEAR = np.sqrt(252)
@@ -99,6 +99,39 @@ def test_a_pence_day_a_true_fall_and_a_dead_line_each_stand_in_their_own_market(
         assert np.array_equal(markets["pence"].returns, markets["none"].returns)
     with pytest.raises(ValueError, match="alone in its market"):
         Plant(1.0, fault="died")
+
+
+def _gaps(w: World) -> set[str]:
+    """Each history fault the plain arithmetic finds in the prices left out (NaN): a line missing
+    on the first day while others are not, a gap that starts after a price for some lines, for all
+    lines on a middle day, on the first day or on the last."""
+    out = np.isnan(w.prices)
+    lines = out.sum(axis=0)
+    starts = out[:, 1:-1] & ~out[:, :-2]
+    seen = {
+        "young": 0 < lines[0] < LINES,
+        "missing": (starts.any(axis=0) & (lines[1:-1] < LINES)).any(),
+        "short": lines[-1] == LINES,
+        "late": lines[0] == LINES,
+        "holed": (lines[1:-1] == LINES).any(),
+    }
+    return {fault for fault, yes in seen.items() if yes}
+
+
+def test_each_planted_fault_is_in_its_own_market_and_in_no_other() -> None:
+    """PF09 the market's own history a session short, late or holed, a line too new, sessions
+    missing: each found in its own market and no other; one left out is named."""
+    assert set(HISTORY) <= set(PLANTED) and all(OWNER[f] for f in HISTORY)
+    for seed in range(20):
+        markets = {f: make(seed, Plant(None, fault=f)) for f in (*BROKEN, *HISTORY)}
+        markets["none"] = make(seed, Plant(None))
+        wrong = [f for f, w in markets.items() if _gaps(w) != ({f} & set(HISTORY))]
+        assert wrong == []
+        markets["late"] = markets["none"]
+        assert [f for f, w in markets.items() if _gaps(w) != ({f} & set(HISTORY))] == ["late"]
+        assert np.isnan(markets["young"].prices[3]).sum() == SESSIONS - YOUNG
+    with pytest.raises(ValueError, match="alone in its market"):
+        Plant(1.0, fault="late")
 
 
 def test_the_two_falls_are_in_the_market() -> None:
