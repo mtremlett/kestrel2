@@ -4,9 +4,17 @@ finding's sentence for what to do (failure pattern 8)."""
 
 from __future__ import annotations
 
-from datetime import date
+import json
+import re
+from collections.abc import Callable, Iterable
+from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import NamedTuple
+from pathlib import Path
+from typing import NamedTuple, Protocol
+
+from desk import venues
+from desk.keeper_receipt import RECEIPTS
+from desk.lines import STUDIED, TRADED, WATCHED, Line
 
 
 class Kind(Enum):
@@ -62,3 +70,92 @@ class Finding(str):
 def kind(why: Finding) -> str:
     """The kind of a red cell for the greenkeeper (`quality.kind`): its word from the table."""
     return TREAT[why.kind].label
+
+
+UNPRICED_SESSIONS = (
+    3  #: sessions of its venue a line only studied may go unpriced before it is said apart
+)
+GOLDEN = ("SPY", "QQQ", "VUAG", "IITU")  #: always green, or the table says why (his 22 Nov)
+
+
+class Cell(Protocol):
+    """One judged cell of the hover: its line, its span and why it is not fresh."""
+
+    @property
+    def line(self) -> Line:
+        """The line judged."""
+        ...
+
+    @property
+    def span(self) -> str:
+        """The span judged."""
+        ...
+
+    @property
+    def why(self) -> Finding | None:
+        """Why the cell is not fresh, or None."""
+        ...
+
+
+def silent_lines(cells: Iterable[Cell], due: Callable[[Line], date]) -> dict[str, date]:
+    """The lines only studied (never traded, watched or golden) with no fresh cell, whose
+    daily is UNPRICED_SESSIONS sessions of its venue behind: symbol -> its last day."""
+    held, out = list(cells), {}  # symbol -> last day priced
+    for c in held:
+        line, why = c.line, c.why
+        if c.span != "daily" or why is None or why.kind is not Kind.STALE or why.first is None:
+            continue
+        if line not in STUDIED or line in TRADED or line in WATCHED or line.symbol in GOLDEN:
+            continue
+        behind = venues.sessions(line.venue, why.first + timedelta(1), due(line))
+        if len(behind) >= UNPRICED_SESSIONS and all(o.why for o in held if o.line == line):
+            out[line.symbol] = why.first
+    return out
+
+
+def silent_words(apart: dict[str, date]) -> str:
+    """The hover's words for the lines said apart, one by name with its last day."""
+    return "".join(
+        f"; {symbol} studied only, no source priced it since {last}, left out of the light"
+        for symbol, last in sorted(apart.items())
+    )
+
+
+class Emptied(NamedTuple):
+    """A venue whose five-minute round kept no line: since when, and the broker's words."""
+
+    since: datetime
+    venue: str
+    why: str
+
+
+ROUND = re.compile(r"(\w+): five-minute round: (\d+) of \d+ lines kept")
+BROKER_WORDS = re.compile(r"refused by the broker \((.*?)\);")
+FRESH = timedelta(minutes=30)  #: a round older than this says nothing of now
+
+
+def emptied(home: Path, now: datetime) -> Emptied | None:
+    """The venue whose newest five-minute round, in the keeper's receipt, kept no line (the latest
+    such venue if several), and when its run of empty rounds began; None when every venue's newest
+    round kept lines or none ran within FRESH. The day's file is streamed whole, so the run's start
+    is never cut by a window; a round line in words it cannot read is a fault."""
+    days = sorted((home / RECEIPTS).glob("*.jsonl"), reverse=True)[:1]
+    state: dict[str, tuple[datetime, int, str, datetime]] = {}  # newest round and its run's start
+    for row in days[0].open(encoding="utf-8") if days else []:
+        try:
+            call = json.loads(row)
+        except json.JSONDecodeError:  # a row torn by a kill: the ones beside it speak
+            continue
+        at = datetime.fromisoformat(call["at"])
+        for words in (w for w in call["done"] if "five-minute round" in w):
+            if (m := ROUND.match(words)) is None:
+                raise ValueError(f"receipt at {at.isoformat()}: round in words unread: {words!r}")
+            why = BROKER_WORDS.search(words)
+            run = state[m[1]][3] if m[1] in state and not int(m[2]) and not state[m[1]][1] else at
+            state[m[1]] = (at, int(m[2]), why[1] if why else words, run)
+    found = [
+        Emptied(run, venue, said)
+        for venue, (at, kept, said, run) in state.items()
+        if not kept and now - at <= FRESH
+    ]
+    return max(found, key=lambda e: e.since) if found else None
