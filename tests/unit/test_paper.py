@@ -311,9 +311,17 @@ def test_each_entry_is_named_once_in_order_by_its_own_name_and_no_order_is() -> 
     )  # the orders resting there are the day's check's to tell apart (test_clearance.py)
 
 
-def test_a_held_line_the_desk_was_not_given_is_refused() -> None:
-    with pytest.raises(ValueError, match="XXXX"):
-        paper.differences(Account((), ()), {"XXXX": 1}, LINES)
+def test_a_held_line_the_desk_was_not_given_is_always_named_and_never_read_as_none() -> None:
+    """Its holding cannot be matched with no currency to know it by: named though the shares read
+    the same, with the broker's entries as given, and every other line is still compared."""
+    held, say = {"XXXX": 25, "SMGB": 25}, "XXXX: the desk's book holds 25 and the desk was given no"
+    for entries, told in (
+        ((), "under the name: none"),
+        ((replace(SMGB, symbol="XXXX"),), "under the name: XXXX STK GBP 25"),
+    ):
+        (named,) = paper.differences(Account((SMGB, *entries), ()), held, LINES)
+        assert named.startswith(say) and named.endswith(told)
+        assert len(paper.differences(Account(entries, ()), held, LINES)) == 2
 
 
 def test_a_process_apart_from_the_desk_reads_the_account_less_the_desks_holdings_and_orders(

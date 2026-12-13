@@ -70,7 +70,7 @@ from desk.running_notes import (
     _note,
     notes,
 )
-from desk.running_parts import PUT_RIGHT
+from desk.running_parts import PUT_RIGHT, unrested
 from desk.running_parts import recover as recover
 
 NOT_THE_BOOK = "The paper account is not the desk's book, so no order goes. Its check named: {}."
@@ -199,6 +199,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         clearance.checks(root)[-1:],
     )
     checked = bool(last) and last[0].at.date() == now.date() and last[0].found is not None
+    checked = checked and not unrested(root, last[0])  #: a line left under no stop: tried again
     awake = venues.uk_time(now).time() >= gateway.WAKES
     live = rounds._pending(root, now, seen, False) if bar_rounds._rules(desk) else []
     again = rounds._again(root, now, seen)
