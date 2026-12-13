@@ -25,6 +25,7 @@ one moment differ, that is counted (`apart`)."""
 from __future__ import annotations
 
 import sqlite3
+import sys
 import threading
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager, suppress
@@ -37,6 +38,7 @@ from typing import Any, TypeVar
 from desk.bars_form import barred, entered, restated
 from desk.bars_parts import CLOSES as CLOSES
 from desk.bars_parts import NEWEST as NEWEST
+from desk.bars_parts import NEXT as NEXT
 from desk.bars_parts import OTHERS as OTHERS
 from desk.bars_parts import READ as READ
 from desk.bars_parts import RESTORE as RESTORE
@@ -67,6 +69,7 @@ from desk.spans import SPANS, Timed
 from desk.spans import Five as Five
 from desk.spans import _seconds as _seconds
 from desk.store import Answer, Bar, Older, Refused
+from desk.store_parts import astray
 
 HISTORY, LIVE = "market_history.db", "market_live.db"  #: database long, database short (his ruling)
 #: The seconds anyone waits for the file: a writer for the one before it, or SQLite's own log.
@@ -107,6 +110,8 @@ class Round:
     ) -> None:
         self._held, self._source, self._path, self._tags = held, source, path, tags
         self._begun: set[str] = set()
+        self.astray: list[str] = []  #: the days this round refused as in another unit, named
+        self._turned: set[tuple[tuple[str, ...], int]] = set()  #: (line key, day) refused so
 
     def _db(self, home: str) -> sqlite3.Connection:
         """The database of a home, its write lock taken at the round's first use of it: a round
@@ -158,6 +163,8 @@ class Round:
         if self.dropped():
             raise NoRound(f"SQLite dropped this round: nothing of it lands, {line.symbol} too")
         key = (line.venue, line.symbol, span)
+        if span == DAILY:
+            bars = self._in_unit(held, line, key, list(bars))
         prices = [(at, entered(b)) for at, b in bars]
         rows = [(*key, at, *price, self._source.value) for at, price in prices]
         given = len(rows)
@@ -173,6 +180,28 @@ class Round:
             raise
         held.execute("RELEASE line")
         return landed + given - len(rows)
+
+    def _in_unit(
+        self, held: sqlite3.Connection, line: Line, key: tuple[str, ...], given: list[Any]
+    ) -> list[Any]:
+        """The daily bars not a hundredfold away (the store's judgement: `astray`) from every day
+        held either side of them; the others are named in `astray`, never kept. A recorded split,
+        move or change of quote, and a day with no neighbour held, are not judged."""
+        known = {d for d, _ in line.splits} | {d for d, _ in line.real_moves} | line.requoted
+        kept = []
+        for at, bar in given:
+            sides = (NEXT.format("<", "DESC"), NEXT.format(">", "ASC"))
+            rows = [held.execute(side, (*key, at, *key)).fetchone() for side in sides]
+            near = [Decimal(row[0]) for row in rows if row]
+            if bar.day not in known and near and all(astray(bar, close) for close in near):
+                self._turned.add((tuple(key), at))
+                self.astray.append(
+                    f"{line.symbol} on {line.venue}: {bar.day} from {self._source.value} is in "
+                    f"another unit from the days held either side: not kept"
+                )
+                continue
+            kept.append((at, bar))
+        return kept
 
     @staticmethod
     def _landed(
@@ -214,6 +243,7 @@ class Round:
         key, held = (line.venue, line.symbol, DAILY), self._db(DAILY)
         refused = barred(held, self._source.value, key, [at for at, _ in given])
         self._write(PUT, line, DAILY, given)
+        refused = set(refused) | {at for turned, at in self._turned if turned == key}
         held.execute("SAVEPOINT marks")
         try:  # a day the writer refused keeps its mark: only a bar that lands lifts it
             back = {at for at, _ in given} - refused | {day.toordinal() for day in restored}
@@ -316,10 +346,14 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
             for home, one in held.items():
                 if one.execute(MADE).fetchone() is None:  # a first round makes the database
                     round_._db(home)
-            yield round_
-            if round_.dropped():
-                for home in round_._begun:  # SQLite dropped one database's round: none lands
-                    held[home].rollback()
+            try:
+                yield round_
+                if round_.dropped():
+                    for home in round_._begun:  # SQLite dropped one database's round: none lands
+                        held[home].rollback()
+            finally:
+                for told in round_.astray:
+                    sys.stderr.write(f"FAULT {told}\n")
 
 
 T = TypeVar("T")  #: what a bounded piece of work gives

@@ -99,6 +99,11 @@ NOTE = (
 #: A day the desk judged untrue: its raw row stays in `bar`, but no reader is given it.
 WITHDRAW = "INSERT OR IGNORE INTO withdrawn VALUES (?, ?, ?, ?)"
 RESTORE = "DELETE FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ? AND at = ?"
+#: The close of the nearest day held, not withdrawn, before a day or after it ({}: < DESC, > ASC).
+NEXT = (
+    "SELECT close FROM bar WHERE venue = ? AND symbol = ? AND span = ? AND at {} ? AND at NOT IN"
+    " (SELECT at FROM withdrawn WHERE venue = ? AND symbol = ? AND span = ?) ORDER BY at {} LIMIT 1"
+)
 OTHERS = (
     "SELECT at, open, high, low, close FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
     " AND source != ? AND at >= ? AND at <= ?"
