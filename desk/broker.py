@@ -44,6 +44,7 @@ class Fault(Enum):
     DISCONNECT = "disconnection"
     CRASH = "the desk dies after the broker has the order"
     STRAND = "the desk dies after the broker has the order, which is left working, unfilled"
+    RESTART = "the desk dies after the broker has the order, and the link breaks at its restart"
 
 
 class Crash(Exception):
@@ -166,6 +167,13 @@ class Pretend:
         self._stops: dict[str, _Stop] = {}  #: the desk's stops, by ticker
         self._zoo_stops: dict[str, _Stop] = {}  #: the zoo's, by ticker: apart from the desk's
         self._working: dict[str, Order | Sale] = {}
+        self._down = False  #: the link breaks at the first call after a RESTART's crash
+
+    def _link(self) -> None:
+        """The first call after a RESTART's crash meets the broken link, once."""
+        if self._down:
+            self._down = False
+            raise Disconnected("the link broke at the desk's first call after its restart")
 
     def open(self, day: date) -> None:
         """The market opens on day: orders fill at its prices, resting stops are tested, and
@@ -200,7 +208,8 @@ class Pretend:
         else:
             report = self._execute(order, fault, bar)
         self._reports[order.order_id] = report
-        if fault in (Fault.CRASH, Fault.STRAND):
+        self._down = fault is Fault.RESTART
+        if fault in (Fault.CRASH, Fault.STRAND, Fault.RESTART):
             raise Crash(f"{order.order_id}: the desk died before the broker's answer reached it")
         if bar is not None and order.line.symbol in self._breaks:
             self._breaks.discard(order.line.symbol)
@@ -212,6 +221,7 @@ class Pretend:
         return tuple(self._working)
 
     def cancel(self) -> tuple[str, ...]:
+        self._link()
         cancelled = self.working()
         for order_id in cancelled:
             self._reports[order_id] = Report(order_id, (), f"{order_id}: cancelled, none filled")
@@ -220,6 +230,7 @@ class Pretend:
 
     def report(self, order_id: str) -> Report | None:
         """What the broker did with an order id, or None if it never received it."""
+        self._link()
         return self._reports.get(order_id)
 
     def submitted(self) -> tuple[str, ...]:

@@ -1,4 +1,4 @@
-"""simcity_faults: the matrix names every class and moment; its eighteen built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its twenty-three built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
 part fill, 201 after accept) keep their promises; a planted resend or kill turns one red."""
 
@@ -33,6 +33,8 @@ def _run(cell: faults.Cell, root: Path, plant: str = "") -> list[str]:
         def boom(order: Order) -> object:
             with suppress(Crash, Disconnected):
                 place(order)
+            with suppress(Disconnected):  #: the kill is pulled once the link is back
+                broker.report(order.order_id)
             raise RuntimeError("2157")
 
         broker.place = boom  # type: ignore[method-assign,assignment]
@@ -50,7 +52,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 18 and "18 of 325 cells built" in faults.summary()
+    assert len(faults.BUILT) == 23 and "23 of 325 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -82,6 +84,15 @@ def test_link_news_after_a_part_fill_is_built_for_every_link_class_and_keeps_its
         broker.place(ORDER)
     assert [f.quantity for f in broker.fills()] == [ORDER.quantity // 2]
     _keeps_its_promises_and_a_plant_turns_it_red((link, "after a part fill"), tmp_path)
+
+
+@pytest.mark.parametrize("link", ["1100", "1101", "1102", "2110", "2157"])
+def test_link_news_during_recovery_is_built_for_every_link_class_and_keeps_its_promises(
+    tmp_path: Path, link: str
+) -> None:
+    cell = (link, "during recovery")
+    assert faults.PLAYS[cell] is Fault.RESTART
+    _keeps_its_promises_and_a_plant_turns_it_red(cell, tmp_path)
 
 
 def test_a_hang_up_before_the_send_is_built_and_keeps_its_promises(tmp_path: Path) -> None:
