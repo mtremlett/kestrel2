@@ -67,8 +67,8 @@ def _ran(root: Path) -> list[int]:
 
 def _until(done: Callable[[], bool]) -> None:
     """Wait, thirty seconds at most, for what another process is doing."""
-    until = time.monotonic() + 30
-    while not done() and time.monotonic() < until:
+    until = time.monotonic() + 30  # clock: ends a hang
+    while not done() and time.monotonic() < until:  # clock: ends a hang
         time.sleep(0.05)
 
 
@@ -85,9 +85,9 @@ def test_a_job_runs_when_due_in_a_process_of_its_own_and_every_run_leaves_a_date
     spy = Mock(wraps=subprocess.run)
     monkeypatch.setattr(subprocess, "run", spy)
     assert supervisor.health(root, T0, [STEP]) == (LATE.format("step", "at all"),)
-    first, began = Receipt("step", T0, T0 + MIN, DONE), time.monotonic()  # dated at both ends
+    first, began = Receipt("step", T0, T0 + MIN, DONE), time.monotonic()  # clock: ends a hang
     assert supervisor.attend(root, [STEP], Mock(side_effect=[T0, T0 + MIN])) == (first,)
-    assert time.monotonic() - began < 30  # a run that is done does not wait out its time limit
+    assert time.monotonic() - began < 30  # clock: ends a hang
     assert len(_ran(root)) == 1 and _ran(root) != [os.getpid()]  # its own process, given the root
     hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # on Windows, in a window nobody sees
     assert spy.call_args.kwargs["creationflags"] == hidden and spy.call_args.args[0][-2:] == [
