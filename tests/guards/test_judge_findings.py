@@ -13,6 +13,7 @@ docs/FAILURE_PATTERNS.md (P-n), the review of 13 Dec (REV), or the first desk's 
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -101,7 +102,7 @@ FAULTS: dict[str, tuple[str, ...]] = {
     "rungs-judge-crash": (
         "PF49 a crash the strategy never lived through was read as survived (#2254, #3419)",
         "PF50 a smaller size rescued a strategy from the crash limit (REV)",
-        "PF51 the worst single line was judged, not the account's worst day (#4854)",
+        "PF51 one line's worst was judged, not the account's worst day or gap (#4854, #3533)",
     ),
     "rungs-judge-survival": (
         "PF52 one size only was tried, the whole account, and nothing could pass (RB-169)",
@@ -120,12 +121,12 @@ FAULTS: dict[str, tuple[str, ...]] = {
     "rungs-judge-whole-ladder": (
         "PF62 each rung was proven alone, and together they passed nothing (REV, RB-159)",
         "PF63 a run that judged nothing said ok (19 Nov, #5076)",
-        "PF64 a rung's answer was left out, with no fault shown (#3840, #4946)",
+        "PF64 a rung's answer was left out, with no fault shown (#3729, #3840, #4946)",
         "PF65 one bad line withheld every other strategy's answer (#5251, #3418)",
         "PF66 one figure stood in every row and nobody noticed (D1 18,471 zeros)",
         "PF67 nobody said what the test could find, so no pass read as no edge (REV, D1 L1163)",
         "PF68 an answer took days, so faults were met one at a time (P-11, RB-42, D1 L-0048)",
-        "PF69 the published table held a figure no code still writes (D1 L-0012)",
+        "PF69 the published table held a figure no code made or measured (D1 L-0012, CPCV 8 Dec)",
     ),
     "rungs-judge-trend-strategies": (
         "PF70 a rule was fed the wrong kind of price (P-14 Mansfield, #3585)",
@@ -141,6 +142,22 @@ FAULTS: dict[str, tuple[str, ...]] = {
     ),
     "rungs-judge-held-together": (
         "PF76 two strategies each inside the limit broke it together (REV)",
+    ),
+    "rungs-judge-one-strategy-alone": (
+        "PF77 a good answer on one strategy waited for every other (EPON 10-13 Dec, 39,300 cells)",
+        "PF78 every old answer was read at each start and filled the PC's memory (P-26, 21 Nov)",
+    ),
+}
+
+#: a step whose speed is part of it, and the tests that fail when it is slow (his 13 Dec: "I need
+#: rapid testing for each strategy. no more waiting multiple days")
+LIMITS: dict[str, tuple[str, ...]] = {
+    "rungs-judge-answer-table": (
+        "test_one_rung_on_one_planted_market_answers_within_five_seconds",
+        "test_one_rung_on_every_planted_market_answers_within_two_minutes",
+    ),
+    "rungs-judge-one-strategy-alone": (
+        "test_one_strategy_on_forty_lines_of_twenty_years_is_answered_within_two_minutes",
     ),
 }
 
@@ -160,9 +177,25 @@ def _built(plan: str, card: str, tests: dict[str, str]) -> bool:
     return check is None or f"def {check[1]}(" in tests.get(check[0], "")
 
 
+def _proofs(text: str) -> dict[str, str]:
+    """Each test of a file that checks something, by name, with its words: a comment beside it, a
+    helper, or a test that asserts nothing proves no past fault."""
+    return {
+        node.name: ast.get_source_segment(text, node) or ""
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.FunctionDef)
+        and node.name.startswith("test_")
+        and any(
+            isinstance(n, ast.Assert) or (isinstance(n, ast.Attribute) and n.attr == "raises")
+            for n in ast.walk(node)
+        )
+    }
+
+
 def _unnamed(plan: str, tests: dict[str, str]) -> list[str]:
     """Each fault of a built step that no test names, and of an open step whose card does not."""
-    named = "\n".join(tests.values())
+    proofs = {n: words for text in tests.values() for n, words in _proofs(text).items()}
+    named = "\n".join(proofs.values())
     missing = []
     for card in FAULTS:
         ids = _ids(card)
@@ -170,6 +203,7 @@ def _unnamed(plan: str, tests: dict[str, str]) -> list[str]:
             missing += [
                 f"{card}: no test names {i}" for i in ids if not re.search(rf"{i}\b", named)
             ]
+            missing += [f"{card}: no {n}" for n in LIMITS.get(card, ()) if n not in proofs]
         elif f"Past faults {ids[0]} to {ids[-1]}" not in plan:
             missing.append(f"{card}: its card does not say 'Past faults {ids[0]} to {ids[-1]}'")
     return missing
@@ -201,6 +235,9 @@ def test_the_faults_are_numbered_once_each_in_order() -> None:
         ("card open, faults not named", True),
         ("test built, faults not named", True),
         ("test built, faults named", False),
+        ("test built, faults named in a comment", True),
+        ("test built, faults named by a test that checks nothing", True),
+        ("test built, its speed unproved", True),
         ("card gone, faults not named", True),
     ],
 )
@@ -208,7 +245,9 @@ def test_a_step_built_or_dropped_with_a_past_fault_left_out_is_caught(
     planted: str, caught: bool
 ) -> None:
     """Driven on a planted plan and planted tests: every other step stands right."""
-    card, home = "rungs-judge-costs", "tests/unit/test_planted.py"
+    slow = planted.endswith("speed unproved")
+    card = "rungs-judge-answer-table" if slow else "rungs-judge-costs"
+    home = "tests/unit/test_planted.py"
     ids = _ids(card)
     boxes = {
         c: f"Past faults {_ids(c)[0]} to {_ids(c)[-1]}\n{{id: {c}; check: {home}::test_{n}}}"
@@ -218,8 +257,12 @@ def test_a_step_built_or_dropped_with_a_past_fault_left_out_is_caught(
     built = {home: f"def test_{own}() -> None: ..."}
     if planted == "card open, faults not named":
         boxes[card] = boxes[card].replace("Past faults", "Faults")
-    if planted == "test built, faults named":
-        built[home] += " ".join(ids)
+    if planted in ("test built, faults named", "test built, its speed unproved"):
+        built[home] += f"\ndef test_faults() -> None:\n    assert {ids}\n"
+    if planted.endswith("in a comment"):
+        built[home] += f"\n# {ids}\n"
+    if planted.endswith("checks nothing"):
+        built[home] += f"\ndef test_faults() -> None:\n    print({ids})\n"
     if planted == "card gone, faults not named":
         del boxes[card]
     tests = {} if planted.startswith("card open") else built
