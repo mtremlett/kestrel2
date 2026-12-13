@@ -541,6 +541,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-hover-restart-window-quiet; outcome: fl; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-data-hover-red3-775253779; check: tests/unit/test_quality.py::test_the_gateways_own_restart_reads_unknown_and_ends_the_hover_clean_with_no_alarm}
 - [x] **An old store's import into the five-minute database takes the write lock one line at a time, so a keeper round (one-minute, polled or streamed) begins between two lines of the headstart and is never refused for the whole import ("held by: job headstart", six keeper jobs on 11-12 Dec)**
       {id: data-headstart-lock-one-line-at-a-time; outcome: fl; files: lab/headstart.py, tests/unit/test_lab_headstart.py; evidence: job-keeper-live; check: tests/unit/test_lab_headstart.py::test_a_keeper_round_begins_between_two_lines_of_an_old_stores_import}
+- [ ] **A cell of a line and span that every source answered empty today is not asked again until tomorrow, so the greenkeeper stops spending 446 asks a pass on 52 cells (LXP one-minute) that no source holds and landing none**
+      {id: data-cell-answered-empty-not-asked-again; outcome: fl; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-greenkeeper; check: tests/unit/test_quality.py::test_an_intraday_cell_every_pull_answered_empty_is_not_asked_again_that_day}
+- [ ] **Five-minute bars missing from a venue's last ended session are asked of the broker's history and written, so a feed outage on one afternoon (SPY, nine bars from 11 Dec) is filled and the data hover stops reading RED all night over bars a source holds**
+      {id: data-hover-venue-outage-bars-pulled; outcome: fl; after: data-cell-answered-empty-not-asked-again; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-data-hover; check: tests/unit/test_quality.py::test_five_minute_bars_missing_from_a_venues_last_session_are_pulled_from_the_broker_and_written}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1420,22 +1424,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-backup-keeps-release; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_the_backup_keeps_his_fall_release_beside_the_csv_records}
 - [x] **The desk's record of what it did is added to, never rewritten whole**
       {id: paper-running-notes-append; files: desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_note_is_appended_and_the_record_before_it_is_never_rewritten}
-- [x] **A backup's leftover it cannot clear is named, never ignored** (DQ-05, DQ-09; CANON A2 "catching and ignoring errors"; pattern 10, the silent failure):
-      `records_kept._copy` clears a stopped run's half-built `<stamp>.partial` with `shutil.rmtree(..., ignore_errors=True)`, so a leftover
-      that cannot be removed (a file held open on Windows) passes silently, and the copy then fails on `mkdir` with a FileExistsError that never says
-      why. Root: a leftover that exists is removed with errors raised, naming its path; none is a quiet start. Gate, written first: with a
-      leftover partial folder planted and `shutil.rmtree` refusing it (PermissionError unless asked to ignore errors), `back_up` raises that
-      PermissionError naming the `.partial` folder and copies nothing; with no leftover, the two verified copies are unchanged. Model: haiku.
+- [x] **A backup's leftover it cannot clear is named, never ignored** (DQ-05 DQ-09)
       {id: paper-backup-leftover-named; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_a_leftover_partial_copy_that_cannot_be_removed_is_raised_by_name}
-- [x] **A rehearsal is refused while any market's fill window opens inside its longest run** (R-RUNNER-415; pattern 8, two homes for one number):
-      `trading_hours.RUN` is 30 minutes, "the rehearsal's longest run", while the rehearsal runs to `command.RUN_SECONDS` (3,300 s)
-      and the runner ends it at 3,600 s. On Mon 28 Dec 2026 (London shut, New York open) `trading` names no market at 08:10 UTC,
-      though New York's pre-market opens at 09:00 UTC, 50 minutes into a run that may last 55, so an order it sends could fill.
-      Root: RUN is the runner's whole hour, never under the rehearsal's own limit; no other margin moves. Gate, written first:
-      `trading` at 08:10 UTC on 28 Dec 2026 names New York, and RUN is at least `command.RUN_SECONDS`. Model: sonnet.
-      Re-cut (coordinator 508, 10 Dec 00:3x; its run BLOCKED on test_command.py and the churn guard): pattern 20 now names
-      `desk/trading_hours.py`; decided (canon A8, the desk's safety first): with the run an hour long, a rehearsal begins
-      only where its whole run ends clear of the next open, so test_command.py's 06:30 case moves to the window the code allows.
+- [x] **A rehearsal is refused while any market's fill window opens inside its longest run**
       {id: paper-hours-whole-run; files: desk/trading_hours.py, tests/unit/test_trading_hours.py, tests/unit/test_command.py; check: tests/unit/test_trading_hours.py::test_a_rehearsal_is_refused_when_new_yorks_pre_market_opens_inside_its_longest_run}
 - [x] **The day's listings are kept beside another job's unfinished copy, never refused by it** (pattern 19, replaced while read; R-PAPER-17's
       "own temp name or one writer"): `listing.kept` writes every job's day file through one shared `<day>.tmp` before its replace, while
