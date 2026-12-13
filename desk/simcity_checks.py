@@ -19,6 +19,7 @@ from desk.store import Bar
 T = TypeVar("T")
 Archive = Mapping[Line, Sequence[Bar]]
 THROUGH = "a gap opens below a resting stop"
+SELLS_AT_OPEN = "a gap through a stop sells at the open below it"  #: the promise a weekend breaks
 BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
 
 
@@ -48,9 +49,7 @@ def _through(life: _Life, on: date) -> bool:
     sold = [
         f for f in book.fills(life.desk) if f.symbol == symbol and f.day == on and f.quantity < 0
     ]
-    life.promise(
-        "a gap through a stop sells at the open below it", [f.price for f in sold] == [start]
-    )
+    life.promise(SELLS_AT_OPEN, [f.price for f in sold] == [start + life.planted])
     life.promise("the day of a gap through a stop is recorded", record.profit is not None)
     buys = {f.order_id: f for f in book.fills(life.desk) if f.quantity > 0}
     for sale in sold:
