@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from desk import book, halt, handpark, paper, trend
+from desk import book, halt, handpark, paper, placing, trend
 from desk.broker import Broker
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
@@ -82,7 +82,9 @@ def _send(
     round_: Sequence[book.Sent] = (),
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
-    under the blocker the send path names, else the broker door's. THE ROUND'S ONE CAP: once its
+    under the blocker the send path names, else the broker door's. So is a broker's word that did
+    not agree on a line then read again as the book has it (book._disagreed, no one to tell): its
+    fills are the answer's, and the round's other lines go on. THE ROUND'S ONE CAP: once its
     answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
@@ -93,6 +95,9 @@ def _send(
         sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
     except Refused as refused:
         sent = book.Sent(order.order_id, 0, str(refused), Blocker.BROKER)
+    except placing.Unprotected as odd:
+        filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == order.order_id)
+        sent = book.Sent(order.order_id, filled, str(odd), Blocker.BROKER)
     return replace(sent, asked=order.quantity)
 
 

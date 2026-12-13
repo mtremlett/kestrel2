@@ -11,10 +11,10 @@ from datetime import date
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 
-from desk import book, day_send
+from desk import book, day_send, placing
 from desk.bars_form import PLACES
 from desk.book_parts import keep
-from desk.broker import Disconnected, Restopping
+from desk.broker import Restopping
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
@@ -26,6 +26,9 @@ DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
 #: money-take-profit-thirds: a third of a desk buy sells at each of these many R over its buy price
 THIRDS = (("tp1", 1), ("tp2", 2))
+#: how moving one line's stop can fail: the link lost or the broker silent (OSError), no one stop
+#: there to move (ValueError), the new stop refused, the old one's cancel refused (desk/placing.py)
+UNMOVED = (OSError, ValueError, placing.Unprotected, placing.NotCancelled)
 
 
 def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
@@ -165,6 +168,20 @@ def _risks(
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
+def _moved(
+    broker: Restopping, symbol: str, name: str, level: Decimal, lost: dict[str, str]
+) -> bool:
+    """Whether the broker moved one line's stop to level, on its buy's own side. One it did not
+    (UNMOVED) is put in `lost`, by its stop's name, with why: that line's fault alone, so every
+    other line still moves and the round goes on (pattern 20)."""
+    try:
+        broker.restop(symbol, level, *(True,) * is_zoo(name))
+    except UNMOVED as why:
+        lost[name] = f"{symbol}: its stop not moved to {level}: {why!r}"
+        return False
+    return True
+
+
 def _breakeven(
     root: Path,
     broker: Restopping,
@@ -173,17 +190,18 @@ def _breakeven(
     order_id: str,
     at: Decimal,
     third: int,
+    lost: dict[str, str],
 ) -> None:
     """Once a buy's first third is sold, its desk-side stop is raised to the buy price and marked
-    `<id>-trail`, so it is never lowered."""
+    `<id>-trail`, so it is never lowered; one the broker did not move is put in `lost` (_moved)."""
     name = f"{order_id}-stop"
     if (
         third
         and _sold(root).get(f"{order_id}-tp1", 0) >= third
         and kept.get(name, at) < at
         and symbol in dict(broker.sides()[DESK_SIDE])
+        and _moved(broker, symbol, name, at, lost)
     ):
-        broker.restop(symbol, at)
         kept[name] = kept[f"{order_id}-trail"] = at
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
@@ -198,6 +216,7 @@ def _profits(
     round_: list[book.Sent],
     day: date,
     tell: book.Tell | None,
+    lost: dict[str, str],
 ) -> None:
     """money-take-profit-thirds: a desk buy sells a third at +1R and another at +2R over its buy
     price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
@@ -231,7 +250,7 @@ def _profits(
             round_ += [sent] * (new or sent.order_id != sending)  #: a re-send (`-r1`) is new
             if sent.filled < third - done:
                 break
-        _breakeven(root, broker, kept, symbol, order_id, at, third)
+        _breakeven(root, broker, kept, symbol, order_id, at, third, lost)
 
 
 def _rest(
@@ -242,18 +261,12 @@ def _rest(
     lost: dict[str, str],
 ) -> dict[str, Decimal]:
     """Each due stop rested at its level on its buy's own side (never the other's) and kept, one
-    raised to the trail marked so; the lines moved, by symbol, with the new level. A link lost
-    moving a line's stop keeps no level for it (it is due again next step) and is put in `lost`,
-    by its stop's name, with the gateway's words; the other lines still move."""
+    raised to the trail marked so; the lines moved, by symbol, with the new level. A stop the
+    broker did not move keeps no level (it is due again next step) and is put in `lost` (_moved)."""
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
     for symbol, name, level, trailed in due.values():
-        if symbol in sides[is_zoo(name)]:
-            try:
-                broker.restop(symbol, level, *(True,) * is_zoo(name))
-            except Disconnected as blip:
-                lost[name] = str(blip)
-                continue
+        if symbol in sides[is_zoo(name)] and _moved(broker, symbol, name, level, lost):
             kept[name] = level
             if trailed:
                 kept[name.replace("-stop", "-trail")] = level
@@ -301,7 +314,7 @@ def move(
     if settings is not None and bars:
         if round_ is None or day is None:
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
-        _profits(root, broker, held, named, bars, settings, round_, day, tell)
+        _profits(root, broker, held, named, bars, settings, round_, day, tell, lost)
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
     _named(round_, {name: (words, Blocker.BROKER) for name, words in lost.items()})
     return moved
