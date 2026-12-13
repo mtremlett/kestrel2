@@ -5,7 +5,7 @@ and the closes held (DAT-11). desk/bars.py imports `checked` and passes it on.
 A WAIT FOR THE STORE'S LOCK IS NAMED (R-RUNNER-329). SQLite's busy timeout (bars.WAIT, 5
 seconds, far below the 240 a job is given) ends a wait for a file another holds; what it raises
 says only "database is locked". `named` tells that end as it was: who waited, for which
-database, how long. SQLite does not say who holds a lock, so the holder is named as unknown.
+database, how long. SQLite does not say who holds a lock: `holding` tags the file, `named` reads it.
 No retry: the one wait ends in the one error."""
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
@@ -124,17 +124,58 @@ class StoreWait(sqlite3.OperationalError):
     """A wait for a store's lock reached its limit: the waiter, the database, the seconds."""
 
 
+def holder(file: Path) -> str:
+    """Who the newest tag beside a database says holds it, or that none is noted. Each holder
+    has a tag of its own (its pid), so no job ever clears another's."""
+    best, newest = "holder unknown", -1.0
+    for tag in file.parent.glob(f"{file.name}.*.holder"):
+        try:
+            stamp = tag.stat().st_mtime
+            words = tag.read_text(encoding="utf-8").strip()  # bounded: a one-line tag
+        except OSError:  # cleared or replaced as it was read: it names no one
+            continue
+        if words and stamp >= newest:
+            best, newest = words, stamp
+    return best
+
+
 @contextmanager
 def named(file: Path, seconds: float) -> Iterator[None]:
     """Run a block that opens or reads the store at file, whose waits SQLite ends after
-    `seconds`: if it ends in a locked database, raise StoreWait saying so."""
+    `seconds`: if it ends in a locked database, raise StoreWait saying so, and who holds it."""
     try:
         yield
+    except StoreWait:
+        raise
     except sqlite3.OperationalError as refusal:
         if "locked" not in str(refusal) and "busy" not in str(refusal):
             raise
         waiter = f"pid {os.getpid()} ({Path(sys.argv[0]).name or 'python'})"
         raise StoreWait(
-            f"{waiter} waited {seconds} seconds for {file}, held by another (holder unknown): "
+            f"{waiter} waited {seconds} seconds for {file}, held by another ({holder(file)}): "
             f"{refusal}"
         ) from refusal
+
+
+@contextmanager
+def holding(file: Path, source: str, seconds: float, take: Callable[[], object]) -> Iterator[None]:
+    """The one block that holds a store's write lock: `take` it (a refusal is the named StoreWait,
+    its holder read from the tag), tag the file with who holds it, and on leaving clear the tag.
+    Enter it before the lock's own commit block, so the tag goes after the lock is let go. Each
+    holder writes and clears its own tag alone; the holder, alone, sweeps the stale ones. A tag
+    that cannot be written is no reason to end the round: the hold goes on, unnamed."""
+    with named(file, seconds):
+        take()
+    own = file.with_name(f"{file.name}.{os.getpid()}.holder")
+    words = f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} source {source}"
+    with suppress(OSError):  # a reader holds a tag open (Windows): the tag is for waiters only
+        for stale in file.parent.glob(f"{file.name}.*.holder"):
+            if stale != own:
+                stale.unlink(missing_ok=True)
+        own.write_text(words, encoding="utf-8")
+    try:
+        yield
+    finally:
+        with suppress(OSError):  # a reader holds it open: the next holder's sweep takes it
+            own.write_text("", encoding="utf-8")  # emptied in place: needs no delete right
+            own.unlink(missing_ok=True)

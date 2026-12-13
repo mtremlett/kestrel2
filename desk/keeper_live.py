@@ -526,19 +526,13 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
         found, rows = _found(dst, start), []  # read with no lock: a writer's round begins beside it
         if any(found):
             dst.execute("BEGIN")
-            words = ""
-            try:
-                with dst:
-                    dst.execute(LOCK)  # the long one's lock alone: IMMEDIATE takes the short one's
-                    words = bars.leave_note(long, "roll")
-                    due, rows, held = found
-                    unmoved = _unmoved(dst, due)  # under the lock, the found days' stamps by key
-                    due = [d for d in due if tuple(d[:4]) in unmoved]
-                    rows = [r for r in rows if (*r[:3], r[3] // 86400) in unmoved]
-                    dst.executemany(bars.HOLD, held)
-                    dst.executemany(bars.PUT, rows)
-                    dst.executemany(ROLLED, [d for d in due if d[3] * 86400 >= start])
-            finally:  # the commit has ended, the lock is let go: the roll's own note goes now
-                if words:
-                    bars.clear_note(long, words)
+            # the long one's lock alone: IMMEDIATE takes the short one's
+            with bars.holding(long, "roll", bars.WAIT, lambda: dst.execute(LOCK)), dst:
+                due, rows, held = found
+                unmoved = _unmoved(dst, due)  # under the lock, the found days' stamps by key
+                due = [d for d in due if tuple(d[:4]) in unmoved]
+                rows = [r for r in rows if (*r[:3], r[3] // 86400) in unmoved]
+                dst.executemany(bars.HOLD, held)
+                dst.executemany(bars.PUT, rows)
+                dst.executemany(ROLLED, [d for d in due if d[3] * 86400 >= start])
     return f"roll: {len(rows)} bars of the live store copied to the long database"

@@ -24,9 +24,7 @@ one moment differ, that is counted (`apart`)."""
 
 from __future__ import annotations
 
-import os
 import sqlite3
-import sys
 import threading
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager, suppress
@@ -46,7 +44,8 @@ from desk.bars_parts import SOURCES as SOURCES
 from desk.bars_parts import WITHDRAW as WITHDRAW
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
-from desk.bars_parts import named
+from desk.bars_parts import holder, named
+from desk.bars_parts import holding as holding
 from desk.bars_schema import ADD as ADD
 from desk.bars_schema import FILL as FILL
 from desk.bars_schema import HELD as HELD
@@ -98,49 +97,15 @@ class NoRound(RuntimeError):
     the round that held it (its pid, job and source) from the note it left beside the file."""
 
 
-def _note(file: Path) -> Path:
-    """The note a round leaves beside a database it holds, cleared when the round ends."""
-    return file.with_name(file.name + ".holder")
-
-
-def _holder(file: Path) -> str:
-    """Who the note beside a database says holds it, or that none is noted."""
-    try:
-        with _note(file).open(encoding="utf-8") as note:
-            return note.readline().strip() or "holder unknown"
-    except FileNotFoundError:
-        return "holder unknown"
-
-
-def leave_note(file: Path, source: str) -> str:
-    """Note beside a database that this job holds it, for the source named; the note's words."""
-    words = f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} source {source}"
-    _note(file).write_text(words, encoding="utf-8")
-    return words
-
-
-def clear_note(file: Path, words: str) -> None:
-    """Clear the note beside a database if it is still the holder's own: never the next holder's."""
-    note = _note(file)
-    try:
-        if note.read_text(encoding="utf-8") != words:  # bounded: a one-line note
-            return
-        note.write_text("", encoding="utf-8")  # emptied in place: needs no delete right
-        note.unlink(missing_ok=True)
-    except FileNotFoundError:
-        return
-    except PermissionError:  # a reader holds it open (Windows); the next holder rewrites it
-        return
-
-
 class Round:
     """One round of a writer, open: what it is given lands when the round ends, each bar
     kept with the round's one source."""
 
-    def __init__(self, held: Mapping[str, sqlite3.Connection], source: Source, path: Path) -> None:
-        self._held, self._source, self._path = held, source, path
+    def __init__(
+        self, held: Mapping[str, sqlite3.Connection], source: Source, path: Path, tags: ExitStack
+    ) -> None:
+        self._held, self._source, self._path, self._tags = held, source, path, tags
         self._begun: set[str] = set()
-        self.notes: dict[str, str] = {}  #: each held home's own note words
 
     def _db(self, home: str) -> sqlite3.Connection:
         """The database of a home, its write lock taken at the round's first use of it: a round
@@ -148,16 +113,18 @@ class Round:
         a keeper's round on the other (O205)."""
         one = self._held[home]
         if home not in self._begun:
-            try:
+            held = files(self._path)[home]
+
+            def take() -> None:
                 one.execute("PRAGMA journal_mode = WAL")
                 one.execute("PRAGMA synchronous = FULL")
                 one.execute("BEGIN IMMEDIATE")
+
+            try:
+                self._tags.enter_context(holding(held, self._source.value, WAIT, take))
             except sqlite3.OperationalError as refusal:
-                held = files(self._path)[home]
-                raise NoRound(
-                    f"{held}: no round begun: {refusal} (held by: {_holder(held)})"
-                ) from refusal
-            self.notes[home] = leave_note(files(self._path)[home], self._source.value)
+                said = refusal.__cause__ or refusal
+                raise NoRound(f"{held}: no round begun: {said} (held by: {holder(held)})") from said
             for table in SCHEMA:
                 one.execute(table)
             if all(c[1] != "source" for c in one.execute("PRAGMA table_info(bar)")):
@@ -316,18 +283,16 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
             lacking = READ_SIDE - names
             if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
                 if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
-                    one.execute("BEGIN IMMEDIATE")
-                    words = leave_note(file, "migration")  # the lock is ours: say so
-                    try:
-                        if one.execute(MARKED).fetchone() is None:  # another may have done it
-                            for table in SCHEMA:
-                                one.execute(table)
-                            one.execute(MARK_ALL)
-                        one.execute("COMMIT")
-                    finally:
-                        if one.in_transaction:
-                            one.execute("ROLLBACK")
-                        clear_note(file, words)
+                    with holding(file, "migration", WAIT, lambda: one.execute("BEGIN IMMEDIATE")):
+                        try:
+                            if one.execute(MARKED).fetchone() is None:  # another did it?
+                                for table in SCHEMA:
+                                    one.execute(table)
+                                one.execute(MARK_ALL)
+                            one.execute("COMMIT")
+                        finally:
+                            if one.in_transaction:
+                                one.execute("ROLLBACK")
                 for table in SCHEMA:
                     one.execute(table)
     except BaseException:
@@ -346,8 +311,8 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
         held = {
             span: stack.enter_context(closing(opened(file))) for span, file in files(path).items()
         }
-        round_ = Round(held, source, path)
-        try:
+        with ExitStack() as tags:  # closes after the commit or rollback: the tags go once released
+            round_ = Round(held, source, path, tags)
             with held[DAILY], held[FIVE]:
                 for home, one in held.items():
                     if one.execute(MADE).fetchone() is None:  # a first round makes the database
@@ -356,9 +321,6 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
                 if round_.dropped():
                     for home in round_._begun:  # SQLite dropped one database's round: none lands
                         held[home].rollback()
-        finally:  # the commit or rollback has ended, the hold is released: the note goes now
-            for home, words in round_.notes.items():
-                clear_note(files(path)[home], words)
 
 
 T = TypeVar("T")  #: what a bounded piece of work gives
