@@ -32,7 +32,7 @@ FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings 
 NONE_GIVEN = "the broker answered with no bar"
 UNVOUCHED = "outside their day's daily bar as held, or a day with none"
 Key = tuple[str, str]  #: a line's venue and symbol
-Seen = dict[Key, dict[str, tuple[date | None, bool]]]  #: by line, then span: newest day, fresh
+Seen = dict[Key, dict[str, tuple[date, bool]]]  #: by line, then span: newest day, fresh
 Page = Any  #: the asker's page: .cell (with .line and .span), .frame, .since, .until
 
 
@@ -60,7 +60,7 @@ class Given:
 
 
 def scan(path: Path, due: Mapping[str, date]) -> Seen:
-    """The long database's held rows, (newest day, fresh); a weekly has a week's grace."""
+    """Each held span's (newest day, fresh); a row with no bar, which a roll leaves, is none."""
     sql = (
         "SELECT venue, symbol, span, (SELECT max(at) FROM bar WHERE venue = h.venue AND "
         "symbol = h.symbol AND span = h.span) FROM held h WHERE span IN "
@@ -69,27 +69,26 @@ def scan(path: Path, due: Mapping[str, date]) -> Seen:
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
         rows = db.execute(sql).fetchall()
     seen: Seen = {}
-    for venue, symbol, span, at in (r for r in rows if r[0] in due):
-        day = None if at is None else (EPOCH + timedelta(seconds=at)).date()
-        day = date.fromordinal(at) if span == DAILY and at else day
+    for venue, symbol, span, at in (r for r in rows if r[0] in due and r[3] is not None):
+        day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
-        seen.setdefault((venue, symbol), {})[span] = day, day is not None and day >= fresh
+        seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
 
 
-def _owes(got: Mapping[str, tuple[date | None, bool]]) -> list[tuple[int, date, str, date | None]]:
+def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, date | None]]:
     """One line's owed frames, (kind, day, frame, first day): 1h is built from 30m, so it asks
     30m (or rolls, when 30m is fresh); 4h joins it; 15m is asked; weeklies roll from dailies."""
     stale = {span for span, (_, fresh) in got.items() if not fresh}
-    near = [d for s in ("1h", "4h", "30m") if s in stale and (d := got[s][0])]
+    near = [got[s][0] for s in ("1h", "4h", "30m") if s in stale]
     out: list[tuple[int, date, str, date | None]] = []
     if near:
         frame = "30m" if "30m" in stale or "30m" not in got else "roll"
         out.append((0 if "1h" in stale else 1, min(near), frame, min(near)))
-    if "15m" in stale and (d := got["15m"][0]):
-        out.append((2, d, "15m", d))
-    day, week = got.get(DAILY, (None, True))[0], got.get("1wk")
-    if day and (not week or not week[0] or not week[1] and (day - week[0]).days >= 7):
+    if "15m" in stale:
+        out.append((2, got["15m"][0], "15m", got["15m"][0]))
+    day, week = got.get(DAILY), got.get("1wk")
+    if day and (not week or not week[1] and (day[0] - week[0]).days >= 7):
         out.append((1, date.min, "roll", week[0] if week else None))
     return out
 
@@ -145,15 +144,13 @@ def _note(notes: dict[str, Any], kind: str, name: str, why: str, now: datetime) 
 def _said(
     given: Given, home: Path, now: datetime, wants: Sequence[Want], notes: dict[str, Any]
 ) -> tuple[dict[str, int], int]:
-    """The broker's unit by symbol, and how many lines it will not list (noted, with its reason):
-    each venue has its own root, so a London line never takes the New York line's unit."""
+    """The broker's units by symbol, each venue's under its own root, and the count not listed."""
     units, gone = {}, 0
     for venue in sorted({w.line.venue for w in wants}):
         mine = list(dict.fromkeys(w.line for w in wants if w.line.venue == venue))
         for symbol, said in given.read(home / FILL_ROOT / venue.lower(), now, mine).items():
             if isinstance(said, listing.Unlisted):
-                why = f"the broker lists no unit: {said.reason}"
-                _note(notes, "quiet", f"{venue}/{symbol}", why, now)
+                _note(notes, "quiet", f"{venue}/{symbol}", f"no unit: {said.reason}", now)
                 gone += 1
             else:
                 units[symbol] = said.magnifier
@@ -199,8 +196,7 @@ class Batch:
         return found
 
     def vouched(self, page: Page, got: Sequence[Any]) -> list[Any]:
-        """The bars whose own day's held daily bar holds their range, as lab.headstart asks of old
-        bars: a split since, or a wrong unit, never enters beside the as-traded bars held."""
+        """The bars their day's held daily bar holds: no split since, no wrong unit, gets in."""
         line, kept, unit = page.cell.line, dict[date, Any](), self.units[page.cell.line.symbol]
         with suppress(LookupError, FileNotFoundError):  # no daily held: none vouched for
             kept = {d.day: d for d in bars.daily(self.home / bars.LIVE, line, since=page.since)}
@@ -233,7 +229,8 @@ class Batch:
             kind, why = ("silent" if got.reason.startswith("no answer") else "refused"), got.reason
         else:
             kind, why = ("with_bars", "") if got else ("empty", NONE_GIVEN)
-            if got and not self.ended:
+            kind = "silent" if got and self.ended else kind  # not written, so asked again
+            if kind == "with_bars":
                 self.put(page, got)
         self.row[kind] += 1
         t["done"] += kind != "silent"
@@ -269,8 +266,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}}
     if given.notes.exists():
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
-    ends = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
-    due = {v: quality._last_session(ln, now) for v, ln in ends.items()}
+    venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
+    due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
     seen, trade, small = scan(home / bars.HISTORY, due), given.tiers[0], gentle(now, simcity)
     todo = owed(seen, due, given, notes, now.date())
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
@@ -285,9 +282,12 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
     b = Batch(given, home, now, notes, row, units, due, given.tick() + budget)
     b.sent.update(a.cell for a in asks)
-    given.fetch(asks, b.answer, open_, b.late)
-    b.roll(wants)
-    given.notes.write_text(json.dumps(notes), "utf-8")
+    try:
+        given.fetch(asks, b.answer, open_, b.late)
+        b.roll(wants)
+    finally:  # what was asked is kept whatever broke, whole or not at all
+        (part := given.notes.with_suffix(".part")).write_text(json.dumps(notes), "utf-8")
+        part.replace(given.notes)
     after = scan(home / bars.HISTORY, due) if row["bars"] or row["rolled"] else seen
     row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
     given.record(row)

@@ -380,6 +380,45 @@ def test_a_write_that_holds_the_writer_over_two_seconds_ends_the_batch_and_no_ro
     assert row["slowest_page"] == 2.5
 
 
+def test_bars_answered_after_the_batch_ended_are_not_written_and_their_line_is_asked_again(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The asker keeps many pages open, so some are answered after a slow write ended the batch."""
+    monkeypatch.setattr(store_fill, "SLOW", -1.0)  # the first write ends it
+
+    def every(asks: list[Ask], answer: Callable[[Ask, Any], None], _m: int, _l: Any) -> None:
+        for ask in asks:
+            answer(ask, rig.broker(ask))
+
+    monkeypatch.setattr(rig, "fetch", every)
+    rig.run()
+    row, asked = rig.rows[-1], rig.notes()["asked"]
+    assert row["with_bars"] == 1 and row["silent"] == row["pages"] - 1 > 0
+    assert [k for k in asked if not k.endswith("/roll")] == ["LSE/IITU/30m"]
+
+
+def test_what_was_asked_is_kept_when_the_asker_breaks(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def breaks(asks: list[Ask], answer: Callable[[Ask, Any], None], _m: int, _l: Any) -> None:
+        answer(asks[0], ())
+        raise OSError("the gateway went")
+
+    monkeypatch.setattr(rig, "fetch", breaks)
+    with pytest.raises(OSError, match="gateway went"):
+        rig.run()
+    assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
+
+
+def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:
+    """A roll leaves such a row for each span it looked for (1,453 weeklies on 13 Dec)."""
+    with closing(sqlite3.connect(rig.long)) as db:
+        db.execute("DELETE FROM bar WHERE symbol = 'AI3'")
+        db.commit()
+    seen = store_fill.scan(rig.long, {"US": NIGHT.date(), "LSE": NIGHT.date()})
+    assert ("LSE", "AI3") not in seen and ("LSE", "IITU") in seen
+
+
 def test_a_roll_that_holds_the_writer_over_two_seconds_ends_the_batch_and_that_line_is_skipped(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
