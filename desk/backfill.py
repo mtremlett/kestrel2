@@ -21,7 +21,7 @@ from urllib.request import urlopen
 from desk import archive, bars, history, keeper, paper, store, venues
 from desk.bars import Source
 from desk.lines import POLLED_LINES, POUND, Line
-from desk.store import Bar, Refused
+from desk.store import ASTRAY, Bar, Refused
 
 Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's one day
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
@@ -31,9 +31,9 @@ SHOWN = 3  #: holes the red line names with their sources' words; the rest are c
 EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
 
 
-def _held(path: Path, line: Line) -> tuple[Bar, ...]:
+def _held(path: Path, line: Line, what: str = bars.READ) -> tuple[Bar, ...]:
     try:
-        return bars.daily(path, line)
+        return bars.daily(path, line, what)
     except (LookupError, FileNotFoundError):  # a line never written holds nothing
         return ()
 
@@ -49,6 +49,19 @@ def _accepted(path: Path, line: Line, day: date, answer: store.Answer, today: da
     rates = keeper.pound_closes(path)
     kept, faults, _ = store.judge(line, [*_held(path, line), *given], today, rates)
     return next((bar for bar in kept if bar.day == day), "; ".join(f.what for f in faults))
+
+
+def _land(path: Path, line: Line, source: Source, got: Bar) -> bool:
+    """Write the day: a day set aside takes the bar through the restating write, which lifts its
+    mark and keeps the raw row in `correction`; any other day only fills. Whether it landed: the
+    writer refuses an archive bar over the broker's row, and the day then stays set aside."""
+    if any(held.day == got.day for held in _held(path, line, bars.UNDER)):
+        with bars.writing(path, source if source.fresh else Source.ARCHIVE) as opened:
+            opened.daily(line, [got])
+        return all(held.day != got.day for held in _held(path, line, bars.UNDER))
+    with bars.writing(path, source) as opened:
+        opened.days(line, [got])
+    return True
 
 
 def ordered(broker: Ask, archived: Ask, local: Ask | None = None) -> Asks:
@@ -74,10 +87,10 @@ def fill(
             answer = ask(line, day)
             got = _accepted(path, line, day, answer, today)
             if isinstance(got, Bar):
-                with bars.writing(path, source) as opened:
-                    opened.days(line, [got])
-                wrote.append(f"{line.symbol} {day}: {source.value}")
-                break
+                if _land(path, line, source, got):
+                    wrote.append(f"{line.symbol} {day}: {source.value}")
+                    break
+                got = "the store would not take it over the broker's bar"
             why.append(f"{source.value}: {got}")
             empty = empty and not isinstance(answer, Refused)  # empty or judged unfit: answered
         else:
@@ -85,6 +98,34 @@ def fill(
             if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered
                 _keep_empty(path, line, day, asks, today)
     return wrote, named
+
+
+def reset(
+    path: Path, lines: Iterable[Line], asks: Asks, today: date
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Each line's held days put through the store's own judgement: a day it finds in another unit
+    is set aside (its row kept, marked unread), then it and every day still set aside is asked of
+    the sources in their order. Says the days set aside, those filled, those no source gave (named)
+    and the lasting moves a long stretch leaves (named, left for the ladder). A second run sets
+    aside nothing."""
+    rates = keeper.pound_closes(path)
+    aside: list[str] = []
+    filled: list[str] = []
+    unfilled: list[str] = []
+    lasting: list[str] = []
+    for line in lines:
+        held = _held(path, line)
+        _, faults, _ = store.judge(line, held, today, rates)
+        odd = sorted({f.day for f in faults if ASTRAY in f.what} & {b.day for b in held})
+        if odd:
+            with bars.writing(path, Source.ARCHIVE) as opened:
+                opened.daily(line, [], withdrawn=odd)
+        aside += [f"{line.symbol} {day}" for day in odd]
+        lasting += [f"{line.symbol} {f.what}" for f in faults if f.lasting]
+        waiting = [(line, b.day) for b in _held(path, line, bars.UNDER)]
+        got, named = fill(path, waiting, asks, today)
+        filled, unfilled = [*filled, *got], [*unfilled, *named]
+    return aside, filled, unfilled, lasting
 
 
 def refusals(unfilled: Sequence[str]) -> str:
@@ -212,6 +253,13 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         sys.stdout.write("".join(f"{line}\n" for line in wrote))
         sys.stderr.write("".join(f"NOT FILLED: pound {day}\n" for day in named))
         return int(bool(named))
+    if names == ["UNITS"]:
+        asks = ordered(_broker(home, now), _archive)
+        aside, filled, unfilled, lasting = reset(home / keeper.HOT, POLLED_LINES, asks, now.date())
+        told = f"set aside {len(aside)}, filled {len(filled)}, not filled {len(unfilled)}"
+        sys.stdout.write(told + "\n")
+        sys.stderr.write("".join(f"NOT FILLED: {line}\n" for line in [*unfilled, *lasting]))
+        return int(bool(unfilled))
     if len(names) % 2:
         raise ValueError(f"SYMBOL DAY pairs are asked for, not {names}")
     pairs = list(zip(names[::2], names[1::2], strict=True))
