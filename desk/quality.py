@@ -482,13 +482,13 @@ def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     if name == "1wk":
         due -= timedelta(due.weekday() + 7)
     if at < due:
-        return Finding(f"newest {at}, last session {due}", Kind.STALE)
+        return Finding(f"newest {at}, last session {due}", Kind.STALE, at)
     if name not in ("daily", "1wk") and (gone := _outage(path, line, name, due)):
         return Finding(
-            f"{len(gone)} bars missing in its venue's feed, the first on {due}", Kind.OUTAGE
+            f"{len(gone)} bars missing in its venue's feed, the first on {due}", Kind.OUTAGE, due
         )
-    if name == "daily" and (moved := bars.moved_off(path, line)):  # IBKR first (B3)
-        return Finding(f"{len(moved)} days moved off IBKR, the first {moved[0]}", Kind.FAULT)
+    if name == "daily" and (off := bars.moved_off(path, line)):  # IBKR first (B3)
+        return Finding(f"{len(off)} days moved off IBKR, the first {off[0]}", Kind.FAULT, off[0])
     return _hole(path, line, due) if name == "daily" and line.symbol in GOLDEN else None
 
 
@@ -497,7 +497,7 @@ def _hole(path: Path, line: Line, due: date) -> Finding | None:
     hole = _missing(line, backfill._held(path, line), due + timedelta(1))
     if not hole:
         return None
-    return Finding(f"{len(hole)} sessions missing, the first {hole[0]}", Kind.HOLE)
+    return Finding(f"{len(hole)} sessions missing, the first {hole[0]}", Kind.HOLE, hole[0])
 
 
 def escalate(red_kind: str, seen: frozenset[str]) -> str:
