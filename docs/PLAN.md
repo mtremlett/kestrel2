@@ -535,7 +535,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: read 13 Dec in those lists: the commodity fund the review names is on none, and no London fund stands for developed shares outside the US, emerging shares, medium Treasuries, commodities or property. What is held of the others was not opened, and the review's first years are from memory.
       Done when: a kind of asset short of either fund is refused by name; one command says each fund's first day, its holes and how closely each pair's monthly returns in pounds agree over the years both traded (under 0.95 the London fund does not stand for its proxy). No paid data, no hole filled by guess. Model: opus.
       {id: data-judge-broad-funds-held; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-one-unit-at-the-writer; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_each_broad_fund_names_its_london_twin_and_both_are_on_the_list_the_history_is_kept_for}
-- [x] **Every job that writes the price store takes its lock, says who it is and lets go in one block of code, so a job told to wait always hears which store and whose, and a name tag never ends a price round** Root, his Sun 13 Dec "fix at root not patch": three places each take the lock, leave the name tag and clear it by hand (`Round._db` with `writing`, the migration in `opened`, the roll), so each ending was fixed alone (#4629, #4857, #5060, #5102, #5129). Four are still open, each reproduced on main 13 Dec by a planted fault: a refused roll says only "database is locked", no store and no holder; a refused opener or collector always says "holder unknown", the tag never read; a job clearing its tag after letting go can empty the next holder's; a tag that cannot be written ends the whole round. One `with` block in `desk/bars_parts.py`, beside `named`, takes the lock, tags it, and clears the tag for all three, and every refusal reads the tag there. Deleted: `leave_note`, `clear_note`, `Round.notes` and the three hand-written clean-ups; `desk/bars.py` and `desk/keeper_live.py` each end shorter. No bar, wait or order of locks changes; a test that calls a deleted helper moves to the block and still proves what it proved
+- [x] **Every job that writes the price store takes its lock, says who it is and lets go in one block of code, so a job told to wait always hears which store and whose, and a name tag never ends a price round**
       {id: data-one-store-hold; outcome: fl; evidence: job-headstart, his-2026-12-13; files: desk/bars.py, desk/bars_parts.py, desk/keeper_live.py, tests/unit/test_bars.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_bars.py::test_a_round_a_migration_and_a_roll_hold_the_store_one_way_and_a_tag_that_cannot_be_written_ends_none}
 - [ ] **The five-minute and the one-minute question to the broker are one question asked at two sizes, so a fix to one reaches the other and a line's failure is told in the same words in both rounds** Root, his Sun 13 Dec "fix at root not patch": `live.ibkr` and `live.minutes` each keep their own pool of client ids, listing, naming of a failure, pence-to-pounds and session filter, so one fault was fixed twice (#4663 then #4705, #4796 then #4807) and two fixes stopped at one copy. Driven on main 13 Dec: told the price farm is down, the five-minute round says a named gap with the farm and its code, the one-minute a plain refusal (#4731); out of its time, the one says "timed out after 45 seconds", the other does not (#4885). One asker takes the size and what truly differs (how far back, its seconds, whether an empty or failed answer is asked again), all as today; `ibkr` and `minutes` stay as the keeper's two names, a few lines each. Deleted: the second copy of all five; `desk/live.py` ends shorter. The bars kept, the limits and the number of asks do not change; the one test that asks through `paper.newest` asks through `live.newest_fives`
       {id: data-one-live-question; outcome: fl; evidence: job-keeper-live, his-2026-12-13; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_line_the_broker_fails_is_told_alike_by_the_five_minute_and_the_one_minute_question}
@@ -567,6 +567,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-finding-carries-its-kind; outcome: fl; evidence: job-data-hover; files: desk/quality.py, tests/unit/test_quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_waited_on}
 - [x] **The data quality job's exit, its record's exit and the alarm's text are decided by each finding's kind, never by reading its sentence, so a reworded message can no longer turn a red job green or change what the alarm says**
       {id: data-quality-cell-typed-kind; outcome: fl; after: data-finding-carries-its-kind; evidence: job-data-hover; files: desk/quality.py, desk/quality_kinds.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms}
+- [ ] **The greenkeeper's escalation can again ask the quality module for the kind of a red cell, so the job stops dying on a missing name (re-cuts the refused data-quality-kind-still-answers-the-job, which named a test file DATA may not change)** Must be true: the name the outside job calls on the quality module answers a finding with the kind it carries, from the one table of kinds, for every kind in that table; no reader of a finding's words is added anywhere.
+      Seen failing: 13 Dec 07:54 to 08:22, the greenkeeper died three times in a day on "module has no attribute kind", since the finding-kind change removed the function the job still calls.
+      Done when: the test named below calls the name as the outside job does and gets each kind of the table back for a planted finding of that kind, and a finding whose words read as another kind still answers its own kind.
+      {id: data-quality-kind-answers-the-job; outcome: fl; evidence: job-greenkeeper; files: desk/quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_the_kind_of_a_finding_is_answered_to_the_job_that_asks_it_for_every_kind}
 
 ## Phase 2 — the money path, in simulation
 
@@ -1161,7 +1165,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Wanted: the five link messages (1100, 1101, 1102, 2110, 2157) each break the link once at the desk's first call to the broker after a restart, with an order the broker already holds. The desk sends nothing twice, its book equals the broker's after the next step, trading resumes with no one's help, and the kill switch stays off. Gate, written first: each cell run through the one send path is green, and a planted resend or a planted kill turns it red, as the built cells do. Fix at root, never a patch: the cell is played by the pretend broker's own fault, not by a special case in the desk. Delete more lines than are written. Model: sonnet.
       His words, 13 Dec: "fix at root not patch".
       {id: money-simcity-link-news-during-recovery; outcome: fl; evidence: his-2026-12-13, job-desk-day; files: desk/simcity_faults.py, desk/broker.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_during_recovery_is_built_for_every_link_class_and_keeps_its_promises}
-- [x] **One place says whether a broker fault stops one order, one line or the whole desk, and an order of unknown fate still pulls the kill switch** Must be true: when the broker fails the desk, one function names how far the fault reaches (the order, the line or the whole desk), and an order whose fate is unknown still turns the kill switch on. Seen failing: four fixes in two days (11 to 13 Dec) each taught one door what another already knew, and on 13 Dec a refused stop move ended the step for every line. Done when: the test shows each kind of broker fault answered by that one function with the reach named, an unknown-fate order answered "whole desk", and a fault the function has not met refused loudly, never read as harmless.
+- [x] **One place says whether a broker fault stops one order, one line or the whole desk, and an order of unknown fate still pulls the kill switch**
       {id: money-fault-reach-one-home; outcome: fl; files: desk/book.py, tests/unit/test_book.py; evidence: his-2026-12-13; check: tests/unit/test_book.py::test_one_home_says_how_far_each_broker_fault_reaches}
 - [ ] **A stop move the broker refuses names its line and every other held line's stop still moves** Must be true: when the broker refuses to move one line's resting stop, that line is named to him with the broker's words and left due again next step, and the stops of all the other held lines are still moved in the same step. Seen failing: on 13 Dec one refused stop move ended the step for every line, because the stop pass catches only a dropped link. Done when: the test plants one refused line among three held lines and shows the other two stops moved, the refused line named with its reason, and no error ending the step.
       {id: money-restop-asks-fault-reach; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13, job-desk-day; after: money-fault-reach-one-home; check: tests/unit/test_rounds_restop.py::test_a_refused_stop_move_names_its_line_and_every_other_stop_moves}
@@ -1204,8 +1208,7 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [x] **A line the broker never answers for does not keep the lines behind it without their stops** Must be true: the recovery asks first for the lines it did not reach or that answered last time, and last for the ones that were silent, so every held line is asked within two steps; the limit of two silences a step stays.
-      Seen failing: the review of #5238, 13 Dec: two silent lines, always first in the same order, left a third held line with no stop for ten steps. Done when: the same planted case gives the third line its stop at the second step, and a refusal told at one step is not told again in the same words at the next. A6 blind review (money path). Model: opus.
+- [x] **A line the broker never answers for does not keep the lines behind it without their stops**
       {id: paper-silent-lines-asked-last; outcome: fl; evidence: his-2026-12-13, job-desk-day; after: paper-fills-unlisted-line-alone; files: desk/running_parts.py, desk/running_notes.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_two_lines_always_silent_never_keep_a_third_without_its_stop}
 - [ ] **A sale that never left, as its line's old stop did not answer, holds back that line alone** Must be true: before a sale the line's old stop is cleared; when the broker is silent or refuses there, the sale was never sent, so the line is named with the broker's words, its stop is put back or owed at the next step, every other line trades on and the kill switch stays off. An order that did leave and whose fate is unknown still turns the switch on.
       Seen failing: read 13 Dec: a silence at that moment is answered as an order of unknown fate, so one line's old stop turns the kill switch on and every line stops until he lifts it, though nothing was sent.
@@ -1575,7 +1578,7 @@ his PC with the desk's own client id (222), never 4001.
 
 - [x] **A job's record older than its cadence is NOT READY in the morning's pre-flight, never a pass** (GOV-13 OPS-04)
       {id: paper-preflight-refuses-a-stale-record; outcome: fl; evidence: his-2026-12-12; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_age_and_a_fresh_one_passes}
-- [x] **A fill of the desk's own on a line the broker no longer lists is named and parked alone, and the fills of every other line are still read** Must be true: the day's fills come back for every listed line, and the unlisted line's fill is named to him with its line and execution id, never silently dropped. Seen failing: 13 Dec: one fill today on an unlisted line raised an error that stopped the reading of every line's fills (root-blocker row 158, part d). Done when: a test with one listed and one unlisted fill shows the listed fill given, the unlisted one named, and no error raised.
+- [x] **A fill of the desk's own on a line the broker no longer lists is named and parked alone, and the fills of every other line are still read**
       {id: paper-fills-unlisted-line-alone; outcome: fl; files: desk/reports.py, tests/unit/test_reports.py; evidence: records-root-blocker-row-158-d; check: tests/unit/test_reports.py::test_a_fill_on_an_unlisted_line_is_named_alone_and_every_listed_lines_fills_are_still_read}
 - [ ] **A stop the broker refuses at every step tells him once a day for that line, never at each step** Must be true: a line whose stop is refused again and again sends him one message that day naming the line and the reason, and the desk still tries the stop at each step. Seen failing: 13 Dec: a refused stop sent him a fresh message at every step of the day (root-blocker row 158, part a). Done when: a test with the same refusal over several steps shows one message that day, and a second line's refusal still tells him.
       {id: paper-stop-refusal-told-once-a-day; outcome: fl; waits: 2026-12-14; files: desk/running.py, tests/unit/test_running.py; evidence: records-root-blocker-row-158-a; check: tests/unit/test_running.py::test_a_stop_refused_at_every_step_tells_him_once_that_day_per_line_and_is_still_tried_each_step}
@@ -1592,38 +1595,19 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       Seen failing: his words, 13 Dec: "Is there any chance we can have 20 strategies to use for paper trading against a list of tickers". On the one broker account the first rule to buy a ticker keeps the rest off it: of 241 paper fills to 11 Dec only three of the sixteen daily rules had any, and none could be told from the others by its gain.
       Done when: on planted bars two strategies buy the same ticker the same day and each board row equals a sum worked by hand, costs in; a run stopped and begun again gives the same board; a day already kept never changes when a later one comes; a send to the broker, planted, is refused. The board says on every row: not judged, a record from its first day only, never evidence for the ladder or for size. A6 blind review. Model: opus.
       {id: grid-twenty-shadow-books; outcome: ag; evidence: his-2026-12-13, STR-05; after: rungs-judge-power-curve-deleted; files: lab/shadow.py, manifest/grid.toml, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_twenty_strategies_each_keep_their_own_account_and_no_order_leaves_the_machine}
-- [x] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (GRID; LAD-03, B6; his 12 Dec "FIX AT ROOT" of the grid's 0 winners.) Measured 12 Dec on planted edges, 35 lines,
-      1,680 trials: a true yearly Sharpe of 1.09 won 5 of 5, 0.76 won 2 of 5, 0.53 none, no edge none of 3. The misses were folds at a positive t under 2, where the five checks fail a year
-      only when it is two errors below nothing; the board also asks a plateau, which they do not. Wanted: the ALL row asks `verdict`'s own years and luck answers, one home, the family's
-      whole trial count kept; a single line's row is unchanged. No figure is picked to let a named rule through: the planted worlds, no edge among them, are in the test. A6 blind review.
+- [x] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (LAD-03)
       {id: grid-pooled-row-by-the-five-checks; outcome: ag; evidence: his-2026-12-12; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does}
-- [x] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one** (GRID; his 12 Dec "ensure the strategies are all logically split into sub-files".) Every spec row
-      now ends the one `lab/catalogue.toml` (1,085 lines, 47 rows), so two lanes adding rows clash at the same line. Wanted: the one reader takes that file and every `.toml` of a
-      catalogue folder beside it, in name order; a row named twice is refused by name; today's rows, keys and trades unchanged, so no kept cell is thrown away. The rows move later.
+- [x] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one**
       {id: grid-catalogue-reads-a-folder; outcome: ag; evidence: his-2026-12-12; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twice_is_refused}
-- [x] **The transfer study fits on his held lines, so its pass can finish** (his Thu 10 Dec "Give GRID one session for the
-      A-GATE"; red record: the study's only run, 9 Dec 07:37, run 4bce32e3, scored the desk's five as published on 1,066
-      lines, 5,330 cells, 0 fits; on main today `transfer.families()` gives 36 catalogue rows a grid, 3,743 settings a
-      line, so the same pass asks about 4 million cells, some 80 times EPON's 48,594, which has never finished on this
-      PC; LAD-01): `transfer.study` tries a rule's settings only on the fit lines, his held lines (`universe.WATCHLIST`)
-      that the store holds, and scores each fitted setting on every OTHER line the store holds, as now; the five, with no
-      grid, are scored as published on every line, as now. `main` prints the cells it will ask before the first is run.
-      Gate, written first: on fit lines A and B and other lines C and D, every setting is asked on A and B only, a
-      setting fitted on A is scored on B, C and D, and the printed count equals the cells asked. Net lab lines
-      not up (128 of room). A6 blind review (the ladder's judgement). Model: sonnet.
+- [x] **The transfer study fits on his held lines, so its pass can finish**
       {id: grid-transfer-fits-on-held-lines; outcome: ag; evidence: his-2026-12-10, ladder-transfer-2026-12-09-run-4bce32e3, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_every_other_line}
-- [x] **The ladder hashes its code once per change, never once per run** (O352 (3), his 7 Dec 19:3x "I need the tests
+- [x] **The ladder hashes its code once per change, never once per run**
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
-- [x] **The chain's test goes through the real published door** (R-RUNGS-47, STATUS Requests to GRID, open since 27 Nov;
+- [x] **The chain's test goes through the real published door**
       {id: grid-chain-real-door; files: tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_real_published_door}
-- [x] **The ladder's cell feeds a ratio row its ratio bars** (O296 row 31, after rungs-ratio-declared): `lab/cell.py`
-      runs every rule on the line's own prices. A row declared on ratio bars decides on them (the line over its named
-      index, or `lab.spec.ratio_bars` from the breadth counts) and trades at the line's own prices; the cell's key
-      carries the input's data version. After EPON's run ends (a lab/cell.py change re-keys every cell); then the two
-      rows only are judged again. Gate, written first: one share's bars against two different index lines give two
-      different trade lists for Mansfield's row, and Zweig's row trades from the breadth counts, never the share's price
+- [x] **The ladder's cell feeds a ratio row its ratio bars**
       {id: grid-ratio-rows; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-ratio-declared, rungs-epon-first; check: tests/unit/test_lab_cell.py::test_a_ratio_row_decides_on_its_ratio_and_trades_the_line}
-- [x] **The transfer rung judges behind a rule's reproductions** (EPON gate, coordinator 586, 4 Dec 20:4x; R-RUNGS-62):
+- [x] **The transfer rung judges behind a rule's reproductions**
       {id: grid-transfer-reproductions; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_reproduced_rule_is_judged_behind_its_reproductions_on_transfer}
 
 **Lane objective:** auto-tune, so a pass can never take the PC down; then the cell's key, the
@@ -1650,7 +1634,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       lab/sweep.py, lab/batch.py, lab/tune.py, tests/unit/test_lab_sweep.py,
       tests/unit/test_lab_batch.py, tests/unit/test_lab_tune.py, manifest.toml; after:
       grid-venue, grid-tune, grid-key}
-- [x] **The pass runs his 22 held lines, each cell a trial first** (O157, O158 b; card factory, Tue 8 Dec; pattern 3):
+- [x] **The pass runs his 22 held lines, each cell a trial first**
       {id: grid-held-pass; files: lab/sweep.py, tests/unit/test_lab_sweep.py; after: rungs-lab-room; check: tests/unit/test_lab_sweep.py::test_a_pass_runs_each_held_line_by_every_daily_rule_entered_as_a_trial_first}
 - [x] The week's clone runs current main's code, not pre-#1210: a pass runs the code at its own home
       {id: grid-week-clone; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_the_week_clone_runs_mains_code}
@@ -1662,8 +1646,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] THE STORE'S CSV HALF UNUSED BY THE GRID (done #2007): the `.faults` filter in `lab/sweep.py` deleted; the batch
       {id: grid-door-writer; files: lab/sweep.py, lab/transfer.py, tests/unit/test_lab_sweep.py,
       tests/unit/test_lab_batch.py, tests/unit/test_lab_transfer.py}
-- [x] **ONE DOOR FOR PRICES, the transfer study's pound** (his 22 Nov ~10:00, "paramount": every price is read from market_history.db or market_live.db alone): `lab/transfer.py:170` passes
-      Remains: nothing (#1683: `lab/transfer.py` takes the pound from `history_bars.pounds`) {id: grid-door-pound; files: lab/transfer.py, tests/unit/test_lab_transfer*.py; after: rungs-door-pound}
+- [x] **ONE DOOR FOR PRICES, the transfer study's pound**
+      {id: grid-door-pound; files: lab/transfer.py, tests/unit/test_lab_transfer*.py; after: rungs-door-pound}
 
 **TRAWL (his backtest ask, 29 Nov 18:3x; the map is `kestrel2_notes/backtest-gap-map.md`):** an always-on
 search over every rule of the spec book, at his ranges, on every line and all eight timeframes. Its
@@ -1698,13 +1682,13 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [x] His 22 held lines on the grid (O157, O158 b): the grid's specs take each of his 22 held lines by every daily
       {id: grid-his-22; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_declared_cells_include_each_held_line_by_each_daily_rule}
 
-- [x] **The rule files are read once per process** (R-RUNGS-64, EPON's pre-flight; card factory 804): `rulebook.eponymous`
+- [x] **The rule files are read once per process**
       {id: grid-rulebook-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_lookups_glob_the_eponymous_folder_once}
-- [x] **The transfer study names its day, code and run** (Phase 5 candidates, canon B5; 804): `transfer.report`
+- [x] **The transfer study names its day, code and run**
       {id: grid-transfer-dated; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen}
-- [x] **A finished trawl pass reads back as each row's surface on each line** (Phase 6 more strategies, LAD-04; 804):
+- [x] **A finished trawl pass reads back as each row's surface on each line** (LAD-04)
       {id: grid-trawl-surfaces; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line}
-- [x] **The trawl pass writes the board the ladder reads** (Phase 6 more strategies; 804): set TRAWL reads
+- [x] **The trawl pass writes the board the ladder reads**
       {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces; check: tests/unit/test_lab_trawl.py::test_a_finished_pass_writes_the_board_the_ladder_reads}
 
 - [x] The chain turns every line of EPON's table into variants, not just the desk's 22, so one research line never stops
@@ -1738,91 +1722,33 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Root: `_resume` builds a record only for rows whose code is `cell.LOADED`, still keeping each cell's last line; the
       journal itself is untouched (the sweep counts its lines).
       {id: grid-resume-loaded-only; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_the_resume_holds_only_records_the_loaded_code_can_reuse}
-- [x] **A same-day holding is one trade a day in the cell** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-72, for holding-same-day): `cell._trades`
+- [x] **A same-day holding is one trade a day in the cell**
       {id: grid-same-day-nights; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_same_day_rule_in_three_days_running_is_three_trades}
-- [x] **One daily door to the rule book** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-71, for rungs-trawl-rows-vwap-session): each daily job (the
-      grid's week, the trawl, the variants set, `held_cells`) picks the book's daily rows its own way, so a session-VWAP
-      row could reach a daily job. One function in `lab/rulebook.py` hands every daily job the rows whose rule declares a
-      daily bar, and each job reads through it. Gate, written first: a row declaring 5-minute bars never reaches a daily
-      job through the door. Model: sonnet.
+- [x] **One daily door to the rule book**
       {id: grid-one-daily-door; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_five_minute_row_never_reaches_a_daily_job}
-- [x] **A cell's key takes in the rates it was priced with** (coordinator cards, Wed 9 Dec 06:5x, O405/O406; R-RUNGS-25, R-RUNGS-4, R-GRID-3; canon B5): `cell.Key`
-      holds the cell, the code and the bars, never the pound rates, so a mended rate table reuses kept verdicts priced at
-      the old rates. The key holds a hash of the rates the cell read. Gate, written first: two runs of one cell under
-      different rate tables have different keys, and under the same table the same. Model: sonnet.
+- [x] **A cell's key takes in the rates it was priced with**
       {id: grid-key-holds-rates; after: grid-same-day-nights; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_cells_key_changes_with_the_rates_it_was_priced_with}
-- [x] **The trawl's board holds each rule's generic setting** (coordinator cards, Wed 9 Dec 08:4x; LAD-03, STR-20, the
-      remains of grid-trawl-generic): `trawl_board.generic` judges a rule's lines pooled, but nothing calls it, so the
-      board the ladder reads holds ticker-specific rows only and no rule is ever judged over its universe. `trawl.board`
-      also writes, for each ranged row, its one generic row (a winner, or refused in words: under two lines, ticker-
-      specific, a fault), its walk folding the row's lines pooled, never one line's bars. Gate, written first: a
-      two-line pass whose one setting wins on both lines writes a `generic` winner beside the two lines' rows. Model: opus.
+- [x] **The trawl's board holds each rule's generic setting** (LAD-03 STR-20)
       {id: grid-board-writes-generic; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_holds_each_rows_generic_setting_beside_its_lines}
-- [x] **A kept journal row is read back by the batch alone** (coordinator cards, Wed 9 Dec 08:4x; canon A4, pattern 8):
-      how a journal row becomes a cell's `Record` has two homes, the batch's resume and the trawl's board, which
-      reaches into the batch's private loader. The batch gives one public door that turns a cell and its kept row into
-      its record, and its own resume reads through it. Gate, written first: a cell run and kept, read back through the
-      door, is the record the run returned, its key's code and data included. Model: sonnet.
+- [x] **A kept journal row is read back by the batch alone**
       {id: grid-batch-record-door; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_row_reads_back_as_the_record_its_cell_ran}
-- [x] **The transfer study fits each catalogue row's settings** (coordinator cards, Wed 9 Dec 10:4x; R-GRID-1, R-RUNNER-82):
-      `transfer.families` gives the five alone, each at its published setting with no grid, so the study fits nothing
-      and only re-scores the published five (its docstring: 'until R-GRID-1 gives more'). Each daily catalogue row
-      with settings (`rulebook.daily`) becomes a family whose grid is the chain's (`rulebook.ranges`: its published
-      value and a step either side), each setting named as the variant `rulebook.rule` resolves. Gate, written first:
-      a catalogue row with one setting gives a family of three settings, each named a variant the book resolves. Model: sonnet.
+- [x] **The transfer study fits each catalogue row's settings**
       {id: grid-transfer-catalogue-grids; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_catalogue_row_is_a_family_of_its_chain_settings}
-- [x] **A cell of an intraday span never runs on daily bars** (coordinator cards, Wed 9 Dec 10:4x; pattern 10, BT-04; the
-      trawl box's remains: 'non-daily spans wait on the cell reading Timed bars'): a `Cell` may name `1h` or `5m`, but
-      `cell.run` takes whatever bars it is given, so an hourly cell handed a line's daily bars runs and is kept as an
-      hourly result. Until the cell reads its span's own bars, `run` refuses a cell whose span is not the daily one,
-      naming the cell and its span. Gate, written first: an hourly cell given daily bars is refused by name and keeps
-      no record. Model: sonnet.
+- [x] **A cell of an intraday span never runs on daily bars** (BT-04)
       {id: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_an_hourly_cell_given_daily_bars_is_refused_by_name}
-- [x] **The fast grid is driven at its edges** (coordinator cards, Wed 9 Dec 10:4x; canon B2 parity; STATUS GRID found, not
-      fixed: 'Grid breaks no series found can show'): the parity test draws archive-like prices only, so a run of equal
-      closes, prices near `grid.EXACT` over `LINEAR`, and a tie at the margin are never shown it. A seeded draw of such
-      series: after every bar the grid holds what the desk's engine holds, or refuses with `TooClose`; never a third
-      answer. A break found is fixed in `lab/grid.py` at its source. Gate, written first: the edge draw. Model: sonnet.
+- [x] **The fast grid is driven at its edges**
       {id: grid-parity-edge-series; files: lab/grid.py, tests/unit/test_lab_grid.py; check: tests/unit/test_lab_grid.py::test_on_flat_runs_and_huge_prices_the_grid_holds_what_the_desk_holds_or_refuses}
-- [x] **The board reads a pass one way** (coordinator cards, Wed 9 Dec 08:4x; canon A2, no second code path): the board
-      reads kept rows through the batch's door, never its private loader, and `trawl_board.surfaces`, which only a test
-      calls (the trawl reads through `laid`), goes; that test keeps its name and reads through `laid`. Gate, written
-      first: a kept cell reads back on the board exactly as the batch ran it. Model: sonnet.
+- [x] **The board reads a pass one way**
       {id: grid-board-reads-batch-door; after: grid-batch-record-door; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it}
-- [x] **A pass that dies still leaves its line** (coordinator cards, Wed 9 Dec 08:4x; pattern 10, a silent failure):
-      `tune.run` appends its `passes.jsonl` line (peaks, workers, cells died) only when the pass ends well; a
-      pass that raises or is stopped leaves no trace of its peaks or of how it ended. The line is written however the
-      pass ends, naming the error that ended it, and the error still raises. Gate, written first: a stopped pass's line
-      is in `passes.jsonl` with its error named. Model: sonnet.
+- [x] **A pass that dies still leaves its line**
       {id: grid-tune-logs-failed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_that_raises_still_logs_its_line_and_its_error}
-- [x] **The chain's report counts its own variants** (coordinator cards, Wed 9 Dec 08:4x; canon B6, every winner names
-      the trials it was picked from): `chain.sweep` enters every variant in the set's register (`ladder.begun`), then
-      `chain.report` writes "judged against N trials" from the set's table, written before those variants, so each
-      centre names fewer trials than the register holds. The report names the register's count after its sweep. Gate,
-      written first: a set table of N trials whose chain sweeps V variants reports N + V trials. Model: sonnet.
+- [x] **The chain's report counts its own variants**
       {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
-- [x] **The trawl takes only the rows the one daily door hands it** (R-RUNGS-71, the trawl named; canon A2, pattern 8): the
-      9 Dec ruling sends every daily job through `rulebook.daily`, yet `trawl.main` reads `rulebook.specs()` whole
-      (lab/trawl.py:379) and `plan` makes every row a daily cell (:114), so a row whose rule declares other bars would be
-      run, and counted as trials, on daily bars. Root: `plan` keeps only the rows the daily door names. Gate, written
-      first: a book holding a row whose rule declares 5-minute bars plans no cell and no trial of it. Model: sonnet.
+- [x] **The trawl takes only the rows the one daily door hands it**
       {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_five_minute_rule_never_enters_the_trawls_daily_plan}
-- [x] **A journal names a cell's timeframe, so an hourly result is never a daily one** (LAD-13, BT-04; pattern 8): `cell.Key`
-      keeps a daily and an hourly cell apart (grid-trawl-cell-span), but `batch.row` (lab/batch.py:141) names a cell by
-      rule, symbol, venue and window only, so both are one journal row: `run` writes the second as a change of the
-      first and every reader of the journal takes one for the other. Root: `row` adds the span for a non-daily cell
-      only, so every daily row already kept keeps its name and no verdict is re-run. Gate, written first: a daily and
-      an hourly cell of one rule, line and window are two journal rows, each read back as its own. Model: sonnet.
+- [x] **A journal names a cell's timeframe, so an hourly result is never a daily one** (BT-04 LAD-13)
       {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
-- [x] **A variant asked by name is one class, its book read once** (card writer, Wed 9 Dec 12:1x; speed-up, the trawl's plan
-      and every cell; pattern 26): each `rulebook.rule` call reads and hashes the 133 KB `catalogue.toml` again (0.35 ms),
-      and a variant (`row[settings]`) is built anew each time through `_variant` (4.5 ms; `rule(v) is rule(v)` is False),
-      while every `Cell` asks it on creation: a standard trawl plan spends about 7 s a line on it. Root: `_read` keys the
-      file by its size and modified time first, hashing its bytes only when they move (a file younger than
-      `cell.RACY_NS` read each time, as `cell._read` does), and a made variant is kept beside its row's classes under the
-      same key. Gate, written first: 1,000 asks for one variant read the book's bytes once and give one class; an edit
-      is read again. Model: sonnet.
-      Re-cut (coordinator 508, 10 Dec 06:4x; set aside after 5 endings, its blind reviews BLOCKed twice on the same contract, canon A8): a variant's cached class is keyed on (folder, name), never name alone, and its freshness token is read from that folder's own book (`_read(folder)`), never the default book's; the gate adds a non-default folder: two folders asked the same variant name get each its own class, and an edit to the folder's book is read again.
+- [x] **A variant asked by name is one class, its book read once**
       {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
 - [x] **The trawl plans its pass once** (card writer, Wed 9 Dec 12:1x; speed-up and memory, pattern 26): `trawl.main` makes
       the whole plan in `run` (lab/trawl.py:192) and again for the board (:389), every cell and trial name twice; on
