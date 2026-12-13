@@ -1823,15 +1823,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
 - [x] **The board chooses each line's plateau once**
       {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
-- [x] **A line's prices are made once for the desk's five rules, never once per rule** (card writer, Wed 9 Dec 19:0x;
-      speed-up, pattern 26, the same input re-made per caller): `cell._held` (lab/cell.py:303) calls `grid.prices(bars)`
-      for each of the five on the same line and window, and `prices` turns every bar's high, low and close into exact
-      whole steps: measured 24 ms on 5,000 bars against about 2 ms for each rule's `grid.held`, so five cells on one line
-      spent about 36% of their time making the same arrays five times. Root, beside the data memo `_HASHED` and in the
-      same way (one line at a time, keyed by the source bars object and its end): the cell keeps the last line's
-      `grid.Prices` and hands it to each of the five; a different bars object or end makes them anew. Gate, written
-      first: five cells of the five on one line and one window call `grid.prices` once, and each record equals the
-      record made without the memo. Model: sonnet.
+- [x] **A line's prices are made once for the desk's five rules, never once per rule**
       {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
 - [x] **A pass killed outright is named by the next pass, never left silent** (card writer, Wed 9 Dec 19:0x; pattern 10,
       the silent failure; STATUS GRID found, not fixed: 'Busy flag stale if a pass is killed outright'): seen today, the
@@ -2008,6 +2000,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Wanted: `_resume` and `rows` read the journal line by line, stopping at the last whole line, and the sweep's count of finished cells is a count, never a list of rows. The same rows, the same resume point, the same refusal of a garbled line by journal and line number. Gate, written first: a journal of 20,000 lines is resumed and counted with every whole-file read of it refused, and gives the rows it gave before; a stop cut through its last line leaves that line out as now. Fix at root, never a patch: no cap, no sampling. Delete more lines than are written. Model: sonnet.
       His words, 13 Dec: "fix at root not patch".
       {id: grid-journal-read-by-line; outcome: ag; evidence: his-2026-12-13, ladder-epon-2026-12-11-worker-idle; files: lab/batch.py, lab/sweep.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_is_resumed_and_counted_a_line_at_a_time_never_read_whole}
+- [ ] **A second chain over one set is refused by name while the first is running, so two chains never write one results file and register** Must be true: when a set's chain is already running and its heartbeat is fresh, a second chain over the same set is refused at once, in words that name it a chain and quote its heartbeat, and runs no cell. A finished chain, or one silent for more than four beats, refuses nothing.
+      Seen failing: 12 Dec 13:48: the grid-held set's chain ran beside a live pass; the refusal then in force read only the set's own heartbeat, so two chains of one set would have written the same results, heartbeat and register together.
+      Done when: the test plants a set whose chain heartbeat is fresh and unfinished and sees it refused by name with no cell run; the same heartbeat finished, or older than four beats, lets the chain run. A6 blind review. Net lab lines not up. Model: sonnet.
+      {id: grid-chain-refuses-a-live-chain; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_asked_beside_a_live_chain_is_refused_by_name}
+- [ ] **PLUMB 3c-i: the daily book is in pounds at each day's rate, and stays right over a bank holiday and a split** Must be true: each day's account return is in pounds at that day's rate; a day with no pound rate is named and refused, never guessed; a day the market is shut carries the holding unchanged; a split changes the shares but not the value held, and a commission is charged on the shares as they traded that day, before any later split. This re-cuts the set-aside box grid-judge-book-hard-days, whose dead-line and ten-copies parts are carded after this lands.
+      Seen failing: 13 Dec: the set-aside box ended blocked because it held five things at once; the book was only shown right in one currency, so a dollar fund or a split day was unproven.
+      Done when: the separate plain calculation in the test still agrees to the penny on 20 seeded markets with pounds and dollars, a bank holiday and a split; a day with no rate is named in the refusal; one split left out on purpose is caught by the penny. A6 blind review.
+      {id: grid-judge-book-currencies-and-splits; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-one-daily-book; files: manifest/grid.toml, lab/judge_book.py, tests/unit/test_lab_judge_book.py; check: tests/unit/test_lab_judge_book.py::test_the_book_is_in_pounds_at_each_days_rate_and_right_over_a_holiday_and_a_split}
 
 ### The rungs lane's book
 
