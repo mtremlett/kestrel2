@@ -1,7 +1,7 @@
 """block_trend - the spec book's trend family: blocks read off the desk's own exponential
 averages (`desk.strategy`'s `_Exponential`, held to the published tables), and the family's own
 table, which `lab.blocks` spreads into its one list of blocks, so a later trend block touches
-only this file and its firing in `lab.fast_trend`."""
+only this file."""
 
 from __future__ import annotations
 
