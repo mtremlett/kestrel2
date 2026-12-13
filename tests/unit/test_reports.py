@@ -139,8 +139,6 @@ def test_a_fill_on_a_line_the_account_held_when_the_rehearsal_began_is_not_the_r
 @pytest.mark.parametrize(
     ("fills", "saying"),
     [
-        ((replace(BUY, contract="999"),), "999"),  # the desk's own, on no line of the desk's
-        ((replace(BUY, contract="458512497", symbol="SMGB"),), "SMGB"),  # a line now unlisted
         ((replace(BUY, shares=Decimal("25.5")),), "whole shares"),  # the desk orders whole shares
         # a day told on another clock than its exchange's may not be its session's day
         ((replace(BUY, clock="US/Eastern"),), "exchange's clock"),
@@ -157,6 +155,16 @@ def test_a_fill_of_the_desks_own_that_it_cannot_give_whole_and_once_stops_the_re
 ) -> None:
     with pytest.raises(ValueError, match=saying):
         reports.fills((SALE, *fills), LISTED, DOOR)
+
+
+def test_a_fill_on_an_unlisted_line_is_named_alone_and_every_listed_lines_fills_are_still_read() -> (  # noqa: E501 - the box's named check
+    None
+):
+    gone = replace(BUY, contract="458512497", symbol="SMGB", execution_id="GONE")
+    told = reports.fills((SALE, gone, replace(BUY, contract="999")), LISTED, DOOR)
+    assert told.ours == reports.fills((SALE,), LISTED, DOOR).ours
+    assert [(x.symbol, x.execution_id) for x in told.unlisted][0] == ("SMGB", "GONE")
+    assert len(told.unlisted) == 2 and not told.others
 
 
 def test_a_corrected_fill_is_read_once_at_its_latest_version_and_a_repeat_still_raises() -> None:
