@@ -125,6 +125,33 @@ def answered(path: Path, sources: Iterable[Source], today: date) -> dict[tuple[s
     return kept
 
 
+def _cells_at(path: Path) -> Path:
+    return path.with_suffix(".cells.jsonl")
+
+
+def keep_cell_empty(
+    path: Path, line: Line, span: str, sources: Iterable[Source], day: date
+) -> None:
+    """An intraday cell every one of the sources answered empty on `day`, kept."""
+    row = {"symbol": line.symbol, "span": span, "asked": str(day)}
+    with _cells_at(path).open("a", encoding="utf-8") as kept:
+        kept.write(json.dumps({**row, "sources": [s.value for s in sources]}) + "\n")
+
+
+def cells_empty(path: Path, sources: Iterable[Source], day: date) -> set[tuple[str, str]]:
+    """The (symbol, span) cells all the sources answered empty on `day`: not asked again."""
+    want, file = {source.value for source in sources}, _cells_at(path)
+    if not file.exists():
+        return set()
+    with file.open(encoding="utf-8") as rows:
+        got = [json.loads(row) for row in rows]
+    return {
+        (g["symbol"], g["span"])
+        for g in got
+        if g["asked"] == str(day) and want <= set(g["sources"])
+    }
+
+
 def fill_pound(path: Path, table: str, today: date) -> tuple[list[str], list[str]]:
     """The pound's sessions (from its first bar to before today) the database holds no rate for,
     filled from FRED's noon table (`date,dollars` a line, a blank where the Fed gave none) under
