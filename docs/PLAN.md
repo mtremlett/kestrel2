@@ -539,6 +539,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backfill-unfit-day-kept-answered; outcome: fl; files: desk/backfill.py, tests/unit/test_backfill.py; evidence: job-greenkeeper; check: tests/unit/test_backfill.py::test_a_settled_day_the_store_judged_unfit_for_every_source_is_kept_answered_and_not_asked_again}
 - [x] **The Gateway's own nightly restart (02:55 to 03:15 UK) reads as UNKNOWN on the hover and ends the job clean, with no red job and no alarm; only a Gateway down outside that window reads RED**
       {id: data-hover-restart-window-quiet; outcome: fl; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-data-hover-red3-775253779; check: tests/unit/test_quality.py::test_the_gateways_own_restart_reads_unknown_and_ends_the_hover_clean_with_no_alarm}
+- [ ] **An old store's import into the five-minute database takes the write lock one line at a time, so a keeper round (one-minute, polled or streamed) begins between two lines of the headstart and is never refused for the whole import ("held by: job headstart", six keeper jobs on 11-12 Dec)**
+      {id: data-headstart-lock-one-line-at-a-time; outcome: fl; files: lab/headstart.py, tests/unit/test_lab_headstart.py; evidence: job-keeper-live; check: tests/unit/test_lab_headstart.py::test_a_keeper_round_begins_between_two_lines_of_an_old_stores_import}
 
 ## Phase 2 — the money path, in simulation
 
