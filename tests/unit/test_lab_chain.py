@@ -98,6 +98,42 @@ def test_a_set_chains_into_its_variants_through_the_real_published_door(
     assert "0 judged now" in chain.sweep(tmp_path, book, {}, "EPON", go=ladder.run)
 
 
+def test_a_chain_variant_is_judged_on_the_sets_trials_plus_the_chains_and_the_sets_files_stand(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_lab_ladder import EDGE, VUSA, _door
+
+    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
+    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
+    book, plan = _door({VUSA: EDGE}), ladder_set_epon.EPON
+    own = [Cell("donchian_channel_breakout", VUSA, *map(date.fromisoformat, WINDOW))]
+    ladder.run(tmp_path, book, {}, own, plan=plan)  # the set's pass: 1 trial
+    folder = tmp_path / "ladder"
+    beat = folder / f"{plan.tag}.heartbeat.json"
+    at = datetime.now(UTC).isoformat()
+    beat.write_text(json.dumps({"at": at, "done": 1, "planned": 1}))
+    rows = [{"rule": own[0].strategy, "cells": [{"cell": ["d", "VUSA", "LSE", *WINDOW]}]}]
+    (folder / "sets").mkdir()
+    (folder / "sets" / "EPON.json").write_text(json.dumps({"rules": rows}))
+    results = folder / f"{plan.stem}.jsonl"
+    held = (results.read_bytes(), beat.read_bytes())
+    seen: list[ladder.Plan] = []
+
+    def go(*args: Any, **kw: Any) -> str:
+        seen.append(kw["plan"])
+        return ladder.run(*args, **kw)
+
+    chain.sweep(tmp_path, book, {}, "EPON", go=go)
+    added = len(chain.cells({"rules": rows}))
+    assert (results.read_bytes(), beat.read_bytes()) == held
+    assert seen[0].stem != plan.stem and seen[0].tag != plan.tag
+    assert (folder / f"{seen[0].stem}.jsonl").exists()
+    register = folder / f"{plan.stem}.trials.jsonl"
+    assert trials.count(register, plan.question) == 1 + added
+    assert not list(folder.glob("*-chain.trials.jsonl"))
+    assert f"judged against {1 + added} trials" in ladder.run(tmp_path, book, {}, own, plan=plan)
+
+
 def test_the_centre_of_a_block_is_reported_never_the_best_corner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
