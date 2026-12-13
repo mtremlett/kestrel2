@@ -33,7 +33,7 @@ def test_a_day_hands_back_the_pairs_it_decided_and_each_line_dropped_with_its_re
     got: list[day.Judged] = []
     day.trade(tmp_path, before, broker, FIVE, DAYS[21], rates, live=live, killed=kill, judged=got)
     (judged,) = got
-    assert judged.pairs == 2 * len(strategy.STRATEGIES)
+    assert judged.due == 4 and judged.pairs == 2 * len(strategy.STRATEGIES)
     assert {f.symbol: f.why for f in judged.dropped}.keys() == {"C", "D"}
     reasons = {f.symbol: f.why for f in judged.dropped}
     assert "no rate in pounds for USD" in reasons["C"] and "not tradeable" in reasons["D"]

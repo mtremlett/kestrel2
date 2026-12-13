@@ -29,11 +29,12 @@ from desk import (
 from desk.bar_rounds import _fit as _fit
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import is_zoo
-from desk.running_notes import MACHINERY, ORDERS, VENUES, Desk, _note, notes
+from desk.running_notes import HEAD, MACHINERY, ORDERS, VENUES, Desk, _note, notes
 from desk.store import Bar
 
 #: the ladder's kill verdicts, a file in the desk's root beside INCUBATE: one strategy name a line
 KILLED_ON = "KILLED"
+JUDGED_ON = "judged.csv"  #: what each round judged: at, round, words; kept beside the notes
 RESTOP = "the stops"  #: among the symbols a round is owed again for: its pass over the stops alone
 
 
@@ -117,6 +118,7 @@ def _trade(
     tell: book.Tell,
     step: list[book.Sent] | None,
     market: Mapping[str, Sequence[Bar]] | None = None,
+    judged: list[day.Judged] | None = None,
 ) -> Sequence[book.Sent]:
     """The money path's day on the saved bars, each line's live price handed to it (R-MONEY-74),
     the rules the INCUBATE file names (incubation.handed; no file: none, the switch off) and the
@@ -152,6 +154,7 @@ def _trade(
         live=live,
         incubating=incubating,
         market=market,
+        judged=judged,
     )
 
 
@@ -201,10 +204,10 @@ def _round(
     market = _market(whole, out, venue)
     saved = {ln: s for ln, s in whole.items() if not only or ln.symbol in only}
     out = [] if only else out  #: the round again: just the lines whose orders the desk cancelled
-
     #: kept as a note: told at his next step until delivered
     tell = partial(_note, desk.root, now)
-    sent = _trade(desk, broker, saved, now, tell, step, market)
+    judged = list[day.Judged]()
+    sent = _trade(desk, broker, saved, now, tell, step, market, judged)
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
     first = len(placed)
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
@@ -217,18 +220,42 @@ def _round(
         ]
         for machine in (False, True)
     ]
-    hourly = {True: [f"{w} ({MACHINERY})" for w in zoo]}
-    bar_rounds._bar_notes(desk.root, now, venue, hourly)  #: hourly alone
+    bar_rounds._bar_notes(desk.root, now, venue, {True: [f"{w} ({MACHINERY})" for w in zoo]})
     words = f"{VENUES[venue]}, today's orders: {'; '.join(said) or 'none sent in this round'}."
+    carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
+    name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
     held = _held_out(desk.root, out, kept[1], last)
     index = trend.INDEX[venue]  #: left out, the buyers read it empty and refuse every buy
     blind = f" The market filter read no index this round: {index}, its index line, left out."
     blind *= index in out
+    _record(desk.root, now, name, judged, [(s, s in kept[1]) for s in out], last)
     out = [symbol for symbol in out if symbol not in held]
     left = f" Left out, parked or with no bar of {last:%a %d %b}: {', '.join(out)}."
-    carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
-    name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
     _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()) + blind)
+
+
+def _record(
+    root: Path,
+    now: datetime,
+    name: str,
+    judged: Sequence[day.Judged],
+    out: Sequence[tuple[str, bool]],
+    last: date,
+) -> None:
+    """What the round judged, kept in its own file beside the notes and never told to him: the
+    lines due, the pairs decided, each line left out or dropped with its reason, and each killed
+    strategy barred from a buy. Added to, never rewritten; the header only when the file is new."""
+    parts = [f"{d.due} lines due, {d.pairs} strategy and line pairs decided" for d in judged]
+    parts += [
+        f"{s} left out: " + ("parked by the store" if parked else f"no bar of {last:%a %d %b}")
+        for s, parked in out
+    ]
+    parts += [f"{f.symbol} dropped: {f.why}" for d in judged for f in d.dropped]
+    parts += [f"{b} barred: killed by the ladder ({KILLED_ON})" for d in judged for b in d.barred]
+    path = root / JUDGED_ON
+    rows = [(now.isoformat(), name, "; ".join(parts or ["nothing judged"]) + ".")]
+    with path.open("a", newline="", encoding="utf-8") as kept:
+        csv.writer(kept).writerows([HEAD, *rows] if kept.tell() == 0 else rows)
 
 
 def _stops(
