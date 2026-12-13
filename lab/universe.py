@@ -31,12 +31,14 @@ from desk.bars import Source
 from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, Line
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
+from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
 from lab.universe_parts import USUAL as USUAL
 from lab.universe_parts import History as History
 from lab.universe_parts import breadth as breadth
 from lab.universe_parts import matrix as matrix
 from lab.universe_parts import read as read
+from lab.universe_parts import stand as stand
 
 
 def _lines(venue: str, currency: str, symbols: str, tax: Decimal = NO_TAX) -> tuple[Line, ...]:
@@ -309,10 +311,14 @@ SMALLCAP600 = _lines(
 #: London's yardstick, the iShares FTSE 100, which the ladder sets a London line beside: studied,
 #: never traded here (it is also a trading line, so the instrument master's own line).
 YARDSTICKS = _lines("LSE", "GBP", "ISF")
+#: The broad funds beside the lists above: the US fund of each kind and the London fund a UK account
+#: may buy (`BROAD`), the rest of them kept so that each one's history is held.
+BROADS = _lines("US", "USD", "EWU DBC") + _lines("LSE", "GBP", "VUSA SGLN IWDP ERNS")
+BROADS += _lines("LSE", "USD", "IDTL XMWX EIMI CBU7 CMOD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = tuple(
     dict.fromkeys(
-        SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + RUSSELL + FTSE350 + ETFS + YARDSTICKS
+        SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + RUSSELL + FTSE350 + ETFS + YARDSTICKS + BROADS
     )
 )
 #: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
@@ -502,6 +508,12 @@ if __name__ == "__main__":
             DATA, TODAY, second=other, noon=universe_history.noon, listed=members_feed.drift
         )
         sys.stdout.write(said + chr(10))
+    elif sys.argv[1:] == ["broad"]:
+        from lab import history_bars  # heavy: imports the ladder
+
+        held = {(ln.symbol, ln.venue): ln for ln in UNIVERSE}
+        standing = stand(DATA / bars.LIVE, TODAY, history_bars.pounds(DATA), held)
+        sys.stdout.write(chr(10).join(s.says() for s in standing) + chr(10))
     elif sys.argv[1:] == ["noon"]:
         sys.stdout.write(universe_history.noon(DATA / bars.LIVE) + chr(10))
     else:

@@ -47,7 +47,12 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     dollars = {line.symbol for line in universe.FTSE350 if line.currency == "USD"}
     assert dollars == {"BPCR", "CPG", "MNTN", "RTW"}
     named = [(line.symbol, line.venue) for line in universe.UNIVERSE]
-    assert len(named) == len(set(named)) == len(set(american + universe.FTSE350)) + 1 == 3541
+    assert (
+        len(named)
+        == len(set(named))
+        == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
+        == 3552
+    )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
     assert all(re.fullmatch("[A-Z0-9]+(-[A-Z])?", symbol) for symbol, _ in named)
@@ -340,3 +345,45 @@ def test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list() ->
         ("US", "USD", 1, NO_TAX)
     }
     assert not {ln.symbol for ln in russell} & set(universe.RETIRED)
+
+
+def _funds(tmp_path: Path, months: int, london: float) -> Path:
+    """The ten kinds' funds in a database: each US fund rises and falls by its own steps in
+    dollars at one pound to the dollar, each London fund follows by `london` of them."""
+    path = tmp_path / database.LIVE
+    for kind, (us, uk) in universe.BROAD.items():
+        for name, venue, by in ((us, "US", 1.0), (uk, "LSE", london)):
+            line = next(ln for ln in universe.UNIVERSE if (ln.symbol, ln.venue) == (name, venue))
+            held, price = [], Decimal(100)
+            for n in range(months):
+                price *= Decimal(1 + by * (0.03 if n % 3 else -0.02) * (1 + len(kind) % 5 / 10))
+                held.append(Bar(date(2020 + n // 12, 1 + n % 12, 3), price, price, price, price, 5))
+            universe.keep(path, date(2030, 1, 1), [line], lambda *_, h=held: tuple(h))
+    return path
+
+
+def test_each_broad_fund_names_its_london_twin_and_both_are_on_the_list_the_history_is_kept_for(
+    tmp_path: Path,
+) -> None:
+    named = {(ln.symbol, ln.venue): ln for ln in universe.UNIVERSE}
+    assert len(universe.BROAD) == 10
+    for kind, (us, uk) in universe.BROAD.items():
+        assert (us, "US") in named and (uk, "LSE") in named, kind
+    pounds = {date(2020 + n // 12, 1 + n % 12, 3): Decimal(1) for n in range(72)}
+    path = _funds(tmp_path, 72, 1.0)
+    said = universe.stand(path, date(2030, 1, 1), pounds, named)
+    assert {s.kind for s in said} == set(universe.BROAD)
+    assert all(s.first == (date(2020, 1, 3),) * 2 and s.agree and s.agree > 0.99 for s in said)
+    assert all("stands" in s.says() and s.holes[0] > 1000 for s in said)
+    gone = {key: ln for key, ln in named.items() if key != ("CBU7", "LSE")}
+    with pytest.raises(LookupError, match="medium US Treasuries"):
+        universe.stand(path, date(2030, 1, 1), pounds, gone)
+
+
+def test_a_london_fund_whose_months_do_not_follow_its_proxy_does_not_stand(tmp_path: Path) -> None:
+    named = {(ln.symbol, ln.venue): ln for ln in universe.UNIVERSE}
+    pounds = {date(2020 + n // 12, 1 + n % 12, 3): Decimal(1) for n in range(72)}
+    odd = universe.stand(_funds(tmp_path, 72, -1.0), date(2030, 1, 1), pounds, named)
+    assert all("DOES NOT STAND" in s.says() for s in odd)
+    short = universe.stand(_funds(tmp_path / "s", 20, 1.0), date(2030, 1, 1), pounds, named)
+    assert all(s.agree is None and "too few months" in s.says() for s in short)
