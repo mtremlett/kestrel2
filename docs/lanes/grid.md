@@ -482,3 +482,9 @@ Blind review (opus), fixed: a holiday on a held line left the other lines sized 
 ## 13 Dec - grid-judge-units-read
 
 `lab/judge_inputs.py` `refusal(days, closes, splits)`: None when fit, else a `Refusal` naming the day and both closes. Refused: an overnight move of 20 times or more, or within 2% of a 2, 3, 4, 5 or 10-for-1 fall, unless that day's recorded split explains the move. Options taken (his "always go with recommended"): a recorded split explains only its own day and ratio; a recorded split whose price did not move (already mended prices) is fit. Seen failing with the split rule taken out. Held card: the grid-week restart and re-dating are runner ops and PLAN.md, outside the GRID claim; left for the runner.
+
+## 13 Dec - grid-judge-histories-read
+
+`lab/judge_inputs.py` `read_lines(lines, sessions, first_judged, wanted)`: each line is fit or left out by name (`Left`), counted by `Reading.count`. Left out: prices on another `Basis` than the figure wants (adjusted for a traded figure, named); under 252 days before the first judged day (too young); any market session from the line's first day to the newest absent (each named, never filled; the newest session absent is a hole). A line is judged alone. Options for the young/holed order: young first (a young line's holes are moot). Taken by his standing ruling "always go with recommended".
+
+Held-back ruling (restart the grid week job on current main, re-date grid-week's wait to restart plus seven days): runner ops and docs/PLAN.md, outside this lane's claim and the PR rule (never edit PLAN); not done here, left for the runner.
