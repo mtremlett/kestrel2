@@ -4,8 +4,7 @@ one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1, `
 `intraday` set INTRADAY (five-minute rules), `variants`
 names set VAR's trials and `trawl` judges the trawl's winners (set
 TRAWL); `ten1` to `ten3` pool the catalogue rules in sets of ten;
-`gap` studies his lines' nights against their days (set GAP); `power` reads the ladder's
-power curve on planted edges and noise (set POWER, `lab/power.py`). Every table is PRE-REVIEW until
+`gap` studies his lines' nights against their days (set GAP). Every table is PRE-REVIEW until
 the blind review (R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone
 once (LAD-09), through the one door. A set refused by its pre-flight for gaps in its inputs exits
 `WAITS` (3) for the store's next fill.
@@ -34,7 +33,6 @@ from lab import (
     ladder_set_tens,
     ladder_set_trawl,
     ladder_set_var,
-    power,
 )
 from lab.ladder import FOLDER, Plan
 from lab.ladder_set_epon import EPON as EPON
@@ -73,7 +71,6 @@ SETS = {
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
     "trawl": Set(ladder_set_trawl.TRAWL, ladder_set_trawl.judge),
     "gap": Set(None, ladder_set_gap.judge),  #: his lines, the night against the day: a study
-    "power": Set(None, power.judge),  #: the ladder's power curve (O335), only after EPON ends
 }
 
 
