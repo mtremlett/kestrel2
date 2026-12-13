@@ -492,3 +492,24 @@ def test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop
     _gateway(monkeypatch, [], _account([HELD], *desks), [ENDED_7], flat, flat)
     with pytest.raises(Refused, match="its stop ended"):
         broker.place(sale)
+
+
+def test_a_refused_cancel_gives_the_orders_cancelled_and_names_every_one_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    zoo = str(paper.ZOO_CLIENT)
+    live = _account(
+        [HELD],
+        *_order("8", "BUY MKT", "a", "Submitted"),
+        *_order("9", "SELL MKT", "c", "Submitted"),
+        *_order("20", "BUY MKT", "zoo-z", "Submitted", client=zoo),
+    )
+
+    def refuse(number: str) -> tuple[str, ...]:
+        return ("4", "2", number, "10148", "cannot be cancelled, state: Submitted", "")
+
+    desks = [refuse("9"), _order("8", "BUY MKT", "a", "Cancelled")[1]]
+    _gateway(monkeypatch, live, desks, live, [refuse("20")], live)
+    with pytest.raises(placing.NotCancelled) as caught:
+        _paper().cancel()
+    assert caught.value.cancelled == ("a",) and caught.value.refused == ("c", "zoo-z")
