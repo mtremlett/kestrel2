@@ -1588,6 +1588,10 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
+- [ ] **Twenty strategies each keep a pretend account of their own on his tickers, shown on one board each day** Must be true: after each close every one of twenty named strategies decides on the bars just stored, for every ticker the desk trades, and fills at the next open in an account of its own, £5,000 each, every cost taken; one board says for each its gain in pounds after costs, trades, worst fall and first day. No order goes to the broker and the desk's own book, cash and counted days are untouched. The twenty are fixed beforehand: the desk's sixteen daily paper rules, Double 7, weekly reversal, Weinstein's stages and Minervini's breakout.
+      Seen failing: his words, 13 Dec: "Is there any chance we can have 20 strategies to use for paper trading against a list of tickers". On the one broker account the first rule to buy a ticker keeps the rest off it: of 241 paper fills to 11 Dec only three of the sixteen daily rules had any, and none could be told from the others by its gain.
+      Done when: on planted bars two strategies buy the same ticker the same day and each board row equals a sum worked by hand, costs in; a run stopped and begun again gives the same board; a day already kept never changes when a later one comes; a send to the broker, planted, is refused. The board says on every row: not judged, a record from its first day only, never evidence for the ladder or for size. A6 blind review. Model: opus.
+      {id: grid-twenty-shadow-books; outcome: ag; evidence: his-2026-12-13, STR-05; after: rungs-judge-power-curve-deleted; files: lab/shadow.py, manifest/grid.toml, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_twenty_strategies_each_keep_their_own_account_and_no_order_leaves_the_machine}
 - [x] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (GRID; LAD-03, B6; his 12 Dec "FIX AT ROOT" of the grid's 0 winners.) Measured 12 Dec on planted edges, 35 lines,
       1,680 trials: a true yearly Sharpe of 1.09 won 5 of 5, 0.76 won 2 of 5, 0.53 none, no edge none of 3. The misses were folds at a positive t under 2, where the five checks fail a year
       only when it is two errors below nothing; the board also asks a plateau, which they do not. Wanted: the ALL row asks `verdict`'s own years and luck answers, one home, the family's
@@ -2115,12 +2119,12 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [ ] **PLUMB 1b: one seed makes one market in memory, with a true edge or with none** Must be true: a seed makes ten linked lines over 20 years, with a true edge of a yearly Sharpe of 1.0 planted, or none. Nothing is read from disk, the store or the clock.
       Seen failing: 13 Dec: no test held a market of known answer wider than two lines, so a true 1.0 was refused and nothing showed it.
       Done when: the same seed gives the same market to the last price and another seed another; over five seeds the planted edge comes back by plain arithmetic in the test, and none comes back as none. A6 blind review.
-      {id: rungs-judge-world-maker; outcome: ag; evidence: his-2026-12-13, LAD-01; after: rungs-judge-power-curve-deleted; files: lab/worlds.py, manifest/rungs.toml, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_worlds.py::test_a_planted_edge_comes_back_as_planted_and_one_seed_is_one_market}
+      {id: rungs-judge-world-maker; outcome: ag; evidence: his-2026-12-13, LAD-01; files: lab/worlds.py, manifest/rungs.toml, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_worlds.py::test_a_planted_edge_comes_back_as_planted_and_one_seed_is_one_market}
 - [ ] **PLUMB 1c: the simulator swings as real shares do, and plants weaker edges and the market's own ride** Must be true: the lines swing and move together as real shares do, with the 2008 and 2020 falls in them; the edge may be 1.0, 0.7 or 0.4; or a strategy may only ride the market.
       Seen failing: 13 Dec: on real share histories a true 0.7 fell 62 to 76%, where the tests' one passing plant had a yearly Sharpe of 4.7 and fell little.
       Done when: over 200 seeds each planted Sharpe, the link between lines and their swings come back as planted by plain arithmetic; a market planted with half the edge it claims is caught. A6 blind review.
       Picked of ten: linked lines with rough days, over real history reshuffled, which is slow and brings bad prices. Its weakness, a market kinder than life, is why its swings are held to real shares' own figures; one seed gives the same market in two processes. Past faults PF01 to PF03, each named by a test (the past-faults guard).
-      {id: rungs-judge-world-kinds; outcome: ag; evidence: his-2026-12-13, LAD-01; after: rungs-judge-world-maker; files: manifest/rungs.toml, lab/worlds.py, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_worlds.py::test_every_kind_of_market_comes_back_as_planted_over_many_seeds}
+      {id: rungs-judge-world-kinds; outcome: ag; evidence: his-2026-12-13, LAD-01; after: rungs-judge-world-maker, rungs-judge-power-curve-deleted; files: manifest/rungs.toml, lab/worlds.py, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_worlds.py::test_every_kind_of_market_comes_back_as_planted_over_many_seeds}
 - [ ] **PLUMB 1d: the new ladder's command refuses every set of real prices while one planted answer is empty or wrong** Must be true: a table has a row a market and a column a rung, and says what each rung must answer, at what rate and over how many markets. A column is filled before its rung is written, never after its result is seen. The ladder has its own command, python -m lab.judge, and nothing of it runs through the old one.
       Seen failing: 13 Dec: EPON began 39,300 cells of real prices with no planted market ever put through the five checks, and no realistic rule could have passed them.
       Done when: with a column empty, or one answer wrong, the command names it and refuses a real set; with all right it goes on; an answer changed on purpose is seen to close the door again. A6 blind review.
@@ -2730,8 +2734,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
 - [x] **A planted true edge passes the whole ladder and noise does not** (O326, his Sun 6 Dec 10:3x: 'how will
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
-- [x] **The ladder's power curve: a known-answer test on real prices, retail-sized** (his Sun 6 Dec 17:5x via chat 506, O335:
-      {id: rungs-power-curve; files: lab/power.py, lab/ladder_sets.py, tests/unit/test_lab_power.py, docs/DECISIONS.md; after: rungs-planted-edge; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty}
 - [x] **A market hole the greenkeeper named leaves out its cells, never the whole set** (O314, pattern 20):
       {id: rungs-market-hole-named; files: lab/ladder_preflight.py, tests/unit/test_lab_ladder_preflight.py; check: tests/unit/test_lab_ladder_preflight.py::test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set}
 - [x] **An idle or overrun ladder worker is a named fault that frees its memory, never a stall** (O342, his Mon 7
@@ -2901,14 +2903,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       `lane/rungs-1209-193457-s1` (d53e879e); ship it, but put the old test name
       `test_a_rules_pool_peaks_the_same_whatever_its_line_count` back on the memory test (no PLAN change is needed or allowed).
       {id: rungs-folds-pool-quick; files: tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
-- [x] **The power curve's bars in a minute** (O410, coordinator's card writer, Wed 9 Dec 17:xx; 248.3 s loaded against the 200 s
-      ceiling): `test_a_sharpe_one_edge_passes_four_in_five_and_noise_one_in_twenty` judges 25 seeds (5 edge, 20 noise) of two
-      3,100-day lines through the whole ladder, after a calibration. The seeds stay (the bars four in five and one in twenty need them);
-      the walks are cut to the days the folds rung's five whole years need, as `rungs-pool-sweep-quick` cuts the sweep's, and a seed's
-      cells already judged (the calibration's, the noise copy of the edge's walk) are kept, never judged twice. The same assertions:
-      realised within `power.WITHIN`, both bars met, no FAULT; no bar, seed count or rung loosened. Gate, written first: the test
-      itself; acceptance, its call under 60 s on the loaded PC (seconds in the PR). Model: sonnet.
-      {id: rungs-power-curve-quick; files: tests/unit/test_lab_power.py, lab/power.py; check: tests/unit/test_lab_power.py::test_a_sharpe_one_edge_on_the_days_five_folds_need_passes_four_in_five_and_noise_one_in_twenty}
 - [x] **A row with several filters holds in the fast engine as the desk holds it**
       {id: rungs-fast-every-filter; files: lab/fast.py, tests/unit/test_lab_fast.py; check: tests/unit/test_lab_fast.py::test_a_row_with_two_filters_holds_as_the_desk_holds_it}
 - [x] **An RSI rule's buy and sell read one RSI**
