@@ -5,8 +5,9 @@ row is tried at settings fixed here, before any result, and written once (canon 
 and x3/2, whole numbers rounded half up), held inside its block's range; a parameter left with
 under three values is not ranged. `cells` makes every variant (`lab.variants`) of each such
 rule on each line the rule's rows name, over the row's own window. `sweep` runs them by the
-ladder's engine under the set's own plan, so they sit in its register beside its rows and the
-count every row is judged against includes them all. `report` asks, for each rule and line, the
+ladder's engine under a plan of their own results and heartbeat that shares the set's one
+register, so the count every row is judged against includes them all. `report` asks, for
+each rule and line, the
 centre of the plateau of its variants' first rungs (`lab.plateau`, never the best score) and
 writes `<tag>-chain.md` and `.json` beside the set's table, PRE-REVIEW, with the trial count;
 a line with no plateau is named so, never dropped.
@@ -113,13 +114,15 @@ def sweep(
     tag: str,
     go: Callable[..., str] = ladder_pool.run,
 ) -> str:
-    """The set `tag`'s variants run under its own plan, kept beside its rows: the engine's line."""
+    """The set `tag`'s variants run under a plan of their own tag and results, sharing the set's one
+    register, so they are judged against the set's trials plus theirs: the engine's line."""
     plan = _plan(tag)
     if running := _running(home, tag):
         raise ValueError(f"set {tag}'s pass is running: {running}")
     path = home / ladder.FOLDER / "sets" / f"{tag}.json"
     table = json.loads(path.read_text("utf-8"))  # bounded: one set table, written whole
-    return go(home, bars, pounds, cells(table), plan=plan)
+    own = replace(plan, tag=f"{tag}-chain", stem=f"{plan.stem}-chain", register=plan.trials_stem)
+    return go(home, bars, pounds, cells(table), plan=own)
 
 
 def centre(spec: Spec, firsts: Mapping[str, Verdict]) -> plateau.Chosen:
@@ -163,7 +166,7 @@ def report(home: Path, bars: Bars, pounds: Rates, tag: str) -> Path:
             continue
         rows.append({"rule": spec.name} | _line(spec, MASTER[symbol, venue], window, bars, pounds))
     plan = _plan(tag)  # the register holds the set's rows and its variants: the count they cost
-    judged = trials.count(folder.parent / (plan.stem + ".trials.jsonl"), plan.question)
+    judged = trials.count(folder.parent / (plan.trials_stem + ".trials.jsonl"), plan.question)
     code = code_version(module="lab.chain")  # the code that made it: B5
     data = {"set": tag, "status": "PRE-REVIEW", "code": code, "trials": judged, "rows": rows}
     out = [f"# SET {tag} chain - PRE-REVIEW", "", f"Made by code {code}.", ""]

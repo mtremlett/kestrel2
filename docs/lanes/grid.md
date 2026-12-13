@@ -443,3 +443,7 @@ His 12 Dec "FIX AT ROOT" of the grid's 0 winners. Options: (a) loosen the platea
 
 ## 12 Dec: the chain refuses a set whose pass is running
 His standing ruling "always go with recommended". The runner's held-back ruling (restart the grid week job, re-date grid-week's wait to the restart date plus seven days) is runner ops and a docs/PLAN.md edit: neither is in this lane's claim and a lane never touches the runner's folder, so it is left to RUNNER. Options for the chain: (a) refuse by name while the set's heartbeat is under four beats old and unfinished (taken: a refusal main already prints as "not chained"); (b) separate result files per chain, which waits on RUNGS's pinned register count. Check: `test_a_chain_asked_beside_a_live_pass_is_refused_by_name`.
+
+## 13 Dec - grid-chain-own-files
+
+The chain now runs under a copy of its set's plan with its own tag and results name (`EPON-chain`) and the set's one register (`Plan.register`), so the set's results and heartbeat stand and a variant is judged on the set's trials plus the chain's. Held card (his "always go with recommended"): restarting the grid week job and re-dating its wait is runner ops, outside the GRID claim; left for the runner.
