@@ -173,6 +173,12 @@ def test_a_trade_is_set_on_every_session_of_the_market_it_held(
     ((held, length),) = seen
     assert length == 5 and [(t.start, len(t.days)) for t in held] == [(0, 5), (1, 3)]
     assert held[1].days[1] == 0.0  #: Wednesday, its line shut
+    seen.clear()  #: a sale on a day the market is shut is booked to its next session, never lost
+    basket.survival(
+        [lined(0, 4, bars)], POUND, sessions[:4] + [sessions[4] + timedelta(3)], "r", ok
+    )
+    ((held, length),) = seen
+    assert length == 5 and len(held[0].days) == 5
 
 
 def test_the_retail_rung_stands_in_a_basket_row_only_while_eased_and_given_a_market(
