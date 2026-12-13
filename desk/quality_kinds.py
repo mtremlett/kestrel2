@@ -23,15 +23,17 @@ class Kind(Enum):
 
 
 class Treat(NamedTuple):
-    """What follows from a kind: asked of a source, quiet (no alarm, exit 0), its word."""
+    """What follows from a kind: asked of a source, quiet (no alarm, exit 0), its word, and
+    whether it is green (the job's and the record's exit 0 but for a quiet restart)."""
 
     asked: bool
     quiet: bool
     label: str
+    green: bool = False
 
 
 TREAT = {
-    Kind.FRESH: Treat(False, False, "none"),
+    Kind.FRESH: Treat(False, False, "none", True),
     Kind.GAP: Treat(True, False, "gap"),
     Kind.STALE: Treat(True, False, "stale"),
     Kind.OUTAGE: Treat(True, False, "hole"),
