@@ -44,6 +44,9 @@ DAILY, FIVE = "1d", "5m"  #: the archive's names for the two spans of bar the de
 #: How far back five-minute bars are asked for. The archive refuses the whole answer when any
 #: of it is over sixty days old (seen 13 November 2026), so the desk asks for a day less.
 KEPT = timedelta(days=59)
+#: How far back each short span is asked: its documented reach, one home (13 Dec; his "use ibkr and
+#: yf.download to access and store all this data"). Beyond it the archive refuses the answer.
+SHORT_REACH = {"15m": KEPT, "30m": KEPT, "1h": timedelta(days=729)}
 STORE = "archive"  #: the folder of a home that holds the raw answers, a folder to a day
 MIDNIGHT = timedelta(hours=1)  #: London's midnight in summer, behind UTC's by this
 #: Slow: the least gap between two asks. Backing off: the waits, in seconds, before each retry
@@ -312,7 +315,7 @@ def fetch_timed(line: Line, now: datetime, span: str) -> tuple[Timed, ...]:
     archive keeps them (the same days as five-minute bars); not kept raw."""
     return _kept(
         None,
-        address_five(line, now, KEPT, span),
+        address_five(line, now, SHORT_REACH[span], span),
         lambda raw: parse_timed(line, raw, now, span),
     )
 

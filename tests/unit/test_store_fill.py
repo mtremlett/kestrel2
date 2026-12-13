@@ -15,9 +15,10 @@ from typing import Any
 
 import pytest
 
-from desk import bars, history_write, listing, store_fill
+from desk import archive, bars, history_write, listing, store_fill
 from desk.lines import NO_TAX, Line
 from desk.rollup import Candle
+from desk.spans import Timed
 from desk.store import Refused
 
 NIGHT = datetime(2026, 11, 25, 22, 0, tzinfo=UTC)  # a Wednesday, both sessions ended: due the 25th
@@ -82,6 +83,8 @@ class Rig:
             {(x.venue, x.symbol) for x in (A, B, C, W, U)},
         ]
         self.answer: Callable[[Ask], Any] = self.broker
+        self.archive: Callable[[Line, str], Any] = lambda _ln, _sp: Refused("not reached")
+        self.archived: list[tuple[str, str]] = []
         with bars.writing(self.hot, bars.Source.IBKR):
             pass  # both databases exist
 
@@ -173,8 +176,13 @@ class Rig:
             self.read,
             self.rows.append,
             notes,
+            self.ask_archive,
             lambda: self.clock[0],
         )
+
+    def ask_archive(self, ln: Line, span: str) -> Any:
+        self.archived.append((ln.symbol, span))
+        return self.archive(ln, span)
 
     def run(self, now: datetime = NIGHT, simcity: bool = False, room: float = 3000) -> str:
         self.asked.clear()
@@ -528,3 +536,39 @@ def test_an_empty_page_of_a_line_that_also_gave_bars_is_kept_and_the_line_does_n
 def test_a_pass_that_leaves_no_time_makes_no_batch(rig: Rig) -> None:
     said = rig.run(room=150)
     assert not rig.asked and "the pass left no time" in said
+
+
+def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_source_and_never_over_a_held_moment(  # noqa: E501
+    rig: Rig,
+) -> None:
+    day = date(2026, 11, 25)
+
+    def at(h: int, m: int = 0) -> datetime:
+        return datetime.combine(day, time(h, m), UTC)
+
+    rig.refuse, rig.empty = {"MMM": "no permission"}, {"AOS"}
+    held = at(15) - timedelta(1)  # the eve: its 30m is held, so stale for the 25th
+    rig.put(rig.hot, "30m", A, held, 100)  # the broker's own bar of this moment
+
+    def one(start: datetime, low: int, high: int) -> Timed:
+        lo, hi = Decimal(low), Decimal(high)
+        return Timed("30m", start, lo, hi, lo, hi, 5)
+
+    wide = one(at(16), 100, 130)  # a daily bar holds 100 to 130: this one is in range
+    out = one(at(16, 30), 100, 900)  # over the day's high
+    rig.archive = lambda ln, _sp: (one(held, 100, 100), wide, out) if ln == A else Refused("429")
+    rig.run()
+    assert ("MMM", "30m") in rig.asked and rig.archived.count(("MMM", "30m")) == 1
+    assert ("AOS", "30m") in rig.archived and ("III", "15m") not in rig.archived  # the broker gave
+    with closing(sqlite3.connect(rig.hot)) as db:
+        sql = "SELECT at, source FROM bar WHERE symbol='MMM' AND span='30m' AND at >= ?"
+        rows = sorted(db.execute(sql, (int(held.timestamp()) - 1,)).fetchall())
+    assert rows == [
+        (int(held.timestamp()), "IBKR paper"),
+        (int(at(16).timestamp()), "archive, backfilled"),
+    ]
+    assert rig.rows[0]["archived"] == 1 and rig.rows[0]["unvouched"] >= 1  # the 900 high left out
+    refused = rig.notes()["refused"]
+    assert refused["US/AOS/30m/archive"]["why"] == "429"  # kept with why and the date
+    assert refused["US/AOS/30m/archive"]["on"] == NIGHT.date().isoformat()
+    assert archive.SHORT_REACH["15m"] < archive.SHORT_REACH["1h"]  # how far back each span is asked
