@@ -277,7 +277,9 @@ def test_one_lines_fault_at_either_round_is_named_and_every_other_line_trades_an
         monkeypatch.setattr(bar_rounds, "QUOTED", dict.fromkeys(("AAA", "CCC"), Decimal("0.0005")))
         monkeypatch.setattr(bar_rounds, "_latest", lambda *_: dict.fromkeys(buys, bar))
         monkeypatch.setattr(intraday, "today", lambda *_: asked)
-        live = replace(desk, rules={"flip": Mock()})
+        live = replace(
+            desk, rules={"flip": Mock(return_value=Mock(span=intraday.Span.FIVE_MINUTES))}
+        )
         bar_rounds._intraday(live, broker, "LSE", MON, placed)  # type: ignore[arg-type]
     words = "; ".join([*listed, *(note.words for note in running_notes.notes(tmp_path))])
     assert "AAA" in words, "the line at fault is named"

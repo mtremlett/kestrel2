@@ -379,3 +379,32 @@ def test_an_intraday_round_sends_nothing_on_a_line_with_no_quoted_spread_names_i
     assert seen == [{"VUAG"}, {"VUAG"}]  # BARE is never decided on
     said = [n.words for n in running_notes.notes(tmp_path) if n.what == "unquoted LSE"]
     assert len(said) == 1 and "BARE" in said[0] and "VUAG" not in said[0], said
+
+
+def test_a_five_minute_round_names_each_line_with_no_fresh_bar_and_one_that_judged_none_is_a_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, open_ = _desk(tmp_path)[0], venues.hours("LSE", MON.date()).open
+    pool = (YARDSTICK, Line("A", "LSE", "GBP", 1), Line("B", "LSE", "GBP", 1))
+    monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: pool)
+    monkeypatch.setattr(intraday, "today", lambda *_: [])
+    fresh: dict[str, list[Candle]] = {"VUAG": [Mock(close=Decimal(40))]}
+    monkeypatch.setattr(bar_rounds, "_latest", lambda *_: fresh)
+
+    def told() -> list[str]:
+        return [n.words for n in running_notes.notes(tmp_path) if n.what.startswith("trouble")]
+
+    bar_rounds._rule_round(desk, Mock(), "LSE", open_, "zoo_flip", _Flip, [])  # before a bar ends
+    assert running_notes.notes(tmp_path) == ()
+    bar_rounds._rule_round(desk, Mock(), "LSE", open_ + timedelta(minutes=5), "zoo_flip", _Flip, [])
+    kept = running_notes.notes(tmp_path)
+    assert len(kept) == 1 and kept[0].what.startswith("zoo counts")  # never sent at each bar
+    assert "due 3, judged 1, no fresh bar: A, B" in kept[0].words and not told()
+    assert bar_rounds.zoo_hour(tmp_path, open_ + timedelta(minutes=6)) == ""
+    fresh.clear()
+    for minutes in (10, 15):
+        bar_rounds._rule_round(
+            desk, Mock(), "LSE", open_ + timedelta(minutes=minutes), "zoo_flip", _Flip, []
+        )
+    assert len(told()) == 1 and "judged none of its 3 lines" in told()[0]

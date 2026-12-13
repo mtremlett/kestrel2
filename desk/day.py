@@ -186,6 +186,7 @@ def trade(
     step: list[book.Sent] | None = None,
     incubating: Sequence[incubation.Incubated] = (),
     market: Mapping[str, Sequence[Bar]] | None = None,
+    judged: list[Judged] | None = None,
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before, its
     position read from the book; the sales first, then each buy sized from the book after the send
@@ -193,25 +194,24 @@ def trade(
     broker's on is refused its buy, and its sale where shares differ. rates: pounds per unit. Every
     signal has its answer, each not filled whole on the morning's list (halt.morning). Strangers are
     sold first, if set. A strategy in killed buys nothing. The zoo after, then the INCUBATE rules.
-    live: prices. step: the round's. market: index bars for the market filter, never traded."""
+    live: prices. step: the round's. market: index bars, never traded. judged: gets the Judged."""
     if lost := _stand_down(root, archive, broker, settings, tell):
         return _lost_round(root, archive, day, lost)
-    if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
-        raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
-    if made := [record.day for record in records(root) if record.day >= day]:
-        raise ValueError(f"{day}: the day is over, the records running to {made[-1]}")
+    _not_over(root, day)
     book.record_rates(root, day, rates)
     first = len(sent := [] if step is None else step)
     if strangers:
         _strangers(root, archive, broker, settings, day, tell, sent)
     holders = _holders(root, book.Side.DESK)  #: the desk's own, apart from the zoo's (zoo-own-side)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    every, due = due, _priced(root, tuple(archive), due, rates, day, archive, live or {})
+    every = due
+    due, dropped = _priced(root, tuple(archive), due, rates, day, archive, live or {})
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due},
         opened={symbol: on for symbol, (_, on) in holders.items()},
     )
+    _hand_back(judged, decided, dropped, killed)
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
         shown = (decided, due, archive, rates, sent, live, market)
@@ -221,6 +221,37 @@ def trade(
         _unreached(root, day, decided, sent, dead)
         raise
     return tuple(sent[first:])
+
+
+def _not_over(root: Path, day: date) -> None:
+    """Refuse a day the ledger or the records have already passed."""
+    if later := max((fill.day for fill in book.fills(root) if fill.day > day), default=None):
+        raise ValueError(f"{day}: the day is over, the ledger holding a fill of {later}")
+    if made := [record.day for record in records(root) if record.day >= day]:
+        raise ValueError(f"{day}: the day is over, the records running to {made[-1]}")
+
+
+@dataclass(frozen=True)
+class Judged:
+    """What a day looked at: the strategy and line pairs it decided, each line it dropped with
+    its reason, and the strategies barred from buying (killed)."""
+
+    pairs: int
+    dropped: tuple[Fault, ...]
+    barred: tuple[str, ...]
+
+
+def _hand_back(
+    judged: list[Judged] | None,
+    decided: Sequence[Decision],
+    dropped: tuple[Fault, ...],
+    killed: frozenset[str],
+) -> None:
+    """Add the day's Judged to the list the caller gave, if any: the barred are the killed
+    strategies that decided a buy."""
+    if judged is not None:
+        barred = sorted({d.strategy for d in decided if d.action is Action.BUY} & killed)
+        judged.append(Judged(len(decided), dropped, tuple(barred)))
 
 
 @dataclass(frozen=True)
@@ -240,7 +271,7 @@ def _priced(
     day: date,
     archive: Mapping[Line, Sequence[Bar]],
     live: Mapping[str, Decimal],
-) -> dict[str, Line]:
+) -> tuple[dict[str, Line], tuple[Fault, ...]]:
     """The lines due whose currency has a rate in pounds today and a price that can be traded: a
     close and a live price above 0 and under ten times the close. A line with none is a Fault, and
     with the lines no rule could decide (_unread) is named once on the morning's list, as is a
@@ -266,7 +297,7 @@ def _priced(
     _unread(root, lines, priced, day)
     listed = (halt.Blocked(f.symbol, Blocker.UNREAD, 0, f"{f.symbol}: {f.why}") for f in faults)
     halt.note(root, day, listed)  #: after _unread, which clears each line
-    return priced
+    return priced, faults
 
 
 def _oversold(ledger: Sequence[Fill], symbol: str) -> str:
