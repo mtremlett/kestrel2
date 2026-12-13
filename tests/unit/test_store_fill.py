@@ -263,7 +263,7 @@ def test_a_page_the_broker_never_answered_is_ignored_and_not_kept_as_refused(rig
 def test_a_line_the_broker_will_not_list_is_noted_with_the_reason_and_not_asked(rig: Rig) -> None:
     said = rig.run()
     assert "no security definition" in rig.notes()["quiet"]["US/ABBV"]["why"]
-    assert "ABBV" not in {s for s, _ in rig.asked} and "1 lines the broker will not list" in said
+    assert "ABBV" not in {s for s, _ in rig.asked} and "pages asked" in said
 
 
 def test_the_next_batch_asks_nothing_again_and_says_no_store_work_is_left(rig: Rig) -> None:
@@ -416,6 +416,31 @@ def test_a_line_owed_only_a_roll_is_rolled_and_the_broker_is_asked_nothing_of_it
     assert rig.reads == [] and rig.asked == [] and rig.newest(rig.long, "1wk", W)[1] > 0
 
 
+def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_there(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The writer fills the live database; the long one has the bars only once the roll copies."""
+    due, wants = {"US": NIGHT.date(), "LSE": NIGHT.date()}, list[store_fill.Want]()
+    rig.run()
+    filled = store_fill.scan(rig.home, due)["LSE", "IITU"]
+    assert filled["30m"] == filled["15m"] == (NIGHT.date(), True)
+    real = rig.plan
+
+    def seen(given: Any, now: datetime) -> list[Ask]:
+        wants.extend(given)
+        return real(given, now)
+
+    monkeypatch.setattr(rig, "plan", seen)
+    rig.run(NIGHT + timedelta(days=1))
+    assert {w.since for w in wants if w.line == TR and w.frame != "roll"} == {NIGHT.date()}
+
+
+@pytest.mark.parametrize(("newest", "rolls"), [(26, False), (27, True)])
+def test_a_weekly_is_rolled_once_the_next_weeks_friday_is_held(newest: int, rolls: bool) -> None:
+    held = {"daily": (date(2026, 11, newest), True), "1wk": (date(2026, 11, 16), True)}
+    assert bool(store_fill._owes(held)) is rolls
+
+
 def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
     (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
     rig.run()
@@ -427,7 +452,7 @@ def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:
     with closing(sqlite3.connect(rig.long)) as db:
         db.execute("DELETE FROM bar WHERE symbol = 'AI3'")
         db.commit()
-    seen = store_fill.scan(rig.long, {"US": NIGHT.date(), "LSE": NIGHT.date()})
+    seen = store_fill.scan(rig.home, {"US": NIGHT.date(), "LSE": NIGHT.date()})
     assert ("LSE", "AI3") not in seen and ("LSE", "IITU") in seen
 
 

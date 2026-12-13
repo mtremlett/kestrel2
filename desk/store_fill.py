@@ -1,8 +1,7 @@
 """store_fill - EVERY HELD LINE'S STALE SPANS ASKED FOR IN TURN, traded lines first (RB-190; his
-26 Nov "it rests when all data is green across both databases", 13 Dec "green for all tickers").
-After the greenkeeper's own red cells each held line whose newest bar of a span is older than its
-venue's last ended session is asked of the broker, in batches as long as their time: each answer is
-written as it comes, never over a moment held; what is refused or left empty is kept with why."""
+13 Dec "green for all tickers"): after the greenkeeper's own red cells each line behind its last
+session is asked of the broker in timed batches; each answer is written as it comes, never over a
+moment held, and what is refused or left empty is kept with why."""
 
 from __future__ import annotations
 
@@ -59,18 +58,21 @@ class Given:
     tick: Callable[[], float] = clocks.monotonic
 
 
-def scan(path: Path, due: Mapping[str, date]) -> Seen:
-    """Each held span's (newest day, fresh); a row with no bar, which a roll leaves, is none."""
+def scan(home: Path, due: Mapping[str, date]) -> Seen:
+    """Each held span's (newest day in either database, fresh); a row with no bar is none held."""
     sql = (
         "SELECT venue, symbol, span, (SELECT max(at) FROM bar WHERE venue = h.venue AND "
-        "symbol = h.symbol AND span = h.span) FROM held h WHERE span IN "
+        "symbol = h.symbol AND span = h.span) n FROM held h WHERE n NOT NULL AND span IN "
         "('15m', '30m', '1h', '4h', '1wk', 'daily')"
     )
-    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
-        rows = db.execute(sql).fetchall()
+    rows: list[Any] = []
+    for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
+        with closing(sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
+            rows += db.execute(sql).fetchall()
     seen: Seen = {}
-    for venue, symbol, span, at in (r for r in rows if r[0] in due and r[3] is not None):
+    for venue, symbol, span, at in sorted(r for r in rows if r[0] in due):  # the newest is last
         day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
+        # a weekly as desk.quality judges it: a week's grace from its Monday
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
         seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
@@ -88,7 +90,7 @@ def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, da
     if "15m" in stale:
         out.append((2, got["15m"][0], "15m", got["15m"][0]))
     day, week = got.get(DAILY), got.get("1wk")
-    if day and (not week or not week[1] and (day[0] - week[0]).days >= 7):
+    if day and (not week or (day[0] - week[0]).days >= 11):  # the next week's Friday is held
         out.append((1, date.min, "roll", week[0] if week else None))
     return out
 
@@ -143,18 +145,17 @@ def _note(notes: dict[str, Any], kind: str, name: str, why: str, now: datetime) 
 
 def _said(
     given: Given, home: Path, now: datetime, wants: Sequence[Want], notes: dict[str, Any]
-) -> tuple[dict[str, int], int]:
-    """The broker's units by symbol, each venue's under its own root, and the count not listed."""
-    units, gone = {}, 0
+) -> dict[str, int]:
+    """The broker's units by symbol, each venue's lines read under that venue's own root."""
+    units = {}
     for venue in sorted({w.line.venue for w in wants}):
         mine = list(dict.fromkeys(w.line for w in wants if w.line.venue == venue))
         for symbol, said in given.read(home / FILL_ROOT / venue.lower(), now, mine).items():
             if isinstance(said, listing.Unlisted):
                 _note(notes, "quiet", f"{venue}/{symbol}", f"no unit: {said.reason}", now)
-                gone += 1
             else:
                 units[symbol] = said.magnifier
-    return units, gone
+    return units
 
 
 @dataclass
@@ -268,7 +269,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
     venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
     due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
-    seen, trade, small = scan(home / bars.HISTORY, due), given.tiers[0], gentle(now, simcity)
+    seen, trade, small = scan(home, due), given.tiers[0], gentle(now, simcity)
     todo = owed(seen, due, given, notes, now.date())
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
     open_ = GENTLE_MOST if small else most
@@ -277,7 +278,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     if budget < 60 or not wants:
         return say(seen, trade, len(todo)) + ("; the pass left no time" if wants else "")
     asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
-    units, gone = _said(given, home, now, asked, notes)
+    units = _said(given, home, now, asked, notes)
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
@@ -288,11 +289,10 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         b.roll(wants)
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
-    after = scan(home / bars.HISTORY, due) if row["bars"] or row["rolled"] else seen
+    after = scan(home, due) if row["bars"] or row["rolled"] else seen
     row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
     given.record(row)
     more = f"; ENDED: {row['ended']}" if b.ended else ""
-    more += f"; {gone} lines the broker will not list rest {QUIET_DAYS} days" if gone else ""
     return say(after, trade, row["left"]) + (
         f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
         f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
