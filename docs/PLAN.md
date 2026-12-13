@@ -1628,6 +1628,14 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-refused-stop-told-once-a-day; outcome: fl; evidence: records-rb-158; files: desk/running.py, desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_stop_refused_at_every_step_is_told_once_a_day_for_its_line_and_again_for_another_line_or_day}
 - [ ] **A stop the desk puts right and the broker refuses again is told to him once a day, not at every step** Must be true: when the desk's put-right of a held line is the same at step after step, he gets one message that day naming it; a different put-right, or the same one the next day, is told again. Seen failing: 13 Dec, a stop refused at every step sent him a message each step. Done when: the test named in check: shows five steps of one refused stop leave one message, and a new line's put-right the same day a second.
       {id: paper-put-right-told-once-a-day; outcome: fl; files: desk/running.py, desk/running_notes.py, tests/unit/test_running.py, tests/unit/test_running_notes.py; evidence: his-2026-12-13; check: tests/unit/test_running.py::test_a_put_right_repeated_at_every_step_is_told_once_a_day_and_a_new_one_is_told_at_once}
+- [ ] **Re-cut of the set-aside paper-cancel-gives-one-answer: the paper account's own cancel gives one typed answer inside its own file, and the other lanes' stand-ins are left alone** Must be true: when the broker refuses to cancel a resting order, the paper account learns what ended and what was refused from one answer, with nothing raised and caught inside its own file; the one public cancel still raises its single refusal at the edge exactly as it does today, so the money lane's callers and tests need no change. No order, stop or wait changes.
+      Seen failing: 11 to 13 Dec, the file that places orders took three fixes in two days for one refused cancel (a sale never sent, the cancelled orders lost with the refusal, a sale catching the refusal), and three runs of the first card ended blocked because it also needed two other lanes' test stand-ins.
+      Done when: the test named in check: shows the kill switch, a sale and a stop's move each reading the same answer with no refusal caught inside the file, every existing cancel test in that file green and unchanged, and the file ends shorter. A6 blind review. Model: opus.
+      {id: paper-cancel-answer-no-catch-inside-placing; outcome: fl; evidence: his-2026-12-13; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_the_papers_own_cancel_is_one_typed_answer_and_no_refusal_is_raised_then_caught_inside_it}
+- [ ] **A desk step that meets six silent orders, a recovery and every line's stop still ends inside its time limit, so one quiet broker cannot make the runner kill the step half-way** Must be true: the longest a step can wait, counting each silent order, the put-right of an unclean account and the moving of every held line's stop, comes to less than the step's one limit, and a step that would pass it leaves the rest of its work for the next step and says so.
+      Seen failing: 13 Dec, the review of the stop work found that six silent orders plus a recovery and the stops could pass the step's 900 seconds by arithmetic, which would end the step mid-send as it did on 20 Nov at 08:22.
+      Done when: the test named in check: runs a step with six orders the broker never answers, an unclean account and many held lines, and finds its summed waits under the limit with the left-over work named for the next step.
+      {id: paper-step-waits-fit-its-limit; outcome: fl; evidence: his-2026-12-13, job-desk-day; files: desk/running.py, desk/running_parts.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_a_step_with_six_silent_orders_a_recovery_and_every_stop_waits_less_than_its_limit_and_leaves_the_rest_named}
 
 ## Phase 4 — the ladder
 
@@ -1855,41 +1863,15 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
 - [x] **A pass killed outright is named by the next pass, never left silent**
       {id: grid-tune-names-killed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_killed_outright_is_named_by_the_next_pass}
-- [x] **A ratio rule handed only share prices is refused, never run on them** (card writer, Wed 9 Dec 23:4x; canon B3/B6,
-      pattern 14's 5 Dec twin, fixed where the wrong value is made; canon A2): `cell._decided` (lab/cell.py) refuses a
-      feed given to an own-prices row, but a row declared on ratio or breadth bars (`spec.reads`, Mansfield and Zweig)
-      given no feed runs on the line's own prices and is kept as its result. Root: `_decided` refuses such a cell by
-      name, saying the bars it reads; the batch records it as a failed cell and carries on. The session notes in its PR
-      that his held pass names these cells failed until the daily door leaves them out. Gate, written first: a cell of
-      Mansfield's row run on a share's bars alone is refused naming the cell and 'ratio', and keeps no record. Model: sonnet.
-      Re-cut (coordinator 508, 10 Dec 00:4x; its run BLOCKED on RUNGS's lab/published.py): its finished change is commit 37989c39 on lane/grid-1210-001351-s3; it waits for rungs-published-ratio-feed, then ships unchanged.
+- [x] **A ratio rule handed only share prices is refused, never run on them**
       {id: grid-cell-ratio-needs-its-feed; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-published-ratio-feed; check: tests/unit/test_lab_cell.py::test_a_ratio_row_given_no_ratio_is_refused_by_name}
-- [x] **The transfer study never fits a ratio rule on share prices** (card writer, Wed 9 Dec 23:4x; R-GRID-1, canon B6,
-      pattern 8, one home): `transfer.families` (lab/transfer.py) takes every row `rulebook.daily()` names, Mansfield and
-      Zweig among them, so the study fits and scores them on the line's own prices. Root: `families` takes its rows
-      through `trawl.daily_rows`, the grid's one list of daily rows read on their own prices. The catalogue-grids test's
-      one-setting example becomes `avwap_mean_revert_week`, an own-prices row of one setting, its asserts unchanged.
-      Gate, written first: `families()` holds no ratio or breadth row. Model: sonnet.
+- [x] **The transfer study never fits a ratio rule on share prices**
       {id: grid-transfer-own-prices-only; after: grid-trawl-own-prices-only; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_holds_no_ratio_or_breadth_row}
-- [x] **A pass's log names each line whose worker died** (card writer, Wed 9 Dec 23:4x; pattern 10, canon A4 errors say
-      which ids): `tune._log` (lab/tune.py) writes `passes.jsonl` with `died` as a count only, so the hourly log shows
-      that something died but never which line, and the next session reads every journal to find it. Root: the line
-      names each died item as text beside its count. Gate, written first: a pass where one item kills its worker logs a
-      line naming that item. Model: haiku.
+- [x] **A pass's log names each line whose worker died**
       {id: grid-tune-names-died; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_log_names_each_item_whose_worker_died}
-- [x] **The rule book is read again only when its file changes, never on every ask** (card writer, Thu 10 Dec 02:2x; re-cut of grid-rulebook-variant-once, set aside BLOCKED on RUNGS's `tests/unit/test_lab_fast.py`, whose peak test forbids keeping made variants; speed-up, pattern 26):
-      each `rulebook.rule` call goes through `_read` (lab/rulebook.py), which reads and hashes the 133 KB `catalogue.toml`
-      on every ask, and every `Cell` asks on creation. Root: `_read` keys the book by its path, size and modified time,
-      reading and hashing its bytes only when they move (a file younger than `cell.RACY_NS` read each time, as `cell._read`
-      does). Made variants are not kept, so the fast test's peak holds. Gate, written first: 1,000 asks for one rule read
-      the book's bytes once, and an edit is read again. Model: sonnet.
-      Re-cut (coordinator 508, 10 Dec 03:1x; #4316 red on RUNGS's peak test): it waits for rungs-fast-peak-bounded, then lands as written.
+- [x] **The rule book is read again only when its file changes, never on every ask**
       {id: grid-rulebook-book-stat-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; after: rungs-fast-peak-bounded; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again}
-- [x] **A chain cut off before its page is chained again, never read as done** (card writer, Thu 10 Dec 02:2x; pattern 10, a silent failure; canon A4 fail loudly):
-      `chain.report` (lab/chain.py) writes `<tag>-chain.json` first and the `.md` page after, while `chain.stale` reads the
-      json alone as the mark of a chained set: a report that dies between the two leaves a set marked done with no page,
-      never chained again. Root: the page is written first and the json, the done mark, last. Gate, written first: a
-      report whose page cannot be written leaves `stale(folder, tag)` true. Model: haiku.
+- [x] **A chain cut off before its page is chained again, never read as done**
       {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
 - [x] **The board never judges a cell kept under other code** (card writer, Thu 10 Dec 02:2x; canon B5, the same code gives the same result; pattern 10):
       `trawl_board.laid` (lab/trawl_board.py) takes each cell's last journal row whatever code wrote it, so a line whose
