@@ -160,10 +160,10 @@ def test_the_book_is_right_across_currencies_holidays_splits_deaths_and_copies()
     rotate = np.array([[9_000, 0], [0, 9_000], [0, 9_000]], dtype=np.int64)
     shut = np.array([[True, True], [False, True], [True, True]])  #: A's market shut as B is bought
     ones = np.full((3, 2), 1_000_000, dtype=np.int64)
-    one = ones // 1_000_000
+    whole = ones // 1_000_000
     for price in (10_000, 100, 7):  #: at a fine price no rounding is left to pay the costs
         book = judge_book.run(
-            flat // 10_000 * price, rotate, CAPITAL, judge_book.Costs(), ones, shut, one
+            flat // 10_000 * price, rotate, CAPITAL, judge_book.Costs(), ones, shut, whole
         )
         assert book.equity[2] > 0.99 * CAPITAL and book.equity[1] < book.equity[0], price
     free = judge_book.Costs(0, 0, 0)  #: a split is no trade: only a charge on its shares would show
