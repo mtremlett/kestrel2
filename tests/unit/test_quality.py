@@ -17,6 +17,7 @@ import pytest
 from desk import backfill, bars, command, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
+from desk.quality_kinds import Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
 
@@ -375,25 +376,30 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
     }
     holed = seeded(tmp_path / "holed", {date(2026, 11, 12)})
     assert quality.cell(holed, SPY, "daily", NOW) == "1 sessions missing, the first 2026-11-12"
-    assert quality.kind("1 sessions missing, the first x") == "hole"
+    assert (cell := quality.cell(holed, SPY, "daily", NOW)) and cell.kind is Kind.HOLE
     said, ok = quality.hover({"live": holed}, [SPY], NOW)
     assert not ok and "stale spans live/daily" in said  # a golden line's missing day is red
     assert quality.escalate("gap", frozenset({"gap"})) == "sonnet"
     assert quality.escalate("hole", frozenset({"gap"})) == "opus"
-    first = quality.alarm(None, None, False, "SPY/1h", NOW)
+    first = quality.alarm(None, None, False, Finding("SPY/1h", Kind.GAP), NOW)
     assert first == (NOW, NOW, "data quality RED: SPY/1h")
     soon = NOW + timedelta(minutes=10)
-    assert quality.alarm(*first[:2], False, "SPY/1h", soon) == (NOW, NOW, None)
+    assert quality.alarm(*first[:2], False, Finding("SPY/1h", Kind.GAP), soon) == (NOW, NOW, None)
     later = NOW + timedelta(minutes=31)
-    assert quality.alarm(NOW, NOW, False, "x", later)[2] == "data quality still RED: x"
-    assert quality.alarm(NOW, later, True, "", later + timedelta(minutes=9)) == (
+    assert (
+        quality.alarm(NOW, NOW, False, Finding("x", Kind.GAP), later)[2]
+        == "data quality still RED: x"
+    )
+    assert quality.alarm(
+        NOW, later, True, Finding("", Kind.FRESH), later + timedelta(minutes=9)
+    ) == (
         None,
         None,
         "back to green, red for 40 minutes",
     )
-    assert quality.alarm(None, None, True, "", later) == (None, None, None)
+    assert quality.alarm(None, None, True, Finding("", Kind.FRESH), later) == (None, None, None)
     state = tmp_path / "alarm.json"
-    gap = "worst market_history.db/VUAG/1d (gap): holds no bar"
+    gap = Finding("worst market_history.db/VUAG/1d (gap): holds no bar", Kind.GAP)
     sent = [
         quality.watch(state, gap, ok, at) for ok, at in ((False, NOW), (False, soon), (True, later))
     ]
@@ -402,11 +408,11 @@ def test_hover_judges_every_span_and_the_alarm_tells_only_of_change(tmp_path: Pa
         None,
         "back to green, red for 31 minutes",
     ]
-    assert quality.watch(state, "", True, later) is None
+    assert quality.watch(state, Finding("", Kind.FRESH), True, later) is None
     again = quality.watch(state, gap, False, later)  # a kind now seen
     assert again == f"data quality RED: {gap} (wakes sonnet: gap)"
     with pytest.raises(ValueError, match="names no worst"):
-        quality.watch(tmp_path / "new.json", "x", False, later)
+        quality.watch(tmp_path / "new.json", Finding("", Kind.FRESH), False, later)
     assert quality.announce("l", "x") == "l\nSEND: x\n"
     assert quality.announce("l", None) == "l\n"
 
@@ -447,12 +453,12 @@ def test_the_gateways_own_restart_reads_unknown_and_ends_the_hover_clean_with_no
     since = NOW.replace(hour=2, minute=58)
     said, ok = quality.hover({"live": path}, [SPY], NOW, shut, since)
     assert not ok and said.startswith("data quality UNKNOWN") and "02:58" in said  # never green
-    assert quality.in_restart(said)  # so the command exits 0
+    assert quality.quiet(said)  # so the command exits 0
     state = tmp_path / "alarm.json"
     assert quality.watch(state, said, ok, NOW, since) is None  # no alarm, however often
     assert quality.watch(state, said, ok, NOW + timedelta(minutes=5), since) is None
     gone = quality.hover({"live": path}, [SPY], NOW, Known(State.HIS, "port closed"), since)[0]
-    assert not quality.in_restart(gone) and gone.startswith("data quality RED")
+    assert not quality.quiet(gone) and gone.startswith("data quality RED")
 
 
 def test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when(
@@ -518,7 +524,7 @@ def test_a_venue_wide_hole_inside_a_held_session_is_named_and_one_quiet_line_is_
             round_.five(line, [Five(t, price, price, price, price, 5) for t in starts])
     said = "8 bars missing in its venue's feed, the first on 2026-11-27"
     assert quality.cell(path, isf, "5m", now) == quality.cell(path, sgln, "5m", now) == said
-    assert quality.kind(said) == "hole"
+    assert (found := quality.cell(path, isf, "5m", now)) and found.kind is Kind.OUTAGE
     with bars.writing(path, bars.Source.IBKR) as round_:  # the broker's bars into the hole
         round_.five(isf, [Five(t, price, price, price, price, 5) for t in day[94:]])
     assert quality.cell(path, isf, "5m", now) is None
@@ -707,7 +713,7 @@ def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_bac
             ("SPY", day.toordinal()),
         )
     assert quality.cell(path, SPY, "daily", NOW) == "1 days moved off IBKR, the first 2026-11-12"
-    assert quality.kind("1 days moved off IBKR, the first x") == "source"
+    assert (found := quality.cell(path, SPY, "daily", NOW)) and found.kind is Kind.FAULT
     assert not quality.hover({"live": path}, [SPY], NOW)[1]
     with bars.writing(path, bars.Source.IBKR) as held:  # the broker's value, through the writer
         held.days(SPY, [bar(day)])
