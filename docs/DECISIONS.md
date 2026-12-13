@@ -3829,4 +3829,5 @@ Check: gate: rungs-judge-eight-strategies
 5. One answer is kept a rung, so a stopped pass resumes.
 Check: gate: rungs-judge-whole-ladder
 6. Its name is PLUMB, after the plumb line that shows whether a wall is true. His words, 13 Dec: "Will the new ladder test include backtesting , walk forward testing and Monte Carlo?" All three: the daily book is the backtest, survival is the Monte Carlo, and walk-forward, which the plan lacked, is a rung of its own after years.
+7. Both desks' ladder faults, 196 rows read 13 Dec, are 76 by cause, each owed a test: `test_every_past_fault_of_a_ladder_test_is_named_by_a_test_of_the_step_that_catches_it`.
 Check: gate: rungs-judge-walk-forward
