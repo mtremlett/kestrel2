@@ -3316,15 +3316,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       a slow pass is seen only by hand. It says cells an hour; a pass under 59,000 (39,674 measured beside a pass on 4 workers) says SLOW in its counts line, which its
       table prints.
       {id: rungs-slow-pass-says-so; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not}
-- [ ] **A rule may name its weather before it is judged, and is judged only there; the triple EMA stack is the first** (his Sat 12 Dec "simple working
-      strategies that make consistent money in a given regime. For example, using triple ema stack"; REG-01): a catalogue row may say `weather`, a
-      label `lab/weather.py` already makes from the market's closes known that evening; without one it is judged on every day, as EPON's are. Root: the
-      pool keeps only the trades decided on a day of that label, its days and its market's over the same held days, and the five checks read those. A row
-      whose weather is added or changed after a judgement is a new trial, counted. Set SIMPLE: `triple_ema_stack` at its catalogue settings,
-      named for an up market, on EPON's lines, on its own register; a later simple rule is one name in that set. Gate, written first: a
-      planted rule that earns only in up days passes with its weather named and not without; a label never reads a later close; a changed
-      weather raises the count. A6 blind review. Model: opus.
-      {id: rungs-rule-judged-in-its-weather; outcome: ag; evidence: his-2026-12-12, REG-01; after: rungs-five-checks; files: lab/catalogue.toml, lab/spec.py, lab/basket.py, lab/weather.py, lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_basket.py, tests/unit/test_lab_weather.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}
+- [ ] **A rule that names its weather is pooled on that weather's trades alone, and its market over the same days** the ladder's pool ignores the filter that landed in #5035 (no caller of `basket.weathered`)
+      {id: rungs-pool-keeps-its-weather; outcome: ag; files: lab/ladder_table.py, lab/ladder_set_simple.py, tests/unit/test_lab_ladder_table.py; evidence: his-2026-12-12, REG-01; check: tests/unit/test_lab_ladder_table.py::test_a_basket_whose_rule_names_a_weather_pools_only_that_weathers_trades}
+- [ ] **Set SIMPLE runs on EPON's lines on its own register, the triple EMA stack judged only in up days, a changed weather counted as a new trial** nothing can run SIMPLE today (`lab/ladder_sets.py:62-74` has no entry for it)
+      {id: rungs-rule-judged-in-its-weather; outcome: ag; files: lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_basket.py; evidence: his-2026-12-12, REG-01; after: rungs-pool-keeps-its-weather; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}
 - [x] **The grid's 18 ranged strategies with no worked answers on file are proven, so one that wins can go to the ladder** (RUNGS; his Sat 12 Dec "All found strategies should
       automatically go on to be ladder tested fully"; STR-12; red record: the first hand run of `lab.trawl`, 12 Dec, refused 18 of 42 rows with "no published rule on file", near
       three quarters of its cells). Root: `published.proven` looks a rule up in two books, and his own list of 29 Nov is in neither, though each row of `lab/catalogue.toml` carries
