@@ -2479,7 +2479,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] **The Monte Carlo job finishes a pass** (coordinator 674, Sat 5 Dec 06:2x; failure pattern 11, its fourth live
       {id: rungs-montecarlo-flat; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_pass_holds_memory_flat_as_the_grid_doubles}
 - [x] A ladder cell's key names the numpy its bootstrap rung draws with, and keeps its trials, as
-      {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
+      {id: rungs-cell-key; files: lab/ladder.py, tests/unit/test_lab_ladder.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder_kept.py::test_a_cells_key_names_the_numpy_version_and_keeps_its_trials}
 - [x] A market short of its window refuses the set: the pre-flight counts a market's holes from the cell's
       {id: rungs-market-preflight; files: lab/market.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_market_that_begins_after_its_window_is_short_by_its_missing_sessions}
 - [x] A ladder cell starts no earlier than its market's first bar, as it starts no earlier than its own

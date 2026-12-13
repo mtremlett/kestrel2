@@ -55,17 +55,23 @@ def test_a_turn_left_by_a_check_that_died_is_freed(
     assert not took.is_alive(), "a dead check's turn was never freed"
 
 
-#: Seconds each unit file took in GitHub's check on 29 Nov (draft #2668, run 46270255699, the
-#: five shares summed from `--durations=0`): every file at 10 s or more. A file not named weighs
-#: its size, as check.py weighs it.
+#: Seconds each unit file took in GitHub's check on 13 Dec (pull request 5297's check, run
+#: 49121164568, the eight shares summed from `--durations=0 --durations-min=1`, so a test under
+#: 1 s is not counted): every file at 8 s or more. A file not named weighs its size, as check.py
+#: weighs it. The four files split since (test_lab_ladder, test_lab_ladder_kept,
+#: test_simcity_incidents, test_simcity_incidents_lived) carry that run's seconds of their tests.
 MEASURED = {
-    "test_lab_ladder.py": 159, "test_lab_ladder_pool.py": 124,
-    "test_lab_rung_known_answer_noise.py": 110, "test_lab_rung_known_answer.py": 107,
-    "test_simcity_incidents.py": 101, "test_lab_ladder_epon.py": 85, "test_simcity.py": 50,
-    "test_lab_shuffle.py": 43, "test_lab_tape.py": 33, "test_lab_chain.py": 32,
-    "test_lab_ladder_known_answer.py": 31, "test_command.py": 31, "test_lab_rung_registry.py": 26,
-    "test_lab_verdict.py": 21, "test_lab_ladder_sets.py": 19, "test_lab_rung_golden.py": 17,
-    "test_lab_ladder_spec.py": 17, "test_lab_tune.py": 16, "test_lab_variants.py": 12,
+    "test_simcity_incidents.py": 285, "test_lab_ladder.py": 280, "test_lab_ladder_pool.py": 251,
+    "test_lab_ladder_kept.py": 233, "test_lab_rung_known_answer.py": 141, "test_simcity.py": 113,
+    "test_simcity_incidents_lived.py": 77, "test_lab_shuffle.py": 63,
+    "test_lab_ladder_sets.py": 62, "test_lab_verdict.py": 57,
+    "test_lab_rung_known_answer_noise.py": 55, "test_lab_variants.py": 48,
+    "test_lab_basket.py": 42, "test_simcity_gaps.py": 39, "test_lab_ladder_known_answer.py": 35,
+    "test_command.py": 33, "test_lab_ladder_spec.py": 32, "test_lab_tune.py": 32,
+    "test_lab_rung_registry.py": 31, "test_lab_ladder_table.py": 26, "test_lab_trawl.py": 24,
+    "test_bars.py": 21, "test_lab_fast.py": 18, "test_lab_sweep.py": 18,
+    "test_lab_rung_golden.py": 16, "test_simcitycmd.py": 15, "test_lab_worlds.py": 14,
+    "test_lab_ladder_parts.py": 13, "test_lab_tape.py": 9, "test_lab_transfer.py": 8,
 }  # fmt: skip
 
 #: the unit step's shares in GitHub's check (.github/workflows/check.yml)

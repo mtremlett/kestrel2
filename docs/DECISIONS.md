@@ -3151,7 +3151,7 @@ two: `tests/unit/test_lab_rung_golden.py` still reads "its chance of 1.8e-06, ti
 family, is 3.6e-06" and a deflated Sharpe of 1.00, and the basket's "times 1 trials"; nothing was re-pinned. On the
 real registers every EPON verdict will move, by design: each rule charged its own family, not the set's lines.
 Seen red first: the card's check (`Pool` charged 2 trials where the registers held 5; a variant's family was not its
-row's) and `tests/unit/test_lab_ladder.py::test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_it_grows`
+row's) and `tests/unit/test_lab_ladder_kept.py::test_a_cells_verdict_counts_its_rules_whole_family_and_is_judged_again_when_it_grows`
 ('times 2 trials' where an abandoned set's two variants made 4); the pooled worker's task refused a folder.
 ## 3 Dec - G34 and G30 checked: no card claims lab/ladder.py, and no file waits behind more cards than its lane's slots (chat 498)
 

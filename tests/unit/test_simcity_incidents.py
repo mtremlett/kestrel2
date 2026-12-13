@@ -49,9 +49,7 @@ from desk.incidents import one_line_prices as one_line_prices_module
 from desk.incidents.beside import LEFT, SOLD, beside
 from desk.incidents.cancelled import CANCELLED, NAMED, cancelled
 from desk.incidents.deaf import DEAF, deaf
-from desk.incidents.dropped import DROPPED, dropped
 from desk.incidents.gateway_silent import STOP_SILENT, gateway_silent
-from desk.incidents.halted import HALTED, halted
 from desk.incidents.hole import HOLE, PROMISE, hole
 from desk.incidents.locked import LOCKED, locked
 from desk.incidents.minutes import LIVE, minutes
@@ -59,8 +57,6 @@ from desk.incidents.one_line_orders import FAULT_NIGHTS, FAULTED, fault_of, one_
 from desk.incidents.one_line_prices import NO_BAR, NO_PRICE, NO_RATE, ONE_LINE, one_line_prices
 from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
 from desk.incidents.one_line_store import STORE_FAULTED, one_line_store
-from desk.incidents.outside import OUTSIDE, outside
-from desk.incidents.parked import PARKED, parked
 from desk.incidents.silent import SILENT, silent
 from desk.incidents.slow import SLOW, slow
 from desk.incidents.stale import REFUSED, STALE, stale
@@ -154,43 +150,6 @@ def test_without_naming_the_cancelled_orders_the_scenario_is_red(
 ) -> None:
     monkeypatch.setattr(day, "_answer", lambda _root, _day, sent: sent)  #: no list is written
     assert any(NAMED in broken for broken in cancelled_night(monkeypatch, tmp_path).broken)
-
-
-@pytest.mark.parametrize(
-    ("words", "scenario"),
-    [
-        (HALTED, halted),
-        (DROPPED, dropped),
-        (OUTSIDE, outside),
-        (PARKED, parked),
-        (STALE, stale),
-        (UNHELD, unheld),
-        (UNBARRED, unbarred),
-        (LOCKED, locked),
-        (LIVE, minutes),
-        (SILENT, silent),
-        (SLOW, slow),
-        (STOP_SILENT, gateway_silent),
-    ],
-)
-def test_a_halt_a_line_outside_an_isa_and_a_parked_yardstick_are_lived_and_kept(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, words: str, scenario: Any
-) -> None:
-    monkeypatch.setattr(simcity, "EVENTS", ((words, scenario),))
-    monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
-    assert not any(words in broken for broken in result.broken)
-    assert words in result.census["day.run"]
-
-
-def test_without_refusing_a_gapped_yardstick_the_scenario_is_red(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(day_money, "close", lambda a, line, _upto: a[line][-1].close)
-    monkeypatch.setattr(simcity, "EVENTS", ((PARKED, parked),))
-    monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
-    assert any(PARKED in broken for broken in result.broken)
 
 
 def test_a_store_a_session_short_is_refused_and_without_the_refusal_is_red(
