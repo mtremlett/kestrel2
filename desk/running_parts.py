@@ -3,9 +3,10 @@ died part-way through an order (`recover`) and the one stop a line is left under
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 from desk import book, kill, paper, placing, reports
@@ -40,10 +41,9 @@ def recover(
     kept in the book; one with a level kept is given its newest buy's stop back. The zoo's
     shares, under stops of its own (paper.ZOO_CLIENT), are no part of the desk's: never given a
     second stop, and the desk's is for the shares those stops do not cover. A line whose stop the
-    broker would not rest or cancel is said so (UNRESTED) and every other line is put right; the
-    broker silent on a second line, those after are said so unasked (the step's time is bounded).
-    A line with an order of the desk's adrift under its name is left as it is: a second stop beside
-    one not read could sell twice. Nothing is done while the kill switch is on, or undrilled."""
+    broker would not rest or cancel is said so (_each) and every other line is put right. A line
+    with an order of the desk's adrift under its name is left as it is: a second stop beside one
+    not read could sell twice. Nothing is done while the kill switch is on, or undrilled."""
     if book.killed(root) or not kill.drilled(root, today):
         return ()
     before = paper.read(door)
@@ -55,30 +55,57 @@ def recover(
     }
     bought, kept = set(newest.values()), book.levels(root)
     adrift = {o.symbol for o in reports.adrift(account.orders, listings, door)}
-    silent = list[str]()  #: the lines the broker fell silent on
+    owing: dict[
+        str, Callable[[Sequence[str]], str]
+    ] = {}  #: by line, what leaves it under its one stop
     for listed in listings.values():
-        if isinstance(listed, Listing) and listed.line.symbol not in adrift:
+        if isinstance(listed, Listing) and (symbol := listed.line.symbol) not in adrift:
             shares, stops = placing.on(account, listed, door)
             was = placing.on(before, listed, door)[1]
-            symbol = listed.line.symbol
-            buy = newest.get(symbol)  #: none: no buy of the desk's, so no kept stop to give back
-            lost = f"{buy}-stop"  #: the stop the book kept a level for (R-MONEY-30)
-            book_own = shares == held.get(symbol, 0)  #: the broker's whole line is the book's
+            if shares != held.get(symbol, 0):  #: the broker's whole line is not the book's
+                continue
             shares = paper.uncovered(account, listed.contract, shares, paper.ZOO_CLIENT, HELD)
-            try:
-                level = listed.floor(kept[lost]) if buy and lost in kept else None
-                back = placing.Stop(shares, level, lost) if level is not None else None
-                mine = (stops or was or back) and book_own
-                for due in _due(shares, stops, was, bought, back) if mine else ():
-                    if len(silent) > 1:
-                        raise TimeoutError(f"not asked, the broker fell silent on {silent}")
-                    broker.settle(listed, shares, stops, due)
-                    under = f"one stop for {shares} shares" if due else "no stop, none of it held"
-                    did.append(f"{symbol} left under {under}")
-            except placing.UNMOVED as why:
-                did.append(f"{symbol} {UNRESTED}: {why!r}")
-                silent += [symbol] * isinstance(why, TimeoutError)
-    return tuple(did)
+            #: the stop the book kept a level for (R-MONEY-30); none: no buy of the desk's
+            lost = f"{newest[symbol]}-stop" if symbol in newest else ""
+            back = (lost, kept[lost]) if lost in kept else None
+            owing[symbol] = partial(_one, broker, listed, shares, stops, was, bought, back)
+    return (*did, *_each(owing))
+
+
+def _one(
+    broker: placing.Paper,
+    listed: Listing,
+    shares: Decimal,
+    stops: Sequence[Resting],
+    was: Sequence[Resting],
+    bought: Collection[str],
+    kept: tuple[str, Decimal] | None,
+    silent: Sequence[str],
+) -> str:
+    """One line left under the one stop due (_due), in words; none: it is left as it is. kept is
+    the stop the book kept for its newest buy: its name and its level. The broker silent on
+    two lines already (silent) is not asked: each silence is the step's time."""
+    back = placing.Stop(shares, listed.floor(kept[1]), kept[0]) if kept else None
+    for due in _due(shares, stops, was, bought, back):
+        if len(silent) > 1:
+            raise TimeoutError(f"not asked, the broker fell silent on {silent}")
+        broker.settle(listed, shares, stops, due)
+        under = f"one stop for {shares} shares" if due else "no stop, none of it held"
+        return f"left under {under}"
+    return ""
+
+
+def _each(owing: Mapping[str, Callable[[Sequence[str]], str]]) -> Iterator[str]:
+    """Each line's own recovery made, said by its name. One the broker would not do, or never
+    answered for (silent), is said (UNRESTED) and the next goes on."""
+    silent = list[str]()
+    for symbol, settle in owing.items():
+        try:
+            if done := settle(silent):
+                yield f"{symbol} {done}"
+        except placing.UNMOVED as why:
+            yield f"{symbol} {UNRESTED}: {why!r}"
+            silent += [symbol] * isinstance(why, TimeoutError)
 
 
 def unrested(root: Path, last: Check) -> bool:

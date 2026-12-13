@@ -84,18 +84,14 @@ def differences(
     clean); a stop of other shares, or two, still is. owners is each line's side (book.owners): a
     holding gap of a line held or beside names each side's shares, so a gap is laid at one book's
     door. mid_run: the client id of a conformance run going (its tape has no end mark): its orders
-    resting now are the run's own, so they are no difference; once it ends they are named.
-    An own order on no line the broker lists (reports.adrift) is named on its line, if the book
-    holds that line: its shares are then not said to be under no stop, for that is not known.
-    On a line the book does not hold it is raised: the desk cannot say whose it is."""
+    resting now are the run's own, so they are no difference; once it ends they are named. An own
+    order on no line the broker lists (_adrift) is named on its line, its protection unknown."""
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
     gaps = paper.differences(account, sums, lines)
     holdings = tuple(_by_book(f, held, owners, beside) for f in gaps)
     ours = tuple(o for o in account.orders if not _its_stop(o, beside) and o.client != mid_run)
     told = reports.orders(ours, listings, door, zoo=True)
-    adrift = reports.adrift(ours, listings, door)
-    if lost := [o for o in adrift if not sums.get(o.symbol)]:
-        raise ValueError(f"the desk's own, on no line the broker lists for it or it holds: {lost}")
+    adrift = _adrift(ours, listings, door, sums)
     settled = tuple(o for o in told.unsettled if o not in adrift)
     stops_by_side = _by_side(ours, listings, door)
     stopped = {name for name, _ in stops_by_side}
@@ -112,8 +108,22 @@ def differences(
         for o in settled
         if not (_working(o) and o.symbol in waiting)
     )
-    unlisted = (_order(o, ADRIFT) for o in adrift)
-    return (*holdings, *stops, *idle, *unlisted, *(_order(o, NOT_OURS) for o in told.others))
+    others = (*(_order(o, ADRIFT) for o in adrift), *(_order(o, NOT_OURS) for o in told.others))
+    return (*holdings, *stops, *idle, *others)
+
+
+def _adrift(
+    ours: Iterable[Resting],
+    listings: Mapping[str, Listing | Unlisted],
+    door: paper.Door,
+    sums: Mapping[str, int],
+) -> tuple[Resting, ...]:
+    """The desk's own orders on no line the broker lists for it (reports.adrift), each on a line
+    the book holds (sums). One on any other is raised: the desk cannot say whose it is."""
+    adrift = reports.adrift(ours, listings, door)
+    if lost := [o for o in adrift if not sums.get(o.symbol)]:
+        raise ValueError(f"the desk's own, on no line the broker lists for it or it holds: {lost}")
+    return adrift
 
 
 def _by_book(
