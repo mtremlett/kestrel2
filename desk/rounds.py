@@ -209,13 +209,12 @@ def _round(
     judged = list[day.Judged]()
     sent = _trade(desk, broker, saved, now, tell, step, market, judged)
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
-    first = len(placed)
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
-    bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)
+    stops = bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)
-            for s in (*sent, *placed[first:])
+            for s in (*sent, *stops)
             if is_zoo(s.order_id) == machine
         ]
         for machine in (False, True)
