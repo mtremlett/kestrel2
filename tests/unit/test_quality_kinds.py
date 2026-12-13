@@ -15,20 +15,13 @@ LATER = NOW + timedelta(hours=1)
 MISLEADING = "holds no bar; in its venue's feed; data quality UNKNOWN: broker unreachable"
 
 
-def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_waited_on() -> None:
     assert set(TREAT) == set(Kind)  # one row for every kind, and no other
     asked = {Kind.GAP, Kind.STALE, Kind.OUTAGE}
     for kind in Kind:
         said = Finding(MISLEADING, kind)  # words that read as other kinds change nothing
         assert quality._wants(said) is (kind in asked)
         assert quality.quiet(said) is (kind is Kind.BROKER_RESTART)
-        monkeypatch.setattr(
-            quality, "monitor", lambda *_a, held=said, **_k: held
-        )  # the job's own exit
-        monkeypatch.setattr(backfill, "_broker", lambda _h, _n: None)
-        assert quality.run(tmp_path, NOW) == (0 if kind is Kind.FRESH else 1)
         if kind is Kind.FRESH:
             with pytest.raises(ValueError, match="names no worst"):
                 quality.woken(said, frozenset())
@@ -43,3 +36,13 @@ def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_w
             assert quality.alarm(NOW, NOW, False, said, LATER)[2] == (
                 f"data quality still RED: {MISLEADING}"
             )
+
+
+def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(backfill, "_broker", lambda _h, _n: None)
+    for kind in Kind:
+        said = Finding(MISLEADING, kind)
+        monkeypatch.setattr(quality, "monitor", lambda *_a, held=said, **_k: held)
+        assert quality.run(tmp_path, NOW) == (0 if kind is Kind.FRESH else 1)
