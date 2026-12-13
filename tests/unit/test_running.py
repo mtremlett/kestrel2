@@ -23,12 +23,14 @@ from desk import (
     clearance,
     day,
     gateway,
+    halt,
     keeper,
     kill,
     listing,
     messenger,
     orders,
     paper,
+    placing,
     running,
     running_notes,
     trend,
@@ -42,6 +44,7 @@ from desk.broker import Fill, Pretend
 from desk.clearance import Check
 from desk.lines import LINES, YARDSTICK, Line
 from desk.orders import Order, Settings
+from desk.placing_parts import Ended
 from desk.running_notes import Desk, Note
 from desk.store import Bar
 
@@ -604,3 +607,19 @@ def test_a_step_after_the_wake_owes_the_check_with_no_clock_of_the_gateways(
     _gateway(monkeypatch, [])  # the gateway is silent: the owed check goes to ask it
     with pytest.raises(ConnectionError):
         running._work(desk, saturday.replace(hour=9, minute=30), None)  # noqa: SLF001
+
+
+def test_a_halt_whose_cancel_is_refused_names_the_refused_and_the_ended_and_the_drill_still_runs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, _ = _desk(tmp_path, IITU=FLAT_)
+    now = datetime(2026, 12, 1, 8, 1, tzinfo=UTC)
+    halt.call(tmp_path, now, "a crash", by=watch.WATCH, his=False)
+    answer = Ended({}, ("a",), ("c",), "c: still working")
+    monkeypatch.setattr(placing.Paper, "cancel_answer", Mock(return_value=answer))
+    drill = Mock()
+    monkeypatch.setattr(kill, "drill", drill)
+    _step(monkeypatch, desk, now, [END], tp.EMPTY)
+    (note,) = [n for n in running_notes.notes(tmp_path) if n.what == "halt cancel refused"]
+    assert "refused ['c']" in note.words and "ended ['a']" in note.words
+    drill.assert_called_once()

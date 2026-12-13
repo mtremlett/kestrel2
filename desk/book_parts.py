@@ -17,7 +17,7 @@ from shutil import copyfile
 from typing import Generic, TypeVar, cast
 from uuid import uuid4
 
-from desk.broker import Broker, Report
+from desk.broker import Report
 from desk.carry import carried
 from desk.halt import Blocker, Stopped
 
@@ -227,17 +227,15 @@ def rate(root: Path, currency: str, day: date) -> Decimal:
     return pounds_per(root)(currency, day)
 
 
-def cancel_all(root: Path, broker: Broker, day: date) -> tuple[str, ...]:
-    """The desk's one way to cancel: the broker cancels what is working, and each order id the
-    desk itself cancelled is kept by day, so a send can tell it from a broker-side cancel."""
-    ids = tuple(broker.cancel())
+def keep_cancelled(root: Path, ids: Iterable[str], day: date) -> None:
+    """Keep each order id the desk itself cancelled by day, so a send can tell it from a
+    broker-side cancel. A stop's id is not kept."""
     path = root / CANCELS
     kept: list[list[str]] = []
     if path.exists():
         with path.open(newline="", encoding="utf-8") as rows:
             kept = list(csv.reader(rows))
     keep(path, [*kept, *((i, day.isoformat()) for i in ids if not i.endswith("-stop"))])
-    return ids
 
 
 def retry_id(root: Path, order_id: str, report: Report | None, day: date) -> str | None:
