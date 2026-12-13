@@ -100,7 +100,9 @@ def test_a_zoo_line_its_ledger_holds_short_gets_no_zoo_order_and_is_named_once_w
     broker, sent = Pretend(bars, {}), list[book.Sent]()
     broker.open(TUE)
     rates, live = {"GBP": Decimal(1)}, {"A": P, "B": P}
-    priced = day._priced(tmp_path, [LINE, other], {"A": LINE, "B": other}, rates, TUE, bars, live)
+    priced, _ = day._priced(
+        tmp_path, [LINE, other], {"A": LINE, "B": other}, rates, TUE, bars, live
+    )
     day_zoo._zoo(tmp_path, broker, TUE, None, priced, bars, rates, sent)
     assert [(s.order_id, s.filled) for s in sent] == [("20251111-zoo_in-B", 1)]
     assert (set(day.short(tmp_path)), broker.sides()) == ({"A"}, ((), (("B", 1),)))
