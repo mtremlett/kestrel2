@@ -58,6 +58,7 @@ Task = tuple[
     Path,
 ]
 SLICES_A_WORKER = 4  #: a rule's group is cut to this many slices a worker
+FAULT_NAMES_LINES = 3  #: lines a told FAULT names; a longer group is its count and these
 AHEAD = 2  #: rules warmed before the one whose group is being read
 Unit = tuple[Cell, tuple[int, ...]]  #: a line's cell and the fold years warmed beside its window
 Held = tuple[Callable[[], Bars], Rates, Path]  #: bars, rates and the ladder's folder
@@ -605,10 +606,15 @@ def _fault(
     """The faulted rules' groups taken off `left`, their cells saying why and when; a line each."""
     said = []
     for task in [t for t in left if _rule(t) in fault.rules]:
-        lines = ", ".join(sorted({c.line.symbol for c in task[0]}))
-        why = f"{_rule(task)} on {lines}: {fault}"
-        _append(out, task, [_broke(c, task[2], at, why) for c in task[0]], tally)
-        said.append(f"FAULT: {why}")
+        rule, lines = _rule(task), sorted({c.line.symbol for c in task[0]})
+        rows = [_broke(c, task[2], at, f"{rule} on {c.line.symbol}: {fault}") for c in task[0]]
+        _append(out, task, rows, tally)
+        few = (
+            ", ".join(lines)
+            if len(lines) <= FAULT_NAMES_LINES
+            else f"{len(lines)} lines ({', '.join(lines[:FAULT_NAMES_LINES])}, ...)"
+        )
+        said.append(f"FAULT: {rule} on {few}: {fault}")
         left.remove(task)
     return said
 
