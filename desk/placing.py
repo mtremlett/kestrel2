@@ -47,7 +47,14 @@ class Shut(paper.Door):
 
 
 class NotCancelled(Exception):
-    """The broker refused to cancel an order of the desk's own, and still lists it working."""
+    """The broker refused to cancel an order of the desk's own, and still lists it working.
+    It carries the order ids cancelled in that pass (both sides) and every one refused."""
+
+    def __init__(
+        self, message: str, cancelled: tuple[str, ...] = (), refused: tuple[str, ...] = ()
+    ) -> None:
+        super().__init__(message)
+        self.cancelled, self.refused = cancelled, refused
 
 
 class Unprotected(Exception):
@@ -490,7 +497,11 @@ class Paper:
                 continue
             named += (ref for number, ref in working.items() if said[number] in GONE)
         if failed:
-            raise failed[0]
+            raise NotCancelled(
+                "; ".join(str(err) for err in failed),
+                tuple(named) + tuple(ref for err in failed for ref in err.cancelled),
+                tuple(ref for err in failed for ref in err.refused),
+            )
         return tuple(named)
 
     def _cancelled(self, working: Mapping[str, str]) -> dict[str, str]:
@@ -500,11 +511,17 @@ class Paper:
         said = paper.dial(lambda wire, send: parts.cancel(wire, send, tuple(working), self._door))
         refused = {number: word for number, word in said.items() if word not in OVER}
         listed = paper.read(self._door).orders if refused else ()
-        still = [
-            f"{o.ref} ({refused[o.number]})"
+        open_ = [
+            o
             for o in listed
             if o.number in refused and o.client == str(self._door.client) and o.state not in OVER
         ]
-        if still:
-            raise NotCancelled(f"the broker still lists as working, its cancel refused: {still}")
+        if open_:
+            still = [f"{o.ref} ({refused[o.number]})" for o in open_]
+            gone = tuple(ref for number, ref in working.items() if said[number] in GONE)
+            raise NotCancelled(
+                f"the broker still lists as working, its cancel refused: {still}",
+                gone,
+                tuple(o.ref for o in open_),
+            )
         return said

@@ -104,8 +104,7 @@ def test_what_the_broker_did_with_an_order_is_told_from_its_orders_then_its_fill
         assert report[1] in told.reason
 
 
-WORKING = _account(
-    [HELD],
+WORKING_ORDERS = (
     *_order("7", "SELL STP", f"{ID}-stop", "PreSubmitted"),  # the stop on what is held stays
     *_order("8", "BUY MKT", "a", "Submitted"),
     *_order("8", "BUY MKT", "b", "Submitted", client="31"),  # no one else's is touched
@@ -114,6 +113,7 @@ WORKING = _account(
     *_order("11", "BUY MKT", "e", "Filled", 0),  # listed, but over
     *_order("12", "BUY LMT", "f", "Inactive"),
 )
+WORKING = _account([HELD], *WORKING_ORDERS)
 GONE = (
     _order("8", "BUY MKT", "b", "Filled", client="31")[1],  # theirs, of the same number
     _order("7", "SELL STP", f"{ID}-stop", "Filled", 0)[1],  # the desk's stop, sold meanwhile
@@ -164,6 +164,21 @@ def test_a_cancel_not_confirmed_whole_is_an_error(monkeypatch: pytest.MonkeyPatc
     with pytest.raises(placing.NotCancelled, match="c .10148: cannot be cancelled"):
         _paper().cancel()
     assert sent == [ACCOUNT, CANCELS, ACCOUNT] * 2
+
+
+def test_a_refused_cancel_says_which_orders_were_cancelled_and_names_every_one_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    zoo = _order("20", "BUY MKT", "zz", "Submitted", client=str(paper.ZOO_CLIENT))
+    both = _account([HELD], *WORKING_ORDERS, *zoo)
+    refusal = ("4", "2", "9", "10148", "cannot be cancelled, state: PreSubmitted", "")
+    desk = [refusal, GONE[-1], _order("12", "BUY LMT", "f", "Cancelled")[1]]
+    zoos = [("4", "2", "20", "10148", "cannot be cancelled, state: Submitted", "")]
+    _gateway(monkeypatch, both, desk, both, zoos, both)
+    with pytest.raises(placing.NotCancelled) as error:
+        _paper().cancel()
+    assert error.value.cancelled == ("a", "f") and error.value.refused == ("c", "zz")
+    assert "c (10148" in str(error.value) and "zz (10148" in str(error.value)
 
 
 def test_a_cancel_already_pending_is_named_waiting_never_refused(
