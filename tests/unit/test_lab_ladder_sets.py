@@ -722,6 +722,30 @@ def test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
     assert [s[1].tag for s in seen] == ["TEN1", "TEN2", "TEN3"]
 
 
+def test_the_door_given_simple_judges_only_the_rules_weather_names_under_its_own_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from lab import ladder_set_simple
+
+    seen = list[tuple[object, ladder.Plan]]()
+
+    def fake(*_: object, rules: object, plan: ladder.Plan, **__: object) -> str:
+        seen.append((rules, plan))
+        return f"SET {plan.tag}: stub"
+
+    monkeypatch.setattr(ladder_set_epon, "epon", fake)
+    monkeypatch.setattr(history_bars, "pounds", lambda _: {})
+    monkeypatch.setattr(history_bars, "lines", lambda _: ())
+    monkeypatch.setattr(ladder_set_simple, "WEATHER", {"triple_ema_stack": "up"})
+    assert ladder_sets.SETS["simple"].plan is ladder_set_simple.SIMPLE
+    assert ladder_set_simple.SIMPLE.pooled
+    assert ladder_sets.SETS["simple"].judge(tmp_path) == "SET SIMPLE: stub"
+    assert seen == [(("triple_ema_stack",), ladder_set_simple.SIMPLE)]
+    with pytest.raises(SystemExit, match="simple"):
+        ladder_sets.main({"KESTREL2_DATA": str(tmp_path)}, ["nonsense"])
+    capsys.readouterr()
+
+
 def test_every_catalogue_rule_stands_in_one_set_of_at_most_ten() -> None:
     from lab import ladder_set_tens, rulebook
     from lab.ladder_epon import eponymous
