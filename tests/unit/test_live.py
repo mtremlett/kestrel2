@@ -121,7 +121,7 @@ def test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_ne
     assert asked == []
 
 
-def test_the_one_minute_round_tells_a_down_farm_and_a_timeout_in_the_five_minute_words(
+def test_a_line_the_broker_fails_is_told_alike_by_the_five_minute_and_the_one_minute_question(
     tmp_path: Path,
 ) -> None:
     def down(*_: Any) -> Any:
