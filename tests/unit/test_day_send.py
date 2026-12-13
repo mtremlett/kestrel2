@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+from test_running import FLAT_, MON, _desk
 
-from desk import book, day_send, paper, trend
+from desk import bar_rounds, book, day, day_send, day_zoo, handpark, intraday, paper, trend, venues
 from desk.broker import Pretend
 from desk.halt import Blocker
-from desk.lines import LINES
-from desk.orders import Order, Settings
+from desk.lines import LINES, YARDSTICK
+from desk.orders import Order, Settings, order_id_of
 from desk.store import Bar
+from desk.strategy import Action, Decision
 
 
 def test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap(
@@ -116,3 +120,45 @@ def test_the_one_refusal_refuses_a_buy_against_the_trend_or_market_filter(tmp_pa
     assert empty and "no fresh bars" in empty[0]
     held = ask(tmp_path, "n", line, {line.symbol: 5}, down, {index: down})
     assert held and held[1] is Blocker.HELD
+
+
+@pytest.mark.parametrize("case", ["isa", "retail", "hand", "held", "trend", "index"])
+def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """Each refusal planted once: the daily round, the zoo and the five-minute round give the
+    same words and blocker for it, so a check one round gains and another lacks turns red."""
+    falling = [replace(FLAT_[0], close=Decimal(300 - n)) for n in range(200)]
+    desk = _desk(tmp_path, VUAG=falling)[0] if case == "trend" else _desk(tmp_path)[0]
+    line, today = YARDSTICK, MON.date()
+    if case in ("isa", "retail"):
+        line = replace(line, isa=False) if case == "isa" else replace(line, retail=False)
+    if case == "hand":
+        (tmp_path / handpark.FILE).write_text("symbol,who,why\nVUAG,him,a test\n", encoding="utf-8")
+    if case == "held":
+        monkeypatch.setattr(book, "positions", lambda _root: {"VUAG": 3})
+        monkeypatch.setattr(book, "side", lambda _root, held, _name: held)
+    if case == "index":
+        index = trend.INDEX[line.venue]
+        saved = {ln: s for ln, s in desk.held(today)[0].items() if ln.symbol != index}
+        desk = replace(desk, held=Mock(return_value=(saved, set())))
+    bars = desk.held(today)[0]
+    by_symbol = {ln.symbol: s for ln, s in bars.items()}
+    by_symbol = {trend.INDEX[line.venue]: (), **by_symbol} if case == "index" else by_symbol
+    d = Decision("flip", "VUAG", today, Action.BUY)
+    price, name = (Decimal(40), Decimal(1)), order_id_of(d)
+    daily = day._buy(tmp_path, Pretend({}, {}), d, line, price, desk.room, today, None,
+                     bars=by_symbol["VUAG"], by_symbol=by_symbol)  # fmt: skip
+    zd = Decision("zoo_flip", "VUAG", today, Action.BUY)
+    zoo = day_zoo._zoo_buy(tmp_path, Pretend({}, {}), zd, line, price, by_symbol["VUAG"], today,
+                           None, [], {"GBP": Decimal(1)}, by_symbol)  # fmt: skip
+    at = venues.hours("LSE", today).open
+    buy = intraday.IntradayDecision("flip", "VUAG", at, Action.BUY)
+    five = bar_rounds._order(
+        desk, desk.room, buy, line, name, Decimal(40), book.positions(tmp_path)
+    )
+    words = {(s.reason or "").split(": ", 1)[-1] for s in (daily, zoo)} | {
+        str(five).split(": ", 1)[-1]
+    }
+    assert len(words) == 1 and "not sent" in words.pop(), (daily, zoo, five)
+    assert daily.blocker is zoo.blocker and daily.blocker is not None
