@@ -276,8 +276,9 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
     if budget < 60 or not wants:
         return say(seen, trade, len(todo)) + ("; the pass left no time" if wants else "")
-    units, gone = _said(given, home, now, wants, notes)
-    asks = given.plan([w for w in wants if w.frame != "roll" and w.line.symbol in units], now)
+    asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
+    units, gone = _said(given, home, now, asked, notes)
+    asks = given.plan([w for w in asked if w.line.symbol in units], now)
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
     b = Batch(given, home, now, notes, row, units, due, given.tick() + budget)

@@ -210,7 +210,7 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
         ("III", "15m"),
         ("AI3", "30m"),
     ]
-    assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "ABT", "AOS"])]
+    assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
     figures = r"; lines we trade: \d+ of \d+ of their spans fresh; whole store, fresh of held: "
     spans = ", ".join(rf"{span} \d+ of \d+" for span in ("15m", "30m", "1h", "4h", "1wk", "daily"))
     assert re.search(figures + spans + "; store work left: ", said), said
@@ -408,6 +408,12 @@ def test_what_was_asked_is_kept_when_the_asker_breaks(
     with pytest.raises(OSError, match="gateway went"):
         rig.run()
     assert rig.notes()["refused"]["LSE/IITU/30m"]["why"] == store_fill.NONE_GIVEN
+
+
+def test_a_line_owed_only_a_roll_is_rolled_and_the_broker_is_asked_nothing_of_it(rig: Rig) -> None:
+    rig.lines = {("US", "ABT"): W}  # its dailies are held, no weekly
+    rig.run()
+    assert rig.reads == [] and rig.asked == [] and rig.newest(rig.long, "1wk", W)[1] > 0
 
 
 def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
