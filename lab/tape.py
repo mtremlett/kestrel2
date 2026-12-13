@@ -119,13 +119,19 @@ def _load(path: Path) -> Any:
 
 
 def _write(path: Path, held: object) -> None:
-    """A tape written whole or not at all: aside, forced to disk, renamed."""
+    """A tape written whole or not at all: aside, forced to disk, then named, if no worker named
+    the same one first: never replaced, as Windows refuses that while another reads it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     aside = path.with_suffix(f".{os.getpid()}.new")  #: workers of a pass may share a tape
     with aside.open("wb", buffering=0) as out:
         out.write(zlib.compress(pickle.dumps(held)))
         os.fsync(out.fileno())
-    aside.replace(path)
+    try:
+        os.link(aside, path)
+    except FileExistsError:
+        pass  #: the same tape: its name is the hash of all that made it
+    finally:
+        aside.unlink()
 
 
 #: The tapes' folder and the engine they keep, while `on` holds: the innermost block's last,

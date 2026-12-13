@@ -221,3 +221,16 @@ def test_a_catalogue_rule_is_keyed_by_the_spec_rule_class_that_runs_it(tmp_path:
     text = spec.read_text(encoding="utf-8")
     spec.write_text(text.replace("return not leave if", "return (not leave) if", 1), "utf-8")
     assert tape.code_of_rule("connors_double_7", tmp_path) != before
+
+
+def test_a_tape_two_workers_write_is_kept_once_even_while_one_reads_it(tmp_path: Path) -> None:
+    """Two slices of one rule judge the same first rung at once (12 Dec, EPON: 29 cells lost as
+    'no look among'): the second finds the first's and leaves it, never replaced under a reader,
+    which Windows refuses. Its name is the hash of all that made it, so the two are the same."""
+    path = tmp_path / "one.first"
+    tape._write(path, "the answer")
+    first = path.stat().st_ino
+    with path.open("rb"):  #: the other worker, reading it
+        tape._write(path, "the answer")
+    assert path.stat().st_ino == first and tape._load(path) == "the answer"
+    assert list(tmp_path.iterdir()) == [path], "nothing is left aside"
