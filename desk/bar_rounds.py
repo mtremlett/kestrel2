@@ -31,6 +31,7 @@ from desk.running_notes import (
     DAY,
     HOUR,
     MACHINERY,
+    TROUBLE,
     VENUES,
     ZOO_NOTE,
     Desk,
@@ -145,6 +146,34 @@ def _fit(
     return {line: series for line, series in mine.items() if line.symbol not in out}, out, last
 
 
+def _counted(
+    desk: Desk,
+    venue: str,
+    now: datetime,
+    name: str,
+    span: intraday.Span,
+    lines: Mapping[str, Line],
+    bars: Mapping[str, list[Candle]],
+) -> None:
+    """What a rule's pass judged, on the record: of the lines it was due, those left out for want
+    of a fresh bar by name (kept under the zoo's name, so never sent at each bar). Due only once
+    the session's first bar can have ended; a pass that judged none then is a fault, told once
+    a day (TROUBLE)."""
+    if not lines or now < venues.hours(venue, now.date()).open + timedelta(minutes=span.value):
+        return
+    left = sorted(set(lines) - set(bars))
+    if left:
+        words = f"{name}: due {len(lines)}, judged {len(bars)}, no fresh bar: {', '.join(left)}"
+        _note(desk.root, now, f"{ZOO_NOTE} counts {venue} {now:%H%M} {name}", words + ".")
+    if not bars:
+        _note(
+            desk.root,
+            now,
+            f"{TROUBLE} no fresh bar {venue}",
+            f"{VENUES[venue]}, {name} judged none of its {len(lines)} lines at {now:%H:%M}.",
+        )
+
+
 def _rule_round(
     desk: Desk,
     broker: placing.Paper,
@@ -163,6 +192,7 @@ def _rule_round(
     lines = {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
     room = ZOO_DAY if machine else desk.room
     bars = _latest(desk, lines, make().span, now)
+    _counted(desk, venue, now, name, make().span, lines, bars)
     side = book.Side.ZOO if machine else book.Side.DESK  #: each side's own holder (zoo-own-side)
     mine = {s: holder for s, (holder, _) in day._holders(root, side).items()}
     for d in intraday.today(venue, bars, mine, {name: make}):
@@ -208,7 +238,11 @@ def zoo_hour(root: Path, now: datetime, down: bool = False) -> str:
     orders are not sent, never 'not filled'."""
     if down:
         return f"\nZoo ({MACHINERY}): its orders are not sent while the Gateway is down."
-    words = [n.words for n in notes(root) if n.what.split()[0] == ZOO_NOTE and now - n.at < HOUR]
+    words = [
+        n.words
+        for n in notes(root)
+        if n.what.split()[0] == ZOO_NOTE and "counts" not in n.what and now - n.at < HOUR
+    ]
     if not words:
         return ""
     done = sum(w.count(" shares done") - w.count(", 0 shares done") for w in words)
