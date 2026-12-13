@@ -276,7 +276,7 @@ def test_a_round_refused_by_a_held_store_names_the_round_that_holds_it(
         ):
             second.five(US, _fives(2))
         for file in bars.files(store).values():
-            bars._note(file).unlink()  # a hold with no note beside it
+            file.with_name(file.name + ".holder").unlink()  # a hold with no note beside it
         with (
             pytest.raises(bars.NoRound, match=r"held by: holder unknown"),
             bars.writing(store, Source.ARCHIVE) as second,
@@ -299,7 +299,7 @@ def test_a_store_an_opener_is_migrating_names_that_opener_as_its_holder_to_a_ref
     class Spy(sqlite3.Connection):
         def execute(self, sql: str, *rest: Any) -> sqlite3.Cursor:
             if sql == MARK_ALL:  # the migration holds the write lock: who does the note say?
-                seen.append(bars._holder(store))
+                seen.append(bars.holder(store))
             return super().execute(sql, *rest)
 
     monkeypatch.setattr(bars, "WAIT", 0.05)
@@ -329,17 +329,17 @@ def test_a_holder_note_is_left_while_a_reader_holds_the_old_one_open_and_the_nex
         first.five(US, _fives(2))
     notes = list(tmp_path.glob("*.holder"))
     assert notes and all(note.read_text(encoding="utf-8") == "" for note in notes)
-    assert bars._holder(bars.files(store)[bars.FIVE]) == "holder unknown"
+    assert bars.holder(bars.files(store)[bars.FIVE]) == "holder unknown"
     with bars.writing(store, Source.ARCHIVE) as second:  # the next holder is not refused
         second.five(US, _fives(2))
-        assert "source archive" in bars._holder(bars.files(store)[bars.FIVE])
+        assert "source archive" in bars.holder(bars.files(store)[bars.FIVE])
 
 
 def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = tmp_path / bars.LIVE
-    tries: list[str] = []
+    tries: list[str] = []  # the note goes at the block's end, the hold still ours: no next holder's
     real = Path.unlink
 
     def unlink(self: Path, missing_ok: bool = False) -> None:
@@ -356,7 +356,24 @@ def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
     monkeypatch.setattr(Path, "unlink", unlink)
     with bars.writing(store, Source.ARCHIVE) as round_:
         round_.five(US, _fives(2))
-    assert tries and set(tries) == {"free"}
+    assert tries and set(tries) == {"database is locked"}
+
+
+def test_a_note_that_cannot_be_written_never_ends_the_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    real = Path.write_text
+
+    def write_text(self: Path, data: str, *a: Any, **k: Any) -> int:
+        if self.suffix == ".holder":
+            raise PermissionError(f"{self} is held open by a reader")
+        return real(self, data, *a, **k)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.five(US, _fives(2))
+    assert bars.five(store, US, _fives(2)[0].start, NEXT)
 
 
 def test_a_reader_opening_a_store_a_writer_holds_reads_at_once_and_writes_nothing(
@@ -509,13 +526,13 @@ def test_two_writers_taking_turns_on_one_store_each_find_the_note_naming_the_rou
         monkeypatch.setattr(os, "getpid", lambda pid=pid: pid)
         with bars.writing(store, source) as round_:
             round_.five(US, _fives(2))
-            seen.append(bars._holder(bars.files(store)[bars.FIVE]))
+            seen.append(bars.holder(bars.files(store)[bars.FIVE]))
             with (  # a refused try beside it leaves the holder's note as it was
                 pytest.raises(bars.NoRound, match=rf"pid {pid} job"),
                 bars.writing(store, Source.IBKR) as second,
             ):
                 second.five(US, _fives(2))
-            assert bars._holder(bars.files(store)[bars.FIVE]) == seen[-1]
+            assert bars.holder(bars.files(store)[bars.FIVE]) == seen[-1]
         assert not list(tmp_path.glob("*.holder"))
     assert [s.split()[1] for s in seen] == ["1", "2", "3"]
 
