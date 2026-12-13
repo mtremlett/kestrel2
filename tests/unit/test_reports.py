@@ -269,10 +269,13 @@ def test_the_desks_own_orders_and_stops_are_told_from_anyone_elses() -> None:
         others=(AAPL_STOP, hand),  # another client's, though under an order id of the desk's
     )
     assert reports.orders((), LISTED, DOOR) == Orders((), (), ())
-    # the desk's own, stop or not, on no line the broker lists for it
+    # the desk's own, stop or not, on no line the broker lists for it: never told as a stop that
+    # protects, and the day's check names it or raises (test_clearance.py, test_running_parts.py)
     for unknown in (replace(OURS, contract="999"), replace(buying, contract="458512497")):
-        with pytest.raises(ValueError, match=unknown.contract):
-            reports.orders((unknown,), LISTED, DOOR)
+        assert reports.orders((unknown, OURS), LISTED, DOOR) == Orders(
+            (("AAPL", Decimal(10)),), (unknown,), ()
+        )
+        assert reports.adrift((unknown, OURS, AAPL_STOP), LISTED, DOOR) == (unknown,)
 
 
 def test_the_fills_are_asked_through_the_one_door(monkeypatch: pytest.MonkeyPatch) -> None:
