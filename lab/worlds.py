@@ -50,7 +50,7 @@ class World:
     swing: NDArray[np.float64]
     falls: tuple[tuple[int, int], ...]
     prices: NDArray[np.float64]
-    splits: tuple[tuple[int, int], ...] = ()  #: (session, shares for one) of each split on record
+    splits: tuple[tuple[int, int, int], ...] = ()  #: (line, session, shares for one) on record
 
 
 def _unit_fault(fault: str | None, line: NDArray[np.float64]) -> None:
@@ -96,5 +96,5 @@ def make(seed: int, plant: Plant) -> World:
     }
     if plant.fault in gaps:
         prices[gaps[plant.fault]] = np.nan
-    on_record = ((9 * YEAR, 3),) * (plant.fault == "recorded")
+    on_record = ((5, 9 * YEAR, 3),) * (plant.fault == "recorded")
     return World(moves, swing, tuple((f, f + n) for f, n, *_ in FALLS), prices, on_record)

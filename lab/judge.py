@@ -82,10 +82,10 @@ def read_units(world: World) -> judge_inputs.Reading:
     """The command's first question, of every line: is it one unit? A refused line is named with
     its day and both prices, and the other lines go on."""
     days = [f"s{t:05d}" for t in range(world.prices.shape[1])]
-    on_record = {days[t]: n for t, n in world.splits}
     fit: list[str] = []
     left: list[judge_inputs.Left] = []
     for i, closes in enumerate(world.prices):
+        on_record = {days[t]: n for line, t, n in world.splits if line == i}
         got = READER(days, closes.tolist(), on_record)
         if got is None:
             fit.append(f"line-{i}")
@@ -96,11 +96,14 @@ def read_units(world: World) -> judge_inputs.Reading:
 
 def market(seed: int, plant: Plant) -> World:
     """A planted market as the command hands it to a rung: each line the units reader refuses is
-    left out, and the other lines go on."""
+    left out, and the other lines go on; a split on record is mended in the days before it."""
     world = make(seed, plant)
     out = {int(x.line.split("-")[1]) for x in read_units(world).left}
     keep = [i for i in range(world.prices.shape[0]) if i not in out]
-    return replace(world, returns=world.returns[keep], prices=world.prices[keep])
+    prices = world.prices.copy()
+    for line, t, n in world.splits:  #: a recorded split mends the days before it
+        prices[line, :t] /= n
+    return replace(world, returns=world.returns[keep], prices=prices[keep])
 
 
 def show(

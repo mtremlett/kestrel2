@@ -9,7 +9,7 @@ import pytest
 
 from lab import judge
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import BROKEN, HISTORY, UNIT_FAULTS, Plant, World, make
+from lab.worlds import BROKEN, HISTORY, UNIT_FAULTS, YEAR, Plant, World, make
 
 SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
 MARKS = (("floor", 2e-4),)
@@ -122,7 +122,7 @@ def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_
     fall is judged; PF16 five splits nobody recorded are refused, a recorded one judged."""
     refused = {"pence": (2, 8), "turn": (5, 9), **{f: (5, 9) for f in UNIT_FAULTS[2:]}}
     for seed in range(20):
-        for fault in (*refused, "fall", "recorded", "none"):
+        for fault in (*refused, "fall", "recorded", "none", *HISTORY):
             plant = Plant(None, fault=None if fault == "none" else fault)
             world = make(seed, plant)
             got = judge.read_units(world)
@@ -131,9 +131,11 @@ def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_
             assert judge.market(seed, plant).prices.shape[0] == len(got.fit) == 10 - got.count
             if fault in refused:  #: the day and both prices are said
                 line, year = refused[fault]
-                t = year * 252
+                t = year * YEAR
                 say = f"s{t:05d}: {world.prices[line, t - 1]} to {world.prices[line, t]}, "
                 assert got.left[0].why.startswith(say)
+    kept = judge.market(0, Plant(None, fault="recorded")).prices[5]  #: mended, never a 67% fall
+    assert kept[9 * YEAR] / kept[9 * YEAR - 1] == pytest.approx(1.0)
     assert SHIPPED["pence"] == "command"  #: the command refuses it, no rung ever sees the line
     seen: list[int] = []
 
