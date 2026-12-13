@@ -23,10 +23,16 @@ from lab.rung import Answer, Priced, Rates, Verdict
 
 
 def verdict(
-    rule: str, line: Line, trades: tuple[Priced, ...], first: date, last: date, data: str
+    rule: str,
+    line: Line,
+    trades: tuple[Priced, ...],
+    first: date,
+    last: date,
+    data: str,
+    span: str = FIVE,
 ) -> Verdict:
-    """One line's priced trades of an intraday rule as a first-rung verdict, on five-minute bars."""
-    return rung.verdict(Key(Cell(rule, line, first, last, span=FIVE), cell.LOADED, data), trades)
+    """One line's priced trades of an intraday rule as a first-rung verdict, on bars of the span."""
+    return rung.verdict(Key(Cell(rule, line, first, last, span=span), cell.LOADED, data), trades)
 
 
 def days(verdicts: Sequence[Verdict]) -> dict[date, Decimal]:

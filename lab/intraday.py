@@ -39,14 +39,19 @@ from lab import history_bars, intraday_book, ladder, rung, trials, universe, ver
 from lab.cell import Trade
 from lab.rung import Answer, Priced, Rates
 
-RANGE_BARS = 6  #: the opening range: the session's first six five-minute bars
-BAND_BARS = 20  #: Bollinger's band: the session's last twenty five-minute closes
+RANGE_MINUTES = 30  #: the opening range: the session's first thirty minutes, whatever the bar
+BAND_BARS = 20  #: Bollinger's band: the session's last twenty closes, of whatever span
 
 
 class OpeningRangeBreakout:
     """Crabel's opening range breakout on five-minute bars, a new session resetting the range."""
 
     span: ClassVar[Span] = Span.FIVE_MINUTES
+
+    @staticmethod
+    def needs(span: Span) -> int:
+        """The bars a session must hold for the rule to trade at all: its range, then one more."""
+        return RANGE_MINUTES // span.value + 1
 
     def __init__(self, venue: str = "LSE") -> None:
         self.venue = venue
@@ -61,7 +66,7 @@ class OpeningRangeBreakout:
             raise ValueError(f"{bar.start}: outside {self.venue}'s session")
         if found.open != self.opened:
             self.opened, self.seen, self.high, self.low = found.open, 0, bar.high, bar.low
-        if self.seen < RANGE_BARS:
+        if self.seen < RANGE_MINUTES // self.span.value:
             self.seen += 1
             self.high, self.low = max(self.high, bar.high), min(self.low, bar.low)
             return False
@@ -71,11 +76,17 @@ class OpeningRangeBreakout:
 
 
 class IntradayMeanReversion:
-    """Bollinger's bands (Bollinger on Bollinger Bands, 2001) on five-minute bars, 20 bars and 2
+    """Bollinger's bands (Bollinger on Bollinger Bands, 2001) on bars of the span, 20 bars and 2
     deviations counted within the session: buy a close under the lower band, sell a close over
     the middle, be out at the last bar. Each session refills the band, holding nothing till full."""
 
     span: ClassVar[Span] = Span.FIVE_MINUTES
+
+    @staticmethod
+    def needs(span: Span) -> int:
+        """The bars a session must hold: the band full, then one more before the closing bar."""
+        del span  # the band is a count of bars, whatever their length
+        return BAND_BARS + 1
 
     def __init__(self, venue: str = "LSE") -> None:
         self.venue = venue
@@ -140,7 +151,7 @@ def unless_never(rows: Sequence[tuple[str, ...]], traded: Counter[str]) -> list[
     every line it was judged on, so the set's table says so."""
     return [
         (*row[:3], Answer.FAULT.name, *row[4:])
-        if not traded[row[0]] and row[2] != UNSERVED
+        if not traded[row[0]] and row[2] not in (UNSERVED, NO_ROOM)
         else row
         for row in rows
     ]
@@ -152,10 +163,32 @@ QUESTION = (
 )
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 FAR = datetime(2100, 1, 1, tzinfo=UTC)
-RULES: dict[str, Callable[[str], IntradayRule]] = {
+RULES: dict[str, type[OpeningRangeBreakout] | type[IntradayMeanReversion]] = {
     "opening_range_breakout": OpeningRangeBreakout,
     "intraday_mean_reversion": IntradayMeanReversion,
 }
+WORDS = {  #: each span's word in a trial's name, the span the store holds it as, its own name
+    Span.ONE_MINUTE: ("one-minute", "1m", "1m"),
+    Span.FIVE_MINUTES: ("five-minute", store.FIVE, store.FIVE),
+    Span.TEN_MINUTES: ("ten-minute", "1m", "10m"),
+    Span.FIFTEEN_MINUTES: ("fifteen-minute", store.FIVE, "15m"),
+    Span.THIRTY_MINUTES: ("thirty-minute", store.FIVE, "30m"),
+}
+NO_ROOM = "no room"  #: a row's trades column where a span's bars cannot fill the rule's band
+
+
+def made(rule: str, venue: str, span: Span) -> IntradayRule:
+    """The rule for the venue, deciding on bars of the span (its class carries the span)."""
+    kind = RULES[rule]
+    spanned: IntradayRule = type(kind.__name__, (kind,), {"span": span})(venue)
+    return spanned
+
+
+def minutes(venue: str) -> int:
+    """How long the venue's session runs, read from a reference day of its published hours."""
+    day = venues.sessions(venue, date(2026, 1, 5), date(2026, 1, 9))[0]
+    found = venues.hours(venue, day)
+    return int((found.close - found.open).total_seconds() // 60)
 
 
 def lines(home: Path, span: str) -> tuple[Line, ...]:
@@ -201,18 +234,22 @@ def register(home: Path, tag: str, question: str, todo: Sequence[str]) -> Path:
 
 
 def _line_trades(
-    path: Path, rule: str, line: Line, rates: Rates, settings: Settings
+    path: Path, rule: str, line: Line, rates: Rates, settings: Settings, span: Span
 ) -> tuple[tuple[Priced, ...], tuple[date, ...]]:
-    """Every session the store holds for the line, the rule run on each and its trades priced,
-    with the sessions held."""
-    held = store.five(path, line, store.EPOCH, FAR)
-    made: list[Priced] = []
+    """Every session the store holds for the line, the rule run on each at the span and its
+    trades priced, with the sessions held."""
+    held = (
+        store.timed(path, line, "1m", store.EPOCH, FAR)
+        if WORDS[span][1] == "1m"
+        else store.five(path, line, store.EPOCH, FAR)
+    )
+    done: list[Priced] = []
     sessions = tuple(sorted({b.start.date() for b in held}))
     for day in sessions:
-        session = intraday.session(path, line, Span.FIVE_MINUTES, day)
-        got = intraday.run(rule, RULES[rule](line.venue), line.venue, line.symbol, session)
-        made += priced(line, [*got], session, rates, settings)
-    return tuple(made), sessions
+        session = intraday.session(path, line, span, day)
+        got = intraday.run(rule, made(rule, line.venue, span), line.venue, line.symbol, session)
+        done += priced(line, [*got], session, rates, settings)
+    return tuple(done), sessions
 
 
 def written(
@@ -238,6 +275,11 @@ def written(
     return f"{passed} passed, table {out_file}"
 
 
+def _needs(rule: str, span: Span) -> int:
+    """The minutes of session the rule needs at the span: its bars, each as long as the span."""
+    return RULES[rule].needs(span) * span.value
+
+
 POOL = "all lines pooled"
 STARTED_LATE = (
     "left out"  #: a row's trades column where a line's bars begin after the set's first year
@@ -249,48 +291,66 @@ def _where(line: Line) -> str:
 
 
 def _rule_rows(
-    home: Path, rule: str, held: Sequence[Line], looks: int, rates: Rates
+    home: Path, rule: str, held: Sequence[Line], looks: int, rates: Rates, span: Span
 ) -> tuple[list[tuple[str, ...]], int]:
     """One rule's rows and its trades: a line the store cannot serve whole or with no quoted spread
     is a row that says why, one whose bars begin after the first year of the set's lines is named
-    and left out, and the rest pooled into one row of the rule's answer and the five checks."""
+    and left out, and the rest pooled into one row of the rule's answer and the five checks. The
+    row's rule is `<rule> <span>`: each rule and span its own book, row and trials."""
     path, settings, rows = history_bars.database(home), Settings(CAPITAL), list[tuple[str, ...]]()
-    made: dict[Line, tuple[tuple[Priced, ...], tuple[date, ...]]] = {}
+    name = f"{rule} {span.value}m"
+    done: dict[Line, tuple[tuple[Priced, ...], tuple[date, ...]]] = {}
     for line in held:
         try:
-            made[line] = _line_trades(path, rule, line, rates, settings)
+            done[line] = _line_trades(path, rule, line, rates, settings, span)
         except (ValueError, LookupError) as refusal:
-            rows.append((rule, _where(line), UNSERVED, str(refusal).replace("|", "/")))
-    year = min((days[0].year for _, days in made.values()), default=0)
-    for line in [x for x, (_, days) in made.items() if days[0].year > year]:
-        why = f"bars begin {made.pop(line)[1][0]}, after {year}"
-        rows.append((rule, _where(line), STARTED_LATE, why))
-    total = sum(len(trades) for trades, _ in made.values())
+            rows.append((name, _where(line), UNSERVED, str(refusal).replace("|", "/")))
+    year = min((days[0].year for _, days in done.values()), default=0)
+    for line in [x for x, (_, days) in done.items() if days[0].year > year]:
+        why = f"bars begin {done.pop(line)[1][0]}, after {year}"
+        rows.append((name, _where(line), STARTED_LATE, why))
+    total = sum(len(trades) for trades, _ in done.values())
     if not total:
-        return [*rows, (rule, POOL, "0 trades", Answer.THIN.name)], 0
-    verdicts = [intraday_book.verdict(rule, x, t, d[0], d[-1], TAG) for x, (t, d) in made.items()]
-    sessions = {x: frozenset(d) for x, (_, d) in made.items()}
+        return [*rows, (name, POOL, "0 trades", Answer.THIN.name)], 0
+    verdicts = [
+        intraday_book.verdict(rule, x, t, d[0], d[-1], TAG, WORDS[span][2])
+        for x, (t, d) in done.items()
+    ]
+    sessions = {x: frozenset(d) for x, (_, d) in done.items()}
     try:
         said = intraday_book.row(
             TAG, rule, verdicts, looks, history_bars.reader(home), rates, sessions
         )
     except (ValueError, LookupError) as refusal:
-        return [*rows, (rule, POOL, UNSERVED, str(refusal).replace("|", "/"))], total
-    five = [said["rungs"][name][0] for name in verdict.FIVE]
-    return [*rows, (rule, POOL, f"{said['trades']} trades", said["answer"], *five)], total
+        return [*rows, (name, POOL, UNSERVED, str(refusal).replace("|", "/"))], total
+    five = [said["rungs"][key][0] for key in verdict.FIVE]
+    return [*rows, (name, POOL, f"{said['trades']} trades", said["answer"], *five)], total
 
 
 def judge_set(home: Path, rates: Rates) -> str:
-    """Set INTRADAY: both rules on each deep line the store holds five-minute bars for, every rule
-    and line entered as a trial first, the table written and
+    """Set INTRADAY: both rules at every span on each deep line the store holds the span's bars
+    for, every rule, span and line entered as a trial first (a span whose session cannot fill the
+    rule's band is named and left out, no trial), the table written and
     `SET INTRADAY: <n> rules, <passed> passed, table <path>` said."""
-    held = [x for x in lines(home, store.FIVE) if x in DEEP_LINES]
-    todo = [(rule, line) for rule in RULES for line in held]
-    named = [trial(RULES, rule, line, "five-minute") for rule, line in todo]
+    todo = list[tuple[str, Span, list[Line]]]()
+    rows, named, skipped = list[tuple[str, ...]](), list[str](), list[tuple[str, ...]]()
+    for span, (word, kept, _) in WORDS.items():
+        held = [x for x in lines(home, kept) if x in DEEP_LINES]
+        for rule in RULES:
+            short = [x for x in held if minutes(x.venue) < _needs(rule, span)]
+            skipped += [
+                (f"{rule} {span.value}m", _where(x), NO_ROOM, f"a session holds under {word} bars")
+                for x in short
+            ]
+            use = [x for x in held if x not in short]
+            if use:
+                todo.append((rule, span, use))
+                named += [trial(RULES, rule, x, word) for x in use]
     entered = register(home, TAG, QUESTION, named)
-    traded, rows = Counter[str](), list[tuple[str, ...]]()
-    for rule in RULES:
-        got, traded[rule] = _rule_rows(home, rule, held, len(todo), rates)
+    traded = Counter[str]()
+    for rule, span, use in todo:
+        got, traded[f"{rule} {span.value}m"] = _rule_rows(home, rule, use, len(named), rates, span)
         rows += got
-    head, rows = ("rule", "line", "trades", "answer", *verdict.FIVE), unless_never(rows, traded)
+    head = ("rule", "line", "trades", "answer", *verdict.FIVE)
+    rows = [*unless_never(rows, traded), *skipped]
     return f"SET {TAG}: {len(RULES)} rules, {written(home, TAG, QUESTION, entered, head, rows)}"
