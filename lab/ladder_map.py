@@ -25,7 +25,6 @@ MAP = (
     " - no RUNG; rung_benchmark merged",
     " 7 deflated Sharpe: lab/deflated.py, tests/unit/test_lab_deflated.py"
     " - no RUNG; rung_dsr merged",
-    " 8 purged cross-validation: lab/rung_cpcv.py, tests/unit/test_lab_rung_cpcv.py",
     " 9 placebo, days shuffled: lab/shuffle.py, tests/unit/test_lab_shuffle.py"
     " - no RUNG; blocks dropped",
     "10 walk-forward folds: lab/folds.py, tests/unit/test_lab_folds.py"
