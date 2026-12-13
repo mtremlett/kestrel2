@@ -540,6 +540,7 @@ def test_the_cap_holds_at_a_doubled_fill_wait() -> None:
         cap = budget // each
         assert cap * each <= budget < (cap + 1) * each
     each = paper.FILL_SECONDS + paper.CLOSE_SECONDS
+    budget -= paper.OTHER_SECONDS  #: the step's other waits, the broker silent
     assert paper.MAX_ORDERS * each <= budget < (paper.MAX_ORDERS + 1) * each
 
 
