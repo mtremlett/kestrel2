@@ -58,44 +58,14 @@ def test_no_paper_lane_module_reads_the_modules_client_or_apart() -> None:
 
 
 def test_rtvolume_ticks_are_read_as_trades_an_empty_price_skipped_and_a_refusal_named() -> None:
-    feeds = ["176|20261208 20:00:00 GMT", "9|1|7", "15|1|DU0000001"]
-    told = [
-        *feeds,
-        "46|1|1|48|353.06;20;1796763864310;900;353.0;true",
-        "1|1|1|353.05|0",
-        "46|1|1|48|;0E-16;1796763864400;900;353.0;true",
-        "46|1|1|48|0.00;3;1796763864500;900;353.0;true",
-        "46|1|1|45|1796763864",
-        "81|1|1|0|0",
-        "58|1|1|1",
-        "1|1|1|-1|0",
-        "46|1|1|48|353.07;5;1796763865000;905;353.0;false",
-    ]
-    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in told))
-    sent: list[bytes] = []
-    aapl = next(line for line in LINES if line.symbol == "AAPL")
-    monkeypatch_dial = lambda talk: talk(wire, sent.append)  # noqa: E731
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(paper, "dial", monkeypatch_dial)
-        got = paper.trades(aapl, "265598", "SMART", 2)
+    """The one reader of an RTVolume entry (the keeper's) gives a trade, and none for no price."""
     when = datetime.fromtimestamp(1796763864.310, UTC)
-    assert got[0] == (when, Decimal("353.06"), 20) and got[1][1:] == (Decimal("353.07"), 5)
-    assert b"233" in sent[2] and sent[-1].endswith(b"2\x001\x001\x00")
-    quiet = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in feeds))
-    with (
-        pytest.raises(TimeoutError, match="0 of 1 trades"),
-        pytest.MonkeyPatch.context() as patch,
-    ):
-        patch.setattr(paper, "dial", lambda talk: talk(quiet, sent.append))
-        paper.trades(aapl, "265598", "SMART", 1, within=-1)
-    refusal = [*feeds, "4|2|1|10089|Requested market data requires additional subscription"]
-    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in refusal))
-    with (
-        pytest.raises(ConnectionError, match="10089: Requested market data"),
-        pytest.MonkeyPatch.context() as patch,
-    ):
-        patch.setattr(paper, "dial", monkeypatch_dial)
-        paper.trades(aapl, "265598", "SMART", 1)
+    assert paper._trade("353.06;20;1796763864310;900;353.0;true") == (when, Decimal("353.06"), 20)
+    assert paper._trade(";0E-16;1796763864400;900;353.0;true") is None
+    assert paper._trade("0.00;3;1796763864500;900;353.0;true") is None
+    with pytest.raises(ValueError, match="does not read"):
+        paper._trade("353.06;20")
+    assert not hasattr(paper, "trades")
 
 
 @pytest.mark.parametrize("wire", [b"\x00\x00", b"\x00\x00\x00\x09abc"])
