@@ -15,7 +15,7 @@ from lab import ladder_pool
 AT = datetime(2026, 12, 12, 9, tzinfo=UTC)
 
 
-def test_a_hung_groups_rows_each_name_only_their_own_line(tmp_path: Path) -> None:
+def test_a_faulted_groups_rows_each_name_only_their_own_line(tmp_path: Path) -> None:
     """EPON, 12 Dec: each row of a 1,965-cell fault repeated the group's whole list of lines. A
     row names its rule, its own line and the idle reason once; the told line names the rule, the
     count and the first few; the second-ask text still says both endings."""
