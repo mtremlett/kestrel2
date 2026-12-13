@@ -515,6 +515,25 @@ def test_a_refused_cancel_gives_the_orders_cancelled_and_names_every_one_refused
     assert caught.value.cancelled == ("a",) and caught.value.refused == ("c", "zoo-z")
 
 
+def test_a_cancel_answer_gives_the_ended_and_the_refused_together_and_raises_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    zoo = str(paper.ZOO_CLIENT)
+    live = _account(
+        [HELD],
+        *_order("8", "BUY MKT", "a", "Submitted"),
+        *_order("9", "SELL MKT", "c", "Submitted"),
+        *_order("20", "BUY MKT", "zoo-z", "Submitted", client=zoo),
+    )
+    refusal = ("4", "2", "9", "10148", "cannot be cancelled, state: Submitted", "")
+    desks = [refusal, _order("8", "BUY MKT", "a", "Cancelled")[1]]
+    _gateway(monkeypatch, live, desks, live, [("4", "2", "20", "10148", "no", "")], live)
+    answer = _paper().cancel_answer()
+    assert answer.ended == ("a",) and answer.refused == ("c", "zoo-z") and answer.why
+    _gateway(monkeypatch, PROTECTED)  # none working: an empty answer, nothing refused
+    assert _paper().cancel_answer().refused == ()
+
+
 def test_the_sale_the_stop_move_and_the_kill_switch_read_one_answer_of_what_ended_and_what_was_refused(  # noqa: E501 the card names the check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
