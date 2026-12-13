@@ -183,19 +183,54 @@ def test_a_broker_silent_on_two_lines_is_not_asked_for_a_third_and_each_is_named
     """One silent line is that line's; a second is the broker's, and each waits out the door's
     time: the rest are said not asked, so a step ends inside its own."""
     account = _Account(monkeypatch, tmp_path, "gateway silent")
-    third = Line("ZZZ", "LSE", "GBP", 1)
-    account.listings["ZZZ"] = account._listing(third, "3")
-    account.held.append(replace(account.held[0], symbol="ZZZ"))
-    book._record(tmp_path, [Fill("ZZZ", "20261113-r-ZZZ", "ZZZ", 3, Decimal(40), FRI)])
-    levels = {**book.levels(tmp_path), "20261113-r-ZZZ-stop": Decimal(36)}
+    levels = book.levels(tmp_path)
+    for name in ("ZZZ", "WWW"):
+        account.listings[name] = account._listing(Line(name, "LSE", "GBP", 1), "3")
+        account.held.append(replace(account.held[0], symbol=name))
+        book._record(tmp_path, [Fill(name, f"20261113-r-{name}", name, 3, Decimal(40), FRI)])
+        levels = {**levels, f"20261113-r-{name}-stop": Decimal(36)}
     keep(tmp_path / book.STOPS, [book.LEVELS, *levels.items()])
     silent = Mock(side_effect=TimeoutError("timed out"))
     monkeypatch.setattr(placing.Paper, "settle", silent)
     door = paper.Door(paper.DESK)
     broker = placing.Paper(account.listings, tmp_path, lambda: MON, door)
     did = running.recover(tmp_path, broker, account.listings, MON.date(), door, lambda: None)
-    assert silent.call_count == 2 and [d.split()[0] for d in did] == ["XXX", "YYY", "ZZZ"]
+    assert silent.call_count == 2 and [d.split()[0] for d in did] == ["XXX", "YYY", "ZZZ", "WWW"]
     assert all(running_parts.UNRESTED in d for d in did) and "not asked" in did[2]
+    assert "ZZZ" not in did[3].split("silent on")[-1], "a line never asked is never called silent"
+
+
+def test_two_lines_always_silent_never_keep_a_third_without_its_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """XXX and YYY never answer: the step after, the line not reached (ZZZ) is asked first and
+    gets its stop, and what was told of the two is not told again in the same words."""
+    account = _Account(monkeypatch, tmp_path, "gateway silent")
+    account.listings["ZZZ"] = account._listing(Line("ZZZ", "LSE", "GBP", 1), "3")
+    account.held.append(replace(account.held[0], symbol="ZZZ"))
+    book._record(tmp_path, [Fill("ZZZ", "20261113-r-ZZZ", "ZZZ", 3, Decimal(40), FRI)])
+    levels = {**book.levels(tmp_path), "20261113-r-ZZZ-stop": Decimal(36)}
+    keep(tmp_path / book.STOPS, [book.LEVELS, *levels.items()])
+    asked: list[str] = []
+
+    def settle(_b: placing.Paper, listed: Listing, *_rest: Any) -> None:
+        asked.append(listed.line.symbol)
+        if listed.line != Line("ZZZ", "LSE", "GBP", 1):
+            raise TimeoutError("timed out")
+
+    monkeypatch.setattr(placing.Paper, "settle", settle)
+    door = paper.Door(paper.DESK)
+    broker = placing.Paper(account.listings, tmp_path, lambda: MON, door)
+    step = partial(running.recover, tmp_path, broker, account.listings, MON.date(), door)
+    first = step(lambda: None)
+    running_notes._note(tmp_path, MON, running_notes.RECOVERED, "; ".join(first))
+    asked.clear()
+    second = step(lambda: None)
+    assert asked == ["ZZZ", "XXX", "YYY"], "the silent are asked last"
+    assert second == ("ZZZ left under one stop for 3 shares",), "a refusal is told once"
+    running_notes._note(tmp_path, SOON, running_notes.RECOVERED, "; ".join(second))
+    check = clearance.Check(SOON, ("XXX is for 0",))
+    assert running_parts.unrested(tmp_path, check), "the two still owed are tried again"
 
 
 def test_an_own_order_on_a_line_neither_listed_nor_held_still_stops_the_check(
@@ -208,3 +243,21 @@ def test_an_own_order_on_a_line_neither_listed_nor_held_still_stops_the_check(
         clearance.check(tmp_path, MON, paper.Door(paper.DESK))
     with pytest.raises(Refused, match="has not come back"):
         clearance.require(tmp_path, MON, "a buy of YYY", "YYY")
+
+
+def test_a_refusal_after_a_recovery_is_told_anew_and_owed(tmp_path: Path) -> None:
+    """XXX refused, then left under its stop, then refused in the same words: told again, owed."""
+    refused = f"XXX {running_parts.UNRESTED}: TimeoutError('timed out')"
+    for at, piece in ((MON, refused), (SOON, "XXX left under one stop for 3 shares")):
+        running_notes._note(tmp_path, at, running_notes.RECOVERED, piece)
+    owed = running_parts._pending(tmp_path, MON.date())
+    assert owed == {}, "a line left under its stop is settled"
+    running_notes._note(tmp_path, SOON + timedelta(minutes=5), running_notes.RECOVERED, refused)
+    assert running_parts._pending(tmp_path, MON.date()) == {"XXX": (True, refused)}
+
+
+def test_a_spent_conversation_is_silence_both_when_said_and_when_read_back(tmp_path: Path) -> None:
+    """A line ended by the door's time limit is owed as silent, like a bare timeout."""
+    said = f"XXX {running_parts.UNRESTED}: {paper.Spent('over the limit')!r}"
+    running_notes._note(tmp_path, MON, running_notes.RECOVERED, said)
+    assert running_parts._pending(tmp_path, MON.date())["XXX"][0]

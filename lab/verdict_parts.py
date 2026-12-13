@@ -11,6 +11,7 @@ from typing import Any
 from lab.rung import Answer
 
 INCUBATE = "INCUBATE"  #: a basket's answer that is paper only, never PASS (`lab/verdict.py`)
+POOLED = "not asked: the pool is judged"  #: what a pooled line says of the rungs its pool judges
 STATUS = "PRE-REVIEW"  #: what every table is until the blind review (R-RUNNER-40) is clean
 COLUMNS = (
     "rule",
@@ -61,6 +62,18 @@ def cell_line(row: Row) -> list[str]:
     ]
 
 
+def pooled_cells(mine: Mapping[str, Sequence[Row]]) -> list[Row]:
+    """The cells of each rule whose lines are pooled, where its basket answers (a pooled line has
+    no answer of its own); a rule judged line by line has no basket counted. The A-GATE's count
+    reads these from `<tag>.pooled.json`, never the whole table."""
+    return [
+        cell
+        for cells in mine.values()
+        if any(c.get("unrun", {}).get("folds") == POOLED for c in cells)
+        for cell in cells
+    ]
+
+
 def _keep(path: Path, text: str) -> None:
     """Write `text` whole beside `path`, then swap it in, so a reader never meets half a file."""
     part = path.with_suffix(".tmp")
@@ -87,6 +100,7 @@ def write_table(
     apart = [r["cell"][0] for r in rows if r.get("answer") == INCUBATE]
     data |= {"incubate": apart, "rules": [_rule(r, rs) for r, rs in mine.items()]}
     _keep(folder / f"{tag}.json", json.dumps(data, indent=1))
+    _keep(folder / f"{tag}.pooled.json", json.dumps(pooled_cells(mine)))
     #: the register is never shortened: a trial an earlier run of the set entered stays counted
     said = f"Cells: {len(rows)}. Each is judged against {count} trials, all its register ever held."
     out = [f"# SET {tag} - {STATUS}", "", f"rungs built: {built[0]} of {built[1]}", ""]

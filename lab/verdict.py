@@ -48,6 +48,9 @@ from lab.verdict_parts import (
     INCUBATE as INCUBATE,
 )
 from lab.verdict_parts import (
+    POOLED as POOLED,
+)
+from lab.verdict_parts import (
     STATUS as STATUS,
 )
 from lab.verdict_parts import (
@@ -118,7 +121,6 @@ MAX_WEAK = 2
 SHARPE_STOP = deflated.FLAG
 Pair = tuple[Answer, str]
 Judged = dict[str, Pair]  #: each rung's answer on a cell, and its reason
-POOLED = "not asked: the pool is judged"  #: what a pooled line says of the rungs its pool judges
 POOL_ASKS = ("folds", "regime", "shuffle", "plateau")  #: what a pooled line's pool judges
 
 

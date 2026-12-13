@@ -23,6 +23,7 @@ how a desk ends up with two answers to the same question.
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import fnmatch
 import os
@@ -56,12 +57,26 @@ UNIT_DIR = "tests/unit"
 #: The unit step of --changed: its files are added; the slowest twenty are named with their seconds.
 CHANGED_UNIT = ["pytest", "-q", "--durations=20", "-n", "auto"]
 PACKAGES = {"desk": "test_", "lab": "test_lab_"}  #: a package's modules, and their tests' prefix
+WORLD, LIVED = "desk/simcity.py", f"{UNIT_DIR}/test_simcity.py"  #: the lived world, and its test
+
+
+def lived(path: Path) -> bool:
+    """Whether the world is lived on this module: desk/simcity.py imports it, or it is a part
+    split off one it imports (book_parts of book). Read from the imports, so no list goes stale."""
+    if path.parent.as_posix() != "desk" or path.suffix != ".py":
+        return False
+    tree = ast.parse((ROOT / WORLD).read_text(encoding="utf-8"))
+    found = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module]
+    named = {a.name for n in found if n.module == "desk" for a in n.names}
+    named |= {str(n.module).split(".")[1] for n in found if str(n.module).startswith("desk.")}
+    return any(path.stem == name or path.stem.startswith(f"{name}_") for name in named)
 
 
 def changed_tests(paths: list[str]) -> list[str]:
     """The unit test files of the changed paths, each once, in order: a module of desk/ or lab/
     brings tests/unit/test_<stem>*.py (test_lab_<stem>*.py for lab/), a changed unit test file
-    itself; anything else (documents, guards, a module with no test of its own) brings none."""
+    itself; a module the world is lived on brings the lived world too (RB-178: it went red
+    on GitHub for #5264, 13 Dec, and was never picked here); anything else brings none."""
     unit, found = ROOT / UNIT_DIR, dict[str, None]()
     for path in map(Path, paths):
         prefix = PACKAGES.get(path.parent.as_posix()) if path.suffix == ".py" else None
@@ -70,6 +85,7 @@ def changed_tests(paths: list[str]) -> list[str]:
         else:
             files = sorted(unit.glob(f"{prefix}{path.stem}*.py")) if prefix else []
         found |= dict.fromkeys(f.relative_to(ROOT).as_posix() for f in files)
+        found |= {LIVED: None} if lived(path) else {}
     return list(found)
 
 

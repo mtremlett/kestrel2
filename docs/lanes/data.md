@@ -9,22 +9,18 @@ settled entries into one short summary entry; git keeps every word.
 ## Decisions
 
 ### 2026-11-13 to 14 — the first day's decisions, folded (the oldest settled entries)
-
 Sixteen entries (some bullets since dropped), each settled and built, folded into one; git keeps every word (the file
 before this fold: `git log -p docs/lanes/data.md`).
 - *Settled:* the scenes read fourteen months on each venue's calendar; one refused line parks alone with its reason; a frozen feed, a suspension and a crash each have a rule; the research list (1,065 tickers) is kept apart from the twenty trading lines;
   UK tax is a fact on each line; VUAG, EQQQ and IDTL are the twins (yardstick VUAG); the fast store is SQLite in WAL mode (#80-#96).
 
 ### 2026-11-14 to 15 — head start, currency, store rules, adjusted closes, folded (#175-#294)
-
 Old five-minute bars and ibkr_store, Stooq and mark_the_trend files are a fill-only head start (#175-#254); currency steps judged by the day's pound (#217, #220); every `desk/store.py` rule pinned by a synthetic table (#225-#230); adjusted stores never overwrite raw (#286); closes within 39 minutes of close kept (#294). Git keeps the words.
 
 ### 2026-11-15 — nine settled store and keeper rules, folded (#314-#381)
-
 VUAG's 2019 gap filled from a checked shelf, never forward-filled (R-RUNNER-104); every venue has a calendar and SimCity worlds are dated on trading days (R-RUNNER-107); `python -m lab.universe` refreshes research (R-RUNNER-116); a bar with only a bad high or low is kept and repaired, and an impossible low likewise (R-RUNNER-175, -185); the keeper cleans kept history again when the store rules change (R-RUNNER-182); a missing yardstick day is a named fault filled from a second source (R-RUNNER-179). Each took its recommended option; git keeps the full entries.
 
 ### 2026-11-16 — two databases, the free collector, SPY's history, the one calendar and eleven store rules, folded (#303-#571)
-
 The store became two databases, long and short (#442); the free collector writes second-opinion prices, macro series, earnings dates and news once a day (#460); the archive's daily answers are kept raw (#458). SPY is kept from January 1993 as a reference series (#303, #475); the one calendar names market events (#453); the broker's daily bars stand first at the one writer (#517, #521); head-start jobs write both databases under their own sources (#520-#533); intraday rollup bars are a Candle type with source (#539), a pulled bar wins over a rolled one and any difference is a recorded fault (#571), a 4h bar starts at UTC multiples of 4h, and the adjusted twin is a separate tagged Line. Git keeps every full entry (`git log -p docs/lanes/data.md`).
 
 ### 2026-11-16 to 17 — SGLN's 2013 move, the backfill door and the 1993 calendar, folded (#574-#594)
@@ -798,3 +794,5 @@ Decided on his standing ruling ("always go with recommended"). `python -m desk.h
 `fill_cells` keeps a (line, span) cell all its pulls answered empty in `<db>.cells.jsonl` (backfill.keep_cell_empty) and skips it until tomorrow. Options: keep it in memory (rejected: each pass is a new process), or beside the database as the daily holes are (chosen); a refusal is no answer and is asked again. His standing "always go with recommended". data-quality-broker-silence stays held: it needs FAILURE_PATTERNS.md, outside every lane claim; the coordinator writes the pattern-15 twin line first.
 
 **13 Dec, data-hover-venue-outage-bars-pulled:** `quality._wants` now asks the pulls for a cell the hover reads as "bars missing in its venue's feed" (it read as a hole, so no pull was ever asked and SPY's nine bars of 11 Dec kept the hover RED). Options: widen `kind` so the outage is a gap (rejected: its escalation kind "hole" is pinned); widen `_wants` only (chosen: least change). The data-quality-broker-silence item (FAILURE_PATTERNS.md, outside every lane's claim) stays the coordinator's pattern-15 line to write; on his standing "always go with recommended" it was not acted on here, since the one edit it needs is a file no lane may change.
+
+**13 Dec, data-one-live-question:** `live.ibkr` and `live.minutes` are now two sizes (`BY_FIVES`, `BY_MINUTES`) of one asker (`_asker`, `_answered`): a down farm is a `Gap` and a spent wait "timed out after N seconds" in both rounds. Options: keep two copies (rejected, pattern 8). His standing ruling "always go with recommended" also takes the held data-quality-broker-silence box: the coordinator writes the pattern-15 twin line (docs/FAILURE_PATTERNS.md is no lane's), the box then claims desk/backfill.py and tests/unit/test_backfill.py. Check: `test_a_line_the_broker_fails_is_told_alike_by_the_five_minute_and_the_one_minute_question`.

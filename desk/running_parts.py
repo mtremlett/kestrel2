@@ -22,6 +22,18 @@ PUT_RIGHT = "The desk put right what a desk that stopped part-way left at the pa
 UNRESTED = "NOT left under its one stop, tried again at the next step"
 
 
+class NotAsked(TimeoutError):
+    """A line the step ran out of time before asking the broker for: never to be called silent."""
+
+
+def _silent_kinds(kind: type[TimeoutError] = TimeoutError) -> Iterator[type[TimeoutError]]:
+    """Every way the broker's silence ends a line, the one list `_each` and `_pending` share."""
+    yield kind
+    for sub in kind.__subclasses__():
+        if sub is not NotAsked:
+            yield from _silent_kinds(sub)
+
+
 def recover(
     root: Path,
     broker: placing.Paper,
@@ -69,7 +81,48 @@ def recover(
             lost = f"{newest[symbol]}-stop" if symbol in newest else ""
             back = (lost, kept[lost]) if lost in kept else None
             owing[symbol] = partial(_one, broker, listed, shares, stops, was, bought, back)
-    return (*did, *_each(owing))
+    return (*did, *_told_once(root, today, owing))
+
+
+def _told_once(
+    root: Path, today: date, owing: Mapping[str, Callable[[Sequence[str]], str]]
+) -> Iterator[str]:
+    """Each line's recovery, the lines the broker never answered for at the last step asked
+    last (so the lines behind them are reached), and a refusal told then not told again."""
+    owed = _pending(root, today)
+    asked = dict(sorted(owing.items(), key=lambda item: owed.get(item[0], (False, ""))[0]))
+    said = list(_each(asked))
+    named = {w.split()[0] for w in said}
+    said += [f"{symbol} left as it is" for symbol in owed if symbol not in named]
+    told = {piece for _, piece in owed.values()}
+    return iter([w for w in said if UNRESTED not in w or w not in told])
+
+
+def _pieces(words: str) -> list[str]:
+    """What one recovery note said, line by line."""
+    before, after = PUT_RIGHT.split("{}")
+    return words.removeprefix(before).removesuffix(after).split("; ")
+
+
+def _pending(root: Path, day: date) -> dict[str, tuple[bool, str]]:
+    """The lines the day's recoveries said NOT left under their stop and never since said left,
+    each with whether the broker never answered for it and the words said of it since its last
+    'left' note (so a refusal told once is still owed, and one after a recovery is told anew)."""
+    pending = dict[str, tuple[bool, str]]()
+    for note in notes(root):
+        if (note.what, note.at.date()) == (RECOVERED, day):
+            for piece in _pieces(note.words):
+                symbol, _, said = piece.partition(" ")
+                if said.startswith(UNRESTED):
+                    pending[symbol] = (
+                        said.startswith(
+                            tuple(f"{UNRESTED}: {k.__name__}(" for k in _silent_kinds())
+                        ),
+                        piece,
+                    )
+                else:
+                    pending.pop(symbol, None)
+    return pending
 
 
 def _one(
@@ -88,7 +141,7 @@ def _one(
     back = placing.Stop(shares, listed.floor(kept[1]), kept[0]) if kept else None
     for due in _due(shares, stops, was, bought, back):
         if len(silent) > 1:
-            raise TimeoutError(f"not asked, the broker fell silent on {silent}")
+            raise NotAsked(f"not asked, the broker fell silent on {silent}")
         broker.settle(listed, shares, stops, due)
         under = f"one stop for {shares} shares" if due else "no stop, none of it held"
         return f"left under {under}"
@@ -105,15 +158,14 @@ def _each(owing: Mapping[str, Callable[[Sequence[str]], str]]) -> Iterator[str]:
                 yield f"{symbol} {done}"
         except placing.UNMOVED as why:
             yield f"{symbol} {UNRESTED}: {why!r}"
-            silent += [symbol] * isinstance(why, TimeoutError)
+            silent += [symbol] * (not isinstance(why, NotAsked) and isinstance(why, TimeoutError))
 
 
 def unrested(root: Path, last: Check) -> bool:
     """Whether the day's newest recovery could NOT leave a line under its one stop and the newest
     check (anyone's) still names one: then the next step checks and recovers again, though no
     round is due."""
-    told = [n.words for n in notes(root) if (n.what, n.at.date()) == (RECOVERED, last.at.date())]
-    return bool(last.found) and any(UNRESTED in words for words in told[-1:])
+    return bool(last.found) and bool(_pending(root, last.at.date()))
 
 
 def _due(
