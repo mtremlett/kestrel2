@@ -47,7 +47,14 @@ class Shut(paper.Door):
 
 
 class NotCancelled(Exception):
-    """The broker refused to cancel an order of the desk's own, and still lists it working."""
+    """The broker refused to cancel an order of the desk's own, and still lists it working. It
+    carries the desk's ids of the orders cancelled in the same pass and of every one refused."""
+
+    def __init__(
+        self, why: str, cancelled: Sequence[str] = (), refused: Sequence[str] = ()
+    ) -> None:
+        super().__init__(why)
+        self.cancelled, self.refused = tuple(cancelled), tuple(refused)
 
 
 class Unprotected(Exception):
@@ -487,10 +494,15 @@ class Paper:
                 said = side._cancelled(working) if working else {}
             except NotCancelled as err:  #: the other side's cancels still go out, then this raises
                 failed.append(err)
+                named += err.cancelled
                 continue
             named += (ref for number, ref in working.items() if said[number] in GONE)
         if failed:
-            raise failed[0]
+            raise NotCancelled(
+                "; ".join(str(err) for err in failed),
+                cancelled=named,
+                refused=[ref for err in failed for ref in err.refused],
+            )
         return tuple(named)
 
     def _cancelled(self, working: Mapping[str, str]) -> dict[str, str]:
@@ -500,11 +512,15 @@ class Paper:
         said = paper.dial(lambda wire, send: parts.cancel(wire, send, tuple(working), self._door))
         refused = {number: word for number, word in said.items() if word not in OVER}
         listed = paper.read(self._door).orders if refused else ()
-        still = [
-            f"{o.ref} ({refused[o.number]})"
+        still = {
+            o.ref: f"{o.ref} ({refused[o.number]})"
             for o in listed
             if o.number in refused and o.client == str(self._door.client) and o.state not in OVER
-        ]
+        }
         if still:
-            raise NotCancelled(f"the broker still lists as working, its cancel refused: {still}")
+            raise NotCancelled(
+                f"the broker still lists as working, its cancel refused: {list(still.values())}",
+                cancelled=[ref for number, ref in working.items() if said[number] in GONE],
+                refused=list(still),
+            )
         return said
