@@ -8,13 +8,17 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, kill, paper, placing
+from desk import book, kill, paper, placing, reports
+from desk.clearance import Check
 from desk.listing import Listing, Unlisted
 from desk.orders import is_zoo
 from desk.paper import Resting
 from desk.reports import HELD
+from desk.running_notes import RECOVERED, notes
 
 PUT_RIGHT = "The desk put right what a desk that stopped part-way left at the paper broker: {}."
+#: how a line recovery could not leave under its one stop is told (unrested)
+UNRESTED = "NOT left under its one stop, tried again at the next step"
 
 
 def recover(
@@ -35,8 +39,11 @@ def recover(
     for the day's check to name; so is one held under no stop at all and no level
     kept in the book; one with a level kept is given its newest buy's stop back. The zoo's
     shares, under stops of its own (paper.ZOO_CLIENT), are no part of the desk's: never given a
-    second stop, and the desk's is for the shares those stops do not cover. Nothing is
-    done while the kill switch is on, or undrilled: the desk sends nothing then."""
+    second stop, and the desk's is for the shares those stops do not cover. A line whose stop the
+    broker would not rest or cancel is said so (UNRESTED) and every other line is put right; the
+    broker silent on a second line, those after are said so unasked (the step's time is bounded).
+    A line with an order of the desk's adrift under its name is left as it is: a second stop beside
+    one not read could sell twice. Nothing is done while the kill switch is on, or undrilled."""
     if book.killed(root) or not kill.drilled(root, today):
         return ()
     before = paper.read(door)
@@ -47,8 +54,10 @@ def recover(
         f.symbol: f.order_id for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)
     }
     bought, kept = set(newest.values()), book.levels(root)
+    adrift = {o.symbol for o in reports.adrift(account.orders, listings, door)}
+    silent = list[str]()  #: the lines the broker fell silent on
     for listed in listings.values():
-        if isinstance(listed, Listing):
+        if isinstance(listed, Listing) and listed.line.symbol not in adrift:
             shares, stops = placing.on(account, listed, door)
             was = placing.on(before, listed, door)[1]
             symbol = listed.line.symbol
@@ -56,14 +65,28 @@ def recover(
             lost = f"{buy}-stop"  #: the stop the book kept a level for (R-MONEY-30)
             book_own = shares == held.get(symbol, 0)  #: the broker's whole line is the book's
             shares = paper.uncovered(account, listed.contract, shares, paper.ZOO_CLIENT, HELD)
-            level = listed.floor(kept[lost]) if buy and lost in kept else None
-            back = placing.Stop(shares, level, lost) if level is not None else None
-            mine = (stops or was or back) and book_own
-            for due in _due(shares, stops, was, bought, back) if mine else ():
-                broker.settle(listed, shares, stops, due)
-                under = f"one stop for {shares} shares" if due else "no stop, none of it held"
-                did.append(f"{listed.line.symbol} left under {under}")
+            try:
+                level = listed.floor(kept[lost]) if buy and lost in kept else None
+                back = placing.Stop(shares, level, lost) if level is not None else None
+                mine = (stops or was or back) and book_own
+                for due in _due(shares, stops, was, bought, back) if mine else ():
+                    if len(silent) > 1:
+                        raise TimeoutError(f"not asked, the broker fell silent on {silent}")
+                    broker.settle(listed, shares, stops, due)
+                    under = f"one stop for {shares} shares" if due else "no stop, none of it held"
+                    did.append(f"{symbol} left under {under}")
+            except placing.UNMOVED as why:
+                did.append(f"{symbol} {UNRESTED}: {why!r}")
+                silent += [symbol] * isinstance(why, TimeoutError)
     return tuple(did)
+
+
+def unrested(root: Path, last: Check) -> bool:
+    """Whether the day's newest recovery could NOT leave a line under its one stop and the newest
+    check (anyone's) still names one: then the next step checks and recovers again, though no
+    round is due."""
+    told = [n.words for n in notes(root) if (n.what, n.at.date()) == (RECOVERED, last.at.date())]
+    return bool(last.found) and any(UNRESTED in words for words in told[-1:])
 
 
 def _due(

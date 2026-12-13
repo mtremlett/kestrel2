@@ -600,14 +600,27 @@ def differences(
     """Every way the paper account's holdings differ from the desk's book, each named in
     words; none, and it holds what the book holds. held is the book (book.positions). The
     door gives the desk's one rule each holding under its symbol, kind and currency, so the
-    same name in another currency is another thing. The orders resting on the account are
-    told apart and named by the day's check (desk/clearance.py)."""
+    same name in another currency is another thing. A line the book holds and the desk was not
+    given (it has left the master) has no currency to tell its holding by: it is always named,
+    with the broker's entries under its name as given, never matched and never read as none.
+    The orders resting on the account are named by the day's check (desk/clearance.py)."""
     known = {line.symbol: line for line in lines}
-    unknown = sorted(set(held) - set(known))
-    if unknown:
-        raise ValueError(f"the book holds lines the desk was not given: {unknown}")
-    ours = {own(known[symbol]): shares for symbol, shares in held.items()}
-    return named(ours, [(h.name, h.shares) for h in account.holdings], "the broker holds")
+    ours = {own(known[symbol]): shares for symbol, shares in held.items() if symbol in known}
+    lost = {symbol: list[str]() for symbol in sorted(held.keys() - known.keys())}
+    rows = list[tuple[str, Decimal]]()
+    for h in account.holdings:
+        if h.symbol in lost:
+            lost[h.symbol].append(f"{h.name} {h.shares}")
+        else:
+            rows.append((h.name, h.shares))
+    return (
+        *named(ours, rows, "the broker holds"),
+        *(
+            f"{symbol}: the desk's book holds {held[symbol]} and the desk was given no such line; "
+            f"the broker's entries under the name: {', '.join(entries) or 'none'}"
+            for symbol, entries in lost.items()
+        ),
+    )
 
 
 def stops_of(account: Account, symbol: str, client: int) -> tuple[Resting, ...]:
