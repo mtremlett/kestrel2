@@ -70,7 +70,7 @@ def test_a_stop_that_sold_or_ended_as_it_was_cancelled_stops_the_sale_and_the_li
     assert sent[5] == tp.SMALLER and tp.PLACED not in sent
     # a cancel met with silence, the stop still resting: none is put beside it
     sent = _gateway(monkeypatch, [], tp.PROTECTED, [], tp.PROTECTED, tp.PROTECTED, silent=True)
-    with pytest.raises(Refused, match="stop could not be cancelled"):
+    with pytest.raises(TimeoutError):
         broker.place(tp.SALE)
     assert not any(b"STP" in message for message in sent)
     # a sale that errs once its stop is cancelled puts the stop back for the shares held

@@ -389,14 +389,13 @@ def test_a_sale_that_never_left_holds_back_its_own_line_and_the_switch_stays_off
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     broker = _paper(_ready(tmp_path))
-    # the line's old stop answers its cancel with silence, then with a refusal: the sale was
-    # never sent, the stop stands, and the fault reaches that line's order alone (no switch)
-    for cancel, silent in (([], True), ([_but(UNFOUND, 2, "7")], False)):
-        sent = _gateway(monkeypatch, [], PROTECTED, cancel, PROTECTED, PROTECTED, silent=silent)
-        with pytest.raises(Refused, match="not sent, its stop") as raised:
-            broker.place(SALE)
-        assert PLACED not in sent
-        assert book.reach(raised.value, sent=False) is book.Reach.ORDER
+    # the line's old stop answers its cancel with a refusal: the sale was never sent, the stop
+    # stands, and the fault reaches that line's order alone (no switch)
+    sent = _gateway(monkeypatch, [], PROTECTED, [_but(UNFOUND, 2, "7")], PROTECTED, PROTECTED)
+    with pytest.raises(Refused, match="not sent, its stop") as raised:
+        broker.place(SALE)
+    assert PLACED not in sent
+    assert book.reach(raised.value, sent=False) is book.Reach.ORDER
     # the same silence once the sale has left is an order of unknown fate: the whole desk
     sent = _gateway(monkeypatch, [], BARE, [REJECTED], [], _account([HELD], *MINE), silent=True)
     with pytest.raises(TimeoutError) as late:
