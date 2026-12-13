@@ -2113,7 +2113,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       (`plateau.choose`, the best stop), and gives the share of searches whose winner's t is the real one's or more. `lab/shuffle.py` is not edited: its text keys kept
       tapes. Cost measured: 0.04 s a cell, about 5 minutes a 36-cell row.
       {id: grid-search-shuffled; outcome: ag; evidence: his-2026-12-12; files: lab/shuffled_search.py, manifest/grid.toml, tests/unit/test_lab_shuffled_search.py; check: tests/unit/test_lab_shuffled_search.py::test_a_search_over_noise_is_matched_often_and_a_planted_edge_hardly_ever}
-- [ ] **The board says beside each winner how often luck's search did as well** INFORMATION, never a gate: the five checks decide and no bar moves. Root: `trawl.board`
+- [x] **The board says beside each winner how often luck's search did as well** INFORMATION, never a gate: the five checks decide and no bar moves. Root: `trawl.board`
       (`lab/trawl.py:222`) writes a winner with no such figure. `trawl_board.Winner` gains it, empty by default so an old board still reads; `board` asks it of
       ticker-specific winners only, never a refused line. A pooled winner, or a row over 150 cells, says "not asked": it would pass the hour.
       {id: grid-board-says-lucks-search; outcome: ag; evidence: his-2026-12-12; after: grid-search-shuffled; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_moves}
@@ -3227,7 +3227,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Red record: 11 Dec 23:49, one hung rule, 1,965 cells faulted, about eight hours. Wanted: a faulted group goes to the back of the queue once with its first reason kept; a second end is
       the FAULT, both reasons said, and no other rule is asked again. Blind review before it lands.
       {id: rungs-hung-rule-asked-once-more; outcome: ag; evidence: his-2026-12-12; after: rungs-slow-pass-says-so; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_hung_rule_is_judged_once_more_and_no_other_rule_again}
-- [ ] **A pool's last sale on a day its market is shut still counts in survival** Root: `basket.survival` (`lab/basket.py:179`) ends its window at the last market session
+- [x] **A pool's last sale on a day its market is shut still counts in survival** Root: `basket.survival` (`lab/basket.py:179`) ends its window at the last market session
       on or before the last day held, so a sale on a day that market is shut is put one past the end, and `book_fall._book` drops it: a loss unseen. The window ends at
       the next session, as `spread` books it. A6 blind review.
       {id: rungs-survival-keeps-last-shut-day; outcome: ag; evidence: his-2026-12-12; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_loss_sold_on_a_day_the_market_is_shut_is_in_the_survival_book}
