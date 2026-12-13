@@ -2,7 +2,7 @@
 in workers at below-normal priority, as many as the cores and the FREE MEMORY allow
 (R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; a
 worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
-run of consecutive cells of one rule, cut to a slice a worker (`_slices`) so all of them judge it
+run of consecutive cells of one rule, cut to four slices a worker (`_slices`), all judging it
 at once. A cell whose judging breaks in a worker is that cell's FAULT row, never the set's end.
 
 THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold: warmed, one task each, kept as
@@ -57,6 +57,7 @@ Task = tuple[
     datetime,
     Path,
 ]
+SLICES_A_WORKER = 4  #: a rule's group is cut to this many slices a worker
 AHEAD = 2  #: rules warmed before the one whose group is being read
 Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
 Held = tuple[Callable[[], Bars], Rates, Path]  #: bars, rates and the ladder's folder
@@ -465,9 +466,10 @@ def _group(task: Task) -> tuple[list[verdict.Row], Handed]:
 
 
 def _slices(task: Task, size: int) -> list[Task]:
-    """A group cut to at most `size` runs of consecutive cells, a task each (its own `Shared`)."""
+    """A group cut to at most `SLICES_A_WORKER` runs of consecutive cells a worker, a task each
+    (its own `Shared`), taken as each worker comes free: a slow line holds one slice."""
     group, rule_cells, tagged, was, now, folder = task
-    step = max(1, math.ceil(len(group) / size))
+    step = max(1, math.ceil(len(group) / (size * SLICES_A_WORKER)))
     cut = range(0, len(group), step)
     return [(group[i : i + step], rule_cells, tagged, was[i : i + step], now, folder) for i in cut]
 
