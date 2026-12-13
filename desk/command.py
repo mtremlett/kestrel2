@@ -233,10 +233,8 @@ PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lif
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 
 
-def _record(root: Path, file: str, now: datetime) -> str:
-    """The last line of a record the desk's other jobs keep: "not run" if none, an error if red,
-    `Stale` if its own dated run is older than the cadence or carries no date (never the file's
-    touch time)."""
+def _record(root: Path, file: str) -> str:
+    """The last line of a record the desk's other jobs keep: "not run" if none, an error if red."""
     path = root / file
     last = ""
     if path.exists():
@@ -244,8 +242,15 @@ def _record(root: Path, file: str, now: datetime) -> str:
             last = next((row.strip() for row in reversed(deque(kept, 1))), "")
     if last.startswith("RED"):
         raise ValueError(last)
-    if not last:
-        return "not run"
+    return last or "not run"
+
+
+def _fresh(root: Path, file: str, now: datetime) -> str:
+    """The record's last line, `Stale` if its own dated run is older than the cadence or carries
+    no date (never the file's touch time)."""
+    last = _record(root, file)
+    if last == "not run":
+        return last
     when = RUN_AT.search(last)
     if when is None:
         raise Stale(f"no date on it: {last}")
@@ -275,7 +280,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
-        *((name, partial(_record, root, file, now)) for name, file in JOB_RECORDS),
+        *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
     ready, wrong, late = list[str](), list[str](), list[str]()
