@@ -4,13 +4,15 @@ actions, and the rule future-blind (decisions on the first k bars are the first 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
+import numpy as np
 import pytest
+from test_lab_rung import FREE
 
 import lab.intraday as lab_intraday
 from desk import bars, intraday, orders, venues
@@ -18,10 +20,13 @@ from desk.lines import LINES
 from desk.orders import Leg, Settings
 from desk.rollup import Candle
 from desk.spans import Five
+from desk.store import Bar
 from desk.strategy import Action
-from lab import ladder, rung, trials
+from lab import intraday_book, ladder, rung, trials, verdict
+from lab.cell import Trade
 from lab.intraday import IntradayMeanReversion, OpeningRangeBreakout
-from lab.rung import Answer
+from lab.intraday_names import INTRADAY_NAMES
+from lab.rung import Answer, Priced
 
 
 def _session(
@@ -131,8 +136,8 @@ def test_each_fill_is_the_next_opens_costed_by_orders_charges_and_a_last_bar_is_
     sold, forced = _priced(range(2, 5))[0], _priced(range(98, 102))[0]
     # bought at bar 3's open (103), the sale decided on bar 5 filling at bar 6's open (106)
     n = sold.shares
-    cost = orders.charges(isf, Leg.BUY, n, Decimal(103), Decimal(1)) + orders.charges(
-        isf, Leg.SALE, n, Decimal(106), Decimal(1)
+    cost = orders.charges(isf, Leg.BUY, n, Decimal(103), Decimal(1), quoted=True) + orders.charges(
+        isf, Leg.SALE, n, Decimal(106), Decimal(1), quoted=True
     )
     assert (sold.paid, sold.received, sold.costs) == (Decimal(103 * n), Decimal(106 * n), cost)
     assert sold.gain == (3 * n - cost.total) / (103 * n)
@@ -143,12 +148,7 @@ def test_each_fill_is_the_next_opens_costed_by_orders_charges_and_a_last_bar_is_
     )
 
 
-def test_the_gains_are_judged_by_the_rungs_rule_thin_and_refused_without_spread() -> None:
-    two = (*_priced(range(2, 5)), *_priced(range(98, 102)))
-    assert len(two) == 2
-    assert lab_intraday.judged(two) is Answer.THIN
-    with pytest.raises(ValueError, match="no spread"):
-        lab_intraday.judged((two[0], two[0]))
+def test_a_rule_that_traded_on_no_line_is_a_fault_on_every_line_it_was_judged_on() -> None:
     #: his 11 Dec: a line with none is THIN unless its rule traded on no line of the set
     rows = [
         ("a", "X", "0 trades", "THIN"),
@@ -160,35 +160,29 @@ def test_the_gains_are_judged_by_the_rungs_rule_thin_and_refused_without_spread(
     assert [row[3] for row in said] == ["THIN", "THIN", "FAULT", "why"]
 
 
-def test_the_set_runs_two_rules_on_two_lines_and_counts_every_trial_before_judging(
+def test_the_set_runs_two_rules_on_a_deep_line_and_counts_every_trial_before_judging(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    one, two = LINES[0], LINES[1]
+    isf = next(x for x in LINES if x.symbol == "ISF")
     with bars.writing(tmp_path / bars.LIVE) as opened:
-        for line in (one, two):
-            opened.five(
-                line, [Five(c.start, c.open, c.high, c.low, c.close, 1) for c in BARS[:102]]
-            )
+        opened.five(isf, [Five(c.start, c.open, c.high, c.low, c.close, 1) for c in BARS[:102]])
     register = tmp_path / "ladder" / "INTRADAY.trials.jsonl"
     counted: list[int] = []
-    real = lab_intraday.judged
+    real = lab_intraday._line_trades
 
-    def spy(trades: Sequence[rung.Priced]) -> Answer:
+    def spy(*args: Any) -> Any:
         counted.append(trials.count(register, lab_intraday.QUESTION))
-        return real(trades)
+        return real(*args)
 
-    monkeypatch.setattr(lab_intraday, "judged", spy)
+    monkeypatch.setattr(lab_intraday, "_line_trades", spy)
     said = lab_intraday.judge_set(tmp_path, {})
-    assert counted == [4] * 4  # all four trials were entered before the first was judged
-    assert register.read_text(encoding="utf-8").count(" LSE five-minute ") == 4  # names unchanged
+    assert counted == [2] * 2  # both trials were entered before the first was judged
+    assert register.read_text(encoding="utf-8").count(" ISF LSE five-minute ") == 2
     table = (tmp_path / "ladder" / "sets" / "INTRADAY.md").read_text(encoding="utf-8")
-    assert f"\nrungs built: {ladder.rungs_built()[0]} of {ladder.rungs_built()[1]}\n" in table
+    assert f"rungs built: {ladder.rungs_built()[0]} of {ladder.rungs_built()[1]}" in table
     assert "PRE-REVIEW" in table and said.startswith("SET INTRADAY: 2 rules, 0 passed")
-    assert (
-        sum(f"| {r} | {x.symbol} (LSE) |" in table for r in lab_intraday.RULES for x in (one, two))
-        == 4
-    )
-    assert (table.count("THIN"), table.count("FAULT")) == (2, 2)  # the band never trades a day
+    assert "| answer | costs | luck | years | market | survival |" in table
+    assert table.count("| all lines pooled |") == 2  # the day holds no daily bars to set beside
 
 
 def test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again(
@@ -200,3 +194,74 @@ def test_a_missing_register_beside_an_earlier_table_is_refused_never_begun_again
     with pytest.raises(RuntimeError, match="INTRADAY.md"):  # its luck count would start at 0
         lab_intraday.register(tmp_path, "INTRADAY", lab_intraday.QUESTION, ["a trial"])
     assert not (tmp_path / "ladder" / "INTRADAY.trials.jsonl").exists()
+
+
+@pytest.fixture
+def noise() -> np.random.Generator:
+    """The seeded noise of the planted books."""
+    return np.random.default_rng(7)
+
+
+def _book(
+    noise: np.random.Generator,
+    first: int,
+    last: int,
+    edge: str,
+    cost: str,
+    missing: date | None = None,
+) -> dict[str, Any]:
+    """Two LSE lines' trades, one a session each over the years, each 1,000 pounds bought and sold
+    for its edge and noise of ten, `cost` a leg: the pooled row beside their daily bars."""
+    free, row = replace(FREE, commission=Decimal(cost)), []
+    own = [x for x in LINES if x.venue == "LSE"][:2]
+    sessions = venues.sessions("LSE", date(first - 1, 12, 20), date(last, 12, 31))
+    marks, close = {}, Decimal(100)
+    for day, move in zip(sessions, noise.normal(0, 0.01, len(sessions)), strict=True):
+        close *= Decimal(1) + Decimal(str(round(move, 4)))
+        marks[day] = Bar(day, close, close, close, close, 1)
+    for line in own:
+        gains = noise.normal(float(edge), 10, len(sessions))
+        made = tuple(
+            Priced(Trade(d, d), 10, Decimal(1000), Decimal(1000 + round(g, 2)), free, (d, d), None)
+            for d, g in zip(sessions, gains, strict=True)
+            if d.year >= first
+        )
+        row.append(
+            intraday_book.verdict(
+                INTRADAY_NAMES[0], line, made, made[0].held[0], made[-1].held[0], "d"
+            )
+        )
+    return intraday_book.row(
+        "T",
+        INTRADAY_NAMES[0],
+        row,
+        14,
+        lambda _: tuple(marks.values()),
+        {},
+        dict.fromkeys(own, frozenset(sessions).difference([missing])),
+    )
+
+
+def test_an_intraday_book_is_judged_by_the_five_checks_and_an_episode_its_bars_miss_is_untested(
+    noise: np.random.Generator,
+) -> None:
+    def five(said: dict[str, Any]) -> dict[str, str]:
+        return {name: said["rungs"][name][0] for name in verdict.FIVE}
+
+    good = _book(noise, 2016, 2025, "1.0", "0.2")
+    assert (five(good), good["answer"]) == (dict.fromkeys(verdict.FIVE, "PASS"), "PASS")
+    assert "untested: the 2008 crash" in good["rungs"]["survival"][1]  # 2020 alone was reached
+    assert "the 2020 crash" not in good["rungs"]["survival"][1].split("untested:")[1]
+    assert five(_book(noise, 2016, 2025, "0.2", "0.2"))["luck"] == "FAIL"  # no edge
+    assert five(_book(noise, 2016, 2025, "0.7", "0.4"))["costs"] == "FAIL"  # under twice its costs
+    hole = _book(noise, 2016, 2025, "1.0", "0.2", missing=date(2020, 3, 12))  # a session unheld
+    assert "no scenario was tested" in hole["rungs"]["survival"][1]  # 2020 lost a session
+    assert (hole["rungs"]["survival"][0], hole["answer"]) == ("WEAK", "FAIL")
+    short = _book(noise, 2016, 2019, "1.0", "0.2")  # four years, never reaching 2020
+    assert (short["rungs"]["years"][0], short["rungs"]["survival"][0]) == (
+        "WEAK",
+        "WEAK",
+    )  # a THIN, as reported
+    assert short["answer"] != "PASS"
+    with pytest.raises(ValueError, match="five checks"):
+        verdict.five_checks({**dict.fromkeys(verdict.FIVE, Answer.PASS), "sixth": Answer.PASS}, 0.0)
