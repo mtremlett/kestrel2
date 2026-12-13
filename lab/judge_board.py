@@ -8,9 +8,12 @@ so a setting changed after a run cannot go unseen."""
 
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import Callable, Sequence
 from datetime import date
 from functools import partial
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -18,9 +21,12 @@ from numpy.typing import NDArray
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import judge, judge_book, judge_costs
+from lab import history_bars, judge, judge_book, judge_costs, judge_strategies, universe
 from lab.judge_strategies import THE_FOUR, held
-from lab.worlds import World
+from lab.universe_parts import BROAD
+from lab.worlds import YEAR, World
+
+FILED = date(2026, 12, 13)  #: the day the settings and marks were filed, as on main
 
 
 class Filed(NamedTuple):
@@ -97,9 +103,71 @@ def rows(
     kept = extend({}, up, partial(_asked, closes=closes), judged)
     return tuple(
         judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
+        + _figures(judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()))
         + f"; judged {judged}"
         for name in THE_FOUR
     )
+
+
+def _figures(read: judge_costs.Read) -> str:
+    """A row's money: the yearly gain after costs, with every cost doubled, and how many times the
+    costs could rise before the gain is gone."""
+    year = YEAR / judge.CAPITAL
+    return (
+        f"; yearly gain {read.gain * year:.2%}, doubled costs {read.doubled * year:.2%},"
+        f" costs could rise {read.times:.1f} times"
+    )
+
+
+def filed() -> dict[str, Filed]:
+    """Each strategy's settings and the rungs' marks as filed on `FILED`."""
+    settings = tuple((f"blend {lag}", float(lag)) for lag in judge_strategies.BLEND)
+    settings += (
+        ("dual", float(judge_strategies.DUAL)),
+        ("average", float(judge_strategies.AVERAGE)),
+    )
+    settings += tuple((f"rank {lag}", float(lag)) for lag in judge_strategies.RANK)
+    marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
+    return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
+
+
+def funds() -> tuple[Line, ...]:
+    """The ten broad kinds' United States funds, cash last; a fund the lists lack is refused."""
+    listed = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
+    missing = [f"{kind} ({us})" for kind, (us, _) in BROAD.items() if us not in listed]
+    if missing:
+        raise Refused(f"no fund listed for {', '.join(missing)}")
+    return tuple(listed[us] for us, _ in BROAD.values())
+
+
+def command(
+    door: Callable[[Line], Sequence[Bar]], judged: date, lines: Sequence[Line] | None = None
+) -> tuple[str, ...]:
+    """The four strategies' rows on the funds' real prices, from the last fund's first day. Refused
+    by name, with no row, when a file is not dated before `judged`, a fund is not held, or a fund
+    lacks a session another has."""
+    accept(filed(), {name: judged for name in THE_FOUR})
+    lines = lines or funds()
+    held_: dict[str, list[Bar]] = {}
+    for ln in lines:
+        try:
+            held_[ln.symbol] = list(door(ln))
+        except ValueError as why:  #: the door's own refusal of a fund it does not hold
+            raise Refused(f"not held: {ln.symbol}: {why}") from why
+    empty = [s for s, b in held_.items() if not b]
+    if empty:
+        raise Refused(f"not held: {', '.join(empty)}")
+    start = max(b[0].day for b in held_.values())
+    whole = {s: [b for b in got if b.day >= start] for s, got in held_.items()}
+    sessions = set().union(*({b.day for b in got} for got in whole.values()))
+    for symbol, got in whole.items():
+        lacks = sorted(sessions - {b.day for b in got})
+        if lacks:
+            raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
+    try:
+        return rows(lambda ln: whole[ln.symbol], lines, judged)
+    except ValueError as why:  #: a fund the readers leave out, or too short a history
+        raise Refused(str(why)) from why
 
 
 def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
@@ -114,3 +182,11 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
     return read.doubled > dict(rung.marks)["floor"]
+
+
+if __name__ == "__main__":  #: the command: `python -m lab.judge_board`
+    try:
+        got = command(history_bars.reader(Path(os.environ["KESTREL2_DATA"])), date.today())
+    except Refused as why:
+        sys.exit(f"refused: {why}")
+    sys.stdout.write(chr(10).join(got) + chr(10))
