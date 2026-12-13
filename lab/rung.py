@@ -347,11 +347,18 @@ def _priced(
 
 
 def leg(
-    line: Line, rates: Rates, shares: int, leg: Leg, price: Decimal, day: date
+    line: Line,
+    rates: Rates,
+    shares: int,
+    leg: Leg,
+    price: Decimal,
+    day: date,
+    quoted: bool = False,
 ) -> tuple[Decimal, Charges]:
-    """A leg's value and its every cost, in pounds at its own day's rate."""
+    """A leg's value and its every cost, in pounds at its own day's rate; `quoted` charges the
+    line's quoted spread, a line with none refused by name (`orders.charges`)."""
     at = rate(line, rates, day)
-    return shares * price * at, orders.charges(line, leg, shares, price, at)
+    return shares * price * at, orders.charges(line, leg, shares, price, at, quoted=quoted)
 
 
 def rate(line: Line, rates: Rates, day: date) -> Decimal:

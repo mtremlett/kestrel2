@@ -22,7 +22,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar
@@ -31,11 +31,11 @@ from desk import bars as store
 from desk import intraday, orders, venues
 from desk.command import CAPITAL
 from desk.intraday import IntradayDecision, IntradayRule, Span
-from desk.lines import LINES, Line
+from desk.lines import DEEP_LINES, LINES, Line
 from desk.orders import Leg, Settings
 from desk.rollup import Candle
 from desk.strategy import Action, Decision, _Window, lower_band
-from lab import history_bars, ladder, rung, trials, universe, verdict_parts
+from lab import history_bars, intraday_book, ladder, rung, trials, universe, verdict, verdict_parts
 from lab.cell import Trade
 from lab.rung import Answer, Priced, Rates
 
@@ -122,17 +122,13 @@ def priced(
             out, price = (bar, bar.close) if later is None else (later, later.open)
             (into, order) = buying
             held = (into.start.date(), out.start.date())
-            paid, bought = rung.leg(line, rates, order.quantity, Leg.BUY, into.open, held[0])
-            got, sold = rung.leg(line, rates, order.quantity, Leg.SALE, price, held[1])
+            paid, bought = rung.leg(
+                line, rates, order.quantity, Leg.BUY, into.open, held[0], quoted=True
+            )
+            got, sold = rung.leg(line, rates, order.quantity, Leg.SALE, price, held[1], quoted=True)
             made.append(Priced(Trade(*held), order.quantity, paid, got, bought + sold, held, None))
             buying = None
     return tuple(made)
-
-
-def judged(trades: Sequence[Priced]) -> Answer:
-    """The first rung's one rule on the trades' gains: THIN under MIN_TRADES, none among them;
-    no spread refused."""
-    return rung.decide(len(trades), rung.standard_errors([p.gain for p in trades]))
 
 
 UNSERVED = "refused"  #: a row's trades column where the store could not serve the line whole
@@ -206,15 +202,17 @@ def register(home: Path, tag: str, question: str, todo: Sequence[str]) -> Path:
 
 def _line_trades(
     path: Path, rule: str, line: Line, rates: Rates, settings: Settings
-) -> tuple[Priced, ...]:
-    """Every session the store holds for the line, the rule run on each and its trades priced."""
+) -> tuple[tuple[Priced, ...], tuple[date, ...]]:
+    """Every session the store holds for the line, the rule run on each and its trades priced,
+    with the sessions held."""
     held = store.five(path, line, store.EPOCH, FAR)
     made: list[Priced] = []
-    for day in sorted({b.start.date() for b in held}):
+    sessions = tuple(sorted({b.start.date() for b in held}))
+    for day in sessions:
         session = intraday.session(path, line, Span.FIVE_MINUTES, day)
         got = intraday.run(rule, RULES[rule](line.venue), line.venue, line.symbol, session)
         made += priced(line, [*got], session, rates, settings)
-    return tuple(made)
+    return tuple(made), sessions
 
 
 def written(
@@ -240,23 +238,59 @@ def written(
     return f"{passed} passed, table {out_file}"
 
 
+POOL = "all lines pooled"
+STARTED_LATE = (
+    "left out"  #: a row's trades column where a line's bars begin after the set's first year
+)
+
+
+def _where(line: Line) -> str:
+    return f"{line.symbol} ({line.venue})"
+
+
+def _rule_rows(
+    home: Path, rule: str, held: Sequence[Line], looks: int, rates: Rates
+) -> tuple[list[tuple[str, ...]], int]:
+    """One rule's rows and its trades: a line the store cannot serve whole or with no quoted spread
+    is a row that says why, one whose bars begin after the first year of the set's lines is named
+    and left out, and the rest pooled into one row of the rule's answer and the five checks."""
+    path, settings, rows = history_bars.database(home), Settings(CAPITAL), list[tuple[str, ...]]()
+    made: dict[Line, tuple[tuple[Priced, ...], tuple[date, ...]]] = {}
+    for line in held:
+        try:
+            made[line] = _line_trades(path, rule, line, rates, settings)
+        except (ValueError, LookupError) as refusal:
+            rows.append((rule, _where(line), UNSERVED, str(refusal).replace("|", "/")))
+    year = min((days[0].year for _, days in made.values()), default=0)
+    for line in [x for x, (_, days) in made.items() if days[0].year > year]:
+        why = f"bars begin {made.pop(line)[1][0]}, after {year}"
+        rows.append((rule, _where(line), STARTED_LATE, why))
+    total = sum(len(trades) for trades, _ in made.values())
+    if not total:
+        return [*rows, (rule, POOL, "0 trades", Answer.THIN.name)], 0
+    verdicts = [intraday_book.verdict(rule, x, t, d[0], d[-1], TAG) for x, (t, d) in made.items()]
+    sessions = {x: frozenset(d) for x, (_, d) in made.items()}
+    try:
+        said = intraday_book.row(
+            TAG, rule, verdicts, looks, history_bars.reader(home), rates, sessions
+        )
+    except (ValueError, LookupError) as refusal:
+        return [*rows, (rule, POOL, UNSERVED, str(refusal).replace("|", "/"))], total
+    five = [said["rungs"][name][0] for name in verdict.FIVE]
+    return [*rows, (rule, POOL, f"{said['trades']} trades", said["answer"], *five)], total
+
+
 def judge_set(home: Path, rates: Rates) -> str:
-    """Set INTRADAY: both rules on each line, the trials entered first, the table written and
-    `SET INTRADAY: <n> rules, <passed> passed, table <path>` said. A line the store cannot
-    serve whole is a row that says why, never a guess."""
-    held = lines(home, store.FIVE)
+    """Set INTRADAY: both rules on each deep line the store holds five-minute bars for, every rule
+    and line entered as a trial first, the table written and
+    `SET INTRADAY: <n> rules, <passed> passed, table <path>` said."""
+    held = [x for x in lines(home, store.FIVE) if x in DEEP_LINES]
     todo = [(rule, line) for rule in RULES for line in held]
     named = [trial(RULES, rule, line, "five-minute") for rule, line in todo]
     entered = register(home, TAG, QUESTION, named)
-    path, settings, traded = history_bars.database(home), Settings(CAPITAL), Counter[str]()
-    rows: list[tuple[str, ...]] = []
-    for rule, line in todo:
-        where = f"{line.symbol} ({line.venue})"
-        try:
-            trades = _line_trades(path, rule, line, rates, settings)
-            traded[rule] += len(trades)
-            rows.append((rule, where, f"{len(trades)} trades", judged(trades).name))
-        except (ValueError, LookupError) as refusal:
-            rows.append((rule, where, UNSERVED, str(refusal).replace("|", "/")))
-    head, rows = ("rule", "line", "trades", "answer"), unless_never(rows, traded)
+    traded, rows = Counter[str](), list[tuple[str, ...]]()
+    for rule in RULES:
+        got, traded[rule] = _rule_rows(home, rule, held, len(todo), rates)
+        rows += got
+    head, rows = ("rule", "line", "trades", "answer", *verdict.FIVE), unless_never(rows, traded)
     return f"SET {TAG}: {len(RULES)} rules, {written(home, TAG, QUESTION, entered, head, rows)}"
