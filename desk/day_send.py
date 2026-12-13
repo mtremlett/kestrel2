@@ -6,11 +6,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from desk import book, halt, handpark, paper, placing, trend
-from desk.broker import Broker
+from desk.book_parts import retry_id
+from desk.broker import Broker, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings, strategy_of
@@ -84,7 +85,8 @@ def _send(
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. So is a broker's word that did
     not agree on a line then read again as the book has it (book._disagreed, no one to tell): its
-    fills are the answer's, and the round's other lines go on. THE ROUND'S ONE CAP: once its
+    fills are the answer's, under the id it went by (book_parts.retry_id, which says an -r1 for
+    one the desk cancelled today), and the round's other lines go on. THE ROUND'S ONE CAP: once its
     answers asked the broker MAX_ORDERS times (_asked), the order is CARRIED."""
     if _asked(round_) >= paper.MAX_ORDERS:
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
@@ -96,17 +98,20 @@ def _send(
     except Refused as refused:
         sent = book.Sent(order.order_id, 0, str(refused), Blocker.BROKER)
     except placing.Unprotected as odd:
-        filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == order.order_id)
-        sent = book.Sent(order.order_id, filled, str(odd), Blocker.BROKER)
+        cut, today = Report(order.order_id, (), None), datetime.now(UTC).date()
+        went = retry_id(root, order.order_id, cut, today) or order.order_id
+        filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == went)
+        sent = book.Sent(went, filled, str(odd), Blocker.BROKER)
     return replace(sent, asked=order.quantity)
 
 
 def _asked(round_: Sequence[book.Sent]) -> int:
     """The times a round's answers asked the broker (filled or refused there): an id answered
-    again after it reached the broker (a fill, or done) is its old report, never a new ask."""
+    again after it reached the broker (a fill, or done) is its old report, never a new ask. A stop
+    the broker did not move (`<id>-stop`, restop.move) is no order of the round's: not counted."""
     reached: set[str] = set()
     asks = 0
-    for a in round_:
+    for a in (a for a in round_ if not a.order_id.endswith("-stop")):
         asks += a.blocker in (None, Blocker.BROKER) and a.order_id not in reached
         if a.filled or a.blocker is None:
             reached.add(a.order_id)

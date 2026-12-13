@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
@@ -28,7 +29,15 @@ LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
 THIRDS = (("tp1", 1), ("tp2", 2))
 #: how moving one line's stop can fail: the link lost or the broker silent (OSError), no one stop
 #: there to move (ValueError), the new stop refused, the old one's cancel refused (desk/placing.py)
-UNMOVED = (OSError, ValueError, placing.Unprotected, placing.NotCancelled)
+STOP_FAULTS = (OSError, ValueError, placing.Unprotected, placing.NotCancelled)
+
+
+@dataclass
+class Lost:
+    """The stops one pass over the lines did not move."""
+
+    words: dict[str, str] = field(default_factory=dict)  #: by the stop's name, why
+    silent: bool = False  #: the broker fell silent on one: no other is asked of in this pass
 
 
 def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
@@ -168,16 +177,19 @@ def _risks(
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
-def _moved(
-    broker: Restopping, symbol: str, name: str, level: Decimal, lost: dict[str, str]
-) -> bool:
+def _moved(broker: Restopping, symbol: str, name: str, level: Decimal, lost: Lost) -> bool:
     """Whether the broker moved one line's stop to level, on its buy's own side. One it did not
-    (UNMOVED) is put in `lost`, by its stop's name, with why: that line's fault alone, so every
-    other line still moves and the round goes on (pattern 20)."""
+    (STOP_FAULTS) is put in `lost`, by its stop's name, with why: that line's fault alone, so every
+    other line still moves and the round goes on (pattern 20). Only a silent broker ends the pass,
+    each wait being the step's time: every stop after it is put in `lost` unasked."""
+    if lost.silent:
+        lost.words[name] = f"{symbol}: its stop not moved to {level}: not asked, the broker silent"
+        return False
     try:
         broker.restop(symbol, level, *(True,) * is_zoo(name))
-    except UNMOVED as why:
-        lost[name] = f"{symbol}: its stop not moved to {level}: {why!r}"
+    except STOP_FAULTS as why:
+        lost.words[name] = f"{symbol}: its stop not moved to {level}: {why!r}"
+        lost.silent = isinstance(why, TimeoutError)
         return False
     return True
 
@@ -190,7 +202,7 @@ def _breakeven(
     order_id: str,
     at: Decimal,
     third: int,
-    lost: dict[str, str],
+    lost: Lost,
 ) -> None:
     """Once a buy's first third is sold, its desk-side stop is raised to the buy price and marked
     `<id>-trail`, so it is never lowered; one the broker did not move is put in `lost` (_moved)."""
@@ -216,7 +228,7 @@ def _profits(
     round_: list[book.Sent],
     day: date,
     tell: book.Tell | None,
-    lost: dict[str, str],
+    lost: Lost,
 ) -> None:
     """money-take-profit-thirds: a desk buy sells a third at +1R and another at +2R over its buy
     price (R: the buy price less the first stop the desk rested, kept as `<id>-risk` the first
@@ -258,7 +270,7 @@ def _rest(
     broker: Restopping,
     kept: dict[str, Decimal],
     due: Mapping[str, tuple[str, str, Decimal, bool]],
-    lost: dict[str, str],
+    lost: Lost,
 ) -> dict[str, Decimal]:
     """Each due stop rested at its level on its buy's own side (never the other's) and kept, one
     raised to the trail marked so; the lines moved, by symbol, with the new level. A stop the
@@ -306,17 +318,17 @@ def move(
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {o: h for o, h in held.items() if o not in due or due[o][3]})
-    lost: dict[str, str] = {}
+    lost = Lost()
     moved = _rest(root, broker, kept, due, lost)
     if settings is not None:
         #: after the fill's own stop is rested: R is its first stop's (a stop not moved has none)
-        _risks(root, kept, {o: h for o, h in held.items() if f"{o}-stop" not in lost})
+        _risks(root, kept, {o: h for o, h in held.items() if f"{o}-stop" not in lost.words})
     if settings is not None and bars:
         if round_ is None or day is None:
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
         _profits(root, broker, held, named, bars, settings, round_, day, tell, lost)
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
-    _named(round_, {name: (words, Blocker.BROKER) for name, words in lost.items()})
+    _named(round_, {name: (words, Blocker.BROKER) for name, words in lost.words.items()})
     return moved
 
 

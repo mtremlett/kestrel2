@@ -9,6 +9,7 @@ import csv
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 from desk import (
@@ -20,7 +21,6 @@ from desk import (
     halt,
     incubation,
     placing,
-    restop,
     trend,
     venues,
     watch,
@@ -33,6 +33,7 @@ from desk.store import Bar
 
 #: the ladder's kill verdicts, a file in the desk's root beside INCUBATE: one strategy name a line
 KILLED_ON = "KILLED"
+RESTOP = "the stops"  #: among the symbols a round is owed again for: its pass over the stops alone
 
 
 def _pending(root: Path, now: datetime, seen: watch.Look | None, once: bool = True) -> list[str]:
@@ -56,7 +57,8 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
     """THE ROUND OWED ONCE MORE (R-RUNNER-395): of a venue still trading whose round is on the
     record and not yet made again, the symbols of orders the desk ITSELF cancelled today,
     or the round cap carried (the morning's list), with nothing filled under the id or its -r1;
-    only those go again (book.send: <id>-r1 for one the broker holds cancelled, else its id)."""
+    only those go again (book.send: <id>-r1 for one the broker holds cancelled, else its id).
+    RESTOP, for a pass over the stops still owed (bar_rounds.stops_owed), at each step."""
     path = root / book.CANCELS
     if seen is None:
         return {}
@@ -74,8 +76,6 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
         hours = venues.open_at(venue, now)
         if not hours or now >= hours.close or ORDERS.format(venue) not in done:
             continue
-        if f"{ORDERS.format(venue)} again" in done:
-            continue
         cut = {
             line.symbol
             for line in TRADED
@@ -83,7 +83,10 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
             for oid in mine
             if oid.endswith(f"-{line.symbol}")  #: dated its bar's session: no date stamp
             if not {oid, f"{oid}-r1"} & filled
+            if f"{ORDERS.format(venue)} again" not in done
         }
+        if bar_rounds.stops_owed(root, now, venue):
+            cut.add(RESTOP)
         if cut:
             out[venue] = cut
     return out
@@ -188,6 +191,9 @@ def _round(
     with no bar of the session before, is left out and named. Then each held line's stop is
     moved to 10% under its fill once (restop). A desk that dies in it runs it again. step is the
     desk step's one round list (R-RUNNER-576), handed to day.trade."""
+    if set(only) == {RESTOP}:
+        _stops(desk, broker, venue, now, [] if step is None else step)
+        return
     today = now.date()
     kept = desk.held(today)
     saved, out, last = _fit(kept, venue, today)
@@ -195,16 +201,13 @@ def _round(
     if only:  #: the round again: just the lines whose orders the desk cancelled, the index apart
         saved, out = {ln: s for ln, s in saved.items() if ln.symbol in only}, []
 
-    def tell(
-        name: str, words: str
-    ) -> None:  #: kept as a note: told at his next step until delivered
-        _note(desk.root, now, name, words)
-
+    #: kept as a note: told at his next step until delivered
+    tell = partial(_note, desk.root, now)
     sent = _trade(desk, broker, saved, now, tell, step, market)
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
     first = len(placed)
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
-    restop.move(desk.root, broker, TRADED, saved, desk.room, placed, last, tell)
+    bar_rounds._restop(desk, broker, venue, now, saved, last, placed, tell)
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)
@@ -225,6 +228,18 @@ def _round(
     carried = any(s.blocker is halt.Blocker.CARRIED for s in sent)  #: still owed: not made again
     name = ORDERS.format(venue) + (" again" + ", carried" * carried) * bool(only)
     _note(desk.root, now, name, words + left * bool(out) + "".join(held.values()) + blind)
+
+
+def _stops(
+    desk: Desk, broker: placing.Paper, venue: str, now: datetime, step: list[book.Sent]
+) -> None:
+    """The pass over the stops still owed, made again with no order of the round's but a third's
+    sale, its answer on the record as a bar's is."""
+    saved, _, last = _fit(desk.held(now.date()), venue, now.date())
+    first, tell = len(step), partial(_note, desk.root, now)
+    bar_rounds._restop(desk, broker, venue, now, saved, last, step, tell)
+    thirds = [f"{s.order_id}, {s.filled} shares done" for s in step[first:] if s.asked]
+    bar_rounds._bar_notes(desk.root, now, venue, {False: thirds})
 
 
 def _held_out(

@@ -3,26 +3,36 @@ line at fault never stops a round's other lines (pattern 20)."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
 import test_placing as tp
-from test_reports import AAPL, IITU
+from test_paper import AAPL_STOP
+from test_reports import AAPL, CENT, IITU
 from test_running import DAY, DIP, FLAT_, ID, MON, RATES, VOLUME, WEEK, _desk
 
 from desk import (
     bar_rounds,
     book,
+    clearance,
     day,
+    day_send,
     halt,
     intraday,
+    kill,
+    listing,
     orders,
+    paper,
+    placing,
     restop,
     rounds,
+    running,
     running_notes,
     venues,
 )
@@ -30,8 +40,10 @@ from desk.bars import Five, writing
 from desk.book_parts import keep
 from desk.broker import Disconnected, Fault, Fill, Pretend, Report
 from desk.lines import LINES, YARDSTICK, Line
+from desk.listing import Listing
 from desk.orders import Order, Refused, Sale, Settings
-from desk.placing import NotCancelled, Unprotected
+from desk.paper import Account, Holding, Resting
+from desk.placing import NotCancelled, Stop, Unprotected
 from desk.rollup import Candle
 from desk.store import Bar
 from desk.strategy import Action
@@ -128,7 +140,8 @@ def test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one(
     sells a third, dated that session as placing.Paper's own rule wants; one the broker has no
     market for is told in the round's words, and counts in the step's orders (the one cap)."""
     monkeypatch.setattr(day, "trade", lambda *_, **__: ())
-    monkeypatch.setattr(rounds, "TRADED", (IITU,))  #: the desk's test line, its tax apart
+    for module in (rounds, bar_rounds):
+        monkeypatch.setattr(module, "TRADED", (IITU,))  #: the desk's test line, its tax apart
     flat = Decimal(45)
     bars = (*FLAT_[:-1], Bar(FLAT_[-1].day, flat, flat, flat, flat, VOLUME))
     monday = [Bar(MON.date(), flat, flat, flat, flat, VOLUME)] * market
@@ -249,9 +262,10 @@ def test_one_lines_fault_at_either_round_is_named_and_every_other_line_trades_an
     five-minute round. Nothing is raised, the line is named, another line is bought and a third's
     stop moved, the kill switch off and no halt called. Two faults stop the desk by rule and are
     not here: an order the broker may hold (pattern 23), and a daily order the account disagrees
-    on (R-PAPER-11); both are test_book_disagree's."""
+    on (R-PAPER-11); both are test_book_disagree's. A broker silent on one stop is the third: its
+    waits are the step's time, so no other stop is asked for in that pass."""
     desk, broker = _world(tmp_path, monkeypatch, fault)
-    listed = list[str]()
+    listed, placed = list[str](), list[book.Sent]()
     if step == "daily":
         rounds._round(desk, broker, "LSE", MON, step=[])  # type: ignore[arg-type]
         listed = [b.reason for found in halt.morning(tmp_path, MON.date()).values() for b in found]
@@ -263,9 +277,117 @@ def test_one_lines_fault_at_either_round_is_named_and_every_other_line_trades_an
         monkeypatch.setattr(bar_rounds, "QUOTED", dict.fromkeys(("AAA", "CCC"), Decimal("0.0005")))
         monkeypatch.setattr(bar_rounds, "_latest", lambda *_: dict.fromkeys(buys, bar))
         monkeypatch.setattr(intraday, "today", lambda *_: asked)
-        bar_rounds._intraday(replace(desk, rules={"flip": Mock()}), broker, "LSE", MON, [])  # type: ignore[arg-type]
+        live = replace(desk, rules={"flip": Mock()})
+        bar_rounds._intraday(live, broker, "LSE", MON, placed)  # type: ignore[arg-type]
     words = "; ".join([*listed, *(note.words for note in running_notes.notes(tmp_path))])
     assert "AAA" in words, "the line at fault is named"
     assert book.positions(tmp_path)["CCC"] == 26, words
-    assert broker.resting_stops()["BBB"][1] == 36, "its stop is under its fill"
+    #: the broker silent on AAA is asked of no other stop in that pass: named, and owed
+    rests, owed = broker.resting_stops()["BBB"][1], bar_rounds.stops_owed(tmp_path, MON, "LSE")
+    assert rests == (35 if fault == "stop silent" else 36), "its stop is under its fill"
+    assert (fault == "stop silent") == ("BBB: its stop not moved" in words and "not asked" in words)
+    assert owed is (fault in STOPS), "a stop not moved is owed at the next step"
     assert book.killed(tmp_path) is None and not halt.in_force(tmp_path)
+    if (step, fault) == ("five-minute", "disagrees"):
+        gone = f"{MON:%Y%m%d}-flip-AAA-{MON:%H%M}B"
+        answers = [s for s in placed if s.order_id == gone]
+        assert [(s.filled, s.blocker) for s in answers] == [(26, halt.Blocker.BROKER)]
+        assert "does not agree" in str(answers[0].reason)
+
+
+class _Paper:
+    """The paper account of AAA and BBB behind the real placing.Paper: three shares of each, under
+    a stop at 35. The first cancel of a stop of AAA's goes wrong: refused, unanswered, or sold."""
+
+    def __init__(self, patch: pytest.MonkeyPatch, root: Path, fault: str) -> None:
+        self.fault, self.sold, self.checks = fault, list[Fill](), 0
+        self.held = {"AAA": 3, "BBB": 3}
+        self.listed = {
+            x.symbol: Listing(x, n, "LSEETF", 100, CENT) for n, x in (("1", AAA), ("2", BBB))
+        }
+        self.numbers, self.stops = iter(range(50, 99)), list[Resting]()
+        bought = LEVEL[-5].day
+        fills = [Fill(s, f"d-r-{s}", s, 3, Decimal(40), bought) for s in self.held]
+        book._record(root, fills)
+        keep(
+            root / book.STOPS, [book.LEVELS, *((f"{f.order_id}-stop", Decimal(35)) for f in fills)]
+        )
+        book.record_rates(root, bought, RATES)
+        kill.drill(root, MON)
+        for line in self.listed.values():
+            self._rest(line, Stop(Decimal(3), Decimal(3500), f"d-r-{line.line.symbol}-stop"))
+        checked = clearance.check
+        traded = (AAA, BBB)
+        for module in (rounds, bar_rounds, book, clearance, running):
+            patch.setattr(module, "TRADED", traded)
+        patch.setattr(listing, "kept", lambda *_: self.listed)
+        patch.setattr(paper, "read", lambda _door: self._account())
+        patch.setattr(paper, "dial", lambda talk: talk(None, None))
+        patch.setattr(placing, "_rest", lambda _w, _s, line, due, _d: self._rest(line, due))
+        patch.setattr(placing.Paper, "_cancelled", lambda _, stops: self._cancelled(stops))
+        patch.setattr(placing.Paper, "fills", lambda _: tuple(self.sold))
+
+        def check(*given: Any) -> clearance.Check:
+            self.checks += 1
+            return checked(*given)
+
+        patch.setattr(clearance, "check", check)
+
+    def _account(self) -> Account:
+        rows = (Holding("DU1", s, "STK", "GBP", Decimal(n)) for s, n in self.held.items() if n)
+        return Account(tuple(rows), tuple(self.stops))
+
+    def _rest(self, listed: Listing, due: Stop) -> None:
+        made = replace(AAPL_STOP, symbol=listed.line.symbol, contract=listed.contract, ref=due.ref)
+        number, level = str(next(self.numbers)), due.level
+        made = replace(made, client=str(paper.DESK), number=number, level=level)
+        self.stops.append(replace(made, shares=due.shares, left=due.shares))
+
+    def _cancelled(self, numbers: Mapping[str, str]) -> dict[str, str]:
+        fault = self.fault if any("AAA" in ref for ref in numbers.values()) else ""
+        self.fault = "" if fault else self.fault
+        if fault == "unanswered":
+            raise TimeoutError("timed out")
+        if fault == "refused":
+            raise NotCancelled("the broker still lists as working")
+        self.stops = [o for o in self.stops if o.number not in numbers]
+        if fault == "sold":
+            self.held["AAA"] = 0
+            self.sold.append(Fill("x1", "d-r-AAA-stop", "AAA", -3, Decimal(35), MON.date()))
+        return dict.fromkeys(numbers, "Filled" if fault else "Cancelled")
+
+
+@pytest.mark.parametrize("fault", ["", "unanswered", "refused", "sold"])
+def test_a_stop_move_that_fails_is_owed_until_the_line_is_under_one_stop_and_no_order_goes_twice(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fault: str
+) -> None:
+    """The broker rests the new stop before it cancels the old, so a cancel refused or unanswered
+    leaves AAA under two, and one that sold leaves a stop on no shares. Over four steps: the next
+    step checks the account, the line is left under one stop and the pass is made again, till none
+    is owed; the venue's orders are asked for once, and he is told."""
+    account, trades = _Paper(monkeypatch, tmp_path, fault), Mock(return_value=())
+    monkeypatch.setattr(day, "trade", trades)
+    monkeypatch.setattr(running, "_owed", lambda *_: [])
+    bars = {AAA: LEVEL, BBB: LEVEL}
+    desk = replace(_desk(tmp_path)[0], held=lambda _: (bars, set[str]()))
+    checks, rests = list[int](), list[list[str]]()
+    for n in range(4):
+        before = account.checks
+        seen = Mock(unread={})
+        running._work(desk, MON + n * timedelta(minutes=5), seen)
+        checks.append(account.checks - before)
+        rests.append(sorted(f"{o.symbol} {o.left} at {o.level:.0f}" for o in account.stops))
+    one = ["AAA 3 at 3600"] * (fault != "sold")
+    assert rests[-1] == [*one, "BBB 3 at 3600"], "one stop of the right size and level"
+    assert checks == ([1, 2, 0, 0] if fault else [1, 0, 0, 0]), "the next step put it right"
+    assert trades.call_count == 1, "no order of the round is asked for twice"
+    told = [n.what for n in running_notes.notes(tmp_path) if n.what.startswith("stops-")]
+    assert told == (["stops-owed LSE", "stops-done LSE"] if fault else [])
+    assert not bar_rounds.stops_owed(tmp_path, MON, "LSE")
+
+
+def test_six_stops_not_moved_never_carry_an_order_of_the_rounds() -> None:
+    """A stop's move is none of the round's orders, so its faults take none of their places."""
+    stops = [book.Sent(f"o-{n}-stop", 0, "not moved", halt.Blocker.BROKER) for n in range(6)]
+    refused = book.Sent("o-7", 0, "refused", halt.Blocker.BROKER)
+    assert (day_send._asked(stops), day_send._asked([*stops, refused])) == (0, 1)
