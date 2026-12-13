@@ -545,8 +545,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-hover-venue-outage-bars-pulled; outcome: fl; after: data-cell-answered-empty-not-asked-again; files: desk/quality.py, tests/unit/test_quality.py; evidence: job-data-hover; check: tests/unit/test_quality.py::test_five_minute_bars_missing_from_a_venues_last_session_are_pulled_from_the_broker_and_written}
 - [x] **A finding of the quality monitor carries its kind beside its words, so what is asked, told or waited on is decided by the kind and never read out of the sentence**
       {id: data-finding-carries-its-kind; outcome: fl; evidence: job-data-hover; files: desk/quality.py, tests/unit/test_quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_waited_on}
-- [x] **The data quality job's exit, its record's exit and the alarm's text are decided by each finding's kind, never by reading its sentence, so a reworded message can no longer turn a red job green or change what the alarm says** (replaces the set-aside g13-desk/quality.py-2026-12-13; failure pattern 28)
-      Red record: DATA halted on a third fix to `desk/quality.py` (#5173, #5195, #5198). #5211 made `_wants`, `quiet` and `woken` read the kind. Three readers still search the words: `run` exits 0 only when `" green," in said`, the record command exits 1 when `said.startswith("RED")`, and `alarm` strips `"data quality RED: "` off a broker-down finding. Wanted: `run`, the record's exit and `alarm` read `Finding.kind` and the `TREAT` table (add the one row field the exit needs, nothing else); the printed words and every exit are today's. Gate, written first: each `Kind` is planted once with words that read as another kind, and the cell's pull, the job's exit, the record's exit and the alarm's message each follow the kind alone.
+- [x] **The data quality job's exit, its record's exit and the alarm's text are decided by each finding's kind, never by reading its sentence, so a reworded message can no longer turn a red job green or change what the alarm says**
       {id: data-quality-cell-typed-kind; outcome: fl; after: data-finding-carries-its-kind; evidence: job-data-hover; files: desk/quality.py, desk/quality_kinds.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms}
 
 ## Phase 2 — the money path, in simulation
@@ -1126,14 +1125,13 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-breaks-gap-promises-planted; outcome: fl; files: desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_gaps.py; evidence: TST-20, the deep line says "Breaks: not built" (desk/simcitycmd.py:59); check: tests/unit/test_simcity_gaps.py::test_each_gap_promise_turns_red_under_its_own_planted_break}
 - [x] **An intraday buy is refused, naming the index, when its market's index line is parked or has no bar of the session before, as the daily round already does**
       {id: money-intraday-index-fresh; outcome: fl; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; evidence: his-2026-11-26; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_parked_or_stale_and_a_sell_still_goes}
-- [x] **Every round asks one function whether a buy is refused, so a check the daily round gains is the five-minute round's and the zoo's the same day** (failure pattern 8, `desk/bar_rounds.py`.)
-      Red record: three fixes to `desk/bar_rounds.py`, each a check the daily round already had (#3763, #4451, #5172). `desk/day_send.py` `refusal` says it is the one home of a buy's refusals before sizing, yet the trend and market filter is asked apart in `desk/day.py`, `desk/day_zoo.py` and `desk/bar_rounds.py`, and the missing rate in pounds in `desk/day.py` and `desk/bar_rounds.py`. Wanted: `refusal` asks both as well, in today's order and words, and the three callers ask only it. No check is added, dropped or loosened; sells and stops are not touched. Gate, written first: a table of every refusal, each planted once, gives the same words and blocker from the daily round, the zoo and the five-minute round. A6 blind review. Model: opus.
+- [x] **Every round asks one function whether a buy is refused, so a check the daily round gains is the five-minute round's and the zoo's the same day**
       {id: money-one-refusal-for-every-buy; outcome: fl; evidence: R-RUNNER-436; after: money-intraday-index-fresh; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/bar_rounds.py, tests/unit/test_day_send.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_day_send.py::test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round}
 - [x] **An intraday buy is refused, naming the index, when its market's index line is parked or has no bar of the session before, as the daily round already does**
       {id: money-intraday-index-fresh-recut; outcome: fl; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; evidence: his-2026-11-26; check: tests/unit/test_bar_rounds.py::test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_parked_or_stale_and_a_sell_still_goes}
 - [x] **One function says whether a buy is refused, the trend and market filters included; the daily round, the zoo and the five-minute round each ask it**
       {id: money-trend-in-the-one-refusal; outcome: fl; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/bar_rounds.py, desk/incubation.py, tests/unit/test_day_send.py, tests/unit/test_day.py; evidence: R-RUNNER-436; check: tests/unit/test_day_send.py::test_the_one_refusal_refuses_a_buy_against_the_trend_or_market_filter}
-- [x] **One table plants each refusal of a buy once (ISA, retail, parked by hand, held already, against the trend, market index parked) and the daily round, the zoo and the five-minute round give the same words and blocker for it** re-cut of the set-aside `money-one-refusal-for-every-buy` (6 endings without a tick; its premise was wrong and `money-trend-in-the-one-refusal` landed the code in #5204), keeping only the gate that box named and never got: a parity test, so a check one round gains and another lacks turns red the same day. Test first; code changes only if a round's words differ, then to today's daily words; sells and stops are not touched, no check is dropped or loosened. A6 blind review.
+- [x] **One table plants each refusal of a buy once (ISA, retail, parked by hand, held already, against the trend, market index parked) and the daily round, the zoo and the five-minute round give the same words and blocker for it**
       {id: money-every-round-refuses-alike; outcome: fl; files: desk/day_send.py, desk/bar_rounds.py, tests/unit/test_day_send.py; evidence: R-RUNNER-436; check: tests/unit/test_day_send.py::test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round}
 - [ ] **A line sold this morning is refused by one function in one set of words, which the daily round, the zoo and the incubation each ask, so the refusal is no longer written out three times** (failure pattern 8; copies at `desk/day.py:548`, `desk/day_zoo.py:182`, `desk/incubation.py:178`). Wanted: `desk/day_send.py` gains `sold_refusal(root, name, symbol, day)` returning today's words and `Blocker.HELD` (None when not sold), built on `_sold_any`; the three callers drop their own copy. The five-minute round is not changed. Behaviour and words unchanged; no check dropped or loosened. Test first. A6 blind review.
       {id: money-sold-this-morning-one-refusal; outcome: fl; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/incubation.py, tests/unit/test_day_send.py; evidence: R-RUNNER-436; check: tests/unit/test_day_send.py::test_one_function_refuses_a_line_sold_this_morning_in_the_words_the_daily_the_zoo_and_the_incubation_share}
@@ -1481,81 +1479,21 @@ his PC with the desk's own client id (222), never 4001.
 - [x] **A connection the gateway resets mid-send is a broken link, never a fault that turns the kill switch on**
       {id: paper-reset-is-disconnected; outcome: fl; evidence: job-keeper-stream-2026-12-10; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_connection_the_gateway_resets_is_disconnected_never_a_plain_fault}
 
-- [x] **One listing the desk cannot trust is named on its line, never a fault that stops every line's read** (red record: Thu 10 Dec
-      22:39, the greenkeeper's pass failed on `greenkeeper/listings/2026-12-10.json`: "NXT: a listing the desk cannot trust: the broker's
-      number '957975', prices 100 times the currency"; `listing.read` raises for the whole file, so one line's odd answer ends every
-      line's listing; pattern 20, one line never stops the desk): the kept file's reader turns a row it cannot trust into that line's
-      named fault (`Unlisted`, its words the fault's), once, at the reader, and returns every other line's listing as now. A file that
-      is not JSON at all still raises. Gate, written first: a kept file holding NXT's untrusted row beside a sound VUAG row reads VUAG's
-      listing and NXT as unlisted naming the fault; a file of broken JSON still raises. A6 blind review (the paper broker's path). Model: sonnet.
+- [x] **One listing the desk cannot trust is named on its line, never a fault that stops every line's read**
       {id: paper-one-listing-fault-named; outcome: fl; evidence: job-greenkeeper-2026-12-10-2239; files: desk/listing.py, tests/unit/test_listing.py; check: tests/unit/test_listing.py::test_one_untrusted_kept_listing_is_named_on_its_line_and_every_other_line_reads}
-- [x] **A history question waits as long as IBKR's history farm answers, never the account read's 30 s** (red record
-      job-keeper-2026-12-11-0806: every LSE five-minute round from 08:04 failed "bars.<locals>.talk waited 30 s at each step:
-      timed out"; measured 08:27-08:31, eufarm and euhmds OK: a VUAG question of 10 minutes, 30 minutes and two hours each answered
-      in 30.2 to 30.3 s, one of an hour in 21.5 s; `paper.SECONDS` was measured on 15 Nov for an account read, 0.1 s, and is applied
-      to every conversation; pattern 24, one job's wait given to another): `paper.bars` waits its own `HISTORY_SECONDS`, named
-      beside `SECONDS` with today's measurement as its reason, at each step of a bars question only; the knock and every account or
-      order conversation keep `SECONDS`. Gate, written first: a fake gateway that answers a bars question after 31 s of silence is
-      read whole; an account read silent for 31 s still times out. A6 blind review (the paper broker's path). Model: sonnet.
+- [x] **A history question waits as long as IBKR's history farm answers, never the account read's 30 s**
       {id: paper-history-own-wait; outcome: fl; evidence: job-keeper-2026-12-11-0806; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_answered_after_thirty_one_seconds_is_read_whole_and_an_account_read_still_times_out}
-- [x] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops** (red
-      records: Fri 11 Dec 09:03 and 09:15, running.csv 'zoo LSE': the stand-down's sale was refused on 6 of the zoo's 7 shares, e.g.
-      "20261210-zoo_down-EQQQ: not sent, open at the broker on EQQQ: ['20261204-zoo_vwap_reversion_5m-EQQQ-1610B-stop
-      (PreSubmitted)']", so the zoo cannot stand down; and the records of 8, 9 and 10 Dec differ from the broker on MSTR and NVDA,
-      where two IBKR executions, each its own id and price, sold the zoo's one share: two stops rested under it. Re-cut of
-      money-zoo-ledger-agrees-with-broker, BLOCKED 11 Dec 08:35: its blind review found the cause in PAPER's door, never MONEY's
-      ledger): `placing._before` takes only the desk's own stops as a line's stop, so a zoo stop on the zoo's shares is "another
-      order open at the broker", which refuses the zoo's sale, and is never seen when a second stop is placed for the same share.
-      Root: the stop resting under a side's shares (`book.Side`, by its order id) is that side's own: that side's sale cancels it
-      first, as R-MONEY-17 does for the desk's; a stop placed for a side already resting one on the line replaces it, never rests
-      beside it. Anyone else's working order still refuses. Gate, written first: a paper account holding the zoo's one EQQQ under
-      the zoo's stop sells it with the stand-down's sale, the stop cancelled first and the sale filled; a second zoo stop for that
-      share leaves one stop resting; a stranger's working order on the line still refuses the sale. A6 blind review (the paper
-      broker's path). Model: sonnet.
+- [x] **The zoo's stop is the zoo's own at the broker: its sale cancels it first, and one share never rests two stops**
       {id: paper-zoo-stop-is-the-zoos-own; outcome: fl; evidence: records-2026-12-10, records-2026-12-11-zoo-down-refused; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_zoo_sale_cancels_the_zoos_own_stop_first_and_one_share_rests_one_stop}
-- [x] **A conformance run that did nothing is a failed run, never a green one** (red record: Fri 11 Dec 09:08,
-      conformance-london reported done with "CONFORMANCE london: nothing done, no line has a price of today: VHYG: the store holds
-      no price of today", and every 15-minute run since London's five-minute data went RED at 08:07 the same: a broker behaviour
-      unproven all day under a green tick; his Fri 11 Dec 09:0x 'false greens'; pattern 10, a check that cannot fail):
-      `conformance.run`'s two NOTHING answers that stand for a run it could not make, no line free (`NO_LINE_FREE`) and no price of
-      today (`Unpriced`), answer False with their words, so the job fails and its streak counts it; NOTHING for a ruled reason
-      (the venue shut, a desk round near) stays a pass. The zoo stood down (his Fri 11 Dec 08:59 'Yes, turn it off'), the run's
-      route (b) wait on 'the zoo's list' goes with its words. Gate, written first: a run whose every line lacks today's price answers
-      False naming them; a run while the venue is shut answers True with NOTHING. Model: sonnet.
+- [x] **A conformance run that did nothing is a failed run, never a green one**
       {id: paper-conformance-nothing-done-fails; outcome: fl; evidence: job-conformance-london-2026-12-11-0908; files: desk/conformance.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines}
 - [x] **A run whose last read timed out leaves its own book as the broker's fills say, so the next run begins**
-      (red record: job-conformance-us-2026-12-11-1817: TSLA's run ended "the account left as found ... TimeoutError ... waited 30 s";
-      every run from 18:22 to 18:53, seven in a row, NOT BEGUN: "TSLA: the broker holds 0, this run's own book 1"; US conformance
-      stopped for the evening by one line, pattern 20): the run's own book keeps a share the broker no longer holds, and the
-      start refuses for good. Root: at start, a line where the run's own book and the broker differ is settled from the
-      broker's own fills for the run's order ids (`own_shares`), said on the tape, then the run begins; it refuses only when
-      the broker's fills cannot explain the difference. Gate, written first: an own book of 1 TSLA whose sale the broker filled
-      begins its run, naming TSLA settled. Model: sonnet.
       {id: paper-conformance-own-book-follows-fills; outcome: fl; evidence: job-conformance-us-2026-12-11-1817; files: desk/conformance.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins}
 - [x] **A rehearsal step whose gateway read times out is named, and the next step still runs**
-      (red record: job-deep-2026-12-11, SIMCITY RED four nights running, 8-11 Dec: this promise broken in 19-20 of 20 worlds;
-      his-2026-12-11 "fix in code, in gates ... so we do not forget"): `command._live` no longer names a step that raised
-      TimeoutError and runs the next; SimCity's `slow_step` (desk/simcity_incidents.py) sees it ended. Root: the rehearsal's
-      loop treats a step's TimeoutError as the failed step's finding again, whatever named fault type now wraps it. Gate,
-      written first: a two-step rehearsal whose first step times out names that step and runs the second. Model: sonnet.
       {id: paper-rehearsal-timeout-step-runs-on; outcome: fl; evidence: job-deep-2026-12-11; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_rehearsal_step_whose_read_times_out_is_named_and_the_next_step_runs}
-- [x] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run** (red
-      record: Thu 10 Dec 16:14, IBKR's link news ended conformance-london and conformance-us in the same second as desk-day, so
-      every later step of both runs went unproven; pattern 23, the broker fault matrix's first row; his Fri 11 Dec conformance
-      dial-up, item 9): a `Disconnected` from the paper door inside one conformance step marks that step SKIP in the run's tape,
-      naming the gateway's words and the order's id. The order's fate is the next step's to read, through the same reconcile
-      the run already makes, and the run's remaining steps go on, or the run ends as BARRED if the link stays down. A SKIP is
-      never counted whole and never pulls the kill switch. Gate, written first: a fake broker raising Disconnected("2110") on
-      the stop-move step's send gives that step SKIP naming 2110, the steps after it run, and the run answers False. A6 blind
-      review (the paper broker's path). Model: sonnet.
+- [x] **A conformance step whose link drops mid-send is that step's named SKIP, never a pass or the end of the run**
       {id: paper-conformance-link-drop-skips; outcome: fl; evidence: job-conformance-london-2026-12-10-1614; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run}
-- [x] **The shares a side's stop is for have one home, used by the stop move and the restart alike** (red record: #1403,
-      #2498, #3865, a share only the zoo held got a second, desk stop on VHYG, MSTR, NVDA; pattern 20's debt, 'Paper.restop keeps
-      a second copy of the covered sum'; root-blocker row 12 (notes register); his Fri 11 Dec 11:47): `placing.Paper.restop`
-      takes `held - paper.covered(...)` and `running_parts` takes `max(shares - zoo, 0)`, two homes for one sum that have already
-      disagreed. Root: one function in `desk/paper.py`, the shares a side's stop is for on a contract (the line's held less the
-      other side's resting sell stops), called by both. Gate, written first: a line held 10 with the zoo's stop on 4: the restop
-      and the restart each size the desk's stop at 6 through the one function; the zoo's on 12 gives 0, never negative. Model: sonnet.
+- [x] **The shares a side's stop is for have one home, used by the stop move and the restart alike**
       {id: paper-one-uncovered-sum; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/placing.py, desk/running_parts.py, tests/unit/test_paper.py; check: tests/unit/test_paper.py::test_the_shares_a_sides_stop_is_for_have_one_home_used_by_the_restop_and_the_restart}
 - [x] **IBKR's answers live in one table, each code with its one typed meaning, replayed through the paper door and the
       listing** (red record: pattern 15's debt, 'no table of IBKR's answers', each broker behaviour met live: #435, #2264, #2492,
@@ -1567,17 +1505,10 @@ his PC with the desk's own client id (222), never 4001.
       not in the table is named. Model: sonnet.
       {id: paper-gateway-answer-table; outcome: fl; evidence: his-2026-12-11; files: desk/paper.py, desk/listing.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_every_gateway_code_in_the_answer_table_replays_to_its_one_typed_answer}
 - [x] **A conversation with the gateway ends at one overall time limit, however slowly the gateway sends, never a job left hanging on a read**
-      (red record: job-keeper-live failed 53 times in 24 h, last killed after 55 seconds inside a socket read; `paper.dial` only limits the wait between messages, so a gateway that keeps sending news but never the bars holds the read open indefinitely; pattern 24)
       {id: paper-dial-one-whole-deadline; outcome: fl; evidence: job-keeper-live; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_bars_question_the_gateway_trickles_news_into_ends_at_its_one_deadline}
 - [x] **Every read from the gateway under `paper.bars` has a deadline, so a gateway that accepts and then says nothing never holds a keeper**
-      (red record: job-keeper-polled-5 failed 3 times in 24 h, 'no end after 1800 seconds', 11 Dec 16:17 on fbb77aee, which holds
-      paper-dial-one-whole-deadline: its stack is paper.bars -> dial -> talk -> receive -> the socket read at paper.py:391, a blocking
-      read with no deadline; keeper_live._asked then waits on that hung worker). Root: the socket read itself carries the one deadline
-      (a socket timeout or select), so no caller's worker is left hung on it. Gate, written first: a fake gateway
-      that accepts and never answers; `paper.bars` ends at its one deadline, naming the line. Model: sonnet.
       {id: paper-read-has-a-deadline; outcome: fl; evidence: job-keeper-polled-5; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_a_gateway_that_accepts_and_never_answers_ends_the_bars_question_at_its_deadline}
 - [x] **Every conversation with the gateway ends at one overall time limit, not only a bars question, so a gateway that keeps sending routine news never holds an account read or a keeper's round open for half an hour**
-      (red record: job-keeper-polled-5 and -15, 'no end after 1800 seconds' in a socket read, 11 Dec; `paper.dial` puts only a `Slow` talk under `_Deadline`, while every other talk, the account, the listing, the history rounds, waits only `SECONDS` between messages, and feed news (`Kind.FEED`, passed over) resets that wait for ever; pattern 24). Root: `dial` gives every talk the one `_Deadline` wire, its overall limit the talk's own (`Slow.seconds`, else one named constant no shorter than the longest wait a talk makes inside it, `FILL_SECONDS` plus `SECONDS`). Gate, written first: a fake gateway that greets, then sends farm-OK news (2104) every 0.1 s and never the holdings' end; `paper.whole` ends with a TimeoutError naming the talk at its one limit. Model: sonnet.
       {id: paper-every-talk-one-deadline; outcome: fl; evidence: job-keeper-polled-5; files: desk/paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper_door.py::test_an_account_read_the_gateway_trickles_news_into_ends_at_its_one_deadline}
 - [x] **A bars question ends within the time its caller has, so a job given 55 seconds is never killed inside the door's 120-second wait**
       (red record: job-keeper-live failed 148 times in 24 h, 'no end after 55 seconds' in a socket read; `paper.bars` always waits `HISTORY_SECONDS` (120) and its caller cannot ask for less, so the job is killed before the door can name the line; pattern 24). Root: `paper.bars` takes the caller's overall limit (`within`, default `HISTORY_SECONDS`) and passes it to `Slow`; the keeper-live caller passing its limit is DATA's own next card, not this one. Gate, written first: a fake gateway that accepts and never answers; `paper.bars(..., within=1)` ends with a TimeoutError naming the line in under 2 s. Model: sonnet.
@@ -3299,6 +3230,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Wanted: `lab/ladder_parts.py` hands one `Judged` per line (its first rung, its own bars and its stress book) in one mapping, replacing the two separate mappings `firsts` and `books` of `Handed`; `lab/ladder_pool.py` fills it and `lab/ladder_table.py` reads it, a line absent or refused whole, never half. No row or key changes. Gate, written first: a pass's baskets are built from handed lines and give the rows they gave before, a line handed without its stress book cannot be built (a type error, and the test plants it), and a line the pass did not hand is judged alone, as now. Fix at root, never a patch. A6 blind review. Stop after two failed attempts and record why. Delete more lines than are written. Model: opus.
       His words, 13 Dec: "fix at root not patch".
       {id: rungs-judged-line-handed-whole; outcome: ag; evidence: his-2026-12-13, LAD-01; files: lab/ladder_parts.py, lab/ladder_pool.py, lab/ladder_table.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_parts.py::test_a_judged_line_is_handed_to_the_baskets_whole_or_not_at_all}
+- [ ] **Every daily rule the rule book knows stands in one set of ten, and a rule it does not know (Grimes, the wiring rule) is left out by name, never a fault** (re-cut of the set-aside rungs-desk-rules-in-tens, which failed BLOCKED because `rulebook.rules` (lab/rulebook.py, GRID's) does not know GRIMES or WIRING and a set holding them faults at lab/cell.py:67; this cut changes only `lab/ladder_set_tens.py`, asks the rule book and never edits it; his Sat 12 Dec "i think we have over 100 strategies to test"; LAD-03). ema_9_21 is a WIRING rule, never an A-GATE candidate, and the intraday pair wait for their own set.
+  Deletes: no test
+  {id: rungs-tens-known-rules-only; outcome: ag; evidence: his-2026-12-12, LAD-03; files: lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_the_rule_book_does_not_know_is_named_and_left_out_of_the_tens_never_faulted}
 
 ## Phase 5 — the edge
 
