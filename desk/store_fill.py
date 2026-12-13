@@ -16,14 +16,15 @@ from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from desk import bars, history_write, listing, quality, venues
+from desk import archive, bars, history_write, listing, quality, venues
 from desk.history import Got
 from desk.lines import Line
-from desk.spans import DAILY, EPOCH, SPANS
+from desk.spans import DAILY, EPOCH, SPANS, Timed
 from desk.store import STRETCH, Refused
 
 SEEN = ("15m", "30m", "1h", "4h", "1wk", DAILY)
-ROW_KEYS = "with_bars empty refused silent bars unvouched rolled slowest_page slowest_roll".split()
+_ROWS = "with_bars empty refused silent bars archived unvouched rolled slowest_page slowest_roll"
+ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
 PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 13 Dec
 SLOW, QUIET_DAYS, SLACK = 2.0, 7, 120  #: seconds a write may hold the writer; days a line rests
@@ -32,6 +33,7 @@ NONE_GIVEN = "the broker answered with no bar"
 UNVOUCHED = "outside their day's daily bar as held, or a day with none"
 Key = tuple[str, str]  #: a line's venue and symbol
 Seen = dict[Key, dict[str, tuple[date, bool]]]  #: by line, then span: newest day, fresh
+Keep = Callable[[Line, str, Sequence[Any]], int]
 Page = Any  #: the asker's page: .cell (with .line and .span), .frame, .since, .until
 
 
@@ -55,6 +57,7 @@ class Given:
     read: Callable[[Path, datetime, Sequence[Line]], Mapping[str, Any]]
     record: Callable[[dict[str, Any]], None]
     notes: Path
+    archive: Callable[[Line, str], Sequence[Timed] | Refused]  #: the free archive's short bars
     tick: Callable[[], float] = clocks.monotonic
 
 
@@ -173,6 +176,8 @@ class Batch:
     sent: Counter[Any] = field(default_factory=Counter)  #: pages planned, by cell
     ended: list[str] = field(default_factory=list)
     wrote: set[Line] = field(default_factory=set)
+    spared: bool = False  #: the archive turned an ask away: it is asked no more this batch
+    archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
 
     def late(self) -> bool:
@@ -187,40 +192,86 @@ class Batch:
             self.ended.append(f"{what} held the writer {took:.1f} s")
         return took
 
-    def held(self, line: Line, frame: str, page: Page) -> set[datetime]:
-        """The page's moments held in either database: the writer replaces one of any source."""
-        since, until = (datetime.combine(d, time(), UTC) for d in (page.since, page.until))
+    def held(self, line: Line, frame: str, days: tuple[date, date]) -> set[datetime]:
+        """The days' moments held in either database: the writer replaces one of any source."""
+        since, until = (datetime.combine(d, time(), UTC) for d in days)
         found: set[datetime] = set()
         for path in (self.home / bars.LIVE, self.home / bars.HISTORY):
             with suppress(LookupError, FileNotFoundError):  # never held there: no moment held
                 found |= {b.start for b in bars.timed(path, line, frame, since, until)}
         return found
 
-    def vouched(self, page: Page, got: Sequence[Any]) -> list[Any]:
+    def vouched(self, page: Page, got: Sequence[Any], unit: int) -> list[Any]:
         """The bars their day's held daily bar holds: no split since, no wrong unit, gets in."""
-        line, kept, unit = page.cell.line, dict[date, Any](), self.units[page.cell.line.symbol]
+        line, kept = page.cell.line, dict[date, Any]()
         with suppress(LookupError, FileNotFoundError):  # no daily held: none vouched for
             kept = {d.day: d for d in bars.daily(self.home / bars.LIVE, line, since=page.since)}
         reach = {d: (b.low * (1 - STRETCH), b.high * (1 + STRETCH)) for d, b in kept.items()}
         own = [(b, b.low / unit, b.high / unit, reach.get(b.start.date())) for b in got]
         return [b for b, low, high, day in own if day and day[0] <= low and high <= day[1]]
 
-    def put(self, page: Page, got: Sequence[Any]) -> None:
+    def put(
+        self,
+        page: Page,
+        got: Sequence[Any],
+        unit: int,
+        keep: Keep,
+        days: tuple[date, date],
+        count: str,
+    ) -> None:
         """Write a page's bars that have ended, are vouched for and neither database holds."""
         line, frame = page.cell.line, page.frame
-        held, length = self.held(line, frame, page), timedelta(seconds=SPANS[frame].seconds)
+        held, length = self.held(line, frame, days), timedelta(seconds=SPANS[frame].seconds)
         new = [b for b in got if b.start + length <= self.now and b.start not in held]
-        fresh, name = tuple(self.vouched(page, new)), f"{line.venue}/{line.symbol}/{frame}"
+        fresh, name = tuple(self.vouched(page, new, unit)), f"{line.venue}/{line.symbol}/{frame}"
         if len(fresh) < len(new):
             self.row["unvouched"] += len(new) - len(fresh)
             _note(self.notes, "refused", name, UNVOUCHED, self.now)
-        began, keep = self.given.tick(), history_write.keeper(self.home / bars.LIVE, self.units)
+        began, landed = self.given.tick(), 0
         try:
-            self.row["bars"] += keep(line, frame, fresh) if fresh else 0
+            landed = keep(line, frame, fresh) if fresh else 0
         except (ValueError, OSError, RuntimeError, sqlite3.Error) as refused:  # the batch goes on
             _note(self.notes, "refused", name, f"the writer refused: {refused}", self.now)
+        self.row[count] += landed
         self.wrote |= {line} if fresh else set()
         self.took("slowest_page", began, "a page write")
+
+    def from_archive(self, page: Page) -> None:
+        """What the broker refused or left empty, asked once of the archive for the line and span:
+        its bars go in under their own source; a span it cannot reach, or refuses, is kept."""
+        line, frame = page.cell.line, page.frame
+        name, first = (
+            f"{line.venue}/{line.symbol}/{frame}",
+            (self.now - archive.SHORT_REACH[frame]).date(),
+        )
+        if (line, frame) in self.archived or self.spared or self.late():
+            return
+        self.archived.add((line, frame))
+        if page.since < first:
+            why = f"it reaches back only to {first}"
+            _note(self.notes, "refused", f"{name}/archive", why, self.now)
+        got = self.given.archive(line, frame)
+        if isinstance(got, Refused):
+            _note(self.notes, "refused", f"{name}/archive", got.reason, self.now)
+            self.spared = got.reason.startswith(
+                archive.Refusing.__name__
+            )  # no more asks this batch
+            return
+        home = self.home / bars.LIVE
+
+        def keep(one: Line, span: str, bits: Sequence[Timed]) -> int:
+            with bars.writing(home, bars.Source.BACKFILL) as round_:
+                return round_.timed(one, span, bits)
+
+        today = (self.now + timedelta(1)).date()
+        self.put(
+            page,
+            [b for b in got if b.start.date() >= page.since],
+            1,
+            keep,
+            (page.since, today),
+            "archived",
+        )
 
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
@@ -232,13 +283,18 @@ class Batch:
             kind, why = ("with_bars", "") if got else ("empty", NONE_GIVEN)
             kind = "silent" if got and self.ended else kind  # not written, so asked again
             if kind == "with_bars":
-                self.put(page, got)
+                keep = history_write.keeper(self.home / bars.LIVE, self.units)
+                self.put(page, got, self.units[line.symbol], keep, (page.since, page.until), "bars")
         self.row[kind] += 1
         t["done"] += kind != "silent"
         t["bars"] += kind == "with_bars"
         t["why"] = why or t["why"]
         if kind in ("empty", "refused"):  # kept by line and span with the reason and the date
             _note(self.notes, "refused", f"{line.venue}/{line.symbol}/{page.frame}", why, self.now)
+            if (
+                page.frame in archive.SHORT_REACH
+            ):  # what the broker cannot give is asked of the archive
+                self.from_archive(page)
         if t["done"] == self.sent[cell]:
             name = f"{line.venue}/{line.symbol}/{cell.span}"
             self.notes["asked"][name] = self.due[line.venue].isoformat()
@@ -296,5 +352,6 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     return say(after, trade, row["left"]) + (
         f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
         f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
-        f"{row['bars']} bars landed, {row['unvouched']} unvouched, {row['rolled']} rolled{more}"
+        f"{row['bars']} bars landed, {row['archived']} from the archive, "
+        f"{row['unvouched']} unvouched, {row['rolled']} rolled{more}"
     )
