@@ -98,15 +98,6 @@ class IntradayMeanReversion:
         return bar.close < lower_band(mean, self.closes.deviation())
 
 
-def _leg(
-    line: Line, rates: Rates, shares: int, leg: Leg, price: Decimal, day: date
-) -> tuple[Decimal, orders.Charges]:
-    """A leg's value in pounds and every cost of it, the line's quoted spread charged: a line
-    with none is refused by name (`orders.charges`)."""
-    at = rung.rate(line, rates, day)
-    return shares * price * at, orders.charges(line, leg, shares, price, at, quoted=True)
-
-
 def priced(
     line: Line,
     decisions: Sequence[IntradayDecision],
@@ -131,8 +122,10 @@ def priced(
             out, price = (bar, bar.close) if later is None else (later, later.open)
             (into, order) = buying
             held = (into.start.date(), out.start.date())
-            paid, bought = _leg(line, rates, order.quantity, Leg.BUY, into.open, held[0])
-            got, sold = _leg(line, rates, order.quantity, Leg.SALE, price, held[1])
+            paid, bought = rung.leg(
+                line, rates, order.quantity, Leg.BUY, into.open, held[0], quoted=True
+            )
+            got, sold = rung.leg(line, rates, order.quantity, Leg.SALE, price, held[1], quoted=True)
             made.append(Priced(Trade(*held), order.quantity, paid, got, bought + sold, held, None))
             buying = None
     return tuple(made)
