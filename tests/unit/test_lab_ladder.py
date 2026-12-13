@@ -663,3 +663,20 @@ def test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read(
     assert flags == [False, "declared", True], "a pooled line asks no declared rung"
     assert rows[True]["key"] != rows[False]["key"], "a pooled row is no whole-line row"
     assert set(verdict.POOL_ASKS) <= set(rows[True]["unrun"]) and "answer" not in rows[True]
+
+
+def test_two_plans_sharing_a_register_count_each_others_trials_and_one_naming_none_is_unchanged(
+    tmp_path: Path,
+) -> None:
+    one, two = (ladder.Plan(n, f"question {n}", f"set{n}", register="shared") for n in (7, 8))
+    cells = _set(VUSA, ISF)
+    assert ladder.begun(tmp_path, cells[:1], one)[1] == 1
+    assert ladder.begun(tmp_path, cells, two)[1] == 2, "its own two, one of them the first's"
+    assert ladder.begun(tmp_path, _set(AAPL), two)[1] == 3
+    assert ladder.begun(tmp_path, cells[:1], one)[1] == 3, "the first now counts the second's"
+    assert ladder.begun(tmp_path, cells, one)[1] == 3, "entered through either, counted once"
+    shared = tmp_path / "ladder" / "shared.trials.jsonl"
+    assert trials.held(shared) == 3 and not (tmp_path / "ladder" / "set7.trials.jsonl").exists()
+    alone = ladder.Plan(9, "question 9", "set9")
+    assert alone.trials_stem == "set9" and ladder.begun(tmp_path, cells, alone)[1] == 2
+    assert trials.held(tmp_path / "ladder" / "set9.trials.jsonl") == 2
