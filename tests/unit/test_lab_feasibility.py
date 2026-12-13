@@ -102,26 +102,37 @@ def test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_rec
         feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"])
 
 
-def test_a_pooled_sets_rule_passes_on_its_basket_row_in_the_sets_table(
+def test_the_agate_reads_a_sets_pooled_rows_from_their_own_file_and_never_opens_its_table(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     results = tmp_path / ladder.FOLDER / "set9.jsonl"
     results.parent.mkdir()
-    results.write_text(json.dumps({"cell": ["a", "VUKE"]}) + "\n", encoding="utf-8")
-    table = results.parent / "sets" / "set9.json"
-    table.parent.mkdir()
-    cells = [
-        {"cell": ["a", "VUKE"], "unrun": {"folds": verdict.POOLED}},
-        row("a", "BASKET"),
-        row("b", "BASKET", passed=False),
-    ]
-    table.write_text(json.dumps({"rules": [{"rule": "a", "cells": cells}]}), encoding="utf-8")
-    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
-    assert capsys.readouterr().out.startswith("set9: a passed, 0 of 3 asked")
-    cells[0] = {"cell": ["a", "VUKE"], "unrun": {}}  #: lines judged whole: a basket is no answer
-    table.write_text(json.dumps({"rules": [{"rule": "a", "cells": cells}]}), encoding="utf-8")
-    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
-    assert capsys.readouterr().out.startswith("set9: none passed")
+    results.write_text(json.dumps({"cell": ["a", "VUKE"]}) + chr(10), encoding="utf-8")
+    sets = results.parent / "sets"
+
+    def publish(lines_pooled: bool) -> None:
+        unrun = {"folds": verdict.POOLED} if lines_pooled else {}
+        cells = [
+            {"cell": ["a", "VUKE", "L"], "trials": 1, "unrun": unrun},
+            row("a", "BASKET") | {"cell": ["a", "BASKET", "L"], "trials": 1},
+            row("b", "BASKET", passed=False) | {"cell": ["b", "BASKET", "L"], "trials": 1},
+        ]
+        verdict.write_table(sets, "set9", "q", cells, ["a", "b"], 1, (1, 2))
+
+    def count() -> str:
+        assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, ["set9"]) == 0
+        return capsys.readouterr().out
+
+    publish(True)
+    sets.joinpath("set9.json").write_text(
+        "{not opened", encoding="utf-8"
+    )  # a table it may not read
+    assert count().startswith("set9: a passed, 0 of 3 asked")
+    publish(False)  # lines judged whole: a basket is no answer
+    sets.joinpath("set9.json").write_text("{not opened", encoding="utf-8")
+    assert count().startswith("set9: none passed")
+    sets.joinpath("set9.pooled.json").unlink()  # no pooled file gives none
+    assert count().startswith("set9: none passed")
 
 
 def test_the_three_are_counted_over_every_set_each_rule_once(
@@ -141,9 +152,7 @@ def test_the_three_are_counted_over_every_set_each_rule_once(
         out.write(json.dumps({"cell": ["p", "V"]}) + chr(10))
     (folder / "sets").mkdir()
     pooled = [{"cell": ["p", "V"], "unrun": {"folds": verdict.POOLED}}, row("p", "BASKET")]
-    (folder / "sets" / f"{first.tag}.json").write_text(
-        json.dumps({"rules": [{"rule": "p", "cells": pooled}]}), encoding="utf-8"
-    )
+    (folder / "sets" / f"{first.tag}.pooled.json").write_text(json.dumps(pooled), encoding="utf-8")
     assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
     said = capsys.readouterr().out.splitlines()
     named = f"a ({stems[0]}, {stems[1]}), b ({stems[1]}), p ({stems[1]}), c ({stems[2]})"

@@ -140,8 +140,13 @@ def test_the_table_s_path_never_holds_a_partial_file(
 
     monkeypatch.setattr(Path, "replace", spy)
     verdict.write_table(tmp_path, "T", "Does it earn?", [], [], 0, (0, 1))
-    assert seen == [("T.json", False), ("T.md", False)], "content appears only by the replace"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["T.json", "T.md"], "no .tmp left"
+    names = [("T.json", False), ("T.pooled.json", False), ("T.md", False)]
+    assert seen == names, "content appears only by the replace"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "T.json",
+        "T.md",
+        "T.pooled.json",
+    ], "no .tmp left"
 
 
 @OFF
