@@ -374,6 +374,20 @@ def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
     return f"{steps}{passed}{f', {unrun} not run' * bool(unrun)})"
 
 
+def _ending(
+    desk: Desk, on: date, now: datetime, found: Found, before: paper.Account, door: placing.Shut
+) -> list[str]:
+    """What the rehearsal's end found amiss: its working orders cancelled, one answer that
+    names each order that ended and each refused, and the account read again."""
+    cancels = placing.Paper(
+        listing.read(TRADED, door), desk.root, lambda: now, door
+    ).cancel_answer()
+    wrong = _amiss(desk, on, cancels.ended, _changes(found, before, door))
+    if cancels.refused:
+        wrong.append(f"cancel refused for {list(cancels.refused)} ({cancels.why})")
+    return wrong
+
+
 def rehearse(
     root: Path, now: datetime, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> tuple[bool, str]:
@@ -415,8 +429,8 @@ def rehearse(
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     desk = replace(desk, door=door, zoo=(root / ZOO_ON).exists())  #: the desk's switch, rehearsed
     failed, stopped, unrun = _live(desk, moments, clock)
-    left = placing.Paper(listing.read(TRADED, door), desk.root, lambda: now, door).cancel()
-    if wrong := _amiss(desk, on, left, _changes(found, before, door)):
+    wrong = _ending(desk, on, now, found, before, door)
+    if wrong:
         tally = _tally(len(moments), failed, stopped, unrun)
         return False, f"REHEARSAL NO-GO: {'; '.join(wrong)}{tally}"
     words = " ".join(note.words for note in running_notes.notes(desk.root))
