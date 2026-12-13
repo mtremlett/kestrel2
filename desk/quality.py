@@ -602,6 +602,15 @@ def emptied(home: Path, now: datetime) -> Emptied | None:
     return max(found, key=lambda e: e.since) if found else None
 
 
+RESTART_SAID = "data quality UNKNOWN: broker unreachable"
+
+
+def in_restart(said: str) -> bool:
+    """Whether the hover's line is UNKNOWN for the Gateway's own nightly restart: never green, yet
+    neither a red job nor an alarm, as only a Gateway down outside the restart reads RED."""
+    return said.startswith(RESTART_SAID)
+
+
 def hover(
     paths: dict[str, Path],
     lines: Iterable[Line],
@@ -650,6 +659,8 @@ def alarm(
             else f"back to green, red for {(now - since) // timedelta(minutes=1)} minutes"
         )
         return None, None, told
+    if in_restart(why):  # the Gateway's own restart: no red, no word, the run's state kept
+        return since, sent, None
     why = why.removeprefix("data quality RED: ")  # a line already red says so once
     if since is None or sent is None:
         return now, now, f"data quality RED: {why}"
@@ -748,7 +759,7 @@ if __name__ == "__main__":
         said, ok = hover(databases(home), POLLED_LINES, now, broker, silent, emptied(home, now))
         told = watch(alarmed, said, ok, now, silent)
         sys.stdout.write(announce(said, told))
-        sys.exit(0 if ok else 1)
+        sys.exit(0 if ok or in_restart(said) else 1)
     if sys.argv[1:] == ["register"]:
         sys.stdout.write(registered(home) + "\n")
         sys.exit(0)

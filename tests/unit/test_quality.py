@@ -445,11 +445,24 @@ def test_an_unreachable_broker_makes_the_hover_unknown_never_fresh(tmp_path: Pat
     assert not ok and "fresh" not in said and "green" not in said
     assert said == (f"data quality UNKNOWN: broker unreachable since {since:%H:%M}: {shut.words}")
     state = tmp_path / "alarm.json"
-    first = quality.watch(state, said, False, NOW, since)
-    assert first == f"data quality RED: {said} (wakes opus: unknown)"
-    assert quality.watch(state, said, False, NOW + timedelta(minutes=5), since) is None  # once
+    assert quality.watch(state, said, False, NOW, since) is None
     assert quality.silent_since(state, shut, NOW) == since
     assert quality.silent_since(state, Known(State.READY, "ready"), NOW) is None
+
+
+def test_the_gateways_own_restart_reads_unknown_and_ends_the_hover_clean_with_no_alarm(
+    tmp_path: Path,
+) -> None:
+    path, shut = seeded(tmp_path, set()), Known(State.RESTARTING, "the Gateway restarts at 03:00")
+    since = NOW.replace(hour=2, minute=58)
+    said, ok = quality.hover({"live": path}, [SPY], NOW, shut, since)
+    assert not ok and said.startswith("data quality UNKNOWN") and "02:58" in said  # never green
+    assert quality.in_restart(said)  # so the command exits 0
+    state = tmp_path / "alarm.json"
+    assert quality.watch(state, said, ok, NOW, since) is None  # no alarm, however often
+    assert quality.watch(state, said, ok, NOW + timedelta(minutes=5), since) is None
+    gone = quality.hover({"live": path}, [SPY], NOW, Known(State.HIS, "port closed"), since)[0]
+    assert not quality.in_restart(gone) and gone.startswith("data quality RED")
 
 
 def test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_when(
