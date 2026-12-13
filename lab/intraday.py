@@ -268,11 +268,11 @@ def _rule_rows(
             made[line] = _line_trades(path, rule, line, rates, settings)
         except (ValueError, LookupError) as refusal:
             rows.append((rule, _where(line), UNSERVED, str(refusal).replace("|", "/")))
-    total = sum(len(trades) for trades, _ in made.values())
     year = min((days[0].year for _, days in made.values()), default=0)
     for line in [x for x, (_, days) in made.items() if days[0].year > year]:
         why = f"bars begin {made.pop(line)[1][0]}, after {year}"
         rows.append((rule, _where(line), STARTED_LATE, why))
+    total = sum(len(trades) for trades, _ in made.values())
     if not total:
         return [*rows, (rule, POOL, "0 trades", Answer.THIN.name)], 0
     verdicts = [intraday_book.verdict(rule, x, t, d[0], d[-1], TAG) for x, (t, d) in made.items()]

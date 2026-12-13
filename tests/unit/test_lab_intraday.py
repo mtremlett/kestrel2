@@ -265,3 +265,14 @@ def test_an_intraday_book_is_judged_by_the_five_checks_and_an_episode_its_bars_m
     assert short["answer"] != "PASS"
     with pytest.raises(ValueError, match="five checks"):
         verdict.five_checks({**dict.fromkeys(verdict.FIVE, Answer.PASS), "sixth": Answer.PASS}, 0.0)
+
+
+def test_a_rule_whose_only_trades_are_on_a_line_left_out_as_late_traded_on_no_pooled_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    early, late = (next(x for x in LINES if x.symbol == s) for s in ("NVDA", "ISF"))
+    got = {early: ((), (date(2025, 1, 6),)), late: (_priced(range(2, 5)), (date(2026, 11, 16),))}
+    monkeypatch.setattr(lab_intraday, "_line_trades", lambda _p, _r, line, *_: got[line])
+    rows, total = lab_intraday._rule_rows(tmp_path, "opening_range_breakout", [early, late], 4, {})
+    assert total == 0
+    assert [r[2] for r in rows] == [lab_intraday.STARTED_LATE, "0 trades"]
