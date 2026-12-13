@@ -205,6 +205,27 @@ def _moved(broker: Restopping, symbol: str, name: str, level: Decimal, lost: Los
     return True
 
 
+def _sides(
+    broker: Restopping, stops: Mapping[str, tuple[str, Decimal]], lost: Lost
+) -> list[dict[str, Decimal | int]] | None:
+    """The broker's resting stops, desk's first; None when it refused the list (STOP_FAULTS) or
+    was silent before: each stop of `stops` (by name: its line, its level) is then put in `lost`
+    with the broker's words, so it stays owed and no level is lost; a silent one is left unasked."""
+    why: BaseException | None = None
+    if not lost.silent:
+        try:
+            return [dict(side) for side in broker.sides()]
+        except STOP_FAULTS as fault:
+            why = fault
+            lost.silent = isinstance(fault, TimeoutError)
+    for name, (symbol, level) in stops.items():
+        words = "not asked, the broker silent" if why is None else f"{why!r}"
+        lost.words[name] = f"{symbol}: its stop not moved to {level}: its list of stops: {words}"
+        if lost.silent:
+            lost.unasked.add(name)
+    return None
+
+
 def _breakeven(
     root: Path,
     broker: Restopping,
@@ -218,13 +239,10 @@ def _breakeven(
     """Once a buy's first third is sold, its desk-side stop is raised to the buy price and marked
     `<id>-trail`, so it is never lowered; one the broker did not move is put in `lost` (_moved)."""
     name = f"{order_id}-stop"
-    if (
-        third
-        and _sold(root).get(f"{order_id}-tp1", 0) >= third
-        and kept.get(name, at) < at
-        and symbol in dict(broker.sides()[DESK_SIDE])
-        and _moved(broker, symbol, name, at, lost)
-    ):
+    if not (third and _sold(root).get(f"{order_id}-tp1", 0) >= third and kept.get(name, at) < at):
+        return
+    sides = _sides(broker, {name: (symbol, at)}, lost)
+    if sides and symbol in sides[DESK_SIDE] and _moved(broker, symbol, name, at, lost):
         kept[name] = kept[f"{order_id}-trail"] = at
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
@@ -327,8 +345,12 @@ def _rest(
     """Each due stop rested at its level on its buy's own side (never the other's) and kept, one
     raised to the trail marked so; the lines moved, by symbol, with the new level. A stop the
     broker did not move keeps no level (it is due again next step) and is put in `lost` (_moved)."""
-    sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
+    stops = {name: (symbol, level) for symbol, name, level, _ in due.values()}
+    sides = _sides(broker, stops, lost) if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
+    if sides is None:
+        _owe(root, kept, due, lost)
+        return moved
     #: a stop left unasked by a silent broker at the last step goes first (Python's sort is stable)
     first = sorted(due.values(), key=lambda d: d[1].replace("-stop", NOT_ASKED_MARK) not in kept)
     for symbol, name, level, trailed in first:

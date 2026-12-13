@@ -355,17 +355,19 @@ class Paper:
         door = replace(self._door, client=paper.DESK)
         desk = Paper(self._listings, self._root, self._clock, door, self._stamp, self._within)
         try:
-            ends = dict(self._ended({o.number: o.ref for o in kept}).require()) if kept else {}
-            ends |= desk._ended({o.number: o.ref for o in strays}).require() if strays else {}
-            now = on(paper.read(self._door), listed, self._door)[0]
-        except NotCancelled as error:  #: refused: the stop still stands, the sale was never sent
-            self._putback(listed, ours)
-            raise Refused(
-                f"{order_id}: not sent, its stop could not be cancelled: {error}"
-            ) from error
+            answers = list[Ended]()
+            for side, stops in ((self, kept), (desk, strays)):
+                if stops and not (answers and answers[-1].why):
+                    answers.append(side._ended({o.number: o.ref for o in stops}))
+            refused = next((a.why for a in answers if a.why), "")
+            now = held if refused else on(paper.read(self._door), listed, self._door)[0]
         except Exception:  #: silent, hung up or unread: the stop may be gone
             self._putback(listed, ours)
             raise
+        if refused:  #: the stop still stands, the sale was never sent
+            self._putback(listed, ours)
+            raise Refused(f"{order_id}: not sent, its stop could not be cancelled: {refused}")
+        ends = {number: word for a in answers for number, word in a.said.items()}
         if "Filled" in ends.values():
             raise Unprotected(f"{order_id}: not sent, its stop sold as it was cancelled")
         if now != held or not GONE.issuperset(ends.values()):

@@ -550,7 +550,19 @@ def test_the_sale_the_stop_move_and_the_kill_switch_read_one_answer_of_what_ende
     _gateway(monkeypatch, [], PROTECTED, PROTECTED, PROTECTED)
     with pytest.raises(Refused, match="could not be cancelled") as sold:
         _paper(_ready(tmp_path)).place(SALE)
-    met = [kill_switch.value, moved.value, sold.value.__cause__]
-    assert [(e.cancelled, e.refused) for e in met if isinstance(e, placing.NotCancelled)] == [
-        (("a",), ("c",))
-    ] * 3
+    met = [kill_switch.value, moved.value]
+    assert [(e.cancelled, e.refused) for e in met] == [(("a",), ("c",))] * 2
+    assert sold.value.__cause__ is None and "still working" in str(sold.value)
+
+
+def test_the_kill_switch_a_sale_and_a_stops_move_each_read_one_cancel_answer_and_none_catches_a_refusal(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(_: object, __: object) -> dict[str, str]:
+        raise placing.NotCancelled("still working", ("a",), ("c",))
+
+    monkeypatch.setattr(placing.Paper, "_cancelled", refuse)
+    _gateway(monkeypatch, [], PROTECTED, PROTECTED, PROTECTED)
+    with pytest.raises(Refused, match="could not be cancelled: still working") as sold:
+        _paper(_ready(tmp_path)).place(SALE)
+    assert sold.value.__cause__ is None

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import ast
 import socket
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from desk import bars as store
+from desk import keeper
 from desk.lines import LINES
 from desk.orders import Leg, charges
 from desk.store import Bar
@@ -99,3 +101,62 @@ def test_a_foreign_line_is_priced_at_each_days_own_rate_and_a_day_without_one_is
     assert now.equity[:5] == then.equity[:5] and now.equity[5:] != then.equity[5:]
     with pytest.raises(ValueError, match="no rate of pounds to USD"):
         shadow.board(bars, START, {}, rule)
+
+
+def test_the_twenty_accounts_go_on_each_day_from_one_first_day_and_are_told_to_him_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    days = [date(2026, 12, d) for d in (10, 11, 14, 15, 16)]  #: the first day is the 14th
+    holed = LINES[0]  #: its bar of the 15th is missing
+    prices = {d: 100 + 3 * n for n, d in enumerate(days)}
+
+    class In:
+        def step(self, bar: Bar, _holding: bool) -> bool:
+            return bar.day >= shadow.FIRST_DAY
+
+    once: dict[str, Any] = {"a": In}
+
+    today = [days[-1]]  #: the newest day the store holds
+
+    def read(_: Path, line: Any) -> tuple[Bar, ...]:
+        keep = (d for d in days if d <= today[0] and (line, d) != (holed, days[3]))
+        return tuple(Bar(d, p := Decimal(prices[d]), p, p, p, 1000) for d in keep)
+
+    def rate(_home: Path, day: date) -> Decimal:
+        return Decimal(80 + day.day) / 100
+
+    monkeypatch.setattr(store, "daily", read)
+    monkeypatch.setattr(keeper, "pound", rate)
+    monkeypatch.setattr(shadow, "twenty", lambda: once)
+    sent: list[str] = []
+
+    def post(text: str) -> int:
+        sent.append(text)
+        return len(sent)
+
+    def at(day: date) -> str:
+        today[0] = day
+        return shadow.run(
+            tmp_path, tmp_path, datetime(day.year, day.month, day.day, 22, tzinfo=UTC), post
+        )
+
+    early = datetime(2026, 12, 15, 21, 59, tzinfo=UTC)
+    assert "told from 22:00" in shadow.run(tmp_path, tmp_path, early, post) and not sent
+    assert at(date(2026, 12, 11)) == "shadow: no accounts are kept for 2026-12-11" and not sent
+    first, second, third = at(days[2]), at(days[3]), at(days[4])
+    assert at(days[3]) == second and len(sent) == 3  # run twice, told once
+    assert f"{holed.symbol}: no bar for 2026-12-15" in second and "no bar" not in third
+    assert shadow.NO_ORDER in third and "first day 2026-12-14" in third
+
+    def expect(last: int, left_out: Any) -> str:
+        today[0], bars = days[-1], {}
+        for ln in LINES:
+            got = tuple(b for b in read(tmp_path, ln) if b.day <= days[last])
+            bars[ln] = got
+        return shadow.render(
+            shadow.board({k: v for k, v in bars.items() if k != left_out}, shadow.FIRST_DAY,
+                         {"USD": {d: rate(tmp_path, d) for d in days}}, once)
+        )  # fmt: skip
+
+    assert expect(2, None) in first and expect(3, holed) in second and expect(4, None) in third
+    assert expect(2, None) != expect(4, None)
