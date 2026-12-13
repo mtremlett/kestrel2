@@ -55,6 +55,11 @@ class Unprotected(Exception):
     it, or what it says of an order does not agree with the account."""
 
 
+#: how leaving one line under its one stop can fail, that line's fault alone (pattern 20): the link
+#: lost or the broker silent (OSError), no level to rest at (ValueError), refused either way
+UNMOVED = (OSError, ValueError, NotCancelled, Unprotected)
+
+
 def _working(order: Resting) -> bool:
     """Whether an order of the desk's own is the kill switch's to cancel: not one that is over,
     nor a stop to sell (reports.stop_to_sell), whose line would be unprotected."""
@@ -303,6 +308,11 @@ class Paper:
             where = f"the desk's own stops on {listed.line.symbol} are not settled: {said}"
             raise Refused(f"{order_id}: not sent, {where}")
         apart = {x.contract for x in self._listings.values() if isinstance(x, Listing)}
+        apart |= {  # the desk's own on no listed line, under another name: that line's alone
+            o.contract
+            for o in reports.adrift(account.orders, self._listings, self._door)
+            if o.symbol != listed.line.symbol
+        }
         apart.discard(listed.contract)  # another line of the desk's: its orders refuse it alone
         strays = self._strays(account, listed, order)
         shut = [

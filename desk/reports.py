@@ -189,11 +189,24 @@ def ours(door: paper.Door, client: str, ref: str, symbol: str = "", zoo: bool = 
 
 def _line(contract: str, listings: Mapping[str, Listing | Unlisted], whose: object) -> Listing:
     """The desk's line the broker gives a number for. The desk orders listed lines alone, so
-    an order or fill of its own on anything else is one it cannot explain."""
+    a fill of its own on anything else is one it cannot explain, nor price."""
     for listed in listings.values():
         if isinstance(listed, Listing) and listed.contract == contract:
             return listed
     raise ValueError(f"the desk's own, on no line the broker lists for it ({contract}): {whose}")
+
+
+def adrift(
+    resting: Iterable[Resting], listings: Mapping[str, Listing | Unlisted], door: paper.Door
+) -> tuple[Resting, ...]:
+    """The desk's own orders (either side's) on no line the broker lists for it now: a line it
+    has stopped listing, or lists under a new number, or one no longer the desk's."""
+    known = {x.contract for x in listings.values() if isinstance(x, Listing)}
+    return tuple(
+        o
+        for o in resting
+        if o.contract not in known and ours(door, o.client, o.ref, o.symbol, zoo=True)
+    )
 
 
 def fills(
@@ -248,7 +261,9 @@ def orders(
     """The orders the broker lists as open told apart: the desk's own stops resting to
     sell, the desk's own other orders, and everyone else's. resting is the account's open
     orders (paper.read); listings, each line as the broker lists it now (listing.read); door,
-    who is asking."""
+    who is asking. One of the desk's own on no listed line (adrift) is unsettled: nothing is
+    known to be protected by it, and the day's check names it (desk/clearance.py)."""
+    names = {x.contract: x.line.symbol for x in listings.values() if isinstance(x, Listing)}
     stops: list[tuple[str, Decimal]] = []
     unsettled: list[Resting] = []
     others: list[Resting] = []
@@ -256,9 +271,9 @@ def orders(
         if not ours(door, order.client, order.ref, order.symbol, zoo):
             others.append(order)
             continue
-        line = _line(order.contract, listings, order).line
-        if stop_to_sell(order) and order.state in HELD:
-            stops.append((line.symbol, order.left))
+        name = names.get(order.contract)
+        if name is not None and stop_to_sell(order) and order.state in HELD:
+            stops.append((name, order.left))
         else:
             unsettled.append(order)
     return Orders(tuple(stops), tuple(unsettled), tuple(others))

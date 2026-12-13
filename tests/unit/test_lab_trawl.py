@@ -449,3 +449,51 @@ def test_a_line_listed_after_the_windows_end_is_left_out_of_the_pass(tmp_path: P
     chosen = trawl.lines(tmp_path)
     assert held in chosen and late not in chosen, "its every cell would be 'no bars in the window'"
     assert trawl.PASS_WINDOW[1] == ladder.END  # the one end the cell, the plan and this list share
+
+
+def test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_moves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {r: rulebook.specs()[r] for r in ("kell_breakout", "zweig_breadth_thrust")}
+    lines, register, kept = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS, tmp_path / "quick"
+    earns = _walk(7, 0.012)
+    planned = trawl.plan(book, Preset.QUICK, lines, earns[0].day, earns[-1].day)
+    made = planned.cells
+    trials.start(register)
+
+    def go(_todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
+        for line, cells in made.items():
+            sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+            batch.run(cells, lambda _line: earns, sweep.journal(kept, line))
+        return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+
+    trawl.run(planned, Preset.QUICK, register, tmp_path, kept, go)
+
+    def passes(record: Any) -> Any:  # every setting passes, so winners are crowned
+        return _world(record.key.cell.line.symbol, 0.0008, 0, record.key.cell.strategy)
+
+    crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
+    taken, asked = {"ISF.LSE"}, list[str]()  # VUSA's untaken
+
+    def searched(row: str, _grid: Any, stops: Any) -> Decimal:
+        asked.append(f"{row} {sum(map(len, stops.values()))}")
+        return Decimal("0.25")
+
+    def on_board(*given: Any) -> dict[str, Any]:
+        trawl.board(book, made, register, kept, crowned, (), taken, *given)
+        board: dict[str, Any] = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+        return board
+
+    bare, shuffled = on_board(), on_board(searched)
+    assert [w["shuffled"] for w in bare["winners"]] == [""], "none asked: an old board's shape"
+    assert [w["shuffled"] for w in shuffled["winners"]] == ["0.25"] and len(asked) == 1
+    assert [w["shuffled"] for w in shuffled["generic"]] == [trawl.NOT_ASKED]
+    monkeypatch.setattr(trawl, "MOST_CELLS", 1)  # a row over the hour's cells
+    wide = on_board(searched)
+    assert [w["shuffled"] for w in wide["winners"]] == [trawl.NOT_ASKED] and len(asked) == 1
+    assert shuffled["refused"] == bare["refused"] == wide["refused"], "a refused line is not asked"
+    for one in (shuffled, wide):  # information only: every other figure is the board's own
+        drop = {"shuffled"}
+        assert [{k: v for k, v in w.items() if k not in drop} for w in one["winners"]] == [
+            {k: v for k, v in w.items() if k not in drop} for w in bare["winners"]
+        ]
