@@ -15,7 +15,8 @@ that earn on the same days are one bet, so the sum is the most the set can say. 
 with three passed rules and the summed pounds a day, exact, at `POUNDS_A_DAY` (pounds with pounds,
 no last digit lost; `TARGET` is its percent, for the figure shown); else it says which is short.
 
-THE COMMAND. `python -m lab.feasibility <TAG>` reads the judged set's results file once and
+THE COMMAND. With no tag, `python -m lab.feasibility` counts every set of `ladder_sets.SETS` once.
+`python -m lab.feasibility <TAG>` reads the judged set's results file once and
 prints the count on one line; its pounds a day are not measured until records are given.
 A passed rule counts toward the three only once its blind review is recorded (R-RUNNER-40): the
 set's `<TAG>.reviewed` beside it, one line a cleared rule, then the review's PR or record id. No
@@ -34,8 +35,9 @@ from fractions import Fraction
 from pathlib import Path
 
 from desk.command import CAPITAL
-from lab import ladder, verdict
+from lab import ladder, ladder_sets, verdict
 from lab.ladder_kept import Kept
+from lab.ladder_table import NL
 
 NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
@@ -135,23 +137,63 @@ def reviewed(path: Path) -> frozenset[str]:
     return frozenset(rules)
 
 
-def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The command: the set's passed rules and the reviewed ones' count against `NEEDED`, on
-    one line, the reviewed named; 1, naming the path, when the set has no results file."""
-    path = Path(env["KESTREL2_DATA"]) / ladder.FOLDER / f"{argv[0]}.jsonl"
+def _set_answer(data: Path, stem: str, table: str) -> tuple[tuple[str, ...], frozenset[str]] | None:
+    """A set's passed rules and its reviewed ones, or None when it has no results file; its
+    table is named by its plan's tag (`table`), its results by its stem."""
+    path = data / ladder.FOLDER / f"{stem}.jsonl"
     if not path.exists():
-        sys.stderr.write(f"no results file for set {argv[0]}: {path}\n")
-        return 1
+        return None
     passed = passed_rules(
-        [*Kept(path).rows(), *pooled_rows(path.parent / "sets" / f"{argv[0]}.json")]
+        [*Kept(path).rows(), *pooled_rows(path.parent / "sets" / f"{table}.json")]
     )
-    cleared = reviewed(path.with_suffix(".reviewed"))
-    named = ", ".join(passed) or "none"
+    return passed, reviewed(path.with_suffix(".reviewed"))
+
+
+def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
+    """The one line: the passed rules `named`, the reviewed ones counted against `NEEDED`."""
     counted = [rule for rule in passed if rule in cleared]
     owed = [rule for rule in passed if rule not in cleared]
     review = f"reviewed: {', '.join(counted) or 'none'}; owed: {', '.join(owed) or 'none'}"
     count = f"{len(counted)} of {NEEDED} asked ({review})"
-    sys.stdout.write(f"{argv[0]}: {named} passed, {count}, pounds a day not measured\n")
+    return f"{head}: {', '.join(named) or 'none'} passed, {count}, pounds a day not measured{NL}"
+
+
+def every_set(data: Path) -> str:
+    """The line over every set of `ladder_sets.SETS` with a plan and a results file: each passed
+    rule once, named with the sets it passed in, reviewed when any of them reviewed it; a set with
+    no results file is left out and named."""
+    where: dict[str, list[str]] = {}
+    cleared: set[str] = set()
+    left: list[str] = []
+    for one in ladder_sets.SETS.values():
+        if one.plan is None:
+            continue
+        answer = _set_answer(data, one.plan.stem, str(one.plan.tag))
+        if answer is None:
+            left.append(one.plan.stem)
+            continue
+        for rule in answer[0]:
+            where.setdefault(rule, []).append(one.plan.stem)
+        cleared |= answer[1]
+    named = [f"{rule} ({', '.join(sets)})" for rule, sets in where.items()]
+    line = _say("all sets", list(where), frozenset(cleared), named)
+    return line + (f"left out, no results file: {', '.join(left)}" + NL if left else "")
+
+
+def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
+    """The command: the set's passed rules and the reviewed ones' count against `NEEDED`, on
+    one line, the reviewed named; 1, naming the path, when the set has no results file. With no
+    tag, every set's, each rule once (`every_set`)."""
+    data = Path(env["KESTREL2_DATA"])
+    if not argv:
+        sys.stdout.write(every_set(data))
+        return 0
+    answer = _set_answer(data, argv[0], argv[0])
+    if answer is None:
+        path = data / ladder.FOLDER / f"{argv[0]}.jsonl"
+        sys.stderr.write(f"no results file for set {argv[0]}: {path}" + NL)
+        return 1
+    sys.stdout.write(_say(argv[0], answer[0], answer[1], answer[0]))
     return 0
 
 
