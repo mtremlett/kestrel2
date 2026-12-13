@@ -37,6 +37,7 @@ from desk.bars import Source
 from desk.gateway import Known
 from desk.keeper_receipt import RECEIPTS
 from desk.lines import LINES, POLLED_LINES, Line
+from desk.quality_kinds import TREAT, Finding, Kind
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Answer, Bar, Refused
 from desk.store import _clean as cleaned
@@ -259,10 +260,10 @@ def _pulled(line: Line, span: str) -> bool:
     )
 
 
-def _wants(why: str | None) -> bool:
+def _wants(why: Finding | None) -> bool:
     """Whether a cell asks a pull: a gap, a stale span, or bars a venue's feed outage left out of
     its last session; any other hole or a fault is not a pull's."""
-    return why is not None and (kind(why) in ("gap", "stale") or "in its venue's feed" in why)
+    return why is not None and TREAT[why.kind].asked
 
 
 def _write(path: Path, source: Source, line: Line, span: str, got: Sequence[Timed | Five]) -> None:
@@ -464,7 +465,7 @@ def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
     return sorted(gone) if seen else []
 
 
-def cell(path: Path, line: Line, span: str, now: datetime) -> str | None:
+def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
     """None when the line's newest bar of one span is of its venue's last ended session (a
     week's: of that week or the one before); else why: the span holds no bar, or how far behind."""
     name = FIVE if span == "5m" else span
@@ -473,35 +474,33 @@ def cell(path: Path, line: Line, span: str, now: datetime) -> str | None:
     except LookupError:  # the store never held this span for the line: a gap, said in words
         got = None
     if got is None:
-        return "holds no bar"
+        return Finding("holds no bar", Kind.GAP)
     due = _last_session(line, now)
     at = date.fromordinal(got[0]) if name == "daily" else (EPOCH + timedelta(seconds=got[0])).date()
     if name == "1wk":
         due -= timedelta(due.weekday() + 7)
     if at < due:
-        return f"newest {at}, last session {due}"
+        return Finding(f"newest {at}, last session {due}", Kind.STALE)
     if name not in ("daily", "1wk") and (gone := _outage(path, line, name, due)):
-        return f"{len(gone)} bars missing in its venue's feed, the first on {due}"
+        return Finding(
+            f"{len(gone)} bars missing in its venue's feed, the first on {due}", Kind.OUTAGE
+        )
     if name == "daily" and (moved := bars.moved_off(path, line)):  # IBKR first (B3)
-        return f"{len(moved)} days moved off IBKR, the first {moved[0]}"
-    if name == "daily" and line.symbol in GOLDEN:  # a hole inside the history is red too
-        hole = _missing(line, backfill._held(path, line), due + timedelta(1))
-        return f"{len(hole)} sessions missing, the first {hole[0]}" if hole else None
-    return None
+        return Finding(f"{len(moved)} days moved off IBKR, the first {moved[0]}", Kind.FAULT)
+    return _hole(path, line, due) if name == "daily" and line.symbol in GOLDEN else None
 
 
-def kind(why: str) -> str:
-    """The kind of a red cell, for the escalation (a model fixes a kind already seen): a gap holds
-    no bar, a hole misses sessions inside its history, a source a day served off IBKR's bar, else
-    the cell is stale."""
-    if why == "holds no bar":
-        return "gap"
-    return "hole" if "missing" in why else "source" if "moved off IBKR" in why else "stale"
+def _hole(path: Path, line: Line, due: date) -> Finding | None:
+    """A golden line's hole inside the history is red too: its missed sessions, or None."""
+    hole = _missing(line, backfill._held(path, line), due + timedelta(1))
+    if not hole:
+        return None
+    return Finding(f"{len(hole)} sessions missing, the first {hole[0]}", Kind.HOLE)
 
 
 def escalate(red_kind: str, seen: frozenset[str]) -> str:
     """Which model a red kind wakes, cheapest first: Opus for a kind never seen, Sonnet to fix a
-    kind already seen. (Haiku reads the fault and names its kind, by `kind`, before this.)"""
+    kind already seen. (Haiku reads the fault and names its kind, `Finding.kind`, before this.)"""
     return "sonnet" if red_kind in seen else "opus"
 
 
@@ -511,7 +510,7 @@ class Judged(NamedTuple):
     db: str
     line: Line
     span: str
-    why: str | None
+    why: Finding | None
 
 
 def judged(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> list[Judged]:
@@ -541,7 +540,7 @@ def table(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> str:
             why = [c.why for c in cells if (c.db, c.span) == (db, span)]
             if not why:
                 continue
-            gap = sum(w == "holds no bar" for w in why)
+            gap = sum(w is not None and w.kind is Kind.GAP for w in why)
             bad = sum(w is not None for w in why)
             fresh = 100 * (len(why) - bad) // max(len(why), 1)
             rows.append(f"{db}/{span}: {fresh}% fresh, {bad - gap} faults, {gap} gaps")
@@ -610,13 +609,10 @@ def emptied(home: Path, now: datetime) -> Emptied | None:
     return max(found, key=lambda e: e.since) if found else None
 
 
-RESTART_SAID = "data quality UNKNOWN: broker unreachable"
-
-
-def in_restart(said: str) -> bool:
-    """Whether the hover's line is UNKNOWN for the Gateway's own nightly restart: never green, yet
+def quiet(said: Finding) -> bool:
+    """Whether the finding is UNKNOWN for the Gateway's own nightly restart: never green, yet
     neither a red job nor an alarm, as only a Gateway down outside the restart reads RED."""
-    return said.startswith(RESTART_SAID)
+    return TREAT[said.kind].quiet
 
 
 def hover(
@@ -626,36 +622,43 @@ def hover(
     broker: Known | None = None,
     since: datetime | None = None,
     emptied: Emptied | None = None,
-) -> tuple[str, bool]:
+) -> tuple[Finding, bool]:
     """Every database x line x span judged against the venue's last ended session: the one line
     saying the share fresh, the faults (held but behind), the gaps (no bar) and the worst cell, and
     whether it is green: every golden line fresh at every span its venue supplies. A broker out of
     reach says RED (UNKNOWN inside its restart), a round that kept no line UNKNOWN: never green."""
     if broker is not None and not broker.ready:
-        red = "UNKNOWN" if broker.state is gateway.State.RESTARTING else "RED"
-        began = f"{since or now:%H:%M}"
-        return f"data quality {red}: broker unreachable since {began}: {broker.words}", False
+        restart = broker.state is gateway.State.RESTARTING
+        began, red = f"{since or now:%H:%M}", "UNKNOWN" if restart else "RED"
+        said = f"data quality {red}: broker unreachable since {began}: {broker.words}"
+        return Finding(said, Kind.BROKER_RESTART if restart else Kind.BROKER_DOWN), False
     if emptied is not None:
         gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
-        return f"data quality UNKNOWN: {gone}: {emptied.why}", False
+        return Finding(f"data quality UNKNOWN: {gone}: {emptied.why}", Kind.EMPTIED), False
     cells = [(f"{c.db}/{c.line.symbol}/{c.span}", c.line, c.why) for c in judged(paths, lines, now)]
     behind = sorted(
-        {n.split("/")[0] + "/" + n.split("/")[-1] for n, _, w in cells if w and kind(w) != "gap"}
+        {
+            n.split("/")[0] + "/" + n.split("/")[-1]
+            for n, _, w in cells
+            if w and w.kind is not Kind.GAP
+        }
     )
     bad = [(name, line, why) for name, line, why in cells if why]
-    gap = sum(why == "holds no bar" for _, _, why in bad)
+    gap = sum(why.kind is Kind.GAP for _, _, why in bad)
     first = next((b for b in bad if b[1].symbol in GOLDEN), bad[0]) if bad else None
     worst = (
-        f"{first[0]} ({kind(first[2])}): {first[2]}" if first else "none"
+        f"{first[0]} ({TREAT[first[2].kind].label}): {first[2]}" if first else "none"
     )  # a golden line's fault leads
     share = 100 * (len(cells) - len(bad)) // max(len(cells), 1)
     said = f"data quality: {share}% fresh, {len(bad) - gap} faults, {gap} gaps, worst {worst}"
     said += f"; stale spans {', '.join(behind)}" if behind else ""
-    return said, not any(line.symbol in GOLDEN for _, line, _ in bad)
+    return Finding(said, first[2].kind if first else Kind.FRESH), not any(
+        line.symbol in GOLDEN for _, line, _ in bad
+    )
 
 
 def alarm(
-    since: datetime | None, sent: datetime | None, green: bool, why: str, now: datetime
+    since: datetime | None, sent: datetime | None, green: bool, why: Finding, now: datetime
 ) -> tuple[datetime | None, datetime | None, str | None]:
     """The alarm that tells only of change, from when red began and when it last spoke: the first
     red names why, a reminder follows every REMIND while red, the first green says how long it was
@@ -667,9 +670,10 @@ def alarm(
             else f"back to green, red for {(now - since) // timedelta(minutes=1)} minutes"
         )
         return None, None, told
-    if in_restart(why):  # the Gateway's own restart: no red, no word, the run's state kept
+    if quiet(why):  # the Gateway's own restart: no red, no word, the run's state kept
         return since, sent, None
-    why = why.removeprefix("data quality RED: ")  # a line already red says so once
+    if why.kind is Kind.BROKER_DOWN:  # a line already red says so once
+        why = Finding(why.removeprefix("data quality RED: "), why.kind)
     if since is None or sent is None:
         return now, now, f"data quality RED: {why}"
     if now - sent >= REMIND:
@@ -683,17 +687,16 @@ def announce(said: str, told: str | None) -> str:
     return f"{said}\n" + (f"SEND: {told}\n" if told else "")
 
 
-def woken(said: str, seen: frozenset[str]) -> tuple[str, str]:
+def woken(said: Finding, seen: frozenset[str]) -> tuple[str, str]:
     """The kind of the worst red cell in a freshness line and the model it wakes."""
-    found = re.search(r"worst \S+ \((\w+)\):", said)
-    if not found and not re.match(r"data quality (UNKNOWN|RED: broker unreachable)", said):
+    if said.kind is Kind.FRESH:
         raise ValueError(f"a red freshness line names no worst cell's kind: {said!r}")
-    red_kind = found[1].lower() if found else "unknown"
+    red_kind = TREAT[said.kind].label
     return red_kind, escalate(red_kind, seen)
 
 
 def watch(
-    state: Path, said: str, green: bool, now: datetime, silent: datetime | None = None
+    state: Path, said: Finding, green: bool, now: datetime, silent: datetime | None = None
 ) -> str | None:
     """One check of the alarm with its state (since, sent, the kinds seen) kept in a file between
     runs, replaced whole; returns the message to send, if any. The first red also names the model
@@ -703,8 +706,9 @@ def watch(
         datetime.fromisoformat(held[k]) if held.get(k) else None for k in ("since", "sent")
     )
     seen = frozenset(held.get("seen", ()))
+    first = since is None or sent is None
     since, sent, told = alarm(since, sent, green, said, now)
-    if told and told.startswith("data quality RED:"):
+    if told and not green and first:
         red_kind, model = woken(said, seen)
         told += f" (wakes {model}: {red_kind})"
         seen |= {red_kind}
@@ -764,10 +768,9 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["hover"]:
         alarmed, broker = home / "hover_alarm.json", gateway.known(now)
         silent = silent_since(alarmed, broker, now)
-        said, ok = hover(databases(home), POLLED_LINES, now, broker, silent, emptied(home, now))
-        told = watch(alarmed, said, ok, now, silent)
-        sys.stdout.write(announce(said, told))
-        sys.exit(0 if ok or in_restart(said) else 1)
+        found, ok = hover(databases(home), POLLED_LINES, now, broker, silent, emptied(home, now))
+        sys.stdout.write(announce(found, watch(alarmed, found, ok, now, silent)))
+        sys.exit(0 if ok or quiet(found) else 1)
     if sys.argv[1:] == ["register"]:
         sys.stdout.write(registered(home) + "\n")
         sys.exit(0)
