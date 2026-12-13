@@ -211,7 +211,7 @@ def trade(
         {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due},
         opened={symbol: on for symbol, (_, on) in holders.items()},
     )
-    _hand_back(judged, decided, dropped, killed)
+    _hand_back(judged, len(every), decided, dropped, killed)
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
         shown = (decided, due, archive, rates, sent, live, market)
@@ -233,9 +233,10 @@ def _not_over(root: Path, day: date) -> None:
 
 @dataclass(frozen=True)
 class Judged:
-    """What a day looked at: the strategy and line pairs it decided, each line it dropped with
-    its reason, and the strategies barred from buying (killed)."""
+    """What a day looked at: the lines due, the strategy and line pairs it decided, each line it
+    dropped with its reason, and the strategies barred from buying (killed)."""
 
+    due: int
     pairs: int
     dropped: tuple[Fault, ...]
     barred: tuple[str, ...]
@@ -243,6 +244,7 @@ class Judged:
 
 def _hand_back(
     judged: list[Judged] | None,
+    due: int,
     decided: Sequence[Decision],
     dropped: tuple[Fault, ...],
     killed: frozenset[str],
@@ -251,7 +253,7 @@ def _hand_back(
     strategies that decided a buy."""
     if judged is not None:
         barred = sorted({d.strategy for d in decided if d.action is Action.BUY} & killed)
-        judged.append(Judged(len(decided), dropped, tuple(barred)))
+        judged.append(Judged(due, len(decided), dropped, tuple(barred)))
 
 
 @dataclass(frozen=True)

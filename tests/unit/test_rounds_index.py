@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
@@ -12,7 +13,7 @@ from unittest.mock import Mock
 
 import pytest
 from test_day_standing import BARS, ROOM, TUE, A, _In
-from test_running import MON, _desk
+from test_running import DIP, MON, _desk
 
 from desk import book, day, day_zoo, intraday, restop, rounds, running_notes, trend
 from desk.broker import Pretend
@@ -132,3 +133,30 @@ def test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_an
     assert sold.filled == 1
     assert bought.filled == 0 and "ISF, the LSE index line, has no fresh bars" in str(bought.reason)
     assert seen[1]["ISF"] and trend.refusal("x", A, BARS[A], trend.by_symbol(BARS, seen[1])) is None
+
+
+def test_a_due_round_records_its_pairs_and_names_each_line_left_out_with_its_reason(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A round's own counts go on the record beside its message: the lines due, the pairs decided,
+    the parked line, the line with no price and the killed strategy each with its reason; the
+    message to him keeps its words, and the record is never told in it."""
+
+    def trade(*_: object, **kw: Any) -> tuple[()]:
+        fault = day.Fault("AAPL", "no rate in pounds for USD, so nothing sent for it")
+        kw["judged"].append(day.Judged(3, 18, (fault,), ("bollinger_pullback",)))
+        return ()
+
+    monkeypatch.setattr(day, "trade", trade)
+    monkeypatch.setattr(restop, "move", lambda *_: {})
+    desk = _desk(tmp_path, SMGB=DIP)[0]
+    rounds._round(desk, None, "LSE", MON)  # type: ignore[arg-type]
+    kept = {n.what: n.words for n in running_notes.notes(desk.root)}
+    (_, name, record) = list(csv.reader((desk.root / rounds.JUDGED_ON).open(encoding="utf-8")))[1]
+    assert name == "orders LSE"
+    assert "3 lines due, 18 strategy and line pairs decided" in record
+    assert "SMGB left out: parked by the store" in record
+    assert "AAPL dropped: no rate in pounds for USD" in record
+    assert "bollinger_pullback barred: killed by the ladder (KILLED)" in record
+    assert "judged" not in kept["orders LSE"] and "pairs" not in kept["orders LSE"]
+    assert kept["orders LSE"].startswith("London, today's orders: none sent in this round.")
