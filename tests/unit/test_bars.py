@@ -359,7 +359,7 @@ def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
     assert tries and set(tries) == {"database is locked"}
 
 
-def test_a_note_that_cannot_be_written_never_ends_the_round(
+def test_a_round_a_migration_and_a_roll_hold_the_store_one_way_and_a_tag_that_cannot_be_written_ends_none(  # noqa: E501 - the check is named by the card
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = tmp_path / bars.LIVE
