@@ -87,11 +87,13 @@ def notes(root: Path) -> tuple[Note, ...]:
 
 def _note(root: Path, now: datetime, what: str, words: str) -> None:
     """Keep one thing done, added to the record, never rewriting it; of those told once a day
-    (ONCE), the first alone. The header is written only when the file is new."""
+    (ONCE), the first alone; a put-right the day's last already said, not
+    again. The header is written only when the file is new."""
     path = root / NOTES
-    if what.split()[0] in ONCE and any(
-        (n.what, n.at.date()) == (what, now.date()) for n in notes(root)
-    ):
+    today = [n for n in notes(root) if (n.what, n.at.date()) == (what, now.date())]
+    if what.split()[0] in ONCE and today:
+        return
+    if what == RECOVERED and today and today[-1].words == words:  #: the same put-right again
         return
     if path.exists():
         with path.open(newline="", encoding="utf-8") as kept:
