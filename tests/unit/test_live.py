@@ -121,6 +121,26 @@ def test_a_line_whose_five_minute_question_runs_out_its_time_is_named_at_once_ne
     assert asked == []
 
 
+def test_the_one_minute_round_tells_a_down_farm_and_a_timeout_in_the_five_minute_words(
+    tmp_path: Path,
+) -> None:
+    def down(*_: Any) -> Any:
+        raise ConnectionError("the gateway says 2105: HMDS data farm connection is broken:ushmds")
+
+    def out(*_: Any) -> Any:
+        raise TimeoutError
+
+    for newest, match, kind in (
+        (down, "ushmds reports 2105", live.Gap),
+        (out, "timed out after 40 seconds", ValueError),
+    ):
+        ask = live.minutes(
+            tmp_path, tmp_path / "hot.db", lambda _s: None, newest, lambda *_, **__: {"BBB": PENCE}
+        )
+        with pytest.raises(kind, match=match):
+            ask(UK, NOW)
+
+
 def test_the_one_minute_question_reaches_back_to_the_last_held_and_keeps_ended_minutes(
     tmp_path: Path,
 ) -> None:
@@ -238,7 +258,7 @@ def test_one_minute_bars_off_a_five_minute_mark_are_kept_and_the_five_minute_ask
     assert sent[-1] == paper.message(paper.ASK_BARS, 1, *asked, *ask)
     monkeypatch.setattr(paper, "dial", lambda talk: talk(_answer(30, 31), lambda _: None))
     with pytest.raises(ValueError, match="five-minute mark"):
-        paper.newest(UK, "123", "LSE", 2, paper.Door(live.CLIENT))
+        live.newest_fives(UK, "123", "LSE", 2, paper.Door(live.CLIENT))
 
 
 def test_every_job_that_talks_to_the_gateway_has_its_own_client_id() -> None:
