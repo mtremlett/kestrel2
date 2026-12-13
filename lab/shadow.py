@@ -12,7 +12,6 @@ close net of the sale that would close it. THE BOARD IS NOT JUDGED (`SAYS`, on e
 
 from __future__ import annotations
 
-import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -21,7 +20,7 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 
 from desk import bars as store
-from desk import intraday, keeper, messenger, strategy, venues
+from desk import intraday, keeper, strategy, venues
 from desk.lines import LINES, Line
 from desk.orders import Leg, charges
 from desk.store import Bar
@@ -41,6 +40,8 @@ SIXTEEN = (
 FOUR = ("connors_double_7", "weekly_reversal_jegadeesh", "weinstein_stage", "minervini_breakout")
 FIRST_DAY = date(2026, 12, 14)  #: his first Monday: no account holds a day before it
 TOLD_FROM = time(22)  #: UK: New York has closed and the keeper has stored its bars
+SEND = "SEND: "  #: opens the words the runner posts to his phone, as the data monitor's do
+TOLD = "shadow_told_"  #: in the records, followed by a day: its board was marked to send
 NO_ORDER = "None of the twenty is judged and no order was placed."
 _ROOM = Decimal("1.005")  #: the first guess at shares, over the price: the costs come to less
 
@@ -198,11 +199,11 @@ def _held(
     return held, rates, named
 
 
-def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
-    """Today's board of the twenty accounts from `FIRST_DAY`, told once under the day's own name
-    through `messenger.send` (a second run the same day gives the words delivered and sends
-    nothing); a line without its bar is named. Nothing is sent before `TOLD_FROM`, before the first
-    day or on a day no venue trades. Reads the store only: no order, book or broker."""
+def run(records: Path, home: Path, now: datetime) -> str:
+    """Today's board of the twenty accounts from `FIRST_DAY`, printed marked `SEND: ` the first time
+    it is asked for that day, for the runner to send; a second asking gives it unmarked. Before
+    `TOLD_FROM`, before the first day or on a day no venue trades, a plain line with no mark. A line
+    without its bar is named. Reads the store only: no order, book, broker or phone line."""
     uk = venues.uk_time(now)
     day = uk.date()
     if uk.time() < TOLD_FROM:
@@ -212,17 +213,20 @@ def run(records: Path, home: Path, now: datetime, post: messenger.Post) -> str:
     held, rates, named = _held(home, day)
     said = [f"The twenty accounts, {day}:", render(board(held, FIRST_DAY, rates))]
     said += [f"Left out, {n}" for n in named] + [NO_ORDER]
-    words = "\n".join(said)
-    return messenger.send(records, now, f"shadow-{day}", words, post).text
+    words, told = chr(10).join(said), records / f"{TOLD}{day}"
+    if told.exists():
+        return words
+    records.mkdir(parents=True, exist_ok=True)
+    told.touch()
+    return SEND + words
 
 
 def main(argv: Sequence[str]) -> int:
-    """`python -m lab.shadow <records> <data home>`: today's board, told once, and printed."""
+    """`python -m lab.shadow <records> <data home>`: today's board, printed, marked once a day."""
     if len(argv) != 2:
         sys.exit("usage: python -m lab.shadow <records> <data home>")
     records, home = map(Path, argv)
-    post = messenger.telegram(os.environ)
-    sys.stdout.write(run(records, home, datetime.now(UTC), post) + chr(10))
+    sys.stdout.write(run(records, home, datetime.now(UTC)) + chr(10))
     return 0
 
 
