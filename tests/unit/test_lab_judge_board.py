@@ -87,3 +87,53 @@ def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
     assert got["all in"]["costs"] == board.Cell(True, old)
     assert got["idle"]["costs"] == board.Cell(False, old)
     assert got["idle"]["second"] == board.Cell(False, new)
+
+
+def test_the_command_prints_the_four_strategies_scores_from_settings_filed_before_the_run_and_names_a_missing_fund() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """Ten funds starting on different days: four rows from the last first day, figures equal to
+    the costs read by itself; a missing fund, a holed session, a run on the file's day: refused."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    import numpy as np
+
+    from desk.store import Bar
+    from lab import judge, judge_book, judge_costs
+    from lab.judge_strategies import THE_FOUR, held
+
+    lines = jb.funds()
+    days = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(520)) if d.weekday() < 5]
+    first = {ln.symbol: 3 * i for i, ln in enumerate(lines)}  # staggered starts, the last latest
+
+    def door(line: object) -> list[Bar]:
+        i = first[line.symbol]  # type: ignore[attr-defined]
+        return [
+            Bar(d, *(Decimal(10000 + 20 * k + 3 * (k % 7)),) * 4, 0)
+            for k, d in enumerate(days)
+            if k >= i
+        ]
+
+    run = date(2026, 12, 14)
+    got = jb.command(door, run)
+    assert len(got) == 4
+    closes = np.array(
+        [[round(float(b.close) * 100) for b in door(ln) if b.day >= days[27]] for ln in lines]
+    ).T
+    for name, line in zip(THE_FOUR, got, strict=True):
+        read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
+        assert line.startswith(f"{name}: ") and line.endswith(f"judged {run}")
+        assert jb._figures(read) in line
+
+    def refusing(ln: object) -> list[Bar]:
+        if ln is lines[3]:
+            raise ValueError("no such line")
+        return door(ln)
+
+    with pytest.raises(jb.Refused, match=f"not held: {lines[3].symbol}"):
+        jb.command(refusing, run)
+    with pytest.raises(jb.Refused, match=f"{lines[5].symbol}: lacks 1 sessions"):
+        jb.command(lambda ln: door(ln)[:60] + door(ln)[61:] if ln is lines[5] else door(ln), run)
+    with pytest.raises(jb.Refused, match="file dated 2026-12-13"):
+        jb.command(door, jb.FILED)
