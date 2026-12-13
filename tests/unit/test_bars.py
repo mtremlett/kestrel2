@@ -313,6 +313,28 @@ def test_a_store_an_opener_is_migrating_names_that_opener_as_its_holder_to_a_ref
     assert not list(tmp_path.glob("*.holder"))  # its commit cleared the note
 
 
+def test_a_holder_note_is_left_while_a_reader_holds_the_old_one_open_and_the_next_holder_is_never_refused(  # noqa: E501 - the check is named by the card
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / bars.LIVE
+    real = Path.unlink
+
+    def unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".holder":  # Windows: a file a reader holds open cannot go
+            raise PermissionError(f"{self} is held open by a reader")
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with bars.writing(store, Source.ARCHIVE) as first:
+        first.five(US, _fives(2))
+    notes = list(tmp_path.glob("*.holder"))
+    assert notes and all(note.read_text(encoding="utf-8") == "" for note in notes)
+    assert bars._holder(bars.files(store)[bars.FIVE]) == "holder unknown"
+    with bars.writing(store, Source.ARCHIVE) as second:  # the next holder is not refused
+        second.five(US, _fives(2))
+        assert "source archive" in bars._holder(bars.files(store)[bars.FIVE])
+
+
 def test_a_rounds_holder_note_is_cleared_only_after_its_hold_is_released(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
