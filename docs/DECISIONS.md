@@ -3834,5 +3834,5 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 Not each line's own marks: one book, as the retail rung reads it (LAD-01). No threshold moves. Fixture basket: WEAK 2022 stays; mean day -0.48 to -0.46, history 8.71 to 8.74. Check: `test_a_baskets_folds_are_read_from_the_one_pooled_daily_book`.
 
 ## 2026-12-13 — One refusal for every buy: the open-card ceiling rises 24 -> 25
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified.". max_open_plan_boxes 24 -> 25: one card, money-one-refusal-for-every-buy, the cause of three fixes to `desk/bar_rounds.py` (#3763, #4451, #5172), each a check on buying the daily round had and the five-minute round lacked.
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified.". max_open_plan_boxes 24 -> 25: money-one-refusal-for-every-buy (pattern 8), then 24 -> 26 again: his Sat 12 Dec leveraged and intraday cards, cut in five.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
