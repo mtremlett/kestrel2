@@ -150,11 +150,9 @@ def trade(
             if d.action is Action.SELL:
                 sale = Sale(name, line, book.side(root, held, name)[symbol], session=d.day)
                 answer = _send(root, broker, sale, SMALL, told[1], None, round_=sent)
-            elif no := trend.refusal(name, line, archive[line], by_symbol):
-                answer = book.Sent(name, 0, *no)  #: his 26 Nov trend and market filters
             else:
                 price = archive[line][-1].close, rates[line.currency]
-                answer = _bought(root, broker, told, d, line, price, sent)
+                answer = _bought(root, broker, told, d, line, price, sent, archive[line], by_symbol)
             book.chain(root, made, answer)
             sent.append(_answer(root, told[0], answer))
 
@@ -167,12 +165,15 @@ def _bought(
     line: Line,
     price: tuple[Decimal, Decimal],
     round_: Sequence[book.Sent],
+    bars: Sequence[Bar],
+    by_symbol: Mapping[str, Sequence[Bar]],
 ) -> book.Sent:
     """An incubating rule's buy at the line's last close: refused as the desk's own buy is (a line
-    held, parked, or sold this morning), sized by buy, and sent through the one gate at SMALL
-    under its own standing (none of the desk's loss, only its new lines)."""
+    held, parked, sold this morning, or against the trend or market filters), sized by buy, and
+    sent through the one gate at SMALL under its own standing (none of the desk's loss, only
+    its new lines)."""
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
-    if no := refusal(root, name, line, book.positions(root)):
+    if no := refusal(root, name, line, book.positions(root), bars, by_symbol):
         return book.Sent(name, 0, *no)
     if d.symbol in _sold_any(root, day):
         return book.Sent(

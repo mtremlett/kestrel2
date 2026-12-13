@@ -218,8 +218,9 @@ def _order(
     index = trend.INDEX[line.venue]  #: parked or stale, it is handed empty, as the daily round does
     market = {index: saved[index] if index in fit else ()}
     mine = book.side(desk.root, held, oid)  #: a zoo's 'held already' on its side, as _zoo_buy
-    if no := day.refusal(desk.root, oid, line, mine if is_zoo(oid) else held) or trend.refusal(
-        oid, line, saved.get(line.symbol, ()), {**saved, **market}
+    asked = mine if is_zoo(oid) else held
+    if no := day.refusal(
+        desk.root, oid, line, asked, saved.get(line.symbol, ()), {**saved, **market}
     ):
         return no[0]
     if (rate := desk.rates(today).get(line.currency)) is None:  #: as the daily round's Fault

@@ -469,16 +469,8 @@ def _orders(
         args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
         now = (live or {}).get(d.symbol)
         made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        no = trend.refusal(order_id_of(d), line, archive[line], by_symbol)
-        answer = _answer(
-            root,
-            day,
-            _barred(d)
-            if d.strategy in killed
-            else book.Sent(order_id_of(d), 0, *no)
-            if no
-            else _buy(*args, sent, now),
-        )
+        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, by_symbol)
+        answer = _answer(root, day, buy)
         book.chain(root, made, answer)
         sent.append(answer)
 
@@ -542,12 +534,14 @@ def _buy(
     bars: Sequence[Bar] = (),
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,
+    by_symbol: Mapping[str, Sequence[Bar]] | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
     line's last close and the day's rate, and its live price (market). Not bought, and said so: a
-    line held or sold this morning, or one no ISA can hold or no retail customer may buy."""
+    line held or sold this morning, one no ISA can hold or no retail customer may buy, or one the
+    trend and market filters refuse (the one refusal; by_symbol, the bars by symbol)."""
     now, name = book.positions(root), order_id_of(d)
-    if no := refusal(root, name, line, now):
+    if no := refusal(root, name, line, now, bars, by_symbol or {}):
         return book.Sent(name, 0, *no)
     if d.symbol in _sold(root, day, False):
         return book.Sent(
