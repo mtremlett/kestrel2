@@ -25,7 +25,7 @@ from desk import (
     simcity_incidents,
     strategy,
 )
-from desk.broker import Fault
+from desk.broker import RANDOM_FAULTS
 from desk.lines import Line
 from desk.orders import Settings
 from desk.simcity_census import Census
@@ -45,7 +45,7 @@ __all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_nig
 
 NIGHTS = "simcity.csv"
 HEADER = (
-    *("at", "verdict", "worlds", "days", "clean", *(fault.name.lower() for fault in Fault)),
+    *("at", "verdict", "worlds", "days", "clean", *(fault.name.lower() for fault in RANDOM_FAULTS)),
     *("deaths", "withheld", "trips", "profit", "market", "idle", "bare", "broken"),
 )
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
@@ -240,9 +240,9 @@ def _night(
     census.now(None)
     records = [record for life in lives for record in life.records]
     plain = [record for record in records if record.profit is not None]
-    met = {fault: sum(life.pretend.met[fault] for life in lives) for fault in (None, *Fault)}
+    met = {f: sum(x.pretend.met[f] for x in lives) for f in (None, *RANDOM_FAULTS)}
     ran = {part: tuple(sorted(scenarios)) for part, scenarios in census.ran.items()}
-    ran |= {f"broker.Fault.{f.name}": (FAULTS,) if met[f] else () for f in Fault}
+    ran |= {f"broker.Fault.{f.name}": (FAULTS,) if met[f] else () for f in RANDOM_FAULTS}
     broke: dict[str, list[int]] = {}
     for life in lives:
         for words in (words for words, kept in life.kept.items() if not kept):
