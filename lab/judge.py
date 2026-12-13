@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_inputs
+from lab import judge_book, judge_costs, judge_inputs
 from lab.worlds import BROKEN, HISTORY, MENDED, YEAR, Plant, World, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
@@ -35,6 +35,7 @@ class Rung(NamedTuple):
     name: str
     marks: tuple[tuple[str, float], ...]
     judge: Callable[[World, dict[str, float]], bool]
+    asked: dict[str, Plant] | None = None  #: the markets it is asked, none given: every planted one
 
 
 Column = tuple[tuple[tuple[str, float], ...], dict[str, Answer]]  #: frozen marks, each answer
@@ -50,7 +51,7 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
     if col is None or not col[1]:
         return [f"{rung.name}: column empty"]
     out = [f"{rung.name}: marks moved from {col[0]}"] * (rung.marks != col[0])
-    for world, plant in PLANTED.items():
+    for world, plant in (rung.asked or PLANTED).items():
         a = col[1].get(world)
         if (
             a is None
@@ -139,6 +140,7 @@ def show(
 OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
+OWNER |= {"costs-1.5": "costs"}  #: an edge of one and a half times its costs, thinner than twice
 #: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 
@@ -155,7 +157,7 @@ def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:
                 ),
                 seeds,
             )
-            for w, p in PLANTED.items()
+            for w, p in (r.asked or PLANTED).items()
         }
         for r in rungs
     }
@@ -169,8 +171,36 @@ def render(table: Board) -> str:
     )
 
 
-WRITTEN: tuple[Rung, ...] = ()  #: the rungs written so far, each added with its column below
-DOOR_COLUMNS: dict[str, Column] = {}  #: each rung's column, filled before the rung is written
+CAPITAL, PROBE = 10**8, 10  #: the account in pence, and the tenth of a day's share the probe holds
+COSTED = {"costs-3": Plant(4.4), "costs-1.5": Plant(2.2)}  #: edges that are 3 and 1.5 times costs
+
+
+def paid(world: World) -> judge_costs.Read:
+    """The probe: a tenth of an equal share in each line that rose today, held tomorrow, as a book
+    at the desk's one schedule of costs and again at twice every one (a tenth, so the account's own
+    growth does not bend the straight line through the two)."""
+    closes = np.round(world.prices.T * 100).astype(np.int64)
+    rose = np.zeros(closes.shape, dtype=np.bool_)
+    rose[1:] = closes[1:] > closes[:-1]
+    weights = judge_book.take(rose, closes.shape[1]) // PROBE
+    return judge_costs.read(closes, weights, CAPITAL, judge_book.Costs())
+
+
+def spares(world: World, marks: dict[str, float]) -> bool:
+    """Passes only a mean daily gain above the floor (nothing) with every cost doubled; the times
+    costs could rise is `paid(world).times`, shown beside it."""
+    return paid(world).doubled > marks["floor"]
+
+
+COSTS = Rung("costs", (("floor", 0.0),), spares, COSTED)
+
+WRITTEN: tuple[Rung, ...] = (COSTS,)  #: the rungs written so far, each added with its column below
+DOOR_COLUMNS: dict[str, Column] = {  #: each rung's column, filled before the rung is written
+    "costs": (
+        COSTS.marks,
+        {"costs-3": Answer(True, 0.97, 200), "costs-1.5": Answer(False, 0.97, 200)},
+    )
+}
 
 
 if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 on any fault
