@@ -26,6 +26,14 @@ class NotAsked(TimeoutError):
     """A line the step ran out of time before asking the broker for: never to be called silent."""
 
 
+def _silent_kinds(kind: type[TimeoutError] = TimeoutError) -> Iterator[type[TimeoutError]]:
+    """Every way the broker's silence ends a line, the one list `_each` and `_pending` share."""
+    yield kind
+    for sub in kind.__subclasses__():
+        if sub is not NotAsked:
+            yield from _silent_kinds(sub)
+
+
 def recover(
     root: Path,
     broker: placing.Paper,
@@ -82,16 +90,11 @@ def _told_once(
     """Each line's recovery, the lines the broker never answered for at the last step asked
     last (so the lines behind them are reached), and a refusal told then not told again."""
     owed = _pending(root, today)
-    asked = dict(sorted(owing.items(), key=lambda item: owed.get(item[0], False)))
+    asked = dict(sorted(owing.items(), key=lambda item: owed.get(item[0], (False, ""))[0]))
     said = list(_each(asked))
     named = {w.split()[0] for w in said}
     said += [f"{symbol} left as it is" for symbol in owed if symbol not in named]
-    told = {
-        p
-        for n in notes(root)
-        if (n.what, n.at.date()) == (RECOVERED, today)
-        for p in _pieces(n.words)
-    }
+    told = {piece for _, piece in owed.values()}
     return iter([w for w in said if UNRESTED not in w or w not in told])
 
 
@@ -101,16 +104,22 @@ def _pieces(words: str) -> list[str]:
     return words.removeprefix(before).removesuffix(after).split("; ")
 
 
-def _pending(root: Path, day: date) -> dict[str, bool]:
+def _pending(root: Path, day: date) -> dict[str, tuple[bool, str]]:
     """The lines the day's recoveries said NOT left under their stop and never since said left,
-    each with whether the broker never answered for it (so a refusal told once is still owed)."""
-    pending = dict[str, bool]()
+    each with whether the broker never answered for it and the words said of it since its last
+    'left' note (so a refusal told once is still owed, and one after a recovery is told anew)."""
+    pending = dict[str, tuple[bool, str]]()
     for note in notes(root):
         if (note.what, note.at.date()) == (RECOVERED, day):
             for piece in _pieces(note.words):
                 symbol, _, said = piece.partition(" ")
                 if said.startswith(UNRESTED):
-                    pending[symbol] = said.startswith(f"{UNRESTED}: TimeoutError(")
+                    pending[symbol] = (
+                        said.startswith(
+                            tuple(f"{UNRESTED}: {k.__name__}(" for k in _silent_kinds())
+                        ),
+                        piece,
+                    )
                 else:
                     pending.pop(symbol, None)
     return pending
@@ -149,7 +158,7 @@ def _each(owing: Mapping[str, Callable[[Sequence[str]], str]]) -> Iterator[str]:
                 yield f"{symbol} {done}"
         except placing.UNMOVED as why:
             yield f"{symbol} {UNRESTED}: {why!r}"
-            silent += [symbol] * isinstance(why, TimeoutError)
+            silent += [symbol] * (not isinstance(why, NotAsked) and isinstance(why, TimeoutError))
 
 
 def unrested(root: Path, last: Check) -> bool:
