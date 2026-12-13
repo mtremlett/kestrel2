@@ -127,19 +127,20 @@ def adopt(
     answers: Mapping[Line, Iterable[Five] | Refused],
     daily: Mapping[Line, Sequence[Bar]],
 ) -> dict[Line, Adopted]:
-    """An old store's bars into the fast store at path under its source's name, in one round:
-    for each line the bars its fresh daily bars vouch for and the store's checks pass, on the
-    moments that hold none. A bar's day is its start's in UTC: both venues trade within one."""
+    """An old store's bars into the fast store at path under its source's name, one round a line
+    (the write lock is held for one line, so a keeper's round begins between two): for each line
+    the bars its fresh daily bars vouch for and the store's checks pass, on the moments that hold
+    none. A bar's day is its start's in UTC: both venues trade within one."""
     adopted: dict[Line, Adopted] = {}
-    with bars.writing(path, source) as round_:
-        for line, given in answers.items():
-            if isinstance(given, Refused):
-                adopted[line] = Adopted(0, 0, 0, (f"{source.value} gave nothing: {given.reason}",))
-                continue
-            days = {bar.day: bar for bar in daily.get(line, ())}
-            judged = [_vouched(line, bar, days.get(bar.start.date())) for bar in given]
-            sound = [bar for bar in judged if isinstance(bar, Five)]
-            since = min((bar.start for bar in sound), default=EPOCH)
+    for line, given in answers.items():
+        if isinstance(given, Refused):
+            adopted[line] = Adopted(0, 0, 0, (f"{source.value} gave nothing: {given.reason}",))
+            continue
+        days = {bar.day: bar for bar in daily.get(line, ())}
+        judged = [_vouched(line, bar, days.get(bar.start.date())) for bar in given]
+        sound = [bar for bar in judged if isinstance(bar, Five)]
+        since = min((bar.start for bar in sound), default=EPOCH)
+        with bars.writing(path, source) as round_:
             kept, found = bars.checked(line, sound, round_.closes(line, since))
             unvouched = Counter(why for why in judged if isinstance(why, str))
             faults = [f"{count} bars {why}" for why, count in sorted(unvouched.items())] + found
@@ -286,8 +287,8 @@ def reader(where: Path) -> tuple[Source, Callable[[Line, Path], tuple[Five, ...]
 
 
 def held(path: Path, source: Source) -> bool:
-    """The store at path holds five-minute bars from source already. An old store lands in
-    one round, whole or not at all, so one that is held is in, and is not read again."""
+    """The store at path holds five-minute bars from source already: one that is held is in, and
+    is not read again."""
     for line in LINES if path.is_file() else ():
         with suppress(LookupError):  # the store never held this line's five-minute bars
             if source in bars.sources(path, line, bars.FIVE):
