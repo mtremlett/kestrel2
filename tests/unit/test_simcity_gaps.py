@@ -12,14 +12,14 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from test_simcity import MARKET, busy
+from test_simcity import MARKET, NOW, RATES, ROOM, SHORT, busy
 
 from desk import book, day, halt, orders, simcity, simcity_checks, simcity_night
 from desk.broker import Fill
 from desk.lines import Line
 from desk.orders import Settings
 from desk.simcity import THROUGH, _through, history
-from desk.simcity_checks import _trading
+from desk.simcity_checks import HALTS, RECORDED, SELLS_AT_OPEN, _trading
 from desk.store import Bar
 
 
@@ -142,3 +142,20 @@ def test_a_world_that_ends_with_its_gap_still_owed_names_it_and_fails(
     nights[0] = 0
     monkeypatch.setattr(simcity_checks, "_trading", no_stop_before(2))
     assert not [b for b in busy(monkeypatch, tmp_path / "b", (0,)).broken if owed in b]
+
+
+def test_each_gap_promise_turns_red_under_its_own_planted_break(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A gap that sold above the open, went unrecorded or skipped the halt passes unnoticed unless
+    its promise is seen red: each is planted wrong alone, and only that one turns red."""
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    monkeypatch.setattr(simcity_checks, "BELOW", Decimal("0.2"))
+    gap = (SELLS_AT_OPEN, RECORDED, HALTS)
+    plain = busy(monkeypatch, tmp_path / "plain", (0, 1))
+    assert not [b for b in plain.broken if any(p in b for p in gap)], "a kept world was red"
+    for at, plant in enumerate(gap):
+        root = tmp_path / str(at)
+        night = simcity.run(root, SHORT, ROOM, RATES, NOW, (0, 1), planted=plant)
+        red = {p for p in gap if any(p in b for b in night.broken)}
+        assert red == {plant}, f"{plant!r} planted wrong turned {red or 'nothing'} red"
