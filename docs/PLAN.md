@@ -531,9 +531,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: Sun 13 Dec 14:00: "97% fresh, 11 faults", and the stale spans were all of AI3, never traded, last priced 8 Dec; the keeper asked 267 times that pass and no bar came. His words, 13 Dec: "keep both databases green, i.e. data and data quality both green".
       Done when: first the broker is asked once whether AI3 is still listed, and its answer is written down; planted, a studied line three sessions silent is named apart and the light is green, the same silence on a traded line is red, and a studied line priced again joins the light that day. Nothing held is deleted.
       {id: data-silent-studied-line-said-apart; outcome: fl; evidence: his-2026-12-13; waits: 2026-12-15; files: desk/quality.py, desk/quality_kinds.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_a_studied_line_no_source_prices_is_named_apart_and_a_traded_one_still_turns_the_light_red}
-- [x] **The broad funds the eight strategies are judged on are held whole, each beside the London fund a UK account may buy** Must be true: before any result, one list names ten kinds of asset (US, other developed, emerging and UK shares, long and medium US Treasuries, gold, commodities, property, cash), for each the fund with the longest free history to judge on and the London fund a UK retail account may buy. Every one is on the list the history is kept for, and its first day and its holes are said.
-      Seen failing: read 13 Dec in those lists: the commodity fund the review names is on none, and no London fund stands for developed shares outside the US, emerging shares, medium Treasuries, commodities or property. What is held of the others was not opened, and the review's first years are from memory.
-      Done when: a kind of asset short of either fund is refused by name; one command says each fund's first day, its holes and how closely each pair's monthly returns in pounds agree over the years both traded (under 0.95 the London fund does not stand for its proxy). No paid data, no hole filled by guess. Model: opus.
+- [x] **The broad funds the eight strategies are judged on are held whole, each beside the London fund a UK account may buy**
       {id: data-judge-broad-funds-held; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-one-unit-at-the-writer; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_each_broad_fund_names_its_london_twin_and_both_are_on_the_list_the_history_is_kept_for}
 - [x] **Every job that writes the price store takes its lock, says who it is and lets go in one block of code, so a job told to wait always hears which store and whose, and a name tag never ends a price round**
       {id: data-one-store-hold; outcome: fl; evidence: job-headstart, his-2026-12-13; files: desk/bars.py, desk/bars_parts.py, desk/keeper_live.py, tests/unit/test_bars.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_bars.py::test_a_round_a_migration_and_a_roll_hold_the_store_one_way_and_a_tag_that_cannot_be_written_ends_none}
@@ -1169,8 +1167,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 13 Dec, driven on main with three planted lines: a dropped link on the first line's profit question ended the pass, the third line's refused stop was never named, and the second line's third was not sold.
       Done when: the test plants those three lines and shows the first named, the second's third sold, the third's stop named and owed, and nothing raised. A timeout in the same place also names its line and raises nothing. A6 blind review. Model: sonnet.
       {id: money-profit-fault-one-line; outcome: fl; evidence: his-2026-12-13; after: money-restop-unasked-go-first; files: desk/restop.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_on}
-- [x] **A stop the broker was never asked about because it was silent is asked first at the next step, so no line's stop starves all day** Must be true: when the broker goes silent on one line, the lines after it that were left unasked go to the front of the next step, so every held line's stop is asked within a few steps, never the same ones first each time. Seen failing: on 13 Dec the silent lines were asked first at every step and the lines behind them were left unasked step after step, in the review of the stop pass. Done when: the test makes the broker silent on the first line of three, runs two steps, and shows the two lines left unasked at the first step asked first at the second.
-  {id: money-restop-unasked-go-first; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_a_line_left_unasked_by_a_silent_broker_is_asked_first_at_the_next_step}
+- [x] **A stop the broker was never asked about because it was silent is asked first at the next step, so no line's stop starves all day**
+      {id: money-restop-unasked-go-first; outcome: fl; files: desk/restop.py, tests/unit/test_rounds_restop.py; evidence: his-2026-12-13; check: tests/unit/test_rounds_restop.py::test_a_line_left_unasked_by_a_silent_broker_is_asked_first_at_the_next_step}
 - [ ] **The trading day hands back what it judged: how many strategy and line pairs it decided, and each line it dropped with why** Must be true: beside its orders, unchanged, the day gives the number of pairs decided and every line dropped, each with its reason. A killed strategy is named as barred from buying.
       Seen failing: 13 Dec, read on main: the day works out its decisions and its dropped lines and hands back only the orders, so a round cannot say what was looked at.
       Done when: on a planted day of four lines, one with no rate in pounds and one with no tradeable price, the pairs of the other two are counted, the two dropped are named with their reasons, and the orders are as before. New behaviour, titled a feature; the day's trading function is at its length cap, so a piece of it moves out first. A6 blind review. Model: sonnet.
@@ -1232,9 +1230,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-silent-lines-asked-last; outcome: fl; evidence: his-2026-12-13, job-desk-day; after: paper-fills-unlisted-line-alone; files: desk/running_parts.py, desk/running_notes.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_two_lines_always_silent_never_keep_a_third_without_its_stop}
 - [x] **A sale that never left, as its line's old stop did not answer, holds back that line alone**
       {id: paper-sale-never-left-holds-its-line; outcome: fl; evidence: his-2026-12-13; after: paper-silent-lines-asked-last; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_sale_that_never_left_holds_back_its_own_line_and_the_switch_stays_off}
-- [x] **A refused cancel says which orders were cancelled and names every one refused** Must be true: when the broker refuses the cancel of one leftover order, the error raised carries the ids of the orders it did cancel in that pass, on the desk's side and the zoo's, and names every order refused on either side. It is still raised: a refused cancel stops the desk, as the reach rule says.
-      Seen failing: read 13 Dec: the error carries words alone, so the orders cancelled beside a refused one are lost to the caller and their buys are never sent again; when both sides are refused only the first is said.
-      Done when: at the pretend gateway the desk's side cancels one order and is refused another, and the zoo's side is refused a third: the one error gives the first as cancelled and names the other two. Keeping those ids in the book is MONEY's card, after this one. It is the third fix to its file in two days: its replacement is carded as paper-cancel-gives-one-answer, so this one may land as built in #5303. A6 blind review. Model: sonnet.
+- [x] **A refused cancel says which orders were cancelled and names every one refused**
       {id: paper-refused-cancel-names-the-cancelled; outcome: fl; evidence: his-2026-12-13; after: paper-sale-never-left-holds-its-line; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_a_refused_cancel_gives_the_orders_cancelled_and_names_every_one_refused}
 - [ ] **Asking the broker to cancel gives one plain answer, what went and what was refused, so no caller has to catch an error to learn it** Must be true: the one function that sends a cancel gives back a typed answer naming the orders that ended and the orders refused; the kill switch, a sale and a stop's move each read it and decide. A refused cancel still stops what it stops today, and no order, stop or wait changes.
       Seen failing: 11 to 13 Dec, the file that places orders took three fixes in two days (a zoo's stop left resting before its sale, one line's refusal stopping every line, a refusal losing the names of the orders already cancelled). The third is refused by the guard until this replacement is carded.
@@ -1621,10 +1617,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 ### The grid lane's book
 
-- [x] **PLUMB 3b: what a strategy holds becomes one daily account book, right to the penny** Must be true: one function takes what a strategy holds each day and gives one series of daily account returns after costs, idle money in cash, never more than fully invested, each day marked to its close. Every rung after this reads this book alone.
-      Seen failing: 13 Dec: luck, years and market read every line at once, survival reads five trades drawn at random, and the too-good stop reads each trade alone; the account could hold only one of these.
-      Done when: a separate plain calculation in the test, sharing no code, agrees to the penny on every day of 20 seeded markets in one currency; one cost left out on purpose is caught by the penny. A6 blind review.
-      Picked of ten: holdings to one daily account, over the desk's whole engine for every market, which is true to life and takes a day. Its weakness, drifting from that engine, is step 12's. Past faults PF22 to PF24, each named by a test (the past-faults guard).
+- [x] **PLUMB 3b: what a strategy holds becomes one daily account book, right to the penny**
       {id: grid-judge-one-daily-book; outcome: ag; evidence: his-2026-12-13, LAD-01; after: rungs-judge-world-maker; files: manifest/grid.toml, lab/judge_book.py, tests/unit/test_lab_judge_book.py; check: tests/unit/test_lab_judge_book.py::test_the_one_daily_book_agrees_to_the_penny_with_a_separate_calculation}
 - [ ] **PLUMB 3c: the daily book is right with pounds and dollars, a holiday, a split, a dead line and too many signals** Must be true: each day is in pounds at that day's rate; where more lines ask than there are places they are taken in an order fixed before any result, never at random; a line that dies at a total loss has its loss in the book.
       Seen failing: 13 Dec: survival drew its five trades at random, so one strategy had as many books as draws; ten copies of one line read three times the one.
@@ -1810,73 +1803,23 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-rulebook-made-by-spec; after: rungs-spec-declares-span; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_daily_door_leaves_out_a_row_on_five_minute_bars}
 - [x] **The transfer study scores each setting on each line once**
       {id: grid-transfer-scores-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_setting_on_each_line_once}
-- [x] **A line whose worker died never stops the trawl's board** (pattern 20, one line never stops the rest; pattern 10): `trawl.board`
-      writes nothing when any line died running alone ("N lines died; the last board stands"), so one line too hungry for its
-      share (1 of 642 logged passes had one) freezes the board for every other line at each pass. Root: the board is written over
-      the lines that finished, each died line its rows' named FAULT ("its worker died running it alone"), counted apart; a pass
-      that raises still writes no board. The session records the changed behaviour in the grid part of DECISIONS. Gate, written
-      first: a pass with one died line writes the other line's rows and names the died line as a fault. Model: sonnet.
+- [x] **A line whose worker died never stops the trawl's board**
       {id: grid-board-past-died-line; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written}
-- [x] **A worker holds one line's prices at a time, never every line it has met** (pattern 26, EPON's 8 Dec MemoryError; canon A2, fix it where it is made):
-      `cell._HASHED` (lab/cell.py:270) keeps the bars object of every (line, end, span) it hashed for the life of a process, so a
-      worker holds every line's whole history it ever keyed; `lab/ladder_pool.py` `_forgetting` empties it from outside by
-      reference counts, a second home for the memo's rule. Root: the memo keeps only the last bars it hashed (one entry), so
-      repeat keys of one line still hash once and every key is unchanged; `_forgetting` goes later, in RUNGS's own card. Gate,
-      written first: cells keyed on three lines leave the memo holding the third line's bars alone, and its keys equal a fresh hash. Model: sonnet.
+- [x] **A worker holds one line's prices at a time, never every line it has met**
       {id: grid-cell-memo-one-line; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_data_memo_holds_only_the_last_lines_bars}
-- [x] **The board for the whole store is written in seconds** (speed-up, pattern 26; the trawl over the store's 3,541 lines): `trawl_board.write`
-      (lab/trawl_board.py:203) finds a doubled line and row by `lines.count(pair)` for every pair, so a board of rows by
-      3,541 lines makes about 10^10 comparisons before the ladder's `trawl-winners.json` is written. Root: the pairs are counted
-      once (one pass), and the refusal still names each pair written more than once. Gate, written first: a board of 100,000
-      distinct pairs is written within five seconds, and a doubled pair is still refused by name. Model: haiku.
+- [x] **The board for the whole store is written in seconds**
       {id: grid-board-counts-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds}
-- [x] **The trawl's board proves each rule once, not once per line** (speed-up, pattern 26; the trawl over the store's 3,541 lines): `trawl.judged`
-      (lab/trawl.py:285) calls `published.proven(row)` for every row on every line, and `proven` replays every published case on
-      the desk's engine and the cell each time and remembers nothing, so each row's same proof runs once per line. Root: `board`
-      asks each row's proof once before its lines (a refusal kept as its words) and `judged` takes that answer; every row's
-      refusal reads as before. Gate, written first: a board over three lines asks `published.proven` once per row, and its rows
-      are unchanged. Model: sonnet.
+- [x] **The trawl's board proves each rule once, not once per line**
       {id: grid-board-proves-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_asks_each_rows_proof_once_whatever_its_lines}
-- [x] **The transfer study reads each line's bars and journal once** (speed-up, pattern 26; canon A2): `transfer.scorer`
-      (lab/transfer.py:158) runs one cell per call through `batch.run`, which reads and parses the line's whole journal every
-      time, and `study` asks a fitted setting on every other line in turn, so the one-line bars reader (`sweep.reader`) reads
-      a line's history again at each change of line. Root: `Score` asks one line for many names, `study` asks each line once
-      for every family's every setting (the fitted ones among them), and `scorer` runs that line's cells in one batch; `study`'s
-      own memo goes. Gate, written first: a counting score over a three-setting family and a published rule on three lines is
-      asked once per line, all its names together, and the rows are unchanged. Model: sonnet.
+- [x] **The transfer study reads each line's bars and journal once**
       {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
-- [x] **The trawl never runs a ratio row on share prices** (card writer, Wed 9 Dec 18:xx; canon B6, pattern 14's 5 Dec twin: Mansfield
-      and Zweig fed share prices): `trawl.daily_rows` (lab/trawl.py:102) keeps every row the daily door names, and the door
-      names `mansfield_rs_momentum` (reads ratio) and `zweig_breadth_thrust` (reads breadth), so the trawl runs them on the
-      line's own prices, enters them as trials and may board a winner no ratio ever made. `lab/ladder_epon.py` already leaves
-      such rows out for this reason. Root, in the one place the trawl takes its rows: `daily_rows` keeps only rows read on
-      their own prices (`spec.reads is Reads.OWN`). Gate, written first: a book holding a ratio row and a breadth row plans
-      no cell and no trial of either. Model: sonnet.
+- [x] **The trawl never runs a ratio row on share prices**
       {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_ratio_or_breadth_row_never_enters_the_trawls_plan}
-- [x] **A transfer row names how many settings its fit was picked from** (card writer, Wed 9 Dec 18:xx; canon B6: every
-      winner records how many trials it was picked from): `transfer.study` (lab/transfer.py:125) takes each line's plateau
-      centre out of the family's whole grid, but `Row` holds the setting, its t and its answer only, so a fit chosen
-      from 27 settings reads like a published rule tried once. Root: `Row` carries `tried`, the settings its setting was
-      chosen from (the grid's size; 1 for a rule as published), and `report` shows it in the table and the data. Gate,
-      written first: a three-setting family fitted on one line gives rows that each name 3 settings tried, and a published
-      rule's rows name 1. Model: sonnet.
+- [x] **A transfer row names how many settings its fit was picked from**
       {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
-- [x] **The board chooses each line's plateau once** (card writer, Wed 9 Dec 18:xx; speed-up, pattern 26; canon A2, no
-      second path to one answer): `trawl_board.judge` (lab/trawl_board.py:125) calls `plateau.choose` only to name the
-      line, then `_judged` calls it again on the same surface, so every row on every line of the store's 3,541 lays out
-      and searches its surface twice. Root: `_judged` takes the line from the centre it chose, and `judge` chooses
-      nothing itself; every board row reads as before. Gate, written first: judging one surface asks `plateau.choose`
-      once, and its winner is unchanged. Model: haiku.
+- [x] **The board chooses each line's plateau once**
       {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
-- [x] **A line's prices are made once for the desk's five rules, never once per rule** (card writer, Wed 9 Dec 19:0x;
-      speed-up, pattern 26, the same input re-made per caller): `cell._held` (lab/cell.py:303) calls `grid.prices(bars)`
-      for each of the five on the same line and window, and `prices` turns every bar's high, low and close into exact
-      whole steps: measured 24 ms on 5,000 bars against about 2 ms for each rule's `grid.held`, so five cells on one line
-      spent about 36% of their time making the same arrays five times. Root, beside the data memo `_HASHED` and in the
-      same way (one line at a time, keyed by the source bars object and its end): the cell keeps the last line's
-      `grid.Prices` and hands it to each of the five; a different bars object or end makes them anew. Gate, written
-      first: five cells of the five on one line and one window call `grid.prices` once, and each record equals the
-      record made without the memo. Model: sonnet.
+- [x] **A line's prices are made once for the desk's five rules, never once per rule**
       {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
 - [x] **A pass killed outright is named by the next pass, never left silent** (card writer, Wed 9 Dec 19:0x; pattern 10,
       the silent failure; STATUS GRID found, not fixed: 'Busy flag stale if a pass is killed outright'): seen today, the
@@ -2053,6 +1996,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Wanted: `_resume` and `rows` read the journal line by line, stopping at the last whole line, and the sweep's count of finished cells is a count, never a list of rows. The same rows, the same resume point, the same refusal of a garbled line by journal and line number. Gate, written first: a journal of 20,000 lines is resumed and counted with every whole-file read of it refused, and gives the rows it gave before; a stop cut through its last line leaves that line out as now. Fix at root, never a patch: no cap, no sampling. Delete more lines than are written. Model: sonnet.
       His words, 13 Dec: "fix at root not patch".
       {id: grid-journal-read-by-line; outcome: ag; evidence: his-2026-12-13, ladder-epon-2026-12-11-worker-idle; files: lab/batch.py, lab/sweep.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_is_resumed_and_counted_a_line_at_a_time_never_read_whole}
+- [ ] **A second chain over one set is refused by name while the first is running, so two chains never write one results file and register** Must be true: when a set's chain is already running and its heartbeat is fresh, a second chain over the same set is refused at once, in words that name it a chain and quote its heartbeat, and runs no cell. A finished chain, or one silent for more than four beats, refuses nothing.
+      Seen failing: 12 Dec 13:48: the grid-held set's chain ran beside a live pass; the refusal then in force read only the set's own heartbeat, so two chains of one set would have written the same results, heartbeat and register together.
+      Done when: the test plants a set whose chain heartbeat is fresh and unfinished and sees it refused by name with no cell run; the same heartbeat finished, or older than four beats, lets the chain run. A6 blind review. Net lab lines not up. Model: sonnet.
+      {id: grid-chain-refuses-a-live-chain; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_asked_beside_a_live_chain_is_refused_by_name}
+- [ ] **PLUMB 3c-i: the daily book is in pounds at each day's rate, and stays right over a bank holiday and a split** Must be true: each day's account return is in pounds at that day's rate; a day with no pound rate is named and refused, never guessed; a day the market is shut carries the holding unchanged; a split changes the shares but not the value held, and a commission is charged on the shares as they traded that day, before any later split. This re-cuts the set-aside box grid-judge-book-hard-days, whose dead-line and ten-copies parts are carded after this lands.
+      Seen failing: 13 Dec: the set-aside box ended blocked because it held five things at once; the book was only shown right in one currency, so a dollar fund or a split day was unproven.
+      Done when: the separate plain calculation in the test still agrees to the penny on 20 seeded markets with pounds and dollars, a bank holiday and a split; a day with no rate is named in the refusal; one split left out on purpose is caught by the penny. A6 blind review.
+      {id: grid-judge-book-currencies-and-splits; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-one-daily-book; files: manifest/grid.toml, lab/judge_book.py, tests/unit/test_lab_judge_book.py; check: tests/unit/test_lab_judge_book.py::test_the_book_is_in_pounds_at_each_days_rate_and_right_over_a_holiday_and_a_split}
 
 ### The rungs lane's book
 
