@@ -38,6 +38,11 @@ def test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_wait
             )
 
 
+def test_the_kind_of_a_finding_is_answered_to_the_job_that_asks_it_for_every_kind() -> None:
+    for kind in Kind:  # the job calls `quality.kind(finding)`; the words never change the answer
+        assert quality.kind(Finding(MISLEADING, kind)) == TREAT[kind].label
+
+
 def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_whether_it_alarms(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

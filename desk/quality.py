@@ -38,6 +38,7 @@ from desk.gateway import Known
 from desk.keeper_receipt import RECEIPTS
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.quality_kinds import TREAT, Finding, Kind
+from desk.quality_kinds import kind as kind
 from desk.spans import EPOCH, FIVE, SPANS, Five, Timed
 from desk.store import AGREE, Answer, Bar, Refused
 from desk.store import _clean as cleaned
@@ -693,8 +694,7 @@ def woken(said: Finding, seen: frozenset[str]) -> tuple[str, str]:
     """The kind of the worst red cell in a freshness line and the model it wakes."""
     if said.kind is Kind.FRESH:
         raise ValueError(f"a red freshness line names no worst cell's kind: {said!r}")
-    red_kind = TREAT[said.kind].label
-    return red_kind, escalate(red_kind, seen)
+    return kind(said), escalate(kind(said), seen)
 
 
 def watch(
