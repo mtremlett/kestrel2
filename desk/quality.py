@@ -334,7 +334,7 @@ def monitor(
     local: backfill.Ask | None = None,
     limit: float = MONITOR_SECONDS,
     clock: Callable[[], float] = clocks.monotonic,
-) -> str:
+) -> Finding:
     """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
     one line saying green, or what stays red, ending with the run's own time. The whole run has
     one deadline (pattern 24): past `limit` seconds no line or day begins in any step,
@@ -371,8 +371,9 @@ def monitor(
     said = f"{len(wrote)} bars backfilled, {sum(n for n, _ in built)} rolled up, {score}"
     told = named(path, every, today, kept) + f" at {now:%Y-%m-%dT%H:%MZ}"
     if not red:
-        return f"quality: green, {len(every)} lines, {said}{told}"
-    return f"quality: RED, {said}; {'; '.join(red)}; unfilled {backfill.refusals(unfilled)}{told}"
+        return Finding(f"quality: green, {len(every)} lines, {said}{told}", Kind.FRESH)
+    red_said = f"quality: RED, {said}; {'; '.join(red)}; unfilled {backfill.refusals(unfilled)}"
+    return Finding(red_said + told, Kind.FAULT)
 
 
 def register(path: Path, lines: Iterable[Line]) -> tuple[str, list[str]]:
@@ -419,6 +420,7 @@ def check_records(path: Path, lines: Iterable[Line], ask: backfill.Ask, now: dat
     return red
 
 
+BROKER_DOWN_HEAD = "data quality "  #: a broker finding opens so; hover and alarm share it
 GOLDEN = ("SPY", "QQQ", "VUAG", "IITU")  #: always green, or the table says why (his 22 Nov)
 OFFERED = {"VUAG": ("1m", "15m", "30m", "4h")}  #: spans a line's venue never supplies: not a gap
 HOVER_SPANS = ("5m", "15m", "30m", "1h", "4h", "daily", "1wk", "1m")  #: every span, as stored
@@ -630,7 +632,7 @@ def hover(
     if broker is not None and not broker.ready:
         restart = broker.state is gateway.State.RESTARTING
         began, red = f"{since or now:%H:%M}", "UNKNOWN" if restart else "RED"
-        said = f"data quality {red}: broker unreachable since {began}: {broker.words}"
+        said = f"{BROKER_DOWN_HEAD}{red}: broker unreachable since {began}: {broker.words}"
         return Finding(said, Kind.BROKER_RESTART if restart else Kind.BROKER_DOWN), False
     if emptied is not None:
         gone = f"{emptied.venue} round kept no line since {emptied.since.isoformat()}"
@@ -673,7 +675,7 @@ def alarm(
     if quiet(why):  # the Gateway's own restart: no red, no word, the run's state kept
         return since, sent, None
     if why.kind is Kind.BROKER_DOWN:  # a line already red says so once
-        why = Finding(why.removeprefix("data quality RED: "), why.kind)
+        why = Finding(why.removeprefix(f"{BROKER_DOWN_HEAD}RED: "), why.kind)
     if since is None or sent is None:
         return now, now, f"data quality RED: {why}"
     if now - sent >= REMIND:
@@ -728,6 +730,11 @@ def watch(
     return told
 
 
+def exit_code(said: Finding) -> int:
+    """The job's and the record's exit: 0 only for a kind that is green, whatever its words say."""
+    return 0 if TREAT[said.kind].green else 1
+
+
 def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
     """THE QUALITY JOB over every line of the database in home: the monitor with the broker, the
     archive and (when given) a local daily source; its one line printed, 0 only when green.
@@ -745,14 +752,17 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
         local,
     )
     sys.stdout.write(f"{said}\n")
-    return 0 if " green," in said else 1
+    return exit_code(said)
 
 
-def record_run(home: Path, ask: backfill.Ask, now: datetime) -> str:
+def record_run(home: Path, ask: backfill.Ask, now: datetime) -> Finding:
     """The record run: `check_records` over the hot store, its one line (`RED: ` and the reasons
     when red, else `green`, then ` at YYYY-MM-DDTHH:MMZ`, the run's time) appended to the record."""
     red = check_records(home / keeper.HOT, LINES, ask, now)
-    said = ("RED: " + "; ".join(red) if red else "green") + f" at {now:%Y-%m-%dT%H:%MZ}"
+    said = Finding(
+        ("RED: " + "; ".join(red) if red else "green") + f" at {now:%Y-%m-%dT%H:%MZ}",
+        Kind.FAULT if red else Kind.FRESH,
+    )
     with (home / dict(command.JOB_RECORDS)["the quality record"]).open(
         "a", encoding="utf-8"
     ) as kept:
@@ -777,7 +787,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["record"]:
         said = record_run(home, backfill._broker(home, now), now)
         sys.stdout.write(f"record: {said}\n")
-        sys.exit(1 if said.startswith("RED") else 0)
+        sys.exit(exit_code(said))
     if sys.argv[1:2] == ["rolloff"]:
         gone, left = quality_rolloff.rolloff(Path(sys.argv[2]), home)
         sys.stdout.write(f"rolloff: {len(gone)} duplicates deleted; for his yes: {left}\n")

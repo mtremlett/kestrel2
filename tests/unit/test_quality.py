@@ -764,7 +764,11 @@ def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(
     monkeypatch.setattr(backfill, "_broker", lambda _h, _n: refuse)
     monkeypatch.setattr(quality, "POLLED_LINES", (SPY, studied))
     monkeypatch.setattr(quality, "LINES", (SPY,))
-    monkeypatch.setattr(quality, "monitor", lambda *a: " green," * (not listen(*a[:2])))
+    monkeypatch.setattr(
+        quality,
+        "monitor",
+        lambda *a: Finding(" green,", Kind.FAULT if listen(*a[:2]) else Kind.FRESH),
+    )
     monkeypatch.setattr(quality, "check_records", listen)
     quality.run(tmp_path, NOW)
     quality.record_run(tmp_path, refuse, NOW)
