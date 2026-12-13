@@ -18,6 +18,7 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock, call
 
 import pytest
 from test_lab_ladder import (  # noqa: F401 - eased_off is used by name
@@ -51,6 +52,7 @@ from lab import (
     verdict,
 )
 from lab.batch import Bars
+from lab.ladder_parts import Handed
 
 CLOCK = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
 PLENTY = lambda: (2**36, 2**36)  # noqa: E731  #: free memory read at every ended task
@@ -91,19 +93,20 @@ def test_the_pool_writes_the_serial_runs_rows_in_its_order_and_a_workers_break_i
 
 
 @pytest.mark.usefixtures("eased_off")  #: its units are the off ladder's, with no placebo rung
-def test_a_unit_is_one_lines_one_fold_so_one_lines_history_spreads_over_the_workers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_cells_window_and_fold_years_are_warmed_by_one_task_reading_its_bars_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
+    """A unit is one cell: its window and its five fold years warmed by one task that reads the
+    line once; a pooled plan warms the window alone, as no line runs folds there."""
     (one,) = _cells(VUSA)
     cut = ladder_pool.units([one, *_cells(ISF)])
-    assert len(cut) == 2 * (1 + folds.YEARS) and len({u for u in cut}) == len(cut)
-    assert [y for c, y in cut if c == one] == [None, *range(2021, 2026)]  # five folds, one cell
-    monkeypatch.setitem(ladder_pool._held, "bars", _book())  #: warmed here, as a worker would:
+    assert len(cut) == 2 and [c for c, _ in cut][0] == one
+    assert cut[0][1] == tuple(range(2021, 2026)) and len({u for u in cut}) == len(cut)
+    assert [y for _, y in ladder_pool.units([one], pooled=True)] == [()]
+    door = Mock(side_effect=_book())
+    monkeypatch.setitem(ladder_pool._held, "bars", door)
     with tape.on(tmp_path):  #: a spawned worker (Windows) never sees the switch set off above
-        for unit in (u for u in cut if u[0] == one):
-            ladder_pool._warm(unit)
-    warmed = len(list(tmp_path.glob("*.tape")))
-    assert 1 <= warmed <= 2  # the line, and its market where reached: never a tape per fold
+        ladder_pool._warm(cut[0])
+    assert door.mock_calls.count(call(one.line)) == 1, "its line is read once for all six"
+    assert 1 <= len(list(tmp_path.glob("*.tape"))) <= 2  # the line, and its market: no tape a fold
 
 
 def test_a_stop_planted_after_the_first_unit_ends_the_pass_there_and_a_stale_one_changes_nothing(
@@ -361,13 +364,16 @@ def test_the_pool_starts_its_workers_one_way_on_every_machine(
     assert started == ["spawn"] and "1 judged now" in said
 
 
-def _planted_book(parked: Path, dies: bool) -> Bars:
+def _planted_book(parked: Path, dies: bool, heals: Path | None = None) -> Bars:
     """What each worker makes for itself, planted: judging rule `trend_50_200` parks the worker
-    for good at 0 CPU, or (`dies`) ends its process. Only a worker calls this."""
+    for good at 0 CPU, or (`dies`) ends its process, until `heals` is written. Each judging of a
+    cell is a line of `judged.log` beside `parked`. Only a worker calls this."""
     one = ladder._one
 
     def planted(c: Any, *args: Any) -> Any:
-        if c.strategy != "trend_50_200":
+        with (parked.parent / "judged.log").open("a") as log:
+            log.write(c.strategy + "\n")
+        if c.strategy != "trend_50_200" or (heals and heals.exists()):
             return one(c, *args)
         if dies:
             os._exit(1)
@@ -388,72 +394,87 @@ def _three_groups() -> list[Any]:
 FAULT_AT = datetime(2026, 11, 14, 9, tzinfo=UTC)
 
 
-def test_a_planted_hung_worker_ends_the_set_naming_its_group(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The set ENDS (O342): the hung group is named, its workers ended, a fresh pool judges the
-    rest. No timing: the clock stands still until the worker is parked, then leaps."""
-    parked, ended, ticks = tmp_path / "parked", tmp_path / "ended", itertools.count(1)
-    beats, kill = list[int](), ladder_pool.Yielding.kill
-
-    def clock() -> float:
-        return next(ticks) * ladder_pool.IDLE if parked.exists() and not ended.exists() else 0.0
+def _hung(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mends: bool, dies: bool = False
+) -> tuple[str, list[Any]]:
+    """A run whose rule `trend_50_200` hangs (or `dies`) its worker until the first kill (`mends`)
+    or for good, the clock leaping once parked: the line told, then rows, judged log, beats."""
+    tmp_path.mkdir(exist_ok=True)
+    parked, ticks, beats = tmp_path / "parked", itertools.count(1), list[int]()
+    healed, kill = tmp_path / "healed", ladder_pool.Yielding.kill
 
     def killed(pool: ladder_pool.Yielding) -> None:
         beats.append(pool.beats.value)
         kill(pool)
-        ended.write_text("x")
+        parked.unlink(missing_ok=True)
+        healed.write_text("x") if mends else None
 
-    monkeypatch.setattr(ladder_pool.Yielding, "kill", killed)
-    said = ladder_pool.run(
-        tmp_path / "run",
-        partial(_planted_book, parked, False),
-        {},
-        _three_groups(),
-        CLOCK,
-        size=1,
-        memory=PLENTY,
-        clock=clock,
-        faulted_at=lambda: FAULT_AT,
-    )
-    first, hung, after = _rows(tmp_path / "run")
-    assert "answer" in first and "answer" in after  #: kept before, and the set went on
-    assert "no progress for 1800 s" in hung["error"] and hung["tried"] == FAULT_AT.isoformat()
-    assert "FAULT: trend_50_200 on ISF: no progress" in said and "1 could not be judged" in said
-    assert len(beats) == 1 and beats[0] > 0  #: a spawned worker's heartbeat reached the parent
+    with monkeypatch.context() as patched:
+        patched.setattr(ladder_pool.Yielding, "kill", killed)
+        said = ladder_pool.run(
+            tmp_path / "run", partial(_planted_book, parked, dies, healed), {}, _three_groups(),
+            CLOCK, size=1, memory=PLENTY, faulted_at=lambda: FAULT_AT,
+            clock=lambda: next(ticks) * ladder_pool.IDLE if parked.exists() else 0.0,
+        )  # fmt: skip
     assert multiprocessing.active_children() == []  #: every worker ended: its memory is freed
+    return said, [*_rows(tmp_path / "run"), (tmp_path / "judged.log").read_text().split(), beats]
 
 
-def test_a_worker_that_dies_names_its_group_and_the_set_goes_on(tmp_path: Path) -> None:
-    said = ladder_pool.run(
-        tmp_path,
-        partial(_planted_book, tmp_path / "x", True),
-        {},
-        _three_groups(),
-        CLOCK,
-        size=1,
-        memory=PLENTY,
+def test_a_planted_hung_worker_ends_the_set_naming_its_group(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the plan  # fmt: skip
+    """The set ENDS (O342): the hung group is named, its workers ended, a fresh pool judges the
+    rest; asked once more, it hangs again: its FAULT says both endings."""
+    said, (first, after, hung, _, beats) = _hung(tmp_path, monkeypatch, mends=False)
+    assert "answer" in first and "answer" in after  #: kept before, and the set went on
+    assert (
+        hung["error"].count("no progress for 1800 s") == 2 and hung["tried"] == FAULT_AT.isoformat()
     )
-    first, dead, after = _rows(tmp_path)
+    assert "FAULT: trend_50_200 on ISF: no progress" in said and "1 could not be judged" in said
+    assert len(beats) == 2 and beats[0] > 0  #: a spawned worker's heartbeat reached the parent
+
+
+def test_a_hung_rule_is_judged_once_more_and_no_other_rule_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
+    """Red record 11 Dec 23:49: one hung rule faulted 1,965 cells. It goes to the back and is asked
+    once more, its first reason kept (above); healed by then, it is judged. No other rule is asked
+    again, healed or not. A worker that dies is asked once more too, and named in its FAULT."""
+    said, (first, after, dead, *_) = _hung(tmp_path / "dies", monkeypatch, False, dies=True)
     assert "answer" in first and "answer" in after and "BrokenProcessPool" in dead["error"]
-    assert "FAULT: trend_50_200 on ISF: BrokenProcessPool" in said
+    assert "FAULT: trend_50_200 on ISF: BrokenProcessPool" in said  #: the last, asked once more
+    for mends in (False, True):
+        said, rows = _hung(tmp_path / str(mends), monkeypatch, mends)
+        assert rows[-2].count("trend_50_200") == 2 and rows[-2].count("breakout_20_10") == 2
+        assert mends == (all("answer" in row for row in rows[:3]) and "FAULT" not in said)
 
 
-def test_a_planted_raising_end_names_its_group_and_frees_the_slot(tmp_path: Path) -> None:
-    """`Yielding._end` runs as a future callback, so what it raised was swallowed and its slot
-    never freed: a pool of one waited on a queue nothing dispatched."""
-    reads = iter(range(99))
+def test_a_planted_raising_end_names_its_group_and_frees_the_slot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the plan  # fmt: skip
+    """`Yielding._end` runs as a callback, so what it raised was swallowed and its slot never freed.
+    The first end of each pool breaks, in both asks (the FAULT names the group, both ends in the
+    read's words) or the first only (the second ask judges it)."""
+    init, armed, breaks = ladder_pool.Yielding.__init__, [0], list[int]()
 
     def memory() -> tuple[int, int]:
-        if next(reads) == 1:
+        if armed[0] > 0:
+            armed[0] -= 1
             raise RuntimeError("the memory read broke")
         return 2**36, 2**36
 
-    two = _three_groups()[:2]  #: one group a rule, as every set lists them
-    said = ladder_pool.run(tmp_path, _book, {}, two, CLOCK, size=1, memory=memory)
-    first, *rest = _rows(tmp_path)
-    assert "the memory read broke" in first["error"] and all("answer" in row for row in rest)
-    assert "FAULT: breakout_20_10 on VUSA: RuntimeError: the memory read broke" in said
+    def fresh(pool: ladder_pool.Yielding, *args: Any) -> None:
+        armed[0] = 0  #: its own start's read is never the broken one
+        init(pool, *args)
+        armed[0] = breaks.pop(0)
+
+    monkeypatch.setattr(ladder_pool.Yielding, "__init__", fresh)
+    for both in (True, False):
+        breaks[:] = [1, 1 if both else 0, 0]
+        said = ladder_pool.run(
+            tmp_path / str(both), _book, {}, _three_groups(), CLOCK, size=1, memory=memory
+        )
+        rows = _rows(tmp_path / str(both))
+        broke = [r for r in rows if "error" in r]
+        assert [r["cell"][0] for r in broke] == ["breakout_20_10"] * 2 * both  #: the rule awaited
+        assert all("answer" in r for r in rows if "error" not in r) and ("FAULT" in said) == both
+        for r in broke:  #: the rule asked once more: both ends, in the read's words, in its line
+            assert r["error"].count("RuntimeError: the memory read broke") == 2
+            assert "FAULT: " + r["error"] in said
 
 
 def _no_book() -> Bars:
@@ -497,8 +518,8 @@ def test_a_worker_beats_after_each_cell_it_judges_and_each_part_it_warms(
     cells = [*_cells(VUSA, ISF)]
     ladder_pool._group((cells, cells, (1, 1, False), [None, None], FAULT_AT, Path("unused")))
     assert len(beats) == 2
-    ladder_pool._warm((cells[0], 2023))  #: a fold year: in-sample and out-of-sample
-    assert len(beats) == 4
+    ladder_pool._warm((cells[0], (2023,)))  #: its window, then a fold year's two parts
+    assert len(beats) == 5
 
 
 def test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells(
@@ -537,7 +558,7 @@ def test_a_worker_holds_no_lines_bars_after_its_group_ends(monkeypatch: pytest.M
             assert all("key" in row for row in pool.submit(ladder_pool._group, task).result()[0])
             assert not cell._HASHED, f"after {n} cells' groups a worker holds {len(cell._HASHED)}"
             for c in group:
-                pool.submit(ladder_pool._warm, (c, None)).result()
+                pool.submit(ladder_pool._warm, (c, ())).result()
                 assert not cell._HASHED, "a warm-up's bars are held after it ends"
         monkeypatch.setitem(ladder_pool._held, "bars", lambda _: EDGE)  #: bars the door holds
         pool.submit(ladder_pool._group, task).result()
@@ -565,6 +586,61 @@ def test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_row
         watch = ladder_pool.Watch(pool.progress, lambda: 0.0)
         ((_, rows),) = ladder_pool._read(pool, [task], watch)
     assert rows == serial and pool.most == 3 and pool.ended >= 3
+
+
+def test_a_rule_with_one_slow_line_leaves_no_worker_idle_while_lines_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One slice held for as long as we like: the other worker still judges every other slice,
+    and the rows come back in the group's order once it is let go."""
+    (one,) = _cells(VUSA)
+    group = [replace(one, end=one.end - timedelta(days=k)) for k in range(8)]
+    task: Any = (group, group, (1, 1, False), [None] * 8, FAULT_AT, Path("unused"))
+    release, finished, seen = threading.Event(), threading.Event(), []
+    monkeypatch.setattr(ladder_pool, "_warm", lambda _: None)
+
+    def judge(part: Any) -> Any:
+        if part[0][0] is group[0]:
+            assert release.wait(30), "the slow slice was never let go"
+        else:
+            seen.append(part[0][0])
+            finished.set() if len(seen) == len(group) - 1 else None
+        return [{"cell": batch.row(c)} for c in part[0]], Handed()
+
+    monkeypatch.setattr(ladder_pool, "_group", judge)
+    got: list[Any] = []
+    with ThreadPoolExecutor(2) as inner:
+        pool = ladder_pool.Yielding(inner, 2, PLENTY)  # type: ignore[arg-type]
+        watch = ladder_pool.Watch(pool.progress, lambda: 0.0)
+        reader = threading.Thread(target=lambda: got.extend(ladder_pool._read(pool, [task], watch)))
+        reader.start()
+        every_other = finished.wait(30)
+        release.set()
+        reader.join(30)
+    assert every_other, "a worker sat idle while slices waited behind the slow one"
+    assert [r["cell"] for r in got[0][1]] == [batch.row(c) for c in group]
+
+
+def test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: E501 - name fixed by the card  # fmt: skip
+    """The counts line says SLOW, and the cells an hour, once a pass judges under FLOOR of them an
+    hour (the heartbeat says the speed too); a pass that judged none, all kept, has no speed. The
+    pass's own clock is stepped: no real wait."""
+    monkeypatch.setattr(ladder_pool, "IDLE", 1e18)  #: the stepped clock is no idleness
+
+    def run(home: str, step: float) -> str:
+        ticks = itertools.count(1)
+        return ladder_pool.run(
+            tmp_path / home, _book, {}, _cells(VUSA, ISF), CLOCK, size=1, memory=PLENTY,
+            clock=lambda: next(ticks) * step,
+        )  # fmt: skip
+
+    slow = run("slow", 10_000.0)
+    assert "SLOW" in slow and f"under {ladder_pool.FLOOR:,}" in slow
+    assert "SLOW" not in run("fast", 1e-9)
+    beat = tmp_path / "slow" / ladder.FOLDER / f"{ladder.FIRST.tag}.heartbeat.json"
+    assert json.loads(beat.read_text("utf-8"))["cells_an_hour"] < ladder_pool.FLOOR
+    kept = run("slow", 10_000.0)  #: the same cells again
+    assert "0 judged now, 2 kept" in kept and "SLOW" not in kept
 
 
 def test_a_hang_is_named_by_the_rule_in_the_worker_not_the_one_waited_for() -> None:
@@ -622,25 +698,23 @@ def test_a_worker_dying_in_a_later_rules_warm_up_never_faults_the_group_waited_f
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A break fails every pending future, so on two workers it names no one: nothing is faulted,
-    one worker takes up alone, and its break names exactly its one task."""
+    one worker takes up alone, and its break names exactly its one task. One that does not come
+    back (once, then healed) faults nothing at all."""
     sizes, two = _sizes(monkeypatch), _three_groups()[:2]
-    book = partial(_warm_crash_book, None)
-    said = ladder_pool.run(tmp_path, book, {}, two, CLOCK, size=2, memory=PLENTY)
+    said = ladder_pool.run(
+        tmp_path, partial(_warm_crash_book, None), {}, two, CLOCK, size=2, memory=PLENTY
+    )
     rows = {row["cell"][0]: row for row in _rows(tmp_path)}
     healthy, dead = rows["breakout_20_10"], rows["trend_50_200"]
     assert "answer" in healthy, healthy.get("error")
     assert "BrokenProcessPool" in dead["error"]
     assert "FAULT: trend_50_200 on ISF: " in said and "FAULT: breakout" not in said
-    assert sizes == [2, 1, 2]  #: narrowed to find it, then its normal size again
-
-
-def test_a_break_that_does_not_come_back_faults_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sizes, two = _sizes(monkeypatch), _three_groups()[:2]
-    book = partial(_warm_crash_book, tmp_path / "crashed")
-    said = ladder_pool.run(tmp_path / "run", book, {}, two, CLOCK, size=2, memory=PLENTY)
-    assert all("answer" in row for row in _rows(tmp_path / "run")) and "FAULT" not in said
+    #: narrowed to find it, its normal size, then once more for the dead rule: found again
+    assert sizes == [2, 1, 2, 1, 2]
+    sizes.clear()
+    book, home = partial(_warm_crash_book, tmp_path / "crashed"), tmp_path / "run"
+    said = ladder_pool.run(home, book, {}, two, CLOCK, size=2, memory=PLENTY)
+    assert all("answer" in row for row in _rows(home)) and "FAULT" not in said
     assert sizes[:2] == [2, 1] and "2 judged now" in said
 
 

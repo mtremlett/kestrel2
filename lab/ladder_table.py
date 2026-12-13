@@ -61,7 +61,7 @@ def publish(
     todo, rules, rows = whole
     named = f"{len(rules)} of {len(rules) + len(left)} rules judged whole, {', '.join(left)}"
     short = [f"CUT SHORT: {named} not yet"] if left else []  #: said in the table and the reply
-    count = trials.count(home / FOLDER / f"{plan.stem}.trials.jsonl", plan.question)
+    count = trials.held(home / FOLDER / f"{plan.trials_stem}.trials.jsonl")
     stop, shown = faults(rows)  #: over 1% of the cells FAULT, baskets aside: withheld (L20)
     behind = [known(bars)] if plan.known else []  #: EPON's known answer, its line and its fate
     stop, shown = stop + [k for k, met in behind if not met], shown and all(m for _, m in behind)

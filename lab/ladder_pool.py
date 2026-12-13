@@ -2,10 +2,10 @@
 in workers at below-normal priority, as many as the cores and the FREE MEMORY allow
 (R-RUNNER-203). The rows are the serial run's, in its order, written by the parent alone; a
 worker reads the bars itself and keeps its simulations as tapes (`lab/tape.py`). A GROUP is a
-run of consecutive cells of one rule, cut to a slice a worker (`_slices`) so all of them judge it
+run of consecutive cells of one rule, cut to four slices a worker (`_slices`), all judging it
 at once. A cell whose judging breaks in a worker is that cell's FAULT row, never the set's end.
 
-THE UNIT OF WORK (R-RUNNER-166) is a rule's line in one fold: warmed, one task each, kept as
+THE UNIT OF WORK (R-RUNNER-166) is a rule's line, its window and folds: warmed, one task, kept as
 tapes, so a group reads tapes instead of simulating. The warm runs `AHEAD` rules before it.
 
 A RUNNING PASS SAYS WHERE IT IS (his 10 Dec): every process dumps its stack to
@@ -57,8 +57,9 @@ Task = tuple[
     datetime,
     Path,
 ]
+SLICES_A_WORKER = 4  #: a rule's group is cut to this many slices a worker
 AHEAD = 2  #: rules warmed before the one whose group is being read
-Unit = tuple[Cell, int | None]  #: a line's cell and one fold's year, or None for its whole window
+Unit = tuple[Cell, tuple[int, ...]]  #: a line's cell and the fold years warmed beside its window
 Held = tuple[Callable[[], Bars], Rates, Path]  #: bars, rates and the ladder's folder
 _held: dict[str, Any] = {}  #: a worker's bars and rates, set once as it starts
 _kept = ExitStack()  #: holds the worker's tape context open
@@ -72,6 +73,7 @@ BROKE = "worker"  #: the rung a cell FAULTs at when its worker broke judging it
 STACKS = "stacks"  #: the folder in the ladder's where each process of a pass dumps its stack
 STACK_SECONDS = 600.0  #: how often each process of a pass dumps where it waits
 BEAT_SECONDS = 120.0  #: how often the parent writes the pass's heartbeat
+FLOOR = 59_000  #: cells an hour under which a pass says SLOW (39,674 measured beside a pass)
 
 
 class Stopped(Exception):
@@ -97,15 +99,19 @@ class Heart:
     """The pass's heartbeat, at most every BEAT_SECONDS: `<tag>.heartbeat.json` with the moment, the
     group in hand, cells done of planned, tasks ended and seconds since a worker last beat."""
 
-    def __init__(self, path: Path, left: list[Task], wall: Callable[[], datetime]) -> None:
-        self.path, self.left, self.wall = path, left, wall
+    def __init__(
+        self, path: Path, left: list[Task], wall: Callable[[], datetime], tally: Counter[str]
+    ) -> None:
+        self.path, self.left, self.wall, self.tally = path, left, wall, tally
         self.planned, self.last = sum(len(t[0]) for t in left), -math.inf
+        self.began: float | None = None  #: the clock at the first look
 
     def __call__(self, seen: tuple[int, int], now: float) -> None:
         """Write, unless written under BEAT_SECONDS ago; always once every group is done."""
         if self.left and now - self.last < BEAT_SECONDS:
             return
         self.last, (ended, beat) = now, seen
+        self.began = now if self.began is None else self.began
         group = self.left[0][0] if self.left else []
         said = {
             "at": self.wall().isoformat(),
@@ -113,10 +119,18 @@ class Heart:
             "lines": sorted({c.line.symbol for c in group}),
             "done": self.planned - sum(len(t[0]) for t in self.left),
             "planned": self.planned,
+            "cells_an_hour": self.speed(now),
             "tasks_ended": ended,
             "worker_beat_seconds_ago": (time.monotonic_ns() - beat) / 1e9 if beat else None,
         }
         _tell(self.path, json.dumps(said))
+
+    def speed(self, now: float) -> int | None:
+        """Cells this pass judged an hour since its first look (one kept is no speed), or None."""
+        done = self.tally["judged"]
+        if self.began is None or done == 0 or now <= self.began:
+            return None
+        return round(done * 3600 / (now - self.began))
 
 
 def _tell(path: Path, text: str) -> None:
@@ -387,13 +401,13 @@ def _begin(
 _rule_kept: dict[str, Any] = {}
 
 
-def units(cells: Sequence[Cell]) -> list[Unit]:
-    """A rule's cells cut to units: each cell's whole window, then one per fold year, which
-    `lab/folds.py`'s `pool` takes as the last YEARS whole years before the cell's end."""
+def units(cells: Sequence[Cell], pooled: bool = False) -> list[Unit]:
+    """A unit per cell: its whole window and, unless the plan is pooled (no line runs folds
+    there), the fold years `lab/folds.py`'s `pool` takes: the last YEARS whole years."""
     out: list[Unit] = []
     for c in cells:
         last = c.end.year if c.end >= date(c.end.year, 12, 31) else c.end.year - 1
-        out += [(c, None), *((c, y) for y in range(last - YEARS + 1, last + 1))]
+        out.append((c, () if pooled else tuple(range(last - YEARS + 1, last + 1))))
     return out
 
 
@@ -412,14 +426,16 @@ def _parts(made: Cell, own: Sequence[Any], year: int | None) -> list[Cell]:
 
 
 def _warm(unit: Unit) -> None:
-    """One unit's simulations, kept as tapes by `_begin`'s context. A break is not told here: the
-    group meets it again in its own cell and says it as that cell's row."""
-    c, year = unit
+    """One unit's simulations, kept as tapes by `_begin`'s context: its window's, then each fold
+    year's, the line read once. A break is not told here: the group meets it again in its own
+    cell and says it as that cell's row."""
+    c, years = unit
     try:
         made, own, _ = ladder._resolve(c, _held["bars"])
-        for part in _parts(made, own, year):
-            cell.run(part, own)
-            _beat()
+        for year in (None, *years):
+            for part in _parts(made, own, year):
+                cell.run(part, own)
+                _beat()
     except Exception:  # noqa: BLE001 - the cell's group meets it and records it as its row
         return
 
@@ -465,9 +481,10 @@ def _group(task: Task) -> tuple[list[verdict.Row], Handed]:
 
 
 def _slices(task: Task, size: int) -> list[Task]:
-    """A group cut to at most `size` runs of consecutive cells, a task each (its own `Shared`)."""
+    """A group cut to at most `SLICES_A_WORKER` runs of consecutive cells a worker, a task each
+    (its own `Shared`), taken as each worker comes free: a slow line holds one slice."""
     group, rule_cells, tagged, was, now, folder = task
-    step = max(1, math.ceil(len(group) / size))
+    step = max(1, math.ceil(len(group) / (size * SLICES_A_WORKER)))
     cut = range(0, len(group), step)
     return [(group[i : i + step], rule_cells, tagged, was[i : i + step], now, folder) for i in cut]
 
@@ -523,7 +540,7 @@ def _read(
 
     def start(n: int) -> None:
         if n < len(tasks):
-            warm[n] = [pool.submit(_warm, u) for u in units(tasks[n][1])]
+            warm[n] = [pool.submit(_warm, u) for u in units(tasks[n][1], tasks[n][2][2])]
 
     for n in range(AHEAD):
         start(n)
@@ -596,6 +613,20 @@ def _fault(
     return said
 
 
+def _again(left: list[Task], fault: Faulted, first: dict[str, str]) -> list[Faulted]:
+    """Each rule the fault names that was not yet asked twice goes to the back of `left` and its
+    first reason is kept; one that was is returned as its own fault, both reasons said. A rule the
+    fault does not name is never moved (cause 15: one hung rule faulted 1,965 cells)."""
+    new = {rule for rule in fault.rules if rule not in first}
+    first |= dict.fromkeys(new, str(fault))
+    back = [t for t in left if _rule(t) in new]
+    left[:] = [t for t in left if _rule(t) not in new] + back
+    return [
+        Faulted(f"{first[rule]}; asked once more: {fault}", frozenset({rule}))
+        for rule in sorted(fault.rules - new)
+    ]
+
+
 def _judge(
     fresh: Callable[[int], Yielding],
     size: int,
@@ -607,12 +638,14 @@ def _judge(
     heart: Heart,
 ) -> tuple[str | None, list[str]]:
     """Every group judged, on as many pools as faults ask (pattern 20: one fault never stops the
-    set). A faulted group is not asked again this pass. A break on more than one worker faults
-    nothing: one worker takes up alone until the suspects are settled, so a break there names its
-    one task. Why the runner stopped the pass, if it did, and a line naming each faulted group."""
+    set). A faulted group is asked once more, at the back; its second end is its FAULT. A break on
+    more than one worker faults nothing: one worker takes up alone until the suspects are settled,
+    so a break there names its one task. Why the runner stopped the pass, if it did, and a line
+    naming each faulted group."""
     clock, faulted_at = clocks
     faults: list[str] = []
     suspects: frozenset[str] = frozenset()
+    first: dict[str, str] = {}  #: each rule asked once more, and why it was
     while left:
         suspects &= {_rule(t) for t in left}
         pool = fresh(1 if suspects else size)
@@ -629,7 +662,8 @@ def _judge(
                 if isinstance(fault, Broke) and pool.size > 1:
                     suspects = fault.rules
                 else:
-                    faults += _fault(left, fault, faulted_at(), out, tally)
+                    for ended in _again(left, fault, first):
+                        faults += _fault(left, ended, faulted_at(), out, tally)
                     suspects = frozenset()  #: found: the normal size again
     return None, faults
 
@@ -685,7 +719,7 @@ def run(
     tally: Counter[str] = Counter()
     size = size or workers()
     fresh = partial(_pool, memory, (make_bars, pounds, folder))
-    heart = Heart(folder / f"{plan.tag}.heartbeat.json", tasks, faulted_at)
+    heart = Heart(folder / f"{plan.tag}.heartbeat.json", tasks, faulted_at, tally)
     with results.open("ab") as out, _stacks(folder, STACK_SECONDS):
         out.truncate(last.end)
         asking, clocks = (stop, began), (clock, faulted_at)
@@ -693,9 +727,13 @@ def run(
     last.refresh()  #: the pass's own rows indexed
     if why:
         raise Stopped(why)
+    rate = heart.speed(clock())
+    slow = (
+        "" if rate is None or rate >= FLOOR else f" SLOW: {rate:,} cells an hour, under {FLOOR:,}."
+    )
     return (
         f"ladder set {plan.tag} on {size} cores: {len(todo)} cells, judged against "
         f"{count} trials: {tally['judged']} judged now, {tally['kept']} kept from before, "
         f"{tally['error']} could not be judged and are tried again next run, "
-        f"{tally['refused']} refused by the desk's sizing."
+        f"{tally['refused']} refused by the desk's sizing.{slow}"
     ) + "".join(f"\n{line}" for line in faults)

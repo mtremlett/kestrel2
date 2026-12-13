@@ -192,6 +192,16 @@ def count(register: Path, question: str) -> int:
     return len(_asked(_read(register)[0], question))
 
 
+def asked(register: Path, question: str) -> bool:
+    """Whether the question has been opened in this register."""
+    return question in _read(register)[0]
+
+
+def held(register: Path) -> int:
+    """Every trial in the register under any of its questions, each counted once."""
+    return len(_all(_read(register)[0]))
+
+
 def family(registers: Sequence[Path], rule: str) -> frozenset[str]:
     """EASING 1 (R-RUNNER-225, his 16 Nov yes): THE RULE'S FAMILY, every trial of it ever entered
     in these registers under any question: the rule at any code (its hash in the name) and each
