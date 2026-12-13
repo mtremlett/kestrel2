@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
+from typing import TypeVar
 
 from desk import book, day_send, placing
 from desk.bars_form import PLACES
@@ -21,6 +22,7 @@ from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 
+T = TypeVar("T")
 STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
 STOPS_OWED, STOPS_DONE = "stops-owed {}", "stops-done {}"  #: a pass over the stops, by venue
 STOP_LEFT = (
@@ -187,43 +189,48 @@ def _risks(
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
+def _ask(
+    lost: Lost,
+    named: Mapping[str, str],
+    call: Callable[[], T],
+    faults: tuple[type[BaseException], ...] = STOP_FAULTS,
+    left: bool = False,
+) -> tuple[T] | None:
+    """THE ONE DOOR to the broker for the stop pass (pattern 28): its answer in a tuple, or None,
+    each of `named` (id: words' start) then in `lost` with the broker's words, that line's fault
+    alone. A silent broker (TimeoutError) is asked no more: the rest are `unasked` stops, the
+    faulting call's too when `left` (it asked a list, not the stop)."""
+    why: BaseException | None = None
+    if not lost.silent:
+        try:
+            return (call(),)
+        except faults as fault:
+            why = fault
+            lost.silent = isinstance(fault, TimeoutError)
+    for name, start in named.items():
+        lost.words[name] = f"{start}: " + (
+            "not asked, the broker silent" if why is None else f"{why!r}"
+        )
+        if lost.silent and (why is None or left) and name.endswith("-stop"):
+            lost.unasked.add(name)
+    return None
+
+
 def _moved(broker: Restopping, symbol: str, name: str, level: Decimal, lost: Lost) -> bool:
-    """Whether the broker moved one line's stop to level, on its buy's own side. One it did not
-    (STOP_FAULTS) is put in `lost`, by its stop's name, with why: that line's fault alone, so every
-    other line still moves and the round goes on (pattern 20). Only a silent broker ends the pass,
-    each wait being the step's time: every stop after it is put in `lost` unasked."""
-    if lost.silent:
-        lost.words[name] = f"{symbol}: its stop not moved to {level}: not asked, the broker silent"
-        lost.unasked.add(name)
-        return False
-    try:
-        broker.restop(symbol, level, *(True,) * is_zoo(name))
-    except STOP_FAULTS as why:
-        lost.words[name] = f"{symbol}: its stop not moved to {level}: {why!r}"
-        lost.silent = isinstance(why, TimeoutError)
-        return False
-    return True
+    """Whether the broker moved one line's stop to level, on its buy's own side (_ask)."""
+    start = {name: f"{symbol}: its stop not moved to {level}"}
+    return (
+        _ask(lost, start, lambda: broker.restop(symbol, level, *(True,) * is_zoo(name))) is not None
+    )
 
 
 def _sides(
     broker: Restopping, stops: Mapping[str, tuple[str, Decimal]], lost: Lost
 ) -> list[dict[str, Decimal | int]] | None:
-    """The broker's resting stops, desk's first; None when it refused the list (STOP_FAULTS) or
-    was silent before: each stop of `stops` (by name: its line, its level) is then put in `lost`
-    with the broker's words, so it stays owed and no level is lost; a silent one is left unasked."""
-    why: BaseException | None = None
-    if not lost.silent:
-        try:
-            return [dict(side) for side in broker.sides()]
-        except STOP_FAULTS as fault:
-            why = fault
-            lost.silent = isinstance(fault, TimeoutError)
-    for name, (symbol, level) in stops.items():
-        words = "not asked, the broker silent" if why is None else f"{why!r}"
-        lost.words[name] = f"{symbol}: its stop not moved to {level}: its list of stops: {words}"
-        if lost.silent:
-            lost.unasked.add(name)
-    return None
+    """The broker's resting stops, desk's first; None: each of `stops` stays owed."""
+    start = {n: f"{s}: its stop not moved to {v}: its list of stops" for n, (s, v) in stops.items()}
+    got = _ask(lost, start, lambda: [dict(side) for side in broker.sides()], left=True)
+    return None if got is None else got[0]
 
 
 def _breakeven(
@@ -248,17 +255,9 @@ def _breakeven(
 
 
 def _unasked(broker: Broker, sale_id: str, sending: str, symbol: str, lost: Lost) -> bool | None:
-    """Whether the broker had not seen a sale's id; None, the line named in `lost`, when it could
-    not be asked: the link lost, or the broker silent (then no other question is put to it)."""
-    if not lost.silent:
-        try:
-            return broker.report(sending) is None
-        except OSError as why:  #: the link lost or the broker silent: this line's fault alone
-            lost.words[sale_id] = f"{symbol}: {sale_id} not asked of the broker: {why!r}"
-            lost.silent = isinstance(why, TimeoutError)
-            return None
-    lost.words[sale_id] = f"{symbol}: {sale_id} not asked, the broker silent"
-    return None
+    """Whether the broker had not seen a sale's id; None when it could not be asked (_ask)."""
+    got = _ask(lost, {sale_id: f"{symbol}: {sale_id}"}, lambda: broker.report(sending), (OSError,))
+    return None if got is None else got[0] is None
 
 
 def _thirds(
