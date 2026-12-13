@@ -108,6 +108,17 @@ def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     ]
 
 
+def test_a_change_to_a_module_the_world_is_lived_on_runs_the_lived_world() -> None:
+    """#5264 changed desk/broker.py and went red in test_simcity.py, which --changed never ran."""
+    check = _check_py()
+    world = "tests/unit/test_simcity.py"
+    for module in ("broker", "book", "book_parts", "day_money", "kill", "simcity_world"):
+        got = check.changed_tests([f"desk/{module}.py"])
+        assert got.count(world) == 1, f"desk/{module}.py leaves the lived world unrun: {got}"
+    for path in ("desk/quality.py", "lab/ladder.py", "docs/PLAN.md", "tests/unit/test_book.py"):
+        assert world not in check.changed_tests([path]), f"{path} runs the lived world"
+
+
 #: a session's own pull request text: what the runner's landing reads, Ticks first among it
 BODY = "Ticks: money-x\nStatus: built\nScoreboard: MONEY +1\nDecisions: none\n"
 
