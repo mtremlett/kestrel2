@@ -1,7 +1,7 @@
 """tape - THE LADDER'S EXPENSIVE STAGE, KEPT (R-RUNNER-118): a rule's trades on a line, one file
-each (a cell's shuffles, one file for all of them: `resamples`), stored compressed, keyed by
+each (a cell's shuffles, one file a run of them: `resamples`), stored compressed, keyed by
 what made them (rule's code, engine's, bars), so an edited rung runs no simulation. Written
-whole or not at all: aside, forced to disk, renamed.
+whole or not at all, and once: aside, forced to disk, then given its name if none has it.
 
 ONE SIMULATION PER LINE (R-RUNNER-169): a rule is run once on a line, from its first bar to its
 last, and every window (the first rung's, each fold's) is cut from that tape by date. A rule sees
@@ -123,8 +123,10 @@ def _write(path: Path, held: object) -> None:
     the same one first: never replaced, as Windows refuses that while another reads it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     aside = path.with_suffix(f".{os.getpid()}.new")  #: workers of a pass may share a tape
+    packed = zlib.compress(pickle.dumps(held))
+    aside.unlink(missing_ok=True)  #: one a killed worker left may be a live tape's second name
     with aside.open("wb", buffering=0) as out:
-        out.write(zlib.compress(pickle.dumps(held)))
+        out.write(packed)
         os.fsync(out.fileno())
     try:
         os.link(aside, path)
@@ -150,25 +152,30 @@ def remembered(text: str, judge: Callable[[], T]) -> T:
     return held
 
 
+def _part(whole: Path, at: int) -> Path:
+    """The file of a cell's shuffles from the place `at` on: the first has the plain name."""
+    return whole.with_suffix(f".{at}.shuffles") if at else whole
+
+
 @contextmanager
 def resamples(c: Cell, bars: Sequence[Bar], drawn: str) -> Iterator[Run]:
     """A run for the cell's resampled histories (the shuffle rung's), its n-th call answered
-    from the n-th of one tape for the cell (S5): keyed by the rule's code, the engine's, the
+    from the n-th of the cell's tape (S5): keyed by the rule's code, the engine's, the
     cell's own bars and how its histories are `drawn` (the order's seed, the drawing code), since
-    a history is a pure function of those and its place: none is hashed to find it (O410). Written
-    whole as the block ends, if it grew, even when the block is broken off, so what was run is
-    kept; with no tapes on, each history is run."""
+    a history is a pure function of those and its place: none is hashed to find it (O410). What
+    was run is kept as the block ends, even broken off, as a part named by the place it starts at:
+    a part is never written over; with no tapes on, each history is run."""
     if not _ON:
         yield lambda c, history: cell.run(c, history)
         return
     folder, run = _ON[-1][0], _ON[0][1]
     now = cell.key(c, bars)
     text = "\n".join(("resamples", rule_code(c.strategy), now.code, now.data, str(c), drawn))
-    path = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.shuffles"
+    whole = folder / f"{hashlib.sha256(text.encode()).hexdigest()}.shuffles"
     held: list[tuple[str, int, tuple[Trade, ...]]] = []
-    if path.exists():  # our own file, written whole by this module
-        held = _load(path)
-    grew, asked = [False], [0]
+    while (path := _part(whole, len(held))).exists():  # our own files, none ever empty
+        held += _load(path)
+    had, asked = len(held), [0]
 
     def resampled(c: Cell, history: Sequence[Bar]) -> Record:
         at, asked[0] = asked[0], asked[0] + 1
@@ -176,14 +183,13 @@ def resamples(c: Cell, bars: Sequence[Bar], drawn: str) -> Iterator[Run]:
             return Record(replace(now, data=held[at][0]), held[at][1], held[at][2])
         made = run(c, history)
         held.append((made.key.data, made.bars, made.trades))
-        grew[0] = True
         return made
 
     try:
         yield resampled
     finally:
-        if grew[0]:  #: every entry answers only its own history, so a part is safe to keep
-            _write(path, held)
+        if held[had:]:  #: every entry answers only its own history, so a part is safe to keep
+            _write(_part(whole, had), held[had:])
 
 
 @contextmanager

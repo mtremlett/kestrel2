@@ -5,6 +5,7 @@ were, and a stop takes up from the last tape finished."""
 from __future__ import annotations
 
 import importlib
+import os
 import pickle
 import shutil
 import sys
@@ -234,3 +235,9 @@ def test_a_tape_two_workers_write_is_kept_once_even_while_one_reads_it(tmp_path:
         tape._write(path, "the answer")
     assert path.stat().st_ino == first and tape._load(path) == "the answer"
     assert list(tmp_path.iterdir()) == [path], "nothing is left aside"
+    aside = path.with_suffix(f".{os.getpid()}.new")
+    os.link(path, aside)  #: a worker killed between naming its tape and dropping the aside
+    with pytest.raises(AttributeError):  #: a write that breaks before it writes a byte
+        tape._write(path, lambda: None)
+    tape._write(path, "another")  #: the same process id again: the live tape is never written over
+    assert tape._load(path) == "the answer" and list(tmp_path.iterdir()) == [path]
