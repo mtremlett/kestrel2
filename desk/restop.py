@@ -22,6 +22,7 @@ from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
+NOT_ASKED_MARK = "-unasked"  #: a stop left unasked by a silent broker is marked so in the levels
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 #: STP-03: (close over the buy, share of the open gain the stop holds): half at 5% up, 3/4 at 10%
 LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
@@ -38,6 +39,7 @@ class Lost:
 
     words: dict[str, str] = field(default_factory=dict)  #: by the stop's name, why
     silent: bool = False  #: the broker fell silent on one: no other is asked of in this pass
+    unasked: set[str] = field(default_factory=set)  #: stop names left unasked by that silence
 
 
 def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
@@ -184,6 +186,7 @@ def _moved(broker: Restopping, symbol: str, name: str, level: Decimal, lost: Los
     each wait being the step's time: every stop after it is put in `lost` unasked."""
     if lost.silent:
         lost.words[name] = f"{symbol}: its stop not moved to {level}: not asked, the broker silent"
+        lost.unasked.add(name)
         return False
     try:
         broker.restop(symbol, level, *(True,) * is_zoo(name))
@@ -277,14 +280,34 @@ def _rest(
     broker did not move keeps no level (it is due again next step) and is put in `lost` (_moved)."""
     sides = [dict(side) for side in broker.sides()] if due else []  #: asked only when due
     moved: dict[str, Decimal] = {}
-    for symbol, name, level, trailed in due.values():
+    #: a stop left unasked by a silent broker at the last step goes first (Python's sort is stable)
+    first = sorted(due.values(), key=lambda d: d[1].replace("-stop", NOT_ASKED_MARK) not in kept)
+    for symbol, name, level, trailed in first:
         if symbol in sides[is_zoo(name)] and _moved(broker, symbol, name, level, lost):
             kept[name] = level
             if trailed:
                 kept[name.replace("-stop", "-trail")] = level
             keep(root / book.STOPS, [book.LEVELS, *kept.items()])
             moved[symbol] = level
+    _owe(root, kept, due, lost)
     return moved
+
+
+def _owe(
+    root: Path,
+    kept: dict[str, Decimal],
+    due: Mapping[str, tuple[str, str, Decimal, bool]],
+    lost: Lost,
+) -> None:
+    """Keep a marker (`<id>-unasked`) for each stop a silent broker left unasked this pass, and
+    drop it from each due stop that was asked, so the next step asks the unasked first."""
+    marks = {name.replace("-stop", NOT_ASKED_MARK): Decimal(0) for name in lost.unasked}
+    asked = {name.replace("-stop", NOT_ASKED_MARK) for _, name, _, _ in due.values()} - marks.keys()
+    if marks.keys() - kept.keys() or asked & kept.keys():
+        for gone in asked:
+            kept.pop(gone, None)
+        kept.update(marks)
+        keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
 def move(
