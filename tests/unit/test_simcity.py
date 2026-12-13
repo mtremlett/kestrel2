@@ -37,7 +37,7 @@ from desk import (
     strategy,
     venues,
 )
-from desk.broker import Crash, Disconnected, Fault, Pretend, _Stop
+from desk.broker import RANDOM_FAULTS, Crash, Disconnected, Fault, Pretend, _Stop
 from desk.incidents.gateway_silent import STOP_SILENT
 from desk.incidents.one_line_orders import FAULTED, one_line_orders
 from desk.incidents.one_line_stops import STOPS_FAULTED, one_line_stops
@@ -138,14 +138,14 @@ def test_a_world_of_the_fourteen_months_is_lived_with_every_fault_and_the_night_
     said = (f"SIMCITY {verdict}", "2025-11-17 22:00", "1 seeded worlds, 310 days", "0 with no")
     told = (f"again {night.deaths} times", f"On {night.withheld} days", f"made {night.market}.")
     made = f"{night.trips} round trips made {night.profit} pounds"
-    for part in (*said, *told, made, *night.idle, *night.broken, *(f.value for f in Fault)):
+    for part in (*said, *told, made, *night.idle, *night.broken, *(f.value for f in RANDOM_FAULTS)):
         assert part in night.words(), f"the night did not say {part!r}: {night.words()}"
     with (root / simcity.NIGHTS).open(newline="", encoding="utf-8") as kept:
         header, row = csv.reader(kept)  #: one record for the night, each number under its name
     assert header == list(simcity.HEADER)
     assert dict(zip(header, row, strict=True)) == {
         **{"at": NOW.isoformat(), "verdict": verdict, "worlds": "1", "days": "310"},
-        **{fault.name.lower(): str(night.met[fault]) for fault in Fault},
+        **{fault.name.lower(): str(night.met[fault]) for fault in RANDOM_FAULTS},
         **{"clean": str(night.met[None]), "deaths": str(night.deaths), "bare": ""},
         **{"withheld": str(night.withheld), "trips": str(night.trips)},
         **{"profit": str(night.profit), "market": str(night.market)},
@@ -255,7 +255,7 @@ def test_the_census_names_every_part_of_the_money_path_and_the_scenarios_that_ra
         "book_fills.attributed": simcity.TRIPS,
         "book.chains": simcity.TRIPS,
         "book_fills.currency_gain": simcity.TRIPS,
-        **{f"broker.Fault.{fault.name}": simcity.FAULTS for fault in Fault},
+        **{f"broker.Fault.{fault.name}": simcity.FAULTS for fault in RANDOM_FAULTS},
     }
     for part, scenario in ran.items():
         assert scenario in census[part], f"{part} not run by {scenario!r}: {census.get(part)}"

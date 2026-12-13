@@ -48,7 +48,7 @@ class Fault(Enum):
 
 
 #: The faults a random world draws: RESTART is played only by SimCity's own cell.
-RANDOM_FAULTS = tuple(f for f in Fault if f is not Fault.RESTART)
+RANDOM_FAULTS: tuple[Fault, ...] = tuple(f for f in Fault if f is not Fault.RESTART)
 
 
 class Crash(Exception):
