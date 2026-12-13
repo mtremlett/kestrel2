@@ -5,7 +5,7 @@ scale of price, and the second source of London's daily bars."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -121,3 +121,74 @@ def breadth(path: Path, lines: Sequence[Line]) -> dict[date, tuple[int, int]]:
             if bar.close != before.close:
                 tally.setdefault(bar.day, [0, 0])[bar.close < before.close] += 1
     return {day: (up, down) for day, (up, down) in sorted(tally.items())}
+
+
+#: Ten kinds of asset: the US fund of the longest history, the London fund a UK account may buy.
+BROAD = {
+    "US shares": ("VTI", "VUSA"),
+    "other developed shares": ("EFA", "XMWX"),
+    "emerging shares": ("EEM", "EIMI"),
+    "UK shares": ("EWU", "ISF"),
+    "long US Treasuries": ("TLT", "IDTL"),
+    "medium US Treasuries": ("IEF", "CBU7"),
+    "gold": ("GLD", "SGLN"),
+    "commodities": ("DBC", "CMOD"),
+    "property": ("IYR", "IWDP"),
+    "cash": ("SHY", "ERNS"),
+}
+AGREE, YEARS = 0.95, 2  #: below AGREE the London fund does not stand for its US one
+
+
+@dataclass(frozen=True)
+class Stand:
+    """One kind's two funds: first days, holes, and the monthly returns' agreement in pounds."""
+
+    kind: str
+    first: tuple[date, date]  #: the US fund's, then the London fund's
+    holes: tuple[int, int]
+    agree: float | None
+
+    def says(self) -> str:
+        """The line the command prints."""
+        shown = "too few months" if self.agree is None else f"{self.agree:.3f}"
+        word = "stands" if self.agree is not None and self.agree >= AGREE else "DOES NOT STAND"
+        first, holes = " / ".join(map(str, self.first)), " / ".join(map(str, self.holes))
+        return f"{self.kind}: first {first}, holes {holes}, agree {shown} {word}"
+
+
+def _returns(held: Sequence[Bar], pounds: Mapping[date, Decimal] | None) -> dict[int, float]:
+    """Monthly returns (key year * 12 + month) on last closes, in pounds given rates."""
+    last = {bar.day.year * 12 + bar.day.month: bar for bar in held}
+    ends = {
+        m: float(bar.close * (1 if pounds is None else pounds[bar.day]))
+        for m, bar in last.items()
+        if pounds is None or bar.day in pounds
+    }
+    return {m: ends[m] / ends[m - 1] - 1 for m in ends if m - 1 in ends and ends[m - 1] > 0}
+
+
+def stand(
+    path: Path,
+    day: date,
+    rates: Mapping[date, Decimal],
+    listed: Mapping[tuple[str, str], Line],
+    missing: Callable[[Path, Line, date], Sequence[date]],
+) -> tuple[Stand, ...]:
+    """Each kind's standing from the history database at path, holes counted by `missing` (given,
+    so this module never reaches the ladder); a kind short of a held fund raises LookupError."""
+    if not rates:
+        raise LookupError("no rates: the pound table holds none, so no fund is read in pounds")
+    found = []
+    for kind, (us, london) in BROAD.items():
+        lines = [ln for ln in (listed.get((us, "US")), listed.get((london, "LSE"))) if ln]
+        held = [database.daily(path, ln) for ln in lines]
+        if len(lines) < 2 or not all(held):
+            raise LookupError(f"{kind}: {us} or {london} is not held on the research list")
+        mine = _returns(held[0], rates)
+        theirs = _returns(held[1], rates if lines[1].currency == "USD" else None)
+        both, agree = sorted(mine.keys() & theirs.keys()), None
+        if len(both) >= 12 * YEARS:
+            agree = float(np.corrcoef([[mine[m] for m in both], [theirs[m] for m in both]])[0, 1])
+        holes = (len(missing(path, lines[0], day)), len(missing(path, lines[1], day)))
+        found.append(Stand(kind, (held[0][0].day, held[1][0].day), holes, agree))
+    return tuple(found)
