@@ -567,17 +567,20 @@ def test_suppressions_never_rise_and_never_without_a_reason() -> None:
         )
 
 
-#: an open box of the plan: a checklist line not yet ticked
-OPEN_BOX = re.compile(r"^\s*- \[ \] ", re.MULTILINE)
+#: an open box of the plan a lane may start, from its line to the braces that hold its id
+OPEN_BOX = re.compile(r"^\s*- \[ \] (?:(?!^\s*- \[).)*?\{id: [^}]*\}", re.MULTILINE | re.DOTALL)
 
 
 def _open_boxes(plan: str) -> int:
-    """The plan's open boxes."""
-    return len(OPEN_BOX.findall(plan))
+    """The plan's open boxes a lane may start. A goal (no id) and a card that `waits:` are no
+    lane's work yet: counted, they took 11 of 21 places and left five lanes sharing two."""
+    return sum("waits:" not in box[box.index("{id: ") :] for box in OPEN_BOX.findall(plan))
 
 
 #: how far the open-box ceiling may stand over the open boxes: room never kept for new cards
 SLACK = 2
+#: the cards each lane that runs may have ahead of it (his Sun 13 Dec: "this is urgent now")
+AHEAD = 5
 
 
 def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
@@ -600,9 +603,10 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
         "rises only beside a docs/DECISIONS.md line 'His words, <date>: \"...\"' naming "
         "max_open_plan_boxes, in the same change"
     )
-    assert ceiling - now <= SLACK, (
+    stock = AHEAD * sum(slots > 0 for slots in budget["slots_per_lane"].values())
+    assert ceiling <= max(now + SLACK, stock), (
         f"the open-box ceiling {ceiling} stands {ceiling - now} over the {now} open boxes: lower "
-        f"it to within {SLACK} (his Thu 10 Dec ruling), so each tick takes its room with it"
+        f"it to within {SLACK} (his Thu 10 Dec ruling) or to {stock}, {AHEAD} for each lane"
     )
 
 

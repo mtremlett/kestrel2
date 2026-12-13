@@ -4,6 +4,7 @@ finding's sentence for what to do (failure pattern 8)."""
 
 from __future__ import annotations
 
+from datetime import date
 from enum import Enum
 from typing import NamedTuple
 
@@ -46,12 +47,13 @@ TREAT = {
 
 
 class Finding(str):
-    """A finding's words with its kind beside them; equal to its words, read by its kind."""
+    """A finding's words, its kind and its day beside them; equal to its words, read by those."""
 
     kind: Kind
+    first: date | None  #: the day to ask from: the first day at fault, or the last day held
 
-    def __new__(cls, words: str, kind: Kind) -> Finding:
-        """The words, holding the kind."""
+    def __new__(cls, words: str, kind: Kind, first: date | None = None) -> Finding:
+        """The words, holding the kind and the day."""
         held = super().__new__(cls, words)
-        held.kind = kind
+        held.kind, held.first = kind, first
         return held
