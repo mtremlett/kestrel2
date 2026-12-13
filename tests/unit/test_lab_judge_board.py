@@ -60,3 +60,30 @@ def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_
     assert len(asked) == 10
     assert got[0].startswith("all in: costs yes (floor 0.0)") and got[0].endswith(f"judged {RAN}")
     assert got[1].startswith("idle: costs no (floor 0.0)") and got[1].endswith(f"judged {RAN}")
+
+
+def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A second rung joins a judged board: only it is asked; the first keeps answer and day."""
+    from lab import judge
+
+    both = {"all in": 1, "idle": 2}
+    old, new = date(2026, 12, 13), date(2026, 12, 14)
+    second = judge.Rung("second", (("k", 1.0),), judge.COSTS.judge)
+    asked: list[tuple[str, str]] = []
+
+    def ask(strategy: str, rung: judge.Rung) -> bool:
+        asked.append((strategy, rung.name))
+        return strategy == "all in"
+
+    board = jb
+    monkeypatch.setattr(board, "THE_FOUR", both)
+    first = board.extend({}, (judge.COSTS,), ask, old)
+    assert asked == [("all in", "costs"), ("idle", "costs")]
+    asked.clear()
+    got = board.extend(first, (judge.COSTS, second), ask, new)
+    assert asked == [("all in", "second"), ("idle", "second")]
+    assert got["all in"]["costs"] == board.Cell(True, old)
+    assert got["idle"]["costs"] == board.Cell(False, old)
+    assert got["idle"]["second"] == board.Cell(False, new)

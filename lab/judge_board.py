@@ -47,6 +47,30 @@ def accept(files: dict[str, Filed], first_runs: dict[str, date]) -> dict[str, Fi
     return files
 
 
+class Cell(NamedTuple):
+    """One rung's answer for one strategy, with the day it was judged."""
+
+    answer: bool
+    judged: date
+
+
+Kept = dict[str, dict[str, Cell]]  #: strategy -> rung -> its answer, kept from run to run
+
+
+def extend(
+    kept: Kept,
+    up: tuple[judge.Rung, ...],
+    ask: Callable[[str, judge.Rung], bool],
+    judged: date,
+) -> Kept:
+    """The kept board with a column for each standing rung it lacks, asked now and dated `judged`;
+    a column already kept is never asked again, its answer and day unchanged."""
+    return {
+        name: {r.name: kept.get(name, {}).get(r.name) or Cell(ask(name, r), judged) for r in up}
+        for name in THE_FOUR
+    }
+
+
 def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> World:
     """The lines' closes, each read once through the price door, as a market a rung is judged on:
     a session a line lacks is left empty, never filled."""
@@ -70,14 +94,20 @@ def rows(
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
     closes = np.round(world.prices.T * 100).astype(np.int64)
     up = judge.standing(judge.WRITTEN, judge.DOOR_COLUMNS)
+    kept = extend({}, up, partial(_asked, closes=closes), judged)
     return tuple(
-        judge.row(name, judge.WRITTEN, up, partial(_asked, name=name, closes=closes))
+        judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
         + f"; judged {judged}"
         for name in THE_FOUR
     )
 
 
-def _asked(rung: judge.Rung, name: str, closes: NDArray[np.int64]) -> bool:
+def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
+    """A rung's kept answer in one strategy's row."""
+    return cells[rung.name].answer
+
+
+def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
     if rung.name != "costs":
