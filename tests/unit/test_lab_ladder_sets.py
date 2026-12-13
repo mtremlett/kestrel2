@@ -761,3 +761,11 @@ def test_every_catalogue_rule_stands_in_one_set_of_at_most_ten() -> None:
     for n in range(len(tens)):
         assert ladder_sets.SETS[f"ten{n + 1}"].plan is ladder_set_tens.PLANS[n]
     assert f"ten{len(tens) + 1}" not in ladder_sets.SETS
+
+
+def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
+    """PLUMB 1a: the curve that planted two lines alone is gone, and asking for it is refused; the
+    strengths he asked for are planted by the new ladder's own simulator."""
+    assert "power" not in ladder_sets.SETS
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("lab.power")
