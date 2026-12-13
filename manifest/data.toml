@@ -6,6 +6,7 @@
 "desk/archive.py" = "the one client for the free price archive: a line's daily bars, checked on entry"
 "desk/history.py" = "the one client for the broker's historical bars: a line's daily bars asked of the paper gateway read-only as its own client, paced inside the broker's limit, never in a desk round"
 "desk/history_write.py" = "the broker's pulled bars let into the database: each answer of desk/history.py written through the one writer under the source IBKR, in a round of its own, a refusal adding nothing"
+"desk/store_fill.py" = "every held line's stale spans asked of the broker in turn, traded lines first: a batch as large as its time holds, one line of each symbol, each venue's units its own, no held moment of either database written over, each refused or empty answer kept by line and span with the reason and date"
 "desk/backfill.py" = "the filler of a missing daily bar for any named line and day: the broker first, the archive for what it does not give, each judged by the one store and written through its one writer only where none is held, a day neither gives named and never filled"
 "desk/daily_local.py" = "a local file of daily bars as a backfill source: a reader outside desk/ hands plain bars in (desk/ reads no price file), one line's day answered, a file it cannot find refused by its name"
 "desk/quality_kinds.py" = "the kinds of a quality finding in one closed list, each with what follows: asked of a source, quiet, the word it wakes by"
