@@ -387,3 +387,15 @@ def test_a_london_fund_whose_months_do_not_follow_its_proxy_does_not_stand(tmp_p
     assert all("DOES NOT STAND" in s.says() for s in odd)
     short = universe.stand(_funds(tmp_path / "s", 20, 1.0), date(2030, 1, 1), pounds, named)
     assert all(s.agree is None and "too few months" in s.says() for s in short)
+
+
+def test_a_month_whose_last_day_has_no_rate_is_left_out_and_an_empty_rate_table_is_refused(
+    tmp_path: Path,
+) -> None:
+    named = {(ln.symbol, ln.venue): ln for ln in universe.UNIVERSE}
+    pounds = {date(2020 + n // 12, 1 + n % 12, 3): Decimal(1) for n in range(72) if n != 30}
+    path, day = _funds(tmp_path, 72, 1.0), date(2030, 1, 1)
+    said = universe.stand(path, day, pounds, named)
+    assert all(s.agree and s.agree > 0.99 for s in said), "a missing rate made a -100% month"
+    with pytest.raises(LookupError, match="no rates"):
+        universe.stand(path, day, {}, named)

@@ -163,11 +163,11 @@ def _returns(held: Sequence[Bar], pounds: Mapping[date, Decimal] | None) -> dict
     """Each month's return (keyed year * 12 + month) from the month before it, on each month's
     last close, in pounds when given the rate (pounds per dollar) of its day: a day with no rate is
     left out, never guessed, and a month after a missing one has no return."""
+    last = {bar.day.year * 12 + bar.day.month: bar for bar in held}
     ends = {
-        bar.day.year * 12 + bar.day.month: float(
-            bar.close * (pounds.get(bar.day, 0) if pounds else 1)
-        )
-        for bar in held
+        m: float(bar.close * (1 if pounds is None else pounds[bar.day]))
+        for m, bar in last.items()
+        if pounds is None or bar.day in pounds
     }
     return {m: ends[m] / ends[m - 1] - 1 for m in ends if m - 1 in ends and ends[m - 1] > 0}
 
@@ -182,6 +182,8 @@ def stand(
     """Each kind's standing, read from the history database at path, its holes counted by
     `missing` (given, so this module never reaches the ladder's imports). A kind short of a fund on
     `listed`, or whose fund the database holds no bar of, raises LookupError naming the kind."""
+    if not rates:
+        raise LookupError("no rates: the pound table holds none, so no fund is read in pounds")
     found = []
     for kind, (us, london) in BROAD.items():
         funds = [listed.get((us, "US")), listed.get((london, "LSE"))]
@@ -195,7 +197,7 @@ def stand(
         )
         both = sorted(mine.keys() & theirs.keys())
         agree = None
-        if len(both) > 12 * YEARS:
+        if len(both) >= 12 * YEARS:
             agree = float(np.corrcoef([[mine[m] for m in both], [theirs[m] for m in both]])[0, 1])
         us_holes, london_holes = (len(missing(path, ln, day)) for ln in lines)
         found.append(Stand(kind, (held[0][0].day, held[1][0].day), (us_holes, london_holes), agree))
