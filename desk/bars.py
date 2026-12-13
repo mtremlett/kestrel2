@@ -121,10 +121,15 @@ def leave_note(file: Path, source: str) -> str:
 
 def clear_note(file: Path, words: str) -> None:
     """Clear the note beside a database if it is still the holder's own: never the next holder's."""
+    note = _note(file)
     try:
-        if _note(file).read_text(encoding="utf-8") == words:  # bounded: a one-line note
-            _note(file).unlink(missing_ok=True)
+        if note.read_text(encoding="utf-8") != words:  # bounded: a one-line note
+            return
+        note.write_text("", encoding="utf-8")  # emptied in place: needs no delete right
+        note.unlink(missing_ok=True)
     except FileNotFoundError:
+        return
+    except PermissionError:  # a reader holds it open (Windows); the next holder rewrites it
         return
 
 
