@@ -452,6 +452,54 @@ def test_a_line_left_unasked_by_a_silent_broker_is_asked_first_at_the_next_step(
     assert asked[1:3] == ["B", "C"] and asked[3] == "A", f"the unasked go first: {asked}"
 
 
+@pytest.mark.parametrize(
+    "fault", [Disconnected("the gateway says 2110"), TimeoutError("timed out")]
+)
+def test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fault: Exception
+) -> None:
+    """13 Dec: the link dropped (or the broker was silent) on the first of three lines' profit
+    question: the pass ended, the second's third was not sold, the third's refused stop not named.
+    Now the first is named with the broker's words, the second sells its third, the third's stop is
+    named and owed, and nothing is raised."""
+    bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
+    lines = [Line(n, "LSE", "GBP", 1) for n in names]
+    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(44 if n == "C" else 40), bought) for n in names]
+    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
+    keep(tmp_path / book.STOPS, [book.LEVELS, *((f"{i}-stop", Decimal(36)) for i in ids.values())])
+    closes = {
+        line: [Bar(d, *(Decimal(p),) * 4, VOLUME) for d, p in ((bought, 40), (today, 45))]
+        for line in lines
+    }
+
+    def ask(symbol: str, *_: object) -> None:
+        if symbol == "C":
+            raise Unprotected("C-stop: the broker ended the stop")
+
+    def report(order_id: str) -> None:
+        if "-A-" in order_id:
+            raise fault
+
+    sold = list[str]()
+
+    def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
+        sold.append(sale.order_id)
+        return book.Sent(sale.order_id, sale.quantity, None, None)
+
+    monkeypatch.setattr(day_send, "_send", sent)
+    broker = Mock(restop=ask, report=report)
+    broker.sides.return_value = [[(n, 9) for n in names], []]
+    answers = list[book.Sent]()
+    restop.move(tmp_path, broker, lines, closes, Settings(Decimal(4750)), answers, today)
+    named = {a.order_id: str(a.reason) for a in answers}
+    assert str(fault) in named[f"{ids['A']}-tp1"] and "A" in named[f"{ids['A']}-tp1"]
+    silent = isinstance(fault, TimeoutError)  #: a silent broker is asked no more in the pass
+    assert [s.rsplit("-d", 1)[0] for s in sold] == ([] if silent else [f"{ids['B']}-tp1"])
+    assert ("silent" in named.get(f"{ids['B']}-tp1", "")) is silent
+    assert "C: its stop not moved" in named[f"{ids['C']}-stop"]
+
+
 def test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover_alone(
     tmp_path: Path,
 ) -> None:

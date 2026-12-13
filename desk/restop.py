@@ -15,7 +15,7 @@ from pathlib import Path
 from desk import book, day_send, placing
 from desk.bars_form import PLACES
 from desk.book_parts import keep
-from desk.broker import Restopping
+from desk.broker import Broker, Restopping
 from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
@@ -228,6 +228,50 @@ def _breakeven(
         keep(root / book.STOPS, [book.LEVELS, *kept.items()])
 
 
+def _unasked(broker: Broker, sale_id: str, sending: str, symbol: str, lost: Lost) -> bool | None:
+    """Whether the broker had not seen a sale's id; None, the line named in `lost`, when it could
+    not be asked: the link lost, or the broker silent (then no other question is put to it)."""
+    if not lost.silent:
+        try:
+            return broker.report(sending) is None
+        except OSError as why:  #: the link lost or the broker silent: this line's fault alone
+            lost.words[sale_id] = f"{symbol}: {sale_id} not asked of the broker: {why!r}"
+            lost.silent = isinstance(why, TimeoutError)
+            return None
+    lost.words[sale_id] = f"{symbol}: {sale_id} not asked, the broker silent"
+    return None
+
+
+def _thirds(
+    root: Path,
+    broker: Restopping,
+    buy: tuple[str, str, int, Decimal, Decimal],
+    line: Line,
+    now: tuple[Decimal, date],
+    send: tuple[Settings, list[book.Sent], book.Tell | None],
+    lost: Lost,
+) -> bool:
+    """Sell a buy's thirds that are due (its id, line's symbol, a third, price paid and R in `buy`;
+    the last close and the session in `now`); False when the broker could not be asked, which
+    names the line (_unasked) and leaves its stop for the next pass."""
+    (order_id, symbol, third, at, risk), (close, day), (settings, round_, tell) = buy, now, send
+    for suffix, times in THIRDS:
+        sale_id = f"{order_id}-{suffix}"
+        done = _sold(root).get(sale_id, 0)
+        if done >= third or close < at + times * risk or third == 0:
+            continue
+        #: dated, so a sale the broker answered with no fill is sent again the next session
+        sending = f"{sale_id}-d{day:%Y%m%d}" + (f"-p{done}" if done else "")
+        if (new := _unasked(broker, sale_id, sending, symbol, lost)) is None:
+            return False
+        sale = Sale(sending, line, third - done, day)
+        sent = day_send._send(root, broker, sale, settings, tell, None, round_=round_)
+        round_ += [sent] * (new or sent.order_id != sending)  #: a re-send (`-r1`) is new
+        if sent.filled < third - done:
+            break
+    return True
+
+
 def _profits(
     root: Path,
     broker: Restopping,
@@ -259,20 +303,17 @@ def _profits(
             round_.append(book.Sent(f"{order_id}-tp1", 0, words, Blocker.GATE))
             continue
         third = shares // 3
-        for suffix, times in THIRDS:
-            sale_id = f"{order_id}-{suffix}"
-            done = _sold(root).get(sale_id, 0)
-            if done >= third or closed[-1].close < at + times * risk or third == 0:
-                continue
-            #: dated, so a sale the broker answered with no fill is sent again the next session
-            sending = f"{sale_id}-d{day:%Y%m%d}" + (f"-p{done}" if done else "")
-            sale = Sale(sending, named[symbol], third - done, day)
-            new = broker.report(sending) is None
-            sent = day_send._send(root, broker, sale, settings, tell, None, round_=round_)
-            round_ += [sent] * (new or sent.order_id != sending)  #: a re-send (`-r1`) is new
-            if sent.filled < third - done:
-                break
-        _breakeven(root, broker, kept, symbol, order_id, at, third, lost)
+        buy = (order_id, symbol, third, at, risk)
+        if _thirds(
+            root,
+            broker,
+            buy,
+            named[symbol],
+            (closed[-1].close, day),
+            (settings, round_, tell),
+            lost,
+        ):
+            _breakeven(root, broker, kept, symbol, order_id, at, third, lost)
 
 
 def _rest(
@@ -358,7 +399,11 @@ def move(
             raise ValueError("restop.move: settings given, so the round's answers and the day too")
         _profits(root, broker, held, named, bars, settings, round_, day, tell, lost)
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
-    _named(round_, {name: (words, Blocker.BROKER) for name, words in lost.words.items()})
+    #: a sale not asked is carried to the next session, no order of the round's (day_send._asked)
+    kind = {
+        name: Blocker.BROKER if name.endswith("-stop") else Blocker.CARRIED for name in lost.words
+    }
+    _named(round_, {name: (words, kind[name]) for name, words in lost.words.items()})
     return moved
 
 
