@@ -6,7 +6,7 @@ from __future__ import annotations
 import ast
 import random
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from functools import partial
@@ -15,16 +15,16 @@ from types import FrameType
 from typing import Any
 
 import pytest
+from test_strategy import _walk
 
 from desk.eponymous_clenow_momentum import score
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import fast
 from lab.block_base import DAYS_RANGE, Block, Kind
 from lab.block_oscillators import RsiReader, share_rsi
 from lab.block_stops import WALKED_STOPS
 from lab.blocks import BLOCKS, LogSlope
-from lab.spec import Spec
+from lab.spec import Spec, SpecRule
 
 
 def _fire(name: str, bars: list[tuple[int, int, int]], holding: bool = False, **params: int) -> str:
@@ -36,6 +36,15 @@ def _fire(name: str, bars: list[tuple[int, int, int]], holding: bool = False, **
         c, h, lo = map(Decimal, (close, high, low))
         bar = Bar(date(2020, 1, 1) + timedelta(n), c, h, lo, c, 1000)
         out += "1" if block.see(bar, holding) else "0"
+    return out
+
+
+def _desk(spec: Spec, bars: Sequence[Bar]) -> list[bool]:
+    """The row in the market or out of it after each bar, by the desk's own engine."""
+    rule, holding, out = SpecRule(spec), False, []
+    for bar in bars:
+        holding = rule.step(bar, holding)
+        out.append(holding)
     return out
 
 
@@ -241,8 +250,7 @@ def test_the_month_end_blocks_share_no_body() -> None:
 
 def test_his_three_stops_are_blocks_a_catalogue_row_can_name() -> None:
     """A row names `highest_high` and `fixed_stop` (3 per cent): bought on the close of 12, its
-    stop is 11.64; a close of 11.7 holds and a close of 11.64 sells, by the desk and the fast
-    engine alike (rungs-stops-in-blocks)."""
+    stop is 11.64; a close of 11.7 holds and a close of 11.64 sells (rungs-stops-in-blocks)."""
     assert {name: BLOCKS[name] for name in WALKED_STOPS} == WALKED_STOPS
     bars = [[11, 9, 10]] * 3 + [[13, 11, 12], [12, 11, "11.7"], [12, 11, "11.64"]]
     spec = Spec.parse(
@@ -259,7 +267,39 @@ def test_his_three_stops_are_blocks_a_catalogue_row_can_name() -> None:
         Bar(date(2020, 1, 1) + timedelta(n), c, h, lo, c, 1000)
         for n, (h, lo, c) in enumerate(spec.cases[0].bars)
     ]
-    assert fast.held(spec, fast.Shared(case)).tolist() == list(map(bool, spec.cases[0].wants))
+    assert _desk(spec, case) == list(map(bool, spec.cases[0].wants))
+
+
+def test_a_close_exactly_on_the_stop_sells_and_a_penny_over_holds() -> None:
+    """Bought over 55 days' highs and trailed by 10 per cent: from a held peak of 102, 91.8 is
+    the stop."""
+    flat = [[11, 9, 10]] * 55
+    spec = Spec.parse(
+        {
+            "name": "stopped",
+            **{"entry": "highest_high", "exit": "lowest_low", "stop": "trailing_stop"},
+            "filter": "no_filter",
+            "params": {"entry": {"n": 55}, "exit": {"n": 10}, "stop": {"pct": 10}, "filter": {}},
+            "source": "a test row",
+            "cases": [{"bars": [*flat, [13, 11, 12], [10, 7, 8]], "wants": [0] * 55 + [1, 0]}],
+        }
+    )
+    for last, held in (("91.8", False), ("91.81", True)):
+        closes = map(Decimal, ["100"] * 55 + ["102", "102", last])
+        bars = [
+            Bar(date(2020, 1, 1) + timedelta(n), c, c + 1, Decimal(79), c, 1000)
+            for n, c in enumerate(closes)
+        ]
+        assert _desk(spec, bars)[-2:] == [True, held]
+
+
+def test_a_close_exactly_on_a_keltner_band_is_not_beyond_it() -> None:
+    over, under = "close_over_keltner_band", "close_under_keltner_band"
+    # each last close is the band to the penny (exact margin 0): the block does not fire on it
+    ties = ((9, 375, over, 10), (5, 86, over, 10), (36, 861, under, 5), (36, 1095, under, 5))
+    for seed, cut, name, n in ties:
+        block = BLOCKS[name].make(n)
+        assert not [block.see(bar, False) for bar in _walk(seed, 1200)[:cut]][-1], (seed, cut)
 
 
 def test_an_rsi_rows_entry_and_exit_read_one_rsi() -> None:
@@ -275,3 +315,25 @@ def test_an_rsi_rows_entry_and_exit_read_one_rsi() -> None:
         bar = Bar(date(2020, 1, 1) + timedelta(n), c, c, c, c, 1000)
         fired += f"{entry.see(bar, False):d}{leave.see(bar, True):d}"
     assert fired == "00000010"
+
+
+def test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows() -> None:
+    """Canon B2, one engine: a spec row is decided by the desk's engine stepping its blocks, and
+    nothing else fires them. The cell alone reads the price grid's arrays, and a table naming two
+    blocks or more holds the registry's own `Spot`s, never a second working of them."""
+    readers, tables = [], []
+    for path in sorted(Path("lab").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import | ast.ImportFrom):
+                home = f"{node.module}." if isinstance(node, ast.ImportFrom) else ""
+                if any(f"{home}{a.name}.".startswith("lab.grid.") for a in node.names):
+                    readers.append(path.name)
+            elif isinstance(node, ast.Dict):
+                named = [
+                    ast.unparse(value)
+                    for key, value in zip(node.keys, node.values, strict=True)
+                    if isinstance(key, ast.Constant) and key.value in BLOCKS
+                ]
+                if len(named) > 1 and not all(value.startswith("Spot(") for value in named):
+                    tables.append(f"{path.name}:{node.lineno}")
+    assert (readers, tables) == (["cell.py"], []), "a second engine for the spec rows"
