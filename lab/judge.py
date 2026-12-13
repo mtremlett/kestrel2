@@ -8,10 +8,11 @@ import sys
 from collections.abc import Callable
 from typing import NamedTuple
 
-from lab.worlds import Plant, World, make
+from lab.worlds import BROKEN, Plant, World, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
 PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
+PLANTED |= {f: Plant(None, fault=f) for f in BROKEN}  #: and one fault a market, each its own row
 
 
 class Answer(NamedTuple):
@@ -76,7 +77,8 @@ def show(
     return f"{name}: {open_}, {len(rungs) - len(open_)} rungs still to come"
 
 
-OWNER = {"none": "chance", "ride": "market"}  #: the one rung that must refuse each planted market
+OWNER = {"none": "chance", "ride": "market", "pence": "units", "fall": "stress", "died": "alive"}
+#: the one rung that must refuse each planted market
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 
 
