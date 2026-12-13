@@ -284,12 +284,14 @@ def _due(was: verdict.Row, now: datetime) -> bool:
 
 
 UNRATED = "a gap in the pound's rates, to be filled from DEXUSUK: "  #: the cell's words
+#: the refusals that say a line's own bars cannot be judged yet: not held, too few, part in dollars
+BARS_WAIT = tuple(f"{e.__name__}:" for e in (keeper.Stale, verdict.TooYoung, verdict.UnitStep))
 
 
 def _unheld(error: str) -> bool:
-    """Whether a cell's error is a hole in what it was given (a gap in the pound's rates, bars
-    not held), tried again when it is mended, not a fault of the judging."""
-    return UNRATED in error or error.startswith("Stale:")
+    """Whether a cell's error is a hole in what it was given (the pound's rates, the line's own
+    bars: `BARS_WAIT`), judged again when it is mended, not a fault of the judging."""
+    return UNRATED in error or error.startswith(BARS_WAIT)
 
 
 def faults(rows: Iterable[verdict.Row]) -> tuple[list[str], bool]:
@@ -299,13 +301,14 @@ def faults(rows: Iterable[verdict.Row]) -> tuple[list[str], bool]:
     or with no cell judged at all, stops it."""
     kept = list(rows)
     judged = [row["rungs"] for row in kept if "rungs" in row]
-    broken = Counter(  #: a cell for want of rates or bars held is not judged, never a FAULT
-        str(row["error"])
-        for row in kept
-        if "rungs" not in row and "error" in row and not _unheld(str(row["error"]))
-    )
+    errors = [str(row["error"]) for row in kept if "rungs" not in row and "error" in row]
+    broken = Counter(e for e in errors if not _unheld(e))
+    waits = Counter(e for e in errors if _unheld(e))  #: not judged, and counted aloud: no FAULT
     cells = len(judged) + sum(broken.values())
-    said = []
+    said = [
+        f"WAITS: {sum(waits.values())} of {len(kept)} cells wait on their bars: {why}"
+        for why, _ in waits.most_common(1)
+    ]
     if broken:
         said.append(
             f"FAULT: {sum(broken.values())} of {cells} cells ended in error: "

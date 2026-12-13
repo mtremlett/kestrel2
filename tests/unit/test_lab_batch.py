@@ -110,7 +110,7 @@ def test_a_garbled_journal_line_is_refused_naming_the_journal_and_its_line(
     tmp_path: Path, ran: list[Cell]
 ) -> None:
     journal = tmp_path / "journal"
-    journal.write_bytes(b'{"cell": []}\nnot json\n')
+    journal.write_bytes(b'{"cell": [], "code": "old", "error": "x"}\nnot json\n')
     for read in (lambda: batch.run(CELLS, _reader(), journal), lambda: batch.rows(journal)):
         with pytest.raises(ValueError, match="line 2") as refused:
             read()
@@ -198,3 +198,28 @@ def test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows(tmp_path: P
     assert isinstance(daily, Record) and isinstance(other, Failed)
     assert [r["cell"] for r in _lines(journal)] == [batch.row(CELLS[0]), batch.row(hourly)]
     assert len(_lines(journal)) == 2 and batch.record(CELLS[0], _lines(journal)[0]) == daily
+
+
+def test_a_journal_is_resumed_and_counted_a_line_at_a_time_never_read_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Twenty thousand lines are resumed and counted with no whole-file read, the same rows
+    and resume point as before; a line a stop cut short is left out, a garbled one refused."""
+    journal = tmp_path / "AAL.jsonl"
+    done = [
+        {"cell": ["s", "AAL", "LSE", str(n)], "code": "old", "error": "x"} for n in range(20_000)
+    ]
+    text = "".join(json.dumps(d) + "\n" for d in done)
+    journal.write_bytes(text.encode() + b'{"cell": ["s", "A')
+
+    def refused(*_: object) -> bytes:
+        raise AssertionError("the journal was read whole")
+
+    monkeypatch.setattr(Path, "read_bytes", refused)
+    monkeypatch.setattr(Path, "read_text", refused)
+    found, last, whole = batch._resume(journal)  # noqa: SLF001 - the resume point itself
+    assert batch.rows(journal) == done and batch.count(journal) == len(done) == len(last)
+    assert whole == len(text.encode()) and not found
+    journal.write_text(text[:100] + "\n" + text[100:], encoding="utf-8")
+    with pytest.raises(ValueError, match=r"AAL.jsonl line 2 cannot be read"):
+        batch.count(journal)

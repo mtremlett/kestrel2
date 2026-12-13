@@ -457,3 +457,7 @@ A cell takes the two intraday rules' names on a non-daily span only (`lab/intrad
 ## 13 Dec - grid-board-says-lucks-search
 
 `trawl.board` now asks `shuffled_search.share` for each ticker-specific winner and writes it as `Winner.shuffled` (empty on an old board, "not asked" for a pooled winner or a row over `MOST_CELLS` = 150 cells); information only, no check or bar moves. Held card (his "always go with recommended"): restarting the grid week job and re-dating grid-week's wait is runner ops and PLAN.md, outside the GRID claim; left for the runner.
+
+## 13 Dec - grid-journal-read-by-line
+
+`batch._lines` reads a journal a line at a time to its last whole line; `rows`, `stream`, `count` and `_resume` are built on it, and the sweep counts with `batch.count` and tallies from `batch.stream`. The grid-week restart ruling (his "always go with recommended") stays runner ops, outside this claim.
