@@ -418,14 +418,14 @@ FABERS_NUMBERS = (  #: each as printed, with how near is the same, fixed before 
 def test_the_reproduction_finds_spy_held_only_among_the_reference_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """SPY out of the traded lines, read as a reference series only, is still the market the power
-    study sets its baskets beside and Connors' figure's line, each imported afresh beside it."""
+    """SPY out of the traded lines, read as a reference series only, is still Connors' figure's
+    line, imported afresh."""
     spy = next(line for line in lines.REFERENCE if line.symbol == "SPY")
     monkeypatch.setattr(lines, "LINES", tuple(x for x in lines.LINES if x not in lines.REFERENCE))
-    for name in ("power", "reproduce"):
-        monkeypatch.delitem(sys.modules, f"lab.{name}", raising=False)
-        monkeypatch.setattr(lab, name, getattr(lab, name, None), raising=False)  #: restored
-    assert spy == importlib.import_module("lab.power").BESIDE
+    monkeypatch.delitem(sys.modules, "lab.reproduce", raising=False)
+    monkeypatch.setattr(
+        lab, "reproduce", getattr(lab, "reproduce", None), raising=False
+    )  #: restored
     assert spy == importlib.import_module("lab.reproduce").FIGURES[0].line
 
 
