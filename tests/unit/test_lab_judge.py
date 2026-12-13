@@ -96,6 +96,8 @@ def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_
     row = judge.show("t", (FOLLOW,), {"follow": RIGHT}, lambda r: r.judge(market, dict(r.marks)))
     assert f"follow {'yes' if alone else 'no'} " in row
     assert row.endswith("passes every rung") == alone
+    every = judge.show("t", (FOLLOW,), {"follow": RIGHT}, _yes)  #: the one planned rung stands
+    assert every == "t: follow yes (floor 0.0002); 0 rungs still to come; passes every rung"
     assert judge.show("t", (FOLLOW,), {"follow": RIGHT}, _no).endswith("no verdict yet")
     assert judge.show("t", (), {}, _yes).endswith("no verdict yet")
     monkeypatch.setattr(
