@@ -196,10 +196,10 @@ def _round(
         return
     today = now.date()
     kept = desk.held(today)
-    saved, out, last = _fit(kept, venue, today)
-    market = _market(saved, out, venue)
-    if only:  #: the round again: just the lines whose orders the desk cancelled, the index apart
-        saved, out = {ln: s for ln, s in saved.items() if ln.symbol in only}, []
+    whole, out, last = _fit(kept, venue, today)  #: every held line's stop is judged by `whole`
+    market = _market(whole, out, venue)
+    saved = {ln: s for ln, s in whole.items() if not only or ln.symbol in only}
+    out = [] if only else out  #: the round again: just the lines whose orders the desk cancelled
 
     #: kept as a note: told at his next step until delivered
     tell = partial(_note, desk.root, now)
@@ -207,7 +207,7 @@ def _round(
     placed = list(sent) if step is None else step  #: the step's orders: the one cap
     first = len(placed)
     #: each held line's stop under its fill (R-RUNNER-220), then its thirds at 1R and 2R
-    bar_rounds._restop(desk, broker, venue, now, saved, last, placed, tell)
+    bar_rounds._restop(desk, broker, venue, now, whole, last, placed, tell)
     said, zoo = [
         [
             f"{s.order_id}, {s.filled} shares done" + f" ({s.reason})" * bool(s.reason)

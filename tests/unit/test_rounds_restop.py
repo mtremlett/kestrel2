@@ -386,6 +386,41 @@ def test_a_stop_move_that_fails_is_owed_until_the_line_is_under_one_stop_and_no_
     assert not bar_rounds.stops_owed(tmp_path, MON, "LSE")
 
 
+def test_a_stop_owed_is_moved_to_its_trail_by_a_round_made_again_for_another_lines_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """AAA's stop is refused once, then the round is made again for BBB's order alone: AAA is
+    still judged by its own bars and raised to its trail, never told done at the lower level."""
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    for module in (rounds, bar_rounds):
+        monkeypatch.setattr(module, "TRADED", (AAA, BBB))
+    bought = LEVEL[-5].day
+    book._record(
+        tmp_path, [Fill(f"x{s}", f"d-r-{s}", s, 3, Decimal(40), bought) for s in ("AAA", "BBB")]
+    )
+    up = [*LEVEL[:-1], replace(LEVEL[-1], high=Decimal(50), close=Decimal(50))]
+    moved: list[tuple[str, Decimal]] = []
+    refuse = ["AAA"]
+
+    class Broker:
+        sides = staticmethod(lambda: ((("AAA", 3), ("BBB", 3)), ()))
+
+        @staticmethod
+        def restop(symbol: str, level: Decimal) -> None:
+            if symbol in refuse:
+                refuse.remove(symbol)
+                raise NotCancelled("the broker still lists as working")
+            moved.append((symbol, level))
+
+    desk = replace(_desk(tmp_path)[0], held=lambda _: ({AAA: up, BBB: up}, set[str]()))
+    rounds._round(desk, Broker(), "LSE", MON)  # type: ignore[arg-type]
+    assert [s for s, _ in moved] == ["BBB"]
+    assert bar_rounds.stops_owed(tmp_path, MON, "LSE")
+    rounds._round(desk, Broker(), "LSE", MON, only=("BBB",))  # type: ignore[arg-type]
+    assert moved[1:] == [("AAA", moved[0][1])] and moved[0][1] > 40
+    assert not bar_rounds.stops_owed(tmp_path, MON, "LSE")
+
+
 def test_six_stops_not_moved_never_carry_an_order_of_the_rounds() -> None:
     """A stop's move is none of the round's orders, so its faults take none of their places."""
     stops = [book.Sent(f"o-{n}-stop", 0, "not moved", halt.Blocker.BROKER) for n in range(6)]
