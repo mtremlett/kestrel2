@@ -568,7 +568,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **The greenkeeper's escalation can again ask the quality module for the kind of a red cell, so the job stops dying on a missing name (re-cuts the refused data-quality-kind-still-answers-the-job, which named a test file DATA may not change)** Must be true: the name the outside job calls on the quality module answers a finding with the kind it carries, from the one table of kinds, for every kind in that table; no reader of a finding's words is added anywhere.
       Seen failing: 13 Dec 07:54 to 08:22, the greenkeeper died three times in a day on "module has no attribute kind", since the finding-kind change removed the function the job still calls.
       Done when: the test named below calls the name as the outside job does and gets each kind of the table back for a planted finding of that kind, and a finding whose words read as another kind still answers its own kind.
-      {id: data-quality-kind-answers-the-job; outcome: fl; evidence: job-greenkeeper; files: desk/quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_the_kind_of_a_finding_is_answered_to_the_job_that_asks_it_for_every_kind}
+      {id: data-quality-kind-answers-the-job; outcome: fl; evidence: job-greenkeeper, his-2026-12-13; files: desk/quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_the_kind_of_a_finding_is_answered_to_the_job_that_asks_it_for_every_kind}
 
 ## Phase 2 — the money path, in simulation
 
