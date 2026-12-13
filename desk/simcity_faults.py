@@ -42,11 +42,13 @@ CELLS: tuple[Cell, ...] = tuple((c, m) for c in CLASSES for m in MOMENTS)
 #: None, the link breaks after the broker filled the buy (Pretend link_breaks); a Fault, played
 #: on the line's first order (DISCONNECT: never received; CRASH: the desk hangs up with the
 #: broker holding it; REJECT: 201, refused after it was accepted; PARTIAL: half the buy filled,
-#: then the link breaks). Each link message (paper.LINK) plays at three moments, the hang-up at two.
+#: then the link breaks; RESTART: CRASH, then the link breaks at the first call after the
+#: restart). Each link message (paper.LINK) plays at four moments, the hang-up at two.
 PLAYS: dict[Cell, Fault | None] = {
     **{(c, "before transmit"): Fault.DISCONNECT for c in sorted({*LINK, "hang-up"})},
     **{(c, "after accept"): None for c in sorted(LINK)},
     **{(c, "after a part fill"): Fault.PARTIAL for c in sorted(LINK)},
+    **{(c, "during recovery"): Fault.RESTART for c in sorted(LINK)},
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
