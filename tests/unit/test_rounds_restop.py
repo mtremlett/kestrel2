@@ -283,7 +283,7 @@ def test_one_lines_fault_at_either_round_is_named_and_every_other_line_trades_an
     assert "AAA" in words, "the line at fault is named"
     assert book.positions(tmp_path)["CCC"] == 26, words
     #: the broker silent on AAA is asked of no other stop in that pass: named, and owed
-    rests, owed = broker.resting_stops()["BBB"][1], bar_rounds.stops_owed(tmp_path, MON, "LSE")
+    rests, owed = broker.resting_stops()["BBB"][1], restop.stops_owed(tmp_path, MON, "LSE")
     assert rests == (35 if fault == "stop silent" else 36), "its stop is under its fill"
     assert (fault == "stop silent") == ("BBB: its stop not moved" in words and "not asked" in words)
     assert owed is (fault in STOPS), "a stop not moved is owed at the next step"
@@ -383,7 +383,7 @@ def test_a_stop_move_that_fails_is_owed_until_the_line_is_under_one_stop_and_no_
     assert trades.call_count == 1, "no order of the round is asked for twice"
     told = [n.what for n in running_notes.notes(tmp_path) if n.what.startswith("stops-")]
     assert told == (["stops-owed LSE", "stops-done LSE"] if fault else [])
-    assert not bar_rounds.stops_owed(tmp_path, MON, "LSE")
+    assert not restop.stops_owed(tmp_path, MON, "LSE")
 
 
 def test_a_stop_owed_is_moved_to_its_trail_by_a_round_made_again_for_another_lines_order(
@@ -415,10 +415,10 @@ def test_a_stop_owed_is_moved_to_its_trail_by_a_round_made_again_for_another_lin
     desk = replace(_desk(tmp_path)[0], held=lambda _: ({AAA: up, BBB: up}, set[str]()))
     rounds._round(desk, Broker(), "LSE", MON)  # type: ignore[arg-type]
     assert [s for s, _ in moved] == ["BBB"]
-    assert bar_rounds.stops_owed(tmp_path, MON, "LSE")
+    assert restop.stops_owed(tmp_path, MON, "LSE")
     rounds._round(desk, Broker(), "LSE", MON, only=("BBB",))  # type: ignore[arg-type]
     assert moved[1:] == [("AAA", moved[0][1])] and moved[0][1] > 40
-    assert not bar_rounds.stops_owed(tmp_path, MON, "LSE")
+    assert not restop.stops_owed(tmp_path, MON, "LSE")
 
 
 def test_six_stops_not_moved_never_carry_an_order_of_the_rounds() -> None:
@@ -450,3 +450,20 @@ def test_a_line_left_unasked_by_a_silent_broker_is_asked_first_at_the_next_step(
     for _ in range(2):
         restop.move(tmp_path, broker, flat, None, None, [])
     assert asked[1:3] == ["B", "C"] and asked[3] == "A", f"the unasked go first: {asked}"
+
+
+def test_the_owed_record_of_a_venues_stops_is_written_and_read_by_the_stop_mover_alone(
+    tmp_path: Path,
+) -> None:
+    """A failed stop move is owed at the next step, then cleared; the record is restop's own."""
+    told = list[str]()
+    say = lambda what, _: told.append(what)  # noqa: E731
+    failed = [book.Sent("o-1-stop", 0, "not moved", halt.Blocker.BROKER)]
+    restop.settle(tmp_path, MON, "LSE", failed, say)
+    restop.settle(tmp_path, MON, "LSE", failed, say)
+    assert restop.stops_owed(tmp_path, MON + timedelta(minutes=5), "LSE")
+    restop.settle(tmp_path, MON + timedelta(minutes=5), "LSE", [], say)
+    assert not restop.stops_owed(tmp_path, MON + timedelta(minutes=10), "LSE")
+    assert told == ["stops-owed LSE", "stops-done LSE"], "each change told once"
+    for module in (bar_rounds, rounds):
+        assert not {"stops_owed", "STOPS_OWED", "STOP_LEFT"} & set(vars(module))

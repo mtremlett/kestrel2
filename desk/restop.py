@@ -6,9 +6,9 @@ gap up keeps it 10% under its own. Every step looks again and moves a stop only 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 
@@ -21,6 +21,13 @@ from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
 
+STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
+STOPS_OWED, STOPS_DONE = "stops-owed {}", "stops-done {}"  #: a pass over the stops, by venue
+STOP_LEFT = (
+    "A held line's stop was not moved: {}. Until it is, the line may be under two stops or one at "
+    "its old level; each step checks the account, leaves it under one and moves it again."
+)
+STOPS_CLEAR = "No stop's move is owed any more."
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
 NOT_ASKED_MARK = "-unasked"  #: a stop left unasked by a silent broker is marked so in the levels
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
@@ -353,6 +360,41 @@ def move(
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
     _named(round_, {name: (words, Blocker.BROKER) for name, words in lost.words.items()})
     return moved
+
+
+def stops_owed(root: Path, now: datetime, venue: str) -> bool:
+    """Whether the venue's newest pass over the stops today left one not moved (settle)."""
+    path, owed = root / STOPS_FILE, False
+    if path.exists():
+        with path.open(encoding="utf-8") as kept:
+            for line in kept:
+                when, state, where = line.split()
+                if when == now.date().isoformat() and where == venue:
+                    owed = state == "owed"
+    return owed
+
+
+def settle(
+    root: Path,
+    now: datetime,
+    venue: str,
+    placed: Sequence[book.Sent],
+    say: Callable[[str, str], None],
+) -> None:
+    """The pass over the stops stays OWED while a stop of `placed` was not moved (a broker
+    fault), kept here and said once through `say(what, words)`; the next step makes the pass
+    again, until none is left, and then that too is kept and said. The one home of the record:
+    the rounds only ask `stops_owed`."""
+    faults = [
+        f"{s.reason}"
+        for s in placed
+        if s.order_id.endswith("-stop") and s.blocker is Blocker.BROKER
+    ]
+    if bool(faults) is not stops_owed(root, now, venue):
+        with (root / STOPS_FILE).open("a", encoding="utf-8") as out:
+            out.write(f"{now.date().isoformat()} {'owed' if faults else 'done'} {venue}\n")
+        state = (STOPS_OWED if faults else STOPS_DONE).format(venue)
+        say(state, STOP_LEFT.format("; ".join(faults)) if faults else STOPS_CLEAR)
 
 
 def _unlisted(round_: list[book.Sent] | None, unlisted: Mapping[str, str]) -> None:

@@ -21,6 +21,7 @@ from desk import (
     halt,
     incubation,
     placing,
+    restop,
     trend,
     venues,
     watch,
@@ -58,7 +59,7 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
     record and not yet made again, the symbols of orders the desk ITSELF cancelled today,
     or the round cap carried (the morning's list), with nothing filled under the id or its -r1;
     only those go again (book.send: <id>-r1 for one the broker holds cancelled, else its id).
-    RESTOP, for a pass over the stops still owed (bar_rounds.stops_owed), at each step."""
+    RESTOP, for a pass over the stops still owed (restop.stops_owed), at each step."""
     path = root / book.CANCELS
     if seen is None:
         return {}
@@ -85,7 +86,7 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
             if not {oid, f"{oid}-r1"} & filled
             if f"{ORDERS.format(venue)} again" not in done
         }
-        if bar_rounds.stops_owed(root, now, venue):
+        if restop.stops_owed(root, now, venue):
             cut.add(RESTOP)
         if cut:
             out[venue] = cut

@@ -12,7 +12,7 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, day, halt, intraday, placing, restop, trend, venues
+from desk import book, day, intraday, placing, restop, trend, venues
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     QUOTED,
@@ -42,13 +42,6 @@ from desk.running_notes import (
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
-STOPS_OWED, STOPS_DONE = "stops-owed {}", "stops-done {}"  #: a pass over the stops, by venue
-STOP_LEFT = (
-    "A held line's stop was not moved: {}. Until it is, the line may be under two stops or one at "
-    "its old level; each step checks the account, leaves it under one and moves it again."
-)
-STOPS_CLEAR = "No stop's move is owed any more."
-
 
 def _latest(
     desk: Desk, lines: Mapping[str, Line], span: intraday.Span, now: datetime
@@ -64,13 +57,6 @@ def _latest(
         if made and made[-1].start + 2 * length > now:
             bars[symbol] = made
     return bars
-
-
-def stops_owed(root: Path, now: datetime, venue: str) -> bool:
-    """Whether the venue's newest pass over the stops today left one not moved (_restop)."""
-    states = (STOPS_OWED.format(venue), STOPS_DONE.format(venue))
-    said = [n.what for n in notes(root) if n.what in states and n.at.date() == now.date()]
-    return said[-1:] == [states[0]]
 
 
 def _restop(
@@ -91,14 +77,7 @@ def _restop(
     if book.killed(desk.root) is not None:
         return
     restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell)
-    faults = [
-        f"{s.reason}"
-        for s in placed
-        if s.order_id.endswith("-stop") and s.blocker is halt.Blocker.BROKER
-    ]
-    if bool(faults) is not stops_owed(desk.root, now, venue):
-        state = (STOPS_OWED if faults else STOPS_DONE).format(venue)
-        _note(desk.root, now, state, STOP_LEFT.format("; ".join(faults)) if faults else STOPS_CLEAR)
+    restop.settle(desk.root, now, venue, placed, partial(_note, desk.root, now))
 
 
 def _rules(desk: Desk) -> Rules:
