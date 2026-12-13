@@ -77,17 +77,34 @@ def test_no_set_of_real_prices_starts_while_one_planted_world_has_no_right_answe
     assert judge.go((FOLLOW,), {"follow": RIGHT}, _real) == "judged" and CALLS == ["started"]
 
 
-def test_a_rung_opens_to_a_strategy_only_when_its_answers_are_right_and_never_reads_a_pass() -> (
-    None
-):
-    """A strategy is shown the rungs whose answers are right, the rest counted as to come."""
+def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_a_pass_while_one_is_missing(  # noqa: E501 the card names it
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A row shows each standing rung's own answer and reason, the rest counted; a rung with a
+    planted answer wrong has no column; a pass is read only when no rung is missing."""
     shut = Rung("shut", MARKS, _yes)
-    row = judge.show("trend", (FOLLOW, shut), {"follow": RIGHT, "shut": RIGHT}, _yes)
-    assert "{'follow': True}, 1 rungs still to come" in row and "pass" not in row.lower()
+    table: dict[str, judge.Column] = {"follow": RIGHT, "shut": RIGHT}
+    row = judge.show("trend", (FOLLOW, shut), table, _yes)
+    assert "follow yes (floor 0.0002); 1 rungs still to come; no verdict yet" in row
+    assert "shut" not in row.split(";")[0] and "pass" not in row.replace("passes every", "")
     changed: dict[str, judge.Column] = {
         "follow": (MARKS, {**RIGHT[1], "edge-0.4": Answer(False, 1.0, 3)})
     }
     assert "1 rungs still to come" in judge.show("trend", (FOLLOW,), changed, _yes)
+    market = judge.market(0, PLANTED["edge-1.0"])  #: each cell is the rung asked by itself
+    alone = FOLLOW.judge(market, dict(MARKS))
+    row = judge.show("t", (FOLLOW,), {"follow": RIGHT}, lambda r: r.judge(market, dict(r.marks)))
+    assert f"follow {'yes' if alone else 'no'} " in row
+    assert row.endswith("passes every rung") == alone
+    assert judge.show("t", (FOLLOW,), {"follow": RIGHT}, _no).endswith("no verdict yet")
+    assert judge.show("t", (), {}, _yes).endswith("no verdict yet")
+    monkeypatch.setattr(
+        judge, "OWNER", SHIPPED
+    )  #: every rung the ladder plans counts, written or not
+    whole = judge.show("t", (FOLLOW,), {"follow": RIGHT}, _yes)
+    assert (
+        whole.endswith("no verdict yet") and "rungs still to come" in whole and "8 rungs" in whole
+    )
 
 
 def test_the_board_names_for_each_planted_market_the_one_rung_that_must_refuse_it() -> None:
