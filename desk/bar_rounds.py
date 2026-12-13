@@ -77,7 +77,7 @@ def _restop(
     is noted. No order of the round is owed by it."""
     if book.killed(desk.root) is not None:
         return
-    restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell)
+    restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell, venue)
     restop.settle(desk.root, now, venue, placed, partial(_note, desk.root, now))
 
 

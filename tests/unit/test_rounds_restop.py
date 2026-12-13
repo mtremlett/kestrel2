@@ -423,6 +423,53 @@ def test_a_stop_owed_is_moved_to_its_trail_by_a_round_made_again_for_another_lin
     assert not restop.stops_owed(tmp_path, MON, "LSE")
 
 
+def test_a_stop_move_owed_on_a_parked_line_is_still_said_to_be_owed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """AAA's move to its trail is refused, then AAA is parked (no fit bars) at the next step: the
+    record still says a move is owed, naming AAA, and when its bars are fit again it is moved."""
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    for module in (rounds, bar_rounds):
+        monkeypatch.setattr(module, "TRADED", (AAA, BBB))
+    bought = LEVEL[-5].day
+    book._record(
+        tmp_path, [Fill(f"x{s}", f"d-r-{s}", s, 3, Decimal(40), bought) for s in ("AAA", "BBB")]
+    )
+    up = [*LEVEL[:-1], replace(LEVEL[-1], high=Decimal(50), close=Decimal(43))]
+    moved: list[tuple[str, Decimal]] = []
+    refuse = ["AAA"]
+
+    class Broker:
+        sides = staticmethod(lambda: ((("AAA", 3), ("BBB", 3)), ()))
+
+        @staticmethod
+        def restop(symbol: str, level: Decimal) -> None:
+            if symbol in refuse:
+                refuse.remove(symbol)
+                raise NotCancelled("the broker still lists as working")
+            moved.append((symbol, level))
+
+    def round_(fit: dict[Line, list[Bar]], minutes: int) -> None:
+        desk = replace(_desk(tmp_path)[0], held=lambda _: (fit, set[str]()))
+        rounds._round(desk, Broker(), "LSE", MON + timedelta(minutes=minutes))  # type: ignore[arg-type]
+
+    round_({AAA: up, BBB: up}, 0)
+    round_({BBB: up}, 5)
+    answers = list[book.Sent]()
+    restop.move(tmp_path, Broker(), (AAA, BBB), {BBB: up}, None, answers, MON.date(), None, "US")  # type: ignore[arg-type]
+    assert not [
+        s for s in answers if "owed" in str(s.reason)
+    ], "another market's pass never says it"
+    assert any(k.endswith("-owed") for k in book.levels(tmp_path)), "nor clears AAA's mark"
+    round_({BBB: up}, 6)
+    assert restop.stops_owed(tmp_path, MON, "LSE"), "still owed at AAA's next parked step"
+    told = [n.words for n in running_notes.notes(tmp_path) if n.what == "stops-done LSE"]
+    assert restop.stops_owed(tmp_path, MON, "LSE") and not told, "owed while AAA is parked"
+    round_({AAA: up, BBB: up}, 10)
+    assert moved[-1] == ("AAA", Decimal("41.5")), "AAA raised to its trail once fit"
+    assert not restop.stops_owed(tmp_path, MON, "LSE")
+
+
 def test_six_stops_not_moved_never_carry_an_order_of_the_rounds() -> None:
     """A stop's move is none of the round's orders, so its faults take none of their places."""
     stops = [book.Sent(f"o-{n}-stop", 0, "not moved", halt.Blocker.BROKER) for n in range(6)]
