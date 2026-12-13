@@ -513,3 +513,25 @@ def test_a_refused_cancel_gives_the_orders_cancelled_and_names_every_one_refused
     with pytest.raises(placing.NotCancelled) as caught:
         _paper().cancel()
     assert caught.value.cancelled == ("a",) and caught.value.refused == ("c", "zoo-z")
+
+
+def test_the_sale_the_stop_move_and_the_kill_switch_read_one_answer_of_what_ended_and_what_was_refused(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(_: object, __: object) -> dict[str, str]:
+        raise placing.NotCancelled("still working", ("a",), ("c",))
+
+    monkeypatch.setattr(placing.Paper, "_cancelled", refuse)
+    _gateway(monkeypatch, WORKING)
+    with pytest.raises(placing.NotCancelled) as kill_switch:
+        _paper().cancel()
+    _gateway(monkeypatch, PROTECTED, RESTS, PROTECTED)
+    with pytest.raises(placing.NotCancelled) as moved:
+        _paper().restop("IITU", Decimal("33"))
+    _gateway(monkeypatch, [], PROTECTED, PROTECTED, PROTECTED)
+    with pytest.raises(Refused, match="could not be cancelled") as sold:
+        _paper(_ready(tmp_path)).place(SALE)
+    met = [kill_switch.value, moved.value, sold.value.__cause__]
+    assert [(e.cancelled, e.refused) for e in met if isinstance(e, placing.NotCancelled)] == [
+        (("a",), ("c",))
+    ] * 3
