@@ -792,3 +792,7 @@ Options: (a) sum each rule's percent of its own capital, (b) sum pounds a day ov
 
 ### 2026-12-12 — a pass that judged nothing, or whose cells errored, is never published (rungs-empty-pass-never-published, LAD-03, his "I need all previous blockers and issues to be mitigated")
 - Options: (a) an errored cell counts as a FAULT cell and a set with no judged cell is withheld, each in words (`ladder_parts.faults`, `folds.published`); (b) leave 0 of 0 published. Took (a): a table of no answers read as clean. The pinned `published(0, 0)` changes from True to False for that reason; check `test_a_pass_with_no_judged_cell_or_only_errors_is_never_published`.
+
+
+### 2026-12-13 — a weather rule's basket is pooled on its weather's trades; its stress stays whole (rungs-pool-keeps-its-weather, REG-01)
+- Options: (a) pool the weathered trades and read the market over the same days (`ladder_table._lines_of`, `Against.weathered`), the stress still judged on the rule's whole history; (b) also re-stress on the weathered book. Took (a): the weathered book has no stress path of its own yet, and the whole-history stress is the stricter read (debt: a weathered stress, a later card). A line with no trade in the weather is left out for a weather rule only; other rules keep every line. Check: `test_a_basket_whose_rule_names_a_weather_pools_only_that_weathers_trades`.

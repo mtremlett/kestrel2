@@ -26,12 +26,14 @@ from lab import (
     tape,
     trials,
     verdict,
+    weather,
 )
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder import FOLDER, Plan
 from lab.ladder_kept import Kept
 from lab.ladder_parts import FAILED, HANDED, NOT_PUBLISHED, Handed, _made, _resolve, faults
+from lab.ladder_set_simple import WEATHER
 from lab.ladder_survivors import survivorship_said
 from lab.published_epon import TESTED
 from lab.reproduce import Reproduction
@@ -150,6 +152,10 @@ def _lines_of(
                 first = handed.firsts[c]
             else:
                 first = verdict.ready(made, own, pounds, _made(rule, behind, bars))
+            if first is not None and not first.refused and rule in WEATHER:
+                first = basket.weathered([first], WEATHER[rule], weather.named(own))[0]
+                if not first.trades:  #: none in its weather: the line is left out
+                    continue
             if first is not None and not first.refused:
                 held[made] = (first, own)
         except FAILED:
@@ -187,7 +193,7 @@ def baskets(
         folded = book_folds(held.values(), book)
         #: the folds and the stress are the rule's; the rest read on the trades alone
         ran = (("folds", folded), ("stress", (stressed, why)), *basket.read_off(firsts))
-        against = _against(firsts[0], bars, pounds, held.values(), book)
+        against = _against(firsts[0], bars, pounds, held.values(), book, rule in WEATHER)
         sessions = [b.day for b in against.bars]
         survived = basket.survival(list(held.values()), pounds, sessions, rule, (stressed, why))
         pooled.append((rule, firsts, stressed, basket.LadderRungs(ran), against, survived))
@@ -221,9 +227,11 @@ def _against(
     pounds: Rates,
     lines: Iterable[tuple[Verdict, Sequence[Bar]]],
     book: Mapping[date, Decimal],
+    weathered: bool = False,
 ) -> basket.Against:
     """The market a basket is set beside: its first line's venue's (`ladder.MARKETS`), its bars
-    and the pound rates; a market the keeper refuses is one with no bars, the retail rung's gap."""
+    and the pound rates, only the days held when `weathered`; a market the keeper refuses is one
+    with no bars, the retail rung's gap."""
     venue = first.key.cell.line.venue
     beside = market.line_for(ladder.MARKETS[venue])
     try:
@@ -232,7 +240,7 @@ def _against(
         held = ()
     kept = list(lines)  #: read twice: the book's marks, the lines held equally
     own = tuple((one.key.cell.line, seen) for one, seen in kept)
-    return basket.Against(beside, held, pounds, book, own)
+    return basket.Against(beside, held, pounds, book, own, weathered)
 
 
 def tapes_held(home: Path) -> str:
