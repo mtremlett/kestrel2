@@ -353,7 +353,7 @@ def test_a_sale_takes_its_shares_off_the_stop_and_a_stop_not_settled_is_an_error
     # a cancel the broker refuses, the stop still held there: the sale is never sent, and the
     # stop is read to rest still, so none is added beside it
     sent = _gateway(monkeypatch, [], PROTECTED, [_but(UNFOUND, 2, "7")], PROTECTED, PROTECTED)
-    with pytest.raises(placing.NotCancelled, match="-stop .10147"):
+    with pytest.raises(Refused, match="-stop .10147"):
         broker.place(SALE)
     assert sent == [b"", ACCOUNT, CANCEL_7, ACCOUNT, ACCOUNT]
     # the broker's last word, its fills and the account's shares must agree, or the line's stops
@@ -383,6 +383,25 @@ def test_a_sale_takes_its_shares_off_the_stop_and_a_stop_not_settled_is_an_error
         with pytest.raises(error, match="Cancelled; it said: .'201: Order|timed out"):
             broker.place(SALE)
         assert sent[9:] == [ACCOUNT, SMALLER]
+
+
+def test_a_sale_that_never_left_holds_back_its_own_line_and_the_switch_stays_off(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broker = _paper(_ready(tmp_path))
+    # the line's old stop answers its cancel with silence, then with a refusal: the sale was
+    # never sent, the stop stands, and the fault reaches that line's order alone (no switch)
+    for cancel, silent in (([], True), ([_but(UNFOUND, 2, "7")], False)):
+        sent = _gateway(monkeypatch, [], PROTECTED, cancel, PROTECTED, PROTECTED, silent=silent)
+        with pytest.raises(Refused, match="not sent, its stop") as raised:
+            broker.place(SALE)
+        assert PLACED not in sent
+        assert book.reach(raised.value, sent=False) is book.Reach.ORDER
+    # the same silence once the sale has left is an order of unknown fate: the whole desk
+    sent = _gateway(monkeypatch, [], BARE, [REJECTED], [], _account([HELD], *MINE), silent=True)
+    with pytest.raises(TimeoutError) as late:
+        broker.place(SALE)
+    assert PLACED in sent and book.reach(late.value, sent=True) is book.Reach.DESK
 
 
 def test_nothing_is_sent_without_a_drill_a_clean_day_a_ready_gateway_and_the_stops_settled(
