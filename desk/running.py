@@ -172,9 +172,15 @@ def _drill(root: Path, now: datetime) -> None:
 
 def _stand(root: Path, broker: placing.Paper, now: datetime) -> None:
     """The step's first duties at a ready gateway: a halt in force (the look's or his) takes
-    the working buys down, then the day's drill."""
-    if halt.in_force(root):
-        broker.cancel()
+    the working buys down, then the day's drill. A cancel the broker refuses is told, naming the
+    orders refused and those that ended, and the drill still runs."""
+    if halt.in_force(root) and (answer := broker.cancel_answer()).why:
+        _note(
+            root,
+            now,
+            "halt cancel refused",
+            f"{answer.why}; refused {list(answer.refused)}, ended {list(answer.ended)}",
+        )
     _drill(root, now)
 
 
