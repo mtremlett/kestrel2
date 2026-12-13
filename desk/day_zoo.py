@@ -125,12 +125,10 @@ def _zoo(
             if d.action is Action.SELL:
                 sale = Sale(order_id_of(d), line, own[symbol], session=d.day)  #: the zoo's alone
                 answer = _send(root, broker, sale, ZOO_DAY, tell, None, round_=sent)
-            elif no := trend.refusal(order_id_of(d), line, archive[line], by_symbol):
-                answer = book.Sent(order_id_of(d), 0, *no)  #: his 26 Nov trend and market filters
             else:
                 close = archive[line][-1].close, rates[line.currency]
                 answer = _zoo_buy(
-                    root, broker, d, line, close, archive[line], day, tell, sent, rates
+                    root, broker, d, line, close, archive[line], day, tell, sent, rates, by_symbol
                 )
             book.chain(root, made, answer)
             sent.append(_answer(root, day, answer))
@@ -172,13 +170,14 @@ def _zoo_buy(
     tell: book.Tell | None,
     round_: Sequence[book.Sent],
     rates: Mapping[str, Decimal],
+    by_symbol: Mapping[str, Sequence[Bar]],
 ) -> book.Sent:
     """A zoo rule's buy: one share, refused as the desk's own buy is, 'held already' read on the
     zoo's own side (zoo-own-side: a line the desk holds is bought beside it, each side's shares,
     holder and stop apart), sized on the zoo's side, within its pounds."""
     held, name = book.positions(root), order_id_of(d)
     mine = book.side(root, held, name)
-    if no := refusal(root, name, line, mine):
+    if no := refusal(root, name, line, mine, bars, by_symbol):
         return book.Sent(name, 0, *no)
     if d.symbol in _sold_any(root, day):
         return book.Sent(

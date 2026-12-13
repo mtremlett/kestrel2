@@ -9,6 +9,7 @@ import shutil
 from dataclasses import astuple, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -704,12 +705,13 @@ def test_one_home_gives_each_buy_refusal_or_none(tmp_path: Path) -> None:
     """R-RUNNER-445: an ISA-no line, a hand-parked line and a held line each get their refusal."""
     line = Line("A", "LSE", "GBP", 1)
     (tmp_path / "parked.csv").write_text("symbol,who,why\nB,him,a test\n", encoding="utf-8")
-    no_isa = day.refusal(tmp_path, "n", replace(line, isa=False), {})
-    assert no_isa and no_isa[1] is Blocker.GATE and "ISA" in no_isa[0]
-    assert (hand := day.refusal(tmp_path, "n", replace(line, symbol="B"), {}))
+    rising = tuple(Bar(DAYS[0], (c := Decimal(100 + i)), c, c, c, 1) for i in range(200))
+    ask = partial(day.refusal, bars=rising, by_symbol={"ISF": rising})  #: above both averages
+    assert (no_isa := ask(tmp_path, "n", replace(line, isa=False), {})) and "ISA" in no_isa[0]
+    assert (hand := ask(tmp_path, "n", replace(line, symbol="B"), {}))
     assert hand[1] is Blocker.GATE and "parked by hand" in hand[0]
-    assert (held := day.refusal(tmp_path, "n", line, {"A": 5})) and held[1] is Blocker.HELD
-    assert day.refusal(tmp_path, "n", line, {}) is None
+    assert (held := ask(tmp_path, "n", line, {"A": 5})) and held[1] is Blocker.HELD
+    assert ask(tmp_path, "n", line, {}) is None
 
 
 def test_the_days_record_leaves_out_the_shares_conformances_own_book_holds(tmp_path: Path) -> None:

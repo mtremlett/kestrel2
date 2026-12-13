@@ -9,12 +9,13 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from desk import book, halt, handpark, paper
+from desk import book, halt, handpark, paper, trend
 from desk.broker import Broker
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
+from desk.store import Bar
 
 
 def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
@@ -43,11 +44,18 @@ def _answer(root: Path, day: date, sent: book.Sent) -> book.Sent:
 
 
 def refusal(
-    root: Path, name: str, line: Line, held: Mapping[str, int]
+    root: Path,
+    name: str,
+    line: Line,
+    held: Mapping[str, int],
+    bars: Sequence[Bar],
+    by_symbol: Mapping[str, Sequence[Bar]],
 ) -> tuple[str, Blocker] | None:
     """THE ONE HOME of a buy's refusals before sizing, daily or intraday (R-RUNNER-436): a line
     no ISA can hold (line.isa no) or no retail customer may buy (line.retail no), one parked by
-    hand, or one held already; each said with its blocker. None: the buy may be sized."""
+    hand, or one held already, then his 26 Nov trend and market filters
+    (trend.refusal) on the line's bars (by_symbol: bars by symbol); each said with its blocker.
+    None: the buy may be sized."""
     if line.isa is False or line.retail is False:
         why = (
             "is recorded as a line no stocks and shares ISA can hold"
@@ -59,7 +67,7 @@ def refusal(
         return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
     if held.get(line.symbol):
         return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
-    return None
+    return trend.refusal(name, line, bars, by_symbol)
 
 
 def _send(
