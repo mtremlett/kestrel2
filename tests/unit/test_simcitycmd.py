@@ -6,6 +6,7 @@ import json
 import sys
 import threading
 import time
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -17,14 +18,16 @@ import pytest
 
 from desk import command, keeper, simcity, simcitycmd, venues
 from desk.broker import Crash, Fault, Pretend
-from desk.lines import Line
-from desk.orders import Order
+from desk.lines import YARDSTICK, Line
+from desk.orders import Order, Settings
+from desk.simcity_checks import SELLS_AT_OPEN
 from desk.store import Bar
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
 from rehearsal import CLEAN, SESSIONS  # noqa: E402  the path above comes first
 
 SHORT = {line: [b for b in bars if b.day <= SESSIONS[50]] for line, bars in CLEAN.items()}
+STORE = keeper.saved  #: the real store read, before the fixture stands in for it
 RATES = {"GBP": Decimal(1), "USD": Decimal("0.79")}
 NOW = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
 
@@ -71,15 +74,43 @@ def test_the_command_lives_the_saved_store_in_a_night_and_its_code_is_zero_only_
 def test_the_deep_line_names_stress_calibration_round_trip_and_breaks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A night's deep line missing any of the four names is refused; on a weekend the
-    breaks are told as not built, never left out."""
+    """A night's deep line missing any of the four names is refused; on a weekday the
+    breaks are told as not due, never left out."""
     monkeypatch.setattr(simcity, "WORLDS", range(1))
-    for now, breaks in ((NOW, simcitycmd.OFF_DAY), (NOW.replace(day=22), simcitycmd.NO_BREAKS)):
-        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: now)  # noqa: B023 - run before the next turn
-        lines = capsys.readouterr().out.splitlines()
-        for name in simcitycmd.DEEP:
-            assert sum(x.startswith(name) for x in lines) == 1, name
-        assert breaks in lines
+    simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+    lines = capsys.readouterr().out.splitlines()
+    for name in simcitycmd.DEEP:
+        assert sum(x.startswith(name) for x in lines) == 1, name
+    assert simcitycmd.OFF_DAY in lines
+
+
+def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught(  # noqa: E501 - the name is the promise
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """On a Saturday the promise that a gap sells at the open is planted a penny wrong in one
+    world: the line says 1 planted, 1 caught. A promise that stays kept under the plant is
+    named BROKEN and makes the deep night red."""
+    monkeypatch.setattr(simcity, "WORLDS", range(1))
+    market = {**SHORT, YARDSTICK: next(iter(SHORT.values()))}  #: the yardstick among its lines
+
+    def held(
+        home: Path, today: date, lines: Sequence[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], frozenset[Line]]:
+        return STORE(home, today, lines) if home != tmp_path else (market, frozenset())
+
+    monkeypatch.setattr(keeper, "saved", held)
+    monkeypatch.setattr(simcitycmd, "TRADED", tuple(market))
+    saturday = NOW.replace(day=22)
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    simcitycmd.main(["--full"], env, lambda: saturday)
+    told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("Breaks:")]
+    assert told == [f"Breaks: 1 planted ({SELLS_AT_OPEN}), 1 caught."]
+    night = simcity.run(tmp_path / "plain", market, Settings(command.CAPITAL), RATES, NOW, range(1))
+    assert not any(SELLS_AT_OPEN in broken for broken in night.broken)
+    monkeypatch.setattr(simcity, "run", lambda *_a, **_k: replace(night, broken=()))
+    assert simcitycmd.breaks_told(market, Settings(command.CAPITAL), RATES, saturday).endswith(
+        "0 caught: BROKEN: the planted break turned nothing red."
+    )
 
 
 def test_a_soak_lives_the_next_unused_block_of_fresh_seeds_and_logs_each_block(

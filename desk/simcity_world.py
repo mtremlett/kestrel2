@@ -81,6 +81,7 @@ class _Life:
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
+        self.planted = False  #: a weekend's deliberate break: the gap promise expects a penny more
         self.stopped = ""  #: the day the desk said it could not go on, and its words
 
     def begun(self, on: date) -> list[Line]:
