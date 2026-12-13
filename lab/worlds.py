@@ -10,6 +10,7 @@ from numpy.typing import NDArray
 
 LINES, SESSIONS, YEAR = 10, 20 * 252, 252  #: lines, sessions (2006-2025), a year's sessions
 SWING, LINK, RIDE = 0.01, 0.5, 0.4  #: a calm day's swing, the lines' link, the ride's Sharpe
+BROKEN = ("pence", "fall", "died")  #: a day in pence, a true 70% fall, a line that died
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
 
 
@@ -19,20 +20,24 @@ class Plant:
 
     edge: float | None
     ride: bool = False
+    fault: str | None = None  #: one of `BROKEN`, planted in a market that has no edge
 
     def __post_init__(self) -> None:
-        """One thing only: an edge and the ride together would plant two."""
+        """One thing only: an edge, the ride or a fault together would plant two."""
         if self.edge and self.ride:
             raise ValueError("a world plants an edge or the ride, never both")
+        if self.fault is not None and (self.edge or self.ride or self.fault not in BROKEN):
+            raise ValueError(f"a fault is one of {BROKEN}, alone in its market: {self.fault!r}")
 
 
 @dataclass(frozen=True)
 class World:
-    """Ten lines' daily moves (log), each session's swing, and where each fall's sessions lie."""
+    """Ten lines' daily moves (log) and prices, each session's swing, and each fall's sessions."""
 
     returns: NDArray[np.float64]
     swing: NDArray[np.float64]
     falls: tuple[tuple[int, int], ...]
+    prices: NDArray[np.float64]
 
 
 def make(seed: int, plant: Plant) -> World:
@@ -48,4 +53,12 @@ def make(seed: int, plant: Plant) -> World:
     z += (RIDE if plant.ride else 0) / np.sqrt(YEAR)
     for t in range(1, SESSIONS if plant.edge else 0):
         z[:, t] += plant.edge / np.sqrt(YEAR) * np.sign(z[:, t - 1])
-    return World(z * swing + drift, swing, tuple((f, f + n) for f, n, *_ in FALLS))
+    moves = z * swing + drift
+    if plant.fault == "fall":  #: line 4 loses 70% in five calm sessions, a true move
+        moves[4, 6 * YEAR : 6 * YEAR + 5] += np.log(0.3) / 5
+    if plant.fault == "died":  #: line 7 stops for good: no move, the last price held
+        moves[7, 15 * YEAR :] = 0.0
+    prices = 100 * np.exp(np.cumsum(moves, axis=1))
+    if plant.fault == "pence":  #: line 2 is quoted in pence for one day among pounds
+        prices[2, 8 * YEAR] *= 100
+    return World(moves, swing, tuple((f, f + n) for f, n, *_ in FALLS), prices)

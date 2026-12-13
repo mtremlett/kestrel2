@@ -28,7 +28,9 @@ def _follows(world: World, marks: dict[str, float]) -> bool:
 
 
 FOLLOW = Rung("follow", MARKS, _follows)
-OWN = {"none": "follow", "ride": "follow"}  #: the one rung that must refuse each market
+OWN: dict[str, str] = dict.fromkeys(
+    ("none", "ride", "pence", "fall", "died"), "follow"
+)  #: the one rung that must refuse each
 RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in PLANTED})
 
 
