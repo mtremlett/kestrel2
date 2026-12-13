@@ -137,14 +137,11 @@ def run(
         alone = strategy.decide({line.symbol: bars for line, bars in archive.items()})
         for seed in worlds:
             census.now(None)  #: the making of a world is SimCity's own work, and no scenario's
-            folder = (
-                root / "worlds" / str(seed)
-            )  #: kept after the night, emptied as its world starts
+            folder = root / "worlds" / str(seed)  #: kept, emptied as its world starts
             if folder.exists():
                 rmtree(folder)  #: a leftover that cannot go fails loudly, naming its path
             folder.mkdir(parents=True)
-            lives.append(_Life(folder, archive, room, rates, seed, census))
-            lives[-1].planted = planted
+            lives.append(_Life(folder, archive, room, rates, seed, census, planted))
             try:
                 _live(lives[-1])
             except ValueError as refusal:  #: the desk's own word that it cannot go on
@@ -164,8 +161,7 @@ def run(
 
 
 def _live(life: _Life) -> None:
-    """The life, day by day, and its reckoning. On one in EVENTFUL of the mornings it holds a line
-    under its stop after a plain record, a thing is done to it, each in the seed's order."""
+    """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
     for on in sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began}):
         census.now(DAY)

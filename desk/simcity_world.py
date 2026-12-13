@@ -70,7 +70,14 @@ class _Life:
     """One desk's life in one world: its market, its broker, and its promises kept or not."""
 
     def __init__(
-        self, desk: Path, archive: Archive, room: Settings, rates: Rates, seed: int, census: Census
+        self,
+        desk: Path,
+        archive: Archive,
+        room: Settings,
+        rates: Rates,
+        seed: int,
+        census: Census,
+        planted: bool = False,
     ) -> None:
         self.desk, self.room, self.rates, self.seed, self.census = desk, room, rates, seed, census
         self.rng = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
@@ -81,7 +88,7 @@ class _Life:
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
-        self.planted = False  #: a weekend's deliberate break: the gap promise expects a penny more
+        self.planted = planted  #: a weekend's deliberate break: the gap promise a penny wrong
         self.stopped = ""  #: the day the desk said it could not go on, and its words
 
     def begun(self, on: date) -> list[Line]:

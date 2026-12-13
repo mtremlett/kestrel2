@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pytest
 
@@ -92,22 +92,30 @@ def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_de
     named BROKEN and makes the deep night red."""
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     market = {**SHORT, YARDSTICK: next(iter(SHORT.values()))}  #: the yardstick among its lines
+    kept = {line: tuple(bars) for line, bars in market.items()}
 
     def held(
         home: Path, today: date, lines: Sequence[Line]
-    ) -> tuple[dict[Line, tuple[Bar, ...]], frozenset[Line]]:
-        return STORE(home, today, lines) if home != tmp_path else (market, frozenset())
+    ) -> tuple[dict[Line, tuple[Bar, ...]], frozenset[str]]:
+        return STORE(home, today, lines) if home != tmp_path else (kept, frozenset[str]())
 
     monkeypatch.setattr(keeper, "saved", held)
     monkeypatch.setattr(simcitycmd, "TRADED", tuple(market))
+    nights, live = list[simcity.Night](), simcity.run
+
+    def recording(*a: Any, **k: Any) -> simcity.Night:
+        nights.append(live(*a, **k))
+        return nights[-1]
+
+    monkeypatch.setattr(simcity, "run", recording)
     saturday = NOW.replace(day=22)
     env = {"KESTREL2_DATA": str(tmp_path)}
     simcitycmd.main(["--full"], env, lambda: saturday)
     told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("Breaks:")]
     assert told == [f"Breaks: 1 planted ({SELLS_AT_OPEN}), 1 caught."]
-    night = simcity.run(tmp_path / "plain", market, Settings(command.CAPITAL), RATES, NOW, range(1))
-    assert not any(SELLS_AT_OPEN in broken for broken in night.broken)
-    monkeypatch.setattr(simcity, "run", lambda *_a, **_k: replace(night, broken=()))
+    plain = nights[0]  #: the night's own world, before the plant
+    assert not any(SELLS_AT_OPEN in broken for broken in plain.broken)
+    monkeypatch.setattr(simcity, "run", lambda *_a, **_k: replace(plain, broken=()))
     assert simcitycmd.breaks_told(market, Settings(command.CAPITAL), RATES, saturday).endswith(
         "0 caught: BROKEN: the planted break turned nothing red."
     )

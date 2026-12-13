@@ -166,7 +166,10 @@ def round_trip(archive: Mapping[Line, Sequence[Bar]]) -> str:
 
 
 def breaks_told(
-    archive: Mapping[Line, Sequence[Bar]], room: Settings, rates: Mapping[str, Decimal], now: datetime
+    archive: Mapping[Line, Sequence[Bar]],
+    room: Settings,
+    rates: Mapping[str, Decimal],
+    now: datetime,
 ) -> str:
     """THE WEEKEND'S BREAK: world 0 lived once more on a scratch folder with the gap-through-a-
     stop promise planted a penny wrong; the promise must turn red, else it judges nothing."""
