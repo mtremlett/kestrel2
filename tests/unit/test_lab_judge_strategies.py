@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import datetime
+import math
+
 import numpy as np
 import pytest
 
@@ -71,3 +74,82 @@ def test_a_rule_is_fed_whole_pence_of_the_ten_kinds_and_nothing_else() -> None:
     for bad in bads:
         with pytest.raises(ValueError, match="whole pence"):
             js.held("trend blend", bad)
+
+
+def _dates() -> js.Dates:
+    """The sessions' own days: weekdays from 2020, DAYS of them."""
+    days = np.arange("2020-01-01", "2022-06-01", dtype="datetime64[D]")
+    return np.asarray([d for d in days if d.astype(datetime.date).weekday() < 5][:DAYS])
+
+
+def _mean(c: js.Grid, t: int, n: int) -> float:
+    """The plain average of kind 0's last `n` closes, today's included."""
+    return sum(int(x) for x in c[t - n + 1 : t + 1, 0]) / n
+
+
+def _other_by_hand(name: str, c: js.Grid, dates: js.Dates, t: int, state: list[bool]) -> list[int]:
+    """What `name` decides at close `t`, in plain lists; `state` is the pullback's holding flag."""
+    row, day = [0] * js.KINDS, [d.astype(datetime.date) for d in dates]
+    if name == "index pullback" and t >= 199:
+        g = sum(max(int(c[k][0]) - int(c[k - 1][0]), 0) for k in (t - 1, t))
+        lo = sum(max(int(c[k - 1][0]) - int(c[k][0]), 0) for k in (t - 1, t))
+        up200, up5 = c[t][0] > _mean(c, t, 200), c[t][0] > _mean(c, t, 5)
+        state[0] = (state[0] and not up5) or (up200 and 19 * g < lo)
+        row[0] = FULL if state[0] else 0
+    elif name == "month-end rebalancing flow":
+        before = [k for k in range(t) if (day[k].year, day[k].month) != (day[t].year, day[t].month)]
+        if before and day[t].day >= 25:
+            gain = [c[t][a] / c[before[-1]][a] for a in (0, 5)]
+            if gain[0] != gain[1]:
+                row[5 if gain[0] > gain[1] else 0] = FULL
+    elif name == "risk-balanced holding" and t >= 252:
+        sd = []
+        for a in range(js.RISKY):
+            r = [int(c[k][a]) / int(c[k - 1][a]) - 1 for k in range(t - 251, t + 1)]
+            sd.append(math.sqrt(sum((x - sum(r) / 252) ** 2 for x in r) / 252))
+        inv = [1 / s for s in sd]
+        row[: js.RISKY] = [math.floor(FULL * x / sum(inv)) for x in inv]
+    elif name == "turn of the month":
+        row[0] = FULL if day[t].day >= 28 or day[t].day <= 2 else 0
+    return row
+
+
+def _leak(name: str, c: js.Grid, dates: js.Dates) -> bool:
+    """True when a close of day 310 changes some holding on or before it: the leak it hunts."""
+    other = c.copy()
+    other[310] = other[310] * 3 + 7
+    return bool((js.held(name, c, dates)[:311] != js.held(name, other, dates)[:311]).any())
+
+
+def _peeking(closes: js.Grid, _dates: js.Dates) -> js.Grid:
+    """A rule fed the next day's close on purpose: shares held when tomorrow closes up."""
+    out = np.zeros(closes.shape, dtype=np.int64)
+    out[:-1, 0] = np.where(closes[1:, 0] > closes[:-1, 0], FULL, 0)
+    return out
+
+
+@pytest.mark.parametrize("name", list(js.OTHER_FOUR))
+def test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_reads_a_later_day(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PLUMB 11b-i: each rule's own indicator and setting against a plain worked case; never over
+    the account or below nothing; no holding moves when later days are added, 20 of 20 markets; a
+    rule fed the next day's close on purpose is caught; the sessions' own days are required."""
+    dates = _dates()
+    for seed in range(20):
+        c = _closes(seed)
+        got, state = js.held(name, c, dates), [False]
+        assert [list(got[t + 1]) for t in range(DAYS - 1)] == [
+            _other_by_hand(name, c, dates, t, state) for t in range(DAYS - 1)
+        ]
+        assert (got >= 0).all() and (got.sum(axis=1) <= FULL).all() and not got[0].any()
+        assert (js.held(name, c[:300], dates[:300]) == got[:300]).all()
+        assert not _leak(name, c, dates)
+    assert got.any()
+    judge_book.run(c, got, 1_000_000, judge_book.Costs())
+    monkeypatch.setitem(js.OTHER_FOUR, name, _peeking)
+    assert _leak(name, c, dates)
+    monkeypatch.undo()
+    for bad in (None, dates[:-1], dates[::-1], dates.astype("datetime64[s]")):
+        with pytest.raises(ValueError, match="own days"):
+            js.held(name, c, bad)
