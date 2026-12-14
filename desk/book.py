@@ -189,6 +189,11 @@ def _placing() -> ModuleType:
     return placing
 
 
+#: A link that dropped, or a broker that gave no end to its answer: whether the order arrived is
+#: unknown, so it is asked for by its id at the next send, never sent blind nor the desk stopped.
+NO_ANSWER = (Disconnected, TimeoutError)
+
+
 def reach(error: BaseException, *, sent: bool) -> Reach:
     """THE ONE HOME of how far a broker fault reaches. A refusal or a dropped link before the
     order arrived ends that order alone; a stop the broker ended ends its line;
@@ -198,7 +203,7 @@ def reach(error: BaseException, *, sent: bool) -> Reach:
     placing = _placing()
     if isinstance(error, Crash | placing.NotCancelled):  #: an order the broker may still hold
         return Reach.DESK
-    if isinstance(error, Refused | Disconnected):
+    if isinstance(error, (Refused, *NO_ANSWER)):
         return Reach.ORDER
     if isinstance(error, placing.Unprotected):
         return Reach.LINE
@@ -258,19 +263,17 @@ def send(
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         order, report = _cleared(root, broker, order, settings, standing, exposure, moves, judged)
-    except Disconnected as lost:
+    except NO_ANSWER as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
         try:
             report = _place(root, broker, order, tell, judged)
-        except Disconnected as lost:  #: never received: stated, and sent again next time
+        except NO_ANSWER as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
-    except (
-        Disconnected
-    ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
+    except NO_ANSWER as lost:  #: placed, answered: the next send's collect judges its gap
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 

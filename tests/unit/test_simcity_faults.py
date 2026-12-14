@@ -52,7 +52,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 23 and "23 of 325 cells built" in faults.summary()
+    assert len(faults.BUILT) == 27 and "27 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -113,3 +113,12 @@ def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
     tenth = [""] * 9 + ["share gap"]
     red = faults.unreconciled(tenth * 10)
     assert red and red.startswith("RED unreconciled days: 10 of 100") and "share gap 10" in red
+
+
+@pytest.mark.parametrize("moment", [m for m in faults.MOMENTS if m != "while resting the stop"])
+def test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice(
+    tmp_path: Path, moment: str
+) -> None:
+    cell = ("silence", moment)
+    assert cell in faults.BUILT and faults.pretend(cell, {A: (BAR,)})._silent  # noqa: SLF001
+    _keeps_its_promises_and_a_plant_turns_it_red(cell, tmp_path)
