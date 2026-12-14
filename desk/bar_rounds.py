@@ -13,6 +13,7 @@ from functools import partial
 from pathlib import Path
 
 from desk import book, day, intraday, placing, restop, trend, venues
+from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
     QUOTED,
@@ -69,16 +70,26 @@ def _restop(
     last: date,
     placed: list[book.Sent],
     tell: book.Tell,
-) -> None:
+) -> list[book.Sent]:
     """A round's pass over the held lines' stops (restop.move), its faults in `placed`. A stop not
     moved can leave a line under two, or under one for shares just sold: so the pass stays OWED,
     noted and told once, and the next step (rounds._again) checks the account, has the line left
     under one stop (running.recover) and makes the pass again, until none is left; then that too
-    is noted. No order of the round is owed by it."""
+    is noted. No order of the round is owed by it. A line's stop refused is told once a day, by
+    its first refusal; the answers of the pass but those, handed back for the round's words."""
+    first = len(placed)
     if book.killed(desk.root) is not None:
-        return
+        return placed[first:]
     restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell, venue)
     restop.settle(desk.root, now, venue, placed, partial(_note, desk.root, now))
+    answers = placed[first:]
+    refused = [s for s in answers if s.order_id.endswith("-stop") and s.blocker is Blocker.BROKER]
+    said = {n.what for n in notes(desk.root) if n.at.date() == now.date()} if refused else set()
+    for s in refused:
+        what = f"stop-refused {s.order_id}"
+        if what not in said:
+            _note(desk.root, now, what, f"A stop the broker refused: {s.reason}.")
+    return [s for s in answers if s not in refused]
 
 
 def _rules(desk: Desk) -> Rules:
@@ -123,12 +134,12 @@ def _intraday(
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
     if said[False] or said[True]:
-        first, today = len(placed), now.date()  #: the thirds by the venue's lines fit to decide on
+        today = now.date()  #: the thirds by the venue's lines fit to decide on
         fit = _fit(desk.held(today), venue, today)[0]
         told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
-        _restop(desk, broker, venue, now, fit, today, placed, told)
+        answers = _restop(desk, broker, venue, now, fit, today, placed, told)
         said[False] += [
-            f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in placed[first:]
+            f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in answers
         ]
     _bar_notes(desk.root, now, venue, said)
 

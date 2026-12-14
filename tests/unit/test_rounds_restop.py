@@ -423,6 +423,55 @@ def test_a_stop_owed_is_moved_to_its_trail_by_a_round_made_again_for_another_lin
     assert not restop.stops_owed(tmp_path, MON, "LSE")
 
 
+def test_a_stop_refused_at_every_round_is_told_once_that_day_for_its_line_and_still_tried(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """13 Dec: a stop refused at every round was told at each, by the daily and the five-minute
+    round. Now the first refusal of a line's stop that day is one message naming it; later rounds
+    try it again, keep it on the record and say nothing more; another line, or the next day, is
+    told. No stop moves differently."""
+    monkeypatch.setattr(day, "trade", lambda *_, **__: ())
+    for module in (rounds, bar_rounds):
+        monkeypatch.setattr(module, "TRADED", (AAA, BBB))
+    bought = LEVEL[-5].day
+    book._record(
+        tmp_path, [Fill(f"x{s}", f"d-r-{s}", s, 3, Decimal(40), bought) for s in ("AAA", "BBB")]
+    )
+    up = [*LEVEL[:-1], replace(LEVEL[-1], high=Decimal(50), close=Decimal(50))]
+    tries, refused = list[str](), ["AAA"]
+
+    class Broker:
+        sides = staticmethod(lambda: ((("AAA", 3), ("BBB", 3)), ()))
+
+        @staticmethod
+        def restop(symbol: str, _level: Decimal) -> None:
+            tries.append(symbol)
+            if symbol in refused:
+                raise NotCancelled("the broker still lists as working")
+
+    desk = replace(_desk(tmp_path)[0], held=lambda _: ({AAA: up, BBB: up}, set[str]()))
+    day_ = MON.date()
+
+    def told() -> list[str]:
+        return [n.what for n in running_notes.notes(tmp_path) if n.what.startswith("stop-refused")]
+
+    for n in range(3):  #: the daily round, then the five-minute pass, at several steps
+        rounds._round(desk, Broker(), "LSE", MON + n * timedelta(minutes=5))  # type: ignore[arg-type]
+        at = MON + timedelta(minutes=n)
+        bar_rounds._restop(desk, Broker(), "LSE", at, {AAA: up}, day_, [], lambda *_: None)  # type: ignore[arg-type]
+    assert tries.count("AAA") >= 6 and len(told()) == 1, "tried every round, told once"
+    assert "AAA" in next(n.words for n in running_notes.notes(tmp_path) if n.what in told())
+    rounds_said = " ".join(n.words for n in running_notes.notes(tmp_path) if "orders" in n.what)
+    assert "its stop not moved" not in rounds_said, "the round's own note repeats nothing"
+    refused.append("BBB")  #: BBB's stop is due a rise now
+    high = [*LEVEL[:-1], replace(LEVEL[-1], high=Decimal(60), close=Decimal(60))]
+    desk = replace(desk, held=lambda _: ({AAA: up, BBB: high}, set[str]()))
+    rounds._round(desk, Broker(), "LSE", MON + timedelta(minutes=20))  # type: ignore[arg-type]
+    assert len(told()) == 2, "a second line's refusal is told"
+    bar_rounds._restop(desk, Broker(), "LSE", MON + DAY, {AAA: up}, day_, [], lambda *_: None)  # type: ignore[arg-type]
+    assert len(told()) == 4, "both lines told again the next day"
+
+
 def test_a_stop_move_owed_on_a_parked_line_is_still_said_to_be_owed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
