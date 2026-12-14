@@ -1,4 +1,6 @@
-"""judge_strategies - THE FOUR TREND THE_FOUR, WRITTEN DOWN AS PLAIN HOLDINGS before any result.
+"""judge_strategies - THE TREND FOUR AND THE OTHER FOUR, WRITTEN DOWN AS PLAIN HOLDINGS.
+
+Before any result is seen.
 
 Each reads the closes (whole pence, a day by the ten broad kinds of `universe_parts.BROAD`, cash the
 last) and says what it holds: basis points of the account a kind, the rest idle in cash. A rule
@@ -17,8 +19,12 @@ from lab.judge_book import FULL
 from lab.universe_parts import BROAD
 
 Grid = NDArray[np.int64]
+Dates = NDArray[np.datetime64]
 KINDS = len(BROAD)
 RISKY = KINDS - 1  #: every kind but the last, cash
+BONDS = 5  #: medium US Treasuries
+AVERAGE_LONG, AVERAGE_SHORT, VOL_DAYS = 200, 5, 252  #: sessions
+MONTH_END_FROM, TURN_FROM, TURN_TO = 25, 28, 2  #: days of the month
 BLEND, DUAL, RANK, AVERAGE = (
     (21, 63, 252),
     252,
@@ -75,6 +81,69 @@ def ten_month_average(closes: Grid) -> Grid:
     return _padded(up[:, :RISKY] * (FULL // RISKY))
 
 
+def _day_of_month(dates: Dates) -> Grid:
+    """Each session's calendar day of its month, 1 to 31."""
+    return np.asarray((dates - dates.astype("datetime64[M]")).astype(np.int64) + 1, dtype=np.int64)
+
+
+def index_pullback(closes: Grid) -> Grid:
+    """Connors and Alvarez, 'Short Term Trading Strategies That Work' (2008), US shares and funds:
+    buy US shares (all) when the close is over its 200-session average and the 2-session RSI is
+    under 5, our plain sum of the last two changes (up moves G, down moves L: 19 G < L), not
+    Wilder's smoothed RSI; hold until the close is
+    over its 5-session average. The book holds at the next session; the author's place was US."""
+    held, holding, fund = np.zeros(closes.shape, dtype=np.int64), False, closes[:, 0]
+    for day in range(AVERAGE_LONG - 1, len(closes)):
+        gains = np.maximum(np.diff(fund[day - 2 : day + 1]), 0).sum()
+        falls = np.maximum(-np.diff(fund[day - 2 : day + 1]), 0).sum()
+        over_long = fund[day] * AVERAGE_LONG > fund[day + 1 - AVERAGE_LONG : day + 1].sum()
+        over_short = fund[day] * AVERAGE_SHORT > fund[day + 1 - AVERAGE_SHORT : day + 1].sum()
+        holding = (holding and not over_short) or (over_long and 19 * gains < falls)
+        held[day, 0] = FULL if holding else 0
+    return held
+
+
+def month_end_flow(closes: Grid, dates: Dates) -> Grid:
+    """Our rule, motivated by month-end flows (Etula, Rinne, Suominen and Vaittinen, 'Dash for
+    Cash', 2020, US shares, which shows month-end cash demand, not this rule): from the 25th, all
+    of the Treasuries if shares beat them since the last close of the month before, all of the
+    shares if they lagged, else cash. The month before must be given. The 25th is ours.
+    """
+    held, month, base = np.zeros(closes.shape, dtype=np.int64), dates.astype("datetime64[M]"), -1
+    late = _day_of_month(dates) >= MONTH_END_FROM
+    for day in range(1, len(closes)):
+        base = day - 1 if month[day] != month[day - 1] else base
+        if base < 0 or not late[day]:
+            continue
+        shares, bonds = closes[day, 0] * closes[base, BONDS], closes[day, BONDS] * closes[base, 0]
+        if shares != bonds:
+            held[day, BONDS if shares > bonds else 0] = FULL
+    return held
+
+
+def risk_balanced(closes: Grid) -> Grid:
+    """Asness, Frazzini and Pedersen, 'Leverage Aversion and Risk Parity' (2012), US and world
+    shares, bonds and commodities, no borrowing: each risky kind held in proportion to one over the
+    standard deviation of its last 252 daily changes (ours; theirs, 36 months), all in."""
+    held = np.zeros(closes.shape, dtype=np.int64)
+    for day in range(VOL_DAYS, len(closes)):
+        window = closes[day - VOL_DAYS : day + 1, :RISKY].astype(np.float64)
+        spread = np.std(window[1:] / window[:-1] - 1, axis=0)
+        if (spread == 0).any():
+            raise ValueError(f"risk balanced: a kind did not move in a year, ending day {day}")
+        held[day, :RISKY] = np.floor(FULL * (1 / spread) / (1 / spread).sum()).astype(np.int64)
+    return held
+
+
+def turn_of_month(closes: Grid, dates: Dates) -> Grid:
+    """Lakonishok and Smidt, 'Are Seasonal Anomalies Real?' (1988), the Dow Jones: shares gain on
+    the last session of a month and the first three of the next. A close on the 28th or later or
+    on the 1st or 2nd decides all of US shares for the next session (ours: calendar days)."""
+    held, day = np.zeros(closes.shape, dtype=np.int64), _day_of_month(dates)
+    held[(day >= TURN_FROM) | (day <= TURN_TO), 0] = FULL
+    return held
+
+
 def _padded(risky: Grid) -> Grid:
     """The risky kinds' weights with the cash column held at nothing."""
     return np.hstack([risky, np.zeros((len(risky), 1), dtype=np.int64)]).astype(np.int64)
@@ -87,10 +156,18 @@ THE_FOUR: dict[str, Callable[[Grid], Grid]] = {
     "ten-month average": ten_month_average,
 }
 
+OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
+    "index pullback": lambda closes, _dates: index_pullback(closes),
+    "month-end rebalancing flow": month_end_flow,
+    "risk-balanced holding": lambda closes, _dates: risk_balanced(closes),
+    "turn of the month": turn_of_month,
+}
 
-def held(name: str, closes: Grid) -> Grid:
+
+def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision, the first day nothing. Refused unless
-    `closes` are whole pence of at least one session for each of the ten kinds."""
+    `closes` are whole pence of at least one session for each of the ten kinds, and, for the other
+    four, `dates` are the sessions' own days, one each, rising."""
     if (
         closes.ndim != 2
         or closes.shape[1] != KINDS
@@ -100,4 +177,15 @@ def held(name: str, closes: Grid) -> Grid:
         raise ValueError(
             f"{name}: closes must be whole pence, one column a kind of {KINDS}: {closes.shape}"
         )
-    return np.vstack([np.zeros((1, KINDS), dtype=np.int64), THE_FOUR[name](closes)[:-1]])
+    if name in THE_FOUR:
+        decided = THE_FOUR[name](closes)
+    elif (
+        dates is None
+        or dates.shape != (len(closes),)
+        or dates.dtype != np.dtype("datetime64[D]")
+        or (np.diff(dates).astype(np.int64) < 1).any()
+    ):
+        raise ValueError(f"{name}: needs the sessions' own days, one a close, rising")
+    else:
+        decided = OTHER_FOUR[name](closes, dates)
+    return np.vstack([np.zeros((1, KINDS), dtype=np.int64), decided[:-1]])
