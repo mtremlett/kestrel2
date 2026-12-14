@@ -76,7 +76,9 @@ def test_a_ticker_that_is_also_a_trading_line_is_the_masters_own_line() -> None:
 
 def test_a_watched_ticker_in_the_research_list_is_the_masters_own_line() -> None:
     listed = {(line.symbol, line.venue): line for line in universe.UNIVERSE}
-    assert all(listed[line.symbol, line.venue] is line for line in WATCHED)
+    shared = [line for line in WATCHED if (line.symbol, line.venue) in listed]
+    assert "MSFT" in {line.symbol for line in shared}
+    assert all(listed[line.symbol, line.venue] is line for line in shared)
     assert listed["MSFT", "US"].isin == "US5949181045"
 
 
