@@ -509,3 +509,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 ## 13 Dec - grid-judge-years-read
 
 `lab/judge_years.py` `read(book, days)`: one date a daily return; each calendar year's days compounded to a gain, and its errors from nothing (sum of the daily returns over their sample spread times the root of the days; `None` when the days do not move). A year is whole when its first day is by 7 January and its last on or after 24 December, so a part year at either end, or one with a hole over ten days, is named and never whole; the last five whole years read as one span (`None` under five or not each the year after the last); the count of whole years. Options: the first and last calendar year always part (rejected, a book starting 2 January holds a whole year); gain as pence from equity (rejected, the book holds no starting capital). His "always go with recommended". Held-back grid-week restart ruling: runner ops and docs/PLAN.md, outside the claim; left for the runner, as on the last cards.
+
+### 2026-12-13 — walk-forward (grid-judge-walk-read)
+- *The standing ruling "always go with recommended" on re-dating grid-week.* Restarting the week job and editing PLAN's wait are runner ops and PLAN, outside this lane's claim: left to the runner, not done here.
+- *Choosing a setting.* Options: the best score (a lone peak wins), or the best worst-of-three among a setting and its neighbours. Chosen the second; the two ends of the list never win; two settings are refused, one setting chooses nothing and says so (`lab/judge_walk.py`).
