@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from desk import bars, conformance_tape, history, listing, paper, venues
+from desk import bars, bars_read, conformance_tape, history, listing, paper, venues
 from desk import keeper as rounds
 from desk.history_write import clashes, deep, green, held, keeper, main, roll
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
@@ -214,13 +214,15 @@ def test_the_keepers_round_reads_and_tells_only_its_recent_window(
     keep(LINE, "1d", (Bar(now.date(), PRICE, PRICE, PRICE, PRICE, 5),))
     keep(LINE, "15m", (Candle(old, PRICE, PRICE, PRICE, PRICE + 1, 9, "ibkr"),))  # an old clash
     firsts: list[int] = []
-    reading = bars._read
+    reading = bars_read.Reads._read
 
-    def counted(path: Path, line: Line, span: str, first: int, *rest: int | str) -> list[object]:
+    def counted(
+        self: Any, path: Path, line: Line, span: str, first: int, *rest: int | str
+    ) -> list[object]:
         firsts.extend([first] * (span != bars.DAILY))
-        return list(reading(path, line, span, first, *rest))  # type: ignore[arg-type]
+        return list(reading(self, path, line, span, first, *rest))  # type: ignore[arg-type]
 
-    monkeypatch.setattr(bars, "_read", counted)
+    monkeypatch.setattr(bars_read.Reads, "_read", counted)
     told = rounds.rolled(live, [LINE], now)  # the 5-minute round, as the keeper takes it
     assert firsts and min(firsts) >= (now - timedelta(weeks=3) - EPOCH).total_seconds()
     assert not [t for t in told if t.startswith("FAULT")]  # the year-old clash is not told again
@@ -321,9 +323,9 @@ def test_a_greenkeeper_pass_never_holds_the_long_database_between_lines(
     for line in (LINE, other):
         keeper(live, {line.symbol: 1})(line, "1d", days)
     reads: list[str] = []
-    reading = bars._read
+    reading = bars_read.Reads._read
 
-    def beside(path: Path, line: Line, span: str, *rest: Any) -> list[Any]:
+    def beside(self: Any, path: Path, line: Line, span: str, *rest: Any) -> list[Any]:
         if span == bars.DAILY:  # a line's whole daily history: the greenkeeper's read of a line
             reads.append(line.symbol)
             with closing(sqlite3.connect(bars.files(live)[bars.DAILY], timeout=0)) as writer:
@@ -331,9 +333,9 @@ def test_a_greenkeeper_pass_never_holds_the_long_database_between_lines(
                 weeks = writer.execute("SELECT count(*) FROM bar WHERE span = '1wk'").fetchone()
                 writer.rollback()
             assert weeks == (len(reads) - 1,), f"{line.symbol} read before the last line landed"
-        return list(reading(path, line, span, *rest))
+        return list(reading(self, path, line, span, *rest))
 
-    monkeypatch.setattr(bars, "_read", beside)
+    monkeypatch.setattr(bars_read.Reads, "_read", beside)
     assert green(live, [LINE, other], datetime(2026, 11, 20, 18, tzinfo=UTC)) == (2, [])
     assert reads == ["VUAG", "ISF"]
 
@@ -358,7 +360,7 @@ def test_a_greenkeeper_roll_reads_only_the_days_since_its_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """O359: each roll read a line's WHOLE daily history and kept the days since its start, so a
-    pass grew with the line's years (3,300 s in `bars._read`, 8 Dec). Counted at the store's door:
+    pass grew with the line's years (3,300 s in `Reads._read`, 8 Dec). Counted at its door:
     a roll from a recent Monday reads no row older than it, however long the line's past."""
     live, now = tmp_path / bars.LIVE, datetime(2026, 11, 20, 18, tzinfo=UTC)
     first = date(2000, 1, 3)  # a long database's line: 27 years of days
@@ -366,15 +368,15 @@ def test_a_greenkeeper_roll_reads_only_the_days_since_its_start(
     keeper(live, {"VUAG": 1})(LINE, "1d", tuple(Bar(d, PRICE, PRICE, PRICE, PRICE, 5)
                                                 for d in days if d.weekday() < 5))  # fmt: skip
     since, read = datetime(2026, 11, 2, tzinfo=UTC), list[date]()
-    reading = bars._read
+    reading = bars_read.Reads._read
 
-    def counted(path: Path, line: Line, span: str, *rest: Any) -> list[Any]:
-        rows = list(reading(path, line, span, *rest))
+    def counted(self: Any, path: Path, line: Line, span: str, *rest: Any) -> list[Any]:
+        rows = list(reading(self, path, line, span, *rest))
         read.extend(date.fromordinal(r[0]) if span == bars.DAILY else
                     (EPOCH + timedelta(seconds=r[0])).date() for r in rows)  # fmt: skip
         return rows
 
-    monkeypatch.setattr(bars, "_read", counted)
+    monkeypatch.setattr(bars_read.Reads, "_read", counted)
     assert roll(live, LINE, now, since) == 2  # the two whole weeks since its start, built
     assert read and min(read) >= since.date()
     assert len(read) == 14  # the two weeks' days since its start, never the 7,000 before
