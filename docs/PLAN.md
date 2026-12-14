@@ -542,6 +542,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: 13 Dec 20:08, hourly prices were fresh for 39 of 3,511 lines and nothing went red.
       Done when: a planted store with one short cell fails naming its span and line, a whole one passes, and a short line with no source is listed apart. Model: sonnet.
       {id: data-store-hot-check; outcome: fl; evidence: his-2026-12-14; files: lab/store_hot.py, manifest/data.toml, tests/unit/test_lab_store_hot.py; check: tests/unit/test_lab_store_hot.py::test_a_held_cell_short_of_the_last_ended_session_is_named_by_span_and_ends_one}
+- [ ] **A century of month-end US share returns and cash rates is held** (the operator, Mon 14 Dec, typed to #901: "what can allow us to pass luck? ... pick the option that best fits our setup and update the testing logic"; LAD-01).
+      Must be true: month-end total returns of the US share market and the month's cash rate from July 1926, from Kenneth French's free data library, are kept through the one writer, each month once. A missing or repeated month is refused by name. Month-end figures only: a monthly average of daily prices flatters a trend rule and is never used here.
+      Seen failing: 14 Dec 12:27, the board judged four rules on about 21 years, where a rule of the strength usually published needs 40 or more to reach the luck mark.
+      Done when: a planted copy of the file is kept whole, one with a month missing is refused naming it, and a second run changes nothing. Model: sonnet.
+      {id: data-month-end-long-history; outcome: ag; evidence: his-2026-12-14; files: lab/longrun.py, manifest/data.toml, tests/unit/test_lab_longrun.py; check: tests/unit/test_lab_longrun.py::test_month_end_history_is_kept_whole_and_a_missing_month_is_refused_by_name}
 - [x] **A studied fund that no source prices any more is said once a day by name, and the data light is judged on the lines the desk trades or tests**
       {id: data-silent-studied-line-said-apart; outcome: fl; evidence: his-2026-12-13; files: desk/quality.py, desk/quality_kinds.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_a_studied_line_no_source_prices_is_named_apart_and_a_traded_one_still_turns_the_light_red}
 - [x] **What the broker cannot give of a line's short bars is asked of Yahoo, so a research line's gap is filled from the free archive and marked as its own**
@@ -3062,12 +3067,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       read: its row says so. Gate, written first: each buys and sells on a case worked by hand, and no answer up to a day moves when later bars are
       added. A6 blind review. Model: opus.
       {id: rungs-ten-trailing-lines; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-oscillator-kernel; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_alphatrend_chandelier_and_the_tracker_each_buy_and_sell_on_a_case_worked_by_hand}
-- [ ] **His ten video strategies run through the five checks as a set of their own** (RUNGS; his Sat 12 Dec "run them through L5 ... probably after epon"; EPON is stopped, his 13 Dec, so the new ladder judges them). Root: set TEN, its ten
-      rows named before any result as set LEV's are, on every line EPON runs, on its own register, judged by the new ladder
-      once every planted world is right. Its count of rules tried is ten, with every look EPON already had at the same rule still
-      counted. The video's own scores are never evidence. Gate, written first: the set holds exactly the ten, a missing or an eleventh rule is refused, and
-      its register and EPON's never share a row. A6 blind review. Model: opus.
-      {id: rungs-ten-own-set; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-trailing-lines, rungs-five-checks, rungs-judge-whole-ladder; files: lab/ladder_set_ten.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_set_ten_holds_his_ten_video_rules_and_no_other}
 - [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
@@ -3177,9 +3176,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Each is its own move from the index fund's close before, times the multiple, less that day's cost; the closes do not move. A day whose low would wipe the fund out
       is refused as its close is. A6 blind review.
       {id: rungs-leveraged-whole-days; outcome: ag; evidence: his-2026-12-12; files: lab/leveraged.py, tests/unit/test_lab_leveraged.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_day_carries_its_open_high_and_low_by_the_multiple}
-- [ ] **The zoo's, Grimes' and the desk's own rules stand in sets of ten too** (his 12 Dec "i think we have over 100 strategies to test"; LAD-03.) Counted 12 Dec: 17 zoo rules (ten of them Grimes AG-01 to 10), `ema_9_21` and the
-      intraday pair are coded and in no ladder set. Daily ones join the sets of ten; intraday ones wait for the five checks on intraday bars. ORB, held twice, is judged once.
-      {id: rungs-desk-rules-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-third-and-whole, rungs-judge-whole-ladder; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_coded_daily_rule_stands_in_one_set}
 - [x] **The folds judge a rule's years from one dated daily book and the days its trades were bought, over the same five years with the same pass marks as today** so the basket can hand its one book to the folds without a second marking of the lines; this is the first half of the set-aside rungs-basket-folds-from-marked-book, which failed BLOCKED because `folds` had no reader of a dated book
   Deletes: no test (the year-end check of rungs-folds-year-end, test_a_trade_held_over_new_year_pays_its_sale_costs_once, stays and must still pass unchanged)
   {id: rungs-folds-judge-a-dated-book; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; files: lab/folds.py, tests/unit/test_lab_folds_pooled.py; check: tests/unit/test_lab_folds_pooled.py::test_a_dated_book_and_its_buys_give_the_years_the_lines_marks_give}
@@ -3202,6 +3198,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
   {id: rungs-board-luck-mark-from-tries; outcome: ag; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; evidence: his-2026-12-13, LAD-01; check: tests/unit/test_lab_judge_board.py::test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at}
 - [ ] **The years rung judges a book on the dates it is handed** Must be true: the years rung's judgement takes a book and its own calendar days, and the planted markets give it their days exactly as before, so every planted answer stays the same. Seen failing: 14 Dec 08:40, the years rung could read only the made-up calendar of a planted market, so it could not be asked of real funds. Done when: a book handed real session days with a gap and a part year is judged on those days, and the same book handed the made-up days gives the old answer.
   {id: rungs-years-reads-handed-dates; outcome: ag; files: lab/judge.py, tests/unit/test_lab_judge.py; evidence: his-2026-12-13, LAD-01; check: tests/unit/test_lab_judge.py::test_the_years_rung_judges_a_book_on_the_dates_it_is_handed}
+- [ ] **The ten-month average is judged on the century of month ends** (the operator, Mon 14 Dec, typed to #901: "what can allow us to pass luck? ... pick the option that best fits our setup and update the testing logic"; LAD-01).
+      Must be true: the board judges the ten-month average, with its settings already filed and unchanged, on the month-end US share history against the same luck mark, and prints beside it simply holding the shares and the years a rule needs to reach the mark. It counts as a try. No mark is lowered and no setting is chosen from the result.
+      Seen failing: 14 Dec 12:27, the board gave this rule a luck figure of 1.08 on about 21 years, against a mark of 3.16.
+      Done when: a planted long history with a known edge passes, the same edge cut to 21 years does not, and the setting cannot be changed by the run. Model: sonnet.
+      {id: rungs-judge-long-history; outcome: ag; evidence: his-2026-12-14; after: data-month-end-long-history; files: lab/judge_long.py, manifest/rungs.toml, tests/unit/test_lab_judge_long.py; check: tests/unit/test_lab_judge_long.py::test_an_edge_that_passes_on_the_century_does_not_pass_on_21_years_and_no_setting_is_chosen_from_it}
 
 ## Phase 5 — the edge
 
