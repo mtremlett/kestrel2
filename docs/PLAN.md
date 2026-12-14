@@ -1713,6 +1713,11 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-golive-answer; outcome: ag; evidence: his-2026-12-14, MIG-01; files: desk/golive.py, manifest/paper.toml, tests/unit/test_golive.py; check: tests/unit/test_golive.py::test_going_live_may_be_considered_only_with_both_gates_whole_and_no_open_fault_each_short_one_named}
 - [x] **The desk's book comes back whole from its newest copy on an empty machine**
       {id: paper-book-back-from-copy; outcome: fl; evidence: his-2026-12-14, OPS-15; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_an_empty_machine_given_the_newest_copy_answers_the_same_holdings_cash_and_stops}
+- [ ] **A conformance run does not begin when the paper gateway is already slow to answer, so it never sends into a silence that pulls the kill switch and bars every later run** (job-conformance-us, 33 failures in 24 hours; FIRST-LIGHT).
+      Must be true: before any order, the run reads the paper account once and times the answer; if the gateway took longer than ten seconds, the run says "NOT BEGUN, nothing sent" with the seconds the gateway took and sends nothing, so the kill switch is not touched and the next run begins on its own turn. A gateway that answers within ten seconds is run exactly as before.
+      Seen failing: 14 Dec 16:56, the run began on a gateway that then waited 30 seconds at each step with no answer; its one-share sale went through, the answer was silent, the kill switch was pulled, and the runs at 15:17, 16:56 and after were all barred (33 failures in 24 hours).
+      Done when: the test shows a run on a gateway whose first read takes twelve seconds sending nothing and leaving the switch off, naming the seconds, and a run on one that answers in two seconds going on as before.
+      {id: paper-conformance-slow-gateway-not-begun; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance_slow.py; check: tests/unit/test_conformance_slow.py::test_a_run_on_a_gateway_slow_to_answer_its_first_read_sends_nothing_and_leaves_the_switch_off}
 
 ## Phase 4 — the ladder
 
