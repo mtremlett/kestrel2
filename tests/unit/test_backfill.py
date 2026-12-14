@@ -301,3 +301,22 @@ def test_old_rows_with_dividends_out_are_replaced_by_the_archives_as_traded_ones
     assert [Decimal(c) for (c,) in kept] == [22, 23]
     again, _ = backfill.adopt(path, [ISF], whole, 5)
     assert again == [] and {b.day: b.close for b in bars.daily(path, ISF)} == held
+
+
+def test_an_archive_close_in_dollars_never_replaces_a_london_day_and_a_taken_one_is_mended(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    a, b, c = date(2011, 2, 1), date(2011, 2, 2), date(2011, 2, 3)
+    with bars.writing(path, Source.DATABASE) as old:
+        old.days(ISF, [bar(a, "8.30"), bar(b, "8.40"), bar(c, "8.50")])
+    with bars.writing(path, Source.FED_NOON) as fed:
+        fed.days(POUND, [bar(d, "1.3377") for d in (a, b, c)])
+    with bars.writing(path, Source.ARCHIVE) as taken:
+        taken.daily(ISF, [bar(c, "11.37")])  # an earlier run took a dollar close
+    answer = [bar(a, "11.1029"), bar(b, "8.35"), bar(c, "11.37")]
+    replaced, named = backfill.adopt(path, [ISF], lambda _line: answer, 5)
+    held = {x.day: x.close for x in bars.daily(path, ISF)}
+    assert held == {a: Decimal("8.30"), b: Decimal("8.35"), c: Decimal("8.50")}
+    assert replaced == ["ISF: 1 dollar days mended from the old row", "ISF: 1 days"]
+    assert any(f"{a}" in n and "8.30" in n for n in named)
