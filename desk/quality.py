@@ -466,9 +466,16 @@ def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
     return sorted(gone) if seen else []
 
 
-def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
-    """None when the line's newest bar of one span is of its venue's last ended session (a
-    week's: of that week or the one before); else why: the span holds no bar, or how far behind."""
+def _due(line: Line, name: str, now: datetime) -> date:
+    """The session a span's newest bar is due to be of: the venue's last ended one (a week's: of
+    that week or the one before)."""
+    due = _last_session(line, now)
+    return due - timedelta(due.weekday() + 7) if name == "1wk" else due
+
+
+def behind(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
+    """None when the line's newest bar of one span is of the span's due session; else why: the span
+    holds no bar (a gap), or how far behind (stale). It reads and asks nothing more."""
     name = FIVE if span == "5m" else span
     try:
         got = bars.newest(path, line, name)
@@ -476,12 +483,21 @@ def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
         got = None
     if got is None:
         return Finding("holds no bar", Kind.GAP)
-    due = _last_session(line, now)
+    due = _due(line, name, now)
     at = date.fromordinal(got[0]) if name == "daily" else (EPOCH + timedelta(seconds=got[0])).date()
-    if name == "1wk":
-        due -= timedelta(due.weekday() + 7)
     if at < due:
         return Finding(f"newest {at}, last session {due}", Kind.STALE, at)
+    return None
+
+
+def cell(path: Path, line: Line, span: str, now: datetime) -> Finding | None:
+    """None when the line's newest bar of one span is of its venue's last ended session (a
+    week's: of that week or the one before); else why: `behind`, a feed outage, a day moved off
+    IBKR or a golden line's hole."""
+    if (short := behind(path, line, span, now)) is not None:
+        return short
+    name = FIVE if span == "5m" else span
+    due = _due(line, name, now)
     if name not in ("daily", "1wk") and (gone := _outage(path, line, name, due)):
         return Finding(
             f"{len(gone)} bars missing in its venue's feed, the first on {due}", Kind.OUTAGE, due
