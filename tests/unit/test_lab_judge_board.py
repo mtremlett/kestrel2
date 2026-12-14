@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from lab import judge_board as jb
+from lab import judge_rung_costs, judge_rung_luck
 
 RAN = date(2026, 12, 14)
 
@@ -70,7 +71,7 @@ def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
 
     both = {"all in": 1, "idle": 2}
     old, new = date(2026, 12, 13), date(2026, 12, 14)
-    second = judge.Rung("second", (("k", 1.0),), judge.COSTS.judge)
+    second = judge.Rung("second", (("k", 1.0),), judge_rung_costs.COSTS.judge)
     asked: list[tuple[str, str]] = []
 
     def ask(strategy: str, rung: judge.Rung) -> bool:
@@ -79,10 +80,10 @@ def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
 
     board = jb
     monkeypatch.setattr(board, "THE_FOUR", both)
-    first = board.extend({}, (judge.COSTS,), ask, old)
+    first = board.extend({}, (judge_rung_costs.COSTS,), ask, old)
     assert asked == [("all in", "costs"), ("idle", "costs")]
     asked.clear()
-    got = board.extend(first, (judge.COSTS, second), ask, new)
+    got = board.extend(first, (judge_rung_costs.COSTS, second), ask, new)
     assert asked == [("all in", "second"), ("idle", "second")]
     assert got["all in"]["costs"] == board.Cell(True, old)
     assert got["idle"]["costs"] == board.Cell(False, old)
@@ -158,7 +159,11 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         with pytest.raises(jb.Refused, match="trend blend: setting blend 21 is None, filed 21.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
-        m.setattr(judge, "WRITTEN", (judge.Rung("costs", (("floor", 1.0),), judge.COSTS.judge),))
+        m.setattr(
+            judge,
+            "WRITTEN",
+            (judge.Rung("costs", (("floor", 1.0),), judge_rung_costs.COSTS.judge),),
+        )
         with pytest.raises(jb.Refused, match="costs mark floor is 1.0, filed 0.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
@@ -166,7 +171,7 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         with pytest.raises(jb.Refused, match="setting rank 63 is 63.0, filed 63.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
-        extra = judge.Rung("extra", (), judge.COSTS.judge)
+        extra = judge.Rung("extra", (), judge_rung_costs.COSTS.judge)
         m.setattr(judge, "WRITTEN", (*judge.WRITTEN, extra))
         with pytest.raises(jb.Refused, match="rung extra is 0.0, filed None"):
             jb.command(lambda _: [], date(2026, 12, 14))
@@ -258,7 +263,7 @@ def test_the_command_asks_the_luck_rung_of_each_strategys_own_book_with_cash_tak
         assert f"costs {'yes' if read.doubled > 0 else 'no'} (floor" in got[name]
     own = judge_strategies.held("cash", closes)
     raw = judge_book.run(closes, own, judge.CAPITAL, judge_book.Costs())
-    assert judge.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]
+    assert judge_rung_luck.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]
 
 
 def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(

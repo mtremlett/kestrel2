@@ -49,3 +49,15 @@ def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
     with pytest.raises(ValueError, match="share a place"):
         judge_rung.ordered((*shipped, shipped[0]))
     sys.modules.pop("toypkg", None)
+
+
+def test_the_judges_own_file_names_no_rung() -> None:
+    """The judge's own file names no rung, its marks or its markets: every rung it asks, and every
+    market only one owns, comes from that rung's file; the years and walk rungs are read apart."""
+    text = Path(judge.__file__).read_text()
+    rungs = [p.rung.name for p in judge_rung.discover()] + [s.name for s in judge_rung.sides()]
+    assert {"costs", "luck", "years", "walk"} <= set(rungs)
+    own = [w for p in judge_rung.discover() for w in p.owns] + list(judge_rung.probes())
+    for word in (*rungs, *own, "costs-3", "judge_rung_", "judge_years", "judge_walk"):
+        assert f'"{word}"' not in text and f"{word}." not in text, word
+    assert {"dead", "early", "copies"} <= judge.OWNER.keys() and "years" in judge.DOOR_COLUMNS

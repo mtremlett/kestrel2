@@ -28,6 +28,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_rung_luck,
     judge_strategies,
     judge_tries,
     universe,
@@ -287,7 +288,7 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
     strategy is refused, never answered for it."""
     if rung.name == "luck":
         book, trades = _own_book(name, closes)
-        return judge.stands(book, trades, dict(rung.marks))
+        return judge_rung_luck.stands(book, trades, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
