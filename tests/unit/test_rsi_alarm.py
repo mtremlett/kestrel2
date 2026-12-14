@@ -54,6 +54,7 @@ def test_an_rsi_of_exactly_70_or_40_gives_no_alarm() -> None:
     seventy = bars(*[14, -6] * 7)  #: gains 98, losses 42: 7 to 3
     forty = bars(*[4, -6] * 7)  #: gains 28, losses 42: 2 to 3
     assert zones(seventy) == [] and zones(forty) == []
+    assert zones(bars(*[0] * 16)) == []  # a line that never moved has no RSI to be over 70
 
 
 def test_an_unfinished_short_or_stale_line_gives_no_alarm_and_is_named() -> None:

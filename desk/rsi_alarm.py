@@ -11,7 +11,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import Enum
+from pathlib import Path
 
+from desk import intraday, messenger, venues
+from desk.messenger import Delivery
 from desk.rollup import Candle
 from desk.strategy_parts import ZERO, _Wilder, rsi
 
@@ -76,9 +79,47 @@ def read(
         down = loss.add(max(prior.close - bar.close, ZERO))
         if up is None or down is None:
             continue
+        if up == down == ZERO:  # a line that has not moved has no RSI, not an overbought one
+            inside = None
+            continue
         index = rsi(up, down)
         zone = _zone(index)
         if zone is not None and zone is not inside and (after is None or bar.start > after):
             alarms.append(Alarm(symbol, bar.start, zone, index))
         inside = zone
     return Reading(symbol, tuple(alarms), None)
+
+
+RSI_NAME = (
+    "rsi "  #: the name a message of alarms is kept under, then each alarm's key: symbol@bar's start
+)
+
+
+def _key(alarm: Alarm) -> str:
+    return f"{alarm.symbol}@{alarm.at:%Y%m%d%H%M}"
+
+
+def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery | None:
+    """The new alarms of every zoo line whose market is open, in one short message: each with
+    its ticker, overbought or oversold, the RSI and its bar's time in London. An alarm already
+    on the delivery record is not told again, across a restart too; none new sends nothing. A
+    door that refuses raises its error, and the same words are asked again at the next step."""
+    told = {
+        k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
+    }
+    fresh: list[Alarm] = []
+    for line in intraday.zoo_lines():
+        if venues.open_at(line.venue, now) is None:
+            continue
+        try:
+            bars = intraday.session(hot, line, intraday.Span.FIFTEEN_MINUTES, now.date())
+        except LookupError:  # the store never held this line's bars: nothing to read
+            continue
+        fresh += [a for a in read(line.symbol, bars, now).alarms if _key(a) not in told]
+    if not fresh:
+        return None
+    rows = (
+        f"{a.symbol} {a.zone.value} RSI {a.index:.1f} at {venues.uk_time(a.at):%H:%M} London"
+        for a in fresh
+    )
+    return messenger.send(root, now, RSI_NAME + " ".join(map(_key, fresh)), "\n".join(rows), post)
