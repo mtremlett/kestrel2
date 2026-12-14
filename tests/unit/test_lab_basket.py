@@ -214,7 +214,7 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """O215, O314: the unit his ruling judges reads off its pooled trades every rung declared on
-    the trades alone (no `redrawn`: costs, cpcv) and is handed the rule's folds, pooled over the
+    the trades alone (no `redrawn`: costs) and is handed the rule's folds, pooled over the
     same lines, and its lines' least stress; only rungs that read one line's bars stay unrun."""
     monkeypatch.setattr(verdict, "EASED", True)
     door, done = _door({VUSA: EDGE, ISF: EDGE}), _set(VUSA, ISF)
@@ -229,7 +229,6 @@ def test_a_basket_is_handed_every_rung_its_pooled_trades_can_answer(
         "deflated",
         "yearly",
         "costs",
-        "cpcv",
         "folds",
         "stress",
         "retail",

@@ -38,7 +38,6 @@ from lab import (
     rung,
     rung_ci,
     rung_costs,
-    rung_cpcv,
     rung_fit,
     rung_late,
     rung_liquidity,
@@ -184,7 +183,6 @@ def test_each_cell_is_judged_on_every_rung_and_kept_with_its_reasons_and_trials(
         "ci": rung_ci.judge(verdict.gains).name,
         "stress": stress.judge(own, EDGE, ROOM, {}).judged()[0].name,
         "costs": rung_costs.judge(verdict).answer.name,
-        "cpcv": rung_cpcv.judge(verdict).answer.name,
         "regime": rung_regimes.by_weather(
             verdict.key.rung(rung_regimes.__name__), verdict.trades, weather.trend(EDGE), ()
         ).answer.name,
