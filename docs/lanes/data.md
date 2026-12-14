@@ -56,10 +56,7 @@ Decided: the receipt is append-only, with no second file: each line carries what
 
 ### 2026-11-13 — the ladder's unit of work: days only, the whole history, keyed by what it read
 
-**Decided.** The ladder's unit of work is a cell: one of the five strategies, one line of
-the twenty, and a window of days (`lab/cell.py`). Its record holds the trades the desk's own
-`strategy.decide` makes there, as days only: the day bought and the day sold, or none while
-still held at the window's end. It is keyed by a code version and a data version.
+**Decided.** A cell is one strategy, one line and a window of days (`lab/cell.py`): its record is the days bought and sold, keyed by a code version and a data version.
 
 **The choices, and why.**
 - *What the record holds.* Options: days only; days with prices and a profit before costs;
@@ -798,3 +795,6 @@ Decided on his standing ruling ("always go with recommended"). Options: (a) keep
 
 ## 13 Dec: the store fill asks the archive for what the broker cannot give (data-store-fill-asks-yahoo-next)
 Decided on his words, 13 Dec: "use ibkr and yf.download to access and store all this data", and his standing ruling ("always go with recommended"). Options: (a) the archive asked beside the broker (rejected: the broker is always first); (b) the archive asked once per line and span in a batch, only after the broker refused or answered empty (chosen; a silent broker is asked again, not passed on). Its bars are written as `archive, backfilled` (never over a held moment), vouched by the day's held daily bar, in the line's own venue's currency; a refusal or a reach short of the want is kept as `<venue>/<symbol>/<span>/archive` with why and date. The reach of each span is `archive.SHORT_REACH` (15m and 30m 59 days, 1h 729: Yahoo's documented limits, not yet measured live). The claim gap of data-quality-broker-silence (pattern-15 twin line) stays the coordinator's. Check: `test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_source_and_never_over_a_held_moment`.
+
+## 14 Dec: the price store's reads have a home (data-price-reads-own-home; data-quality-broker-silence ruling)
+Decided on his standing ruling ("always go with recommended"). `desk/bars.py` only writes; every read, the opener and the wall-clock limit (`within`) are in `desk/bars_read.py`, handed back by `bars.py` under the same names. Options: callers import `bars_read` (rejected: outside the claim, and tests patch `bars.*`); a bottom-of-file import in `bars.py` (rejected: a cycle). `bars.opened` stays a three-line wrapper so a patched `bars.WAIT` still reaches the opener. Tests that patched `bars.READ_SECONDS`, `bars.opened` or `bars._read` now patch `bars_read`, same meaning. data-quality-broker-silence is already ticked and its check `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` is on main with pattern 15 naming `desk/backfill.py`: met, nothing built. Check: `test_the_prices_reads_have_a_home_of_their_own_and_the_writer_only_writes`.

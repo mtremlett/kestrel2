@@ -86,6 +86,7 @@ class _Life:
         self.began = self.market[YARDSTICK][0].day if YARDSTICK in self.market else date.min
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
+        self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
         self.planted = (
@@ -117,6 +118,7 @@ class _Life:
     def live(self, on: date) -> day.Record:
         """One day whole, and its record."""
         scenario, buys = self.census.scenario, self.pretend.bought.copy()
+        met = self.pretend.met.copy()
         record = self.attempt(on)
         self.census.now(scenario)
         odd = {m for m in record.mismatches if not day_money.is_owed(m)} - book.adopted(
@@ -139,6 +141,8 @@ class _Life:
         self.promise("a line held with no stop is on that day's list, with its stop", not untold)
         named = odd and held == stopped == mine
         self.promise("no line is named on a day the book is the broker's", not named)
+        faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
+        self.caused.append(", ".join(faults) or scenario or "")
         self.records.append(record)
         return record
 

@@ -5,14 +5,16 @@ in from simcity_parts2. desk.simcity gives them out."""
 
 from __future__ import annotations
 
+import json
 import random
 from collections.abc import Mapping, Sequence
 from contextlib import redirect_stdout, suppress
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from io import StringIO
 from itertools import chain, pairwise
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import book, kill, orders, venues
@@ -27,6 +29,75 @@ if TYPE_CHECKING:
 
 Archive = Mapping[Line, Sequence[Bar]]
 MONTH = 20  #: sessions of a line's that stay together, in their saved order, in every world
+
+
+FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
+NIGHTS_KEPT = 30  #: nights of rows kept
+
+
+@dataclass(frozen=True)
+class Finding:
+    """ONE ROW OF THE NIGHT: how many worlds or days it was seen on, and the first world."""
+
+    count: int
+    first: int | None
+
+
+@dataclass(frozen=True)
+class Past:
+    """A night's rows as kept: its verdict is None until the night has ended with one."""
+
+    at: str
+    worlds: int
+    verdict: str | None
+    rows: Mapping[str, int]
+
+
+def past(root: Path) -> list[Past]:
+    """The nights kept under root, oldest first; none before the first night."""
+    path = root / FINDINGS
+    if not path.exists():
+        return []
+    kept = json.loads(path.read_text("utf-8"))  # bounded: the last NIGHTS_KEPT nights only
+    return [Past(**night) for night in kept]
+
+
+def keep(root: Path, nights: Sequence[Past]) -> None:
+    """The last NIGHTS_KEPT nights, written whole."""
+    root.mkdir(parents=True, exist_ok=True)
+    text = json.dumps([asdict(n) for n in nights[-NIGHTS_KEPT:]], indent=1)
+    (root / FINDINGS).write_text(text, encoding="utf-8")
+
+
+def alarms(rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past]) -> tuple[str, ...]:
+    """What turns the night red beside the nights before: a night left with no verdict, a row
+    that is new or has doubled since the last night of as many worlds. None on a first night."""
+    said = [f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None]
+    same = [n for n in nights if n.worlds == worlds and n.verdict is not None]
+    before = same[-1].rows if same else {}
+    for key, f in rows.items() if same else ():
+        last, world = before.get(key, 0), f"first world {f.first}"
+        if last == 0:
+            said.append(f"NEW: {key} ({f.count}, {world})")
+        elif f.count >= 2 * last:
+            said.append(f"DOUBLED: {key} (was {last}, now {f.count}, {world})")
+    return tuple(said)
+
+
+def begun(root: Path, at: datetime, worlds: int) -> list[Past]:
+    """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
+    it so, and the next is red for it."""
+    nights = past(root)
+    keep(root, [*nights, Past(at.isoformat(), worlds, None, {})])
+    return nights
+
+
+def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night) -> Night:
+    """The night with what is red in it beside the nights before, kept with its verdict."""
+    night = replace(night, alarms=alarms(night.rows, night.worlds, nights))
+    verdict = "GREEN" if night.green else "RED"
+    keep(root, [*nights, Past(at.isoformat(), night.worlds, verdict, night.counts())])
+    return night
 
 
 @dataclass(frozen=True)
@@ -49,6 +120,8 @@ class Night:
     left: tuple[str, ...]  #: lines left out of a world on days before their first bar
     #: each world's days, in order: the clauses of a clean FIRST-LIGHT day each one held
     weeks: Mapping[int, tuple[frozenset[Clause], ...]]
+    rows: Mapping[str, Finding]  #: every finding of the night, its count and first world
+    alarms: tuple[str, ...] = ()  #: the rows new or doubled since last night, and a missing verdict
 
     @property
     def bare(self) -> tuple[str, ...]:
@@ -57,7 +130,11 @@ class Night:
 
     @property
     def green(self) -> bool:
-        return not (self.bare or self.broken)
+        return not (self.bare or self.broken or self.alarms)
+
+    def counts(self) -> dict[str, int]:
+        """The night's rows as kept for the next: each one's count."""
+        return {key: f.count for key, f in self.rows.items()}
 
     def lapsed(self) -> Mapping[Clause, int]:
         """The days, over all worlds, on which each clause of a clean day did not hold."""
@@ -73,6 +150,7 @@ class Night:
         lapsed = "; ".join(f"{c.name} {n}" for c, n in self.lapsed().items() if n)
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
+        worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
         return (
             f"SIMCITY {'GREEN' if self.green else 'RED'}, {self.at:%Y-%m-%d %H:%M} UTC. The desk "
             f"lived {self.worlds} seeded worlds, {self.days} days, at the pretend broker. Of its "
@@ -81,7 +159,7 @@ class Night:
             f"profit withheld. {self.trips} round trips made {self.profit} pounds after every "
             f"cost; holding the market made {self.market}.{idle} Census: {len(self.census)} "
             f"parts of the money path, {len(self.bare)} with no scenario.{bare}{broken}{left}"
-            f"{clauses}"
+            f"{clauses}{worse}"
         )
 
 
