@@ -26,6 +26,8 @@ MARKET_NAMES = {"london": "UK", "us": "US"}  #: each market, as his message name
 NOTHING, BARRED = "CONFORMANCE {}: nothing done, {}.", "CONFORMANCE {} NOT BEGUN, nothing sent: "
 NOT_MADE = " FAULT: no run was made."  #: ends a NOTHING line for a run it could not make
 RUN_STOPPED = "CONFORMANCE {} FAULT, the run stopped: "  #: a run ended by an error: its ledger row
+#: a run with a step not tried: its unfilled buys and the steps not tried, each by name
+PART = " PART, not every step was tried: unfilled buys: {}; steps not tried: {}."
 FAULT_MARKS = (" Its fault: ", "nothing sent: ", "FIRST-LIGHT FAULT: ", "the run stopped: ")
 EVERY = timedelta(minutes=15)  #: the runner's round of each soak (its daily.py: every=900)
 LEAD = 5  #: minutes before a desk round's start from which no run begins
@@ -149,6 +151,8 @@ def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
     if said.startswith(NOTHING.format(market, "")[:-3]) and NOT_MADE not in said:
         return was
     done = " steps done on " in said
+    if done and " PART, " in said and not any(word in said for word in ("FAILED", "FAULT")):
+        return Streak(was.clean, when, was.fault)  #: part tried: neither a clean run nor a fault
     if done and not any(word in said for word in ("FAILED", "FAULT")):
         return Streak(was.clean + 1, when, was.fault)
     on = re.search(r" steps done on (\S+?),", said)  #: the line it traded, if it began

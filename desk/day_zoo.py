@@ -13,7 +13,7 @@ from pathlib import Path
 from desk import book, intraday, strategy, trend
 from desk.broker import Broker
 from desk.day_parts import standing
-from desk.day_send import _answer, _holders, _send, _sold_any, refusal
+from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import POLLED_LINES, Line
 from desk.orders import (
@@ -179,10 +179,8 @@ def _zoo_buy(
     mine = book.side(root, held, name)
     if no := refusal(root, name, line, mine, bars, by_symbol):
         return book.Sent(name, 0, *no)
-    if d.symbol in _sold_any(root, day):
-        return book.Sent(
-            name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
-        )
+    if no := sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
+        return book.Sent(name, 0, *no)
     try:
         level = zoo_level(line, price[0], bars)
         order = replace(size(d, line, *price, ZOO_DAY, mine, level=level), quantity=1)

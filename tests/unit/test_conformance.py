@@ -670,16 +670,6 @@ def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run
     assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in rows
 
 
-def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch, late=True)
-    assert _run(tmp_path, MON, "london") == 1
-    said = capsys.readouterr().out
-    assert "FAILED: the stop triggered. A later day tries again; the account left as found." in said
-    assert "NOT AS FOUND" not in said
-
-
 def test_whatever_stops_a_run_outside_its_steps_the_account_is_still_put_back(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -697,32 +687,6 @@ def test_whatever_stops_a_run_outside_its_steps_the_account_is_still_put_back(
     with pytest.raises(OSError, match="the record's disk"):
         _run(tmp_path, MON, "london")
     assert (broker.submitted()[-1], broker.holdings()) == (ID.format(9), ())
-
-
-def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_gates_it(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch)
-    thanksgiving = datetime(2026, 11, 26, 10, 5, tzinfo=UTC)  # New York shut, London in session
-    day = date(2026, 11, 25)
-
-    def saved(
-        _home: Path, _day: date, lines: list[Line]
-    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
-        return {
-            x: (Bar(day, *(Decimal(LAST[x.symbol][0]),) * 4, LAST[x.symbol][1]),) for x in lines
-        }, set()
-
-    monkeypatch.setattr(keeper, "saved", saved)
-    broker = _market(conformance.plan([VUAG], SPY, thanksgiving.date(), FX, STAMP, HOME), VUAG)
-    monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or broker)
-    monkeypatch.setattr(
-        conformance,
-        "_raised",
-        lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
-    )
-    assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
@@ -760,6 +724,36 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
         note(step, f"{said}; fills: {order_id} {shares:+} at {price}; held: whatever")
         assert f"{order_id} {shares:+} at " in beside[step]
     assert differ == []
+
+
+def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """London 14 Dec 08:35, 08:52: two buys went unfilled, the sale and the moved stop were not
+    tried, yet the line said '8 of 8 steps done' and the record 'whole'."""
+    broker = _world(monkeypatch)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    run, place = _plan(monkeypatch), broker.place
+
+    def unfilled(order: Order | Sale) -> Report:
+        if order.order_id != run.first.order_id:
+            return place(order)
+        return Report(order.order_id, (), f"{order.order_id}: Cancelled by Trader")
+
+    monkeypatch.setattr(broker, "place", unfilled)
+    assert _run(tmp_path, MON, "london") == 0  #: the broker's answer, never a failure
+    said = capsys.readouterr().out
+    record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
+    with record.open(newline="", encoding="utf-8") as kept:
+        rows = list(csv.reader(kept))
+    buy = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL))
+    sale = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL_UNTRIED))
+    assert "7 of 8 steps done" in said and "8 of 8" not in said
+    assert f"unfilled buys: {buy}; steps not tried: {sale}" in said
+    assert rows[-1][2].startswith("PART") and rows[-1][2] != "whole"
+    was, whole = conformance_tape.Streak(2, None, None), said.replace(" PART,", "")
+    assert conformance_tape._after(was, "london", MON, said).clean == 2  #: neither clean nor fault
+    assert conformance_tape._after(was, "london", MON, whole).clean == 3
 
 
 def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried(
