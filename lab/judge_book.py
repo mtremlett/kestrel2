@@ -48,6 +48,7 @@ class Book:
 
     equity: tuple[int, ...]
     returns: NDArray[np.float64]
+    held: tuple[tuple[int, ...], ...] = ()  #: the shares of each line held after each day's trades
 
 
 def take(asks: NDArray[np.bool_], places: int) -> NDArray[np.int64]:
@@ -98,13 +99,16 @@ class _Day(NamedTuple):
     shut_any: bool
 
 
-def _target(worth: int, day: _Day, shares: list[int], costs: Costs) -> list[int]:
+def _target(
+    worth: int, day: _Day, shares: list[int], costs: Costs, short: bool = False
+) -> list[int]:
     """The shares each line is to hold: a shut market keeps its holding, a dead line none, and the
     lines trading share only the money the shut ones leave, less the most their trades can cost
-    (all of it sold and bought again, a floor a line), weights cut alike if they ask more."""
+    (all of it sold and bought again, a floor a line), weights cut alike if they ask more; with no
+    market shut, only on a day found `short` of the money for its costs."""
     ask = day.ask
     kept = sum(map(mul, shares, day.shut)) if day.shut_any else 0
-    if kept:
+    if kept or short:
         trading = sum(s and (h > 0 or a > 0) for h, a, s in zip(shares, ask, day.sat, strict=True))
         free = worth - kept
         room = max(0, free - costs.of(2 * free) - trading * (costs.minimum + 1))
@@ -171,18 +175,23 @@ def run(
     bad = (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
     odd = (bad | (norate | thin).any(axis=1) | (splits != 1).any(axis=1)).tolist()
     days = _days(weights, pences, sat)
-    shares, cash, equity = [0] * closes.shape[1], capital, []
+    shares, cash, equity, held = [0] * closes.shape[1], capital, [], []
     for day, (row, split, rare) in enumerate(zip(days, splits.tolist(), odd, strict=True)):
         if rare:
             shares = _check(day, weights[day], shares, split, norate[day], thin[day])
         worth = cash + sum(map(mul, shares, row.pence))
-        target = _target(worth, row, shares, costs)
-        trade = list(map(mul, map(sub, target, shares), row.pence))
-        fees = sum(map(costs.of, map(abs, filter(None, trade))))
+        for short in (False, True):  #: asked again only when the money for the costs is not there
+            target = _target(worth, row, shares, costs, short)
+            trade = list(map(mul, map(sub, target, shares), row.pence))
+            fees = sum(map(costs.of, map(abs, filter(None, trade))))
+            if sum(trade) + fees <= cash:
+                break
         cash -= sum(trade) + fees
         if cash < 0:
             raise ValueError(f"day {day} is over-invested by {-cash} pence")
         shares = target
+        held.append(tuple(shares))
         equity.append(worth - fees)
     prior = [capital, *equity[:-1]]
-    return Book(tuple(equity), np.array([e / p - 1 for e, p in zip(equity, prior, strict=True)]))
+    returns = np.array([e / p - 1 for e, p in zip(equity, prior, strict=True)])
+    return Book(tuple(equity), returns, tuple(held))

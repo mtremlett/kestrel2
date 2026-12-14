@@ -8,9 +8,10 @@ import sys
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from lab.judge import OWNER, PLANTED
-from lab.worlds import BROKEN, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
+from lab.worlds import BROKEN, DEAD, FALSE, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
 
 SEEDS = range(200)
 YEAR = np.sqrt(252)
@@ -134,6 +135,56 @@ def test_each_planted_fault_is_in_its_own_market_and_in_no_other() -> None:
         Plant(1.0, fault="late")
 
 
+def _false(worlds: list[World]) -> set[str]:
+    """Each false edge the plain arithmetic finds over twenty seeds, on the calm days in units of
+    their swing: a yesterday-sign rule paying in the first fifteen years and not in the last five;
+    tomorrow's sign paying yesterday's move more than yesterday's sign pays today's; every pair of
+    lines the same; gains on nearly every day and one day in fifty a loss of many swings."""
+    got = np.zeros((len(worlds), 6))
+    for i, w in enumerate(worlds):
+        calm = w.swing == w.swing.min()
+        z, pair = w.returns / w.swing, calm[:-1] & calm[1:]
+        back = np.sign(z[:, :-1]) * z[:, 1:] * YEAR  #: what yesterday's sign earns today
+        ahead = z[:, :-1] * np.sign(z[:, 1:]) * YEAR  #: what tomorrow's sign earns yesterday
+        old = pair & (np.arange(len(pair)) < DEAD)
+        got[i] = (
+            back[:, old].mean(),
+            back[:, pair & ~old].mean(),
+            ahead[:, pair].mean() - back[:, pair].mean(),
+            np.corrcoef(w.returns).min(),
+            (z[:, calm] > 0).mean(),
+            z[:, calm].min(),
+        )
+    first, last, early, link, wins, worst = got.mean(axis=0)
+    seen = {
+        "dead": first > 1.2 and last < first / 2,
+        "early": early > 0.3,
+        "copies": link > 0.99,
+        "rare": wins > 0.9 and worst < -5,
+    }
+    return {fault for fault, yes in seen.items() if yes}
+
+
+def test_each_false_edge_is_in_its_own_market_and_in_no_other() -> None:
+    """PF10 ten copies of one line, PF11 an edge dead for five years, PF12 an edge paid the day
+    before it can be had, PF13 small steady gains with a rare large loss and no edge: each found
+    in its own market and no other, each with its row in the judge's table; a left out is named."""
+    assert set(FALSE) <= set(PLANTED) and all(OWNER[f] for f in FALSE)
+    plants = {f: Plant(None, fault=f) for f in (*FALSE, *BROKEN, *HISTORY)}
+    markets = {f: [make(s, p) for s in range(20)] for f, p in plants.items()}
+    markets |= {
+        k: [make(s, p) for s in range(20)]
+        for k, p in {"none": Plant(None), "edge": Plant(1.0)}.items()
+    }
+    assert [f for f, w in markets.items() if _false(w) != ({f} & set(FALSE))] == []
+    markets["copies"] = markets["none"]
+    assert [f for f, w in markets.items() if _false(w) != ({f} & set(FALSE))] == ["copies"]
+    rare = _measure(Plant(None, fault="rare"), range(20))
+    assert rare["ride"] == pytest.approx(0, abs=0.1) and rare["edge"] == pytest.approx(0, abs=0.1)
+    with pytest.raises(ValueError, match="alone in its market"):
+        Plant(1.0, fault="rare")
+
+
 def test_the_two_falls_are_in_the_market() -> None:
     """The 2008 and the 2020 falls: every window loses a third, on every seed."""
     for seed in SEEDS:
@@ -142,3 +193,69 @@ def test_the_two_falls_are_in_the_market() -> None:
             assert np.exp(w.returns[:, first:last].mean(axis=0).sum()) < 0.67
     with pytest.raises(ValueError, match="never both"):
         Plant(1.0, ride=True)
+
+
+#: what real shares have shown (single shares and their equal-weight basket, 1990-2025:
+#: S&P 500 members' daily std 1-3%, volatility clustering 0.1-0.35 in |move|, the worst year of
+#: 2008 -35% to -75%, any two shares' daily correlation 0.2-0.7).
+REAL = {"move": (0.008, 0.03), "bunch": (0.10, 0.35), "fall": (-0.75, -0.35), "link": (0.2, 0.7)}
+
+
+def _read(returns: NDArray[np.float64]) -> dict[str, float]:
+    """A day's move (std), how rough days bunch (lag-1 correlation of |move|), the basket's worst
+    250-session fall and the mean correlation of two lines."""
+    a = np.abs(returns)
+    bunch = np.mean([np.corrcoef(x[:-1], x[1:])[0, 1] for x in a])
+    basket = np.cumsum(returns.mean(axis=0))
+    fall = float(np.exp(basket[250:] - basket[:-250]).min() - 1)
+    link = np.corrcoef(returns)[np.triu_indices(LINES, 1)].mean()
+    return {"move": float(returns.std()), "bunch": float(bunch), "fall": fall, "link": float(link)}
+
+
+def _outside(scale: float) -> list[str]:
+    """Each figure, on any of 200 seeds, outside the range real shares have shown."""
+    out: set[str] = set()
+    for seed in SEEDS:
+        read = _read(make(seed, Plant(None)).returns * scale)
+        out |= {k for k, (lo, hi) in REAL.items() if not lo <= read[k] <= hi}
+    return sorted(out)
+
+
+def test_the_lines_swing_and_move_together_inside_the_range_of_real_shares() -> None:
+    """Over 200 seeds each figure is in its range; a market made twice as calm is caught."""
+    assert _outside(1.0) == []
+    assert _outside(0.5) == ["fall", "move"]  #: its moves and its worst fall both halve
+
+
+def _digest(figures: NDArray[np.float64]) -> str:
+    """The first sixteen hex figures of the sha256 of the array to five places (a machine's last bit
+    of an exp is its own)."""
+    return hashlib.sha256(np.round(figures, 5).tobytes()).hexdigest()[:16]
+
+
+def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_given_none_is_unchanged() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Given none, the very market (the plain call and the stated defaults match to the byte);
+    given sixteen years, tripled swings and a cash rate, the days, their size and the edge above
+    cash are as asked."""
+    plain = make(3, Plant(1.0))
+    same = make(3, Plant(1.0, years=20, swings=1.0, cash=0.0))
+    assert plain.returns.tobytes() == same.returns.tobytes()
+    assert plain.prices.tobytes() == same.prices.tobytes()
+    before = ("92d20d5adb3cd4c0", "d3fd168ddc3df577")  #: taken from the market before the knobs
+    assert (_digest(plain.returns), _digest(plain.prices)) == before
+    assert make(3, Plant(None, fault="pence")).prices.shape == (LINES, SESSIONS)
+    paid = make(3, Plant(1.0, years=16, swings=3.0, cash=0.04)).returns
+    unpaid = make(3, Plant(1.0, years=16, swings=3.0)).returns
+    assert np.allclose(paid - unpaid, 0.04 / 252, rtol=0, atol=1e-12)  #: every line, every day
+    edges = []
+    for seed in range(60):
+        w = make(seed, Plant(1.0, years=16, swings=3.0, cash=0.04))
+        assert w.returns.shape == (LINES, 16 * 252)
+        calm = w.swing == w.swing.min()
+        assert w.swing.min() == pytest.approx(0.03)
+        z = ((w.returns - 0.04 / 252) / w.swing)[:, calm]
+        past, now = z[:, :-1], z[:, 1:]
+        edges.append((np.sign(past) * now).mean() * YEAR)
+    assert float(np.mean(edges)) == pytest.approx(1.0, abs=0.15)

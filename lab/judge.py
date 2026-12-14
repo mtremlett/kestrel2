@@ -5,19 +5,20 @@ written. No real prices start while an answer is empty or wrong."""
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
+from datetime import date
 from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_book, judge_costs, judge_inputs
-from lab.worlds import BROKEN, HISTORY, MENDED, YEAR, Plant, World, make
+from lab import judge_book, judge_costs, judge_inputs, judge_luck, judge_tries, judge_years
+from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, Plant, World, dates, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
 PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
 PLANTED |= {
-    f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED
+    f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED + FALSE
 }  #: and one fault a market, each its own row
 
 
@@ -153,6 +154,7 @@ def row(
     open_ = [(r, run(r)) for r in up]
     cells = "; ".join(
         f"{r.name} {'yes' if got else 'no'} ({', '.join(f'{k} {v}' for k, v in r.marks)})"
+        + WEAK_SAID.get(r.name, "")
         for r, got in open_
     )
     to_come = len((set(OWNER.values()) | {r.name for r in rungs}) - {r.name for r, _ in open_})
@@ -167,9 +169,16 @@ def row(
 OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
+OWNER |= dict(dead="years", early="walk", copies="luck", rare="survival")
 OWNER |= {"costs-1.5": "costs"}  #: an edge of one and a half times its costs, thinner than twice
 #: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
+
+
+def right(rung: Rung, world: str, seed: int) -> bool:
+    """One rung, one planted market, one seed: right when it refuses what it owns, else passes."""
+    plant = (rung.asked or PLANTED)[world]
+    return rung.judge(market(seed, plant), dict(rung.marks)) == must_pass(rung.name, world)
 
 
 def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:
@@ -177,17 +186,76 @@ def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:
     A market refused by a rung that does not own it is wrong, whatever the reason."""
     return {
         r.name: {
-            w: (
-                sum(
-                    r.judge(market(s, p), dict(r.marks)) == must_pass(r.name, w)
-                    for s in range(seeds)
-                ),
-                seeds,
-            )
-            for w, p in (r.asked or PLANTED).items()
+            w: (sum(right(r, w, s) for s in range(seeds)), seeds) for w in (r.asked or PLANTED)
         }
         for r in rungs
     }
+
+
+class Wrong(NamedTuple):
+    """One wrong answer: the rung, the planted market and the seed that lives it again."""
+
+    rung: str
+    world: str
+    seed: int
+
+
+class Night(NamedTuple):
+    """A night: markets planned and judged, wrong answers, right count by rung and market."""
+
+    planned: int
+    judged: int
+    wrong: tuple[Wrong, ...]
+    tally: Board
+
+    @property
+    def green(self) -> bool:
+        """Green only when something was planned, every market was judged and none was wrong."""
+        return 0 < self.planned == self.judged and not self.wrong
+
+
+def seeds_of(day: date, count: int) -> range:
+    """The seeds of one night: a thousand a day, none repeated."""
+    if not 0 < count <= 1000:
+        raise ValueError(f"a night draws 1 to 1000 seeds, not {count}")
+    return range(day.toordinal() * 1000, day.toordinal() * 1000 + count)
+
+
+def night(rungs: tuple[Rung, ...], seeds: range, stop: Callable[[], bool] = lambda: False) -> Night:
+    """Every planted market of every rung given, on every seed, by the same `right` the board uses;
+    a `stop` ends it part-way and the count says how far it got."""
+    jobs = [(r, w, s) for s in seeds for r in rungs for w in (r.asked or PLANTED)]
+    wrong: list[Wrong] = []
+    tally: dict[str, dict[str, tuple[int, int]]] = {}
+    judged = 0
+    for r, w, s in jobs:
+        if stop():
+            break
+        ok = right(r, w, s)
+        judged += 1
+        got, tried = tally.setdefault(r.name, {}).get(w, (0, 0))
+        tally[r.name][w] = (got + ok, tried + 1)
+        if not ok:
+            wrong.append(Wrong(r.name, w, s))
+    return Night(len(jobs), judged, tuple(wrong), tally)
+
+
+def again(rungs: tuple[Rung, ...], wrong: Wrong) -> bool:
+    """A wrong answer lived again from its seed alone; True when the rung is right this time."""
+    named = {r.name: r for r in rungs}
+    if wrong.rung not in named:
+        raise ValueError(f"no rung named {wrong.rung} among {sorted(named)}")
+    return right(named[wrong.rung], wrong.world, wrong.seed)
+
+
+def tell(result: Night) -> str:
+    """The night as text: markets judged, each wrong answer with its replay command."""
+    head = f"night: judged {result.judged} of {result.planned} markets, {len(result.wrong)} wrong"
+    lines = [f"WRONG python -m lab.judge again {w.rung} {w.world} {w.seed}" for w in result.wrong]
+    verdict = (
+        "green" if result.green else "NOT GREEN" + " (nothing to judge)" * (not result.planned)
+    )
+    return chr(10).join([head, *lines, verdict])
 
 
 def render(table: Board) -> str:
@@ -221,12 +289,100 @@ def spares(world: World, marks: dict[str, float]) -> bool:
 
 COSTS = Rung("costs", (("floor", 0.0),), spares, COSTED)
 
-WRITTEN: tuple[Rung, ...] = (COSTS,)  #: the rungs written so far, each added with its column below
+LUCKY = {"luck-none": Plant(None, years=10), "luck-edge": Plant(1.0, years=10)}
+#: no edge, and a yearly Sharpe of 1.0, ten years each: the second is 3.16 standard errors out
+OWNER["luck-none"] = "luck"
+
+
+TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as a likely bug
+
+
+def too_good(book: judge_book.Book) -> bool:
+    """A yearly Sharpe over `TOO_GOOD`, from the same daily book: stopped, never passed."""
+    r = book.returns
+    spread = float(r.std())
+    return spread > 0 and float(r.mean()) / spread * judge_luck.DAYS_A_YEAR**0.5 > TOO_GOOD
+
+
+def stands(
+    book: judge_book.Book,
+    trades: int,
+    marks: dict[str, float],
+    tries: Iterable[judge_tries.Try] = (),
+) -> bool:
+    """A book passes only with its mean day above cash (none paid) at the mark widened errors, the
+    mark rising with every rule ever tried (`tries`, none given: one) and never under the rung's
+    own; a figure too good to be true is stopped. One with nothing to judge (under two trades, or
+    days that never move) is told apart by the read itself and, a rung's answer being yes or no,
+    counts here as no."""
+    mark = max(marks["mark"], judge_tries.mark(max(1, judge_tries.count(tries))))
+    got = judge_luck.read(book, 0.0, trades, mark)
+    return isinstance(got, judge_luck.Read) and got.figure >= mark and not too_good(book)
+
+
+def sign_book(world: World) -> tuple[judge_book.Book, int]:
+    """The yesterday-sign rule held in the market's last line (line 0 drew a tail, 12 of 200 past
+    2 where 4 is chance, seen before this choice; the bands also hold on seeds 1000-1199): its book
+    the move times yesterday's sign, and its trades, each turn of the sign opening one."""
+    r = world.returns[-1]
+    sign = np.sign(r[:-1])
+    return judge_book.Book((), sign * r[1:]), 1 + int((np.diff(sign) != 0).sum())
+
+
+def chance(world: World, marks: dict[str, float]) -> bool:
+    """The luck rung's answer for a market: its sign book stands at the mark."""
+    book, trades = sign_book(world)
+    return stands(book, trades, marks)
+
+
+LUCK = Rung("luck", (("mark", 3.16),), chance, LUCKY)  #: 3.16: the root of ten years
+
+YEARLY = {"dead": Plant(None, fault="dead"), "years-none": Plant(None)}
+YEARLY |= {"years-edge": Plant(1.0), "years-four": Plant(1.0, years=4)}
+#: an edge of 2.0 turned to a loss of -0.7 five years ago, none, a true 1.0, and four years only
+OWNER["years-four"] = "years"
+WEAK_SAID = {"years": " [weak: no edge passes about half, never read alone]"}  #: the row says so
+
+
+def lasting(world: World, marks: dict[str, float]) -> bool:
+    """The years rung: the sign book's last five whole calendar years together stand above the
+    floor (nothing) in errors and none of them is at the worst mark (-2) or below; fewer than five
+    whole years is too short to say, never a pass."""
+    book, _ = sign_book(world)
+    got = judge_years.read(book, dates(world.returns.shape[1])[1:])
+    last = [y.span.errors for y in got.years if y.whole][-judge_years.LAST_YEARS :]
+    together = got.last_five.errors if got.last_five else None
+    return (
+        together is not None
+        and together > marks["floor"]
+        and all(e is not None and e > marks["worst"] for e in last)
+    )
+
+
+YEARS_RUNG = Rung("years", (("floor", 0.0), ("worst", -2.0)), lasting, YEARLY)
+
+WRITTEN: tuple[Rung, ...] = (
+    COSTS,
+    LUCK,
+)  #: the rungs the board asks of strategies, each with its column
 DOOR_COLUMNS: dict[str, Column] = {  #: each rung's column, filled before the rung is written
     "costs": (
         COSTS.marks,
         {"costs-3": Answer(True, 0.97, 200), "costs-1.5": Answer(False, 0.97, 200)},
-    )
+    ),
+    "luck": (  #: no edge refused in 99 of 100; an edge passes in 80 of 200 or more
+        LUCK.marks,
+        {"luck-none": Answer(False, 0.99, 200), "luck-edge": Answer(True, 0.4, 200)},
+    ),
+    "years": (  #: a weak rung: no edge passes in 75 to 115 of 200, about half (fixed beforehand)
+        YEARS_RUNG.marks,
+        {
+            "dead": Answer(False, 0.8, 50),
+            "years-none": Answer(True, 0.375, 200),
+            "years-edge": Answer(True, 0.9, 200),
+            "years-four": Answer(False, 1.0, 20),
+        },
+    ),
 }
 
 
@@ -235,7 +391,19 @@ def planted_costs_3(rung: Rung) -> bool:
     return rung.judge(market(0, COSTED["costs-3"]), dict(rung.marks))
 
 
-if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 on any fault
+def main(argv: list[str]) -> int:
+    """`night [YYYY-MM-DD [seeds]]` judges the standing rungs on that day's new seeds; `again <rung>
+    <market> <seed>` lives one wrong answer again; no word is the board. Exits 1 on any fault."""
+    up = standing(WRITTEN, DOOR_COLUMNS)
+    if argv[:1] == ["night"]:
+        day = date.fromisoformat(argv[1]) if len(argv) > 1 else date.today()
+        result = night(up, seeds_of(day, int(argv[2]) if len(argv) > 2 else 20))
+        sys.stdout.write(tell(result) + chr(10))
+        return 0 if result.green else 1
+    if argv[:1] == ["again"] and len(argv) == 4:
+        ok = again(up, Wrong(argv[1], argv[2], int(argv[3])))
+        sys.stdout.write(("right" if ok else "wrong") + chr(10))
+        return 0 if ok else 1
     sys.stdout.write(render(board(WRITTEN)) + chr(10))
     sys.stdout.write(show("planted-costs-3", WRITTEN, DOOR_COLUMNS, planted_costs_3) + chr(10))
     go(
@@ -243,3 +411,8 @@ if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 
         DOOR_COLUMNS,
         lambda: sys.stdout.write(f"door open: {len(WRITTEN)} rungs" + chr(10)),
     )
+    return 0
+
+
+if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 on any fault
+    sys.exit(main(sys.argv[1:]))

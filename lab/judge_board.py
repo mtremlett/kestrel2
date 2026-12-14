@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import os
 import sys
+from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -19,9 +21,18 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from desk.lines import Line
+from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import history_bars, judge, judge_book, judge_costs, judge_strategies, universe
+from lab import (
+    history_bars,
+    judge,
+    judge_book,
+    judge_costs,
+    judge_luck,
+    judge_strategies,
+    universe,
+)
+from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, held
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
@@ -101,26 +112,70 @@ def rows(
     closes = np.round(world.prices.T * 100).astype(np.int64)
     up = judge.standing(judge.WRITTEN, judge.DOOR_COLUMNS)
     kept = extend({}, up, partial(_asked, closes=closes), judged)
-    return tuple(
-        judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
-        + _figures(judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()))
-        + f"; judged {judged}"
-        for name in THE_FOUR
+    return (
+        *(
+            judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
+            + _figures(
+                judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
+                len(closes),
+            )
+            + _luck_figure(name, closes)
+            + f"; judged {judged}"
+            for name in THE_FOUR
+        ),
+        _holding(closes) + f"; judged {judged}",
     )
 
 
-def _figures(read: judge_costs.Read) -> str:
-    """A row's money: the yearly gain after costs, with every cost doubled, and how many times the
-    costs could rise before the gain is gone."""
+def _holding(closes: NDArray[np.int64]) -> str:
+    """Simply holding US shares, the first kind, over the same days after the same costs: bought at
+    the second close (the strategies' first day) and kept: its yearly gain compounded and the
+    worst fall of its account."""
+    weights = np.full(closes.shape, 0, dtype=np.int64)
+    weights[1:, 0] = FULL
+    costs, days = judge_book.Costs(), len(closes)
+    read = judge_costs.read(closes, weights, judge.CAPITAL, costs)
+    equity = np.array(judge_book.run(closes, weights, judge.CAPITAL, costs).equity, dtype=float)
+    fall = float((1 - equity / np.maximum.accumulate(equity)).max())
+    return f"holding US shares: compounded {compounded(read, days):.2%}, worst fall {fall:.2%}"
+
+
+def _figures(read: judge_costs.Read, days: int) -> str:
+    """A row's money: the average yearly gain on the starting capital after costs, the growth a
+    year compounded over the days, with every cost doubled, and how many times the costs could
+    rise before the gain is gone."""
     year = YEAR / judge.CAPITAL
     return (
-        f"; yearly gain {read.gain * year:.2%}, doubled costs {read.doubled * year:.2%},"
+        f"; yearly gain {read.gain * year:.2%}, compounded {compounded(read, days):.2%},"
+        f" doubled costs {read.doubled * year:.2%},"
         f" costs could rise {read.times:.1f} times"
     )
 
 
+FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as plain figures
+    ("blend 21", 21.0),
+    ("blend 63", 63.0),
+    ("blend 252", 252.0),
+    ("dual", 252.0),
+    ("average", 210.0),
+    ("rank 63", 63.0),
+    ("rank 126", 126.0),
+    ("rank 252", 252.0),
+)
+FILED_MARKS = (
+    ("costs", (("floor", 0.0),)),
+    ("luck", (("mark", 3.16),)),
+)  #: each rung's marks as written down on `FILED`
+
+
 def filed() -> dict[str, Filed]:
-    """Each strategy's settings and the rungs' marks as filed on `FILED`."""
+    """Each strategy's settings and the rungs' marks as written down on `FILED`, never read from
+    the code as it stands."""
+    return {name: Filed(name, FILED, FILED_SETTINGS, FILED_MARKS) for name in THE_FOUR}
+
+
+def live() -> dict[str, Filed]:
+    """Each strategy's settings and the rungs' marks as they stand in the code now."""
     settings = tuple((f"blend {lag}", float(lag)) for lag in judge_strategies.BLEND)
     settings += (
         ("dual", float(judge_strategies.DUAL)),
@@ -129,6 +184,31 @@ def filed() -> dict[str, Filed]:
     settings += tuple((f"rank {lag}", float(lag)) for lag in judge_strategies.RANK)
     marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
     return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
+
+
+def _items(file: Filed) -> Counter[tuple[str, float]]:
+    """Every setting, rung and mark of a file, each counted, so a repeat or an added rung shows."""
+    out = [(f"setting {k}", v) for k, v in file.settings]
+    for rung, marks in file.marks:
+        out.append((f"rung {rung}", 0.0))
+        out += [(f"{rung} mark {k}", v) for k, v in marks]
+    return Counter(out)
+
+
+def agree(files: dict[str, Filed], now: dict[str, Filed]) -> None:
+    """Refused, naming the strategy and setting or mark, where the code differs from its file."""
+    for name, was in files.items():
+        asked, got = _items(was), _items(now[name])
+        for key in sorted({k for k, _ in (asked - got) | (got - asked)}):
+            filed_v = next((v for k, v in sorted(asked.elements()) if k == key), None)
+            now_v = next((v for k, v in sorted(got.elements()) if k == key), None)
+            raise Refused(f"{name}: {key} is {now_v}, filed {filed_v}")
+
+
+def compounded(read: judge_costs.Read, days: int) -> float:
+    """The yearly growth that, kept up over `days` sessions, turns the capital into what the mean
+    daily gain made of it."""
+    return float((1 + read.gain * days / judge.CAPITAL) ** (YEAR / days) - 1)
 
 
 def funds() -> tuple[Line, ...]:
@@ -143,11 +223,13 @@ def funds() -> tuple[Line, ...]:
 def command(
     door: Callable[[Line], Sequence[Bar]], judged: date, lines: Sequence[Line] | None = None
 ) -> tuple[str, ...]:
-    """The four strategies' rows on the funds' real prices, from the last fund's first day. Refused
-    by name, with no row, when a file is not dated before `judged`, a fund is not held, or a fund
-    lacks a session another has."""
+    """The four strategies' rows, then simply holding US shares, on the funds' prices with their
+    dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
+    day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
+    not held, or a fund lacks a session another has."""
+    agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})
-    lines = lines or funds()
+    lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
     held_: dict[str, list[Bar]] = {}
     for ln in lines:
         try:
@@ -175,9 +257,33 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
+    """A strategy's own daily book with the cash fund's own daily gain (the last line) taken off
+    each day, and its trades: the days its holdings changed."""
+    book = judge_book.run(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
+    cash = np.zeros(len(closes))
+    cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
+    shares = book.held
+    trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
+    return replace(book, returns=book.returns - cash), int(trades)
+
+
+def _luck_figure(name: str, closes: NDArray[np.int64]) -> str:
+    """The luck rung's figure beside its one mark, or why the book has nothing to judge."""
+    book, trades = _own_book(name, closes)
+    mark = dict(judge.LUCK.marks)["mark"]
+    got = judge_luck.read(book, 0.0, trades, mark)
+    if isinstance(got, judge_luck.Nothing):
+        return f"; luck: nothing to judge ({got.why})"
+    return f"; luck figure {got.figure:.2f} (mark {mark})"
+
+
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
+    if rung.name == "luck":
+        book, trades = _own_book(name, closes)
+        return judge.stands(book, trades, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())

@@ -3,14 +3,28 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
+from datetime import date
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_costs
+from lab import judge, judge_book, judge_costs, judge_luck, judge_tries, judge_years
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import BROKEN, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
+from lab.worlds import (
+    BROKEN,
+    FALSE,
+    HISTORY,
+    MENDED,
+    SESSIONS,
+    UNIT_FAULTS,
+    YEAR,
+    Plant,
+    World,
+    dates,
+    make,
+)
 
 SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
 MARKS = (("floor", 2e-4),)
@@ -29,11 +43,12 @@ def _follows(world: World, marks: dict[str, float]) -> bool:
     return float((np.sign(r[:, :-1]) * r[:, 1:]).mean()) > marks["floor"]
 
 
-FOLLOW = Rung("follow", MARKS, _follows)
+ASKED = {w: p for w, p in PLANTED.items() if w not in FALSE}  #: the false edges are others' rows
+FOLLOW = Rung("follow", MARKS, _follows, ASKED)
 OWN: dict[str, str] = dict.fromkeys(
     ("none", "ride", *BROKEN, *HISTORY, *MENDED), "follow"
 )  #: the one rung that must refuse each
-RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in PLANTED})
+RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in ASKED})
 
 
 @pytest.fixture(autouse=True)
@@ -105,7 +120,7 @@ def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_
     )  #: every rung the ladder plans counts, written or not
     whole = judge.show("t", (FOLLOW,), {"follow": RIGHT}, _yes)
     assert (
-        whole.endswith("no verdict yet") and "rungs still to come" in whole and "8 rungs" in whole
+        whole.endswith("no verdict yet") and "rungs still to come" in whole and "12 rungs" in whole
     )
 
 
@@ -114,7 +129,7 @@ def test_the_board_names_for_each_planted_market_the_one_rung_that_must_refuse_i
     wrong on them; a rung broken on purpose is red on the board."""
     other = Rung("other", MARKS, _no)
     one = judge.board((FOLLOW,), 1)
-    assert set(one["follow"]) == set(PLANTED) and all(a == (1, 1) for a in one["follow"].values())
+    assert set(one["follow"]) == set(ASKED) and all(a == (1, 1) for a in one["follow"].values())
     shut = judge.board((FOLLOW._replace(judge=_no), other), 1)  #: broken on purpose
     assert shut["follow"]["edge-1.0"] == (0, 1) and shut["follow"]["none"] == (1, 1)
     assert shut["other"]["none"] == (0, 1) and shut["other"]["edge-1.0"] == (0, 1)
@@ -245,3 +260,168 @@ def test_an_edge_of_three_times_its_costs_passes_over_many_planted_worlds(
     assert judge.faults(rung, column) == []
     three = judge.paid(judge.market(0, judge.COSTED["costs-3"]))
     assert three.times > 2 and three.doubled > 0  #: costs could rise three times, shown beside it
+
+
+def test_a_rung_broken_on_purpose_is_caught_by_the_night_and_its_seed_is_red_again_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A night draws new seeds a day, names each wrong answer with its seed, lives it again from
+    that seed alone, says how far a stopped night got and never reads a night of nothing green."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    rung, _ = _only("costs-1.5")
+    one = rung._replace(asked={w: judge.COSTED[w] for w in judge.COSTED})
+    day = judge.seeds_of(date(2026, 12, 14), 2)
+    assert not set(day) & set(judge.seeds_of(date(2026, 12, 15), 2)), "a new night, new seeds"
+    good = judge.night((one,), day)
+    assert good.green and good.judged == good.planned == 4
+    assert good.tally["costs"]["costs-1.5"] == (2, 2)
+    broken = one._replace(judge=_yes)  #: passes the thin edge it must refuse
+    caught = judge.night((broken,), day)
+    assert not caught.green and {w.world for w in caught.wrong} == {"costs-1.5"}
+    named = caught.wrong[0]
+    assert named.seed in day and f"again costs costs-1.5 {named.seed}" in judge.tell(caught)
+    assert not judge.again((broken,), named), "red again by itself, from its seed alone"
+    assert judge.again((one,), named), "and right once the rung is mended"
+    part = judge.night((one,), day, stop=lambda: True)
+    assert (part.judged, part.planned, part.green) == (0, 4, False)
+    empty = judge.night((), day)
+    assert not empty.green and "NOT GREEN (nothing to judge)" in judge.tell(empty)
+    with pytest.raises(ValueError, match="no rung named"):
+        judge.again((), named)
+
+
+def _sign(world: World) -> tuple[judge_book.Book, float, int]:
+    book, trades = judge.sign_book(world)
+    return book, 0.0, trades
+
+
+def test_no_edge_hardly_ever_passes_and_a_true_one_does_at_its_fixed_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF33 cash is no edge, its own rate taken off; PF34 a book that never moves is nothing to
+    judge, passed by no one; PF35 under two trades is neither passed nor failed. Over 200 worlds of
+    ten years: no edge passes in at most 2 and reaches 2 in at most 10; a yearly Sharpe of 1.0
+    passes in 80 to 120 (about 100, fixed before the rung); with the widening taken out, days that
+    move together are caught passing."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    mark = dict(judge.LUCK.marks)["mark"]
+    assert judge.faults(judge.LUCK, judge.DOOR_COLUMNS["luck"]) == []
+    for seeds in (range(200), range(1000, 1200)):  #: and seeds the choice of line never saw
+        got = {
+            name: [judge_luck.read(*_sign(judge.market(s, plant)), mark) for s in seeds]
+            for name, plant in judge.LUCKY.items()
+        }
+        none, edge = ([g.figure for g in v if isinstance(g, judge_luck.Read)] for v in got.values())
+        assert len(none) == len(edge) == 200
+        assert sum(f >= mark for f in none) <= 2 and sum(f >= 2 for f in none) <= 10
+        assert 80 <= sum(f >= mark for f in edge) <= 120
+    flat = judge_book.Book((), np.full(2520, 0.0001))
+    assert isinstance(judge_luck.read(flat, 0.0, 9, mark), judge_luck.Nothing), "PF34"
+    rich = judge_book.Book((), np.random.default_rng(1).standard_normal(2520) * 0.001 + 0.0001)
+    assert judge.stands(rich, 5, {"mark": mark}) and not judge.stands(rich, 1, {"mark": mark})
+    rng = np.random.default_rng(3)
+    echo = []
+    for _ in range(200):
+        x = rng.standard_normal(2520) * 0.01
+        for t in range(1, 2520):
+            x[t] += 0.5 * x[t - 1]
+        echo.append(judge_book.Book((), x))
+    assert sum(judge.stands(b, 9, {"mark": mark}) for b in echo) <= 2
+    monkeypatch.setattr(judge_luck, "_widening", lambda _: 1.0)
+    assert sum(judge.stands(b, 9, {"mark": mark}) for b in echo) > 2, "widening out: caught"
+
+
+def _figure(book: judge_book.Book, cash: float, trades: int, mark: float) -> float:
+    got = judge_luck.read(book, cash, trades, mark)
+    assert isinstance(got, judge_luck.Read)
+    return got.figure
+
+
+def test_longer_histories_pass_more_often_and_ten_copies_tripled_swings_and_cash_change_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At the one mark, a yearly Sharpe of 1.0 over sixteen years passes in 145 to 175 of 200 worlds
+    (about 160) and 0.7 over twenty in 90 to 120 (about 100), bands fixed before asked; ten copies
+    of a line read as that line, swings three times the size read the same, and cash's own rate
+    left in is caught."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    mark = dict(judge.LUCK.marks)["mark"]
+    for seeds in (range(200), range(1000, 1200)):
+        for plant, low, high in ((Plant(1.0, years=16), 145, 175), (Plant(0.7), 90, 120)):
+            got = [_figure(*_sign(judge.market(s, plant)), mark) for s in seeds]
+            assert low <= sum(f >= mark for f in got) <= high
+    ten = Plant(1.0, years=10)
+    for seed in range(20):
+        book, cash, trades = _sign(judge.market(seed, ten))
+        one = _figure(book, cash, trades, mark)
+        line = judge.market(seed, ten).returns[-1]
+        copies = np.tile(line, (10, 1))
+        pool = judge_book.Book((), (np.sign(copies[:, :-1]) * copies[:, 1:]).mean(axis=0))
+        assert abs(_figure(pool, cash, trades, mark) - one) <= 0.01 * abs(one)
+        wide = _sign(judge.market(seed, replace(ten, swings=3.0)))
+        assert abs(_figure(*wide, mark) - one) <= 1e-9 * abs(one)
+        paid = judge_book.Book((), book.returns + 0.0002)
+        assert abs(_figure(paid, 0.0002, trades, mark) - one) <= 1e-9 * abs(one)
+        assert _figure(paid, 0.0, trades, mark) > one * 1.05, "cash left in: caught"
+
+
+def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe_of_three_is_stopped(  # noqa: E501 - the check is named by the card
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF36 a cell charged as a try left nothing able to pass; PF37 a line, fold or window is never
+    a try, a repeat counts once; PF38 a changed setting is one more. A figure of 3.2 passes alone
+    and not beside 100 rules (3.29); a planted yearly Sharpe of 3 is stopped, ten copies of a 1.0
+    are not, 20 of 20; with the count ignored on purpose, the rise is caught."""
+    base = judge_tries.Try("r", (("n", 20),))
+    folds = [replace(base, line=f"L{i}", fold=i, window=f"w{i}") for i in range(50)]
+    assert judge_tries.count([base, base, *folds]) == 1, "PF36, PF37"
+    assert judge_tries.count([base, judge_tries.Try("r", (("n", 21),))]) == 2, "PF38"
+    rules = [judge_tries.Try("r", (("n", n),)) for n in range(100)]
+    rng = np.random.default_rng(5)
+    days = rng.standard_normal(2520)
+    book = judge_book.Book((), (days - days.mean()) / days.std() * 0.001 + 0.000066)
+    figure = _figure(book, 0.0, 9, 3.16)
+    assert 3.16 < figure < 3.29 and not judge.too_good(book)
+    marks = {"mark": 3.16}
+    assert judge.stands(book, 9, marks) and judge.stands(book, 9, marks, [base, *folds])
+    assert not judge.stands(book, 9, marks, rules)
+    monkeypatch.setattr(judge_tries, "count", lambda _: 1)
+    assert judge.stands(book, 9, marks, rules), "count ignored: caught"
+    monkeypatch.undo()
+    great = judge_book.Book((), (days - days.mean()) / days.std() * 0.001 + 0.00019)
+    assert judge.too_good(great) and not judge.stands(great, 9, marks)
+    for seed in range(20):
+        ten = np.tile(judge.market(seed, Plant(1.0, years=10)).returns[-1], (10, 1))
+        pool = judge_book.Book((), (np.sign(ten[:, :-1]) * ten[:, 1:]).mean(axis=0))
+        assert not judge.too_good(pool)
+
+
+def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF39 a day held over New Year counts in one year only, nothing sold on 31 December; PF40 a
+    book that ends mid-year leaves that year a part, never whole; PF41 a true edge is never failed
+    for too few years: four whole years are too short to say, refused, and a true 1.0 passes in 180
+    of 200. Rates fixed before the rung: an edge turned to -0.7 five years ago refused in 40 of 50,
+    no edge passing in 75 to 115 of 200 (a weak rung, the row says so); reading every year, the
+    dead edge is caught passing."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    marks, column = judge.DOOR_COLUMNS["years"]
+    worlds = {
+        w: [judge.market(s, p) for s in range(column[w].markets)] for w, p in judge.YEARLY.items()
+    }
+    passed = {w: sum(judge.lasting(m, dict(marks)) for m in got) for w, got in worlds.items()}
+    for w, a in column.items():
+        right = passed[w] if a.passes else a.markets - passed[w]
+        assert right >= a.rate * a.markets and a.passes == judge.must_pass("years", w), (w, passed)
+    assert passed["years-none"] <= 115, "no edge passes about half, its floor the column's 75"
+    book, _ = judge.sign_book(worlds["years-edge"][0])
+    got = judge_years.read(book, dates(SESSIONS)[1:])
+    assert sum(y.span.days for y in got.years) == len(book.returns) and got.whole == 20, "PF39"
+    cut = judge_book.Book((), book.returns[: -YEAR // 2])
+    assert not judge_years.read(cut, dates(SESSIONS)[1 : -YEAR // 2]).years[-1].whole, "PF40"
+    said = judge.row("t", (judge.YEARS_RUNG,), (judge.YEARS_RUNG,), _yes)
+    assert "years yes (floor 0.0, worst -2.0) [weak: no edge passes about half" in said
+    monkeypatch.setattr(judge_years, "LAST_YEARS", 20)  #: every year read, on purpose
+    caught = sum(judge.lasting(m, dict(marks)) for m in worlds["dead"])
+    assert caught > 10, "reading every year, the dead edge passes on its early years"

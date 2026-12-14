@@ -48,6 +48,12 @@ def _widening(spread: NDArray[np.float64]) -> float:
     return float(max(1.0, 1 + 2 * echoes))
 
 
+def stand(x: NDArray[np.float64]) -> float:
+    """Widened errors the mean of `x` (three days or more that move) stands from nothing."""
+    spread = x - x.mean()
+    return float(x.mean()) / sqrt(float(spread @ spread) / len(x) * _widening(spread) / len(x))
+
+
 def read(book: judge_book.Book, cash: float, trades: int, mark: float) -> Read | Nothing:
     """The book's mean daily return above `cash` (a daily rate) over its widened error, and the
     years to reach `mark`; `Nothing` when it holds under two trades, or its days do not move."""
@@ -58,8 +64,6 @@ def read(book: judge_book.Book, cash: float, trades: int, mark: float) -> Read |
         return Nothing(f"{len(excess)} days, under 3")
     if np.ptp(excess) <= 1e-12 * float(np.abs(excess).max()):
         return Nothing("days that do not move")
-    spread = excess - excess.mean()
-    error = sqrt(float(spread @ spread) / len(excess) * _widening(spread) / len(excess))
-    figure = float(excess.mean()) / error
+    figure = stand(excess)
     years = len(excess) / DAYS_A_YEAR * (mark / figure) ** 2 if figure > 0 else float("inf")
     return Read(figure, years)
