@@ -120,13 +120,17 @@ def gentle(now: datetime, simcity: bool) -> str | None:
     return "a trading day's hours" if busy else "SimCity runs" if simcity else None
 
 
-def say(seen: Seen, trade: Collection[Key], left: int) -> str:
-    """The two figures in words: our lines, and the store span by span; and what is left."""
+def say(seen: Seen, given: Given, left: int) -> str:
+    """The two figures in words: our lines, and the store span by span; what is left; and the known
+    lines holding no bar at all, named, so the fresh figure is never called whole beside them."""
+    trade = given.tiers[0]
+    never = sorted(f"{v}/{s}" for v, s in given.known if (v, s) not in seen)
     own = [f for k, got in seen.items() if k in trade for _, f in got.values()]
     by = {sp: [got[sp][1] for got in seen.values() if sp in got] for sp in SEEN}
     store = ", ".join(f"{sp} {sum(f)} of {len(f)}" for sp, f in by.items())
     ours = f"{sum(own)} of {len(own)} of their spans fresh; whole store, fresh of held: {store}"
-    return f"; lines we trade: {ours}; store work left: {left or 'none'}"
+    held = f"; NOT WHOLE: {len(never)} known lines hold no bar at all: {', '.join(never)}"
+    return f"; lines we trade: {ours}{held if never else ''}; store work left: {left or 'none'}"
 
 
 def chosen(todo: Sequence[Want], pages: Callable[[Want], int], size: int) -> list[Want]:
@@ -325,14 +329,14 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
     venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
     due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
-    seen, trade, small = scan(home, due), given.tiers[0], gentle(now, simcity)
+    seen, small = scan(home, due), gentle(now, simcity)
     todo = owed(seen, due, given, notes, now.date())
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
     wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
     if budget < 60 or not wants:
-        return say(seen, trade, len(todo)) + ("; the pass left no time" if wants else "")
+        return say(seen, given, len(todo)) + ("; the pass left no time" if wants else "")
     asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
     units = _said(given, home, now, asked, notes)
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
@@ -349,7 +353,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
     given.record(row)
     more = f"; ENDED: {row['ended']}" if b.ended else ""
-    return say(after, trade, row["left"]) + (
+    return say(after, given, row["left"]) + (
         f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
         f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
         f"{row['bars']} bars landed, {row['archived']} from the archive, "
