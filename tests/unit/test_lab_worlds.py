@@ -8,6 +8,7 @@ import sys
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from lab.judge import OWNER, PLANTED
 from lab.worlds import BROKEN, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
@@ -142,3 +143,35 @@ def test_the_two_falls_are_in_the_market() -> None:
             assert np.exp(w.returns[:, first:last].mean(axis=0).sum()) < 0.67
     with pytest.raises(ValueError, match="never both"):
         Plant(1.0, ride=True)
+
+
+#: what real shares have shown (single shares and their equal-weight basket, 1990-2025:
+#: S&P 500 members' daily std 1-3%, volatility clustering 0.1-0.35 in |move|, the worst year of
+#: 2008 -35% to -75%, any two shares' daily correlation 0.2-0.7).
+REAL = {"move": (0.008, 0.03), "bunch": (0.10, 0.35), "fall": (-0.75, -0.35), "link": (0.2, 0.7)}
+
+
+def _read(returns: NDArray[np.float64]) -> dict[str, float]:
+    """A day's move (std), how rough days bunch (lag-1 correlation of |move|), the basket's worst
+    250-session fall and the mean correlation of two lines."""
+    a = np.abs(returns)
+    bunch = np.mean([np.corrcoef(x[:-1], x[1:])[0, 1] for x in a])
+    basket = np.cumsum(returns.mean(axis=0))
+    fall = float(np.exp(basket[250:] - basket[:-250]).min() - 1)
+    link = np.corrcoef(returns)[np.triu_indices(LINES, 1)].mean()
+    return {"move": float(returns.std()), "bunch": float(bunch), "fall": fall, "link": float(link)}
+
+
+def _outside(scale: float) -> list[str]:
+    """Each figure, on any of 200 seeds, outside the range real shares have shown."""
+    out: set[str] = set()
+    for seed in SEEDS:
+        read = _read(make(seed, Plant(None)).returns * scale)
+        out |= {k for k, (lo, hi) in REAL.items() if not lo <= read[k] <= hi}
+    return sorted(out)
+
+
+def test_the_lines_swing_and_move_together_inside_the_range_of_real_shares() -> None:
+    """Over 200 seeds each figure is in its range; a market made twice as calm is caught."""
+    assert _outside(1.0) == []
+    assert _outside(0.5) == ["fall", "move"]  #: its moves and its worst fall both halve
