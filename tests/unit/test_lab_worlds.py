@@ -11,7 +11,19 @@ import pytest
 from numpy.typing import NDArray
 
 from lab.judge import OWNER, PLANTED
-from lab.worlds import BROKEN, DEAD, FALSE, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
+from lab.worlds import (
+    BROKEN,
+    DEAD,
+    FALSE,
+    HISTORY,
+    LINES,
+    SESSIONS,
+    YOUNG,
+    Plant,
+    World,
+    make,
+    settings_market,
+)
 
 SEEDS = range(200)
 YEAR = np.sqrt(252)
@@ -259,3 +271,42 @@ def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_give
         past, now = z[:, :-1], z[:, 1:]
         edges.append((np.sign(past) * now).mean() * YEAR)
     assert float(np.mean(edges)) == pytest.approx(1.0, abs=0.15)
+
+
+def _sharpe(gains: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Each row's yearly Sharpe over its columns."""
+    return np.asarray(gains.mean(axis=-1) / gains.std(axis=-1) * YEAR)
+
+
+def test_a_market_of_ten_settings_holds_its_edge_where_it_was_planted_and_older_markets_do_not_move() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Over 20 seeds: none asked is the very market it was; 'none' has no edge on any setting yet
+    the best of ten looks good on the whole history; 'stretch' pays its settings and no other;
+    'change' pays one setting before half-way and another after."""
+    assert (_digest(make(3, Plant(1.0)).returns), _digest(make(3, Plant(1.0)).prices)) == (
+        "92d20d5adb3cd4c0",
+        "d3fd168ddc3df577",
+    )
+    with pytest.raises(ValueError, match="sideways"):
+        settings_market(1, "sideways")
+    runs = {k: [settings_market(s, k) for s in range(20)] for k in ("none", "stretch", "change")}
+    assert np.array_equal(runs["none"][4].gains, settings_market(4, "none").gains)
+    assert runs["none"][0].gains.shape == (10, SESSIONS)
+    whole = np.array([_sharpe(m.gains) for m in runs["none"]])
+    assert abs(whole.mean()) < 0.1 and whole.max(axis=1).mean() > whole.mean() + 0.2
+    stretch = runs["stretch"][0].before
+    assert stretch == runs["stretch"][0].after and len(stretch) == 3
+    paid = np.array([_sharpe(m.gains) for m in runs["stretch"]])
+    others = [i for i in range(10) if i not in stretch]
+    assert paid[:, list(stretch)].mean() == pytest.approx(0.8, abs=0.1)
+    assert abs(paid[:, others].mean()) < 0.1
+    cut = runs["change"][0].change
+    assert cut == SESSIONS // 2 and runs["change"][0].before != runs["change"][0].after
+    for m in runs["change"]:
+        assert m.change == cut and len(m.before) == len(m.after) == 1
+    first = np.array([_sharpe(m.gains[:, :cut]) for m in runs["change"]])
+    last = np.array([_sharpe(m.gains[:, cut:]) for m in runs["change"]])
+    (b,), (a,) = runs["change"][0].before, runs["change"][0].after
+    assert first[:, b].mean() > 1.5 and abs(last[:, b].mean()) < 0.5
+    assert last[:, a].mean() > 1.5 and abs(first[:, a].mean()) < 0.5
