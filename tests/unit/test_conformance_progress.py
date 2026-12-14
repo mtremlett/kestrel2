@@ -6,17 +6,33 @@ from __future__ import annotations
 
 import csv
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from test_conformance import FX, MON, _run_soak, _world
+from test_conformance import (
+    FX,
+    HOME,
+    LAST,
+    MON,
+    SPY,
+    STAMP,
+    VUAG,
+    _market,
+    _run,
+    _run_soak,
+    _seen,
+    _world,
+)
 
-from desk import book, command, conformance, gateway, placing, pnl
+from desk import book, command, conformance, gateway, keeper, placing, pnl
 from desk import conformance_tape as tape
 from desk.broker import Pretend, Report
+from desk.lines import Line
 from desk.orders import Order, Sale
+from desk.store import Bar
 
 US = datetime(2026, 11, 16, 15, 25, tzinfo=UTC)  #: a Monday: London and New York both open
 CLEAN = "CONFORMANCE us: 6 of 6 steps done on AAPL, each recorded beside the pretend broker's in x."
@@ -135,3 +151,39 @@ def test_his_hourly_message_says_the_streak_while_the_gateway_is_up(
     desk = replace(desk, held=lambda _day: ({}, set()), rates=lambda _day: FX)
     command.hourly(desk, US + timedelta(minutes=5))
     assert "\nConformance: UK 0, US 1 clean in a row" in post.call_args.args[0]
+
+
+def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_gates_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    thanksgiving = datetime(2026, 11, 26, 10, 5, tzinfo=UTC)  # New York shut, London in session
+    day = date(2026, 11, 25)
+
+    def saved(
+        _home: Path, _day: date, lines: list[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
+        return {
+            x: (Bar(day, *(Decimal(LAST[x.symbol][0]),) * 4, LAST[x.symbol][1]),) for x in lines
+        }, set()
+
+    monkeypatch.setattr(keeper, "saved", saved)
+    broker = _market(conformance.plan([VUAG], SPY, thanksgiving.date(), FX, STAMP, HOME), VUAG)
+    monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or broker)
+    monkeypatch.setattr(
+        conformance,
+        "_raised",
+        lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
+    )
+    assert _run(tmp_path, thanksgiving, "london") == 0
+    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
+
+
+def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch, late=True)
+    assert _run(tmp_path, MON, "london") == 1
+    said = capsys.readouterr().out
+    assert "FAILED: the stop triggered. A later day tries again; the account left as found." in said
+    assert "NOT AS FOUND" not in said
