@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from lab import judge_book, judge_crash
 from lab.judge import OWNER, PLANTED
 from lab.worlds import (
     BROKEN,
@@ -21,9 +22,11 @@ from lab.worlds import (
     SESSIONS,
     SWING,
     YOUNG,
+    CrashMarket,
     Plant,
     StrategyMarket,
     World,
+    crash_market,
     make,
     settings_market,
     strategy_market,
@@ -354,3 +357,37 @@ def test_a_planted_strategys_link_to_the_market_is_read_back_and_an_early_rise_s
         "92d20d5adb3cd4c0",
         "d3fd168ddc3df577",
     )
+
+
+def _fall(m: object, capital: int = 10_000_000) -> judge_crash.Fall | judge_crash.Untested:
+    """The crash judge's own reading of a planted crash market's book."""
+    assert isinstance(m, CrashMarket)
+    equity = tuple(int(round(capital * e)) for e in np.exp(np.cumsum(m.book)))
+    book = judge_book.Book(equity, np.diff(np.log(equity), prepend=np.log(capital)))
+    crash = judge_crash.Crash("planted", *m.crash)
+    return judge_crash.falls(book, capital, [crash], m.trading_from, 0)[0]
+
+
+def test_a_planted_crash_costs_what_it_was_asked_to_and_a_late_strategy_holds_nothing_in_it() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Over 20 seeds: a crash asked for at 15% and 25% costs that much within half a point, the gap
+    falls on one night, a late strategy holds nothing in the crash and is untested, and every older
+    market is the same."""
+    for cost in (0.15, 0.25):
+        for s in range(20):
+            m = crash_market(s, cost)
+            fall = _fall(m)
+            assert isinstance(fall, judge_crash.Fall) and fall.share == pytest.approx(
+                cost, abs=0.005
+            )
+            assert m.gap_night is None
+    plain, gapped = crash_market(3, 0.15), crash_market(3, 0.15, gap=0.1)
+    moved = np.flatnonzero(plain.book != gapped.book)
+    assert moved.tolist() == [gapped.gap_night]
+    assert gapped.book[moved[0]] == pytest.approx(np.log(0.9))
+    for s in range(20):
+        late = crash_market(s, 0.25, late=True)
+        assert not late.book[: late.trading_from].any() and late.trading_from > late.crash[1]
+        assert isinstance(_fall(late), judge_crash.Untested)
+    assert _digest(make(3, Plant(1.0)).returns) == "92d20d5adb3cd4c0"
