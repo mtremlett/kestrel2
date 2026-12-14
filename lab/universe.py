@@ -23,6 +23,7 @@ import importlib
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -30,7 +31,7 @@ from pathlib import Path
 from desk import archive, bars, store
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, Line
+from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, TAG, Line
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
 from lab.universe_parts import BROAD as BROAD
@@ -353,6 +354,32 @@ def keep_reference(
     }
 
 
+#: The ten funds the four strategies are scored on: the US fund of each kind in BROAD.
+FUNDS_SCORED = tuple(
+    next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (us, "US")) for us, _ in BROAD.values()
+)
+#: Each scored fund again with its dividends in, kept under its own name beside the price as traded.
+FUNDS_ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG) for line in FUNDS_SCORED)
+
+
+def keep_scored_adjusted(
+    root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
+) -> str:
+    """Take each scored fund's dividend-adjusted history whole from the archive, in one answer, and
+    restate it at root under its twin's name, never in place of the traded one. A fund the archive
+    refuses is named, and the others are kept. Says nothing when all ten are kept."""
+    answers = archive.gather(
+        FUNDS_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
+    )
+    refused = []
+    for line, answer in answers.items():
+        if isinstance(answer, store.Refused):
+            refused.append(f"{line.symbol} ({answer.reason})")
+        else:
+            archive.keep_reference(root / bars.LIVE, line, answer)
+    return f"; with dividends refused: {', '.join(refused)}" if refused else ""
+
+
 def _older(path: Path, line: Line) -> tuple[Bar, ...]:
     """The bars the database holds for the line, to stand under the archive's: a day the
     archive no longer gives, or never did, keeps the bar it entered with."""
@@ -467,15 +494,18 @@ def nightly(
     second: Callable[[Line, date], tuple[Bar, ...]] | None = None,
     noon: Callable[[Path], str] | None = None,
     listed: Callable[[date], str] | None = None,
+    whole: Callable[..., tuple[Bar, ...]] | None = None,
 ) -> str:
     """The night's work: refresh every line's daily bars into the history database
     (market_history.db: `bars.files` puts dailies beside the live path, the door), and write
     REFLECTS.txt in data/grid/store: the day, each list's size and a fingerprint of the
     tickers, so a reader knows which day and which list the database reflects. Given `noon`, the
     pound's noon rates are let in last, and its one line is said; given `listed`, so is its
-    line of the members by date, read last."""
+    line of the members by date, read last; given `whole`, the scored funds are kept with their
+    dividends in from it, and a fund it refuses is named."""
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
+    said += keep_scored_adjusted(data, day, whole) if whole else ""
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
@@ -501,7 +531,12 @@ if __name__ == "__main__":
         from lab import members_feed  # after the module is built: members_feed imports this one
 
         said = nightly(
-            DATA, TODAY, second=other, noon=universe_history.noon, listed=members_feed.drift
+            DATA,
+            TODAY,
+            second=other,
+            noon=universe_history.noon,
+            listed=members_feed.drift,
+            whole=archive.fetch,
         )
         sys.stdout.write(said + chr(10))
     elif sys.argv[1:] == ["broad"]:
