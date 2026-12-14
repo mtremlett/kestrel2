@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
-from desk import bars, history, listing, paper, rollup, venues
+from desk import backfill, bars, history, listing, paper, rollup, venues
 from desk.history import Ask, Got
 from desk.lines import DEEP_LINES, POLLED_LINES, Line
 from desk.rollup import Candle
@@ -325,8 +325,11 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
             for u in listed.values()
             if isinstance(u, listing.Unlisted)
         ]
-        asks = history.plan(lines, held(path, lines))
-        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit)
+        rests = backfill.cells_empty(path, backfill.PULL_SOURCES, now.date())
+        asks = [
+            a for a in history.plan(lines, held(path, lines)) if (a[0].symbol, a[1]) not in rests
+        ]
+        made = history.run(asks, keeper(path, units), now.date(), now, limit=limit) if asks else 0
         rolled, faults = green(path, lines, now)
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
@@ -336,7 +339,15 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         sys.stderr.write(f"FAULT the gateway is down ({down}): {left} cells left untouched\n")
         return 0
     sys.stderr.writelines(f"FAULT {f}\n" for f in unlisted + faults)
-    sys.stdout.write(f"{made} asks made, {len(asks) - made} to go, {rolled} rolled\n")
+    resting = sorted(
+        f"{x.symbol}/{f}"
+        for x, f in history.plan(lines, held(path, lines))
+        if (x.symbol, f) in rests
+    )
+    why = f"; {len(resting)} cells rest today, every source answered none: {', '.join(resting)}"
+    sys.stdout.write(
+        f"{made} asks made, {len(asks) - made} to go, {rolled} rolled{why if resting else ''}\n"
+    )
     return 0
 
 

@@ -727,8 +727,8 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
         backfill._archive,
         now,
         (
-            (Source.IBKR, history.recent(now, home)),
-            (Source.BACKFILL, archive.five_pull(now)),
+            (backfill.PULL_SOURCES[0], history.recent(now, home)),
+            (backfill.PULL_SOURCES[1], archive.five_pull(now)),
         ),
         local,
     )

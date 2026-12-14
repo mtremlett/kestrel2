@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from desk import bars, bars_read, conformance_tape, history, listing, paper, venues
+from desk import backfill, bars, bars_read, conformance_tape, history, listing, paper, venues
 from desk import keeper as rounds
 from desk.history_write import clashes, deep, green, held, keeper, main, roll
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
@@ -480,3 +480,35 @@ def test_a_silent_page_is_named_and_the_next_line_still_goes_and_a_round_is_neve
         live, [AAPL], {"AAPL": 1}, "5m", 2024, first + timedelta(minutes=10), lambda _: None
     )
     assert "desk round" in told[0] and len(told) == 1
+
+
+def test_a_pass_whose_only_red_cells_all_rest_for_the_day_asks_nothing_and_ends_clean_naming_them(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both = {line.symbol: listing.Listing(line, "1", "SMART", 1, STEP) for line in POLLED_LINES}
+    monkeypatch.setattr(listing, "kept", lambda *_: both)
+    sent: list[list[tuple[Line, str]]] = []
+
+    def run(asks: list[tuple[Line, str]], *_: Any, **__: Any) -> int:
+        sent.append(asks)
+        return len(asks)
+
+    monkeypatch.setattr(history, "run", run)
+    now = datetime(2026, 11, 14, 12, tzinfo=UTC)
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    for line in POLLED_LINES:  # the dailies are held: only the intraday cells are red
+        keeper(tmp_path / bars.LIVE, {line.symbol: 1})(line, "1d", (day,))
+    cells = [(line, f) for line in POLLED_LINES for f in history.PULLED if f != "1d"]
+    for line, frame in cells[1:]:
+        backfill.keep_cell_empty(
+            tmp_path / bars.LIVE, line, frame, backfill.PULL_SOURCES, now.date()
+        )
+    assert main(tmp_path, now, []) == 0  # one cell is due: asked, as before
+    assert sent == [[cells[0]]]
+    assert f"{len(cells) - 1} cells rest today" in capsys.readouterr().out
+    backfill.keep_cell_empty(tmp_path / bars.LIVE, *cells[0], backfill.PULL_SOURCES, now.date())
+    assert main(tmp_path, now, []) == 0  # every cell rests: no ask, a clean end naming them
+    assert sent == [[cells[0]]]
+    out = capsys.readouterr()
+    assert out.out.startswith(f"0 asks made, 0 to go, 0 rolled; {len(cells)} cells rest today")
+    assert f"{cells[0][0].symbol}/{cells[0][1]}" in out.out
