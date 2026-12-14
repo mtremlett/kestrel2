@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 import numpy as np
 from numpy.typing import NDArray
@@ -18,9 +19,12 @@ MENDED = ("adjusted",)  #: a line offered on adjusted prices, though the figure 
 UNIT_FAULTS = ("turn", "recorded", *(f"split-{n}" for n in (2, 3, 4, 5, 10)))
 #: line 5: pence for good; a 3-for-1 split on record; five splits nobody recorded
 FALSE = ("dead", "early", "copies", "rare")
-#: an edge that died 5 years ago; one paid the day before it can be had; ten copies of one line;
+#: an edge that turned to a loss 5 years ago; one paid the day before it can be had; ten copies
+#: of one line;
 #: small steady gains (0.2 of a swing, 98 days in 100) with a rare large loss and no edge at all
 FALSE_EDGE, DEAD = 2.0, 15 * YEAR  #: the yearly Sharpe a false edge pays, and the session it dies
+DEAD_SINCE = -0.7  #: the yearly Sharpe the dead edge pays from then on, a loss
+LAST_YEAR = 2025  #: the calendar year of a market's last session, however many years it has
 RARE_GAIN, RARE_LOSS, RARE_ODDS = 0.2, 9.8, 0.02  #: gain x 98 days = loss x 2: the mean is nothing
 YOUNG = 126  #: sessions of a young line's history
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
@@ -81,10 +85,13 @@ def _unit_fault(fault: str | None, line: NDArray[np.float64]) -> None:
         line /= int(fault.split("-")[1])
 
 
-def _paid(z: NDArray[np.float64], edge: float, last: int, early: bool = False) -> None:
-    """A yesterday-sign rule's Sharpe added to each line's moves up to session `last`; `early`
-    pays it into yesterday's move instead, from tomorrow's sign (a price used before it exists)."""
-    for t in range(1, last):
+def _paid(
+    z: NDArray[np.float64], edge: float, last: int, early: bool = False, first: int = 1
+) -> None:
+    """A yesterday-sign rule's Sharpe added to each line's moves from session `first` up to `last`;
+    `early` pays it into yesterday's move instead, from tomorrow's sign (a price used before it
+    exists)."""
+    for t in range(max(1, first), last):
         if early:
             z[:, t - 1] += edge / np.sqrt(YEAR) * np.sign(z[:, t])
         else:
@@ -95,6 +102,8 @@ def _false(z: NDArray[np.float64], fault: str | None, rng: np.random.Generator) 
     """The four false edges: each rewrites the lines' draws as its own fault."""
     if fault in ("dead", "early"):
         _paid(z, FALSE_EDGE, DEAD if fault == "dead" else SESSIONS, fault == "early")
+    if fault == "dead":
+        _paid(z, DEAD_SINCE, SESSIONS, first=DEAD)
     if fault == "copies":  #: one line ten times over
         z[:] = z[0]
     if fault == "rare":
@@ -147,4 +156,16 @@ def make(seed: int, plant: Plant) -> World:
         prices,
         on_record,
         mended,
+    )
+
+
+def dates(sessions: int) -> tuple[date, ...]:
+    """Each session's calendar day: `YEAR` sessions a year spread from 1 January to 31 December,
+    the last year `LAST_YEAR`, so a market of whole years holds whole calendar years."""
+    first = LAST_YEAR - math.ceil(sessions / YEAR) + 1
+    shift = math.ceil(sessions / YEAR) * YEAR - sessions  #: a part year is its first one's end
+    return tuple(
+        date(first + (t + shift) // YEAR, 1, 1)
+        + timedelta(days=((t + shift) % YEAR) * 364 // (YEAR - 1))
+        for t in range(sessions)
     )
