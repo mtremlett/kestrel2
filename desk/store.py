@@ -45,9 +45,11 @@ COLUMNS = ("day", "open", "high", "low", "close", "volume")
 
 @dataclass(frozen=True)
 class Refused:
-    """The archive's answer for a line it would not, or could not, give."""
+    """The archive's answer for a line it would not, or could not, give; `holds_none` when the
+    source says it keeps no such bars (never a link's fault, which is asked again at once)."""
 
     reason: str
+    holds_none: bool = False
 
 
 @dataclass(frozen=True)

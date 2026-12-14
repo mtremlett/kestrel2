@@ -300,7 +300,7 @@ def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -
                 wrote.append(f"{line.symbol}/{span}: {source.value}")
                 if not _wants(cell(path, line, span, now)):
                     break
-            if pulls and not any(isinstance(a, Refused) or a for a in answers):
+            if pulls and all(a.holds_none if isinstance(a, Refused) else not a for a in answers):
                 backfill.keep_cell_empty(path, line, span, names, now.date())
     return wrote
 
