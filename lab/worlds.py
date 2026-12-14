@@ -32,9 +32,14 @@ class Plant:
     edge: float | None
     ride: bool = False
     fault: str | None = None  #: one of the fault tuples above, alone in a market that has no edge
+    years: int = 20  #: the market's years (a fault's days are placed in the twenty)
+    swings: float = 1.0  #: the usual size of every day's move, times this
+    cash: float = 0.0  #: a yearly rate paid every day to every line, simply spread over the year
 
     def __post_init__(self) -> None:
         """One thing only: an edge, the ride or a fault together would plant two."""
+        if self.years < 1 or self.swings <= 0 or (self.fault is not None and self.years != 20):
+            raise ValueError(f"a market of {self.years} years, swings x{self.swings}, {self.fault}")
         if self.edge and self.ride:
             raise ValueError("a world plants an edge or the ride, never both")
         if self.fault is not None and (
@@ -94,16 +99,20 @@ def make(seed: int, plant: Plant) -> World:
     """The market of one seed: a day's move is its swing times a draw shared by the lines (`LINK`
     of its variance) and one of its own; an edge adds a yesterday-sign rule's Sharpe."""
     rng = np.random.default_rng(seed)
-    swing, drift = np.full(SESSIONS, SWING), np.zeros(SESSIONS)
-    shared = rng.standard_normal(SESSIONS)
+    days = plant.years * YEAR
+    swing, drift = np.full(days, SWING), np.zeros(days)
+    shared = rng.standard_normal(days)
     for first, length, times, daily in FALLS:  #: a fall's lines sum to its drift whatever the seed
+        if first + length > days:
+            continue
         swing[first : first + length], drift[first : first + length] = SWING * times, daily
         shared[first : first + length] -= shared[first : first + length].mean()
-    z = np.sqrt(LINK) * shared + np.sqrt(1 - LINK) * rng.standard_normal((LINES, SESSIONS))
+    z = np.sqrt(LINK) * shared + np.sqrt(1 - LINK) * rng.standard_normal((LINES, days))
     z += (RIDE if plant.ride else 0) / np.sqrt(YEAR)
-    _paid(z, plant.edge or 0.0, SESSIONS if plant.edge else 0)
+    _paid(z, plant.edge or 0.0, days if plant.edge else 0)
     _false(z, plant.fault, rng)
-    moves = z * swing + drift
+    swing, drift = swing * plant.swings, drift * plant.swings
+    moves = z * swing + drift + plant.cash / YEAR
     if plant.fault == "fall":  #: line 4 loses 70% in five calm sessions, a true move
         moves[4, 6 * YEAR : 6 * YEAR + 5] += np.log(0.3) / 5
     if plant.fault == "died":  #: line 7 stops for good: no move, the last price held
@@ -125,4 +134,11 @@ def make(seed: int, plant: Plant) -> World:
         prices[gaps[plant.fault]] = np.nan
     on_record = ((5, 9 * YEAR, 3),) * (plant.fault == "recorded")
     mended = (8,) * (plant.fault == "adjusted")
-    return World(moves, swing, tuple((f, f + n) for f, n, *_ in FALLS), prices, on_record, mended)
+    return World(
+        moves,
+        swing,
+        tuple((f, f + n) for f, n, *_ in FALLS if f + n <= days),
+        prices,
+        on_record,
+        mended,
+    )
