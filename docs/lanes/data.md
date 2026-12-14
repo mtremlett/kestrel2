@@ -180,153 +180,13 @@ and the fixtures were rebuilt. Every break is now caught but two that cannot dif
 (the stop left out, the statistic left loose) are fixed; the rest is in `docs/STATUS.md`.
 The tests were written after the module, not seen failing first; the breaks stand in.
 
-### 2026-11-17 — the archive's start moves to 2000; the alert is a line, not a sender (#691, #671)
+### 2026-11-17 — the day's DATA decisions, folded (#671-#822; the oldest ladder-era entries)
 
-Daily history (#691): `archive.SINCE` moved from 2010 to 1 January 2000 rather than a second constant (one home for
-the number); the grid sweep's window reads it, so it begins 2000 too. Options: leave 2010 with a second constant;
-one start (taken). The Stooq head start for 2000-2009 waits for data-consolidated. Alert (#671): `alert(data, now)`
-is a pure function of `archive.json` and the clock that returns the operator's line after six hours' refusal; the
-runner sends it. Options: send from the archive; return a line (taken, the archive stays free of messaging).
+Archive and pull: `archive.SINCE` moved to 1 Jan 2000, one home (#691); the alert is a pure line from `archive.json` and the clock, the runner sends it (#671). Pull depths follow IBKR's per-bar-size limits, pages, a refused page after data ends the walk quietly, a line with no listing is left out, never written in raw pence (#710, #725; R-RUNNER-216). A refusing archive ends the round, one line's 404 refuses that line alone (#732, data-archive-spared). The pull asks only timeframes on the store's marks; 1h, 4h, 1wk are rolled locally to the UTC marks (30m base for 1h/4h, daily for 1wk), a pulled bar beating a rolled one (#739, #760; R-RUNNER-216); a rolled bar disagreeing with a held one is a FAULT line on stderr, the held bar stays (#780). A bridge fills any session of the last 30 days that shelf, archive and broker all lack from five-minute bars, for every line (#747, R-RUNGS-16); one-minute bars reuse `paper._five` with a placeholder start (#757, R-RUNNER-290). A non-HTTP fault on one vendor exits 0 while others gave data, still named on stderr (#744, R-RUNNER-284).
 
-### 2026-11-17 — page depths and the unlisted line (#710, #725)
+Units and IBKR first: `history.in_currency` is the one place broker pence become the line's currency; an Unlisted line's broker bars are refused (#719, R-RUNNER-279). An untraded flat bar cannot hold a unit against a traded one (#721, R-RUNNER-274, -275; SGLN). IBKR is first for every line: a beyond-2% disagreement holds IBKR's bar and records the fault, `Kept.unasked` lines are asked again (#751, R-RUNNER-276). A shelf a hundredth of the archive's is a unit fault, the factor applying only on evidence of 5 or more shared sessions, never by venue (#753, R-RUNNER-272); UNIT_SHARE is 0.95 of shared days, days still apart named faults, no park (#768, R-RUNNER-307). The live round marks each due line started and has its own deadline (#727, #730; R-RUNNER-277, -280).
 
-History pull (R-RUNNER-216): depths follow IBKR's per-bar-size limits (1m a month, 2-15m half a year, 30m-4h two
-years, daily and weekly twenty years). Options: one deep ask, which IBKR refuses for small bars; pages (taken). A
-page refused after data was had ends the walk quietly with the pages had. A line with no listing is left out of the
-pull rather than written in raw broker prices (options: skip, safe and taken; write raw, 100 times too big in pence).
-
-### 2026-11-17 — one unit rule for broker bars (#719, R-RUNNER-279)
-
-`history.in_currency` is the one place broker pence become the line's currency; `history.priced`, `history.daily` and
-`backfill._broker` call it; an Unlisted line's broker bars are refused (unit unknown) and judged on the archive alone.
-The listing root is `home` if given, else KESTREL2_DATA (options: edit keeper.py to pass home, outside the claim; the
-env, taken). `backfill.in_currency` stays as an alias because `test_backfill.py` calls it (R-DATA-49 retires it).
-
-### 2026-11-17 — who sets a unit in the store: traded bars (#721, R-RUNNER-274, -275)
-
-SGLN's 2011 "dollar bars" were flat bars of no volume, and the store let the first one set the unit, then dropped the
-real pound bars after. Options: (a) judge backward from the newest bar (rewrites the walk, store at its 400-line
-cap); (b) drop all zero-volume flat bars (2MU, 3LGO, IITU hold real untraded quotes and would park); (c) an untraded
-bar cannot hold a unit against a traded one, only where it is the other unit (taken: smallest, per "take recommended").
-The start date for SGLN went; 5QQQ's stays (pence to pounds over a gap). Debt: one designed backward pass, later.
-
-### 2026-11-17 — the live keeper and its round (#727, #730, R-RUNNER-277, -280)
-
-The live round marks each due line as started (an empty write) so a line with no one-minute history begins from IBKR
-(#727; options: mark in `keeper_live`, taken; or catch LookupError in `live.minutes`, outside the claim, recommended if
-the claim widens). The live round gets its own deadline, not a shared one (#730; options: shared order only; own
-share, taken as the request says). Wiring it into `keeper.keep` is R-DATA-49.
-
-### 2026-11-17 — a refusing archive ends the round (#732, data-archive-spared)
-
-Once the archive refuses and every wait is spent, `gather` leaves the rest of that round unasked, refused with the
-reason, so other work goes on (options: keep retrying each line; stop the round, taken). A 404-type answer about one
-line still refuses that line alone. Five-minute answers are now cached in KESTREL2_DATA like daily ones.
-
-### 2026-11-17 — the pull asks only timeframes on the store's marks (#739, R-RUNNER-216)
-
-IBKR's 1h, 4h and weekly bars start on the venue's session (a US hour at :30 UTC), off the store's marks, and the
-writer refuses them, which would stop every run at one place for ever. Options: (a) drop the bars silently
-(forbidden); (b) re-align at write; (c) do not ask, roll up locally (taken: smallest, his 16 Nov ruling).
-
-### 2026-11-17 — a bridge for every line, from five-minute bars (#747, R-RUNGS-16)
-
-`bars.bridged` fills each session of the last 30 days that shelf, archive and broker all lack from held five-minute
-bars, lowest priority. Options: 3LGO only; every line (taken: one code path, A2). A day cut short (Gateway down) would
-give a partial daily bar rather than a park; accepted, the keeper waits SETTLED after the close. The bridged close is
-the last continuous trade, not the closing auction.
-
-### 2026-11-17 — a non-HTTP fault on one vendor no longer fails the collector (#744, R-RUNNER-284)
-
-An OSError on one vendor with others kept exits 0, per the request (non-zero only when no vendor gave anything); it is
-still named on stderr.
-
-### 2026-11-17 — IBKR first for every line (#751, R-RUNNER-276)
-
-(1) IBKR and the archive disagree beyond 2%: park the line, or hold IBKR's bar and record the fault (taken, his
-"Always prefer IBKR"). (2) Lines the broker was not asked for: leave on the archive till tomorrow, or ask again at every
-call (taken; `Kept.unasked`). (3) With no broker passed (tests only) the run line is as before.
-
-### 2026-11-17 — a shelf a hundredth of the archive's is a unit fault (#753, R-RUNNER-272)
-
-(1) No new `desk/units.py`: the desk is at its 80-file ceiling; options raise it (loosening a guard) or fold into
-`store.py` (taken). (2) The factor (PENCE) applies only on evidence (5 or more shared sessions, all alike), never by
-venue. (3) The shelf file stays as shelved; the store re-judges it on every prepare through the one writer.
-
-### 2026-11-17 — keeper round first; `home` stays optional until PAPER passes it (#759, #769, R-DATA-49)
-
-(1) Make `history.daily`'s `home` required now: turns PAPER's `desk/command.py` red. (2) Leave it optional for ever.
-(3) Optional for now, ask PAPER to pass `home` (R-DATA-52), then tighten (taken: the only one that keeps main green and the lane wall).
-
-### 2026-11-17 — 1h, 4h, 1wk rolled to the store's UTC marks (#760, R-RUNNER-216)
-
-(1) Align rolled bars to the store's UTC marks, because the writer refuses off-mark bars (#739) (taken); a US first hour
-(14:30) rolls into the 14:00 UTC hour with its one half hour. Re-aligning the writer is bigger and guard-adjacent.
-(2) Base: 30m for 1h and 4h, daily for 1wk. A pulled bar always wins over a rolled one.
-
-### 2026-11-17 — one-minute bars reuse `paper._five` with a placeholder start (#757, R-RUNNER-290)
-
-`paper.py` is outside the claim, so `_five` is reused with a five-minute-mark start (only price and volume judged) rather
-than given a span parameter. The cleaner end state, splitting `_five` in `paper.py`, is left as an optional tidy.
-
-### 2026-11-17 — the unit rule needs 95% of shared days (#768, R-RUNNER-307)
-
-UNIT_SHARE options: 0.9, 0.95, 0.99. Taken 0.95 (the request's wording; IB1T's 250 of 255 = 98% clears it). Days still
-apart are named faults with the upper source's bar standing and do not park the line; the upper source (broker first,
-then archive) still decides the unit.
-
-### 2026-11-17 — the store split and the file ceiling (#764, R-RUNNER-288)
-
-`desk/store.py` (400 lines) split: types, move limits and neighbour judging to `desk/store_parts.py`, re-imported so other
-lanes' imports are untouched. It raised desk/ to 81 files against a ceiling of 80. (A) raise `product_files` to 81 in
-`BUDGET.json` (recommended; loosening a guard, taken under his standing ruling of 13 Nov, announced on the pull request);
-(B) merge another desk module, outside the claim. Main now holds the 95-file ceiling (#767).
-
-### 2026-11-17 — the fault is a stderr line (#780, R-RUNNER-216)
-
-A rolled bar disagreeing with a held one: (1) a new faults table, outside the claim; (2) a FAULT line on stderr from the
-command (taken: smallest). The held (pulled) bar stays.
-
-### 2026-11-17 — what moved in `lab/universe.py` (#784, R-RUNNER-289)
-
-Moved the reading rule plus `matrix` (Stooq second source) to `lab/universe_parts.py`, not the ticker lists: the lists are
-the module's identity and the rule stands alone. Options: lists only (too big a move for callers); rule only (350 lines,
-not under 350).
-
-### 2026-11-17 — quality monitor: daily timeframe first (#797, R-RUNNER-217)
-
-Build all timeframes at once (over the 100-line cap) or the daily first, since `backfill.fill` already exists for it
-(taken). No blind review was run (session time cap).
-
-### 2026-11-17 — the parked cap is 10% of lines (#795, DAT-03, DQ-01)
-
-Options 5%, 10%, 20%; 10% taken as the middle: 201 of 1,065 research tickers park today and the twenty trading lines should
-park far fewer. Longest lookback 200 sessions (`desk/strategy.py`), five years 1,260. Taken under his standing ruling.
-
-### 2026-11-17 — `command.py` is asked, not edited (#778, R-DATA-49)
-
-Last piece of R-DATA-49: change `desk/command.py` myself (outside the lane's files, refused) or ask MONEY and PAPER to pass
-`home` first (taken), then make it required.
-
-### 2026-11-17 — quality monitor skips a line with no 30-minute bars (#811, R-RUNNER-217)
-
-Options: skip such a line, or report it red as "no 30m". Chose skip, so the daily job is not red in production until every
-timeframe is pulled; coverage per timeframe is the next step. `manifest.toml`'s description of `desk/quality.py` left as it is:
-the lane guard forbids a lane editing existing descriptions.
-
-### 2026-11-17 — deep history: store takes the sessions years (#819, R-DATA-54)
-
-Option A, widen `venues.KNOWN` to 1993 and guard `hours()` separately (touches `bars_parts`' meaning, hides unknown hours);
-option B, `desk/store.py` uses `venues.SESSION_YEARS`, the name the calendar already has for this. Took B, as the wrong value
-arises there. It needs a claim naming `desk/store.py`. Overtaken by the next entry: B alone parks lines.
-
-### 2026-11-17 — deep history: nothing landed without the whole fix (#821, #822)
-
-Options: (a) land the `venues.py` split alone (KNOWN becomes the sessions years, a new HOURS_YEARS for hours, `open_at` None
-before 2010); (b) land nothing and name the whole fix. Chose (b): (a) lets 2000-2009 in, and AAPL (2000-09-29), NVDA (2000-04-05,
-2004-08-06) and AMD (2008-09-29, -30) would park as a lasting fault until recorded in `real_moves` in `desk/lines.py`
-(canon A8, B1: safety before progress). #822 re-checked on main and chose (b) again, adding `desk/bars_parts.py:24`, which reads
-`KNOWN` the same way. The whole fix is R-DATA-54.
+Structure and monitor: `history.daily`'s `home` stays optional until PAPER and MONEY pass it, then is required (#759, #769, #778; R-DATA-49, R-DATA-52). `desk/store.py` split to `desk/store_parts.py`, `product_files` raised to 81 under his standing 13 Nov ruling (#764, R-RUNNER-288); `lab/universe.py`'s reading rule and `matrix` moved to `lab/universe_parts.py` (#784, R-RUNNER-289). The quality monitor starts with the daily timeframe and skips a line with no 30-minute bars (#797, #811; R-RUNNER-217); the parked cap is 10% of lines (#795, DAT-03, DQ-01). Deep history: option B (`desk/store.py` uses `venues.SESSION_YEARS`) alone would park AAPL, NVDA and AMD, so nothing landed without the whole fix, `desk/bars_parts.py:24` included (#819, #821, #822; R-DATA-54).
 
 ### 2026-11-19 — a series' adjustment basis is read from its bars' sources (#870, R-RUNNER-217)
 
@@ -798,3 +658,6 @@ Decided on his words, 13 Dec: "use ibkr and yf.download to access and store all 
 
 ## 14 Dec: the price store's reads have a home (data-price-reads-own-home; data-quality-broker-silence ruling)
 Decided on his standing ruling ("always go with recommended"). `desk/bars.py` only writes; every read, the opener and the wall-clock limit (`within`) are in `desk/bars_read.py`, handed back by `bars.py` under the same names. Options: callers import `bars_read` (rejected: outside the claim, and tests patch `bars.*`); a bottom-of-file import in `bars.py` (rejected: a cycle). `bars.opened` stays a three-line wrapper so a patched `bars.WAIT` still reaches the opener. Tests that patched `bars.READ_SECONDS`, `bars.opened` or `bars._read` now patch `bars_read`, same meaning. data-quality-broker-silence is already ticked and its check `test_a_silent_gateway_refuses_that_line_and_day_and_the_next_source_fills_it` is on main with pattern 15 naming `desk/backfill.py`: met, nothing built. Check: `test_the_prices_reads_have_a_home_of_their_own_and_the_writer_only_writes`.
+
+## 14 Dec: old rows with dividends out are replaced by the archive's as-traded ones (data-old-rows-one-kind-of-price)
+Decided on his standing ruling ("always go with recommended"). `python -m desk.backfill OLD [N]` takes the first N (20) polled lines still holding days from an old-desk source (the broker's own old rows, `ibkr_store`, excluded), asks the archive once for each whole history, and writes only those days through the one writer under the archive's source: the old value lands in `correction`, the broker's day is barred, a refused line or a day the archive lacks is named and the next line goes on. Options: delete the old rows (rejected: his hard line, nothing deleted); judge each day against its neighbours (rejected: the writer already does). Found, not fixed: only the 60-odd polled lines are reached, the 1,021 lines of the research list need the same call with their own list; a line whose old days the archive lacks is asked again each run. Check: `test_old_rows_with_dividends_out_are_replaced_by_the_archives_as_traded_ones_and_kept_as_corrections`.

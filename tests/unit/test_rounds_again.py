@@ -11,7 +11,7 @@ import pytest
 from test_day_standing import BARS, ROOM, TUE, A, _In
 from test_running import MON
 
-from desk import book, day, halt, paper, restop, rounds, running_notes, strategy, venues
+from desk import book, command, day, halt, paper, restop, rounds, running_notes, strategy, venues
 from desk.broker import Pretend
 from desk.halt import Blocker
 from desk.lines import LINES
@@ -135,3 +135,26 @@ def test_a_round_whose_link_was_lost_at_its_start_is_owed_once_more_and_then_sen
     assert rounds._again(tmp_path, now, SimpleNamespace()) == {"LSE": {A.symbol}}  # type: ignore[arg-type]
     rounds._round(desk, broker, "LSE", now, {A.symbol}, [])  # type: ignore[arg-type]
     assert len(broker.submitted()) == 1
+
+
+def test_buys_the_pre_flights_halt_refused_are_judged_again_once_it_lifts_and_a_hand_halts_are_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A buy refused under the pre-flight's halt is owed once more when that halt lifts the same
+    day, judged afresh and sent once; one refused under his halt, or the day's loss, is not."""
+    look = SimpleNamespace()
+    for caller, owed in ((command.PREFLIGHT, True), (halt.OPERATOR, False), ("send path", False)):
+        root = tmp_path / caller.replace(" ", "")
+        desk, broker, now = _a_desk(root, monkeypatch)
+        called = halt.call(
+            root, now - timedelta(minutes=5), "a halt", caller, caller == halt.OPERATOR
+        )
+        rounds._round(desk, broker, "LSE", now)  # type: ignore[arg-type]
+        assert not broker.submitted() and halt.morning(root, TUE)[Blocker.HALT]
+        assert rounds._again(root, now, look) == {}  # type: ignore[arg-type]  # still in force
+        halt.lift(root, called, now, "lifted", caller)
+        assert rounds._again(root, now, look) == ({"LSE": {A.symbol}} if owed else {})  # type: ignore[arg-type]
+        if owed:
+            rounds._round(desk, broker, "LSE", now, {A.symbol}, [])  # type: ignore[arg-type]
+            assert len(broker.submitted()) == 1
+            assert rounds._again(root, now, look) == {}  # type: ignore[arg-type]  # never twice
