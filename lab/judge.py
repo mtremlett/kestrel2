@@ -79,9 +79,7 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
             or not (0 < a.rate <= 1 and a.markets >= 3)
             or a.passes != must_pass(rung.name, world)
         ):
-            out.append(
-                f"{rung.name}: no usable answer for {world}"
-            )  #: only its own market is refused
+            out.append(f"{rung.name}: no usable answer for {world}")  #: its own market is refused
             continue
         ok = sum(
             rung.judge(market(s, plant), dict(rung.marks)) == a.passes for s in range(a.markets)
@@ -178,11 +176,8 @@ def row(
         for r, got in open_
     )
     to_come = len((set(OWNER.values()) | {r.name for r in rungs}) - {r.name for r, _ in open_})
-    done = (
-        "passes every rung"
-        if open_ and to_come == 0 and all(got for _, got in open_)
-        else "no verdict yet"
-    )
+    every = open_ and to_come == 0 and all(got for _, got in open_)
+    done = "passes every rung" if every else "no verdict yet"
     return f"{name}: {cells}; {to_come} rungs still to come; {done}"
 
 
@@ -364,19 +359,20 @@ OWNER["years-four"] = "years"
 WEAK_SAID = {"years": " [weak: no edge passes about half, never read alone]"}  #: the row says so
 
 
-def lasting(world: World, marks: dict[str, float]) -> bool:
-    """The years rung: the sign book's last five whole calendar years together stand above the
-    floor (nothing) in errors and none of them is at the worst mark (-2) or below; fewer than five
-    whole years is too short to say, never a pass."""
-    book, _ = sign_book(world)
-    got = judge_years.read(book, dates(world.returns.shape[1])[1:])
+def stands_years(book: judge_book.Book, days: tuple[date, ...], marks: dict[str, float]) -> bool:
+    """The years rung on a book and the dates it is handed (made-up days or a fund's real sessions):
+    its last five whole calendar years together stand above the floor (nothing) in errors and none
+    of them is at the worst mark (-2) or below; fewer than five whole years: never a pass."""
+    got = judge_years.read(book, days)
     last = [y.span.errors for y in got.years if y.whole][-judge_years.LAST_YEARS :]
     together = got.last_five.errors if got.last_five else None
-    return (
-        together is not None
-        and together > marks["floor"]
-        and all(e is not None and e > marks["worst"] for e in last)
-    )
+    ok = all(e is not None and e > marks["worst"] for e in last)
+    return together is not None and together > marks["floor"] and ok
+
+
+def lasting(world: World, marks: dict[str, float]) -> bool:
+    """The years rung's answer for a market: its sign book on the market's own days."""
+    return stands_years(sign_book(world)[0], dates(world.returns.shape[1])[1:], marks)
 
 
 YEARS_RUNG = Rung("years", (("floor", 0.0), ("worst", -2.0)), lasting, YEARLY)
