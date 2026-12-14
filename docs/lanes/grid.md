@@ -513,3 +513,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 ### 2026-12-13 — walk-forward (grid-judge-walk-read)
 - *The standing ruling "always go with recommended" on re-dating grid-week.* Restarting the week job and editing PLAN's wait are runner ops and PLAN, outside this lane's claim: left to the runner, not done here.
 - *Choosing a setting.* Options: the best score (a lone peak wins), or the best worst-of-three among a setting and its neighbours. Chosen the second; the two ends of the list never win; two settings are refused, one setting chooses nothing and says so (`lab/judge_walk.py`).
+
+## 14 Dec - grid-judge-market-read
+
+`lab/judge_market.py` `read(book, market, lines)`: link = slope of the book's days on the market's; the book less link times market, and the book less the equal-weight mean of the lines judged that day (each `Line` from its first to its last day only), each as a mean day and its widened errors from nothing (`judge_luck.stand`, the luck read's one error). Options: a cash rate taken off first (rejected, the card hands none); a day with no line judged yardsticked at 0 (rejected, a named ValueError). His "always go with recommended". Held-back grid-week restart ruling: runner ops and docs/PLAN.md, outside the claim; left for the runner, as on the last cards.
