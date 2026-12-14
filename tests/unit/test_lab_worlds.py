@@ -227,7 +227,7 @@ def test_the_lines_swing_and_move_together_inside_the_range_of_real_shares() -> 
     assert _outside(0.5) == ["fall", "move"]  #: its moves and its worst fall both halve
 
 
-def _digest(figures: np.ndarray) -> str:
+def _digest(figures: NDArray[np.float64]) -> str:
     """The first sixteen hex figures of the sha256 of the array's bytes."""
     return hashlib.sha256(figures.tobytes()).hexdigest()[:16]
 
