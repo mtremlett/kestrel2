@@ -306,3 +306,42 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
     assert (
         f"luck no (mark {mark})" in raised and f"luck figure {figure:.2f} (mark {mark})" in raised
     )
+
+
+def test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ago(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Through the command, on the funds' own session dates: a strategy whose gain turned to a
+    steady loss five years ago fails its years, one whose gain lasts passes them."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    import numpy as np
+
+    from desk.lines import TAG
+    from desk.store import Bar
+    from lab import judge_strategies
+
+    def only(line: int) -> object:
+        return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
+
+    four = {"lasting": only(0), "died": only(1)}
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", four)
+    monkeypatch.setattr(jb, "THE_FOUR", four)
+    lines = jb.funds()
+    days = [d for d in (date(2006, 1, 1) + timedelta(n) for n in range(5480)) if d.weekday() < 5]
+    rng = np.random.default_rng(7)
+    cut = sum(d.year < 2016 for d in days)
+    prices = {}
+    for i, ln in enumerate(lines):
+        drift = np.full(len(days), 0.0012 if i == 0 else 0.0)
+        if i == 1:
+            drift[:cut], drift[cut:] = 0.0012, -0.0015
+        prices[ln.symbol] = 100 * np.exp(np.cumsum(rng.normal(drift, 0.01)))
+
+    def door(line: object) -> list[Bar]:
+        p = prices[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
+        return [Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0) for d, x in zip(days, p, strict=True)]
+
+    got = dict(zip(four, jb.command(door, date(2026, 12, 14)), strict=False))
+    assert "years yes (floor" in got["lasting"] and "years no (floor" in got["died"]
