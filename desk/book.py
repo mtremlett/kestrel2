@@ -55,6 +55,7 @@ from desk.book_parts import (
     keep,
     keep_cancelled,
     killed,
+    look_for,
     pounds_per,
     rate,
     record_rates,
@@ -97,8 +98,7 @@ from desk.risk import Exposure, Standing
 from desk.rollup import Candle
 from desk.store import Bar
 
-#: what moved to desk.book_parts, desk.book_parts2 and desk.book_fills and is still given from
-#: here, for the callers
+#: what moved to desk.book_parts, book_parts2 and book_fills, still given from here for callers
 __all__ = (
     "_NONE",
     "INC",
@@ -134,7 +134,6 @@ __all__ = (
     "TURNS",
     "Switch",
     "CANCELS",
-    "cancel_all",
     "_record",
     "_revision",
     "adopt",
@@ -268,9 +267,7 @@ def send(
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
-    except (
-        Disconnected
-    ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
+    except Disconnected as lost:  #: placed, answered: the next collect judges its gap
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
 
@@ -355,27 +352,16 @@ def _disagreed(
     the book the broker's on it, every share under its stop, the disagreement is the caller's
     finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
     unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
-    looked = ""
-    if isinstance(error, TimeoutError):  #: the broker went silent: ask once for the order by id
-        try:
-            seen = broker.report(order.order_id)
-        except OSError as lost:  #: no answer to the look either: the fate is unread
-            looked = f"; nor did it answer a look for the order: {lost!r}"
-        else:
-            if seen is None:
-                raise Disconnected(f"{order.order_id}: the broker never had it") from error
-            if seen.reason is None:  #: filled whole: final; a working order keeps the old alarm
-                return seen
-            looked = f"; the broker still has it open: {seen.reason}"
+    seen, why = look_for(broker, order.order_id, error)
+    if seen:
+        return seen
     disagrees = reach(error, sent=True) is Reach.LINE
     unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
         raise error
     if tell is None or not disagrees:
-        words = (
-            f"{order.order_id}: place failed with {error!r}{looked}{unread}; the kill switch is on"
-        )
+        words = f"{order.order_id}: place failed with {error!r}{why}{unread}; the kill switch is on"
         turn(root, Switch.ON, datetime.now(UTC), words)
         cancel_all(root, broker, datetime.now(UTC).date())
         raise Alarm(words) from error

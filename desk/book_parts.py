@@ -17,7 +17,7 @@ from shutil import copyfile
 from typing import Generic, TypeVar, cast
 from uuid import uuid4
 
-from desk.broker import Report
+from desk.broker import Broker, Disconnected, Report
 from desk.carry import carried
 from desk.halt import Blocker, Stopped
 
@@ -246,3 +246,19 @@ def retry_id(root: Path, order_id: str, report: Report | None, day: date) -> str
     with (root / CANCELS).open(newline="", encoding="utf-8") as kept:
         mine = (order_id, day.isoformat()) in {tuple(row) for row in csv.reader(kept)}
     return f"{order_id}-r1" if mine else None
+
+
+def look_for(broker: Broker, order_id: str, error: Exception) -> tuple[Report | None, str]:
+    """A broker silent on a place (TimeoutError) is asked once for the order by its id: its report
+    when filled whole (final), else words of what the look found. Never had it: Disconnected."""
+    if not isinstance(error, TimeoutError):
+        return None, ""
+    try:
+        seen = broker.report(order_id)
+    except OSError as lost:  #: no answer to the look either: the fate is unread
+        return None, f"; nor did it answer a look for the order: {lost!r}"
+    if seen is None:
+        raise Disconnected(f"{order_id}: the broker never had it") from error
+    if seen.reason is None:  #: filled whole: final; a working order keeps the old alarm
+        return seen, ""
+    return None, f"; the broker still has it open: {seen.reason}"
