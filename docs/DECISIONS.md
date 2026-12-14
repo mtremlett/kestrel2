@@ -3837,7 +3837,7 @@ Check: gate: rungs-judge-walk-forward
 His words, Sun 13 Dec ~14:10 in chat: "increase the cap for 8am monday from 80 to 90". It replaces his 10 Dec "I think token cap of 80% by Monday 8am is fair" and his 13 Dec 09:53 "we need to cap at 80 for 8am tomorrow". The 97% ceiling to the Thursday reset stands. The runner keeps the one figure, `MONDAY` in its governor.
 Check: drive: drive_ration
 
-## 13 Dec - lab/'s ceiling rises by 1,500 lines for PLUMB, the new ladder (chat seat #899)
-His words, Sun 13 Dec ~21:30 in chat, told that 472 lines were left and would not hold the whole ladder: "If plumb needs more lines then this is ok". `lab_lines` goes from 22,500 to 24,000.
-Counted 13 Dec: lab/ holds 22,082; about 18 PLUMB steps remain and the new ladder's modules run 57 to 182 lines, so about 80 a step. Options: delete first (tried: the six modules named for it are all still used); raise to what the steps need (chosen); raise by more (refused: room never asked for). The old ladder's modules go as PLUMB's rungs replace them, and the ceiling falls with them.
+## 13 and 14 Dec - lab/'s ceiling rises for PLUMB, the new ladder: 22,500 to 24,000, then 25,200 (#899; runner seat #897)
+His words, Sun 13 Dec 21:20, told that 472 lines were left and would not hold the whole ladder: "If plumb needs more lines then this is ok". They cover `lab_lines` for PLUMB alone; the second rise is made on those same words, not on new ones.
+14 Dec 20:30: lab/ held 23,996, so no PLUMB card could land and the lane stood idle. About 14 steps remain at about 85 lines. Options: delete the old ladder first (owed, but lab/promotion.py still reads its held-out rung, a gate until the walk-forward rung is proven); raise to what the steps need (chosen); more (refused). The old modules go as PLUMB's rungs replace them, and the ceiling falls with them.
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
