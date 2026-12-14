@@ -12,12 +12,12 @@ from typing import NamedTuple
 import numpy as np
 
 from lab import judge_book, judge_costs, judge_inputs
-from lab.worlds import BROKEN, HISTORY, MENDED, YEAR, Plant, World, make
+from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, Plant, World, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
 PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
 PLANTED |= {
-    f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED
+    f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED + FALSE
 }  #: and one fault a market, each its own row
 
 
@@ -167,6 +167,7 @@ def row(
 OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
+OWNER |= dict(dead="years", early="walk", copies="luck", rare="survival")
 OWNER |= {"costs-1.5": "costs"}  #: an edge of one and a half times its costs, thinner than twice
 #: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
