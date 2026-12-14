@@ -213,14 +213,14 @@ def strategy_market(
     """The ride-planted market of `seed` and a strategy of it: `link` times the market's day and
     noise of its own, so it earns `link` of the ride; None holds its own lines, the market itself;
     `edge` adds a true yesterday-sign gain of that yearly Sharpe; `rise` (+0.5 = up half, -0.4 =
-    down 40%) moves line 3 by that, all of it before session `RISE_AT`, its first judged day."""
+    down 40%) sets line 3 to that, all of it before session `RISE_AT`, its first judged day."""
     if link is None and edge:
         raise ValueError("a strategy that holds its own lines has no edge of its own to plant")
     lines = make(seed, Plant(None, ride=True)).returns.copy()
-    market = lines.mean(axis=0)
     days = lines.shape[1]
     if rise is not None:
         lines[3, :RISE_AT] += (math.log1p(rise) - lines[3, :RISE_AT].sum()) / RISE_AT
+    market = lines.mean(axis=0)
     own = np.random.default_rng([seed, 1]).standard_normal((1, days))
     _paid(own, edge or 0.0, days if edge else 0)
     book = market if link is None else link * market + SIDE_SWING * SWING * own[0]

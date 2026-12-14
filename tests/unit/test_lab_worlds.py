@@ -19,6 +19,7 @@ from lab.worlds import (
     LINES,
     RISE_AT,
     SESSIONS,
+    SWING,
     YOUNG,
     Plant,
     StrategyMarket,
@@ -320,6 +321,12 @@ def _slope(m: StrategyMarket) -> float:
     return float(np.cov(m.book, m.market)[0, 1] / m.market.var(ddof=1))
 
 
+def _own_sharpe(m: StrategyMarket) -> float:
+    """The yearly Sharpe of a yesterday-sign rule on the book's own noise, the link taken out."""
+    g = (m.book - 0.5 * m.market) / (0.5 * SWING)
+    return float((np.sign(g[:-1]) * g[1:]).mean() * YEAR)
+
+
 def test_a_planted_strategys_link_to_the_market_is_read_back_and_an_early_rise_stands_before_it_joins() -> (  # noqa: E501 - the card's own check name
     None
 ):
@@ -333,12 +340,10 @@ def test_a_planted_strategys_link_to_the_market_is_read_back_and_an_early_rise_s
     assert np.array_equal(own.book, own.market) and _slope(own) == pytest.approx(1.0)
     with pytest.raises(ValueError, match="own lines"):
         strategy_market(5, None, edge=1.0)
-    plain = [strategy_market(s, 0.5) for s in range(20)]
-    gains = [(m.book - 0.5 * m.market) / (0.5 * 0.01) for m in plain]
-    own_edge = [(np.sign(g[:-1]) * g[1:]).mean() * YEAR for g in gains]
-    paid = [strategy_market(s, 0.5, edge=1.0) for s in range(20)]
-    assert float(np.mean(own_edge)) == pytest.approx(0.0, abs=0.3)
-    assert float(np.mean([_slope(m) for m in paid])) == pytest.approx(0.5, abs=0.1)
+    for edge in (None, 1.0):
+        paid = [strategy_market(s, 0.5, edge=edge) for s in range(20)]
+        assert float(np.mean([_slope(m) for m in paid])) == pytest.approx(0.5, abs=0.1)
+        assert float(np.mean([_own_sharpe(m) for m in paid])) == pytest.approx(edge or 0.0, abs=0.3)
     cut = [strategy_market(s, 0.5, rise=-0.4).lines for s in range(20)]
     for s, lines in enumerate(cut):
         base = strategy_market(s, 0.5).lines

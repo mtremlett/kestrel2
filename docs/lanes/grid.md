@@ -552,3 +552,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 ## 14 Dec - grid-judge-worlds-market
 
 `lab/worlds.py` `strategy_market(seed, link, edge, rise)`: the ride-planted market of `make` (untouched, digest pinned) and a book of `link` times the market's day plus its own noise (link None: the lines held equally, the market itself); `edge` adds a yesterday-sign gain; `rise` moves line 3 wholly before session `RISE_AT`, its first judged day. The first item (restart the grid week job, re-date grid-week) is runner ops and PLAN, outside this lane's claim: not done here, left to the runner.
+
+## 14 Dec - grid-week restart (his "always go with recommended")
+
+The restart of the grid week job and the re-dating of its wait are runner ops, outside this lane's claim: left to the runner; PR 5494 was restored first (review fixes: the planted edge is now read back on paid markets, market taken after the rise).
