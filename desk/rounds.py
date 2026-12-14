@@ -55,6 +55,18 @@ def _pending(root: Path, now: datetime, seen: watch.Look | None, once: bool = Tr
     ]
 
 
+def _owed(root: Path, day: date) -> list[halt.Blocker]:
+    """The blockers whose refused buys are owed once more: the round cap's and a lost link's, and a
+    halt's only when every halt of the day was the pre-flight's and none is in force now."""
+    from desk.command import PREFLIGHT  # the one home of its name; command imports this module
+
+    owed = [halt.Blocker.CARRIED, halt.Blocker.BROKER]
+    called = halt.on(root, day)  #: his halt and the day's loss ask none
+    if called and not halt.in_force(root) and all(h.by == PREFLIGHT for h in called):
+        owed.append(halt.Blocker.HALT)
+    return owed
+
+
 def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[str]]:
     """THE ROUND OWED ONCE MORE (R-RUNNER-395): of a venue still trading whose round is on the
     record and not yet made again, the symbols of orders the desk ITSELF cancelled today,
@@ -70,7 +82,7 @@ def _again(root: Path, now: datetime, seen: watch.Look | None) -> dict[str, set[
             mine = {row[0] for row in csv.reader(rows) if row[1:] == [now.date().isoformat()]}
     if (root / halt.BLOCKED / f"{now.date()}.csv").exists():  #: R-RUNNER-473: the round cap's own
         listed = halt.morning(root, now.date())  #: BROKER: a link lost at the round's start
-        mine |= {b.order_id for k in (halt.Blocker.CARRIED, halt.Blocker.BROKER) for b in listed[k]}
+        mine |= {b.order_id for k in _owed(root, now.date()) for b in listed[k]}
     done = {note.what for note in notes(root) if note.at.date() == now.date()}
     filled = {fill.order_id for fill in book.fills(root) if fill.day == now.date()}
     out = dict[str, set[str]]()
