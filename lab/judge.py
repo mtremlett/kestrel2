@@ -5,7 +5,7 @@ written. No real prices start while an answer is empty or wrong."""
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 from typing import NamedTuple
@@ -14,13 +14,26 @@ import numpy as np
 
 from lab import (
     judge_book,
-    judge_costs,
     judge_inputs,
     judge_luck,
+    judge_rung,
     judge_tries,
     judge_walk,
     judge_years,
 )
+from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
+from lab.judge_rung import Answer as Answer
+from lab.judge_rung import Column as Column
+from lab.judge_rung import Rung as Rung
+from lab.judge_rung_costs import COSTED as COSTED  #: the costs rung's door
+from lab.judge_rung_costs import COSTS as COSTS
+from lab.judge_rung_costs import paid as paid
+from lab.judge_rung_luck import LUCK as LUCK  #: the luck rung's door
+from lab.judge_rung_luck import LUCKY as LUCKY
+from lab.judge_rung_luck import TOO_GOOD as TOO_GOOD
+from lab.judge_rung_luck import sign_book as sign_book
+from lab.judge_rung_luck import stands as stands
+from lab.judge_rung_luck import too_good as too_good
 from lab.worlds import (
     BROKEN,
     FALSE,
@@ -35,31 +48,12 @@ from lab.worlds import (
     make,
 )
 
+__all__ = ["CAPITAL"]  #: `BOOK_PENCE` under the name the board reads
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
 PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
 PLANTED |= {
     f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED + FALSE
 }  #: and one fault a market, each its own row
-
-
-class Answer(NamedTuple):
-    """A rung must pass (or refuse) a planted market on `rate` of `markets` seeds."""
-
-    passes: bool
-    rate: float
-    markets: int
-
-
-class Rung(NamedTuple):
-    """A rung: its name, its marks and what it says of a market (True: passes it)."""
-
-    name: str
-    marks: tuple[tuple[str, float], ...]
-    judge: Callable[[World, dict[str, float]], bool]
-    asked: dict[str, Plant] | None = None  #: the markets it is asked, none given: every planted one
-
-
-Column = tuple[tuple[tuple[str, float], ...], dict[str, Answer]]  #: frozen marks, each answer
 
 
 def must_pass(rung: str, world: str) -> bool:
@@ -185,7 +179,8 @@ OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
 OWNER |= dict(dead="years", early="walk", copies="luck", rare="survival")
-OWNER |= {"costs-1.5": "costs"}  #: an edge of one and a half times its costs, thinner than twice
+PLACED = judge_rung.discover()  #: every rung file, in its place: a new rung is a new file
+OWNER |= judge_rung.owners(PLACED)
 #: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 
@@ -281,77 +276,6 @@ def render(table: Board) -> str:
     )
 
 
-CAPITAL, PROBE = 10**8, 10  #: the account in pence, and the tenth of a day's share the probe holds
-COSTED = {"costs-3": Plant(4.4), "costs-1.5": Plant(2.2)}  #: edges that are 3 and 1.5 times costs
-
-
-def paid(world: World) -> judge_costs.Read:
-    """The probe: a tenth of an equal share in each line that rose today, held tomorrow, as a book
-    at the desk's one schedule of costs and again at twice every one (a tenth, so the account's own
-    growth does not bend the straight line through the two)."""
-    closes = np.round(world.prices.T * 100).astype(np.int64)
-    rose = np.zeros(closes.shape, dtype=np.bool_)
-    rose[1:] = closes[1:] > closes[:-1]
-    weights = judge_book.take(rose, closes.shape[1]) // PROBE
-    return judge_costs.read(closes, weights, CAPITAL, judge_book.Costs())
-
-
-def spares(world: World, marks: dict[str, float]) -> bool:
-    """Passes only a mean daily gain above the floor (nothing) with every cost doubled; the times
-    costs could rise is `paid(world).times`, shown beside it."""
-    return paid(world).doubled > marks["floor"]
-
-
-COSTS = Rung("costs", (("floor", 0.0),), spares, COSTED)
-
-LUCKY = {"luck-none": Plant(None, years=10), "luck-edge": Plant(1.0, years=10)}
-#: no edge, and a yearly Sharpe of 1.0, ten years each: the second is 3.16 standard errors out
-OWNER["luck-none"] = "luck"
-
-
-TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as a likely bug
-
-
-def too_good(book: judge_book.Book) -> bool:
-    """A yearly Sharpe over `TOO_GOOD`, from the same daily book: stopped, never passed."""
-    r = book.returns
-    spread = float(r.std())
-    return spread > 0 and float(r.mean()) / spread * judge_luck.DAYS_A_YEAR**0.5 > TOO_GOOD
-
-
-def stands(
-    book: judge_book.Book,
-    trades: int,
-    marks: dict[str, float],
-    tries: Iterable[judge_tries.Try] = (),
-) -> bool:
-    """A book passes only with its mean day above cash (none paid) at the mark widened errors, the
-    mark rising with every rule ever tried (`tries`, none given: one) and never under the rung's
-    own; a figure too good to be true is stopped. One with nothing to judge (under two trades, or
-    days that never move) is told apart by the read itself and, a rung's answer being yes or no,
-    counts here as no."""
-    mark = max(marks["mark"], judge_tries.mark(max(1, judge_tries.count(tries))))
-    got = judge_luck.read(book, 0.0, trades, mark)
-    return isinstance(got, judge_luck.Read) and got.figure >= mark and not too_good(book)
-
-
-def sign_book(world: World) -> tuple[judge_book.Book, int]:
-    """The yesterday-sign rule held in the market's last line (line 0 drew a tail, 12 of 200 past
-    2 where 4 is chance, seen before this choice; the bands also hold on seeds 1000-1199): its book
-    the move times yesterday's sign, and its trades, each turn of the sign opening one."""
-    r = world.returns[-1]
-    sign = np.sign(r[:-1])
-    return judge_book.Book((), sign * r[1:]), 1 + int((np.diff(sign) != 0).sum())
-
-
-def chance(world: World, marks: dict[str, float]) -> bool:
-    """The luck rung's answer for a market: its sign book stands at the mark."""
-    book, trades = sign_book(world)
-    return stands(book, trades, marks)
-
-
-LUCK = Rung("luck", (("mark", 3.16),), chance, LUCKY)  #: 3.16: the root of ten years
-
 YEARLY = {"dead": Plant(None, fault="dead"), "years-none": Plant(None)}
 YEARLY |= {"years-edge": Plant(1.0), "years-four": Plant(1.0, years=4)}
 #: an edge of 2.0 turned to a loss of -0.7 five years ago, none, a true 1.0, and four years only
@@ -431,19 +355,10 @@ def told(settings: tuple[int, ...]) -> str:
 
 WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
 
-WRITTEN: tuple[Rung, ...] = (
-    COSTS,
-    LUCK,
-)  #: the rungs the board asks of strategies, each with its column
-DOOR_COLUMNS: dict[str, Column] = {  #: each rung's column, filled before the rung is written
-    "costs": (
-        COSTS.marks,
-        {"costs-3": Answer(True, 0.97, 200), "costs-1.5": Answer(False, 0.97, 200)},
-    ),
-    "luck": (  #: no edge refused in 99 of 100; an edge passes in 80 of 200 or more
-        LUCK.marks,
-        {"luck-none": Answer(False, 0.99, 200), "luck-edge": Answer(True, 0.4, 200)},
-    ),
+WRITTEN: tuple[Rung, ...] = tuple(p.rung for p in PLACED)  #: the rungs the board asks of strategies
+DOOR_COLUMNS: dict[str, Column] = judge_rung.columns(
+    PLACED
+) | {  #: each rung's column, filled before
     "years": (  #: a weak rung: no edge passes in 75 to 115 of 200, about half (fixed beforehand)
         YEARS_RUNG.marks,
         {

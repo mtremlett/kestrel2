@@ -1,0 +1,70 @@
+"""judge_rung - the new ladder's rung types and the one registry that asks each rung file in its
+place: a rung lives in a `lab/judge_rung_<name>.py` that gives `PLACED`, and the judge and the board
+read every such file, so a new rung is a new file and no older file changes."""
+
+from __future__ import annotations
+
+import importlib
+import pkgutil
+from collections.abc import Callable, Iterable
+from typing import NamedTuple
+
+from lab.worlds import Plant, World
+
+BOOK_PENCE = 10**8  #: the account in pence
+
+
+class Answer(NamedTuple):
+    """A rung must pass (or refuse) a planted market on `rate` of `markets` seeds."""
+
+    passes: bool
+    rate: float
+    markets: int
+
+
+class Rung(NamedTuple):
+    """A rung: its name, its marks and what it says of a market (True: passes it)."""
+
+    name: str
+    marks: tuple[tuple[str, float], ...]
+    judge: Callable[[World, dict[str, float]], bool]
+    asked: dict[str, Plant] | None = None  #: the markets it is asked, none given: every planted one
+
+
+Column = tuple[tuple[tuple[str, float], ...], dict[str, Answer]]  #: frozen marks, each answer
+
+
+class Placed(NamedTuple):
+    """A rung file's gift: its place, the rung, its frozen answers and the markets it owns."""
+
+    place: int
+    rung: Rung
+    answers: dict[str, Answer]
+    owns: dict[str, str]  #: each market only this rung must refuse -> its name
+
+
+def discover(package: str = "lab") -> tuple[Placed, ...]:
+    """Every `judge_rung_*` module of the package, in the place each gives itself."""
+    found = importlib.import_module(package)
+    modules = pkgutil.iter_modules(found.__path__)
+    names = sorted(m.name for m in modules if m.name.startswith("judge_rung_"))
+    return ordered(importlib.import_module(f"{package}.{n}").placed() for n in names)
+
+
+def ordered(placed: Iterable[Placed]) -> tuple[Placed, ...]:
+    """The rungs in their places; two in one place is a fault, named."""
+    got = tuple(sorted(placed, key=lambda p: p.place))
+    places = [p.place for p in got]
+    if len(set(places)) != len(places):
+        raise ValueError(f"two rung files share a place: {[p.rung.name for p in got]}")
+    return got
+
+
+def columns(placed: Iterable[Placed]) -> dict[str, Column]:
+    """Each rung's column: its marks and its frozen answers."""
+    return {p.rung.name: (p.rung.marks, p.answers) for p in placed}
+
+
+def owners(placed: Iterable[Placed]) -> dict[str, str]:
+    """Every market a rung file owns, with that rung."""
+    return {w: n for p in placed for w, n in p.owns.items()}
