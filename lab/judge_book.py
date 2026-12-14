@@ -48,6 +48,7 @@ class Book:
 
     equity: tuple[int, ...]
     returns: NDArray[np.float64]
+    held: tuple[tuple[int, ...], ...] = ()  #: the shares of each line held after each day's trades
 
 
 def take(asks: NDArray[np.bool_], places: int) -> NDArray[np.int64]:
@@ -174,7 +175,7 @@ def run(
     bad = (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
     odd = (bad | (norate | thin).any(axis=1) | (splits != 1).any(axis=1)).tolist()
     days = _days(weights, pences, sat)
-    shares, cash, equity = [0] * closes.shape[1], capital, []
+    shares, cash, equity, held = [0] * closes.shape[1], capital, [], []
     for day, (row, split, rare) in enumerate(zip(days, splits.tolist(), odd, strict=True)):
         if rare:
             shares = _check(day, weights[day], shares, split, norate[day], thin[day])
@@ -189,6 +190,8 @@ def run(
         if cash < 0:
             raise ValueError(f"day {day} is over-invested by {-cash} pence")
         shares = target
+        held.append(tuple(shares))
         equity.append(worth - fees)
     prior = [capital, *equity[:-1]]
-    return Book(tuple(equity), np.array([e / p - 1 for e, p in zip(equity, prior, strict=True)]))
+    returns = np.array([e / p - 1 for e, p in zip(equity, prior, strict=True)])
+    return Book(tuple(equity), returns, tuple(held))
