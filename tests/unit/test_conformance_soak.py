@@ -16,13 +16,15 @@ from test_conformance import (
     SPY,
     STAMP,
     VUAG,
+    _desk,
     _plan,
+    _run,
     _run_soak,
     _today,
     _world,
 )
 
-from desk import bars, conformance, conformance_tape
+from desk import bars, conformance, conformance_tape, paper
 from desk.orders import Refused
 from desk.spans import Five
 
@@ -87,3 +89,27 @@ def test_a_line_trading_under_its_sized_stop_is_never_drawn(
         assert plan.second.line == ISF
     with pytest.raises(Refused, match="VUAG trades at 98, at or under the stop of 99"):
         conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
+
+
+def test_a_line_the_zoo_has_an_order_on_is_the_desks_side_and_busy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 7 Dec 18:57-19:16, VHYG: the zoo's own stop (client 224) was never the desk's side
+    broker = _world(monkeypatch)
+    monkeypatch.setattr(paper, "whole", _desk(holds=False, client=paper.ZOO_CLIENT))
+    assert _run(tmp_path, MON, "london") == 0
+    assert "on ISF" in capsys.readouterr().out  # the zoo's line is busy: the run trades another
+    assert all(i.endswith("-ISF") for i in broker.submitted())
+
+
+def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broker = _world(monkeypatch)
+    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
+    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
+    assert _run_soak(tmp_path, MON, "london") == 1  #: a run it could not make is a failed run
+    said = capsys.readouterr().out
+    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
+    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
+    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is not None

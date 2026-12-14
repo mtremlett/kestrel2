@@ -538,30 +538,6 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
 
 
-def test_a_line_the_zoo_has_an_order_on_is_the_desks_side_and_busy(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # 7 Dec 18:57-19:16, VHYG: the zoo's own stop (client 224) was never the desk's side
-    broker = _world(monkeypatch)
-    monkeypatch.setattr(paper, "whole", _desk(holds=False, client=paper.ZOO_CLIENT))
-    assert _run(tmp_path, MON, "london") == 0
-    assert "on ISF" in capsys.readouterr().out  # the zoo's line is busy: the run trades another
-    assert all(i.endswith("-ISF") for i in broker.submitted())
-
-
-def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    broker = _world(monkeypatch)
-    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
-    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
-    assert _run_soak(tmp_path, MON, "london") == 1  #: a run it could not make is a failed run
-    said = capsys.readouterr().out
-    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
-    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
-    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is not None
-
-
 def test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -780,6 +756,24 @@ def test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bar
     if n == 7:
         shares = book.positions(tmp_path)["VUAG"]
         assert f"shares {parts.BARE}: VUAG {shares}" in said[steps[7]]
+
+
+def test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    drew = {s: conformance.plan(*lines, seed=s) for s in range(12)}
+    assert drew[3] == conformance.plan(*lines, seed=3) and drew[3].draw != parts.DEFAULT_DRAW
+    assert len({r.draw for r in drew.values()}) > 3 and {r.moves for r in drew.values()} == {1, 2}
+    for run in drew.values():
+        steps = [n for n, _ in parts._steps(run)]
+        said, at = conformance.pretend(run), steps.index
+        assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+        assert said[steps[-1]].endswith("held: none; stops: none")  # left as found
+        assert at(parts.FIRST) < at(parts.SALE) and at(parts.ZOO) < at(parts.MOVED)
+        assert at(parts.BOUGHT) + 1 == at(parts.TRIGGER) == len(steps) - 2
+        assert f"stop moved {run.moves}x" in parts.drawn(run, 1) and steps[0] in parts.drawn(run, 1)
 
 
 def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(

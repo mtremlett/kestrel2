@@ -52,6 +52,16 @@ BARE = (
 )
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
+DEFAULT_DRAW: tuple[int, ...] = (
+    0,
+    1,
+    1,
+    2,
+    2,
+    3,
+    3,
+)  #: the refusal, then each buy and the step that needs its fill
+
 
 @dataclass(frozen=True)
 class Plan:
@@ -65,6 +75,8 @@ class Plan:
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
     zoo: Order  #: one share of the line, a zoo rule's buy (IDTL, 4 Dec): its stop is restopped
     zoo_sale: Sale  #: of that share, once its stop is moved
+    draw: tuple[int, ...] = DEFAULT_DRAW  #: the chain each slot takes its next step from
+    moves: int = 1  #: how many times the zoo buy's stop is moved before its share is sold
 
 
 @dataclass(frozen=True)
@@ -179,6 +191,33 @@ def _held_to_risk(whole: Order) -> Order:
     return replace(whole, quantity=min(whole.quantity, cap))
 
 
+def _found(
+    lines: Sequence[Line], today: date, fx: Mapping[str, Decimal], home: Path
+) -> dict[Line, tuple[Bar, Decimal]]:
+    """Each line the plan can use, with its bar of the session before and its live price; a line
+    left out is the plan made of the rest, and none left raises the first fault."""
+    found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
+    for each in lines:  #: a line left out is the plan made of the rest
+        try:
+            found[each] = _drawable(each, today, fx[each.currency], home)
+        except (Barless, Refused) as e:
+            gaps.append(e)
+    if not found:  #: any fault but an outage of today's prices is the run's, whatever the order
+        faults = [gap for gap in gaps if not isinstance(gap, Unpriced)]
+        none = Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
+        raise faults[0] if faults else none
+    return found
+
+
+def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
+    """The seed's other draws: the order of the steps and how many times the zoo stop is moved. The
+    desk-size buy and its fall stay last (its size counts any share held, and the fall moves the
+    market a day on, past a rate); a sale never comes before its buy, so no share is left bare."""
+    slots = [0, 1, 1, 2, 2]
+    rng.shuffle(slots)
+    return (*slots, 3, 3), rng.choice((1, 2))
+
+
 def plan(
     lines: Sequence[Line],
     refused: Line,
@@ -198,20 +237,13 @@ def plan(
     first's ids would send nothing."""
     if not lines:
         raise ValueError("the broker lists no plain line of the market for the run to trade")
-    found, gaps = dict[Line, tuple[Bar, Decimal]](), list[Barless | Refused]()
-    for each in lines:  #: a line left out is the plan made of the rest
-        try:
-            found[each] = _drawable(each, today, fx[each.currency], home)
-        except (Barless, Refused) as e:
-            gaps.append(e)
-    if not found:  #: any fault but an outage of today's prices is the run's, whatever the order
-        faults = [gap for gap in gaps if not isinstance(gap, Unpriced)]
-        none = Unpriced(f"no line has a price of today: {'; '.join(map(str, gaps))}")
-        raise faults[0] if faults else none
+    found = _found(lines, today, fx, home)
     bars = {line: bar for line, (bar, _) in found.items()}
     line = max(bars, key=lambda line: bars[line].close * bars[line].volume * fx[line.currency])
+    rng = random.Random(seed)  # noqa: S311 - a drawn line and order, no secret
     if seed is not None:  #: a soak's round, drawn so the rounds reach every plain line
-        line = random.Random(seed).choice(sorted(bars, key=lambda line: line.symbol))  # noqa: S311 - a drawn line, no secret
+        line = rng.choice(sorted(bars, key=lambda line: line.symbol))
+    draw, moves = _draw(rng) if seed is not None else (DEFAULT_DRAW, 1)
     its = line.venue.lower() + stamp  #: each run names its orders its own: the refusal's too
 
     def sized(name: str) -> Order:
@@ -225,7 +257,8 @@ def plan(
     gone = _named(line, today, f"zoo_conf5{its}")
     zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
     zoo = replace(sized("zoo_conf4"), quantity=1)
-    return Plan(today, refusal, first, sale, _held_to_risk(sized("conf3")), stamp, zoo, zoo_sale)
+    second = _held_to_risk(sized("conf3"))
+    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -258,10 +291,11 @@ def _restop(side: Side, run: Plan) -> str:
 
     if not (before := resting()):
         raise ValueError(f"{run.zoo.order_id}: no stop rests on {symbol} to be moved")
-    level = (run.zoo.stop * Decimal("0.99")).quantize(Decimal("0.01"))
-    broker.restop(symbol, level, bool(before[0]))
-    if resting() != before:
-        raise ValueError(f"{run.zoo.order_id}: the stop on {symbol} was lost in its move")
+    for n in range(run.moves):
+        level = (run.zoo.stop * Decimal("0.99") ** (n + 1)).quantize(Decimal("0.01"))
+        broker.restop(symbol, level, bool(before[0]))
+        if resting() != before:
+            raise ValueError(f"{run.zoo.order_id}: the stop on {symbol} was lost in its move")
     return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
 
 
@@ -298,16 +332,26 @@ def _leave(side: Side, run: Plan) -> str:
 
 def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
     """The run's steps, each with its name: what it answers, or nothing beyond having been done."""
-    return (
-        ("a refusal", lambda side: _gate(side, run)),
-        (FIRST, lambda side: _send(side, run.first)),
-        (SALE, lambda side: _send(side, run.sale)),
-        (ZOO, lambda side: _send(side, run.zoo)),
-        (MOVED, lambda side: _restop(side, run)),
-        (BOUGHT, lambda side: _send(side, run.second)),
-        (TRIGGER, lambda side: side.fall(run.second)),
-        ("the account left as found", lambda side: _leave(side, run)),
-    )
+    chains = (
+        [("a refusal", lambda side: _gate(side, run))],
+        [(FIRST, lambda side: _send(side, run.first)), (SALE, lambda side: _send(side, run.sale))],
+        [(ZOO, lambda side: _send(side, run.zoo)), (MOVED, lambda side: _restop(side, run))],
+        [
+            (BOUGHT, lambda side: _send(side, run.second)),
+            (TRIGGER, lambda side: side.fall(run.second)),
+        ],
+    )  #: inside a chain the order is fixed: a sale never comes before the buy it sells
+    nexts = [iter(chain) for chain in chains]
+    drawn = tuple(next(nexts[n]) for n in run.draw)
+    return (*drawn, ("the account left as found", lambda side: _leave(side, run)))
+
+
+def drawn(run: Plan, seed: int | None) -> str:
+    """What the seed drew, said: the steps' order and the stop's moves; no seed, nothing drawn."""
+    if seed is None:
+        return ""
+    order = "; ".join(name for name, _ in _steps(run)[:-1])
+    return f" Steps in the order: {order}; stop moved {run.moves}x."
 
 
 def _seen(side: Side, since: int) -> str:

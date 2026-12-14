@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import backfill, bars, quality
+from desk import backfill, bars, quality, quality_kinds
 from desk.lines import LINES, STUDIED
 from desk.quality_kinds import TREAT, Finding, Kind
 from desk.store import Bar
@@ -57,8 +57,10 @@ def test_every_kind_of_cell_the_hover_names_says_once_whether_it_is_pulled_and_w
 
 
 def test_a_studied_line_no_source_prices_is_named_apart_and_a_traded_one_still_turns_the_light_red(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    #: his named lines are all watched now (14 Dec): a studied-only line is one watched lacks
+    monkeypatch.setattr(quality_kinds, "WATCHED", ())
     path, day = tmp_path / "live.db", date(2026, 11, 9)
     ai3, spy = STUDIED[0], next(line for line in LINES if line.symbol == "SPY")
     price = Decimal(600)
