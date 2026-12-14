@@ -4,8 +4,9 @@ copied whole into a stamped folder in two places, each with the hash of every fi
 backup of PYTHON carries both off the PC (the first beside the data folder's `backup`, the
 second a sibling of the data folder). A
 copy is built under a name of its own and named only when complete. The drill restores the newest
-copy into a scratch folder, checks every hash, and is logged; it falls due after 92 days. The desk
-never writes to E:."""
+copy into a scratch folder, checks every hash, opens the book from it (`answer`: holdings, cash,
+stops, halts; a record the book needs and the copy lacks is named), and is logged; it falls due
+after 92 days. The desk never writes to E:."""
 
 from __future__ import annotations
 
@@ -14,8 +15,11 @@ import os
 import shutil
 import sys
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
+from desk import book_fills, halt
+from desk.book_parts2 import LEDGER, STOPS, fills, levels
 from desk.day_parts import FALL_RELEASE
 from desk.halt import BLOCKED
 
@@ -58,6 +62,18 @@ def verify(copy: Path) -> int:
     return len(lines)
 
 
+def answer(root: Path) -> tuple[dict[str, int], Decimal, dict[str, Decimal], tuple[halt.Halt, ...]]:
+    """What the book says of a records folder: holdings, cash (sales less buys), the stops rested
+    and the halts called. The records the book cannot do without are named when missing."""
+    lacking = [n for n in (LEDGER, STOPS) if not (root / n).is_file()]
+    if lacking:
+        raise FileNotFoundError(
+            f"the book cannot be opened from {root}: {', '.join(lacking)} missing"
+        )
+    cash = -sum((f.price * f.quantity for f in fills(root)), Decimal(0))
+    return book_fills.positions(root), cash, levels(root), halt.kept(root)
+
+
 def back_up(root: Path, now: datetime, data: Path) -> tuple[Path, Path]:
     """Copy the csv files under `root` twice; both copies are verified before this returns."""
     if not any(root.glob("*.csv")):
@@ -92,6 +108,7 @@ def drill(data: Path, now: datetime, scratch: Path) -> int:
     restored = scratch / newest.name
     shutil.copytree(newest, restored)
     count = verify(restored)
+    answer(restored)
     with (data / FIRST / DRILLS).open("a", encoding="utf-8") as log:
         log.write(f"{count} files restored from {newest.name} at {now.astimezone(UTC):{STAMP}}\n")
     return count
