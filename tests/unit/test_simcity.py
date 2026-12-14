@@ -32,6 +32,7 @@ from desk import (
     pnl,
     simcity,
     simcity_incidents,
+    simcity_night,
     simcity_world,
     store_parts,
     strategy,
@@ -381,7 +382,9 @@ def test_a_desk_that_stops_is_a_red_night_and_a_night_that_dies_is_an_error_and_
     probe = cProfile.Profile()  #: and where a profiler left on refuses a second, none does
     probe.enable()
     probe.disable()
-    assert [p.name for p in tmp_path.iterdir()] == ["worlds"], "a night that died was kept"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["simcity_findings.json", "worlds"]
+    *_, unended = simcity_night.past(tmp_path)
+    assert unended.verdict is None, "a night that died was kept with a verdict"
     assert (tmp_path / "worlds" / "4").is_dir(), "a world's folder is root/worlds/<seed>"
     (tmp_path / "worlds" / "4" / "old").write_text("last night", encoding="utf-8")
     probe_seen = list[bool]()
