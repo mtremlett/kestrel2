@@ -76,6 +76,12 @@ OFF_IBKR = (
     " AND b.source != k.source ORDER BY k.at"
 ).replace("IBKR", Source.IBKR.value)
 
+#: Each day a line holds with the source that gave it, withdrawn or not.
+BY_DAY = (
+    "SELECT at, source FROM bar"
+    " WHERE venue = ? AND symbol = ? AND span = ? AND at >= ? AND at < ?"
+)
+
 #: A line's oldest bar of the broker's, by the span's moment.
 OLDEST = (
     "SELECT source, min(at) FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
@@ -203,6 +209,11 @@ class Reads:
         return {
             Source(name): count for name, count in self._read(path, line, span, 0, 2**62, SOURCES)
         }
+
+    def by_day(self, path: Path, line: Line) -> dict[date, Source]:
+        """Each daily bar a line holds, withdrawn or not, with the source that gave it."""
+        got = self._read(path, line, DAILY, 0, 2**62, BY_DAY)
+        return {date.fromordinal(at): Source(name) for at, name in got}
 
     def newest(self, path: Path, line: Line, span: str) -> tuple[int, Source] | None:
         """A line's newest bar of one span: its moment (a daily bar's day as an ordinal, else

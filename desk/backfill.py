@@ -15,6 +15,7 @@ import sys
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -126,6 +127,57 @@ def reset(
         got, named = fill(path, waiting, asks, today)
         filled, unfilled = [*filled, *got], [*unfilled, *named]
     return aside, filled, unfilled, lasting
+
+
+#: The old desk's stores' daily rows, dividends out: only the archive's as-traded ones replace them.
+OLD_KINDS = frozenset(
+    s for s in Source if s.value.startswith("old desk:") and "ibkr_store" not in s.value
+)
+LINES_A_RUN = 20  #: lines a run of `OLD` takes: each asks the archive for its whole history once
+
+
+def _old_days(path: Path, line: Line) -> set[date]:
+    try:
+        return {day for day, source in bars.by_day(path, line).items() if source in OLD_KINDS}
+    except (LookupError, FileNotFoundError):  # a line never written holds no old row
+        return set()
+
+
+def adopt(
+    path: Path, lines: Iterable[Line], whole: Callable[[Line], store.Answer], limit: int
+) -> tuple[list[str], list[str]]:
+    """Of the lines still holding days from the old desk's stores, the first `limit`: each asks
+    `whole` once and the archive's bar replaces each such day through the one writer (the old row
+    kept in `correction`; the broker's day never taken). Says the lines replaced and what is
+    named: a line refused, a day the archive lacks (its old row stands). A second run changes
+    nothing."""
+    replaced: list[str] = []
+    named: list[str] = []
+    taken = 0
+    for line in lines:
+        if taken == limit:
+            break
+        if not (old := _old_days(path, line)):
+            continue
+        taken += 1
+        answer = whole(line)
+        if isinstance(answer, Refused):
+            named.append(f"{line.symbol}: the archive was refused: {answer.reason}")
+            continue
+        given = [bar for bar in answer if bar.day in old]
+        if lacking := sorted(old - {bar.day for bar in given}):
+            gap = f"{len(lacking)} old days the archive lacks, first {lacking[0]}"
+            named.append(f"{line.symbol}: {gap}")
+        if not given:
+            continue
+        try:
+            with bars.writing(path, Source.ARCHIVE) as opened:
+                opened.daily(line, given)
+        except ValueError as err:  # a history giving a day twice: none of it kept, the line named
+            named.append(f"{line.symbol}: {err}")
+            continue
+        replaced.append(f"{line.symbol}: {len(given)} days")
+    return replaced, named
 
 
 def refusals(unfilled: Sequence[str]) -> str:
@@ -242,6 +294,10 @@ def _archive(line: Line, day: date) -> store.Answer:
     )[line]
 
 
+def _archive_whole(line: Line, today: date) -> store.Answer:
+    return archive.gather([line], today + timedelta(1), archive.fetch)[line]
+
+
 def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
     """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` any line
     the keeper polls (an unknown symbol is refused by name, exit 1, before anything is asked); what
@@ -252,6 +308,13 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         wrote, named = fill_pound(home / keeper.HOT, _fed(), now.date())
         sys.stdout.write("".join(f"{line}\n" for line in wrote))
         sys.stderr.write("".join(f"NOT FILLED: pound {day}\n" for day in named))
+        return int(bool(named))
+    if names[:1] == ["OLD"] and len(names) < 3:
+        limit = int(names[1]) if names[1:] else LINES_A_RUN
+        whole = partial(_archive_whole, today=now.date())
+        replaced, named = adopt(home / keeper.HOT, POLLED_LINES, whole, limit)
+        sys.stdout.write("".join(f"{line}\n" for line in replaced))
+        sys.stderr.write("".join(f"NOT REPLACED: {line}\n" for line in named))
         return int(bool(named))
     if names == ["UNITS"]:
         asks = ordered(_broker(home, now), _archive)
