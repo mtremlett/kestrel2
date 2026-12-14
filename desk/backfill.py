@@ -219,6 +219,12 @@ def answered(path: Path, sources: Iterable[Source], today: date) -> dict[tuple[s
     return kept
 
 
+PULL_SOURCES = (
+    Source.IBKR,
+    Source.BACKFILL,
+)  #: the intraday pulls, in rank: a cell all answer empty rests
+
+
 def _cells_at(path: Path) -> Path:
     return path.with_suffix(".cells.jsonl")
 
