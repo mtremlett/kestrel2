@@ -73,7 +73,7 @@ def _compounded(rows: list[tuple[date, str, str]], source: str) -> list[Candle]:
     for month, price_text, dividend_text in rows:
         if month < JANUARY_1901:
             continue
-        if month.day != 1 or (bars and (month.year * 12 + month.month) != _number(bars[-1]) + 1):
+        if month.day != 1 or (bars and number(month) != number(bars[-1].start.date()) + 1):
             raise ValueError(f"{month} is not the month after the one before it")
         price, dividend = Decimal(price_text), Decimal(dividend_text)
         if price <= 0 or dividend < 0:
@@ -88,6 +88,6 @@ def _compounded(rows: list[tuple[date, str, str]], source: str) -> list[Candle]:
     return bars
 
 
-def _number(bar: Candle) -> int:
+def number(day: date) -> int:
     """The month's count since year 0, so the next month is one more."""
-    return bar.start.year * 12 + bar.start.month
+    return day.year * 12 + day.month

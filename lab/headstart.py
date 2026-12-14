@@ -44,51 +44,15 @@ from desk.compare import doubt
 from desk.lines import LINES, Line
 from desk.spans import Timed
 from desk.store import STRETCH, Bar, Refused
+
+# isort: off
 from lab.headstart_parts import (  # noqa: F401  # the readers, still reached as lab.headstart.<name>
-    MARKET as MARKET,
-)
-from lab.headstart_parts import (
-    PARQUET as PARQUET,
-)
-from lab.headstart_parts import (
-    PENCE as PENCE,
-)
-from lab.headstart_parts import (
-    TREND as TREND,
-)
-from lab.headstart_parts import (
-    WARSAW as WARSAW,
-)
-from lab.headstart_parts import (
-    _ahead as _ahead,
-)
-from lab.headstart_parts import (
-    _named as _named,
-)
-from lab.headstart_parts import (
-    _priced as _priced,
-)
-from lab.headstart_parts import (
-    _stamped as _stamped,
-)
-from lab.headstart_parts import (
-    asked as asked,
-)
-from lab.headstart_parts import (
-    database as database,
-)
-from lab.headstart_parts import (
-    matrices as matrices,
-)
-from lab.headstart_parts import (
-    matrix_days as matrix_days,
-)
-from lab.headstart_parts import (
-    parquet as parquet,
-)
-from lab.headstart_parts import (
-    raw as raw,
-)
+    MARKET as MARKET, PARQUET as PARQUET, PENCE as PENCE, TREND as TREND,
+    WARSAW as WARSAW, _ahead as _ahead, _named as _named, _priced as _priced,
+    _stamped as _stamped, asked as asked, database as database, matrices as matrices,
+    matrix_days as matrix_days, parquet as parquet, raw as raw,
+)  # fmt: skip
+# isort: on
 
 DAYS = "SELECT ts, close FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 RAW = "*/5_*_txt*.zip"  #: where Stooq's five-minute zips lie: a dated folder each
