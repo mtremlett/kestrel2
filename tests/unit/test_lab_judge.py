@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 
 from lab import judge, judge_book, judge_costs
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import BROKEN, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
+from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
 
 SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
 MARKS = (("floor", 2e-4),)
@@ -29,11 +29,12 @@ def _follows(world: World, marks: dict[str, float]) -> bool:
     return float((np.sign(r[:, :-1]) * r[:, 1:]).mean()) > marks["floor"]
 
 
-FOLLOW = Rung("follow", MARKS, _follows)
+ASKED = {w: p for w, p in PLANTED.items() if w not in FALSE}  #: the false edges are others' rows
+FOLLOW = Rung("follow", MARKS, _follows, ASKED)
 OWN: dict[str, str] = dict.fromkeys(
     ("none", "ride", *BROKEN, *HISTORY, *MENDED), "follow"
 )  #: the one rung that must refuse each
-RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in PLANTED})
+RIGHT = (MARKS, {w: Answer(OWN.get(w) != "follow", 1.0, 3) for w in ASKED})
 
 
 @pytest.fixture(autouse=True)
@@ -105,7 +106,7 @@ def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_
     )  #: every rung the ladder plans counts, written or not
     whole = judge.show("t", (FOLLOW,), {"follow": RIGHT}, _yes)
     assert (
-        whole.endswith("no verdict yet") and "rungs still to come" in whole and "8 rungs" in whole
+        whole.endswith("no verdict yet") and "rungs still to come" in whole and "12 rungs" in whole
     )
 
 
@@ -114,7 +115,7 @@ def test_the_board_names_for_each_planted_market_the_one_rung_that_must_refuse_i
     wrong on them; a rung broken on purpose is red on the board."""
     other = Rung("other", MARKS, _no)
     one = judge.board((FOLLOW,), 1)
-    assert set(one["follow"]) == set(PLANTED) and all(a == (1, 1) for a in one["follow"].values())
+    assert set(one["follow"]) == set(ASKED) and all(a == (1, 1) for a in one["follow"].values())
     shut = judge.board((FOLLOW._replace(judge=_no), other), 1)  #: broken on purpose
     assert shut["follow"]["edge-1.0"] == (0, 1) and shut["follow"]["none"] == (1, 1)
     assert shut["other"]["none"] == (0, 1) and shut["other"]["edge-1.0"] == (0, 1)
