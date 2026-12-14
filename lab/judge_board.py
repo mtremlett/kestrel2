@@ -23,7 +23,15 @@ from numpy.typing import NDArray
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import history_bars, judge, judge_book, judge_costs, judge_strategies, universe
+from lab import (
+    history_bars,
+    judge,
+    judge_book,
+    judge_costs,
+    judge_luck,
+    judge_strategies,
+    universe,
+)
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, held
 from lab.universe_parts import BROAD
@@ -111,6 +119,7 @@ def rows(
                 judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
                 len(closes),
             )
+            + _luck_figure(name, closes)
             + f"; judged {judged}"
             for name in THE_FOUR
         ),
@@ -153,7 +162,10 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 126", 126.0),
     ("rank 252", 252.0),
 )
-FILED_MARKS = (("costs", (("floor", 0.0),)),)  #: each rung's marks as written down on `FILED`
+FILED_MARKS = (
+    ("costs", (("floor", 0.0),)),
+    ("luck", (("mark", 3.16),)),
+)  #: each rung's marks as written down on `FILED`
 
 
 def filed() -> dict[str, Filed]:
@@ -245,9 +257,33 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
+    """A strategy's own daily book with the cash fund's own daily gain (the last line) taken off
+    each day, and its trades: the days its holdings changed."""
+    book = judge_book.run(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
+    cash = np.zeros(len(closes))
+    cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
+    shares = book.held
+    trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
+    return replace(book, returns=book.returns - cash), int(trades)
+
+
+def _luck_figure(name: str, closes: NDArray[np.int64]) -> str:
+    """The luck rung's figure beside its one mark, or why the book has nothing to judge."""
+    book, trades = _own_book(name, closes)
+    mark = dict(judge.LUCK.marks)["mark"]
+    got = judge_luck.read(book, 0.0, trades, mark)
+    if isinstance(got, judge_luck.Nothing):
+        return f"; luck: nothing to judge ({got.why})"
+    return f"; luck figure {got.figure:.2f} (mark {mark})"
+
+
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
+    if rung.name == "luck":
+        book, trades = _own_book(name, closes)
+        return judge.stands(book, trades, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
