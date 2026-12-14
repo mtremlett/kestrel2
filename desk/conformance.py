@@ -62,8 +62,10 @@ from desk import conformance_tape as tape
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
+    NO_FILL_UNTRIED,
     SKIPPED,
     Unpriced,
+    drawn,
     known,
 )
 from desk.conformance_parts import (
@@ -292,16 +294,38 @@ def _plain(
 
 
 def _told(
-    counts: tuple[object, ...], seed: int | None, failed: list[str], rows: Sequence[Sequence[str]]
+    counts: tuple[object, ...],
+    seed: int | None,
+    failed: list[str],
+    rows: Sequence[Sequence[str]],
+    run: Plan,
 ) -> str:
     """The run's one line: steps done, its soak's seed, what failed, the account's state and the
     first fault in its own words (the broker's, where it spoke)."""
     state = (
         NOT_AS_FOUND if rows[-2][2].startswith((FAILED, SKIPPED)) else AS_FOUND
     )  #: the last step's row
-    said = DONE.format(*counts) + SEEDED.format(seed) * (seed is not None)
+    said = DONE.format(*counts) + drawn(run, seed) + SEEDED.format(seed) * (seed is not None)
     first = next((row[2] for row in rows[1:] for f in failed[:1] if f.startswith(row[1])), "")
     return said + AMISS.format("; ".join(failed), state, first) * bool(failed)
+
+
+def _part(rows: Sequence[Sequence[str]]) -> tuple[str, list[str]]:
+    """What the run did not try: its line's words (empty when every step was tried) and the steps
+    not tried, each by name; the unfilled buys are the broker's answer, named, never a failure."""
+    unfilled = [row[1] for row in rows[1:] if row[2].startswith(NO_FILL)]
+    untried = [row[1] for row in rows[1:] if row[2].startswith(NO_FILL_UNTRIED)]
+    said = tape.PART.format("; ".join(unfilled) or "none", "; ".join(untried))
+    return said * bool(untried), untried
+
+
+def _closed(
+    note: Callable[[str, str], None], rows: Sequence[Sequence[str]], failed: list[str]
+) -> tuple[str, list[str]]:
+    """The run's last row, whole, part or failed, and what _part says of it."""
+    part, untried = _part(rows)
+    note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else part.strip() or "whole")
+    return part, untried
 
 
 def _own(root: Path) -> dict[str, int]:
@@ -347,6 +371,24 @@ def _settled(
     return tuple(settle(root, broker, door, account, now.date(), f"{now:%H%M}"))
 
 
+def _whole(
+    root: Path, market: str, clock: Callable[[], datetime], door: paper.Door
+) -> tuple[paper.Account, str]:
+    """The account as the broker gives it, and what to say when it took over ten seconds (the run
+    then sends nothing); a read that gets no end keeps every message the broker did send, with its
+    time, beside the run's record, then ends as it did."""
+    now = clock()
+    try:
+        account = paper.whole(door)
+        took = (clock() - now).total_seconds()
+        return account, f"the gateway took {took:.0f} seconds to answer" * (took > 10)
+    except TimeoutError as silent:
+        if heard := getattr(silent, "__notes__", []):
+            kept = root / f"silence-{market}-{now:%Y%m%d-%H%M}.txt"
+            kept.write_text("\n".join(heard) + "\n")
+        raise
+
+
 def trade(
     root: Path,
     market: str,
@@ -364,7 +406,9 @@ def trade(
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
-    account = paper.whole(door)
+    account, slow = _whole(root, market, clock, door)
+    if slow:
+        return False, BARRED.format(market) + slow
     caught = _caught_up(root, placing.Paper(listings, root, clock, door))
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
@@ -379,9 +423,7 @@ def trade(
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
-        return False, NOTHING.format(
-            market, NO_LINE_FREE
-        ) + NOT_MADE  #: a run it could not make is a failure
+        return False, NOTHING.format(market, NO_LINE_FREE) + NOT_MADE  #: not made is a failure
     try:  #: with no price of today nothing can be sized: the run was not made, so it fails
         run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     except Unpriced as unpriced:
@@ -392,10 +434,11 @@ def trade(
     rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
-    note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
-    counts = (market, len(beside) - len(failed), len(beside), run.second.line.symbol, record)
+    part, untried = _closed(note, rows, failed)
+    done = len(beside) - len(failed) - len(untried)
+    counts = (market, done, len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)
-    return not (failed or fault), _told(counts, seed, failed, rows) + fault
+    return not (failed or fault), _told(counts, seed, failed, rows, run) + part + fault
 
 
 def main(

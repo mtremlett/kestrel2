@@ -128,8 +128,8 @@ def test_a_desk_buy_on_a_line_an_incubated_rule_holds_sells_it_out_first(tmp_pat
         tmp_path, broker, Settings(Decimal(10_000)), (MON, None), wanted, {LINES[0]: (BAR,)}, sold
     )
     assert [s.order_id for s in sold] == ["20251111-inc_r-A"] and book.positions(tmp_path) == {}
-    assert day_send._sold(tmp_path, tue, False) == set()
-    assert day_send._sold_any(tmp_path, tue) == {"A"}
+    assert day_send.sold_refusal(tmp_path, "n", "A", tue, ("desk",)) is None
+    assert day_send.sold_refusal(tmp_path, "n", "A", tue, ("zoo", "inc", "desk"))
 
 
 def test_a_trip_lost_two_sessions_ago_counts_in_the_week_never_the_day(tmp_path: Path) -> None:

@@ -24,6 +24,7 @@ from desk import (
     day,
     gateway,
     halt,
+    intraday,
     keeper,
     kill,
     listing,
@@ -638,3 +639,47 @@ def test_a_halt_whose_cancel_is_refused_names_the_refused_and_the_ended_and_the_
     (note,) = [n for n in running_notes.notes(tmp_path) if n.what == "halt cancel refused"]
     assert "refused ['c']" in note.words and "ended ['a']" in note.words
     drill.assert_called_once()
+
+
+def _rising(desk: Desk, lines: Sequence[Line], on: datetime) -> None:
+    """Each line's five-minute bars from 08:00 UTC of the day `on`, rising one per quarter hour."""
+    start = on.replace(hour=8, minute=0)
+    with writing(desk.hot) as round_:
+        for line in lines:
+            at = [start + n * timedelta(minutes=5) for n in range(48)]
+            round_.five(line, [Five(t, *(Decimal(100 + n // 3),) * 4, 1) for n, t in enumerate(at)])
+
+
+def _alarms(desk: Desk) -> list[str]:
+    """The messages the desk's door was given that carry an RSI."""
+    return [w for w in _told(desk.post) if "RSI" in w]
+
+
+def test_each_rsi_alarm_is_told_once_in_market_hours_and_never_stops_a_trade(
+    tmp_path: Path,
+) -> None:
+    """A planted rising day: each line's alarm goes once, across a restart, several in one message,
+    none when the market is shut, and a door that refuses is noted while the step goes on."""
+    lines = [ln for ln in intraday.zoo_lines() if ln.venue == "LSE"][:2]
+    now = venues.hours("LSE", date(2026, 12, 14)).open + timedelta(hours=4, minutes=5)
+    desk, _ = _desk(tmp_path / "root")
+    _rising(desk, lines, now)
+    running._say(desk, now, running.UNASKED)
+    told = _alarms(desk)
+    assert len(told) == 1 and "London" in told[0]
+    assert all(f"{ln.symbol} overbought" in told[0] for ln in lines)
+    again, _ = _desk(tmp_path / "root")  # a restart: the delivery record is the memory
+    running._say(again, now + timedelta(minutes=5), running.UNASKED)
+    assert not _alarms(again)
+    shut, _ = _desk(tmp_path / "shut")
+    _rising(shut, lines, now - timedelta(days=1))
+    running._say(shut, now - timedelta(days=1), running.UNASKED)  # a Sunday
+    assert not _alarms(shut)
+    refused, door = _desk(tmp_path / "refused")
+    _rising(refused, lines, now)
+    door.side_effect = messenger.Undelivered("door shut")
+    with pytest.raises(
+        messenger.Undelivered
+    ):  # the step's other messages meet the same shut door, as ever
+        running._say(refused, now, running.UNASKED)
+    assert any("RSI alarms were not told" in n.words for n in running_notes.notes(refused.root))

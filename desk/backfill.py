@@ -30,6 +30,7 @@ EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing fo
 EMPTY_SETTLED = timedelta(5)  #: a session this old every source has published: kept empty
 SHOWN = 3  #: holes the red line names with their sources' words; the rest are counted
 EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
+PULL_SOURCES = (Source.IBKR, Source.BACKFILL)  #: the intraday pulls, in rank
 
 
 def _held(path: Path, line: Line, what: str = bars.READ) -> tuple[Bar, ...]:
@@ -136,7 +137,8 @@ OLD_KINDS = frozenset(
 LINES_A_RUN = 20  #: lines a run of `OLD` takes: each asks the archive for its whole history once
 
 
-def _old_days(path: Path, line: Line) -> set[date]:
+def old_days(path: Path, line: Line) -> set[date]:
+    """The days a line holds from the old desk's stores, dividends out (`OLD_KINDS`)."""
     try:
         return {day for day, source in bars.by_day(path, line).items() if source in OLD_KINDS}
     except (LookupError, FileNotFoundError):  # a line never written holds no old row
@@ -157,7 +159,7 @@ def adopt(
     for line in lines:
         if taken == limit:
             break
-        if not (old := _old_days(path, line)):
+        if not (old := old_days(path, line)):
             continue
         taken += 1
         answer = whole(line)
@@ -194,9 +196,8 @@ def answered_at(path: Path) -> Path:
 
 def _keep_empty(path: Path, line: Line, day: date, asks: Asks, today: date) -> None:
     row = {"symbol": line.symbol, "day": str(day), "asked": str(today)}
-    sources = [source.value for source, _ in asks]
     with answered_at(path).open("a", encoding="utf-8") as kept:
-        kept.write(json.dumps({**row, "sources": sources}) + "\n")
+        kept.write(json.dumps({**row, "sources": [s.value for s, _ in asks]}) + "\n")
 
 
 def answered(path: Path, sources: Iterable[Source], today: date) -> dict[tuple[str, date], str]:
@@ -294,7 +295,8 @@ def _archive(line: Line, day: date) -> store.Answer:
     )[line]
 
 
-def _archive_whole(line: Line, today: date) -> store.Answer:
+def archive_whole(line: Line, today: date) -> store.Answer:
+    """The archive's whole history of a line, to the day after today."""
     return archive.gather([line], today + timedelta(1), archive.fetch)[line]
 
 
@@ -311,7 +313,7 @@ def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
         return int(bool(named))
     if names[:1] == ["OLD"] and len(names) < 3:
         limit = int(names[1]) if names[1:] else LINES_A_RUN
-        whole = partial(_archive_whole, today=now.date())
+        whole = partial(archive_whole, today=now.date())
         replaced, named = adopt(home / keeper.HOT, POLLED_LINES, whole, limit)
         sys.stdout.write("".join(f"{line}\n" for line in replaced))
         sys.stderr.write("".join(f"NOT REPLACED: {line}\n" for line in named))

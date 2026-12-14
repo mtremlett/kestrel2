@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+import test_paper
 from test_reports import CENT
 
 from desk import (
@@ -205,8 +206,9 @@ def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
     assert (
         said["a refusal"] == _pretend(shares)["a refusal"]
     )  # refused by the gate: sent to no broker
-    assert (
-        said["the stop triggered"] == f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
+    assert said["the stop triggered"] == (
+        f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
+        + parts.SILENCE_AT.format("the stop triggered", "VUAG")
     )
     assert said["the account left as found"] == (
         f"{ID.format(9)}: {shares} of {shares} shares done; "
@@ -476,36 +478,6 @@ def test_each_markets_run_talks_to_the_gateway_under_its_own_client_id(
     )
 
 
-def test_a_reasons_read_that_times_out_marks_the_reason_unread_and_the_run_goes_on(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _world(monkeypatch)
-
-    def slow(_door: paper.Door) -> dict[str, str]:
-        raise TimeoutError("timed out")
-
-    monkeypatch.setattr(conformance, "reasons", slow)
-    assert _run(tmp_path, MON, "london") == 0
-    with (tmp_path / "conformance" / "trades-london-20261116-1005.csv").open(newline="") as kept:
-        rows = list(csv.reader(kept))[1:]
-    assert [row[1] for row in rows[:-1]] == list(_pretend(0))
-    assert {row[4] for row in rows[:-1]} == {"reason not read: timed out"}
-
-
-def test_the_why_read_gives_each_cancelled_order_its_reason_but_not_in_a_desk_rounds_hours(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch)
-    env = {"KESTREL2_DATA": str(tmp_path)}
-    for now in (MON.replace(hour=8, minute=15), MON.replace(hour=14, minute=45), MON):
-        asked = conformance.main(["--conformance-why"], env, _at(now))
-        assert asked == (now.hour != 10)
-    assert set(SEEN) == {223}  # read as the conformance desk, never the desk's 222
-    first, second, said = capsys.readouterr().out.strip().split(chr(10), 2)
-    assert "not read now" in first + second  # 08:15 and 14:45 are a desk round's
-    assert said == f"{NO}: {WHY[NO]}{chr(10)}{ID.format(1)}: {conformance.GIVEN}"
-
-
 def test_nothing_is_sent_unless_the_gateway_is_ready_the_switch_off_and_the_account_quiet(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -564,30 +536,6 @@ def test_beside_a_desk_holding_it_trades_another_line_ends_flat_and_names_a_hold
     assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
     assert "on ISF" in (said := capsys.readouterr().out)  # held, though no order of the desk's
     assert "FIRST-LIGHT FAULT: the desk's holdings changed: VUAG STK GBP 5 -> 0." in said
-
-
-def test_a_line_the_zoo_has_an_order_on_is_the_desks_side_and_busy(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # 7 Dec 18:57-19:16, VHYG: the zoo's own stop (client 224) was never the desk's side
-    broker = _world(monkeypatch)
-    monkeypatch.setattr(paper, "whole", _desk(holds=False, client=paper.ZOO_CLIENT))
-    assert _run(tmp_path, MON, "london") == 0
-    assert "on ISF" in capsys.readouterr().out  # the zoo's line is busy: the run trades another
-    assert all(i.endswith("-ISF") for i in broker.submitted())
-
-
-def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    broker = _world(monkeypatch)
-    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
-    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
-    assert _run_soak(tmp_path, MON, "london") == 1  #: a run it could not make is a failed run
-    said = capsys.readouterr().out
-    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
-    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
-    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is not None
 
 
 def test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines(
@@ -670,61 +618,6 @@ def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run
     assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in rows
 
 
-def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch, late=True)
-    assert _run(tmp_path, MON, "london") == 1
-    said = capsys.readouterr().out
-    assert "FAILED: the stop triggered. A later day tries again; the account left as found." in said
-    assert "NOT AS FOUND" not in said
-
-
-def test_whatever_stops_a_run_outside_its_steps_the_account_is_still_put_back(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    broker, live = _world(monkeypatch), conformance.live
-
-    def dies(
-        side: conformance.Side, run: conformance.Plan, note: Callable[[str, str], None]
-    ) -> list[str]:
-        if side.broker is not broker:
-            return live(side, run, note)  # the pretend broker's run, made first
-        conformance._send(side, run.second)
-        raise OSError("the record's disk")
-
-    monkeypatch.setattr(conformance, "live", dies)
-    with pytest.raises(OSError, match="the record's disk"):
-        _run(tmp_path, MON, "london")
-    assert (broker.submitted()[-1], broker.holdings()) == (ID.format(9), ())
-
-
-def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_gates_it(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch)
-    thanksgiving = datetime(2026, 11, 26, 10, 5, tzinfo=UTC)  # New York shut, London in session
-    day = date(2026, 11, 25)
-
-    def saved(
-        _home: Path, _day: date, lines: list[Line]
-    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
-        return {
-            x: (Bar(day, *(Decimal(LAST[x.symbol][0]),) * 4, LAST[x.symbol][1]),) for x in lines
-        }, set()
-
-    monkeypatch.setattr(keeper, "saved", saved)
-    broker = _market(conformance.plan([VUAG], SPY, thanksgiving.date(), FX, STAMP, HOME), VUAG)
-    monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or broker)
-    monkeypatch.setattr(
-        conformance,
-        "_raised",
-        lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
-    )
-    assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
-
-
 @pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
 def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str
@@ -762,6 +655,36 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
     assert differ == []
 
 
+def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """London 14 Dec 08:35, 08:52: two buys went unfilled, the sale and the moved stop were not
+    tried, yet the line said '8 of 8 steps done' and the record 'whole'."""
+    broker = _world(monkeypatch)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    run, place = _plan(monkeypatch), broker.place
+
+    def unfilled(order: Order | Sale) -> Report:
+        if order.order_id != run.first.order_id:
+            return place(order)
+        return Report(order.order_id, (), f"{order.order_id}: Cancelled by Trader")
+
+    monkeypatch.setattr(broker, "place", unfilled)
+    assert _run(tmp_path, MON, "london") == 0  #: the broker's answer, never a failure
+    said = capsys.readouterr().out
+    record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
+    with record.open(newline="", encoding="utf-8") as kept:
+        rows = list(csv.reader(kept))
+    buy = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL))
+    sale = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL_UNTRIED))
+    assert "7 of 8 steps done" in said and "8 of 8" not in said
+    assert f"unfilled buys: {buy}; steps not tried: {sale}" in said
+    assert rows[-1][2].startswith("PART") and rows[-1][2] != "whole"
+    was, whole = conformance_tape.Streak(2, None, None), said.replace(" PART,", "")
+    assert conformance_tape._after(was, "london", MON, said).clean == 2  #: neither clean nor fault
+    assert conformance_tape._after(was, "london", MON, whole).clean == 3
+
+
 def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale_is_not_tried(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -797,3 +720,74 @@ def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale
     assert differ == [steps[3]]
     sent = conformance.pretend(run, unfilled=frozenset({first}))
     assert sent[first].startswith("no fill; ") and sent[sale] == parts.NO_FILL_UNTRIED
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6, 7])
+def test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bare_unsaid(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, n: int
+) -> None:
+    """14 Dec 10:04: the broker fell silent before the last sale; the shares stood five minutes
+    under no stop and the fault named only the inside of the program. Silent at each question in
+    turn (1-3, 5: the buys and the sale's orders; 4 the moved stop; 6 the stop made to sell), the
+    step says which question and the line; silent at the last sale (7), its shares are said to
+    stand under no stop, with how many."""
+    run, said = _plan(monkeypatch), dict[str, str]()
+    broker, steps = _market(run, VUAG), list(PRETEND)
+    silent, place = ID.format(9), broker.place
+
+    def mute(*_: object) -> None:
+        raise TimeoutError("waited 30 s at each step")
+
+    def quiet(order: Order | Sale) -> Report:
+        if order.order_id == silent:
+            mute()
+        return place(order)
+
+    def none(_: Order) -> None:
+        return None
+
+    monkeypatch.setattr(broker, "place", quiet)
+    if n == 4:
+        monkeypatch.setattr(broker, "restop", mute)
+    silent = {1: ID.format(1), 2: ID.format(2), 3: ZOO.format(4), 5: ID.format(3)}.get(n, silent)
+    fall: parts.Fall = mute if n == 6 else none
+    conformance.live(conformance.Side(tmp_path, broker, lambda: (), fall), run, said.__setitem__)
+    assert said[steps[n]].endswith(parts.SILENCE_AT.format(steps[n], "VUAG"))
+    if n == 7:
+        shares = book.positions(tmp_path)["VUAG"]
+        assert f"shares {parts.BARE}: VUAG {shares}" in said[steps[7]]
+
+
+def test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    drew = {s: conformance.plan(*lines, seed=s) for s in range(12)}
+    assert drew[3] == conformance.plan(*lines, seed=3) and drew[3].draw != parts.DEFAULT_DRAW
+    assert len({r.draw for r in drew.values()}) > 3 and {r.moves for r in drew.values()} == {1, 2}
+    for run in drew.values():
+        steps = [n for n, _ in parts._steps(run)]
+        said, at = conformance.pretend(run), steps.index
+        assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+        assert said[steps[-1]].endswith("held: none; stops: none")  # left as found
+        assert at(parts.FIRST) < at(parts.SALE) and at(parts.ZOO) < at(parts.MOVED)
+        assert at(parts.BOUGHT) + 1 == at(parts.TRIGGER) == len(steps) - 2
+        assert f"stop moved {run.moves}x" in parts.drawn(run, 1) and steps[0] in parts.drawn(run, 1)
+
+
+def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """14 Dec 09:30: a read of 30 s with no end left nothing to say which part was missing; now a
+    broker that sends its holdings and stops leaves them, each with its time, beside the record."""
+    _world(monkeypatch)
+    held, sent, tp = [*test_paper.HELD], list[bytes](), test_paper
+    wire = tp._wire(tp.HELLO, tp.ACCOUNTS, tp.NEXT, held, tp.ENDS[0]).getvalue()
+    monkeypatch.setattr(paper, "dial", lambda talk, _w=0: talk(tp._Silent(wire), sent.append))
+    with pytest.raises(TimeoutError):
+        _run(tmp_path, MON, "london")
+    (kept,) = (tmp_path / "conformance").glob("silence-london-*.txt")
+    said = [line.split(" ", 1) for line in kept.read_text().splitlines()]
+    assert [m for _, m in said][-2:] == ["|".join(held), "62|1"] and ":" in said[0][0]
+    assert sum(b"61" + bytes([0]) in x for x in sent) == 1  # one ask, never two

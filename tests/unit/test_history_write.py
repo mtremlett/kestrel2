@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
@@ -12,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from desk import bars, bars_read, conformance_tape, history, listing, paper, venues
+from desk import backfill, bars, bars_read, conformance_tape, history, listing, paper, venues
 from desk import keeper as rounds
 from desk.history_write import clashes, deep, green, held, keeper, main, roll
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
@@ -20,6 +21,7 @@ from desk.rollup import Candle
 from desk.spans import EPOCH
 from desk.store import Bar, Refused
 
+STEP = ((Decimal(0), Decimal("0.01")),)
 LINE = next(line for line in LINES if line.symbol == "VUAG")
 PRICE = Decimal("110.5")
 
@@ -97,6 +99,38 @@ def test_a_line_the_broker_lists_no_unit_for_is_named_as_a_fault_never_left_out_
     assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
     err = capsys.readouterr().err.splitlines()
     assert err == [f"FAULT {line.symbol}: no unit" for line in POLLED_LINES] and err
+
+
+def test_a_pass_whose_gateway_refuses_the_first_ask_makes_no_other_and_names_the_gateway_down(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialled: list[object] = []
+
+    def refuse(*args: Any, **_: Any) -> None:
+        dialled.append(args)
+        raise ConnectionRefusedError("nothing listens at 4002")
+
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    due = len(POLLED_LINES) * len(history.PULLED)
+    assert len(dialled) == 1
+    assert capsys.readouterr().err == (
+        f"FAULT the gateway is down (nothing listens at 4002): {due} cells left untouched\n"
+    )
+    assert held(tmp_path / bars.LIVE, POLLED_LINES) == set()
+    both = {line.symbol: listing.Listing(line, "1", "SMART", 1, STEP) for line in POLLED_LINES}
+    monkeypatch.setattr(listing, "kept", lambda *_: both)  # a gateway that answers
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    monkeypatch.setattr(
+        history,
+        "run",
+        lambda asks, keep, *_, **__: [
+            keep(line, "1d", (day,)) for line, frame in asks if frame == "1d"
+        ]
+        and len(asks),
+    )
+    assert main(tmp_path, datetime(2026, 11, 14, 12, tzinfo=UTC), []) == 0
+    assert capsys.readouterr().out.startswith(f"{due} asks made, 0 to go")
 
 
 def test_the_history_pull_asks_and_writes_every_polled_line_studied_too(
@@ -446,3 +480,35 @@ def test_a_silent_page_is_named_and_the_next_line_still_goes_and_a_round_is_neve
         live, [AAPL], {"AAPL": 1}, "5m", 2024, first + timedelta(minutes=10), lambda _: None
     )
     assert "desk round" in told[0] and len(told) == 1
+
+
+def test_a_pass_whose_only_red_cells_all_rest_for_the_day_asks_nothing_and_ends_clean_naming_them(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both = {line.symbol: listing.Listing(line, "1", "SMART", 1, STEP) for line in POLLED_LINES}
+    monkeypatch.setattr(listing, "kept", lambda *_: both)
+    sent: list[list[tuple[Line, str]]] = []
+
+    def run(asks: list[tuple[Line, str]], *_: Any, **__: Any) -> int:
+        sent.append(asks)
+        return len(asks)
+
+    monkeypatch.setattr(history, "run", run)
+    now = datetime(2026, 11, 14, 12, tzinfo=UTC)
+    day = Bar(date(2026, 11, 12), PRICE, PRICE, PRICE, PRICE, 7)
+    for line in POLLED_LINES:  # the dailies are held: only the intraday cells are red
+        keeper(tmp_path / bars.LIVE, {line.symbol: 1})(line, "1d", (day,))
+    cells = [(line, f) for line in POLLED_LINES for f in history.PULLED if f != "1d"]
+    for line, frame in cells[1:]:
+        backfill.keep_cell_empty(
+            tmp_path / bars.LIVE, line, frame, backfill.PULL_SOURCES, now.date()
+        )
+    assert main(tmp_path, now, []) == 0  # one cell is due: asked, as before
+    assert sent == [[cells[0]]]
+    assert f"{len(cells) - 1} cells rest today" in capsys.readouterr().out
+    backfill.keep_cell_empty(tmp_path / bars.LIVE, *cells[0], backfill.PULL_SOURCES, now.date())
+    assert main(tmp_path, now, []) == 0  # every cell rests: no ask, a clean end naming them
+    assert sent == [[cells[0]]]
+    out = capsys.readouterr()
+    assert out.out.startswith(f"0 asks made, 0 to go, 0 rolled; {len(cells)} cells rest today")
+    assert f"{cells[0][0].symbol}/{cells[0][1]}" in out.out

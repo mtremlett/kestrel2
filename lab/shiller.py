@@ -1,14 +1,10 @@
-"""shiller - THE S&P 500 TOTAL-RETURN MONTHLY LINE from January 1901, built from Shiller's free
-monthly table (the open CSV of his data: date, index price, dividend per year). IBKR has no bars
-that old, so the archive is the only source and every bar says so (source `shiller`). The
-index starts at January 1901's price; each month it grows by the price change plus a twelfth of
-the year's dividend, reinvested. A month is a flat bar (open = high = low = close, no volume),
-named by its first day in UTC. Shiller's prices are each month's AVERAGE close; the month-end
-line (`month_end`, Welch and Goyal's free monthly table: yyyymm, Index the month's LAST close, D12
-the year's dividends) is the same total return on the close a month-end rule judges (Faber), each
-bar likewise named by its month's first day though it holds that month's last close; and its
-price line (`month_end_price`, the Index alone, no dividend), the level Faber's signal reads.
-Pure: text in, bars out; the file's fetch and its place in the store belong to the writer."""
+"""shiller - THE S&P 500 TOTAL-RETURN MONTHLY LINE from January 1901, from Shiller's free monthly
+table (date, index price, dividend per year); IBKR has no bars that old, so every bar says
+source `shiller`. Each month grows by the price change plus a twelfth of the year's dividend,
+reinvested, as a flat bar named by its first day in UTC. Shiller's prices are month AVERAGES;
+`month_end` (Welch and Goyal's free table: yyyymm, Index the month's LAST close, D12 the year's
+dividends) is the total return on the close a month-end rule judges (Faber), and
+`month_end_price` the Index alone. Pure: text in, bars out; the fetch belongs to the writer."""
 
 from __future__ import annotations
 
@@ -73,7 +69,7 @@ def _compounded(rows: list[tuple[date, str, str]], source: str) -> list[Candle]:
     for month, price_text, dividend_text in rows:
         if month < JANUARY_1901:
             continue
-        if month.day != 1 or (bars and (month.year * 12 + month.month) != _number(bars[-1]) + 1):
+        if month.day != 1 or (bars and number(month) != number(bars[-1].start.date()) + 1):
             raise ValueError(f"{month} is not the month after the one before it")
         price, dividend = Decimal(price_text), Decimal(dividend_text)
         if price <= 0 or dividend < 0:
@@ -88,6 +84,6 @@ def _compounded(rows: list[tuple[date, str, str]], source: str) -> list[Candle]:
     return bars
 
 
-def _number(bar: Candle) -> int:
+def number(day: date) -> int:
     """The month's count since year 0, so the next month is one more."""
-    return bar.start.year * 12 + bar.start.month
+    return day.year * 12 + day.month

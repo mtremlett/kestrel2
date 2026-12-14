@@ -24,8 +24,11 @@ SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 #: Each London line's kind, the key to the table above (NS-05): a `fund` is exempt by regulation
 #: (the issuer's UCITS fund); a `note` is an exchange-traded product, debt of an issuer outside
 #: the UK, nil as the law reads and NOT YET SEEN on a broker's contract note (data-stamp-duty).
-FUNDS = frozenset("SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU".split())
-NOTES = frozenset("3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT".split())
+FUNDS = frozenset("SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU IISU SMH".split())
+NOTES = frozenset(
+    "3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT"
+    " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA".split()
+)
 
 
 def valid_isin(isin: str) -> bool:
@@ -327,6 +330,57 @@ STUDIED = tuple(
          "XS3556798455"),
     )
 )  # fmt: skip
+#: The tickers he named on 14 Dec 2026 ("add ... ensure we have price data across all timeframes"),
+#: each asked of the paper broker that day (contract details, client 241): symbol, venue, currency,
+#: leverage, what it tracks, the broker's own name for it, ISIN. Studied and never traded; ISA and
+#: retail unrecorded. SMH is VanEck's fund (SMGB's ISIN) in dollars, LPLA a Jersey note in dollars.
+#: ANT, in New York only, is Anthropic PBC Class A. The broker lists no IHSU, and ICSI is ICSU.
+NAMED_14_DEC = tuple(
+    Line(
+        symbol,
+        venue,
+        cur,
+        lev,
+        NO_TAX,
+        underlying=what,
+        source=f"IBKR contract details, read 14 Dec 2026: {name}",
+        isin=isin,
+    )
+    for symbol, venue, cur, lev, what, name, isin in (
+        ("3LSI", "LSE", "GBP", 3, "SILVER", "WT SILVER 3X DAILY LEVERAGED", "XS3306516876"),
+        ("5SPY", "LSE", "GBP", 5, "S&P 500", "LS 5X LONG SPY ETP", "XS2399364582"),
+        ("MAG5", "LSE", "GBP", 5, "MAGNIFICENT 7", "LEVERAGE SHARES 5X LONG MAGN", "XS2779861249"),
+        ("3CON", "LSE", "GBP", 3, "COIN", "LS 3X LONG COIN", "XS2399367254"),
+        ("3TSL", "LSE", "GBP", 3, "TSLA", "LEVERAGE SHARES 3X TESLA ETP", "XS2757381400"),
+        ("SPLT", "LSE", "GBP", 1, "PLATINUM", "ISHARES PHYSICAL PLATINUM", "IE00B4LHWP62"),
+        (
+            "IISU",
+            "LSE",
+            "GBP",
+            1,
+            "S&P 500 CAPPED 35/20 INDUSTRIALS",
+            "ISH S&P500 INDUSTRIALS",
+            "IE00B4LN9N13",
+        ),
+        (
+            "SMH",
+            "LSE",
+            "USD",
+            1,
+            "MVIS US LISTED SEMICONDUCTOR 25",
+            "VANECK SEMICONDUCTOR ETF",
+            "IE00BMC38736",
+        ),
+        ("LPLA", "LSE", "USD", 2, "PLATINUM", "WT PLATINUM 2X DLY LEVERAGED", "JE00B2NFV134"),
+        ("ANT", "US", "USD", 1, "ANTHROPIC", "ANTHROPIC PBC-CL A", "US03703U1079"),
+    )
+)
+UNKNOWN_TO_BROKER = {
+    "IHSU": "the broker has no security definition for it",
+    "ICSI": "the broker has no security definition for it; he meant ICSU",
+}
+#: Every studied line is one of his named: watched too, so none is left out of the light.
+WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED)
 #: EVERY LINE THE DESK MAY TRADE, the master's one list of them (O217): the desk's lines (the
 #: references among them, sent only to be refused) and each line the zoo alone trades, every one
 #: a typed line above, its ISA and retail status as recorded, never guessed. The zoo picks only

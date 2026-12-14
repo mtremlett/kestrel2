@@ -29,7 +29,6 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import archive, bars, store
-from desk import bars as database
 from desk.bars import Source
 from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, TAG, Line
 from desk.store import Bar, Fault, Parked
@@ -384,7 +383,7 @@ def _older(path: Path, line: Line) -> tuple[Bar, ...]:
     """The bars the database holds for the line, to stand under the archive's: a day the
     archive no longer gives, or never did, keeps the bar it entered with."""
     try:
-        return database.daily(path, line)
+        return bars.daily(path, line)
     except (LookupError, FileNotFoundError):
         return ()
 

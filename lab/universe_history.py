@@ -123,21 +123,13 @@ def main(args: Sequence[str], data: Path) -> str:
     the store under data, then read back from it; one line saying the rows added and held, the
     first and the last."""
     lines: dict[str, tuple[Callable[[Path, str], int], Line, str]] = {
-        "shiller": (
-            partial(_months, shiller.LINE, Source.SHILLER, shiller.total_return),
-            shiller.LINE,
-            "months",
-        ),
-        "monthend": (
-            partial(_months, shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end),
-            shiller.MONTH_END_LINE,
-            "months",
-        ),
-        "monthprice": (
-            partial(_months, shiller.MONTH_END_PRICE_LINE, Source.ARCHIVE, shiller.month_end_price),
-            shiller.MONTH_END_PRICE_LINE,
-            "months",
-        ),
+        name: (partial(_months, line, source, read), line, "months")
+        for name, line, source, read in (
+            ("shiller", shiller.LINE, Source.SHILLER, shiller.total_return),
+            ("monthend", shiller.MONTH_END_LINE, Source.ARCHIVE, shiller.month_end),
+            ("monthprice", shiller.MONTH_END_PRICE_LINE, Source.ARCHIVE, shiller.month_end_price),
+        )
+    } | {
         "bills": (enter_bills, bills.RATE_LINE, "months"),
         "index": (enter_index, SPX_LINE, "days"),
     }

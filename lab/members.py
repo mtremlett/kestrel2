@@ -1,44 +1,12 @@
-"""members - THE LISTS' PAST MEMBERS: who was on a published list on a past day, so that a
-study of the past is not the survivors' alone. The research list (`lab/universe.py`) holds
-today's members only; of the S&P 500 of January 2010, 279 of 500 are still on it.
-
-A list on a past day is today's list with every change since undone, newest first. A member
-then is either still on that list today, and is today's line; or it has left it, and is only
-a name. A name that left may still be a line of another list (Oracle left the Nasdaq 100 and
-is in the S&P 500), under that name or another: each list's record names its own. For most
-that left, the free archive keeps no bars, so a study can count them and say so. Being
-listed says nothing of bars either: a line's bars may begin after the day asked for.
-
-The record is Wikipedia's table of each list's changes, read on 13 November 2026 and
-corrected by hand where it contradicted itself, today's list or the news of the day (the
-data lane's decisions, docs/DECISIONS.md). It is one unofficial source and nothing proves it
-complete: a leaver it never saw join is taken as a member since 2010. Members are
-securities, so two classes of one company's shares count twice. Four rules name a member:
-
-- a company is named by the last ticker it carried on the list, so a change of ticker is no
-  change of member (Facebook joined as META), and the company that survives a merger keeps
-  its place under the ticker it took;
-- a leaver whose ticker another member carried later is named with the year it left: Q.2011
-  is Qwest, not the Q of today, so no stranger's bars are read as its own. The name is a
-  label, never parsed;
-- a change counts from its day: the joiner is a member on it, the leaver is not. The source
-  mixes the day of effect with the day before and the day of the news, so a day here can be
-  days out, and now and then weeks;
-- changes of one day are undone in the order written.
-
-The FTSE 350 is recorded from 5 October 2018, the first day both of Wikipedia's pages,
-the FTSE 100's and the FTSE 250's, carry a ticker table: the members each day are the two
-pages' last revisions of that day together, a change the pages undid within 14 days is not
-one, and a ticker the pages changed for one company (RBS to NWG, BTEM written for Brewin
-Dolphin) is that company's, corrected by hand (the data lane's decisions). Its members
-quoted in euros, and two trusts the broker cannot name (`universe`), are left out of its past
-too, under every ticker they carried. Before that day the record does not reach, and
-`bias` says so. Still owed: the funds, a list this desk measured itself on one day: asked
-for them, `on` refuses. The FTSE reviews' announcements have no reader. No free source is
-known for the funds' past members (an ETF publishes today's holdings, not its history), for
-the FTSE 350 before 2018 by ticker, nor for a second 2010-2014 record of the S&P 500 and
-Nasdaq 100 (the index owners'
-archives are paid): all stay unmeasured."""
+"""members - THE LISTS' PAST MEMBERS: who was on a published list on a past day, so a study of the
+past is not the survivors' alone. A list on a past day is today's list with every change since
+undone, newest first: a member is today's line, or only a name (the free archive keeps no bars
+for most leavers, so a study counts them and says so). The record is Wikipedia's change tables,
+read 13 November 2026 and corrected by hand (docs/DECISIONS.md): one unofficial source. A company
+is named by its last ticker; a leaver whose ticker a later member carried is named with its year
+(Q.2011), a label never parsed; a change counts from its day, same-day changes undone in the
+order written. The FTSE 350 is recorded from 5 October 2018 only (`bias` says so); the funds'
+past members are owed, and `on` refuses them."""
 
 from __future__ import annotations
 
