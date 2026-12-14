@@ -13,6 +13,7 @@ import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -22,7 +23,8 @@ from urllib.request import urlopen
 from desk import archive, bars, history, keeper, paper, store, venues
 from desk.bars import Source
 from desk.lines import POLLED_LINES, POUND, Line
-from desk.store import ASTRAY, Bar, Refused
+from desk.store import ASTRAY, FX_STEP, JUMP, Bar, Refused
+from desk.store_parts import pound_on, same_as_pound
 
 Ask = Callable[[Line, date], store.Answer]  #: a source's answer for one line's one day
 Asks = Sequence[tuple[Source, Ask]]  #: the sources in the order they are tried
@@ -145,6 +147,57 @@ def old_days(path: Path, line: Line) -> set[date]:
         return set()
 
 
+def _dollars(line: Line, old: Bar, new: Bar, rates: store.Rates) -> bool:
+    """The new close stands away from the old row by the day's pound rate, or by a jump no
+    dividend makes: a London line's close given in dollars, never the desk's own day."""
+    ratio = new.close / old.close
+    pound = pound_on(rates, new.day) if line.leverage == 1 else None
+    return same_as_pound(ratio, pound, FX_STEP) or not 1 / JUMP < ratio < JUMP
+
+
+#: The old desk's rows an archive bar replaced, kept in `correction`.
+OLD_ROWS = (
+    "SELECT at, open, high, low, close, volume FROM correction"
+    " WHERE venue = ? AND symbol = ? AND span = ? AND source IN ({})"
+)
+
+
+def _row_bar(at: int, o: str, h: str, low: str, c: str, volume: str) -> Bar:
+    """A kept old row as a bar."""
+    return Bar(date.fromordinal(at), Decimal(o), Decimal(h), Decimal(low), Decimal(c), int(volume))
+
+
+def mend(path: Path, line: Line, rates: store.Rates) -> list[str]:
+    """The days an archive bar in dollars once replaced, put back from their kept old row."""
+    marks = ",".join("?" * len(OLD_KINDS))
+    with closing(bars.opened(bars.files(path)[bars.DAILY], reader=True)) as one:
+        rows = one.execute(
+            OLD_ROWS.format(marks),
+            (line.venue, line.symbol, bars.DAILY, *(k.value for k in OLD_KINDS)),
+        ).fetchall()
+    now = {b.day: b for b in _held(path, line)}
+    kept = [_row_bar(*row) for row in rows]
+    back = [o for o in kept if o.day in now and _dollars(line, o, now[o.day], rates)]
+    if back:
+        with bars.writing(path, Source.ARCHIVE) as opened:
+            opened.daily(line, back)
+    return [f"{line.symbol}: {len(back)} dollar days mended from the old row"] if back else []
+
+
+def _not_dollars(
+    line: Line, held: Sequence[Bar], answer: Sequence[Bar], old: set[date], rates: store.Rates
+) -> tuple[list[Bar], list[str]]:
+    """The archive's bars for the old days, less those in dollars (named: the old row stands)."""
+    now = {b.day: b for b in held}
+    given = [bar for bar in answer if bar.day in old]
+    odd = [bar for bar in given if _dollars(line, now[bar.day], bar, rates)]
+    said = [
+        f"{line.symbol} {b.day}: archive close {b.close} in dollars, {now[b.day].close} stands"
+        for b in odd
+    ]
+    return [bar for bar in given if bar not in odd], said
+
+
 def adopt(
     path: Path, lines: Iterable[Line], whole: Callable[[Line], store.Answer], limit: int
 ) -> tuple[list[str], list[str]]:
@@ -156,9 +209,11 @@ def adopt(
     replaced: list[str] = []
     named: list[str] = []
     taken = 0
+    rates = keeper.pound_closes(path)
     for line in lines:
         if taken == limit:
             break
+        replaced += mend(path, line, rates)
         if not (old := old_days(path, line)):
             continue
         taken += 1
@@ -166,7 +221,8 @@ def adopt(
         if isinstance(answer, Refused):
             named.append(f"{line.symbol}: the archive was refused: {answer.reason}")
             continue
-        given = [bar for bar in answer if bar.day in old]
+        given, odd = _not_dollars(line, _held(path, line), answer, old, rates)
+        named += odd
         if lacking := sorted(old - {bar.day for bar in given}):
             gap = f"{len(lacking)} old days the archive lacks, first {lacking[0]}"
             named.append(f"{line.symbol}: {gap}")
