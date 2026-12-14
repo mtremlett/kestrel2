@@ -26,6 +26,11 @@ FALSE_EDGE, DEAD = 2.0, 15 * YEAR  #: the yearly Sharpe a false edge pays, and t
 DEAD_SINCE = -0.7  #: the yearly Sharpe the dead edge pays from then on, a loss
 LAST_YEAR = 2025  #: the calendar year of a market's last session, however many years it has
 RARE_GAIN, RARE_LOSS, RARE_ODDS = 0.2, 9.8, 0.02  #: gain x 98 days = loss x 2: the mean is nothing
+SETTINGS, SETTING_KINDS = 10, ("none", "stretch", "change")  #: settings a market gives; its ways
+SETTING_EDGE, CHANGED_EDGE = (
+    0.8,
+    2.0,
+)  #: yearly Sharpe a stretch of settings pays; the changing best
 YOUNG = 126  #: sessions of a young line's history
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
 
@@ -157,6 +162,36 @@ def make(seed: int, plant: Plant) -> World:
         on_record,
         mended,
     )
+
+
+@dataclass(frozen=True)
+class SettingsMarket:
+    """Ten settings' own daily gains, and the settings that were paid before and after `change`."""
+
+    gains: NDArray[np.float64]
+    before: tuple[int, ...]
+    after: tuple[int, ...]
+    change: int | None = None  #: the session the best setting changes at, when it does
+
+
+def settings_market(seed: int, kind: str) -> SettingsMarket:
+    """Ten settings' daily gains of one seed, never a line of `make`: 'none' pays no setting;
+    'stretch' pays settings 3 to 5 `SETTING_EDGE` all through; 'change' pays setting 2
+    `CHANGED_EDGE` to half-way and setting 7 after it."""
+    if kind not in SETTING_KINDS:
+        raise ValueError(f"a market of settings is one of {SETTING_KINDS}, not {kind!r}")
+    mean = np.zeros((SETTINGS, SESSIONS))
+    cut = SESSIONS // 2 if kind == "change" else None
+    before: tuple[int, ...] = () if kind == "none" else (3, 4, 5)
+    after = before
+    if cut is not None:
+        before, after = (2,), (7,)
+    if kind == "stretch":
+        mean[3:6] = SETTING_EDGE
+    if cut is not None:
+        mean[2, :cut], mean[7, cut:] = CHANGED_EDGE, CHANGED_EDGE
+    noise = np.random.default_rng(seed).standard_normal((SETTINGS, SESSIONS))
+    return SettingsMarket(SWING * (noise + mean / np.sqrt(YEAR)), before, after, cut)
 
 
 def dates(sessions: int) -> tuple[date, ...]:
