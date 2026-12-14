@@ -16,7 +16,7 @@ import desk
 from desk import book, goflat, strategy, trend, venues
 from desk.book import INC as INC  # noqa: PLC0414 - the one home is book.INC; given from here
 from desk.broker import Broker
-from desk.day_send import _answer, _holders, _send, _sold_any, refusal
+from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -175,10 +175,8 @@ def _bought(
     (day, tell), name = told, order_id_of(replace(d, strategy=INC + d.strategy))
     if no := refusal(root, name, line, book.positions(root), bars, by_symbol):
         return book.Sent(name, 0, *no)
-    if d.symbol in _sold_any(root, day):
-        return book.Sent(
-            name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
-        )
+    if no := sold_refusal(root, name, d.symbol, day, ("zoo", "inc", "desk")):
+        return book.Sent(name, 0, *no)
     try:
         order = buy(root, d, line, *price, None)
     except Refused as refused:
