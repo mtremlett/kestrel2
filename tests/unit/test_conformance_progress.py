@@ -11,9 +11,10 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from test_conformance import FX, MON, _run_soak, _world
+from test_conformance import FX, MON, _plan, _run, _run_soak, _world
 
 from desk import book, command, conformance, gateway, placing, pnl
+from desk import conformance_parts as parts
 from desk import conformance_tape as tape
 from desk.broker import Pretend, Report
 from desk.orders import Order, Sale
@@ -135,3 +136,33 @@ def test_his_hourly_message_says_the_streak_while_the_gateway_is_up(
     desk = replace(desk, held=lambda _day: ({}, set()), rates=lambda _day: FX)
     command.hourly(desk, US + timedelta(minutes=5))
     assert "\nConformance: UK 0, US 1 clean in a row" in post.call_args.args[0]
+
+
+def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """London 14 Dec 08:35, 08:52: two buys went unfilled, the sale and the moved stop were not
+    tried, yet the line said '8 of 8 steps done' and the record 'whole'."""
+    broker = _world(monkeypatch)
+    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
+    run, place = _plan(monkeypatch), broker.place
+
+    def unfilled(order: Order | Sale) -> Report:
+        if order.order_id != run.first.order_id:
+            return place(order)
+        return Report(order.order_id, (), f"{order.order_id}: Cancelled by Trader")
+
+    monkeypatch.setattr(broker, "place", unfilled)
+    assert _run(tmp_path, MON, "london") == 0  #: the broker's answer, never a failure
+    said = capsys.readouterr().out
+    record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
+    with record.open(newline="", encoding="utf-8") as kept:
+        rows = list(csv.reader(kept))
+    buy = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL))
+    sale = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL_UNTRIED))
+    assert "7 of 8 steps done" in said and "8 of 8" not in said
+    assert f"unfilled buys: {buy}; steps not tried: {sale}" in said
+    assert rows[-1][2].startswith("PART") and rows[-1][2] != "whole"
+    was, whole = tape.Streak(2, None, None), said.replace(" PART,", "")
+    assert tape._after(was, "london", MON, said).clean == 2  #: neither clean nor fault
+    assert tape._after(was, "london", MON, whole).clean == 3
