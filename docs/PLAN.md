@@ -1243,6 +1243,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-blocked-list-added-to; outcome: fl; evidence: his-2026-12-13, job-deep; files: desk/halt.py, tests/unit/test_halt.py; check: tests/unit/test_halt.py::test_a_days_blocked_list_is_kept_while_another_program_holds_it_open_and_reads_as_it_did}
 - [x] **A day's buys refused only because buying was halted are asked again once the halt lifts the same day, each judged afresh**
       {id: money-halted-buys-asked-again; outcome: fl; evidence: his-2026-12-13, job-deep; files: desk/rounds.py, tests/unit/test_rounds_again.py; check: tests/unit/test_rounds_again.py::test_buys_the_pre_flights_halt_refused_are_judged_again_once_it_lifts_and_a_hand_halts_are_not}
+- [ ] **A healthy line's stop is moved even when the broker keeps going silent on two lines ahead of it** (root-blocker row 158, part b: silent lines asked first, so later lines' stops can starve all day; FIRST-LIGHT).
+      Must be true: when the broker gives no answer on one line's stop, that line goes to the back of the next step, and the lines the broker was never asked about go first, in the order they have waited longest. A line whose stop is fine is therefore moved by the second step however many silent lines stand before it, and no stop waits all day behind others.
+      Seen failing: 14 Dec, with the broker silent on two of three lines at every step, the third line's stop was still unmoved after five steps, the two silent lines asked in turn and the healthy one never reached.
+      Done when: the test shows the healthy line's stop moved by the second step, the silent lines still named, and the earlier test that the unasked go first still passing.
+      {id: money-restop-silent-line-goes-last; outcome: fl; evidence: his-2026-12-11; files: desk/restop.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_a_healthy_stop_behind_two_silent_lines_is_moved_by_the_second_step}
 
 ## Phase 3 — the money path, on paper
 
