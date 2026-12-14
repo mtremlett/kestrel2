@@ -26,63 +26,92 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-import threading
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
-from contextlib import ExitStack, closing, contextmanager, suppress
-from dataclasses import replace
-from datetime import UTC, date, datetime, time, timedelta
+from collections.abc import Collection, Iterable, Iterator, Mapping
+from contextlib import ExitStack, closing, contextmanager
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
+from desk import bars_read
 from desk.bars_form import barred, entered, restated
-from desk.bars_parts import CLOSES as CLOSES
-from desk.bars_parts import NEWEST as NEWEST
-from desk.bars_parts import NEXT as NEXT
-from desk.bars_parts import OTHERS as OTHERS
+from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, named
 from desk.bars_parts import READ as READ
-from desk.bars_parts import RESTORE as RESTORE
-from desk.bars_parts import SOURCES as SOURCES
-from desk.bars_parts import WITHDRAW as WITHDRAW
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
 from desk.bars_parts import holder as holder
 from desk.bars_parts import holding as holding
-from desk.bars_parts import named
+from desk.bars_read import HISTORY as HISTORY
+from desk.bars_read import LIVE as LIVE
+from desk.bars_read import OFF_IBKR as OFF_IBKR
+from desk.bars_read import UNDER as UNDER
+from desk.bars_read import files as files
 from desk.bars_schema import ADD as ADD
-from desk.bars_schema import FILL as FILL
-from desk.bars_schema import HELD as HELD
+from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, SOURCED
 from desk.bars_schema import HOLD as HOLD
 from desk.bars_schema import MADE as MADE
-from desk.bars_schema import MARK, MARK_ALL, MARKED
 from desk.bars_schema import PUT as PUT
 from desk.bars_schema import SCHEMA as SCHEMA
-from desk.bars_schema import SOURCED as SOURCED
 from desk.bars_schema import Source as Source
 from desk.compare import AGREE as AGREE
 from desk.compare import Verdict, judge
-from desk.lines import REFERENCE, TAG, Line
+from desk.lines import Line
 from desk.spans import DAILY as DAILY
 from desk.spans import EPOCH as EPOCH
 from desk.spans import FIVE as FIVE
 from desk.spans import SPANS, Timed
 from desk.spans import Five as Five
 from desk.spans import _seconds as _seconds
-from desk.store import Answer, Bar, Older, Refused
+from desk.store import Bar, Refused
 from desk.store_parts import astray
 
-HISTORY, LIVE = "market_history.db", "market_live.db"  #: database long, database short (his ruling)
 #: The seconds anyone waits for the file: a writer for the one before it, or SQLite's own log.
 WAIT = 5.0
-#: The seconds a read of one line's span may run: a whole line's years read in under ten on the
-#: PC, while a read with no end held the greenkeeper's passes until killed at 3,300 s (11 Dec).
-READ_SECONDS = 120.0  #: by the wall clock, whatever SQLite is waiting on (`within`)
+#: The tables and index a read goes through; the marks (changed, rolled) are the writers' alone.
+READ_SIDE = frozenset({"bar", "held", "correction", "correction_key", "withdrawn"})
 
 
-def files(live: Path) -> dict[str, Path]:
-    """The store's two databases by the span each holds, given the short one: the long one,
-    which holds the daily bars and every span from an hour up, is beside it."""
-    return {DAILY: live.with_name(HISTORY), FIVE: live}
+def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
+    """The one opener. A writer's: a store already made gains any newer table; a short database
+    made before its days were marked gains each day it holds as marked, at once (the roll copies
+    marked days alone: keeper_live.roll). A reader's writes nothing and takes no write lock, so
+    it reads at once whoever holds or migrates the store (WAL never makes a reader wait), unless
+    the store lacks a table the read itself goes through: only then does it gain them."""
+    one = sqlite3.connect(file, timeout=WAIT, isolation_level=None)
+    try:
+        with named(file, WAIT):
+            names = {name for (name,) in one.execute("SELECT name FROM sqlite_master")}
+            lacking = READ_SIDE - names
+            if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
+                if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
+                    try:
+                        with holding(file, "migration", lambda: one.execute("BEGIN IMMEDIATE")):
+                            if one.execute(MARKED).fetchone() is None:  # another may have done it
+                                for table in SCHEMA:
+                                    one.execute(table)
+                                one.execute(MARK_ALL)
+                        one.execute("COMMIT")  # the tag went first, the lock goes now
+                    finally:
+                        if one.in_transaction:
+                            one.execute("ROLLBACK")
+                for table in SCHEMA:
+                    one.execute(table)
+    except BaseException:
+        one.close()
+        raise
+    return one
+
+
+#: The store's reads, each opening through `opened` as it is now (a patched one included).
+_reads = bars_read.Reads(lambda file, reader: opened(file, reader))
+daily, five, timed = _reads.daily, _reads.five, _reads.timed  # a Round's methods share the names
+oldest, moved_off, total_return = _reads.oldest, _reads.moved_off, _reads.total_return
+sources, newest, bridged, rolled_day = (
+    _reads.sources,
+    _reads.newest,
+    _reads.bridged,
+    _reads.rolled_day,
+)
 
 
 #: A roll-up's bar takes the place of a bar held from its own roll-up source alone: derived
@@ -296,41 +325,6 @@ class Round:
         return [Decimal(close) for (close,) in self._db(FIVE).execute(CLOSES, key)]
 
 
-#: The tables and index a read goes through; the marks (changed, rolled) are the writers' alone.
-READ_SIDE = frozenset({"bar", "held", "correction", "correction_key", "withdrawn"})
-
-
-def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
-    """The one opener. A writer's: a store already made gains any newer table; a short database
-    made before its days were marked gains each day it holds as marked, at once (the roll copies
-    marked days alone: keeper_live.roll). A reader's writes nothing and takes no write lock, so
-    it reads at once whoever holds or migrates the store (WAL never makes a reader wait), unless
-    the store lacks a table the read itself goes through: only then does it gain them."""
-    one = sqlite3.connect(file, timeout=WAIT, isolation_level=None)
-    try:
-        with named(file, WAIT):
-            names = {name for (name,) in one.execute("SELECT name FROM sqlite_master")}
-            lacking = READ_SIDE - names
-            if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
-                if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
-                    try:
-                        with holding(file, "migration", lambda: one.execute("BEGIN IMMEDIATE")):
-                            if one.execute(MARKED).fetchone() is None:  # another may have done it
-                                for table in SCHEMA:
-                                    one.execute(table)
-                                one.execute(MARK_ALL)
-                        one.execute("COMMIT")  # the tag went first, the lock goes now
-                    finally:
-                        if one.in_transaction:
-                            one.execute("ROLLBACK")
-                for table in SCHEMA:
-                    one.execute(table)
-    except BaseException:
-        one.close()
-        raise
-    return one
-
-
 @contextmanager
 def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
     """A source's next round on the store whose short database is at path (its long one beside
@@ -354,149 +348,6 @@ def writing(path: Path, source: Source = Source.ARCHIVE) -> Iterator[Round]:
             finally:
                 for told in round_.astray:
                     sys.stderr.write(f"FAULT {told}\n")
-
-
-T = TypeVar("T")  #: what a bounded piece of work gives
-
-
-def within(seconds: float, told: str, work: Callable[[list[sqlite3.Connection]], T]) -> T:
-    """Run `work` on a daemon thread of its own and give its answer, or if it has not ended in
-    `seconds` by the wall clock, whatever SQLite is doing (a lock, a checkpoint, a read taking no
-    step), interrupt the connection it has opened and raise StoreWait with `told`: the caller is
-    never held past its limit. `work` is handed a list to put its connection in."""
-    held: list[sqlite3.Connection] = []
-    answers: list[T] = []
-    faults: list[Exception] = []
-
-    def run() -> None:
-        try:
-            answers.append(work(held))
-        except Exception as fault:  # noqa: BLE001 - every fault is handed to the caller, who raises it
-            faults.append(fault)
-
-    worker = threading.Thread(target=run, daemon=True)  # a daemon never holds the process's exit
-    worker.start()
-    worker.join(seconds)
-    if faults:
-        raise faults[0]
-    if not answers:
-        with suppress(sqlite3.ProgrammingError):  # the read ended that very moment
-            for one in held:
-                one.interrupt()
-        raise StoreWait(f"{told} did not end within {seconds} seconds")
-    return answers[0]
-
-
-def _read(
-    path: Path, line: Line, span: str, first: int, end: int, what: str = READ
-) -> list[tuple[Any, ...]]:
-    """A line's rows of one span from first up to end, oldest first, read at one moment of the
-    store: its last whole round."""
-    key, path = (line.venue, line.symbol, span), files(path)[SPANS[span].home]
-    if not path.is_file():
-        raise FileNotFoundError(f"{path}: no store has been written there")
-
-    def read(mine: list[sqlite3.Connection]) -> list[tuple[Any, ...]]:
-        with closing(opened(path, reader=True)) as held:
-            mine.append(held)
-            held.execute("BEGIN")
-            if held.execute(MADE).fetchone() is None:
-                raise FileNotFoundError(f"{path}: no round of the store has landed there")
-            rows: list[tuple[Any, ...]] = held.execute(what, (*key, first, end)).fetchall()
-            if not rows and held.execute(HELD, key).fetchone() is None:
-                raise LookupError(
-                    f"{path}: the store never held {span} bars for {line.symbol} on {line.venue}"
-                )
-        return rows
-
-    told = (
-        f"{path}: the read of {span} bars for {line.symbol} on {line.venue} from {first} to {end}"
-    )
-    return within(READ_SECONDS, told, read)
-
-
-UNDER = READ.replace("NOT EXISTS", "EXISTS")  #: the bars held under a withdrawn mark
-#: The days a bar the broker gave was replaced by another source's, the broker's kept in correction.
-OFF_IBKR = (
-    "SELECT DISTINCT k.at FROM correction k"
-    " CROSS JOIN bar b ON b.venue = k.venue AND b.symbol = k.symbol"
-    " AND b.span = k.span AND b.at = k.at"
-    " WHERE k.venue = ? AND k.symbol = ? AND k.span = ? AND k.at >= ? AND k.at < ?"
-    " AND k.source = 'IBKR' AND k.replaced_by != k.source"
-    " AND b.source != k.source ORDER BY k.at"
-).replace("IBKR", Source.IBKR.value)
-
-#: A line's oldest bar of the broker's, by the span's moment.
-OLDEST = (
-    "SELECT source, min(at) FROM bar WHERE venue = ? AND symbol = ? AND span = ?"
-    " AND at >= ? AND at < ? GROUP BY source"
-)
-
-
-def daily(path: Path, line: Line, what: str = READ, since: date = date.min) -> tuple[Bar, ...]:
-    """A line's daily history from since (its whole history unless said), oldest first, only
-    those days read from the store (O359); with UNDER, its days withdrawn instead."""
-    rows = _read(path, line, DAILY, since.toordinal(), date.max.toordinal() + 1, what)
-    return tuple(
-        Bar(date.fromordinal(at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), volume)
-        for at, o, h, lo, c, volume in rows
-    )
-
-
-def oldest(path: Path, line: Line, span: str) -> datetime | None:
-    """The moment of a line's oldest bar of an intraday frame (5m, 1m...) that the broker gave (a
-    pull walks back from it), none if the store holds none of the broker's or never held it."""
-    try:
-        got = _read(path, line, FIVE if span == "5m" else span, 0, 2**62, OLDEST)
-    except (FileNotFoundError, LookupError):  # reason: no store, no frame: nothing to walk from
-        return None
-    first = dict(got).get(Source.IBKR.value)
-    return None if first is None else EPOCH + timedelta(seconds=first)
-
-
-def moved_off(path: Path, line: Line) -> list[date]:
-    """The days a line's daily bar is served from another source over the one the broker gave,
-    the broker's kept in `correction`: each breaks IBKR first (B3), so a store holds none."""
-    return [date.fromordinal(at) for (at,) in _read(path, line, DAILY, 0, 2**62, OFF_IBKR)]
-
-
-def total_return(path: Path, line: Line) -> tuple[Bar, ...]:
-    """A line's daily history with its dividends kept in (UNI-07): a reference series' adjusted
-    twin, as the archive adjusts it; any other line as held (the yardstick VUAG accumulates)."""
-    return daily(path, replace(line, symbol=line.symbol + TAG) if line in REFERENCE else line)
-
-
-def five(path: Path, line: Line, since: datetime, until: datetime) -> tuple[Five, ...]:
-    """A line's five-minute bars starting from since up to, not including, until, oldest
-    first: its last week is the seven days up to now."""
-    rows = _read(path, line, FIVE, _seconds(since), _seconds(until))
-    return tuple(
-        Five(EPOCH + timedelta(seconds=at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), v)
-        for at, o, h, lo, c, v in rows
-    )
-
-
-def timed(path: Path, line: Line, span: str, since: datetime, until: datetime) -> tuple[Timed, ...]:
-    """A line's bars of one span starting from since up to, not including, until, oldest first."""
-    rows = _read(path, line, span, _seconds(since), _seconds(until))
-    return tuple(
-        Timed(
-            span, EPOCH + timedelta(seconds=at), Decimal(o), Decimal(h), Decimal(lo), Decimal(c), v
-        )
-        for at, o, h, lo, c, v in rows
-    )
-
-
-def sources(path: Path, line: Line, span: str) -> dict[Source, int]:
-    """How many of a line's bars of one span the store holds from each source."""
-    return {Source(name): count for name, count in _read(path, line, span, 0, 2**62, SOURCES)}
-
-
-def newest(path: Path, line: Line, span: str) -> tuple[int, Source] | None:
-    """A line's newest bar of one span as the store holds it: its moment (a daily bar's day as an
-    ordinal, else seconds since EPOCH) and the source it came from; none if it holds no bar."""
-    got = _read(path, line, span, 0, 2**62, NEWEST)
-    return (got[0][0], Source(got[0][1])) if got else None
 
 
 def keep(
@@ -523,52 +374,3 @@ def keep(
             gave = [f"{differ} bars held from another source differ, and gave way"] * (differ > 0)
             faults[line] = (*found, *gave)
     return faults
-
-
-def bridge(fives: Iterable[Five], after: date, before: date) -> list[Bar]:
-    """A daily bar for each day between two, of that day's five-minute bars: the first open,
-    the highest high, the lowest low, the last close, the volumes."""
-    days: dict[date, list[Five]] = {}
-    for five_ in sorted(fives, key=lambda bar: bar.start):
-        if after < five_.start.date() < before:
-            days.setdefault(five_.start.date(), []).append(five_)
-    return [
-        Bar(
-            day,
-            got[0].open,
-            max(b.high for b in got),
-            min(b.low for b in got),
-            got[-1].close,
-            sum(b.volume for b in got),
-        )
-        for day, got in days.items()
-    ]
-
-
-def bridged(path: Path, line: Line, day: date, shelf: Older, *given: Answer | None) -> Older:
-    """The shelf with a daily bar bridged from the five-minute bars held, for each session of the
-    thirty days before day that the shelf and every answer given lack (a line that trades too
-    thinly for any daily source to hold each day: 3LGO). Nothing held: the shelf as it was."""
-    held = {b.day for b in shelf or ()}
-    held |= {b.day for one in given if one and not isinstance(one, Refused) for b in one}
-    first = day - timedelta(30)
-    try:
-        fives = five(
-            path, line, datetime.combine(first, time(), UTC), datetime.combine(day, time(), UTC)
-        )
-    except (LookupError, FileNotFoundError):
-        return shelf  # no five-minute bar was ever kept for the line
-    fills = [b for b in bridge(fives, first - timedelta(1), day) if b.day not in held]
-    return [*(shelf or ()), *fills] if fills else shelf
-
-
-def rolled_day(path: Path, line: Line, day: date) -> Answer:
-    """The day's bar built from the five-minute bars held for it, or why none can be."""
-    start = datetime.combine(day, time(), UTC)
-    try:
-        fives = five(path, line, start, start + timedelta(1))
-    except (LookupError, FileNotFoundError):
-        return Refused("no five-minute bar was ever kept for the line")
-    return bridge(fives, day - timedelta(1), day + timedelta(1)) or Refused(
-        "no five-minute bar held for the day"
-    )
