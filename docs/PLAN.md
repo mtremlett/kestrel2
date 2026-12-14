@@ -527,7 +527,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: 11 to 13 Dec: the one file holding all three jobs was fixed eight times, for a stuck read, a note of who holds the store and a day in pence, and only grew.
       Done when: the writer's file holds no read for a caller and is at least a third shorter, the whole check is green with no test's meaning changed, and the two files together are no longer than the one was, but for their opening lines. A6 blind review. Model: sonnet.
       {id: data-price-reads-own-home; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-held-days-one-unit; files: desk/bars.py, desk/bars_read.py, manifest/data.toml, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_the_prices_reads_have_a_home_of_their_own_and_the_writer_only_writes}
-- [x] **The ten funds the four strategies are scored on are kept with their dividends in, beside their prices as traded** Must be true: each night the ten funds' dividend-adjusted history is taken whole from the free archive in one answer and kept under its own name beside the price as traded, as SPY's already is, never in place of it; a fund the archive refuses is named and the others are kept.
+- [x] **The ten funds the four strategies are scored on are kept with their dividends in, beside their prices as traded**
       {id: data-judge-funds-dividends-kept; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-broad-funds-held; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_traded}
 - [ ] **A line's old rows with dividends taken out are replaced by the archive's as-traded ones, so one history has one kind of price** Must be true: a command takes the lines that still hold rows from the old desk's store, a set number a run, asks the archive for each line's whole history once, and lets it replace those rows through the one writer; the broker's rows stand, every row replaced is kept as a correction, a day the archive lacks keeps its old row and is named. Nothing is deleted.
       Seen failing: 14 Dec, 1,021 lines read two million old rows with dividends taken out beside newer ones as traded; EWU read 23.60, 36.96, 23.80 on three days of February 2011, and 409 lines hold such a day.
@@ -1195,9 +1195,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-restop-sides-refusal-named; outcome: fl; evidence: his-2026-12-13; files: desk/restop.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost}
 - [x] **Every question the stop pass asks the broker goes through one door, in place of a guard written at each call**
       {id: money-one-door-for-every-stop-call; outcome: fl; evidence: his-2026-12-13; after: money-restop-sides-refusal-named; files: desk/restop.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_every_other_line_goes_on}
-- [x] **A stop the broker refuses at every round is told to him once a day for that line, and is still tried each time** Must be true: the first refusal of a line's stop that day sends him one message naming the line and why; later rounds try the stop again and keep it on the record, and send nothing more; another line's refusal, or the same line's on the next day, is told. No stop moves differently and no order changes.
-      Seen failing: 13 Dec: the review of the stop work found a stop refused at every round sends him a message each time, written by the daily round and the five-minute round; two cards in the PAPER book named files where it is not written, and the first was handed back unbuilt.
-      Done when: over several rounds with one line's stop refused each time there is one message for it that day, a second line's message and the next day's are both there, and every round test stands unchanged. New behaviour, titled a feature. A6 blind review. Model: sonnet.
+- [x] **A stop the broker refuses at every round is told to him once a day for that line, and is still tried each time**
       {id: money-refused-stop-told-once-a-day; outcome: fl; evidence: his-2026-12-13, records-root-blocker-row-158-a; after: money-one-door-for-every-stop-call; files: desk/rounds.py, desk/bar_rounds.py, tests/unit/test_rounds_restop.py; check: tests/unit/test_rounds_restop.py::test_a_stop_refused_at_every_round_is_told_once_that_day_for_its_line_and_still_tried}
 - [ ] **A day's list of blocked orders is added to, never swapped whole, so a file another program holds for a moment cannot end the desk's step** Must be true: each answer on a blocked order is added as a row to that day's list and the list in force is read from its rows, the last word on an order standing and one answered whole leaving it; a row cut short by a crash is named, never read as an order. What the desk reads from the list is the same as today for the same answers.
       Seen failing: 14 Dec 02:09, the pretend night died in its 47th world with no verdict on the 46 before it: the list is written to a second file and swapped in at every answer, and Windows refused one swap, though the desk held its own lock on it.
@@ -1665,12 +1663,11 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       {id: grid-judge-crash-read; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-market-read; files: lab/judge_crash.py, manifest/grid.toml, tests/unit/test_lab_judge_crash.py; check: tests/unit/test_lab_judge_crash.py::test_each_crash_is_read_against_the_whole_capital_and_one_never_traded_through_is_untested}
 - [x] **PLUMB 5b-i, tries: every rule ever tried is counted once, and the luck mark for that count is worked out**
       {id: grid-judge-tries-count; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-crash-read; files: lab/judge_tries.py, manifest/grid.toml, tests/unit/test_lab_judge_tries.py; check: tests/unit/test_lab_judge_tries.py::test_a_rule_with_its_settings_is_one_try_whatever_its_lines_folds_and_windows_and_the_mark_rises_with_the_count}
-- [x] **PLUMB 9b-i, size: histories drawn again from the daily book name the largest size that keeps the worst fall inside a limit** Must be true: one function takes the daily book, the limit, the share of histories that must stay inside it, the years to live and a seed. It draws the book's days again in runs, so days that move together stay together, with the average gain halved and the swings kept, and gives the largest size at which the worst fall stays inside the limit in that share of histories, rounded down to the next 5% and never above the most it is told the desk may hold, or no size, said plainly. The same seed gives the same size. It takes one daily book: several strategies held together are summed, day by day, by its caller.
-      Done when: on a planted book whose answer is worked out apart the size is the same; tripled swings give about a third of it, 20 of 20; a book that cannot stay inside at 5% is given no size; a larger limit never gives a smaller size; and with the gain not halved on purpose, it is seen to be caught. The 15% of the operator's ruling, its record and the pass or refusal are the PLUMB lane's card. A6 blind review. Model: opus.
+- [x] **PLUMB 9b-i, size: histories drawn again from the daily book name the largest size that keeps the worst fall inside a limit**
       {id: grid-judge-size-read; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-tries-count; files: lab/judge_survival.py, manifest/grid.toml, tests/unit/test_lab_judge_survival.py; check: tests/unit/test_lab_judge_survival.py::test_tripled_swings_give_a_third_of_the_size_and_the_gain_is_halved_before_any_history_is_drawn}
-- [x] **PLUMB 10a-i: each piece of a pass is kept under exactly what made it, so a stopped pass finds what is done and an edit redoes only what it touched** Must be true: one store keeps a piece of work, whatever it is, under a name made from everything that went into it, and gives it back only when every part of that name is the same. A piece is written aside and then put in place, so one cut short is never read as done; a piece that is damaged is named and made again, never trusted.
+- [x] **PLUMB 10a-i: each piece of a pass is kept under exactly what made it, so a stopped pass finds what is done and an edit redoes only what it touched**
       {id: grid-judge-kept-store; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-size-read; files: lab/judge_kept.py, manifest/grid.toml, tests/unit/test_lab_judge_kept.py; check: tests/unit/test_lab_judge_kept.py::test_a_piece_is_given_back_only_under_everything_that_made_it_and_one_cut_short_is_made_again}
-- [x] **PLUMB 11b-i: the other four strategies are written down as plain holdings before any score of them exists** Must be true: index pullback, month-end rebalancing flow, risk-balanced holding and turn of the month each say what they hold a day on the broad funds, long or in cash, decided at a close from that close and the days before it, with every setting a plain figure beside its published source and the place its author ran it. A rule that turns on the calendar is given the sessions' own dates. No real price is judged here.
+- [x] **PLUMB 11b-i: the other four strategies are written down as plain holdings before any score of them exists**
       {id: grid-judge-other-four-written; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-parity-read; files: lab/judge_strategies.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_reads_a_later_day}
 - [ ] **PLUMB 7-0, the markets of walk-forward: a planted market can be given ten settings to choose from** Must be true: a planted market can be asked for ten settings' own daily gains in one of three ways: none has an edge; one stretch of them has a true edge that holds through time; or the best one changes half-way. Asked for none of it, every market is the very one it was, to the last figure. These are asked for by name and stand on no board until their rung does.
       Seen failing: 14 Dec 08:30, walk-forward was turned back as over one session: today's markets plant only a rule with no settings.
@@ -1890,58 +1887,21 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
 - [x] **The board never judges a cell kept under other code**
       {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_cell_kept_under_other_code_is_named_never_judged}
-- [x] **A changed pinned dependency changes every cell's code version** (card writer, Thu 10 Dec 02:2x; STATUS GRID found, not fixed, "cell key leaves out"; canon B5, BT-04):
-      `cell.code_version` (lab/cell.py) hashes only the repository's files a module reaches, so a new pinned numpy in
-      `requirements.txt` reuses every kept cell as if nothing changed. Root: the digest takes the root's `requirements.txt`
-      bytes beside the files reached, one read through `_read`'s size-and-time memo. Gate, written first: in a tmp root,
-      editing `requirements.txt` alone changes `code_version`. Model: haiku.
+- [x] **A changed pinned dependency changes every cell's code version** (BT-04)
       {id: grid-code-version-pins; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_changed_pinned_dependency_changes_the_code_version}
-- [x] **Two passes never share the PC at once** (card writer, Thu 10 Dec 02:2x; R-GRID-1's "a pass can never take the PC down"; pattern 20):
-      `tune.run` (lab/tune.py) gives each pass 95% of the PC's memory and every free core, and a second pass (the week's,
-      a trawl) started while the first is running takes the same again: 190% between them. Root: `run` refuses by name,
-      before it touches the flag, a pass started while `autotune.json` is busy and renewed within twice REFRESH; a flag
-      older than that is a killed pass, named as today. Gate, written first: a pass started beside a fresh busy flag
-      raises naming the flag's time and runs no work. Model: sonnet.
+- [x] **Two passes never share the PC at once**
       {id: grid-tune-one-pass-at-once; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_started_beside_a_live_one_is_refused_by_name}
-- [x] **One rule's fault on a line leaves the line's other rules scored in the transfer study** (card writer, Thu 10 Dec 03:1x; pattern 20, one line's fault stops every line; canon A4 fail loudly):
-      `transfer.scorer`'s `score` (lab/transfer.py) judges every name of a line inside one `try`, so a `ladder.FAILED`
-      raised by one name's `rung.judge` or `ladder_parts._made` (an unproven row, a reproduction not made) turns every
-      name on that line, the five's included, into that one error. Root: the per-name judging catches `ladder.FAILED`
-      for its own name, its words kept; the line-wide catch stays only for the batch run and the bars read. Gate,
-      written first: a judge that raises for one name scores the line's other names as verdicts. Model: sonnet.
+- [x] **One rule's fault on a line leaves the line's other rules scored in the transfer study**
       {id: grid-transfer-one-rule-fault; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_one_rules_fault_on_a_line_leaves_its_other_rules_scored}
-- [x] **The batch's refusal of changed code names both code versions and the journal** (card writer, Thu 10 Dec 03:1x; canon A4, errors say what failed with which ids; pattern 10):
-      `batch.run` (lab/batch.py) refuses with "the code on disk has changed since this process loaded it" alone, so a
-      week or trawl pass's `why` line cannot tell which code the worker held, which main brought, or which ticker it
-      stopped. Root: the refusal names `cell.LOADED`, the disk's `cell.code_version()` and the journal's path, its
-      words kept. Gate, written first: a run after the code changes raises naming both versions and the journal.
-      Model: haiku.
+- [x] **The batch's refusal of changed code names both code versions and the journal**
       {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
-- [x] **A kept result is never reused under another Python** (card writer, Thu 10 Dec 04:5x; STATUS GRID found, not fixed, "Cell key leaves out Python version"; canon B5, BT-04):
-      `cell.code_version` (lab/cell.py) hashes the files a module reaches and the root's `requirements.txt`, but not the
-      interpreter, so a new Python reuses every kept cell as if nothing changed. Root: the digest takes `sys.version`
-      beside the pins, once a call. Every kept cell is run again once when this lands. Gate, written first: with
-      `sys.version` monkeypatched to another string, `code_version(tmp_path)` changes. Model: haiku.
+- [x] **A kept result is never reused under another Python** (BT-04)
       {id: grid-code-python-version; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_another_python_changes_the_code_version}
-- [x] **A set's chain names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5, every run records its commit; pattern 10):
-      `chain.report` (lab/chain.py) writes `<tag>-chain.json` and `.md` with the set, the status and the trial count, but
-      not the code that made them, so a chain made by old code is read as today's. `transfer.dated` already stamps its
-      study. Root: the json carries `"code": cell.code_version(module="lab.chain")` and the page's head line names it.
-      Gate, written first: a report in a tmp home writes a json whose `code` is that version, and the page names it.
-      Model: haiku.
+- [x] **A set's chain names the code that made it**
       {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
-- [x] **The trawl's board names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5; pattern 10):
-      `trawl_board.write` (lab/trawl_board.py) writes `winners` and `refused` only, so set TRAWL
-      (`lab/ladder_set_trawl.py`, which reads `winners` alone) cannot tell a board made by other code from today's.
-      Root: `write` adds a top-level `"code": cell.LOADED` beside the two lists. Gate, written first: a written board
-      reads back with `code` equal to `cell.LOADED`, and its winners are unchanged. Model: haiku.
+- [x] **The trawl's board names the code that made it**
       {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it}
-- [x] **The generic row of a rule the first rung cannot judge says so** (card writer, Thu 10 Dec 04:5x; pattern 10, a refusal in the wrong words; canon A4):
-      `trawl.board` (lab/trawl.py) asks `unproven` once a row and gives each line's row that refusal, but the row's
-      `generic` is still built from no surfaces and refused "under 2 lines with a whole surface: 0", hiding the
-      real reason. Root: `generic` takes the row's refusal and, when it has one, refuses the ALL row with
-      "the first rung cannot judge it: <refusal>" before pooling. Gate, written first: a board whose row
-      `published.proven` refuses has its generic row's reason naming that refusal. Model: sonnet.
+- [x] **The generic row of a rule the first rung cannot judge says so**
       {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
 - [x] **A garbled line in a pass's journal is refused naming the journal and its line** (card writer, Thu 10 Dec 05:3x; pattern 10, the silent failure; canon A4, errors say what failed with which ids):
       `batch.rows` and `batch._resume` (lab/batch.py) each parse the journal's lines with a bare `json.loads`, so one
@@ -3227,6 +3187,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Every daily rule the rule book knows stands in one set of ten, and a rule it does not know (Grimes, the wiring rule) is left out by name, never a fault** (re-cut of the set-aside rungs-desk-rules-in-tens, which failed BLOCKED because `rulebook.rules` (lab/rulebook.py, GRID's) does not know GRIMES or WIRING and a set holding them faults at lab/cell.py:67; this cut changes only `lab/ladder_set_tens.py`, asks the rule book and never edits it; his Sat 12 Dec "i think we have over 100 strategies to test"; LAD-03). ema_9_21 is a WIRING rule, never an A-GATE candidate, and the intraday pair wait for their own set.
   Deletes: no test
   {id: rungs-tens-known-rules-only; outcome: ag; waits: 2026-12-15; evidence: his-2026-12-12, LAD-03; files: lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_the_rule_book_does_not_know_is_named_and_left_out_of_the_tens_never_faulted}
+- [ ] **Each strategy is asked the years rung on its own book, on the funds' own dates** Must be true: the board asks each of the four strategies whether its last five whole calendar years together stand above nothing with none of them two errors below, reading the years from the funds' own session dates and never made-up ones, and the costs and luck answers do not change. Seen failing: 14 Dec 08:40, the years rung stood on planted markets and the board still asked the strategies only two rungs, calling the rest still to come. Done when: through the command, a strategy whose edge died five years ago fails its years and one with a lasting edge passes them.
+  {id: rungs-board-asks-years; outcome: ag; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; evidence: his-2026-12-13, LAD-01; check: tests/unit/test_lab_judge_board.py::test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ago}
+- [ ] **The luck mark the strategies are judged at is the one the count of tries sets** Must be true: the command is handed the count of every rule tried, and the luck answer and the figure printed beside it use the mark that count sets, never under 3.16; with one try every answer is as before. Seen failing: 14 Dec 08:40, the board judged luck at 3.16 whatever the count of tries. Done when: through the command, a strategy that passes at one try fails once the count of tries is raised, and its row prints the raised mark.
+  {id: rungs-board-luck-mark-from-tries; outcome: ag; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; evidence: his-2026-12-13, LAD-01; check: tests/unit/test_lab_judge_board.py::test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at}
 
 ## Phase 5 — the edge
 
