@@ -14,6 +14,7 @@ or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every
 from __future__ import annotations
 
 import csv
+import io
 import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -35,6 +36,9 @@ OPERATOR = "the operator"  #: who calls a halt by hand, and may lift any
 GAP_CALLER = "gap"  #: who calls the halt for a stop's sale that gapped past the loss limit
 ALONE, EITHER = "the operator alone", "whoever called it, or the operator"  #: who may lift one
 LISTED = ("order_id", "blocker", "filled", "reason")
+ANSWERED_WHOLE = (
+    "ANSWERED_WHOLE"  #: the blocker column of a row that says an order was answered whole
+)
 HALT_USAGE = 'usage: python -m desk.halt <records folder> call|lift "<why, in his words>"'
 
 
@@ -226,24 +230,51 @@ def said(root: Path, day: date) -> str | None:
 
 
 def note(root: Path, day: date, blocked: Iterable[Blocked], whole: Iterable[str] = ()) -> None:
-    """ADD A MORNING'S ANSWERS TO ITS LIST. One blocked is listed in place of any answer it
-    had before; one answered whole (by its order's id) leaves the list; what was answered
-    before and is not answered now stays. So a morning run again, or one that died, loses
-    nothing. The list is there from the first call, for a morning on which none is blocked."""
-    path, blocked = root / BLOCKED / f"{day}.csv", list(blocked)
-    gone = {*whole, *(b.order_id for b in blocked)}
-    listed = [b for b in _listed(path) if b.order_id not in gone] + blocked
-    _keep(path, LISTED, ((b.order_id, b.blocker.name, b.filled, b.reason) for b in listed))
+    """ADD A MORNING'S ANSWERS TO ITS LIST, each as a row added to the end of the day's file, never
+    the file swapped whole. The list in force is read from the rows: an order's last row is its
+    answer, and one answered whole (by its order's id) leaves it. What was answered before and is
+    not answered now stays. So a morning run again, or one that died, loses nothing. The list is
+    there from the first call, for a morning on which none is blocked."""
+    path = root / BLOCKED / f"{day}.csv"
+    rows = [*((i, ANSWERED_WHOLE, 0, "") for i in whole), *(_row_of(b) for b in blocked)]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _locked(path, write=True):
+        if path.exists():
+            _listed_rows(path, _read(path, LISTED))  #: a list that is not the desk's takes no row
+        with path.open("a", newline="", encoding="utf-8") as out:
+            writer = csv.writer(out)
+            if out.tell() == 0:
+                writer.writerow(LISTED)
+            writer.writerows(rows)
+
+
+def _row_of(b: Blocked) -> tuple[str, str, int, str]:
+    """A blocked order as the row that answers for it."""
+    return b.order_id, b.blocker.name, b.filled, b.reason
+
+
+def _listed_rows(path: Path, rows: list[list[str]]) -> list[Blocked]:
+    """The list in force from a day's rows: each order stands as its last row, in the order of
+    those last rows; a row for an order answered whole removes it; a row cut short is named."""
+    found: dict[str, Blocked] = {}
+    for number, row in enumerate(rows, start=2):
+        try:
+            order, name, filled, why = row
+            found.pop(order, None)
+            if name != ANSWERED_WHOLE:
+                found[order] = Blocked(order, Blocker[name], int(filled), why)
+        except (KeyError, ValueError) as fault:
+            raise ValueError(
+                f"{path}: row {number} {row!r} is not a row of the desk's blockers: {fault!r}"
+            ) from fault
+    return list(found.values())
 
 
 def _listed(path: Path) -> list[Blocked]:
     """A morning's list as it is kept; none kept yet is none listed, for whoever adds to it."""
     if not path.exists():
         return []
-    try:
-        return [Blocked(o, Blocker[b], int(n), why) for o, b, n, why in _rows(path, LISTED)]
-    except (KeyError, ValueError) as fault:
-        raise ValueError(f"{path}: not a list of the desk's blockers: {fault!r}") from fault
+    return _listed_rows(path, _rows(path, LISTED))
 
 
 def stopped(root: Path, day: date) -> int | None:
@@ -311,8 +342,17 @@ def _locked(path: Path, write: bool) -> Iterator[None]:
 
 def _rows(path: Path, names: tuple[str, ...]) -> list[list[str]]:
     """A kept file's rows under its own names, or an error: never a file read as empty."""
-    with _locked(path, write=False), path.open(newline="", encoding="utf-8") as kept_file:
-        rows = list(csv.reader(kept_file))
+    with _locked(path, write=False):
+        return _read(path, names)
+
+
+def _read(path: Path, names: tuple[str, ...]) -> list[list[str]]:
+    """The same, the caller holding the file's lock."""
+    with path.open(newline="", encoding="utf-8") as kept_file:
+        text = kept_file.read()  # bounded: one day's halts or blocked orders
+    if text and not text.endswith("\n"):
+        raise ValueError(f"{path}: its last row {text.splitlines()[-1]!r} is cut short")
+    rows = list(csv.reader(io.StringIO(text, newline="")))
     if rows[:1] != [list(names)]:
         raise ValueError(f"{path}: not the desk's record of halts and blockers")
     return rows[1:]
