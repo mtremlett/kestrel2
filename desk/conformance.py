@@ -371,11 +371,17 @@ def _settled(
     return tuple(settle(root, broker, door, account, now.date(), f"{now:%H%M}"))
 
 
-def _whole(root: Path, market: str, now: datetime, door: paper.Door) -> paper.Account:
-    """The account as the broker gives it; a read that gets no end keeps every message the broker
-    did send, with its time, beside the run's record, then ends as it did."""
+def _whole(
+    root: Path, market: str, clock: Callable[[], datetime], door: paper.Door
+) -> tuple[paper.Account, str]:
+    """The account as the broker gives it, and what to say when it took over ten seconds (the run
+    then sends nothing); a read that gets no end keeps every message the broker did send, with its
+    time, beside the run's record, then ends as it did."""
+    now = clock()
     try:
-        return paper.whole(door)
+        account = paper.whole(door)
+        took = (clock() - now).total_seconds()
+        return account, f"the gateway took {took:.0f} seconds to answer" * (took > 10)
     except TimeoutError as silent:
         if heard := getattr(silent, "__notes__", []):
             kept = root / f"silence-{market}-{now:%Y%m%d-%H%M}.txt"
@@ -400,7 +406,9 @@ def trade(
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
-    account = _whole(root, market, now, door)
+    account, slow = _whole(root, market, clock, door)
+    if slow:
+        return False, BARRED.format(market) + slow
     caught = _caught_up(root, placing.Paper(listings, root, clock, door))
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
@@ -415,9 +423,7 @@ def trade(
         return False, BARRED.format(market) + _not_quiet(found, settled)
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
-        return False, NOTHING.format(
-            market, NO_LINE_FREE
-        ) + NOT_MADE  #: a run it could not make is a failure
+        return False, NOTHING.format(market, NO_LINE_FREE) + NOT_MADE  #: not made is a failure
     try:  #: with no price of today nothing can be sized: the run was not made, so it fails
         run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     except Unpriced as unpriced:
