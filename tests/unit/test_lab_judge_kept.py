@@ -54,11 +54,34 @@ def test_a_piece_is_given_back_only_under_everything_that_made_it_and_one_cut_sh
         other = {**pieces[0], key: "changed"}
         assert Store(root).keep(other, lambda: b"new").came is Came.MADE
         assert Store(root).keep(pieces[1], lambda: b"never").came is Came.GIVEN
-    # a piece cut short, altered, or copied under another name is named and never given back
-    blob = (root / f"{Store(root).keep(pieces[0], lambda: b'x').name}.piece").read_bytes()
-    victim = root / f"{Store(root).keep(pieces[2], lambda: b'x').name}.piece"
-    for bad in (blob[: len(blob) // 2], blob[:-1] + b"?", blob, b""):
+    # a piece cut short or altered under its own name is named and never given back
+    victim_store = Store(root)
+    name = victim_store.keep(pieces[2], lambda: b"x" * 50).name
+    victim = root / f"{name}.piece"
+    whole = victim.read_bytes()
+    foreign = (root / f"{Store(root).keep(pieces[0], lambda: b'x').name}.piece").read_bytes()
+    flipped = whole[:-1] + bytes([whole[-1] ^ 1])
+    for bad in (whole[:-1], whole[:100], flipped, whole + b"?", foreign, b""):
         victim.write_bytes(bad)
         got = Store(root).keep(pieces[2], lambda: b"remade")
         assert (got.came, got.data) == (Came.REMADE, b"remade")
         assert Store(root).keep(pieces[2], lambda: b"never").data == b"remade"
+
+
+def test_a_pass_killed_after_its_piece_was_written_aside_finds_nothing_at_the_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A kill between the write aside and the link leaves a stray file that is never read."""
+
+    def killed(*_: object) -> None:
+        raise KeyboardInterrupt("killed")
+
+    with monkeypatch.context() as m:
+        m.setattr("lab.judge_kept.os.link", killed)
+        with pytest.raises(KeyboardInterrupt):
+            Store(tmp_path).keep(PARTS, lambda: b"data")
+    assert not list(tmp_path.glob("*.piece"))
+    name = Store(tmp_path).keep(PARTS, lambda: b"data").name
+    (tmp_path / f"{name}.piece").unlink()
+    (tmp_path / f"{name}.1.aside").write_bytes(b"data")  # a stray left by a hard kill
+    assert Store(tmp_path).keep(PARTS, lambda: b"fresh").came is Came.MADE
