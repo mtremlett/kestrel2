@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pytest
@@ -426,6 +426,26 @@ def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(
     monkeypatch.setattr(judge_years, "LAST_YEARS", 20)  #: every year read, on purpose
     caught = sum(judge.lasting(m, dict(marks)) for m in worlds["dead"])
     assert caught > 10, "reading every year, the dead edge passes on its early years"
+
+
+def test_the_years_rung_judges_a_book_on_the_dates_it_is_handed() -> None:
+    """A book handed real session days with a part year at its start passes on them; a gap of
+    three weeks in one year makes it a part, so the last five whole years are not each the year
+    after the one before and the rung refuses; made-up days give the old answer."""
+    marks = dict(judge.DOOR_COLUMNS["years"][0])
+    days = tuple(d for n in range(2900) if (d := date(2014, 6, 2) + timedelta(n)).weekday() < 5)
+    days = days[: days.index(date(2021, 12, 31)) + 1]
+    noise = np.random.default_rng(7).standard_normal(len(days))
+    book = judge_book.Book((), 0.0004 + 0.01 * noise)
+    assert judge.stands_years(book, days, marks)
+    holed = tuple(d for d in days if not date(2019, 6, 1) <= d <= date(2019, 6, 25))
+    gap = judge_book.Book(
+        (), np.delete(book.returns, [days.index(d) for d in days if d not in holed])
+    )
+    assert not judge.stands_years(gap, holed, marks)
+    world = judge.market(0, judge.YEARLY["years-edge"])
+    sign, _ = judge.sign_book(world)
+    assert judge.lasting(world, marks) == judge.stands_years(sign, dates(SESSIONS)[1:], marks)
 
 
 def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw() -> None:
