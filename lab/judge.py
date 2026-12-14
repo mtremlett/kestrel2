@@ -12,8 +12,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_book, judge_costs, judge_inputs, judge_luck, judge_tries
-from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, Plant, World, make
+from lab import judge_book, judge_costs, judge_inputs, judge_luck, judge_tries, judge_years
+from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, Plant, World, dates, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
 PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
@@ -154,6 +154,7 @@ def row(
     open_ = [(r, run(r)) for r in up]
     cells = "; ".join(
         f"{r.name} {'yes' if got else 'no'} ({', '.join(f'{k} {v}' for k, v in r.marks)})"
+        + WEAK_SAID.get(r.name, "")
         for r, got in open_
     )
     to_come = len((set(OWNER.values()) | {r.name for r in rungs}) - {r.name for r, _ in open_})
@@ -336,6 +337,30 @@ def chance(world: World, marks: dict[str, float]) -> bool:
 
 LUCK = Rung("luck", (("mark", 3.16),), chance, LUCKY)  #: 3.16: the root of ten years
 
+YEARLY = {"dead": Plant(None, fault="dead"), "years-none": Plant(None)}
+YEARLY |= {"years-edge": Plant(1.0), "years-four": Plant(1.0, years=4)}
+#: an edge of 2.0 turned to a loss of -0.7 five years ago, none, a true 1.0, and four years only
+OWNER["years-four"] = "years"
+WEAK_SAID = {"years": " [weak: no edge passes about half, never read alone]"}  #: the row says so
+
+
+def lasting(world: World, marks: dict[str, float]) -> bool:
+    """The years rung: the sign book's last five whole calendar years together stand above the
+    floor (nothing) in errors and none of them is at the worst mark (-2) or below; fewer than five
+    whole years is too short to say, never a pass."""
+    book, _ = sign_book(world)
+    got = judge_years.read(book, dates(world.returns.shape[1])[1:])
+    last = [y.span.errors for y in got.years if y.whole][-judge_years.LAST_YEARS :]
+    together = got.last_five.errors if got.last_five else None
+    return (
+        together is not None
+        and together > marks["floor"]
+        and all(e is not None and e > marks["worst"] for e in last)
+    )
+
+
+YEARS_RUNG = Rung("years", (("floor", 0.0), ("worst", -2.0)), lasting, YEARLY)
+
 WRITTEN: tuple[Rung, ...] = (
     COSTS,
     LUCK,
@@ -348,6 +373,15 @@ DOOR_COLUMNS: dict[str, Column] = {  #: each rung's column, filled before the ru
     "luck": (  #: no edge refused in 99 of 100; an edge passes in 80 of 200 or more
         LUCK.marks,
         {"luck-none": Answer(False, 0.99, 200), "luck-edge": Answer(True, 0.4, 200)},
+    ),
+    "years": (  #: a weak rung: no edge passes in 75 to 115 of 200, about half (fixed beforehand)
+        YEARS_RUNG.marks,
+        {
+            "dead": Answer(False, 0.8, 50),
+            "years-none": Answer(True, 0.375, 200),
+            "years-edge": Answer(True, 0.9, 200),
+            "years-four": Answer(False, 1.0, 20),
+        },
     ),
 }
 
