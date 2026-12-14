@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib
 import pkgutil
 from collections.abc import Callable, Iterable
+from types import ModuleType
 from typing import NamedTuple
 
 from lab.worlds import Plant, World
@@ -43,12 +44,36 @@ class Placed(NamedTuple):
     owns: dict[str, str]  #: each market only this rung must refuse -> its name
 
 
-def discover(package: str = "lab") -> tuple[Placed, ...]:
-    """Every `judge_rung_*` module of the package, in the place each gives itself."""
+class Sided(NamedTuple):
+    """A rung file's gift when its rung is read apart from the board: its name, its column, the
+    markets only it must refuse and the words its row adds."""
+
+    name: str
+    column: Column
+    owns: dict[str, str]
+    weak: str = ""
+
+
+def modules(package: str = "lab") -> list[ModuleType]:
+    """Every `judge_rung_*` module of the package."""
     found = importlib.import_module(package)
-    modules = pkgutil.iter_modules(found.__path__)
-    names = sorted(m.name for m in modules if m.name.startswith("judge_rung_"))
-    return ordered(importlib.import_module(f"{package}.{n}").placed() for n in names)
+    names = sorted(m.name for m in pkgutil.iter_modules(found.__path__))
+    return [importlib.import_module(f"{package}.{n}") for n in names if n.startswith("judge_rung_")]
+
+
+def discover(package: str = "lab") -> tuple[Placed, ...]:
+    """Every rung file's `placed()`, in the place each gives itself."""
+    return ordered(m.placed() for m in modules(package) if hasattr(m, "placed"))
+
+
+def sides(package: str = "lab") -> tuple[Sided, ...]:
+    """Every rung file's `sided()`: rungs the board does not ask, with their column and owners."""
+    return tuple(m.sided() for m in modules(package) if hasattr(m, "sided"))
+
+
+def probes(package: str = "lab") -> dict[str, Plant]:
+    """Every rung file's `BOARD_ROW`: a planted market the board shows a strategy on."""
+    return dict(m.BOARD_ROW for m in modules(package) if hasattr(m, "BOARD_ROW"))
 
 
 def ordered(placed: Iterable[Placed]) -> tuple[Placed, ...]:

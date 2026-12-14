@@ -65,5 +65,5 @@ def placed() -> Placed:
         2,
         LUCK,
         {"luck-none": Answer(False, 0.99, 200), "luck-edge": Answer(True, 0.4, 200)},
-        {"luck-none": "luck"},
+        {"luck-none": "luck", "copies": "luck"},
     )
