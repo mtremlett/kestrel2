@@ -241,3 +241,35 @@ def test_the_head_starts_ask_held_and_go_line_by_line_through_one_door(tmp_path:
     assert headstart_hours.enter(BA, (one,), path, "1h", Source.STOOQ_HOURLY).startswith("BA: 1 ")
     assert headstart_days.held(path, BA, "1h", Source.STOOQ_HOURLY)
     assert not hasattr(headstart_hours, "held") and not hasattr(headstart_hours, "main")
+
+
+def test_the_research_lists_old_rows_are_replaced_so_many_a_run_and_the_next_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    names = ("AAA", "BBB", "CCC", "DDD", "EEE")
+    research = [Line(n, "US", "USD", 1) for n in names]
+    day = date(2011, 2, 1)
+    with bars.writing(path, Source.DATABASE) as old:
+        for line in (*research, spy):
+            old.days(line, [Bar(day, Decimal(10), Decimal(11), Decimal(9), Decimal(10), 5)])
+    asked: list[str] = []
+
+    def whole(line: Line) -> Refused | list[Bar]:
+        asked.append(line.symbol)
+        if line.symbol == "BBB":
+            return Refused("the archive was busy")
+        return [Bar(day, Decimal(20), Decimal(21), Decimal(19), Decimal(20), 5)]
+
+    lines = [research[0], research[1], spy, *research[2:]]
+    first = headstart_days.research(path, lines, whole, 2)
+    assert asked == ["AAA", "BBB"] and first[0] == ["AAA: 1 days"]
+    assert "BBB: the archive was refused" in first[1][0]
+    second = headstart_days.research(path, lines, whole, 2)
+    assert asked == ["AAA", "BBB", "CCC", "DDD"] and second == (["CCC: 1 days", "DDD: 1 days"], [])
+    headstart_days.research(path, lines, whole, 2)
+    assert headstart_days.research(path, lines, whole, 2) == ([], [])
+    assert asked == ["AAA", "BBB", "CCC", "DDD", "EEE"], "a refused line is not asked again"
+    assert all(source is Source.ARCHIVE for source in bars.by_day(path, research[0]).values())
+    assert bars.by_day(path, spy)[day] is Source.DATABASE, "a traded line is left alone"
