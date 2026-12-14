@@ -41,3 +41,6 @@ def placed() -> Placed:
         {"costs-3": Answer(True, 0.97, 200), "costs-1.5": Answer(False, 0.97, 200)},
         {"costs-1.5": "costs"},  #: an edge of one and a half times its costs, thinner than twice
     )
+
+
+BOARD_ROW = ("planted-costs-3", COSTED["costs-3"])  #: the board's strategy: 3 times its costs

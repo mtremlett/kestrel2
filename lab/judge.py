@@ -12,39 +12,19 @@ from typing import NamedTuple
 
 import numpy as np
 
-from lab import (
-    judge_book,
-    judge_inputs,
-    judge_luck,
-    judge_rung,
-    judge_tries,
-    judge_walk,
-    judge_years,
-)
+from lab import judge_inputs, judge_rung
 from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
 from lab.judge_rung import Rung as Rung
-from lab.judge_rung_costs import COSTED as COSTED  #: the costs rung's door
-from lab.judge_rung_costs import COSTS as COSTS
-from lab.judge_rung_costs import paid as paid
-from lab.judge_rung_luck import LUCK as LUCK  #: the luck rung's door
-from lab.judge_rung_luck import LUCKY as LUCKY
-from lab.judge_rung_luck import TOO_GOOD as TOO_GOOD
-from lab.judge_rung_luck import sign_book as sign_book
-from lab.judge_rung_luck import stands as stands
-from lab.judge_rung_luck import too_good as too_good
 from lab.worlds import (
     BROKEN,
     FALSE,
     HISTORY,
     MENDED,
-    SETTINGS,
     YEAR,
     Plant,
-    SettingsMarket,
     World,
-    dates,
     make,
 )
 
@@ -178,9 +158,10 @@ def row(
 OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
-OWNER |= dict(dead="years", early="walk", copies="luck", rare="survival")
+OWNER |= dict(rare="survival")
 PLACED = judge_rung.discover()  #: every rung file, in its place: a new rung is a new file
-OWNER |= judge_rung.owners(PLACED)
+SIDED = judge_rung.sides()  #: rungs read apart from the board, each its own file's gift
+OWNER |= judge_rung.owners(PLACED) | {w: n for s in SIDED for w, n in s.owns.items()}
 #: the one rung that must refuse each planted market (a pence line: the command, before any rung)
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 
@@ -276,108 +257,15 @@ def render(table: Board) -> str:
     )
 
 
-YEARLY = {"dead": Plant(None, fault="dead"), "years-none": Plant(None)}
-YEARLY |= {"years-edge": Plant(1.0), "years-four": Plant(1.0, years=4)}
-#: an edge of 2.0 turned to a loss of -0.7 five years ago, none, a true 1.0, and four years only
-OWNER["years-four"] = "years"
-WEAK_SAID = {"years": " [weak: no edge passes about half, never read alone]"}  #: the row says so
-
-
-def stands_years(book: judge_book.Book, days: tuple[date, ...], marks: dict[str, float]) -> bool:
-    """The years rung on a book and the dates it is handed (made-up days or a fund's real sessions):
-    its last five whole calendar years together stand above the floor (nothing) in errors and none
-    of them is at the worst mark (-2) or below; fewer than five whole years: never a pass."""
-    got = judge_years.read(book, days)
-    last = [y.span.errors for y in got.years if y.whole][-judge_years.LAST_YEARS :]
-    together = got.last_five.errors if got.last_five else None
-    ok = all(e is not None and e > marks["worst"] for e in last)
-    return together is not None and together > marks["floor"] and ok
-
-
-def lasting(world: World, marks: dict[str, float]) -> bool:
-    """The years rung's answer for a market: its sign book on the market's own days."""
-    return stands_years(sign_book(world)[0], dates(world.returns.shape[1])[1:], marks)
-
-
-YEARS_RUNG = Rung("years", (("floor", 0.0), ("worst", -2.0)), lasting, YEARLY)
-
-MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and error), bars a year
-OWN_YEARS = 10  #: the first ten years are only ever chosen on; the rest are the walk's windows
-SET = tuple(range(1, SETTINGS + 1))  #: setting n holds line n-1 whole
-
-
-def monthly(market: SettingsMarket) -> judge_walk.Grid:
-    """A market of settings as closes: a line a setting, a month's close a bar, whole pence."""
-    gains = market.gains[:, : market.gains.shape[1] // MONTH * MONTH]
-    months = gains.reshape(len(gains), -1, MONTH).sum(axis=2)
-    closes: judge_walk.Grid = np.round(1e6 * np.exp(np.cumsum(months, axis=1))).astype(np.int64).T
-    return closes
-
-
-def holds(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
-    """The walk's strategy: setting n holds the whole of line n-1, taken, from the first bar."""
-    held = np.zeros(closes.shape, dtype=np.int64)
-    held[:, setting - 1] = judge_book.TAKEN
-    return held
-
-
-def walked(market: SettingsMarket, settings: tuple[int, ...] = SET) -> judge_walk.Walk:
-    """Each year after the tenth chosen on the years before it alone, by the walk that stands."""
-    closes = monthly(market)
-    windows = tuple(
-        judge_walk.Window(f"y{y}", y * MONTHS, (y + 1) * MONTHS)
-        for y in range(OWN_YEARS, len(closes) // MONTHS)
-    )
-    return judge_walk.walk(closes, holds, settings, windows, CAPITAL, judge_book.Costs())
-
-
-def fitted(
-    market: SettingsMarket, marks: dict[str, float], settings: tuple[int, ...] = SET
-) -> bool:
-    """The walk-forward rung: the years not chosen on, joined, stand above nothing at the mark
-    (raised by every setting tried, one try each, never under the rung's own); a yearly Sharpe over
-    `TOO_GOOD` is stopped; nothing chosen (one setting) is no proof, never a second one."""
-    got = walked(market, settings)
-    if not got.steps[0].picked:
-        return False
-    tries = [judge_tries.Try("setting", (("n", s),)) for s in settings]
-    mark = max(marks["mark"], judge_tries.mark(judge_tries.count(tries)))
-    read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
-    r = got.joined.returns
-    wild = float(r.std()) > 0 and float(r.mean() / r.std()) * MONTHS**0.5 > TOO_GOOD
-    return isinstance(read, judge_luck.Read) and read.figure >= mark and not wild
-
-
-def told(settings: tuple[int, ...]) -> str:
-    """What the row says of a walk: with one setting nothing was chosen, so it is no proof."""
-    return "" if len(settings) > 1 else " [walk: nothing was chosen, no proof]"
-
-
-WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
-
 WRITTEN: tuple[Rung, ...] = tuple(p.rung for p in PLACED)  #: the rungs the board asks of strategies
-DOOR_COLUMNS: dict[str, Column] = judge_rung.columns(
-    PLACED
-) | {  #: each rung's column, filled before
-    "years": (  #: a weak rung: no edge passes in 75 to 115 of 200, about half (fixed beforehand)
-        YEARS_RUNG.marks,
-        {
-            "dead": Answer(False, 0.8, 50),
-            "years-none": Answer(True, 0.375, 200),
-            "years-edge": Answer(True, 0.9, 200),
-            "years-four": Answer(False, 1.0, 20),
-        },
-    ),
-    "walk": (  #: none refused 99 in 100, a stretch passes 1 in 5 (pilot 5000-5099: 0, 29)
-        WALK_MARKS,
-        {"none": Answer(False, 0.99, 200), "stretch": Answer(True, 0.2, 200)},
-    ),
-}
+DOOR_COLUMNS: dict[str, Column] = judge_rung.columns(PLACED) | {s.name: s.column for s in SIDED}
+WEAK_SAID = {s.name: s.weak for s in SIDED if s.weak}  #: the row says so
+PROBES = judge_rung.probes()  #: the markets the board shows a strategy on
 
 
-def planted_costs_3(rung: Rung) -> bool:
-    """The board's one strategy so far: a planted edge of three times its costs, asked of a rung."""
-    return rung.judge(market(0, COSTED["costs-3"]), dict(rung.marks))
+def probed(plant: Plant) -> Callable[[Rung], bool]:
+    """The board's strategy: a planted market, asked of a rung."""
+    return lambda rung: rung.judge(market(0, plant), dict(rung.marks))
 
 
 def main(argv: list[str]) -> int:
@@ -394,7 +282,8 @@ def main(argv: list[str]) -> int:
         sys.stdout.write(("right" if ok else "wrong") + chr(10))
         return 0 if ok else 1
     sys.stdout.write(render(board(WRITTEN)) + chr(10))
-    sys.stdout.write(show("planted-costs-3", WRITTEN, DOOR_COLUMNS, planted_costs_3) + chr(10))
+    for name, plant in PROBES.items():
+        sys.stdout.write(show(name, WRITTEN, DOOR_COLUMNS, probed(plant)) + chr(10))
     go(
         WRITTEN,
         DOOR_COLUMNS,
