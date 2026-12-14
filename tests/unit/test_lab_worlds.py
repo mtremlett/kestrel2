@@ -238,6 +238,9 @@ def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_give
     assert plain.returns.tobytes() == same.returns.tobytes()
     assert plain.prices.tobytes() == same.prices.tobytes()
     assert make(3, Plant(None, fault="pence")).prices.shape == (LINES, SESSIONS)
+    paid = make(3, Plant(1.0, years=16, swings=3.0, cash=0.04)).returns
+    unpaid = make(3, Plant(1.0, years=16, swings=3.0)).returns
+    assert np.allclose(paid - unpaid, 0.04 / 252, rtol=0, atol=1e-12)  #: every line, every day
     edges = []
     for seed in range(60):
         w = make(seed, Plant(1.0, years=16, swings=3.0, cash=0.04))
