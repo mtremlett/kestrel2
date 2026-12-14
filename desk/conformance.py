@@ -62,6 +62,7 @@ from desk import conformance_tape as tape
 from desk.conformance_parts import (
     BOUGHT,
     NO_FILL,
+    NO_FILL_UNTRIED,
     SKIPPED,
     Unpriced,
     known,
@@ -304,6 +305,24 @@ def _told(
     return said + AMISS.format("; ".join(failed), state, first) * bool(failed)
 
 
+def _part(rows: Sequence[Sequence[str]]) -> tuple[str, list[str]]:
+    """What the run did not try: its line's words (empty when every step was tried) and the steps
+    not tried, each by name; the unfilled buys are the broker's answer, named, never a failure."""
+    unfilled = [row[1] for row in rows[1:] if row[2].startswith(NO_FILL)]
+    untried = [row[1] for row in rows[1:] if row[2].startswith(NO_FILL_UNTRIED)]
+    said = tape.PART.format("; ".join(unfilled) or "none", "; ".join(untried))
+    return said * bool(untried), untried
+
+
+def _closed(
+    note: Callable[[str, str], None], rows: Sequence[Sequence[str]], failed: list[str]
+) -> tuple[str, list[str]]:
+    """The run's last row, whole, part or failed, and what _part says of it."""
+    part, untried = _part(rows)
+    note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else part.strip() or "whole")
+    return part, untried
+
+
 def _own(root: Path) -> dict[str, int]:
     """What this run's own book holds, by the broker's name for each line."""
     held = book.positions(root)
@@ -392,10 +411,11 @@ def trade(
     rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
-    note(WHOLE, f"{FAILED}at: {'; '.join(failed)}" if failed else "whole")
-    counts = (market, len(beside) - len(failed), len(beside), run.second.line.symbol, record)
+    part, untried = _closed(note, rows, failed)
+    done = len(beside) - len(failed) - len(untried)
+    counts = (market, done, len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)
-    return not (failed or fault), _told(counts, seed, failed, rows) + fault
+    return not (failed or fault), _told(counts, seed, failed, rows) + part + fault
 
 
 def main(

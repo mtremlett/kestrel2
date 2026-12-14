@@ -40,8 +40,8 @@ from desk.day_parts import standing as standing
 from desk.day_send import _answer as _answer
 from desk.day_send import _holders as _holders
 from desk.day_send import _send as _send
-from desk.day_send import _sold as _sold
 from desk.day_send import refusal as refusal
+from desk.day_send import sold_refusal as sold_refusal
 from desk.day_told import RISK_FREE as RISK_FREE
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
@@ -576,10 +576,8 @@ def _buy(
     now, name = book.positions(root), order_id_of(d)
     if no := refusal(root, name, line, now, bars, by_symbol or {}):
         return book.Sent(name, 0, *no)
-    if d.symbol in _sold(root, day, False):
-        return book.Sent(
-            name, 0, f"{name}: not sent, {d.symbol} was sold this morning", Blocker.HELD
-        )
+    if no := sold_refusal(root, name, d.symbol, day, ("desk",)):
+        return book.Sent(name, 0, *no)
     try:
         mine = book.side(root, now, name)
         order = size(d, line, *price, settings, mine, market, traded_value(bars, price[1]))

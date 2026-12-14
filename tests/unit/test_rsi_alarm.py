@@ -1,0 +1,66 @@
+"""The RSI alarm: finished fifteen-minute bars only, one alarm per entry, 70 and 40 exactly none."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+from desk.rollup import Candle
+from desk.rsi_alarm import FIFTEEN, Zone, read
+
+OPEN = datetime(2026, 12, 14, 14, 30, tzinfo=UTC)
+
+
+def bars(*steps: int, start: int = 100) -> list[Candle]:
+    """A line closing at `start`, then moving by each step, one fifteen-minute bar a step."""
+    out, close = [], Decimal(start)
+    for n, step in enumerate([0, *steps]):
+        close += step
+        out.append(Candle(OPEN + n * FIFTEEN, close, close, close, close, 1, "test"))
+    return out
+
+
+def after(series: list[Candle]) -> datetime:
+    """The moment its last bar has just finished."""
+    return series[-1].start + FIFTEEN
+
+
+def zones(series: list[Candle], now: datetime | None = None) -> list[Zone]:
+    return [a.zone for a in read("X", series, now or after(series)).alarms]
+
+
+WAVE = [1, -1] * 8  #: sixteen bars wavering: RSI near 50, between the lines
+
+
+def test_a_line_entering_overbought_or_oversold_on_a_finished_bar_alarms_once_until_it_comes_back(  # noqa: E501 - the check is named by the card
+) -> None:
+    climb, stay, back = [4] * 6, [1] * 3, [-4] * 3 + [1, -1] * 6  #: back is between the lines
+    assert zones(bars(*WAVE, *climb, *stay)) == [Zone.OVERBOUGHT]  #: staying over 70: once
+    assert zones(bars(*WAVE, *climb, *stay, *back)) == [Zone.OVERBOUGHT]
+    assert zones(bars(*WAVE, *climb, *stay, *back, *climb)) == [Zone.OVERBOUGHT] * 2
+    sink, rise = [-4] * 8, [8] * 3 + [1, -1] * 3
+    assert zones(bars(*WAVE, *sink)) == [Zone.OVERSOLD]
+    assert zones(bars(*WAVE, *sink, *rise, *sink)) == [Zone.OVERSOLD] * 2
+
+
+def test_a_bar_alarmed_at_an_earlier_step_alarms_no_more() -> None:
+    series = bars(*WAVE, *[4] * 6)
+    first = read("X", series, after(series)).alarms
+    assert len(first) == 1
+    assert read("X", series, after(series), after=first[0].at).alarms == ()
+
+
+def test_an_rsi_of_exactly_70_or_40_gives_no_alarm() -> None:
+    seventy = bars(*[14, -6] * 7)  #: gains 98, losses 42: 7 to 3
+    forty = bars(*[4, -6] * 7)  #: gains 28, losses 42: 2 to 3
+    assert zones(seventy) == [] and zones(forty) == []
+
+
+def test_an_unfinished_short_or_stale_line_gives_no_alarm_and_is_named() -> None:
+    series = bars(*WAVE, *[4] * 3)
+    unfinished = read("X", series, series[-1].start + FIFTEEN - timedelta(seconds=1))
+    assert [a.at for a in unfinished.alarms] == []  #: the last bar left out: still between
+    short = read("X", series[:10], after(series[:10]))
+    assert short.alarms == () and short.unread is not None and "10 finished" in short.unread
+    stale = read("X", series, after(series) + timedelta(hours=1))
+    assert stale.alarms == () and stale.unread is not None and "stale" in stale.unread
