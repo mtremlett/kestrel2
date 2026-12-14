@@ -24,6 +24,7 @@ from lab.worlds import (
     World,
     dates,
     make,
+    settings_market,
 )
 
 SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
@@ -425,3 +426,33 @@ def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(
     monkeypatch.setattr(judge_years, "LAST_YEARS", 20)  #: every year read, on purpose
     caught = sum(judge.lasting(m, dict(marks)) for m in worlds["dead"])
     assert caught > 10, "reading every year, the dead edge passes on its early years"
+
+
+def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw() -> None:
+    """PF42 lines made to share one last day faulted every cell: every market's walk runs to its
+    last session; PF43 the best lone setting won where its neighbours lost: the setting taken is
+    the middle of the paid stretch; PF44 nothing chosen was told as a second proof: one setting is
+    refused and the row says so; PF45 a few lucky late years made unseen years beat the seen: an
+    edge paid only in the last two years is refused. Rates fixed beforehand on seeds 5000-5099 (no
+    edge 0 of 100 passed, a true stretch 29): over 200 markets no edge passes in at most 2, a true
+    stretch in 40 or more."""
+    marks, column = judge.DOOR_COLUMNS["walk"]
+    assert dict(marks)["mark"] == 3.16 and set(column) == {"none", "stretch"}
+    for kind, a in column.items():
+        markets = [settings_market(s, kind) for s in range(a.markets)]
+        passed = sum(judge.fitted(m, dict(marks)) for m in markets)
+        right = passed if a.passes else a.markets - passed
+        assert right >= a.rate * a.markets, (kind, passed)
+    stretch = [judge.walked(settings_market(s, "stretch")) for s in range(20)]
+    taken = [st.setting for w in stretch for st in w.steps]
+    assert all(w.steps[-1].name == "y19" for w in stretch), "PF42"
+    assert np.mean([t in (4, 5, 6) for t in taken]) > 0.6 and taken.count(5) > taken.count(
+        10
+    ), "PF43"
+    plain = settings_market(3, "stretch")
+    assert not judge.fitted(plain, dict(marks), (5,)) and "nothing was chosen" in judge.told((5,))
+    assert judge.told(judge.SET) == "", "PF44"
+    late = [settings_market(s, "none") for s in range(20)]
+    for m in late:
+        m.gains[3:6, -2 * YEAR :] += 0.15 / YEAR**0.5  #: three settings paid in the last two years
+    assert sum(judge.fitted(m, dict(marks)) for m in late) <= 1, "PF45"

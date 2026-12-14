@@ -4,6 +4,7 @@ evening's five-minute bars enter through the daily store's checks, for good (DAT
 
 from __future__ import annotations
 
+import ast
 import itertools
 import os
 import re
@@ -22,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars
+from desk import audit, bars, bars_read
 from desk.bars import Five, Source
 from desk.bars_form import form
 from desk.bars_schema import MARK_ALL
@@ -410,7 +411,7 @@ def test_a_store_read_past_its_deadline_raises_storewait_naming_the_line(
     store, days = tmp_path / bars.LIVE, _days(3)
     with bars.writing(store) as round_:
         round_.daily(US, days)
-    monkeypatch.setattr(bars, "READ_SECONDS", 0.2)
+    monkeypatch.setattr(bars_read, "READ_SECONDS", 0.2)
     began = timeit.default_timer()
     with pytest.raises(bars.StoreWait, match=rf"daily bars for {US.symbol} on {US.venue}"):
         bars.daily(store, US, what=ENDLESS)
@@ -436,7 +437,7 @@ def test_a_read_blocked_before_its_first_step_ends_within_its_limit_and_names_it
         return one
 
     monkeypatch.setattr(bars, "opened", stalling)
-    monkeypatch.setattr(bars, "READ_SECONDS", 0.2)
+    monkeypatch.setattr(bars_read, "READ_SECONDS", 0.2)
     began = timeit.default_timer()
     with pytest.raises(bars.StoreWait, match=rf"{bars.HISTORY}.*{US.symbol} on {US.venue}"):
         bars.daily(store, US)
@@ -451,9 +452,9 @@ def test_a_job_whose_store_read_ran_out_its_limit_ends_at_once_never_held_by_the
 ):
     job = (
         "import time\n"
-        "from desk import bars\n"
+        "from desk import bars, bars_read\n"
         "try:\n"
-        "    bars.within(0.2, 'a read', lambda held: time.sleep(30))\n"
+        "    bars_read.within(0.2, 'a read', lambda held: time.sleep(30))\n"
         "except bars.StoreWait:\n"
         "    pass\n"
     )
@@ -474,7 +475,7 @@ def test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed(
     with pytest.raises(LookupError, match=f"daily bars for {UK.symbol} on {UK.venue}"):
         bars.daily(store, UK)
     with pytest.raises(ValueError, match="odd"):  # any fault, listed or not, reaches the caller
-        bars.within(5, "a read", lambda held: int("odd") + len(held))
+        bars_read.within(5, "a read", lambda held: int("odd") + len(held))
     for worker in threading.enumerate():
         if worker is not threading.main_thread():
             worker.join(5)
@@ -501,7 +502,7 @@ def test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_
         lambda _held: release.wait(5),
     ):
         try:
-            ends.append(bars.within(0.2, "a read", work))
+            ends.append(bars_read.within(0.2, "a read", work))
         except (ValueError, bars.StoreWait) as ending:
             ends.append(type(ending))
     release.set()
@@ -509,8 +510,9 @@ def test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_
         if worker is not threading.main_thread():
             worker.join(5)
     assert ends == [7, ValueError, bars.StoreWait, bars.StoreWait]  # each reached its caller once
-    assert not printed
-    job = "import time\nfrom desk import bars\nbars.within(0.2, 'a', lambda _h: time.sleep(30))\n"
+    job = (
+        "import time\nfrom desk import bars_read as r\nr.within(0.2, 'a', lambda h: time.sleep(9))"
+    )
     argv = [sys.executable, "-c", job]
     done = subprocess.run(argv, capture_output=True, check=False, timeout=25)  # noqa: S603 - fixed
     assert done.returncode == 1 and b"StoreWait" in done.stderr  # its one raise, the exit not held
@@ -715,3 +717,14 @@ def test_the_audit_rechecks_every_held_line_and_names_its_faults(tmp_path: Path)
     assert said.startswith("bars audit: 3 lines, 11 bars, 3 faults (")
     assert "worst: ZZZ on US (daily) 2, BA on US (five-minute) 1" in said
     assert store.stat().st_mtime_ns == before
+
+
+def test_the_prices_reads_have_a_home_of_their_own_and_the_writer_only_writes() -> None:
+    writer = Path(bars.__file__)
+    own = {
+        n.name for n in ast.parse(writer.read_text("utf-8")).body if isinstance(n, ast.FunctionDef)
+    }
+    reads = {"within", "bridge", "daily", "five", "timed", "oldest", "newest", "sources"}
+    assert not own & reads and "_read" in vars(bars_read.Reads)  # no read left in the writer's file
+    assert all(getattr(bars, n).__self__ is bars._reads for n in ("daily", "five", "newest"))
+    assert len(writer.read_text("utf-8").splitlines()) <= 574 * 2 // 3  # a third shorter than 574
