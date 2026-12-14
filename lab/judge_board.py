@@ -29,6 +29,7 @@ from lab import (
     judge_costs,
     judge_luck,
     judge_rung_luck,
+    judge_rung_years,
     judge_strategies,
     judge_tries,
     universe,
@@ -109,16 +110,18 @@ def rows(
 
     `lines` are the ten kinds' lines, cash last; a line the readers leave out, or a session any
     lacks, is refused by name, for a strategy holds every kind."""
-    world = judge.mend(real_world(door, lines))
+    read = {ln.symbol: list(door(ln)) for ln in lines}  #: each line read once
+    world = judge.mend(real_world(lambda ln: read[ln.symbol], lines))
     if world.prices.shape[0] != len(lines) or np.isnan(world.prices).any():
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
     closes = np.round(world.prices.T * 100).astype(np.int64)
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     up = tuple(
         r._replace(marks=(("mark", mark),)) if r.name == "luck" else r
-        for r in judge.standing(judge.WRITTEN, judge.DOOR_COLUMNS)
+        for r in judge.standing((*judge.WRITTEN, judge_rung_years.YEARS_RUNG), judge.DOOR_COLUMNS)
     )
-    kept = extend({}, up, partial(_asked, closes=closes), judged)
+    days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
+    kept = extend({}, up, partial(_asked, closes=closes, days=days), judged)
     return (
         *(
             judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
@@ -283,12 +286,15 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
-def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
+def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
     if rung.name == "luck":
         book, trades = _own_book(name, closes)
         return judge_rung_luck.stands(book, trades, dict(rung.marks))
+    if rung.name == "years":
+        book, _ = _own_book(name, closes)
+        return judge_rung_years.stands_years(book, days, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
