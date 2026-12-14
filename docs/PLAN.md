@@ -1646,6 +1646,11 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-conformance-untried-said; outcome: fl; evidence: job-conformance-london, his-2026-12-14; files: desk/conformance.py, desk/conformance_parts.py, desk/conformance_tape.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole}
 - [x] **An order test whose broker falls silent says which question went unanswered, and leaves no share without a stop**
       {id: paper-conformance-silence-named; outcome: fl; evidence: job-conformance-london, his-2026-12-14; after: paper-conformance-untried-said; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bare_unsaid}
+- [ ] **A broker that falls silent on the account read leaves a record of what it did send** (the operator's order of 14 Dec that the order test runs; FIRST-LIGHT).
+      Must be true: when the read of the whole account gets no end within its time, every message the broker did send for it is kept with its time, beside the run's own record, so the missing part can be named. The wait is not made longer and nothing is asked a second time.
+      Seen failing: 14 Dec 09:30, 10:04, 11:05 and 15:17, the read ran 30 seconds with no end and left nothing to say which part was missing; each stopped the order test.
+      Done when: a planted broker that sends part of the account and stops leaves those messages with their times, and a whole read keeps nothing extra. Model: sonnet.
+      {id: paper-silence-kept; outcome: fl; evidence: job-conformance-us, his-2026-12-14; after: paper-conformance-silence-named; files: desk/conformance.py, desk/conformance_parts.py, desk/paper.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times}
 - [x] **Each zoo line's RSI is read on its finished fifteen-minute bars, and a crossing is found once**
       {id: paper-rsi-crossing-read; outcome: fl; evidence: his-2026-12-14; files: desk/rsi_alarm.py, manifest/paper.toml, tests/unit/test_rsi_alarm.py; check: tests/unit/test_rsi_alarm.py::test_a_line_entering_overbought_or_oversold_on_a_finished_bar_alarms_once_until_it_comes_back}
 - [x] **The RSI alarms reach the operator's Telegram, once each, in market hours**
@@ -3036,13 +3041,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       worked by hand, and no answer up to a day moves when later bars are added. It waits for the first pass on the five checks, as a changed block
       throws away kept trades. A6 blind review. Model: sonnet.
       {id: rungs-ten-averages; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-donchian-ema, rungs-five-checks; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_zero_lag_hull_and_alligator_each_buy_and_sell_on_a_case_worked_by_hand}
-- [ ] **Two more of his ten, Ultimate RSI and the Nadaraya-Watson kernel, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards"). Root: as rungs-ten-averages, a buy and a
-      sell block each with a fast twin, same frame, source `QUARRY:`, no ranges. Ultimate RSI 14: hi and lo are the highest and lowest close of 14; d is hi - lo on a new hi, minus
-      that on a new lo, else the day's change; u is 50 + 50 x Wilder(d) / Wilder(size of d), 50 when the lower part is nothing; its signal is the EMA 14 of u; buy u crossing
-      over it, sell under. Kernel: y is the mean of the last 27 closes, the one i bars back weighing (1 + i x i / 1024) to the power -8; buy when y turns from falling to
-      rising, sell the reverse. Neither source's code was read: each row says so. Gate, written first: each buys and sells on a case worked by hand, and no
-      answer up to a day moves when later bars are added. A6 blind review. Model: sonnet.
-      {id: rungs-ten-oscillator-kernel; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-averages; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_ultimate_rsi_and_the_kernel_each_buy_and_sell_on_a_case_worked_by_hand}
 - [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
