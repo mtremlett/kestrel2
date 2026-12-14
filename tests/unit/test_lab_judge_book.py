@@ -116,6 +116,23 @@ def test_a_day_cannot_hold_more_than_the_account_nor_lose_over_all_of_it() -> No
     assert (judge_book.run(closes, held, CAPITAL, judge_book.Costs()).returns > -1).all()
 
 
+def test_an_account_fully_invested_keeps_back_what_its_trades_cost_on_any_day() -> None:
+    """All of the account in one line, then in another, every market open: the money for the costs
+    is kept back, never over-invested, whatever the price; with no costs all of it is held."""
+    held = np.array([[0, 0], [10_000, 0], [0, 10_000], [0, 10_000], [5_001, 4_999]], dtype=np.int64)
+    for price in (10_000, 100, 7):
+        flat = np.full(held.shape, price, dtype=np.int64)
+        book = judge_book.run(flat, held, CAPITAL, judge_book.Costs())
+        assert CAPITAL * 0.99 < book.equity[-1] < CAPITAL, price
+        risen = flat.copy()
+        risen[2:] *= 2  #: the first line doubles on the day it is sold, the second as it is bought
+        kept = judge_book.run(risen, held, CAPITAL, judge_book.Costs()).equity
+        assert 1.98 * CAPITAL < kept[-1] < 2 * CAPITAL, price
+        assert judge_book.run(flat, held, CAPITAL, judge_book.Costs(0, 0, 0)).equity == (
+            (CAPITAL,) * len(held)
+        )
+
+
 def _book(
     closes: NDArray[np.int64], held: NDArray[np.int64], hard: Hard | None = None
 ) -> judge_book.Book:
