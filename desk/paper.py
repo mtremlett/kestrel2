@@ -346,8 +346,15 @@ def converse(wire: BinaryIO, send: Send, door: Door | None = None) -> Account:
     orders: list[list[str]] = []
     states: dict[str, tuple[str, Decimal]] = {}
     whole: set[str] = set()
+    said: list[tuple[datetime, list[str]]] = []
     while not {HOLDINGS_END, ORDERS_END} <= whole:
-        fields = receive(wire)
+        try:
+            fields = receive(wire)
+        except TimeoutError as silent:  # no end: what the broker did send is kept, with its times
+            for at, heard in said:
+                silent.add_note(f"{at:%H:%M:%S.%f} {'|'.join(heard)}")
+            raise
+        said.append((datetime.now(UTC), fields))
         if fields[0] == HOLDING:
             holdings.append(_holding(fields))
         elif fields[0] == ORDER:
@@ -450,7 +457,10 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
         except TimeoutError as silent:
             name = getattr(getattr(talk, "talk", talk), "__qualname__", repr(talk))
             ended = Spent if isinstance(silent, Spent) else TimeoutError
-            raise ended(f"{name} waited {seconds:g} s at each step: {silent}") from silent
+            late = ended(f"{name} waited {seconds:g} s at each step: {silent}")
+            for note in getattr(silent, "__notes__", ()):  # what was heard before the silence
+                late.add_note(note)
+            raise late from silent
 
 
 def read(door: Door) -> Account:

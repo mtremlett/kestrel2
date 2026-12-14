@@ -366,6 +366,18 @@ def _settled(
     return tuple(settle(root, broker, door, account, now.date(), f"{now:%H%M}"))
 
 
+def _whole(root: Path, market: str, now: datetime, door: paper.Door) -> paper.Account:
+    """The account as the broker gives it; a read that gets no end keeps every message the broker
+    did send, with its time, beside the run's record, then ends as it did."""
+    try:
+        return paper.whole(door)
+    except TimeoutError as silent:
+        if heard := getattr(silent, "__notes__", []):
+            kept = root / f"silence-{market}-{now:%Y%m%d-%H%M}.txt"
+            kept.write_text("\n".join(heard) + "\n")
+        raise
+
+
 def trade(
     root: Path,
     market: str,
@@ -383,7 +395,7 @@ def trade(
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
     listings = listing.read(known(), door)
-    account = paper.whole(door)
+    account = _whole(root, market, now, door)
     caught = _caught_up(root, placing.Paper(listings, root, clock, door))
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
