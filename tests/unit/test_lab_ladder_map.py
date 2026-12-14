@@ -9,11 +9,12 @@ import re
 from importlib import import_module
 from pathlib import Path
 
-from lab import ladder, ladder_kept, ladder_map
+from lab import ladder, ladder_kept, ladder_map, rung
 
 ROOT = Path(__file__).parents[2]
 MODULE, TEST = r"lab/\w+\.py", r"tests/unit/test_lab_\w+\.py"
 #: `n name: module, test`, either file followed by ` (unbuilt)`, then ` - what it still owes`
+HELD_OUT = 8  #: the rung of held-out stretches, removed 14 Dec: its number is not reused
 ENTRY = re.compile(rf" *(\d+) ([^:]+): ({MODULE})( \(unbuilt\))?, ({TEST})( \(unbuilt\))?( - .+)?")
 
 
@@ -23,7 +24,7 @@ def test_the_map_names_its_rungs_once_each_to_files_there_or_marked_unbuilt() ->
     unread = [line for line, entry in zip(lines, found, strict=True) if entry is None]
     assert not unread, f"not `n name: module, test`: {unread}"
     rungs = [entry.groups() for entry in found if entry is not None]
-    assert [int(rung[0]) for rung in rungs] == list(range(1, 16)), "fifteen rungs, 1 to 15, once"
+    assert [int(rung[0]) for rung in rungs] == [n for n in range(1, 16) if n != HELD_OUT]
     for what, column in (("name", 1), ("test", 4)):
         seen = [rung[column] for rung in rungs]
         twice = sorted({one for one in seen if seen.count(one) > 1})
@@ -42,7 +43,17 @@ def test_rungs_built_counts_each_row_whose_module_declares_a_rung() -> None:
     rows = re.findall(r"lab/(\w+)\.py, \S+( - no RUNG)?", "\n".join(ladder_map.rows()))
     wrong = [m for m, owed in rows if hasattr(import_module(f"lab.{m}"), "RUNG") == bool(owed)]
     assert not wrong, f"the map's built-or-not disagrees with the module's RUNG: {wrong}"
-    assert ladder.rungs_built() == (8, 15)  #: costs, ci, regimes, cpcv, bootstrap, liq, fit, late
+    assert ladder.rungs_built() == (7, 14)  #: costs, ci, regimes, bootstrap, liq, fit, late
+
+
+def test_the_rung_of_held_out_stretches_is_gone_from_the_map_and_every_other_stands() -> None:
+    rows = " ".join(ladder_map.rows())
+    assert "cpcv" not in rows and not (ROOT / "lab/rung_cpcv.py").exists()
+    assert not (ROOT / "tests/unit/test_lab_rung_cpcv.py").exists()
+    for stands in ("costs", "ci", "regimes", "liquidity", "fit", "late"):
+        assert f"lab/rung_{stands}.py" in rows, f"{stands} must stand"
+    names = [r.name for r in rung.found()[0]]
+    assert names == ["ci", "costs", "fit", "late", "liquidity", "regimes"]
 
 
 def test_the_ladders_docstring_holds_no_rung_map_so_a_new_rung_never_edits_it() -> None:

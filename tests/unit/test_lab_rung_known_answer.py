@@ -90,7 +90,6 @@ KIT = (
     Known(5, "paid", "regimes", "PASS", "it earns in both regime windows"),
     Known(6, "paid", "market", "PASS", "beyond its own line's moves", "its own line's"),
     Known(7, "paid", "deflated", "PASS", "its Sharpe survives the trials it was one of"),
-    Known(8, "paid", "cpcv", "PASS", "chosen in-sample and kept out of it"),
     Known(9, "paid", "shuffle", "PASS", "the days in order earn more than shuffled", "shuffles"),
     Known(10, "paid", "folds", "PASS", "every one of the five years earns"),
     Known(11, "paid", "ci", "PASS", "the ci's PASS is held to the block bootstrap's"),

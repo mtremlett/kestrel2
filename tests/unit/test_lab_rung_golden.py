@@ -35,12 +35,6 @@ GOLDEN = [
                 "needs above nothing",
             ),
             "costs": ("PASS", "the edge holds to 25.6 times the costs; needs 2"),
-            "cpcv": (
-                "PASS",
-                "58 trades in 6 stretches, 3 purged at the cuts; of 15 splits with 2 held out, "
-                "chosen in-sample in 15, lost out-of-sample in 0 of those, a stretch "
-                "consistency of 1.00; chosen in all and lost in none asked",
-            ),
             "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
             "fit": (
                 "FAIL",
@@ -153,12 +147,6 @@ BASKET = (
             "the limit is 400.00; untested: the 2008 crash",
         ),
         "costs": ("PASS", "the edge holds to 10.8 times the costs; needs 2"),
-        "cpcv": (
-            "PASS",
-            "148 trades in 6 stretches, 10 purged at the cuts; of 15 splits with 2 held out, "
-            "chosen in-sample in 15, lost out-of-sample in 0 of those, a stretch "
-            "consistency of 1.00; chosen in all and lost in none asked",
-        ),
         "retail": (
             "PASS",
             "basket 117.7% return, 2.5% worst fall, Sharpe 0.116; market 31.1%, 33.2%, 0.009; "
