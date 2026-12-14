@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -266,3 +267,37 @@ def test_held_days_in_another_unit_are_set_aside_and_asked_again_and_a_long_run_
     aside, filled, unfilled, _ = backfill.reset(stray, [ISF], nothing, TODAY)
     assert len(aside) == 1 and not filled and len(unfilled) == 1
     assert len(bars.daily(stray, ISF, bars.UNDER)) == 1
+
+
+def test_old_rows_with_dividends_out_are_replaced_by_the_archives_as_traded_ones_and_kept_as_corrections(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / bars.LIVE
+    feb = [date(2011, 2, 1), date(2011, 2, 2), date(2011, 2, 3), date(2011, 2, 4)]
+    with bars.writing(path, Source.DATABASE) as old:
+        old.days(ISF, [bar(feb[0], "22"), bar(feb[1], "23"), bar(feb[3], "21")])
+        old.days(SPY, [bar(feb[0], "100")])
+    with bars.writing(path, Source.IBKR) as broker:
+        broker.days(ISF, [bar(feb[2], "24")])
+    traded = {feb[0]: "24", feb[1]: "25", feb[2]: "26"}  # the archive lacks feb[3]
+    asked: list[str] = []
+
+    def whole(line: Line) -> Answer:
+        asked.append(line.symbol)
+        if line == SPY:
+            return Refused("the archive was busy")
+        return [bar(d, c) for d, c in traded.items()]
+
+    replaced, named = backfill.adopt(path, [SPY, ISF], whole, 5)
+    assert replaced == ["ISF: 2 days"]
+    assert [n.split(":")[0] for n in named] == ["SPY", "ISF"] and "the archive was busy" in named[0]
+    held = {b.day: b.close for b in bars.daily(path, ISF)}
+    assert held == {feb[0]: 24, feb[1]: 25, feb[2]: 24, feb[3]: 21}
+    assert bars.by_day(path, ISF)[feb[2]] == Source.IBKR, "the broker's day is untouched"
+    assert bars.by_day(path, ISF)[feb[3]] == Source.DATABASE, "a day the archive lacks stands"
+    with closing(bars.opened(bars.files(path)[bars.DAILY], reader=True)) as one:
+        shown = "SELECT close FROM correction WHERE symbol = 'ISF' ORDER BY at"
+        kept = one.execute(shown).fetchall()
+    assert [Decimal(c) for (c,) in kept] == [22, 23]
+    again, _ = backfill.adopt(path, [ISF], whole, 5)
+    assert again == [] and {b.day: b.close for b in bars.daily(path, ISF)} == held

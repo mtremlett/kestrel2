@@ -106,8 +106,9 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
 _reads = bars_read.Reads(lambda file, reader: opened(file, reader))
 daily, five, timed = _reads.daily, _reads.five, _reads.timed  # a Round's methods share the names
 oldest, moved_off, total_return = _reads.oldest, _reads.moved_off, _reads.total_return
-sources, newest, bridged, rolled_day = (
+sources, by_day, newest, bridged, rolled_day = (
     _reads.sources,
+    _reads.by_day,
     _reads.newest,
     _reads.bridged,
     _reads.rolled_day,
