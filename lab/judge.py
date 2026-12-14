@@ -338,6 +338,7 @@ LUCK = Rung("luck", (("mark", 3.16),), chance, LUCKY)  #: 3.16: the root of ten 
 
 WRITTEN: tuple[Rung, ...] = (
     COSTS,
+    LUCK,
 )  #: the rungs the board asks of strategies, each with its column
 DOOR_COLUMNS: dict[str, Column] = {  #: each rung's column, filled before the rung is written
     "costs": (

@@ -209,3 +209,53 @@ def test_the_command_scores_dividends_in_refuses_a_fund_without_them_and_prints_
     assert gain == pytest.approx(2 ** (252 / (n - 1)) - 1, abs=0.01) and 0 <= fall < 0.005
     with pytest.raises(jb.Refused, match=f"not held: EFA{TAG}"):
         jb.command(lambda ln: [] if ln.symbol == "EFA" + TAG else door(ln), date(2026, 12, 14))
+
+
+def test_the_command_asks_the_luck_rung_of_each_strategys_own_book_with_cash_taken_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Through the command, ten years: a strong strategy passes luck, a chance one fails, one that
+    holds only the rising cash fund fails (its gain taken off; left in it would pass), one that
+    never trades is nothing to judge; the costs answers are the costs rung's own."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    import numpy as np
+
+    from desk.lines import TAG
+    from desk.store import Bar
+    from lab import judge, judge_book, judge_costs, judge_strategies
+
+    def only(line: int) -> object:
+        return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
+
+    four = {"strong": only(0), "chance": only(1), "cash": only(9), "idle": only(-1)}
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", four)
+    monkeypatch.setattr(jb, "THE_FOUR", four)
+    lines = jb.funds()
+    days = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(3700)) if d.weekday() < 5]
+    rng = np.random.default_rng(7)
+    drift = [0.0012, 0.0, *[0.0] * 7, 0.0001]
+    sd = [0.01] * 9 + [0.001]
+    prices = {
+        ln.symbol: 100 * np.exp(np.cumsum(rng.normal(m, s, len(days))))
+        for ln, m, s in zip(lines, drift, sd, strict=True)
+    }
+
+    def door(line: object) -> list[Bar]:
+        p = prices[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
+        return [Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0) for d, x in zip(days, p, strict=True)]
+
+    got = dict(zip(four, jb.command(door, date(2026, 12, 14)), strict=False))
+    assert "luck yes (mark 3.16)" in got["strong"] and "luck figure" in got["strong"]
+    assert "luck no (mark 3.16)" in got["chance"] and "luck no (mark 3.16)" in got["cash"]
+    assert "luck: nothing to judge (0 trades held" in got["idle"]
+    closes = np.array([[round(float(b.close) * 100) for b in door(ln)] for ln in lines]).T
+    for name in four:
+        read = judge_costs.read(
+            closes, judge_strategies.held(name, closes), judge.CAPITAL, judge_book.Costs()
+        )
+        assert f"costs {'yes' if read.doubled > 0 else 'no'} (floor" in got[name]
+    own = judge_strategies.held("cash", closes)
+    raw = judge_book.run(closes, own, judge.CAPITAL, judge_book.Costs())
+    assert judge.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]
