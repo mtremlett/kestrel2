@@ -572,3 +572,18 @@ def test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_
     assert refused["US/AOS/30m/archive"]["why"] == "429"  # kept with why and the date
     assert refused["US/AOS/30m/archive"]["on"] == NIGHT.date().isoformat()
     assert archive.SHORT_REACH["15m"] < archive.SHORT_REACH["1h"]  # how far back each span is asked
+
+
+def test_a_known_line_that_holds_no_bar_is_counted_and_named_beside_the_fresh_figure(
+    rig: Rig,
+) -> None:
+    with closing(sqlite3.connect(rig.long)) as db:
+        db.execute("DELETE FROM bar WHERE symbol IN ('AI3', 'ABT')")
+        db.commit()
+    rig.lines[("US", "NEW")] = line("NEW")
+    said = rig.run(room=0)
+    assert "NOT WHOLE: 3 known lines hold no bar at all: LSE/AI3, US/ABT, US/NEW" in said
+    rig.put(rig.long, "daily", line("ABT"), date(2026, 11, 25))
+    again = rig.run(room=0)
+    assert "2 known lines hold no bar at all: LSE/AI3, US/NEW;" in again
+    assert "ABT" not in again
