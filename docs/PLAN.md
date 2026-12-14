@@ -597,6 +597,10 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: 14 Dec, the greenkeeper job read FAILED three times running with the same words, 180 asks in about 12 seconds, no bar landed and none of 33 red cells filled, though its own words named those cells as waiting for a new bar.
       Done when: the test plants a pass whose only red cells all rest for the day and sees no ask and a clean end naming the resting cells, then plants one due cell and sees it asked and the job red as before.
       {id: data-greenkeeper-all-resting-ends-clean; outcome: fl; evidence: job-greenkeeper-red3-4228906162; after: data-cell-no-source-holds-rests; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_pass_whose_only_red_cells_all_rest_for_the_day_asks_nothing_and_ends_clean_naming_them}
+- [ ] **The day's live US minute stream goes on after the gateway says its contract-lookup farm broke and came back, never ends for the day**
+      Must be true: when the gateway reports mid-session that a data farm broke, the resident stream opens a new conversation, asks its lines again and keeps every trade it already held, so no minute after the news is lost and the job does not end red. Seen failing: the stream job was red its last three runs on 14 Dec with the gateway's farm-broken news, and each run ended the stream for the rest of the US session. Done when: the test shows a stream hit by that news mid-session keeping the minutes before it, asking again, and keeping the minutes after it.
+      Set-aside id: job-keeper-stream-red3-2566056124 (red record: the gateway says 2157: Sec-def data farm connection is broken:secdefeu)
+      {id: data-stream-redials-after-farm-news; outcome: fl; evidence: job-keeper-stream-2026-12-14; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_stream_the_gateway_tells_a_farm_broke_asks_again_and_keeps_the_trades_it_held}
 
 ## Phase 2 — the money path, in simulation
 

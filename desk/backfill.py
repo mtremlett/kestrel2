@@ -30,6 +30,7 @@ EMPTY = "it gave no bar for the day"  #: a source's answer that holds nothing fo
 EMPTY_SETTLED = timedelta(5)  #: a session this old every source has published: kept empty
 SHOWN = 3  #: holes the red line names with their sources' words; the rest are counted
 EMPTY_KEPT = timedelta(28)  #: a hole kept empty is asked again after this, a transient empty undone
+PULL_SOURCES = (Source.IBKR, Source.BACKFILL)  #: the intraday pulls, in rank
 
 
 def _held(path: Path, line: Line, what: str = bars.READ) -> tuple[Bar, ...]:
@@ -195,9 +196,8 @@ def answered_at(path: Path) -> Path:
 
 def _keep_empty(path: Path, line: Line, day: date, asks: Asks, today: date) -> None:
     row = {"symbol": line.symbol, "day": str(day), "asked": str(today)}
-    sources = [source.value for source, _ in asks]
     with answered_at(path).open("a", encoding="utf-8") as kept:
-        kept.write(json.dumps({**row, "sources": sources}) + "\n")
+        kept.write(json.dumps({**row, "sources": [s.value for s, _ in asks]}) + "\n")
 
 
 def answered(path: Path, sources: Iterable[Source], today: date) -> dict[tuple[str, date], str]:
