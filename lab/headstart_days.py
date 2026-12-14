@@ -32,13 +32,14 @@ from desk import archive, backfill, bars, daily_local, keeper, quality, store
 from desk.bars import Source
 from desk.daily_local import NoFile, NoUnit
 from desk.lines import LINES, Line
-from desk.store import STRETCH, Bar
+from desk.store import STRETCH, Answer, Bar
 from lab import headstart, universe
 
 ROWS = "SELECT ts, open, high, low, close, volume FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 YARDSTICKS = ("SPY", "QQQ", "ISF", "VUAG")
 PENCE = Decimal("0.01")
 PRICED = ("ts", "open", "high", "low", "close", "volume", "row_state")  #: stooq_store's columns
+ROWS_TAKEN = "old_rows_done.txt"  #: the research lines `research` has taken, beside the store
 Rows = Callable[[Line, Path], list[Bar]]
 
 
@@ -254,6 +255,28 @@ def one(line: Line, old: Path, path: Path, day: date) -> str:
     return f"{line.symbol}: {filled} days filled from {kept[0].day}; {_differ(scaled, have_days)}"
 
 
+def research(
+    path: Path, lines: list[Line], whole: Callable[[Line], Answer], limit: int
+) -> tuple[list[str], list[str]]:
+    """The next `limit` lines of the research list still holding old-desk days, none the desk
+    trades, replaced by the archive's as-traded days (`backfill.adopt`). Each line taken is
+    written to ROWS_TAKEN beside the store, a refused one too: a run goes on where one ended."""
+    note = path.parent / ROWS_TAKEN
+    held = note.read_text() if note.is_file() else ""  # bounded: one line a research symbol
+    done = set(held.splitlines())
+    todo = [
+        line
+        for line in lines
+        if line not in LINES
+        and f"{line.venue} {line.symbol}" not in done
+        and backfill.old_days(path, line)
+    ][:limit]
+    answered = backfill.adopt(path, todo, whole, limit)
+    with note.open("a") as kept:
+        kept.writelines(f"{line.venue} {line.symbol}\n" for line in todo)
+    return answered
+
+
 def main(old: Path, path: Path, lines: list[Line], doing: Callable[[Line, Path, Path], str]) -> str:
     """Every line's old bars in turn by `doing`, each its own round; one refused is said and the
     rest go on. Every line's fate is written as it is known, and all of it is returned."""
@@ -277,6 +300,13 @@ if __name__ == "__main__":
     DATA = Path(os.environ.get("KESTREL2_DATA") or sys.exit("headstart_days: no KESTREL2_DATA"))
     REGISTER = DATA.parent / "kestrel2_notes" / "data_register.md"
     try:
+        if sys.argv[1:2] == ["old"]:
+            ASKED = partial(backfill.archive_whole, today=datetime.now(UTC).date())
+            LIMIT = int(sys.argv[2]) if sys.argv[2:] else backfill.LINES_A_RUN
+            DONE_NOW, NAMED = research(DATA / bars.LIVE, order(), ASKED, LIMIT)
+            sys.stdout.write("".join(f"{x}\n" for x in DONE_NOW))
+            sys.stderr.write("".join(f"NOT REPLACED: {x}\n" for x in NAMED))
+            sys.exit(int(bool(NAMED)))
         if sys.argv[1:] == ["gaps"]:
             sys.exit(gaps(DATA, REGISTER, datetime.now(UTC)))
         FOUND = headstart.imports(REGISTER)
