@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from datetime import date
 
 import numpy as np
@@ -316,3 +317,37 @@ def test_no_edge_hardly_ever_passes_and_a_true_one_does_at_its_fixed_rate(
     assert sum(judge.stands(b, 9, {"mark": mark}) for b in echo) <= 2
     monkeypatch.setattr(judge_luck, "_widening", lambda _: 1.0)
     assert sum(judge.stands(b, 9, {"mark": mark}) for b in echo) > 2, "widening out: caught"
+
+
+def _figure(book: judge_book.Book, cash: float, trades: int, mark: float) -> float:
+    got = judge_luck.read(book, cash, trades, mark)
+    assert isinstance(got, judge_luck.Read)
+    return got.figure
+
+
+def test_longer_histories_pass_more_often_and_ten_copies_tripled_swings_and_cash_change_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At the one mark, a yearly Sharpe of 1.0 over sixteen years passes in 145 to 175 of 200 worlds
+    (about 160) and 0.7 over twenty in 90 to 120 (about 100), bands fixed before asked; ten copies
+    of a line read as that line, swings three times the size read the same, and cash's own rate
+    left in is caught."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    mark = dict(judge.LUCK.marks)["mark"]
+    for seeds in (range(200), range(1000, 1200)):
+        for plant, low, high in ((Plant(1.0, years=16), 145, 175), (Plant(0.7), 90, 120)):
+            got = [_figure(*_sign(judge.market(s, plant)), mark) for s in seeds]
+            assert low <= sum(f >= mark for f in got) <= high
+    ten = Plant(1.0, years=10)
+    for seed in range(20):
+        book, cash, trades = _sign(judge.market(seed, ten))
+        one = _figure(book, cash, trades, mark)
+        line = judge.market(seed, ten).returns[-1]
+        copies = np.tile(line, (10, 1))
+        pool = judge_book.Book((), (np.sign(copies[:, :-1]) * copies[:, 1:]).mean(axis=0))
+        assert abs(_figure(pool, cash, trades, mark) - one) <= 0.01 * abs(one)
+        wide = _sign(judge.market(seed, replace(ten, swings=3.0)))
+        assert abs(_figure(*wide, mark) - one) <= 1e-9 * abs(one)
+        paid = judge_book.Book((), book.returns + 0.0002)
+        assert abs(_figure(paid, 0.0002, trades, mark) - one) <= 1e-9 * abs(one)
+        assert _figure(paid, 0.0, trades, mark) > one * 1.05, "cash left in: caught"
