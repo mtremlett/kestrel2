@@ -26,14 +26,19 @@ from desk.store import AGREE
 from desk.store import _clean as cleaned
 
 
+def line_of(venue: str, symbol: str) -> Line:
+    """The line a held ticker is: the polled one with its facts, else a plain one."""
+    plain = Line(symbol, venue, "GBP" if venue == "LSE" else "USD", 1)
+    return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+
+
 def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str]]:
     """One held line and span through the checks that let its bars in: how many bars, and
     every fault. A polled line (held, watched or studied) is judged on its own facts; only a ticker
     the master does not hold is checked as a plain one."""
     if venue not in venues.RULES:
         return 0, [f"no calendar for venue {venue}"]
-    plain = Line(symbol, venue, "GBP" if venue == "LSE" else "USD", 1)
-    line = next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+    line = line_of(venue, symbol)
     if span == FIVE:
         every = five(path, line, EPOCH, datetime(9999, 12, 31, tzinfo=UTC))
         return len(every), checked(line, every)[1]
