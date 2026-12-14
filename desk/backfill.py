@@ -19,7 +19,7 @@ from functools import partial
 from pathlib import Path
 from urllib.request import urlopen
 
-from desk import archive, bars, history, keeper, paper, store, venues
+from desk import archive, backfill_dollars, bars, history, keeper, paper, store, venues
 from desk.bars import Source
 from desk.lines import POLLED_LINES, POUND, Line
 from desk.store import ASTRAY, Bar, Refused
@@ -153,12 +153,12 @@ def adopt(
     kept in `correction`; the broker's day never taken). Says the lines replaced and what is
     named: a line refused, a day the archive lacks (its old row stands). A second run changes
     nothing."""
-    replaced: list[str] = []
-    named: list[str] = []
-    taken = 0
+    replaced, named, taken = [], [], 0
+    rates = keeper.pound_closes(path)
     for line in lines:
         if taken == limit:
             break
+        replaced += backfill_dollars.mend(path, line, _held(path, line), OLD_KINDS, rates)
         if not (old := old_days(path, line)):
             continue
         taken += 1
@@ -166,7 +166,7 @@ def adopt(
         if isinstance(answer, Refused):
             named.append(f"{line.symbol}: the archive was refused: {answer.reason}")
             continue
-        given = [bar for bar in answer if bar.day in old]
+        given = backfill_dollars.not_dollars(line, _held(path, line), answer, old, rates, named)
         if lacking := sorted(old - {bar.day for bar in given}):
             gap = f"{len(lacking)} old days the archive lacks, first {lacking[0]}"
             named.append(f"{line.symbol}: {gap}")

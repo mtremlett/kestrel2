@@ -260,7 +260,7 @@ def test_the_research_lists_old_rows_are_replaced_so_many_a_run_and_the_next_run
         asked.append(line.symbol)
         if line.symbol == "BBB":
             return Refused("the archive was busy")
-        return [Bar(day, Decimal(20), Decimal(21), Decimal(19), Decimal(20), 5)]
+        return [Bar(day, Decimal(12), Decimal(13), Decimal(11), Decimal(12), 5)]
 
     lines = [research[0], research[1], spy, *research[2:]]
     first = headstart_days.research(path, lines, whole, 2)
