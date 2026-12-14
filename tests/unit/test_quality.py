@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -632,31 +633,30 @@ def test_a_failing_feed_is_replaced_from_the_ranked_second_source(
     assert ("archive", "15m") not in asked and ("broker", "15m") not in asked
 
 
+def _rested(tmp: Path, archive: object) -> None:
+    path, broker = seeded(tmp, set()), Mock(return_value=[])
+    link = Mock(return_value=Refused("the broker was not asked: down"))
+    pulls = ((bars.Source.IBKR, broker), (bars.Source.BACKFILL, Mock(return_value=archive)))
+    quality.fill_cells(path, [SPY], pulls, NOW)
+    first = broker.call_count
+    for day in (0, 0, 1):  # the second and third passes ask nothing; tomorrow asks again
+        quality.fill_cells(path, [SPY], pulls, NOW + timedelta(day))
+    assert first and broker.call_count == 2 * first
+    for _ in range(2):  # a link's fault is asked again on every pass
+        quality.fill_cells(path, [SPY], ((bars.Source.IBKR, link), pulls[1]), NOW + timedelta(2))
+    assert link.call_count == 2 * first
+
+
 def test_an_intraday_cell_every_pull_answered_empty_is_not_asked_again_that_day(
     tmp_path: Path,
 ) -> None:
-    path, asked = seeded(tmp_path, set()), []
+    _rested(tmp_path, [])
 
-    def pull(name: str, answer: object):  # type: ignore[no-untyped-def]
-        def ask(_line: object, span: str) -> object:
-            asked.append((name, span))
-            return answer
 
-        return ask
-
-    pulls = ((bars.Source.IBKR, pull("broker", [])), (bars.Source.BACKFILL, pull("archive", [])))
-    quality.fill_cells(path, [SPY], pulls, NOW)
-    first = len(asked)
-    assert first and ("archive", "15m") in asked
-    quality.fill_cells(path, [SPY], pulls, NOW)
-    assert len(asked) == first  # the second pass of the day asks nothing
-    quality.fill_cells(path, [SPY], pulls, NOW + timedelta(1))
-    assert len(asked) == 2 * first  # tomorrow it asks again
-    asked.clear()  # a refusal is not an answer: the refused cell is asked again
-    refusing = ((bars.Source.IBKR, pull("broker", Refused("no"))), pulls[1])
-    quality.fill_cells(path, [SPY], refusing, NOW + timedelta(2))
-    quality.fill_cells(path, [SPY], refusing, NOW + timedelta(2))
-    assert len(asked) == 2 * first
+def test_an_intraday_cell_no_source_holds_rests_until_a_new_bar_is_due_while_a_link_fault_is_asked_again(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    _rested(tmp_path, Refused("ValueError: the archive gave no answer", holds_none=True))
 
 
 def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:

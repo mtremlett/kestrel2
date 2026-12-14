@@ -155,7 +155,7 @@ def test_a_line_the_archive_refuses_is_refused_alone_and_the_others_carry_on() -
 
     assert archive.gather((US, UK, other, cut, late), date(2025, 11, 17), ask) == {
         US: Refused("URLError: <urlopen error HTTP Error 404>"),
-        UK: Refused("ValueError: BBB: the archive answered about BBB"),
+        UK: Refused("ValueError: BBB: the archive answered about BBB", holds_none=True),
         other: archive.parse(other, _payload(symbol="CCC")),
         cut: Refused("IncompleteRead: IncompleteRead(1 bytes read)"),
         late: Refused("TimeoutError: "),

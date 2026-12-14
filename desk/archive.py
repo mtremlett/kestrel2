@@ -337,7 +337,8 @@ def gather(
         except Refusing as refusal:  # the archive refuses: the rest are left, not asked in turn
             answers[line] = spared = Refused(f"{type(refusal).__name__}: {refusal}")
         except (OSError, HTTPException, ValueError) as refusal:  # the network's or the answer's
-            answers[line] = Refused(f"{type(refusal).__name__}: {refusal}")
+            said = f"{type(refusal).__name__}: {refusal}"
+            answers[line] = Refused(said, holds_none=isinstance(refusal, ValueError))
     return answers
 
 
@@ -350,7 +351,7 @@ def five_pull(now: datetime) -> Callable[[Line, str], Sequence[Five | Timed] | R
             return gather([line], now, fetch_five)[line]
         if span in ("15m", "30m", "1h"):
             return gather([line], span, lambda ln, sp: fetch_timed(ln, now, sp))[line]
-        return Refused(f"the archive keeps no {span} bars")
+        return Refused(f"the archive keeps no {span} bars", holds_none=True)
 
     return pull
 

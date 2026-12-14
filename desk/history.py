@@ -464,7 +464,9 @@ def recent(
 
     def pull(line: Line, span: str) -> Sequence[Five | Timed] | Refused:
         if span not in PULLED or span in DAILY:
-            return Refused(f"the broker is not asked for {span} bars here: they are rolled up")
+            return Refused(
+                f"the broker is not asked for {span} bars here: they are rolled up", holds_none=True
+            )
         door, day = paper.Door(CLIENT), now.date() + timedelta(1)
 
         def talk(wire: BinaryIO, send: paper.Send) -> Got:
@@ -483,7 +485,9 @@ def recent(
         if isinstance(got, Refused):
             return got
         if one is None or isinstance(one, listing.Unlisted):
-            return Refused(getattr(one, "reason", f"{line.symbol}: its unit is unknown"))
+            return Refused(
+                getattr(one, "reason", f"{line.symbol}: its unit is unknown"), holds_none=True
+            )
         step = timedelta(seconds=SPANS[FIVE if span == "5m" else span].seconds)
         done = [scaled(c, one.magnifier) for c in cast(tuple[Candle, ...], got)]
         return [
