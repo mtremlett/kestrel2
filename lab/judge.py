@@ -5,14 +5,14 @@ written. No real prices start while an answer is empty or wrong."""
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import date
 from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_book, judge_costs, judge_inputs, judge_luck
+from lab import judge_book, judge_costs, judge_inputs, judge_luck, judge_tries
 from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, YEAR, Plant, World, make
 
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
@@ -293,12 +293,30 @@ LUCKY = {"luck-none": Plant(None, years=10), "luck-edge": Plant(1.0, years=10)}
 OWNER["luck-none"] = "luck"
 
 
-def stands(book: judge_book.Book, trades: int, marks: dict[str, float]) -> bool:
-    """A book passes only with its mean day above cash (none paid) at `mark` widened errors; one
-    with nothing to judge (under two trades, or days that never move) is told apart by the read
-    itself and, a rung's answer being yes or no, counts here as no."""
-    got = judge_luck.read(book, 0.0, trades, marks["mark"])
-    return isinstance(got, judge_luck.Read) and got.figure >= marks["mark"]
+TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as a likely bug
+
+
+def too_good(book: judge_book.Book) -> bool:
+    """A yearly Sharpe over `TOO_GOOD`, from the same daily book: stopped, never passed."""
+    r = book.returns
+    spread = float(r.std())
+    return spread > 0 and float(r.mean()) / spread * judge_luck.DAYS_A_YEAR**0.5 > TOO_GOOD
+
+
+def stands(
+    book: judge_book.Book,
+    trades: int,
+    marks: dict[str, float],
+    tries: Iterable[judge_tries.Try] = (),
+) -> bool:
+    """A book passes only with its mean day above cash (none paid) at the mark widened errors, the
+    mark rising with every rule ever tried (`tries`, none given: one) and never under the rung's
+    own; a figure too good to be true is stopped. One with nothing to judge (under two trades, or
+    days that never move) is told apart by the read itself and, a rung's answer being yes or no,
+    counts here as no."""
+    mark = max(marks["mark"], judge_tries.mark(max(1, judge_tries.count(tries))))
+    got = judge_luck.read(book, 0.0, trades, mark)
+    return isinstance(got, judge_luck.Read) and got.figure >= mark and not too_good(book)
 
 
 def sign_book(world: World) -> tuple[judge_book.Book, int]:
