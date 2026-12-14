@@ -528,5 +528,5 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 
 ## 14 Dec - grid-judge-size-read
 
-`lab/judge_survival.py` `size(book, limit, share, years, seed, most)`: the book's days drawn again in runs of 20 (1,000 histories), mean halved and swings kept, sizes tried from `most` down in 5% steps on the same draws, so a larger limit never gives a smaller size; the first size whose worst fall is inside the limit in `share` of histories, else None. Checked against a book of one repeated loss worked out in closed form.
+`lab/judge_survival.py` `size(book, limit, share, years, seed, most)`: the book's days drawn again in runs of 20 (500 histories), mean halved and swings kept, sizes tried from `most` down in 5% steps on the same draws, so a larger limit never gives a smaller size; the first size whose worst fall is inside the limit in `share` of histories, else None. Checked against a book of one repeated loss worked out in closed form.
 - *The standing ruling "always go with recommended" on re-dating grid-week.* Restarting the week job and editing PLAN's wait are runner ops and PLAN, outside this lane's claim: left to the runner, not done here.
