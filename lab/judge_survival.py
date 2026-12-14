@@ -11,6 +11,7 @@ card's."""
 from __future__ import annotations
 
 import numpy as np
+from numpy.typing import NDArray
 
 from lab import judge_book
 
@@ -32,15 +33,27 @@ def size(
     days = book.returns
     if days.size == 0:
         raise ValueError("the book has no days to draw again")
-    calm = (days - days.mean()) + days.mean() / 2
-    count, run = years * YEAR, min(RUN_DAYS, days.size)
-    starts = np.random.default_rng(seed).integers(0, days.size, (HISTORIES, -(-count // run)))
-    drawn = calm[(starts[:, :, None] + np.arange(run)) % days.size].reshape(HISTORIES, -1)[
-        :, :count
-    ]
+    drawn = calm(days)[days_drawn(days.size, years, seed)]
     for step in range(int(most * TWENTIETHS + 1e-9), 0, -1):
-        path = np.cumprod(1 + drawn * (step / TWENTIETHS), axis=1)
-        peak = np.maximum(np.maximum.accumulate(path, axis=1), 1.0)
-        if np.mean(np.max(1 - path / peak, axis=1) <= limit) >= share:
+        if stays_inside(drawn * (step / TWENTIETHS), limit, share):
             return step / TWENTIETHS
     return None
+
+
+def calm(days: NDArray[np.float64]) -> NDArray[np.float64]:
+    """The days with the average gain halved and the swings kept."""
+    return np.asarray((days - days.mean()) + days.mean() / 2, dtype=np.float64)
+
+
+def days_drawn(available: int, years: int, seed: int) -> NDArray[np.intp]:
+    """Which day each drawn history takes on each of its days: runs of days, wrapping round."""
+    count, run = years * YEAR, min(RUN_DAYS, available)
+    starts = np.random.default_rng(seed).integers(0, available, (HISTORIES, -(-count // run)))
+    return ((starts[:, :, None] + np.arange(run)) % available).reshape(HISTORIES, -1)[:, :count]
+
+
+def stays_inside(histories: NDArray[np.float64], limit: float, share: float) -> bool:
+    """Whether the worst fall from the highest stays within `limit` in `share` of the histories."""
+    path = np.cumprod(1 + histories, axis=1)
+    peak = np.maximum(np.maximum.accumulate(path, axis=1), 1.0)
+    return bool(np.mean(np.max(1 - path / peak, axis=1) <= limit) >= share)
