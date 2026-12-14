@@ -1,0 +1,55 @@
+"""The crash read of the one daily book (PLUMB 9a-i), against a separate calculation."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from lab import judge_book, judge_crash
+
+CAPITAL = 1_000_000
+
+
+def _book(seed: int) -> judge_book.Book:
+    """A planted account of 200 days of whole-pence closes."""
+    steps = np.random.default_rng(seed).integers(-30_000, 30_000, 200)
+    return judge_book.Book(tuple((CAPITAL + np.cumsum(steps)).tolist()), np.zeros(200))
+
+
+def _separate(equity: tuple[int, ...], first: int, last: int) -> int:
+    """The worst fall in the span by every pair of days, from the close before it."""
+    days = [equity[first - 1] if first else CAPITAL, *equity[first : last + 1]]
+    return max(days[i] - days[j] for i in range(len(days)) for j in range(i, len(days)))
+
+
+def test_each_crash_is_read_against_the_whole_capital_and_one_never_traded_through_is_untested(  # noqa: E501 - the check is named by the card
+) -> None:
+    """In 10 books each fall equals the pairwise one to the penny, as a share of the capital given,
+    never of what was held; a crash before trading or before the history is untested with why; a
+    fall read against the size held, on purpose, is caught; a gap costs its share of each day."""
+    for seed in range(10):
+        book = _book(seed)
+        crashes = [
+            judge_crash.Crash("a", 60, 90),
+            judge_crash.Crash("b", 100, 100),
+            judge_crash.Crash("c", 5, 30),
+            judge_crash.Crash("d", 20, 40),
+        ]
+        got = judge_crash.falls(book, CAPITAL, crashes, trading_from=10, history=25)
+        for read, crash in zip(got[:2], crashes[:2], strict=True):
+            worst = _separate(book.equity, crash.first, crash.last)
+            assert read == judge_crash.Fall(crash.name, worst, worst / CAPITAL)
+        assert [type(r) for r in got[2:]] == [judge_crash.Untested] * 2
+        assert "before trading" in got[2].why and "history" in got[3].why  # type: ignore[union-attr]
+    assert judge_crash.falls(book, CAPITAL, [judge_crash.Crash("e", 0, 0)], 0, 0) == [
+        judge_crash.Fall(
+            "e", max(0, CAPITAL - book.equity[0]), max(0, CAPITAL - book.equity[0]) / CAPITAL
+        )
+    ]
+    with pytest.raises(ValueError, match="crash x: 5..300"):
+        judge_crash.falls(book, CAPITAL, [judge_crash.Crash("x", 5, 300)], 0, 0)
+    held = [CAPITAL // 2 + 5 * d for d in range(200)]
+    want = [(h * 1_000 + 5_000) // 10_000 / CAPITAL for h in held]
+    assert judge_crash.gaps(book, held, CAPITAL, 1_000) == want
+    with pytest.raises(ValueError, match="days held"):
+        judge_crash.gaps(book, held[:3], CAPITAL, 1_000)
