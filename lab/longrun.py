@@ -34,8 +34,8 @@ def _percent(day: date, row: dict[str, str], key: str) -> Decimal:
     return pct
 
 
-def indexes(text: str) -> tuple[list[Bar], list[Bar]]:
-    """The share and cash growth bars, one a month from July 1926, each dated its month's last
+def indexes(text: str, start: date = JULY_1926) -> tuple[list[Bar], list[Bar]]:
+    """The share and cash growth bars, one a month from `start`, each dated its month's last
     day; a month missing, repeated or unreadable is refused with its date."""
     shares: list[Bar] = []
     cash: list[Bar] = []
@@ -45,7 +45,7 @@ def indexes(text: str) -> tuple[list[Bar], list[Bar]]:
         if len(month) != 6 or not month.isdigit():
             raise ValueError(f"{month!r} is not a yyyymm month")
         first = date(int(month[:4]), int(month[4:]), 1)
-        if number(first) != number(shares[-1].day if shares else JULY_1926) + bool(shares):
+        if number(first) != number(shares[-1].day if shares else start) + bool(shares):
             raise ValueError(f"{first} is not the month after the one before it")
         cash_pct = _percent(first, row, "RF")
         for i, pct in enumerate((_percent(first, row, "Mkt-RF") + cash_pct, cash_pct)):
@@ -54,7 +54,7 @@ def indexes(text: str) -> tuple[list[Bar], list[Bar]]:
         for out, v in zip((shares, cash), level, strict=True):
             out.append(Bar(last, v, v, v, v, 0))
     if not shares:
-        raise ValueError(f"the table does not begin at {JULY_1926}")
+        raise ValueError(f"the table does not begin at {start}")
     return shares, cash
 
 

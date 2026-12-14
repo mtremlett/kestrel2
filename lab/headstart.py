@@ -1,25 +1,12 @@
 """headstart - THE OLD DESK'S STORES AS A HEAD START (the operator's ask of 14 November 2026).
 The archive forgets a five-minute bar after sixty days; the old desk kept its own since
-February 2026, read here once into the fast store. Its numbers are not trusted, so no bar
-enters on the old desk's word:
-
-- the line's own daily bar from the archive, cleaned by the one store, must vouch for it: the
-  bar lies within that day's high and low, as far out as the store lets an open or a close
-  sit (STRETCH). A day with no fresh daily bar vouches for nothing;
-- a bar of a line priced in pounds that fits its day only as pence is read as pence; then the
-  fast store's own checks: hours, prices that can be, a wrong unit;
-- the store must already hold, from another source, bars for some of the same moments, at
-  least half agreeing: else nothing proves the clock and the instrument, and none is kept.
-
-What enters is kept under its source's name and only fills moments that hold no bar: a fresh
-bar, held or arriving later, wins, and each bar that differs from one held is counted.
-
-The old stores are read and never written, nor is anything written beside them: every store
-the data register in the desk's notes tags IMPORT, read by its form (`python -m lab.headstart`,
-into the two databases of the data folder). Six forms have a reader: the matrices of Stooq's
-bars, the database mark_the_trend.db, the parquet folders of ibkr_store (each venue's own clock) and
-stooq_store, mark_the_trend's Stooq files and the raw Stooq zips (Stooq's clock); any other is
-counted as having none yet. A source held already is not read again. Indicators are never read."""
+February 2026, read here once into the fast store. Its numbers are not trusted: a bar enters
+only if the line's own daily bar from the archive vouches for it (inside that day's high and
+low, as far out as STRETCH lets an open or close sit; pence read as pence), it passes the fast
+store's checks, and the store already holds other-source bars for some of the same moments, at
+least half agreeing. It fills only moments that hold no bar; each differing bar is counted.
+Old stores are read, never written: every store the data register tags IMPORT, by form
+(`python -m lab.headstart`); a form with no reader is counted; indicators are never read."""
 
 from __future__ import annotations
 
