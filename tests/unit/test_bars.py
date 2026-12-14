@@ -218,6 +218,17 @@ def test_an_archive_restates_its_own_daily_bars_and_another_sources_stand(tmp_pa
     assert bars.daily(store, UK) == days
 
 
+def test_a_month_from_the_french_library_is_written_and_read_back_under_its_own_source(
+    tmp_path: Path,
+) -> None:
+    store, month = tmp_path / "bars.db", _days(1)
+    with bars.writing(store, Source.FRENCH) as round_:
+        assert round_.days(UK, month) == 1
+    assert bars.daily(store, UK) == month
+    assert bars.sources(store, UK, bars.DAILY) == {Source.FRENCH: 1}
+    assert Source.FRENCH.value == "Kenneth French's data library"
+
+
 def test_a_reader_sees_only_whole_rounds_and_a_second_writer_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
