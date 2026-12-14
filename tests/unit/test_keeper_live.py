@@ -214,6 +214,25 @@ def test_a_line_the_broker_has_no_definition_for_is_untradeable_not_a_miss(tmp_p
     assert stale == [] and "untradeable: IDTL" in words
 
 
+def test_a_line_the_broker_answered_that_did_not_trade_in_two_minutes_is_named_quiet_and_a_refused_one_is_still_a_miss(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
+    thin, refused, empty = (Line(s, "LSE", "GBP", 1) for s in ("THIN", "REFU", "NONE"))
+    price = Decimal(5)
+
+    def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
+        if one == refused:
+            raise live.Untradeable("refused")
+        old = when - timedelta(minutes=8)
+        return (Timed("1m", old, price, price, price, price, 1),) if one == thin else ()
+
+    words, stale = keeper_live.minute_round(hot, (thin, empty), now, ask)
+    assert stale == ["NONE: no bar today"] and "quiet: THIN 7m" in words
+    assert keeper_live.minute_round(hot, (thin,), now, ask)[1] == []
+    assert "untradeable: REFU" in keeper_live.minute_round(hot, (refused,), now, ask)[0]
+
+
 def test_a_roll_beside_a_second_writer_ends_inside_its_budget_or_names_the_holder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

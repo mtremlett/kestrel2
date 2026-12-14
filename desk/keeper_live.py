@@ -235,9 +235,10 @@ def _asked(
     side: int = 1,
     seconds: float | None = None,
     wait: Wait = wall,
-) -> tuple[list[str], list[str]]:
-    """The lines asked for their one-minute bars and kept as IBKR's; each one refused, or whose
-    newest bar is later than LATE, in words; and apart, each the broker has no definition for."""
+) -> tuple[list[str], list[str], list[str]]:
+    """The lines asked for their one-minute bars and kept as IBKR's; each one refused or with no
+    bar today in words; apart, each the broker has no definition for; and each answered line
+    whose newest bar today is older than LATE, named quiet with its age (it did not trade)."""
     with bars.writing(hot, bars.Source.IBKR) as started:  # a line with no history is started
         for line in mine:
             started.timed(line, MINUTES, ())
@@ -246,15 +247,26 @@ def _asked(
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
                 kept.timed(line, MINUTES, answer)
-    stale, none = [], []
+    kinds: dict[str, list[str]] = {"stale": [], "none": [], "quiet": [], "fresh": []}
     for line, answer in answers.items():
-        if isinstance(answer, Refused) and answer.reason.startswith(NONE):
-            none.append(line.symbol)
-        elif isinstance(answer, Refused):
-            stale.append(f"{line.symbol}: {answer.reason}")
-        elif not answer or now - max(b.start for b in answer) - live.MINUTE > LATE:
-            stale.append(f"{line.symbol}: no bar within {LATE.seconds // 60} minutes")
-    return stale, none
+        kind, words = _judged(line, answer, now)
+        kinds[kind].append(words)
+    return kinds["stale"], kinds["none"], kinds["quiet"]
+
+
+def _judged(line: Line, answer: Refused | tuple[Timed, ...], now: datetime) -> tuple[str, str]:
+    """How one line's answer reads: 'none' (no definition), 'stale' (refused, or no bar today),
+    'quiet' (its newest bar today is older than LATE, with its age) or 'fresh'."""
+    if isinstance(answer, Refused):
+        return (
+            ("none", line.symbol)
+            if answer.reason.startswith(NONE)
+            else ("stale", f"{line.symbol}: {answer.reason}")
+        )
+    if not answer or max(b.start for b in answer).date() < now.date():
+        return "stale", f"{line.symbol}: no bar today"
+    age = now - max(b.start for b in answer) - live.MINUTE
+    return ("quiet", f"{line.symbol} {age.seconds // 60}m") if age > LATE else ("fresh", "")
 
 
 def minute_round(
@@ -263,12 +275,15 @@ def minute_round(
     """One run of `--live`: the due lines in session asked for their one-minute bars, kept as
     IBKR's; the words, and each line whose newest bar is later than LATE or was refused."""
     mine = [line for line in due(lines, now) if venues.open_at(line.venue, now)]
-    stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS, wait)
+    stale, none, quiet = _asked(
+        hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS, wait
+    )
     paced = sum("pacing" in words.lower() for words in stale)
     untradeable = f", untradeable: {' '.join(none)}" if none else ""
+    still = f", quiet: {' '.join(quiet)}" if quiet else ""
     return (
         f"live: one-minute bars asked for {len(mine)} lines, {len(stale)} stale, "
-        f"pacing {paced}{untradeable}",
+        f"pacing {paced}{untradeable}{still}",
         stale,
     )
 
@@ -295,7 +310,7 @@ def polled_round(
         if venues.open_at(line.venue, now) or venues.open_at(line.venue, now - settled)
     ]
     clients = len(live.POLLED_CLIENTS[minutes])
-    stale, _ = _asked(hot, mine, now, ask, clients, POLLED_ROUND_SECONDS, wait)
+    stale, _, _ = _asked(hot, mine, now, ask, clients, POLLED_ROUND_SECONDS, wait)
     refusals = sum("pacing" in words.lower() for words in stale)
     words = (
         f"polled {minutes}-minute round: {len(mine)} requests, {len(stale)} stale, "
@@ -348,7 +363,7 @@ def streamed_round(
         since = EPOCH + timedelta(seconds=held[0]) + live.MINUTE if held else EPOCH
         return built(line, stream(line, since), when)
 
-    stale, _ = _asked(hot, mine, now, ask)
+    stale, _, _ = _asked(hot, mine, now, ask)
     refusals = sum("pacing" in words.lower() for words in stale)
     words = (
         f"streamed: {len(mine)} lines, {len(session) - len(mine)} in session not streamed "

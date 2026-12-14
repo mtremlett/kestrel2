@@ -490,7 +490,7 @@ def test_the_kept_pound_tells_dollars_among_pounds_from_a_move_and_none_kept_par
     assert keeper.saved(bare, MON, [UK])[1] == {UK.symbol}
 
 
-def test_a_live_run_asks_the_two_lines_due_keeps_their_minutes_and_names_a_stale_one(
+def test_a_live_run_asks_the_two_lines_due_keeps_their_minutes_and_names_a_quiet_one(
     tmp_path: Path,
 ) -> None:
     rota = tuple(Line(f"L{n:02}", "LSE", "GBP", 1) for n in range(20))
@@ -508,7 +508,7 @@ def test_a_live_run_asks_the_two_lines_due_keeps_their_minutes_and_names_a_stale
         bars.timed(tmp_path / keeper.HOT, line, "1m", now - timedelta(1), now) for line in asked
     ]
     assert [len(h) for h in held] == [1, 1] and words.startswith("live: ")
-    assert asked == [rota[0], rota[1]] and [s.split(":")[0] for s in stale] == ["L00"]
+    assert asked == [rota[0], rota[1]] and stale == [] and "quiet: L00 8m" in words
     assert keeper_live.due(rota, now + timedelta(minutes=10)) == tuple(asked)
 
 
