@@ -355,13 +355,27 @@ def _disagreed(
     the book the broker's on it, every share under its stop, the disagreement is the caller's
     finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
     unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
+    looked = ""
+    if isinstance(error, TimeoutError):  #: the broker went silent: ask once for the order by id
+        try:
+            seen = broker.report(order.order_id)
+        except OSError as lost:  #: no answer to the look either: the fate is unread
+            looked = f"; nor did it answer a look for the order: {lost!r}"
+        else:
+            if seen is None:
+                raise Disconnected(f"{order.order_id}: the broker never had it") from error
+            if seen.reason is None:  #: filled whole: final; a working order keeps the old alarm
+                return seen
+            looked = f"; the broker still has it open: {seen.reason}"
     disagrees = reach(error, sent=True) is Reach.LINE
     unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
         raise error
     if tell is None or not disagrees:
-        words = f"{order.order_id}: place failed with {error!r}{unread}; the kill switch is on"
+        words = (
+            f"{order.order_id}: place failed with {error!r}{looked}{unread}; the kill switch is on"
+        )
         turn(root, Switch.ON, datetime.now(UTC), words)
         cancel_all(root, broker, datetime.now(UTC).date())
         raise Alarm(words) from error
