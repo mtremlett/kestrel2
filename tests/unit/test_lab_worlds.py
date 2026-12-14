@@ -11,7 +11,7 @@ import pytest
 from numpy.typing import NDArray
 
 from lab.judge import OWNER, PLANTED
-from lab.worlds import BROKEN, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
+from lab.worlds import BROKEN, DEAD, FALSE, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
 
 SEEDS = range(200)
 YEAR = np.sqrt(252)
@@ -133,6 +133,56 @@ def test_each_planted_fault_is_in_its_own_market_and_in_no_other() -> None:
         assert np.isnan(markets["young"].prices[3]).sum() == SESSIONS - YOUNG
     with pytest.raises(ValueError, match="alone in its market"):
         Plant(1.0, fault="late")
+
+
+def _false(worlds: list[World]) -> set[str]:
+    """Each false edge the plain arithmetic finds over twenty seeds, on the calm days in units of
+    their swing: a yesterday-sign rule paying in the first fifteen years and not in the last five;
+    tomorrow's sign paying yesterday's move more than yesterday's sign pays today's; every pair of
+    lines the same; gains on nearly every day and one day in fifty a loss of many swings."""
+    got = np.zeros((len(worlds), 6))
+    for i, w in enumerate(worlds):
+        calm = w.swing == w.swing.min()
+        z, pair = w.returns / w.swing, calm[:-1] & calm[1:]
+        back = np.sign(z[:, :-1]) * z[:, 1:] * YEAR  #: what yesterday's sign earns today
+        ahead = z[:, :-1] * np.sign(z[:, 1:]) * YEAR  #: what tomorrow's sign earns yesterday
+        old = pair & (np.arange(len(pair)) < DEAD)
+        got[i] = (
+            back[:, old].mean(),
+            back[:, pair & ~old].mean(),
+            ahead[:, pair].mean() - back[:, pair].mean(),
+            np.corrcoef(w.returns).min(),
+            (z[:, calm] > 0).mean(),
+            z[:, calm].min(),
+        )
+    first, last, early, link, wins, worst = got.mean(axis=0)
+    seen = {
+        "dead": first > 1.2 and last < first / 2,
+        "early": early > 0.3,
+        "copies": link > 0.99,
+        "rare": wins > 0.9 and worst < -5,
+    }
+    return {fault for fault, yes in seen.items() if yes}
+
+
+def test_each_false_edge_is_in_its_own_market_and_in_no_other() -> None:
+    """PF10 ten copies of one line, PF11 an edge dead for five years, PF12 an edge paid the day
+    before it can be had, PF13 small steady gains with a rare large loss and no edge: each found
+    in its own market and no other, each with its row in the judge's table; a left out is named."""
+    assert set(FALSE) <= set(PLANTED) and all(OWNER[f] for f in FALSE)
+    plants = {f: Plant(None, fault=f) for f in (*FALSE, *BROKEN, *HISTORY)}
+    markets = {f: [make(s, p) for s in range(20)] for f, p in plants.items()}
+    markets |= {
+        k: [make(s, p) for s in range(20)]
+        for k, p in {"none": Plant(None), "edge": Plant(1.0)}.items()
+    }
+    assert [f for f, w in markets.items() if _false(w) != ({f} & set(FALSE))] == []
+    markets["copies"] = markets["none"]
+    assert [f for f, w in markets.items() if _false(w) != ({f} & set(FALSE))] == ["copies"]
+    rare = _measure(Plant(None, fault="rare"), range(20))
+    assert rare["ride"] == pytest.approx(0, abs=0.1) and rare["edge"] == pytest.approx(0, abs=0.1)
+    with pytest.raises(ValueError, match="alone in its market"):
+        Plant(1.0, fault="rare")
 
 
 def test_the_two_falls_are_in_the_market() -> None:
