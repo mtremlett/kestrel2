@@ -331,6 +331,10 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
+    except ConnectionRefusedError as down:  # nothing listens at the gateway: no ask can be made
+        left = len(history.plan(POLLED_LINES, held(path, POLLED_LINES)))
+        sys.stderr.write(f"FAULT the gateway is down ({down}): {left} cells left untouched\n")
+        return 0
     sys.stderr.writelines(f"FAULT {f}\n" for f in unlisted + faults)
     sys.stdout.write(f"{made} asks made, {len(asks) - made} to go, {rolled} rolled\n")
     return 0
