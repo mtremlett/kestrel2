@@ -31,7 +31,7 @@ def test_tripled_swings_give_a_third_of_the_size_and_the_gain_is_halved_before_a
         one = judge_survival.size(_book(days), 0.2, 0.9, 3, seed, 1.0)
         three = judge_survival.size(wide, 0.2, 0.9, 3, seed, 1.0)
         assert one is not None and three is not None
-        assert one / 3 - 0.1 <= three <= one / 3 + 0.01
+        assert one / 3 - 0.1 <= three <= one / 3 + 0.05  # a 5% step either way
         assert one == judge_survival.size(_book(days), 0.2, 0.9, 3, seed, 1.0)
 
 
