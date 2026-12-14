@@ -31,6 +31,8 @@ SETTING_EDGE, CHANGED_EDGE = (
     0.8,
     2.0,
 )  #: yearly Sharpe a stretch of settings pays; the changing best
+RISE_AT = 2 * YEAR  #: the first session a strategy judges a line, once a rise has stood before it
+SIDE_SWING = 0.5  #: a linked strategy's own daily noise, times the usual swing
 YOUNG = 126  #: sessions of a young line's history
 FALLS = ((2 * YEAR + 170, 120, 3.0, -0.0065), (14 * YEAR + 35, 23, 4.0, -0.025))
 
@@ -192,6 +194,37 @@ def settings_market(seed: int, kind: str) -> SettingsMarket:
         mean[2, :cut], mean[7, cut:] = CHANGED_EDGE, CHANGED_EDGE
     noise = np.random.default_rng(seed).standard_normal((SETTINGS, SESSIONS))
     return SettingsMarket(SWING * (noise + mean / np.sqrt(YEAR)), before, after, cut)
+
+
+@dataclass(frozen=True)
+class StrategyMarket:
+    """A planted strategy's daily book beside the market's, and the lines (one rising or falling
+    before it joins, from session `first`)."""
+
+    market: NDArray[np.float64]
+    book: NDArray[np.float64]
+    lines: NDArray[np.float64]
+    first: int = RISE_AT
+
+
+def strategy_market(
+    seed: int, link: float | None, edge: float | None = None, rise: float | None = None
+) -> StrategyMarket:
+    """The ride-planted market of `seed` and a strategy of it: `link` times the market's day and
+    noise of its own, so it earns `link` of the ride; None holds its own lines, the market itself;
+    `edge` adds a true yesterday-sign gain of that yearly Sharpe; `rise` (+0.5 = up half, -0.4 =
+    down 40%) sets line 3 to that, all of it before session `RISE_AT`, its first judged day."""
+    if link is None and edge:
+        raise ValueError("a strategy that holds its own lines has no edge of its own to plant")
+    lines = make(seed, Plant(None, ride=True)).returns.copy()
+    days = lines.shape[1]
+    if rise is not None:
+        lines[3, :RISE_AT] += (math.log1p(rise) - lines[3, :RISE_AT].sum()) / RISE_AT
+    market = lines.mean(axis=0)
+    own = np.random.default_rng([seed, 1]).standard_normal((1, days))
+    _paid(own, edge or 0.0, days if edge else 0)
+    book = market if link is None else link * market + SIDE_SWING * SWING * own[0]
+    return StrategyMarket(market, book, lines)
 
 
 def dates(sessions: int) -> tuple[date, ...]:

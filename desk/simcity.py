@@ -7,7 +7,7 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -33,7 +33,17 @@ from desk.simcity_checks import THROUGH as THROUGH
 from desk.simcity_checks import _stops as _stops
 from desk.simcity_checks import _through as _through
 from desk.simcity_checks import _told as _told
-from desk.simcity_night import MONTH, Archive, Night, _behind, _gapped, _killed
+from desk.simcity_night import (
+    MONTH,
+    Archive,
+    Finding,
+    Night,
+    _behind,
+    _gapped,
+    _killed,
+    begun,
+    ended,
+)
 from desk.simcity_world import RESTART as RESTART
 from desk.simcity_world import Rates as Rates
 from desk.simcity_world import _Life as _Life
@@ -61,6 +71,7 @@ UNSTOPPED = "a stop is cancelled by hand"
 GAPPED = "every line opens at its low"
 STOPS = "a stop is moved and a sale is weighed against the gap limit"
 KILLED = "the kill switch is pulled, released and drilled"
+NO_FAULT = "book not the broker's on a day with no fault planted"
 RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
 
 
@@ -132,6 +143,7 @@ def run(
         if rows[:1] != [list(HEADER)]:
             raise ValueError(f"{path}: not SimCity's nights")
     census, lives, seed = Census(PATH), list[_Life](), None
+    nights = begun(root, at, len(worlds))
     try:
         census.now(RULES)
         alone = strategy.decide({line.symbol: bars for line, bars in archive.items()})
@@ -151,13 +163,25 @@ def run(
         raise
     finally:
         census.now(None)
-    night = _night(at, lives, census, alone)
+    night = ended(root, at, nights, _night(at, lives, census, alone))
+    book._write(path, [*rows, _row(night)])
+    return night
+
+
+def _row(night: Night) -> tuple[object, ...]:
+    """The night's one line of the nights kept."""
     said = ("; ".join(names) for names in (night.idle, night.bare, night.broken))
     money = (night.deaths, night.withheld, night.trips, night.profit, night.market)
     verdict = "GREEN" if night.green else "RED"
-    row = (at.isoformat(), verdict, night.worlds, night.days, *night.met.values(), *money, *said)
-    book._write(path, [*rows, row])
-    return night
+    return (
+        night.at.isoformat(),
+        verdict,
+        night.worlds,
+        night.days,
+        *night.met.values(),
+        *money,
+        *said,
+    )
 
 
 def _live(life: _Life) -> None:
@@ -257,6 +281,10 @@ def _night(
     asked = {(decision.strategy, decision.action) for decision in alone}
     if not {(r, to) for r in strategy.STRATEGIES for to in (Action.BUY, Action.SELL)} <= asked:
         broken.append("every rule asks to buy and to sell somewhere in the saved data")
+    rows = _rows(lives, broke)
+    broken += [
+        f"{k} ({f.count} days, first world {f.first})" for k, f in rows.items() if k == NO_FAULT
+    ]
     done = set().union(*(life.done for life in lives))
     broken += [f"never happened: {scenario}" for scenario, _ in EVENTS if scenario not in done]
     idle = tuple(r for r in strategy.STRATEGIES if not any(r in life.held for life in lives))
@@ -264,11 +292,28 @@ def _night(
     market = sum((record.market for record in plain), Decimal(0))
     money = (len(records) - len(plain), sum(life.trips for life in lives), profit, market)
     left = tuple(sorted({symbol for life in lives for symbol in life.left}))
-    deaths = sum(life.deaths for life in lives)
     weeks = {life.seed: tuple(r.clauses for r in life.records) for life in lives}
-    return Night(
-        at, len(lives), len(records), met, deaths, *money, idle, ran, tuple(broken), left, weeks
-    )
+    head = (at, len(lives), len(records), met, sum(life.deaths for life in lives))
+    return Night(*head, *money, idle, ran, tuple(broken), left, weeks, rows)
+
+
+def _rows(lives: Sequence[_Life], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:
+    """EVERY FINDING OF THE NIGHT AS A ROW, with its count and first world: each promise broken
+    (in worlds), the days the book was not the broker's by what was done that day, the days left
+    unlived at the world's end and the lines left out."""
+    seen = {f"promise: {words}": (len(w), w[0]) for words, w in broke.items()}
+    for life in lives:
+        found = [f"unlived: {s}" for s in life.owing] + [f"left out: {s}" for s in life.left]
+        found += ["the desk stops on no day"] * bool(life.stopped)
+        for record, cause in zip(life.records, life.caused, strict=True):
+            if record.profit is None:
+                found.append(
+                    f"book not the broker's, {cause}" if cause not in ("", DAY) else NO_FAULT
+                )
+        for key in found:
+            count, first = seen.get(key, (0, life.seed))
+            seen[key] = (count + 1, first)
+    return {key: Finding(*pair) for key, pair in seen.items()}
 
 
 if __name__ == "__main__":

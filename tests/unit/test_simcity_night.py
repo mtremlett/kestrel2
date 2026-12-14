@@ -78,3 +78,30 @@ def test_a_clean_week_holds_every_first_light_clause_and_each_drill_turns_exactl
     night = simcity.run(tmp_path, SHORT, ROOM, RATES, NOW, (3,))
     assert sum(map(len, night.weeks.values())) == night.days and set(night.weeks) == {3}
     assert not any(night.lapsed().values())
+
+
+def _past(rows: dict[str, int], verdict: str | None = "GREEN") -> simcity_night.Past:
+    return simcity_night.Past("2025-01-06", 20, verdict, rows)
+
+
+def test_a_finding_that_is_new_or_doubled_since_last_night_turns_the_night_red_by_name(
+    tmp_path: Path,
+) -> None:
+    """His 13 Dec: each finding is a row beside last night's; new or doubled is red by name, an
+    unchanged night is green, a night with no verdict is red, and a day with no fault is a row."""
+    row = simcity_night.Finding
+    last = [_past({"promise: P": 4, "book not the broker's, DUPLICATE": 10})]
+    same = {"promise: P": row(4, 1), "book not the broker's, DUPLICATE": row(10, 2)}
+    assert simcity_night.alarms(same, 20, last) == ()
+    assert simcity_night.alarms(same, 20, []) == (), "no night before: nothing to be worse than"
+    worse = {**same, "promise: P": row(8, 3), simcity.NO_FAULT: row(2, 5)}
+    assert simcity_night.alarms(worse, 20, last) == (
+        "DOUBLED: promise: P (was 4, now 8, first world 3)",
+        f"NEW: {simcity.NO_FAULT} (2, first world 5)",
+    )
+    assert simcity_night.alarms(same, 100, last) == (), "a night of other size is not compared"
+    (said,) = simcity_night.alarms(same, 20, [*last, _past({}, None)])
+    assert "ended with no verdict" in said
+    simcity_night.keep(tmp_path, last)
+    assert simcity_night.past(tmp_path) == last
+    assert simcity_night.past(tmp_path / "none") == []
