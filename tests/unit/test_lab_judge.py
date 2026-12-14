@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_costs, judge_luck
+from lab import judge, judge_book, judge_costs, judge_luck, judge_tries
 from lab.judge import PLANTED, Answer, Rung
 from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
 
@@ -305,7 +305,7 @@ def test_no_edge_hardly_ever_passes_and_a_true_one_does_at_its_fixed_rate(
         assert 80 <= sum(f >= mark for f in edge) <= 120
     flat = judge_book.Book((), np.full(2520, 0.0001))
     assert isinstance(judge_luck.read(flat, 0.0, 9, mark), judge_luck.Nothing), "PF34"
-    rich = judge_book.Book((), np.random.default_rng(1).standard_normal(2520) * 0.001 + 0.001)
+    rich = judge_book.Book((), np.random.default_rng(1).standard_normal(2520) * 0.001 + 0.0001)
     assert judge.stands(rich, 5, {"mark": mark}) and not judge.stands(rich, 1, {"mark": mark})
     rng = np.random.default_rng(3)
     echo = []
@@ -351,3 +351,34 @@ def test_longer_histories_pass_more_often_and_ten_copies_tripled_swings_and_cash
         paid = judge_book.Book((), book.returns + 0.0002)
         assert abs(_figure(paid, 0.0002, trades, mark) - one) <= 1e-9 * abs(one)
         assert _figure(paid, 0.0, trades, mark) > one * 1.05, "cash left in: caught"
+
+
+def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe_of_three_is_stopped(  # noqa: E501 - the check is named by the card
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF36 a cell charged as a try left nothing able to pass; PF37 a line, fold or window is never
+    a try, a repeat counts once; PF38 a changed setting is one more. A figure of 3.2 passes alone
+    and not beside 100 rules (3.29); a planted yearly Sharpe of 3 is stopped, ten copies of a 1.0
+    are not, 20 of 20; with the count ignored on purpose, the rise is caught."""
+    base = judge_tries.Try("r", (("n", 20),))
+    folds = [replace(base, line=f"L{i}", fold=i, window=f"w{i}") for i in range(50)]
+    assert judge_tries.count([base, base, *folds]) == 1, "PF36, PF37"
+    assert judge_tries.count([base, judge_tries.Try("r", (("n", 21),))]) == 2, "PF38"
+    rules = [judge_tries.Try("r", (("n", n),)) for n in range(100)]
+    rng = np.random.default_rng(5)
+    days = rng.standard_normal(2520)
+    book = judge_book.Book((), (days - days.mean()) / days.std() * 0.001 + 0.000066)
+    figure = _figure(book, 0.0, 9, 3.16)
+    assert 3.16 < figure < 3.29 and not judge.too_good(book)
+    marks = {"mark": 3.16}
+    assert judge.stands(book, 9, marks) and judge.stands(book, 9, marks, [base, *folds])
+    assert not judge.stands(book, 9, marks, rules)
+    monkeypatch.setattr(judge_tries, "count", lambda _: 1)
+    assert judge.stands(book, 9, marks, rules), "count ignored: caught"
+    monkeypatch.undo()
+    great = judge_book.Book((), (days - days.mean()) / days.std() * 0.001 + 0.00019)
+    assert judge.too_good(great) and not judge.stands(great, 9, marks)
+    for seed in range(20):
+        ten = np.tile(judge.market(seed, Plant(1.0, years=10)).returns[-1], (10, 1))
+        pool = judge_book.Book((), (np.sign(ten[:, :-1]) * ten[:, 1:]).mean(axis=0))
+        assert not judge.too_good(pool)
