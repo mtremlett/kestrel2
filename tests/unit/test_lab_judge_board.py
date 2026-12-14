@@ -124,7 +124,7 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
     for name, line in zip(THE_FOUR, got, strict=True):
         read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
         assert line.startswith(f"{name}: ") and line.endswith(f"judged {run}")
-        assert jb._figures(read) in line
+        assert jb._figures(read, len(closes)) in line
 
     def refusing(ln: object) -> list[Bar]:
         if ln is lines[3]:
@@ -137,3 +137,34 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
         jb.command(lambda ln: door(ln)[:60] + door(ln)[61:] if ln is lines[5] else door(ln), run)
     with pytest.raises(jb.Refused, match="file dated 2026-12-13"):
         jb.command(door, jb.FILED)
+
+
+def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_is_shown_compounded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The file is plain figures: a look-back or a mark changed since is refused by name with no
+    row; the settings on main pass; capital doubling in two years reads 41.42% a year."""
+    from lab import judge, judge_costs, judge_strategies
+
+    jb.agree(jb.filed(), jb.live())
+    with monkeypatch.context() as m:
+        m.setattr(judge_strategies, "BLEND", (22, 63, 252))
+        with pytest.raises(jb.Refused, match="trend blend: setting blend 21 is None, filed 21.0"):
+            jb.command(lambda _: [], date(2026, 12, 14))
+    with monkeypatch.context() as m:
+        m.setattr(judge, "WRITTEN", (judge.Rung("costs", (("floor", 1.0),), judge.COSTS.judge),))
+        with pytest.raises(jb.Refused, match="costs mark floor is 1.0, filed 0.0"):
+            jb.command(lambda _: [], date(2026, 12, 14))
+    with monkeypatch.context() as m:
+        m.setattr(judge_strategies, "RANK", (63, 63, 126, 252))
+        with pytest.raises(jb.Refused, match="setting rank 63 is 63.0, filed 63.0"):
+            jb.command(lambda _: [], date(2026, 12, 14))
+    with monkeypatch.context() as m:
+        extra = judge.Rung("extra", (), judge.COSTS.judge)
+        m.setattr(judge, "WRITTEN", (*judge.WRITTEN, extra))
+        with pytest.raises(jb.Refused, match="rung extra is 0.0, filed None"):
+            jb.command(lambda _: [], date(2026, 12, 14))
+    days = 2 * 252
+    read = judge_costs.Read(judge.CAPITAL / days, 0.0, 0.0)  # doubles the capital in two years
+    assert jb.compounded(read, days) == pytest.approx(2**0.5 - 1)
+    assert "compounded 41.42%" in jb._figures(read, days)
