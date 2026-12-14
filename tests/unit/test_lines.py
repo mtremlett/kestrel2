@@ -14,6 +14,7 @@ from desk.lines import (
     IRISH_DUTY,
     ISA_CITED,
     LINES,
+    NAMED_14_DEC,
     NO_TAX,
     NOTES,
     POLLED_LINES,
@@ -21,6 +22,8 @@ from desk.lines import (
     SHARE_DUTY,
     STAMP_DUTY,
     STUDIED,
+    UNKNOWN_TO_BROKER,
+    WATCHED,
     YARDSTICK,
     Line,
     named_duty,
@@ -91,7 +94,7 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
     kinds = {ln.symbol: "fund" if ln.symbol in FUNDS else "note" for ln in london}
     assert not FUNDS & NOTES and {*FUNDS, *NOTES} == set(kinds), "each London line has one kind"
     assert {ln.uk_tax for ln in london} == {NO_TAX}, "a fund or a note pays nil"
-    assert len(london) == 24 and sum(k == "fund" for k in kinds.values()) == 12
+    assert len(london) == 33 and sum(k == "fund" for k in kinds.values()) == 14
 
 
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
@@ -178,7 +181,8 @@ def test_his_ten_london_lines_are_studied_with_the_brokers_isin_and_never_traded
     assert named["3NVD"] == named["NVDA"] and named["3AMD"] == named["AMD"]
     assert named["MUSK"] == named["SPCX"] and named["3SMH"] == named["SMGB"]
     every = (*LINES, *STUDIED, *POLLED_LINES)
-    assert len({ln.isin for ln in every}) == len(set(every)), "one ISIN, one line"
+    #: one ISIN, one line in each currency (VanEck's fund is SMGB in pounds, SMH in dollars)
+    assert len({(ln.isin, ln.currency) for ln in every}) == len(set(every))
     assert set(STUDIED) <= set(POLLED_LINES), "the polled rounds keep their bars hot"
     assert {ln.symbol: ln.isa for ln in STUDIED if ln.isa} == dict.fromkeys(ISA_CITED, True)
     assert {ln.retail for ln in STUDIED} == {None}, "no issuer page says; named, never guessed"
@@ -204,3 +208,26 @@ def test_an_inverse_line_states_its_factor_and_is_sized_by_its_magnitude() -> No
         Line("INV", "LSE", "GBP", 2, stated=-3, cited=-3, source=read)
     with pytest.raises(ValueError, match="INV: factor -3 cites no source"):
         Line("INV", "LSE", "GBP", 3, stated=-3, cited=-3)
+
+
+def test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_with_why_not() -> (
+    None
+):
+    #: the paper broker's answers of 14 Dec, planted: symbol -> (venue, currency, ISIN)
+    answers = {
+        "3LSI": ("LSE", "GBP", "XS3306516876"), "5SPY": ("LSE", "GBP", "XS2399364582"),
+        "MAG5": ("LSE", "GBP", "XS2779861249"), "3CON": ("LSE", "GBP", "XS2399367254"),
+        "3TSL": ("LSE", "GBP", "XS2757381400"), "SPLT": ("LSE", "GBP", "IE00B4LHWP62"),
+        "IISU": ("LSE", "GBP", "IE00B4LN9N13"), "SMH": ("LSE", "USD", "IE00BMC38736"),
+        "LPLA": ("LSE", "USD", "JE00B2NFV134"), "ANT": ("US", "USD", "US03703U1079"),
+        **{ln.symbol: (ln.venue, ln.currency, ln.isin) for ln in STUDIED},
+    }  # fmt: skip
+    held = {ln.symbol: (ln.venue, ln.currency, ln.isin) for ln in POLLED_LINES}
+    assert {s: held[s] for s in answers} == answers and len(STUDIED) == 11
+    assert set(answers) <= {ln.symbol for ln in WATCHED}, "every span is kept for each"
+    assert all(ln.underlying and ln.source for ln in NAMED_14_DEC)
+    assert {ln.symbol for ln in NAMED_14_DEC}.isdisjoint(ln.symbol for ln in LINES), "no buys"
+    assert set(UNKNOWN_TO_BROKER) == {"IHSU", "ICSI"} and not set(UNKNOWN_TO_BROKER) & set(held)
+    assert {ln.symbol: ln.leverage for ln in NAMED_14_DEC if ln.leverage > 1} == {
+        "3LSI": 3, "5SPY": 5, "MAG5": 5, "3CON": 3, "3TSL": 3, "LPLA": 2,
+    }  # fmt: skip
