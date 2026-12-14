@@ -1276,7 +1276,7 @@ come back clean, and the check has been taught the desk's own resting stops. The
 the old desk's (his ruling, 13 November), reached through IB Gateway's paper port 4002 on
 his PC with the desk's own client id (222), never 4001.
 
-- [ ] **A broker that falls silent on the account read leaves a record of what it did send** (the operator's order of 14 Dec that the order test runs; FIRST-LIGHT).
+- [x] **A broker that falls silent on the account read leaves a record of what it did send** (the operator's order of 14 Dec that the order test runs; FIRST-LIGHT).
       Must be true: when the read of the whole account gets no end within its time, every message the broker did send for it is kept with its time, beside the run's own record, so the missing part can be named. The wait is not made longer and nothing is asked a second time.
       Seen failing: 14 Dec 09:30, 10:04, 11:05 and 15:17, the read ran 30 seconds with no end and left nothing to say which part was missing; each stopped the order test.
       Done when: a planted broker that sends part of the account and stops leaves those messages with their times, and a whole read keeps nothing extra. Model: sonnet.
