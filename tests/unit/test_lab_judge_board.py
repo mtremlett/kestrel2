@@ -273,13 +273,13 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
 
     from desk.lines import TAG
     from desk.store import Bar
-    from lab import judge_strategies, judge_tries
+    from lab import judge, judge_strategies, judge_tries
 
     strong = lambda c: np.where(np.arange(c.shape[1]) == 0, 9000, 0) * np.ones(c.shape, int)  # noqa: E731
     monkeypatch.setattr(judge_strategies, "THE_FOUR", {"strong": strong})
     monkeypatch.setattr(jb, "THE_FOUR", {"strong": strong})
     monkeypatch.setattr(
-        jb.judge, "standing", lambda rungs, _table: rungs
+        judge, "standing", lambda rungs, _table: rungs
     )  #: the rungs' own faults are other tests
     lines = jb.funds()
     days = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(1300)) if d.weekday() < 5]
