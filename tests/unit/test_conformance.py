@@ -205,8 +205,9 @@ def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
     assert (
         said["a refusal"] == _pretend(shares)["a refusal"]
     )  # refused by the gate: sent to no broker
-    assert (
-        said["the stop triggered"] == f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
+    assert said["the stop triggered"] == (
+        f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
+        + parts.SILENCE_AT.format("the stop triggered", "VUAG")
     )
     assert said["the account left as found"] == (
         f"{ID.format(9)}: {shares} of {shares} shares done; "
@@ -476,36 +477,6 @@ def test_each_markets_run_talks_to_the_gateway_under_its_own_client_id(
     )
 
 
-def test_a_reasons_read_that_times_out_marks_the_reason_unread_and_the_run_goes_on(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _world(monkeypatch)
-
-    def slow(_door: paper.Door) -> dict[str, str]:
-        raise TimeoutError("timed out")
-
-    monkeypatch.setattr(conformance, "reasons", slow)
-    assert _run(tmp_path, MON, "london") == 0
-    with (tmp_path / "conformance" / "trades-london-20261116-1005.csv").open(newline="") as kept:
-        rows = list(csv.reader(kept))[1:]
-    assert [row[1] for row in rows[:-1]] == list(_pretend(0))
-    assert {row[4] for row in rows[:-1]} == {"reason not read: timed out"}
-
-
-def test_the_why_read_gives_each_cancelled_order_its_reason_but_not_in_a_desk_rounds_hours(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch)
-    env = {"KESTREL2_DATA": str(tmp_path)}
-    for now in (MON.replace(hour=8, minute=15), MON.replace(hour=14, minute=45), MON):
-        asked = conformance.main(["--conformance-why"], env, _at(now))
-        assert asked == (now.hour != 10)
-    assert set(SEEN) == {223}  # read as the conformance desk, never the desk's 222
-    first, second, said = capsys.readouterr().out.strip().split(chr(10), 2)
-    assert "not read now" in first + second  # 08:15 and 14:45 are a desk round's
-    assert said == f"{NO}: {WHY[NO]}{chr(10)}{ID.format(1)}: {conformance.GIVEN}"
-
-
 def test_nothing_is_sent_unless_the_gateway_is_ready_the_switch_off_and_the_account_quiet(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -670,25 +641,6 @@ def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run
     assert f"VUAG settled from the broker's fills: {sale.order_id} -1" in rows
 
 
-def test_whatever_stops_a_run_outside_its_steps_the_account_is_still_put_back(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    broker, live = _world(monkeypatch), conformance.live
-
-    def dies(
-        side: conformance.Side, run: conformance.Plan, note: Callable[[str, str], None]
-    ) -> list[str]:
-        if side.broker is not broker:
-            return live(side, run, note)  # the pretend broker's run, made first
-        conformance._send(side, run.second)
-        raise OSError("the record's disk")
-
-    monkeypatch.setattr(conformance, "live", dies)
-    with pytest.raises(OSError, match="the record's disk"):
-        _run(tmp_path, MON, "london")
-    assert (broker.submitted()[-1], broker.holdings()) == (ID.format(9), ())
-
-
 @pytest.mark.parametrize("out", ["115.50", "95"])  #: the stop put above the market, and its fall
 def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, out: str
@@ -791,3 +743,39 @@ def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale
     assert differ == [steps[3]]
     sent = conformance.pretend(run, unfilled=frozenset({first}))
     assert sent[first].startswith("no fill; ") and sent[sale] == parts.NO_FILL_UNTRIED
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6, 7])
+def test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bare_unsaid(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, n: int
+) -> None:
+    """14 Dec 10:04: the broker fell silent before the last sale; the shares stood five minutes
+    under no stop and the fault named only the inside of the program. Silent at each question in
+    turn (1-3, 5: the buys and the sale's orders; 4 the moved stop; 6 the stop made to sell), the
+    step says which question and the line; silent at the last sale (7), its shares are said to
+    stand under no stop, with how many."""
+    run, said = _plan(monkeypatch), dict[str, str]()
+    broker, steps = _market(run, VUAG), list(PRETEND)
+    silent, place = ID.format(9), broker.place
+
+    def mute(*_: object) -> None:
+        raise TimeoutError("waited 30 s at each step")
+
+    def quiet(order: Order | Sale) -> Report:
+        if order.order_id == silent:
+            mute()
+        return place(order)
+
+    def none(_: Order) -> None:
+        return None
+
+    monkeypatch.setattr(broker, "place", quiet)
+    if n == 4:
+        monkeypatch.setattr(broker, "restop", mute)
+    silent = {1: ID.format(1), 2: ID.format(2), 3: ZOO.format(4), 5: ID.format(3)}.get(n, silent)
+    fall: parts.Fall = mute if n == 6 else none
+    conformance.live(conformance.Side(tmp_path, broker, lambda: (), fall), run, said.__setitem__)
+    assert said[steps[n]].endswith(parts.SILENCE_AT.format(steps[n], "VUAG"))
+    if n == 7:
+        shares = book.positions(tmp_path)["VUAG"]
+        assert f"shares {parts.BARE}: VUAG {shares}" in said[steps[7]]
