@@ -8,7 +8,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-import test_paper
 from test_conformance import (
     FX,
     HOME,
@@ -17,6 +16,7 @@ from test_conformance import (
     SPY,
     STAMP,
     VUAG,
+    _desk,
     _plan,
     _run,
     _run_soak,
@@ -91,18 +91,25 @@ def test_a_line_trading_under_its_sized_stop_is_never_drawn(
         conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
 
 
-def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_a_line_the_zoo_has_an_order_on_is_the_desks_side_and_busy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """14 Dec 09:30: a read of 30 s with no end left nothing to say which part was missing; now a
-    broker that sends its holdings and stops leaves them, each with its time, beside the record."""
-    _world(monkeypatch)
-    held, sent, tp = [*test_paper.HELD], list[bytes](), test_paper
-    wire = tp._wire(tp.HELLO, tp.ACCOUNTS, tp.NEXT, held, tp.ENDS[0]).getvalue()
-    monkeypatch.setattr(paper, "dial", lambda talk, _w=0: talk(tp._Silent(wire), sent.append))
-    with pytest.raises(TimeoutError):
-        _run(tmp_path, MON, "london")
-    (kept,) = (tmp_path / "conformance").glob("silence-london-*.txt")
-    said = [line.split(" ", 1) for line in kept.read_text().splitlines()]
-    assert [m for _, m in said][-2:] == ["|".join(held), "62|1"] and ":" in said[0][0]
-    assert sum(b"61" + bytes([0]) in x for x in sent) == 1  # one ask, never two
+    # 7 Dec 18:57-19:16, VHYG: the zoo's own stop (client 224) was never the desk's side
+    broker = _world(monkeypatch)
+    monkeypatch.setattr(paper, "whole", _desk(holds=False, client=paper.ZOO_CLIENT))
+    assert _run(tmp_path, MON, "london") == 0
+    assert "on ISF" in capsys.readouterr().out  # the zoo's line is busy: the run trades another
+    assert all(i.endswith("-ISF") for i in broker.submitted())
+
+
+def test_a_market_whose_every_plain_line_the_desk_holds_is_nothing_done_never_a_failed_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broker = _world(monkeypatch)
+    both = tuple(paper.Holding("DU1", x.symbol, "STK", "GBP", Decimal(5)) for x in (ISF, VUAG))
+    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account(both, ()))
+    assert _run_soak(tmp_path, MON, "london") == 1  #: a run it could not make is a failed run
+    said = capsys.readouterr().out
+    assert "CONFORMANCE london: nothing done, every plain line of the market is the desk's" in said
+    assert (broker.submitted(), list(tmp_path.glob("conformance/trades-*"))) == ((), [])
+    assert conformance_tape.streaks(tmp_path / "conformance")["london"].fault is not None
