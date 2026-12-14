@@ -521,3 +521,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 ## 14 Dec - grid-judge-crash-read
 
 `lab/judge_crash.py` `falls(book, capital, crashes, trading_from, history)`: each crash's worst peak-to-close drop from the highest close since the day before it began (the capital if it began on day 0), in whole pence and as a share of the whole capital given; untested, with why, when it began before the first day held or before the days of history a decision needs. `gaps(book, held, capital, gap_bp)`: each day's held pence times the gap, half-up, over the capital. Options: a fall as a share of what was held (rejected, a smaller size would loosen it); a crash that only ends after trading starts read in part (rejected, it began where nobody could trade). His "always go with recommended". Held-back grid-week restart ruling: runner ops and docs/PLAN.md, outside the claim; left for the runner, as on the last cards.
+
+## 14 Dec - grid-judge-tries-count
+
+`lab/judge_tries.py` `count(record)`: distinct (rule, sorted settings) over the `Try` rows handed, never a line, fold or window; `mark(tries)`: the higher of 3.16 and the normal figure at 5% shared over the tries (100 gives 3.29, eight gives 3.16). Options: 5% shared by one minus the root (rejected, the same at 100 to two places and dearer to explain); a fold counted as a try (rejected, pattern 14 twins). His "always go with recommended". Held-back grid-week restart ruling: runner ops and docs/PLAN.md, outside the claim; left for the runner, as on the last cards.
