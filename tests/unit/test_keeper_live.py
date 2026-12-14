@@ -370,6 +370,35 @@ def test_a_minute_the_locked_store_refuses_is_named_and_the_stream_keeps_its_tra
     assert [b.start.minute for b in kept] == [0, 1, 2]  # the refused minute's bar came at the next
 
 
+def test_a_stream_the_gateway_tells_a_farm_broke_asks_again_and_keeps_the_trades_it_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """red record job-keeper-stream-red3-2566056124: 2157 mid-session ended the stream. Now the
+    minutes before and after the news are kept, and the line is stopped and asked once more."""
+    stamp = 1794927600  # 2026-11-17 15:00:00 UTC
+    trade = "46|1|1|48|10;5;{};9;1.0;true"
+    told = ["176|20261117 15:00:00 GMT", "9|1|7", "15|1|DU0000001"]
+    told += [trade.format((stamp + 10) * 1000), "4|2|-1|2157|Sec-def data farm is broken:secdefeu"]
+    told += [trade.format((stamp + s) * 1000) for s in (65, 66, 67)]
+    wire = io.BytesIO(b"".join(paper.message(*m.split("|")) for m in told))
+    sent: list[bytes] = []
+    monkeypatch.setattr(paper, "dial", lambda talk, **_: talk(wire, sent.append))
+    start = datetime(2026, 11, 17, 15, 0, 30, tzinfo=UTC)
+    times = iter(start + timedelta(seconds=20 * k) for k in range(12))
+    line = next(ln for ln in TRADED if ln.venue == "US")
+    found = {line: Listing(line, "1", "SMART", 1, ((Decimal(0), Decimal("0.01")),))}
+    hot = tmp_path / keeper.HOT
+    rounds, refused = keeper_live.hold(
+        hot, found, lambda: next(times), lambda t: t >= start + timedelta(seconds=110)
+    )
+    assert (rounds, refused) == (2, [])
+    asks = [m for m in sent if m[4:].startswith(f"{paper.ASK_TRADES}\0".encode())]
+    assert len(asks) == 2  # asked at the start and again after the news
+    kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
+    assert [b.start.minute for b in kept] == [0, 1]
+    paper.other(["4", "2", "-1", "2157", "x"], sent=False)  # the door's own reading is unchanged
+
+
 def test_the_resident_stream_holds_every_polled_us_line_the_watched_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
