@@ -112,17 +112,21 @@ def _adjust(
     return tuple(price * adjusted / row[3] for price in row)
 
 
+class Holds(ValueError):
+    """The archive says it keeps no such line: a garbled or cut answer is the link's."""
+
+
 def _read(line: Line, span: str, payload: bytes) -> tuple[dict[str, Any], list[Row]]:
     """The archive's answer for a line: what it says of the line, and its bars, each with the
     moment it starts, its prices in the line's currency and its volume. A moment it gives
     without a full bar has none."""
     chart = json.loads(payload, parse_float=Decimal, parse_constant=Decimal)["chart"]
     if chart["error"] is not None or not chart["result"]:
-        raise ValueError(f"{line.symbol}: the archive gave no answer: {chart['error']}")
+        raise Holds(f"{line.symbol}: the archive gave no answer: {chart['error']}")
     result: dict[str, Any] = chart["result"][0]
     meta: dict[str, Any] = result["meta"]
     if meta["symbol"] != _name(line):
-        raise ValueError(f"{line.symbol}: the archive answered about {meta['symbol']}")
+        raise Holds(f"{line.symbol}: the archive answered about {meta['symbol']}")
     if meta["dataGranularity"] != span:
         given = meta["dataGranularity"]
         raise ValueError(f"{line.symbol}: the archive answered in bars of {given}, not {span}")
@@ -338,7 +342,7 @@ def gather(
             answers[line] = spared = Refused(f"{type(refusal).__name__}: {refusal}")
         except (OSError, HTTPException, ValueError) as refusal:  # the network's or the answer's
             said = f"{type(refusal).__name__}: {refusal}"
-            answers[line] = Refused(said, holds_none=isinstance(refusal, ValueError))
+            answers[line] = Refused(said, holds_none=isinstance(refusal, Holds))
     return answers
 
 

@@ -656,7 +656,7 @@ def test_an_intraday_cell_every_pull_answered_empty_is_not_asked_again_that_day(
 def test_an_intraday_cell_no_source_holds_rests_until_a_new_bar_is_due_while_a_link_fault_is_asked_again(  # noqa: E501
     tmp_path: Path,
 ) -> None:
-    _rested(tmp_path, Refused("ValueError: the archive gave no answer", holds_none=True))
+    _rested(tmp_path, Refused("Holds: the archive gave no answer", holds_none=True))
 
 
 def test_a_stale_hourly_span_is_filled_then_judged_fresh(tmp_path: Path) -> None:
