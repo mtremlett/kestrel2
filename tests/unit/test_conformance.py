@@ -12,7 +12,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-import test_paper
 from test_reports import CENT
 
 from desk import (
@@ -782,18 +781,19 @@ def test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bar
         assert f"shares {parts.BARE}: VUAG {shares}" in said[steps[7]]
 
 
-def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """14 Dec 09:30: a read of 30 s with no end left nothing to say which part was missing; now a
-    broker that sends its holdings and stops leaves them, each with its time, beside the record."""
-    _world(monkeypatch)
-    held, sent, tp = [*test_paper.HELD], list[bytes](), test_paper
-    wire = tp._wire(tp.HELLO, tp.ACCOUNTS, tp.NEXT, held, tp.ENDS[0]).getvalue()
-    monkeypatch.setattr(paper, "dial", lambda talk, _w=0: talk(tp._Silent(wire), sent.append))
-    with pytest.raises(TimeoutError):
-        _run(tmp_path, MON, "london")
-    (kept,) = (tmp_path / "conformance").glob("silence-london-*.txt")
-    said = [line.split(" ", 1) for line in kept.read_text().splitlines()]
-    assert [m for _, m in said][-2:] == ["|".join(held), "62|1"] and ":" in said[0][0]
-    assert sum(b"61" + bytes([0]) in x for x in sent) == 1  # one ask, never two
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    drew = {s: conformance.plan(*lines, seed=s) for s in range(12)}
+    assert drew[3] == conformance.plan(*lines, seed=3) and drew[3].draw != parts.DEFAULT_DRAW
+    assert len({r.draw for r in drew.values()}) > 3 and {r.moves for r in drew.values()} == {1, 2}
+    for run in drew.values():
+        steps = [n for n, _ in parts._steps(run)]
+        said, at = conformance.pretend(run), steps.index
+        assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+        assert said[steps[-1]].endswith("held: none; stops: none")  # left as found
+        assert at(parts.FIRST) < at(parts.SALE) and at(parts.ZOO) < at(parts.MOVED)
+        assert at(parts.BOUGHT) + 1 == at(parts.TRIGGER) == len(steps) - 2
+        assert f"stop moved {run.moves}x" in parts.drawn(run, 1) and steps[0] in parts.drawn(run, 1)

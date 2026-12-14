@@ -65,6 +65,7 @@ from desk.conformance_parts import (
     NO_FILL_UNTRIED,
     SKIPPED,
     Unpriced,
+    drawn,
     known,
 )
 from desk.conformance_parts import (
@@ -293,14 +294,18 @@ def _plain(
 
 
 def _told(
-    counts: tuple[object, ...], seed: int | None, failed: list[str], rows: Sequence[Sequence[str]]
+    counts: tuple[object, ...],
+    seed: int | None,
+    failed: list[str],
+    rows: Sequence[Sequence[str]],
+    run: Plan,
 ) -> str:
     """The run's one line: steps done, its soak's seed, what failed, the account's state and the
     first fault in its own words (the broker's, where it spoke)."""
     state = (
         NOT_AS_FOUND if rows[-2][2].startswith((FAILED, SKIPPED)) else AS_FOUND
     )  #: the last step's row
-    said = DONE.format(*counts) + SEEDED.format(seed) * (seed is not None)
+    said = DONE.format(*counts) + drawn(run, seed) + SEEDED.format(seed) * (seed is not None)
     first = next((row[2] for row in rows[1:] for f in failed[:1] if f.startswith(row[1])), "")
     return said + AMISS.format("; ".join(failed), state, first) * bool(failed)
 
@@ -427,7 +432,7 @@ def trade(
     done = len(beside) - len(failed) - len(untried)
     counts = (market, done, len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)
-    return not (failed or fault), _told(counts, seed, failed, rows) + part + fault
+    return not (failed or fault), _told(counts, seed, failed, rows, run) + part + fault
 
 
 def main(

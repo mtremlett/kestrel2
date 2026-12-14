@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+import test_paper
 from test_conformance import (
     FX,
     HOME,
@@ -17,12 +18,13 @@ from test_conformance import (
     STAMP,
     VUAG,
     _plan,
+    _run,
     _run_soak,
     _today,
     _world,
 )
 
-from desk import bars, conformance, conformance_tape
+from desk import bars, conformance, conformance_tape, paper
 from desk.orders import Refused
 from desk.spans import Five
 
@@ -87,3 +89,20 @@ def test_a_line_trading_under_its_sized_stop_is_never_drawn(
         assert plan.second.line == ISF
     with pytest.raises(Refused, match="VUAG trades at 98, at or under the stop of 99"):
         conformance.plan([VUAG], SPY, MON.date(), FX, STAMP, HOME)
+
+
+def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """14 Dec 09:30: a read of 30 s with no end left nothing to say which part was missing; now a
+    broker that sends its holdings and stops leaves them, each with its time, beside the record."""
+    _world(monkeypatch)
+    held, sent, tp = [*test_paper.HELD], list[bytes](), test_paper
+    wire = tp._wire(tp.HELLO, tp.ACCOUNTS, tp.NEXT, held, tp.ENDS[0]).getvalue()
+    monkeypatch.setattr(paper, "dial", lambda talk, _w=0: talk(tp._Silent(wire), sent.append))
+    with pytest.raises(TimeoutError):
+        _run(tmp_path, MON, "london")
+    (kept,) = (tmp_path / "conformance").glob("silence-london-*.txt")
+    said = [line.split(" ", 1) for line in kept.read_text().splitlines()]
+    assert [m for _, m in said][-2:] == ["|".join(held), "62|1"] and ":" in said[0][0]
+    assert sum(b"61" + bytes([0]) in x for x in sent) == 1  # one ask, never two
