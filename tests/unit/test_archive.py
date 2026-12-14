@@ -145,20 +145,22 @@ def test_a_price_that_is_not_a_number_enters_as_one_the_store_refuses() -> None:
 
 
 def test_a_line_the_archive_refuses_is_refused_alone_and_the_others_carry_on() -> None:
-    other, cut, late = (Line(s, "US", "USD", 1) for s in ("CCC", "DDD", "EEE"))
+    other, cut, late, junk = (Line(s, "US", "USD", 1) for s in ("CCC", "DDD", "EEE", "FFF"))
     gone = {US: URLError("HTTP Error 404"), cut: IncompleteRead(b"{"), late: TimeoutError()}
+    gone[junk] = json.JSONDecodeError("Expecting value", "<html>", 0)  # a garbled answer
 
     def ask(line: Line, _: date) -> tuple[Bar, ...]:
         if line in gone:
             raise gone[line]
         return archive.parse(line, _payload(symbol=line.symbol))
 
-    assert archive.gather((US, UK, other, cut, late), date(2025, 11, 17), ask) == {
+    assert archive.gather((US, UK, other, cut, late, junk), date(2025, 11, 17), ask) == {
         US: Refused("URLError: <urlopen error HTTP Error 404>"),
-        UK: Refused("ValueError: BBB: the archive answered about BBB"),
+        UK: Refused("Holds: BBB: the archive answered about BBB", holds_none=True),
         other: archive.parse(other, _payload(symbol="CCC")),
         cut: Refused("IncompleteRead: IncompleteRead(1 bytes read)"),
         late: Refused("TimeoutError: "),
+        junk: Refused("JSONDecodeError: Expecting value: line 1 column 1 (char 0)"),
     }
     with pytest.raises(KeyError, match="chart"):  # a shape the desk does not know: stop all
         archive.gather((US,), date(2025, 11, 17), lambda line, _: archive.parse(line, b"{}"))
