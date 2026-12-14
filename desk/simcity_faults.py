@@ -19,9 +19,11 @@ from desk.orders import Order, Settings
 from desk.paper import LINK
 from desk.store import Bar
 
+#: The link news, and the broker that falls silent (no end to an answer in its time) beside it.
+LINKED = frozenset({*LINK, "silent"})
 CLASSES = (
     "1100", "1101", "1102", *(str(n) for n in range(2103, 2159)),  # fmt: skip
-    "201", "202", "10147", "100", "162", "hang-up",
+    "201", "202", "10147", "100", "162", "hang-up", "silent",
 )  # fmt: skip
 MOMENTS = (
     "before transmit", "after accept", "after a part fill", "while resting the stop",
@@ -43,12 +45,13 @@ CELLS: tuple[Cell, ...] = tuple((c, m) for c in CLASSES for m in MOMENTS)
 #: on the line's first order (DISCONNECT: never received; CRASH: the desk hangs up with the
 #: broker holding it; REJECT: 201, refused after it was accepted; PARTIAL: half the buy filled,
 #: then the link breaks; RESTART: CRASH, then the link breaks at the first call after the
-#: restart). Each link message (paper.LINK) plays at four moments, the hang-up at two.
+#: restart). Each link message (paper.LINK), and the broker's silence, plays at four moments,
+#: the hang-up at two.
 PLAYS: dict[Cell, Fault | None] = {
-    **{(c, "before transmit"): Fault.DISCONNECT for c in sorted({*LINK, "hang-up"})},
-    **{(c, "after accept"): None for c in sorted(LINK)},
-    **{(c, "after a part fill"): Fault.PARTIAL for c in sorted(LINK)},
-    **{(c, "during recovery"): Fault.RESTART for c in sorted(LINK)},
+    **{(c, "before transmit"): Fault.DISCONNECT for c in sorted({*LINKED, "hang-up"})},
+    **{(c, "after accept"): None for c in sorted(LINKED)},
+    **{(c, "after a part fill"): Fault.PARTIAL for c in sorted(LINKED)},
+    **{(c, "during recovery"): Fault.RESTART for c in sorted(LINKED)},
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
@@ -59,7 +62,8 @@ def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     """The pretend broker set to play the cell on the archive's first line."""
     symbol, play = next(iter(archive)).symbol, PLAYS[cell]
     breaks = {symbol} if play in (None, Fault.PARTIAL) else set()
-    return Pretend(archive, {} if play is None else {symbol: play}, breaks)
+    faults = {} if play is None else {symbol: play}
+    return Pretend(archive, faults, breaks, silent=cell[0] == "silent")
 
 
 def summary() -> str:

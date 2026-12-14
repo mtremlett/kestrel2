@@ -152,10 +152,12 @@ class Pretend:
         archive: Mapping[Line, Sequence[Bar]],
         faults: Mapping[str, Fault],
         link_breaks: Collection[str] = (),
+        silent: bool = False,
     ) -> None:
         """Fills at the archive's prices; a fault applies to a symbol's first order that
         meets a market. A symbol in link_breaks has its first order filled, then the link
-        breaks: the desk hears Disconnected (the fault matrix, not a random fault)."""
+        breaks: the desk hears Disconnected (the fault matrix, not a random fault); silent: it
+        hears no end to the answer within its time (TimeoutError) wherever it would hear that."""
         self._bars = {(line.symbol, bar.day): bar for line, bars in archive.items() for bar in bars}
         unknown = set(faults) - {symbol for symbol, _ in self._bars}
         if unknown:
@@ -171,13 +173,18 @@ class Pretend:
         self._stops: dict[str, _Stop] = {}  #: the desk's stops, by ticker
         self._zoo_stops: dict[str, _Stop] = {}  #: the zoo's, by ticker: apart from the desk's
         self._working: dict[str, Order | Sale] = {}
+        self._silent = silent
         self._down = False  #: the link breaks at the first call after a RESTART's crash
+
+    def _lost(self, words: str) -> Disconnected | TimeoutError:
+        """What the desk hears when the link fails: a dropped link, or a broker's silence."""
+        return TimeoutError(words) if self._silent else Disconnected(words)
 
     def _link(self) -> None:
         """The first call after a RESTART's crash meets the broken link, once."""
         if self._down:
             self._down = False
-            raise Disconnected("the link broke at the desk's first call after its restart")
+            raise self._lost("the link broke at the desk's first call after its restart")
 
     def open(self, day: date) -> None:
         """The market opens on day: orders fill at its prices, resting stops are tested, and
@@ -204,7 +211,7 @@ class Pretend:
         bar = None if self._day is None else self._bars.get((order.line.symbol, self._day))
         fault = None if bar is None else self._faults.pop(order.line.symbol, None)
         if fault is Fault.DISCONNECT:
-            raise Disconnected(f"{order.order_id}: the connection dropped before it was received")
+            raise self._lost(f"{order.order_id}: the connection dropped before it was received")
         self._received.append(order.order_id)
         if fault is Fault.STRAND:
             self._working[order.order_id] = order
@@ -217,7 +224,7 @@ class Pretend:
             raise Crash(f"{order.order_id}: the desk died before the broker's answer reached it")
         if bar is not None and order.line.symbol in self._breaks:
             self._breaks.discard(order.line.symbol)
-            raise Disconnected(f"{order.order_id}: the link broke after the broker had it")
+            raise self._lost(f"{order.order_id}: the link broke after the broker had it")
         return report
 
     def working(self) -> tuple[str, ...]:

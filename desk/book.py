@@ -198,7 +198,7 @@ def reach(error: BaseException, *, sent: bool) -> Reach:
     placing = _placing()
     if isinstance(error, Crash | placing.NotCancelled):  #: an order the broker may still hold
         return Reach.DESK
-    if isinstance(error, Refused | Disconnected):
+    if isinstance(error, Refused | Disconnected | TimeoutError):  #: a silent broker too
         return Reach.ORDER
     if isinstance(error, placing.Unprotected):
         return Reach.LINE
@@ -258,18 +258,22 @@ def send(
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
         order, report = _cleared(root, broker, order, settings, standing, exposure, moves, judged)
-    except Disconnected as lost:
+    except (Disconnected, TimeoutError) as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
         try:
             report = _place(root, broker, order, tell, judged)
-        except Disconnected as lost:  #: never received: stated, and sent again next time
+        except (
+            Disconnected,
+            TimeoutError,
+        ) as lost:  #: never received: stated, and sent again next time
             return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     filled, short = sum(abs(f.quantity) for f in report.fills), report.reason is not None
     try:
         judged(root, broker)  #: a stop sold on its buy's day
     except (
-        Disconnected
+        Disconnected,
+        TimeoutError,
     ) as lost:  #: placed and answered: the next send's collect judges its gap, whatever its line
         return Sent(order.order_id, filled, str(lost), Blocker.BROKER)
     return Sent(order.order_id, filled, report.reason, Blocker.BROKER if short else None)
