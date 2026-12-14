@@ -1,9 +1,7 @@
 """judge_rung - THE JUDGE FINDS ITS RUNGS BY WHAT EACH RUNG'S OWN FILE SAYS OF ITSELF.
 
-A rung stands in a file named `lab/judge_rung_<name>.py` whose `says()` gives its place in the
-order, the rung itself with its marks and planted markets, its column of frozen answers and the
-planted markets it alone must refuse. Adding a rung is adding a file:
-no older file changes. Two files that claim one place are a fault, named."""
+A rung stands in `lab/judge_rung_<name>.py` whose `says()` gives its place, the rung, its column of
+frozen answers and the markets it alone must refuse. Two files claiming one place are a fault."""
 
 from __future__ import annotations
 
@@ -72,8 +70,7 @@ def find(folder: Path = HERE, package: str = "lab") -> tuple[Found, ...]:
 
 
 def code_of(found: tuple[Found, ...]) -> dict[str, str]:
-    """The parts that name the code a rung's answers are kept under: each rung file's digest, so a
-    file changed names other answers."""
+    """Each rung file's digest: the code its answers are kept under."""
     return {
         f.module: hashlib.sha256(
             Path(

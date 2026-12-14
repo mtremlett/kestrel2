@@ -14,9 +14,7 @@ COSTED = {"costs-3": Plant(4.4), "costs-1.5": Plant(2.2)}  #: edges that are 3 a
 
 
 def paid(world: World) -> judge_costs.Read:
-    """The probe: a tenth of an equal share in each line that rose today, held tomorrow, as a book
-    at the desk's one schedule of costs and again at twice every one (a tenth, so the account's own
-    growth does not bend the straight line through the two)."""
+    """A tenth of a share in each line that rose today, at the desk's costs and at twice."""
     closes = np.round(world.prices.T * 100).astype(np.int64)
     rose = np.zeros(closes.shape, dtype=np.bool_)
     rose[1:] = closes[1:] > closes[:-1]
@@ -25,8 +23,7 @@ def paid(world: World) -> judge_costs.Read:
 
 
 def spares(world: World, marks: dict[str, float]) -> bool:
-    """Passes only a mean daily gain above the floor (nothing) with every cost doubled; the times
-    costs could rise is `paid(world).times`, shown beside it."""
+    """Passes only a mean daily gain above the floor with every cost doubled."""
     return paid(world).doubled > marks["floor"]
 
 
@@ -38,6 +35,5 @@ COSTS_COLUMN: Column = (
 
 
 def says() -> Said:
-    """First of the rungs the board asks; a planted edge of one and a half times its costs, thinner
-    than twice, is the one market it alone must refuse."""
+    """First rung; the edge of 1.5 times its costs is the market it alone refuses."""
     return Said(1, COSTS, COSTS_COLUMN, {"costs-1.5": "costs"})

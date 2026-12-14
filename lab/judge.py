@@ -349,12 +349,8 @@ def told(settings: tuple[int, ...]) -> str:
 
 WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
 
-WRITTEN: tuple[Rung, ...] = tuple(
-    f.said.rung for f in FOUND
-)  #: the rungs the board asks of strategies
-DOOR_COLUMNS: dict[str, Column] = {
-    f.said.rung.name: f.said.column for f in FOUND
-}  #: each, frozen beforehand
+WRITTEN = tuple(f.said.rung for f in FOUND)  #: the rungs the board asks of strategies
+DOOR_COLUMNS = {f.said.rung.name: f.said.column for f in FOUND}  #: each, frozen beforehand
 DOOR_COLUMNS |= {
     "years": (  #: a weak rung: no edge passes in 75 to 115 of 200, about half (fixed beforehand)
         YEARS_RUNG.marks,

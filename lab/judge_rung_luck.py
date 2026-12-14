@@ -29,20 +29,15 @@ def stands(
     marks: dict[str, float],
     tries: Iterable[judge_tries.Try] = (),
 ) -> bool:
-    """A book passes only with its mean day above cash (none paid) at the mark widened errors, the
-    mark rising with every rule ever tried (`tries`, none given: one) and never under the rung's
-    own; a figure too good to be true is stopped. One with nothing to judge (under two trades, or
-    days that never move) is told apart by the read itself and, a rung's answer being yes or no,
-    counts here as no."""
+    """Passes only with its mean day above cash at the mark (rising with every rule tried);
+    a figure too good to be true is stopped; nothing to judge counts as no."""
     mark = max(marks["mark"], judge_tries.mark(max(1, judge_tries.count(tries))))
     got = judge_luck.read(book, 0.0, trades, mark)
     return isinstance(got, judge_luck.Read) and got.figure >= mark and not too_good(book)
 
 
 def sign_book(world: World) -> tuple[judge_book.Book, int]:
-    """The yesterday-sign rule held in the market's last line (line 0 drew a tail, 12 of 200 past
-    2 where 4 is chance, seen before this choice; the bands also hold on seeds 1000-1199): its book
-    the move times yesterday's sign, and its trades, each turn of the sign opening one."""
+    """Yesterday's sign held in the last line (line 0 drew a tail): its book, its trades."""
     r = world.returns[-1]
     sign = np.sign(r[:-1])
     return judge_book.Book((), sign * r[1:]), 1 + int((np.diff(sign) != 0).sum())
