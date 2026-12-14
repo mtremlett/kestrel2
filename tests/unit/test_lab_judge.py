@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_costs, judge_luck, judge_tries, judge_years
+from lab import judge, judge_book, judge_costs, judge_luck, judge_tries, judge_walk, judge_years
 from lab.judge import PLANTED, Answer, Rung
 from lab.worlds import (
     BROKEN,
@@ -21,6 +21,7 @@ from lab.worlds import (
     UNIT_FAULTS,
     YEAR,
     Plant,
+    SettingsMarket,
     World,
     dates,
     make,
@@ -456,3 +457,31 @@ def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw(
     for m in late:
         m.gains[3:6, -2 * YEAR :] += 0.15 / YEAR**0.5  #: three settings paid in the last two years
     assert sum(judge.fitted(m, dict(marks)) for m in late) <= 1, "PF45"
+
+
+def test_a_setting_that_changes_half_way_is_told_apart_and_a_later_day_changes_nothing_chosen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF46 a best setting that changes half-way is refused in at least 85 of 100 markets, a
+    stretch that holds passes in 20 or more, and no edge passes in 1 at most (fixed beforehand on
+    seeds 0-99); PF47 a day changed after a window's end changes no setting chosen for it or before
+    it, and does for the next; made to choose on the very window it judges, on purpose, no edge
+    passes in 5 or more."""
+    marks = dict(judge.WALK_MARKS)
+
+    def pass_of(kind: str) -> int:
+        return sum(judge.fitted(settings_market(s, kind), marks) for s in range(100))
+
+    assert 100 - pass_of("change") >= 85 and pass_of("stretch") >= 20 and pass_of("none") <= 1
+    m = settings_market(1, "change")
+    later = replace(m, gains=m.gains.copy())
+    later.gains[2:5, 12 * YEAR : 13 * YEAR] += 0.01  #: settings 3 to 5 paid in year twelve alone
+
+    def picked(mk: SettingsMarket) -> list[int]:
+        return [s.setting for s in judge.walked(mk).steps][:4]
+
+    assert picked(later)[:3] == picked(m)[:3] and picked(later)[3] != picked(m)[3], "PF47"
+    monkeypatch.setattr(judge_walk, "_known", lambda c, w: c[: w.end])
+    assert picked(later)[2] != picked(m)[2], "a window's own days, known, change its setting"
+    monkeypatch.setattr(judge_walk, "_known", lambda c, w: c[w.start : w.end])
+    assert pass_of("none") >= 5, "choosing on the window it judges is caught passing no edge"
