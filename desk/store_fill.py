@@ -94,14 +94,14 @@ def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, da
         out.append((2, got["15m"][0], "15m", got["15m"][0]))
     day, week = got.get(DAILY), got.get("1wk")
     if day and (not week or (day[0] - week[0]).days >= 11):  # the next week's Friday is held
-        out.append((1, date.min, "roll", week[0] if week else None))
+        out.append((1, date.max, "roll", week[0] if week else None))
     return out
 
 
 def owed(
     seen: Seen, due: Mapping[str, date], given: Given, notes: Mapping[str, Any], today: date
 ) -> list[Want]:
-    """What the store owes, by tier, _owes' kind, then oldest; none that rests or was asked."""
+    """What the store owes, by tier, _owes' kind, then the least behind: most lines a page."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
@@ -109,7 +109,9 @@ def owed(
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
             if not rest and notes["asked"].get(f"{name}/{frame}") != due[key[0]].isoformat():
-                out.append(((tier, kind, day, key[1]), Want(given.known[key], frame, since)))
+                out.append(
+                    ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
+                )
     return [want for _, want in sorted(out, key=lambda x: x[0])]
 
 
