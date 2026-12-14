@@ -10,9 +10,21 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_costs, judge_luck, judge_tries
+from lab import judge, judge_book, judge_costs, judge_luck, judge_tries, judge_years
 from lab.judge import PLANTED, Answer, Rung
-from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
+from lab.worlds import (
+    BROKEN,
+    FALSE,
+    HISTORY,
+    MENDED,
+    SESSIONS,
+    UNIT_FAULTS,
+    YEAR,
+    Plant,
+    World,
+    dates,
+    make,
+)
 
 SHIPPED = dict(judge.OWNER)  #: the owners as shipped, before a test swaps them
 MARKS = (("floor", 2e-4),)
@@ -382,3 +394,34 @@ def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe
         ten = np.tile(judge.market(seed, Plant(1.0, years=10)).returns[-1], (10, 1))
         pool = judge_book.Book((), (np.sign(ten[:, :-1]) * ten[:, 1:]).mean(axis=0))
         assert not judge.too_good(pool)
+
+
+def test_an_edge_that_died_five_years_ago_is_refused_and_a_living_one_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF39 a day held over New Year counts in one year only, nothing sold on 31 December; PF40 a
+    book that ends mid-year leaves that year a part, never whole; PF41 a true edge is never failed
+    for too few years: four whole years are too short to say, refused, and a true 1.0 passes in 180
+    of 200. Rates fixed before the rung: an edge turned to -0.7 five years ago refused in 40 of 50,
+    no edge passing in 75 to 115 of 200 (a weak rung, the row says so); reading every year, the
+    dead edge is caught passing."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    marks, column = judge.DOOR_COLUMNS["years"]
+    worlds = {
+        w: [judge.market(s, p) for s in range(column[w].markets)] for w, p in judge.YEARLY.items()
+    }
+    passed = {w: sum(judge.lasting(m, dict(marks)) for m in got) for w, got in worlds.items()}
+    for w, a in column.items():
+        right = passed[w] if a.passes else a.markets - passed[w]
+        assert right >= a.rate * a.markets and a.passes == judge.must_pass("years", w), (w, passed)
+    assert passed["years-none"] <= 115, "no edge passes about half, its floor the column's 75"
+    book, _ = judge.sign_book(worlds["years-edge"][0])
+    got = judge_years.read(book, dates(SESSIONS)[1:])
+    assert sum(y.span.days for y in got.years) == len(book.returns) and got.whole == 20, "PF39"
+    cut = judge_book.Book((), book.returns[: -YEAR // 2])
+    assert not judge_years.read(cut, dates(SESSIONS)[1 : -YEAR // 2]).years[-1].whole, "PF40"
+    said = judge.row("t", (judge.YEARS_RUNG,), (judge.YEARS_RUNG,), _yes)
+    assert "years yes (floor 0.0, worst -2.0) [weak: no edge passes about half" in said
+    monkeypatch.setattr(judge_years, "LAST_YEARS", 20)  #: every year read, on purpose
+    caught = sum(judge.lasting(m, dict(marks)) for m in worlds["dead"])
+    assert caught > 10, "reading every year, the dead edge passes on its early years"
