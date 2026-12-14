@@ -369,6 +369,8 @@ def test_each_broad_fund_names_its_london_twin_and_both_are_on_the_list_the_hist
     assert len(universe.BROAD) == 10
     for kind, (us, uk) in universe.BROAD.items():
         assert (us, "US") in named and (uk, "LSE") in named, kind
+    #: 14 Dec: listed in dollars, so every answer, in pounds, was refused and its bars stopped
+    assert named["XMWX", "LSE"].currency == "GBP"
     pounds = {date(2020 + n // 12, 1 + n % 12, 3): Decimal(1) for n in range(72)}
     path = _funds(tmp_path, 72, 1.0)
     said = universe.stand(path, date(2030, 1, 1), pounds, named)
