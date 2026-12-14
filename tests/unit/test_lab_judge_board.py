@@ -66,23 +66,23 @@ def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A second rung joins a judged board: only it is asked; the first keeps answer and day."""
-    from lab import judge
+    from lab import judge_rung, judge_rung_costs
 
     both = {"all in": 1, "idle": 2}
     old, new = date(2026, 12, 13), date(2026, 12, 14)
-    second = judge.Rung("second", (("k", 1.0),), judge.COSTS.judge)
+    second = judge_rung.Rung("second", (("k", 1.0),), judge_rung_costs.COSTS.judge)
     asked: list[tuple[str, str]] = []
 
-    def ask(strategy: str, rung: judge.Rung) -> bool:
+    def ask(strategy: str, rung: judge_rung.Rung) -> bool:
         asked.append((strategy, rung.name))
         return strategy == "all in"
 
     board = jb
     monkeypatch.setattr(board, "THE_FOUR", both)
-    first = board.extend({}, (judge.COSTS,), ask, old)
+    first = board.extend({}, (judge_rung_costs.COSTS,), ask, old)
     assert asked == [("all in", "costs"), ("idle", "costs")]
     asked.clear()
-    got = board.extend(first, (judge.COSTS, second), ask, new)
+    got = board.extend(first, (judge_rung_costs.COSTS, second), ask, new)
     assert asked == [("all in", "second"), ("idle", "second")]
     assert got["all in"]["costs"] == board.Cell(True, old)
     assert got["idle"]["costs"] == board.Cell(False, old)
@@ -101,7 +101,7 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
 
     from desk.lines import TAG, Line
     from desk.store import Bar
-    from lab import judge, judge_book, judge_costs
+    from lab import judge_book, judge_costs, judge_rung
     from lab.judge_strategies import THE_FOUR, held
 
     lines = jb.funds()
@@ -123,7 +123,9 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
         [[round(float(b.close) * 100) for b in door(ln) if b.day >= days[27]] for ln in lines]
     ).T
     for name, line in zip(THE_FOUR, got, strict=False):
-        read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
+        read = judge_costs.read(
+            closes, held(name, closes), judge_rung.ACCOUNT_PENCE, judge_book.Costs()
+        )
         assert line.startswith(f"{name}: ") and line.endswith(f"judged {run}")
         assert jb._figures(read, len(closes)) in line
 
@@ -150,7 +152,7 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
 ) -> None:
     """The file is plain figures: a look-back or a mark changed since is refused by name with no
     row; the settings on main pass; capital doubling in two years reads 41.42% a year."""
-    from lab import judge, judge_costs, judge_strategies
+    from lab import judge, judge_costs, judge_rung, judge_rung_costs, judge_strategies
 
     jb.agree(jb.filed(), jb.live())
     with monkeypatch.context() as m:
@@ -158,7 +160,11 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         with pytest.raises(jb.Refused, match="trend blend: setting blend 21 is None, filed 21.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
-        m.setattr(judge, "WRITTEN", (judge.Rung("costs", (("floor", 1.0),), judge.COSTS.judge),))
+        m.setattr(
+            judge,
+            "WRITTEN",
+            (judge_rung.Rung("costs", (("floor", 1.0),), judge_rung_costs.COSTS.judge),),
+        )
         with pytest.raises(jb.Refused, match="costs mark floor is 1.0, filed 0.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
@@ -166,12 +172,14 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         with pytest.raises(jb.Refused, match="setting rank 63 is 63.0, filed 63.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
-        extra = judge.Rung("extra", (), judge.COSTS.judge)
+        extra = judge_rung.Rung("extra", (), judge_rung_costs.COSTS.judge)
         m.setattr(judge, "WRITTEN", (*judge.WRITTEN, extra))
         with pytest.raises(jb.Refused, match="rung extra is 0.0, filed None"):
             jb.command(lambda _: [], date(2026, 12, 14))
     days = 2 * 252
-    read = judge_costs.Read(judge.CAPITAL / days, 0.0, 0.0)  # doubles the capital in two years
+    read = judge_costs.Read(
+        judge_rung.ACCOUNT_PENCE / days, 0.0, 0.0
+    )  # doubles the capital in two years
     assert jb.compounded(read, days) == pytest.approx(2**0.5 - 1)
     assert "compounded 41.42%" in jb._figures(read, days)
 
@@ -224,7 +232,7 @@ def test_the_command_asks_the_luck_rung_of_each_strategys_own_book_with_cash_tak
 
     from desk.lines import TAG
     from desk.store import Bar
-    from lab import judge, judge_book, judge_costs, judge_strategies
+    from lab import judge_book, judge_costs, judge_rung, judge_rung_luck, judge_strategies
 
     def only(line: int) -> object:
         return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
@@ -253,9 +261,12 @@ def test_the_command_asks_the_luck_rung_of_each_strategys_own_book_with_cash_tak
     closes = np.array([[round(float(b.close) * 100) for b in door(ln)] for ln in lines]).T
     for name in four:
         read = judge_costs.read(
-            closes, judge_strategies.held(name, closes), judge.CAPITAL, judge_book.Costs()
+            closes,
+            judge_strategies.held(name, closes),
+            judge_rung.ACCOUNT_PENCE,
+            judge_book.Costs(),
         )
         assert f"costs {'yes' if read.doubled > 0 else 'no'} (floor" in got[name]
     own = judge_strategies.held("cash", closes)
-    raw = judge_book.run(closes, own, judge.CAPITAL, judge_book.Costs())
-    assert judge.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]
+    raw = judge_book.run(closes, own, judge_rung.ACCOUNT_PENCE, judge_book.Costs())
+    assert judge_rung_luck.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]

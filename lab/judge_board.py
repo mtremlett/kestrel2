@@ -29,6 +29,8 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_rung,
+    judge_rung_luck,
     judge_strategies,
     universe,
 )
@@ -76,8 +78,8 @@ Kept = dict[str, dict[str, Cell]]  #: strategy -> rung -> its answer, kept from 
 
 def extend(
     kept: Kept,
-    up: tuple[judge.Rung, ...],
-    ask: Callable[[str, judge.Rung], bool],
+    up: tuple[judge_rung.Rung, ...],
+    ask: Callable[[str, judge_rung.Rung], bool],
     judged: date,
 ) -> Kept:
     """The kept board with a column for each standing rung it lacks, asked now and dated `judged`;
@@ -116,7 +118,9 @@ def rows(
         *(
             judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
             + _figures(
-                judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
+                judge_costs.read(
+                    closes, held(name, closes), judge_rung.ACCOUNT_PENCE, judge_book.Costs()
+                ),
                 len(closes),
             )
             + _luck_figure(name, closes)
@@ -134,8 +138,10 @@ def _holding(closes: NDArray[np.int64]) -> str:
     weights = np.full(closes.shape, 0, dtype=np.int64)
     weights[1:, 0] = FULL
     costs, days = judge_book.Costs(), len(closes)
-    read = judge_costs.read(closes, weights, judge.CAPITAL, costs)
-    equity = np.array(judge_book.run(closes, weights, judge.CAPITAL, costs).equity, dtype=float)
+    read = judge_costs.read(closes, weights, judge_rung.ACCOUNT_PENCE, costs)
+    equity = np.array(
+        judge_book.run(closes, weights, judge_rung.ACCOUNT_PENCE, costs).equity, dtype=float
+    )
     fall = float((1 - equity / np.maximum.accumulate(equity)).max())
     return f"holding US shares: compounded {compounded(read, days):.2%}, worst fall {fall:.2%}"
 
@@ -144,7 +150,7 @@ def _figures(read: judge_costs.Read, days: int) -> str:
     """A row's money: the average yearly gain on the starting capital after costs, the growth a
     year compounded over the days, with every cost doubled, and how many times the costs could
     rise before the gain is gone."""
-    year = YEAR / judge.CAPITAL
+    year = YEAR / judge_rung.ACCOUNT_PENCE
     return (
         f"; yearly gain {read.gain * year:.2%}, compounded {compounded(read, days):.2%},"
         f" doubled costs {read.doubled * year:.2%},"
@@ -208,7 +214,7 @@ def agree(files: dict[str, Filed], now: dict[str, Filed]) -> None:
 def compounded(read: judge_costs.Read, days: int) -> float:
     """The yearly growth that, kept up over `days` sessions, turns the capital into what the mean
     daily gain made of it."""
-    return float((1 + read.gain * days / judge.CAPITAL) ** (YEAR / days) - 1)
+    return float((1 + read.gain * days / judge_rung.ACCOUNT_PENCE) ** (YEAR / days) - 1)
 
 
 def funds() -> tuple[Line, ...]:
@@ -252,7 +258,7 @@ def command(
         raise Refused(str(why)) from why
 
 
-def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
+def _kept_answer(rung: judge_rung.Rung, cells: dict[str, Cell]) -> bool:
     """A rung's kept answer in one strategy's row."""
     return cells[rung.name].answer
 
@@ -260,7 +266,7 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
 def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
     """A strategy's own daily book with the cash fund's own daily gain (the last line) taken off
     each day, and its trades: the days its holdings changed."""
-    book = judge_book.run(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
+    book = judge_book.run(closes, held(name, closes), judge_rung.ACCOUNT_PENCE, judge_book.Costs())
     cash = np.zeros(len(closes))
     cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
     shares = book.held
@@ -271,22 +277,24 @@ def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, in
 def _luck_figure(name: str, closes: NDArray[np.int64]) -> str:
     """The luck rung's figure beside its one mark, or why the book has nothing to judge."""
     book, trades = _own_book(name, closes)
-    mark = dict(judge.LUCK.marks)["mark"]
+    mark = dict(judge_rung_luck.LUCK.marks)["mark"]
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
     return f"; luck figure {got.figure:.2f} (mark {mark})"
 
 
-def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64]) -> bool:
+def _asked(name: str, rung: judge_rung.Rung, closes: NDArray[np.int64]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
     if rung.name == "luck":
         book, trades = _own_book(name, closes)
-        return judge.stands(book, trades, dict(rung.marks))
+        return judge_rung_luck.stands(book, trades, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
-    read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
+    read = judge_costs.read(
+        closes, held(name, closes), judge_rung.ACCOUNT_PENCE, judge_book.Costs()
+    )
     return read.doubled > dict(rung.marks)["floor"]
 
 
