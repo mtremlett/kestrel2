@@ -548,3 +548,7 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 ## 14 Dec - grid-judge-worlds-settings
 
 `lab/worlds.py` `settings_market(seed, kind)`: ten settings' daily gains apart from `make` (so every older market is untouched, digest pinned), kind none / stretch (settings 3-5 at 0.8 Sharpe all through) / change (setting 2 at 2.0 to half-way, setting 7 after). Options for the plant: a field on `Plant` (touches every market's signature) or a separate door (chosen). The runner-ops item (restart the grid week, re-date grid-week's wait) is no lane work and needs docs/PLAN.md outside the claim; his "always go with recommended" leaves it to the runner.
+
+## 14 Dec - grid-judge-worlds-market
+
+`lab/worlds.py` `strategy_market(seed, link, edge, rise)`: the ride-planted market of `make` (untouched, digest pinned) and a book of `link` times the market's day plus its own noise (link None: the lines held equally, the market itself); `edge` adds a yesterday-sign gain; `rise` moves line 3 wholly before session `RISE_AT`, its first judged day. The first item (restart the grid week job, re-date grid-week) is runner ops and PLAN, outside this lane's claim: not done here, left to the runner.

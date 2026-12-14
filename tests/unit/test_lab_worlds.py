@@ -17,12 +17,15 @@ from lab.worlds import (
     FALSE,
     HISTORY,
     LINES,
+    RISE_AT,
     SESSIONS,
     YOUNG,
     Plant,
+    StrategyMarket,
     World,
     make,
     settings_market,
+    strategy_market,
 )
 
 SEEDS = range(200)
@@ -310,3 +313,39 @@ def test_a_market_of_ten_settings_holds_its_edge_where_it_was_planted_and_older_
     (b,), (a,) = runs["change"][0].before, runs["change"][0].after
     assert first[:, b].mean() > 1.5 and abs(last[:, b].mean()) < 0.5
     assert last[:, a].mean() > 1.5 and abs(first[:, a].mean()) < 0.5
+
+
+def _slope(m: StrategyMarket) -> float:
+    """The book's days on the market's: the slope the plain arithmetic reads back."""
+    return float(np.cov(m.book, m.market)[0, 1] / m.market.var(ddof=1))
+
+
+def test_a_planted_strategys_link_to_the_market_is_read_back_and_an_early_rise_stands_before_it_joins() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Over 20 seeds: a named link is the slope of the book on the market within a tenth, the
+    lines held are the market itself, a true edge stays beside its link, a rise stands wholly
+    before the first judged day, and asked for none of it every older market is the same."""
+    for link in (0.3, 1.0, 2.0):
+        reads = [_slope(strategy_market(s, link)) for s in range(20)]
+        assert float(np.mean(reads)) == pytest.approx(link, abs=0.1)
+    own = strategy_market(5, None)
+    assert np.array_equal(own.book, own.market) and _slope(own) == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="own lines"):
+        strategy_market(5, None, edge=1.0)
+    plain = [strategy_market(s, 0.5) for s in range(20)]
+    gains = [(m.book - 0.5 * m.market) / (0.5 * 0.01) for m in plain]
+    own_edge = [(np.sign(g[:-1]) * g[1:]).mean() * YEAR for g in gains]
+    paid = [strategy_market(s, 0.5, edge=1.0) for s in range(20)]
+    assert float(np.mean(own_edge)) == pytest.approx(0.0, abs=0.3)
+    assert float(np.mean([_slope(m) for m in paid])) == pytest.approx(0.5, abs=0.1)
+    cut = [strategy_market(s, 0.5, rise=-0.4).lines for s in range(20)]
+    for s, lines in enumerate(cut):
+        base = strategy_market(s, 0.5).lines
+        assert lines[3, :RISE_AT].sum() == pytest.approx(np.log(0.6))
+        assert np.array_equal(lines[3, RISE_AT:], base[3, RISE_AT:])
+        assert np.array_equal(np.delete(lines, 3, axis=0), np.delete(base, 3, axis=0))
+    assert (_digest(make(3, Plant(1.0)).returns), _digest(make(3, Plant(1.0)).prices)) == (
+        "92d20d5adb3cd4c0",
+        "d3fd168ddc3df577",
+    )
