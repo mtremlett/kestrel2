@@ -314,8 +314,8 @@ SMALLCAP600 = _lines(
 #: London's yardstick, the iShares FTSE 100, which the ladder sets a London line beside: studied,
 #: never traded here (it is also a trading line, so the instrument master's own line).
 YARDSTICKS = _lines("LSE", "GBP", "ISF")
-BROADS = _lines("US", "USD", "EWU DBC") + _lines("LSE", "GBP", "VUSA SGLN IWDP ERNS")
-BROADS += _lines("LSE", "USD", "IDTL XMWX EIMI CBU7 CMOD")
+BROADS = _lines("US", "USD", "EWU DBC") + _lines("LSE", "GBP", "VUSA SGLN IWDP ERNS XMWX")
+BROADS += _lines("LSE", "USD", "IDTL EIMI CBU7 CMOD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = tuple(
     dict.fromkeys(
