@@ -527,9 +527,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: 11 to 13 Dec: the one file holding all three jobs was fixed eight times, for a stuck read, a note of who holds the store and a day in pence, and only grew.
       Done when: the writer's file holds no read for a caller and is at least a third shorter, the whole check is green with no test's meaning changed, and the two files together are no longer than the one was, but for their opening lines. A6 blind review. Model: sonnet.
       {id: data-price-reads-own-home; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-held-days-one-unit; waits: 2026-12-15; files: desk/bars.py, desk/bars_read.py, manifest/data.toml, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_the_prices_reads_have_a_home_of_their_own_and_the_writer_only_writes}
-- [x] **The ten funds the four strategies are scored on are kept with their dividends in, beside their prices as traded** Must be true: each night the ten funds' dividend-adjusted history is taken whole from the free archive in one answer and kept under its own name beside the price as traded, as SPY's already is, never in place of it; a fund the archive refuses is named and the others are kept.
-      Seen failing: 14 Dec, the first real scores read the short bond fund at 0.07% a year, when with its interest in it made 1.97%; only SPY and QQQ are kept with dividends.
-      Done when: the test shows all ten kept under both names from planted answers, the as-traded rows unchanged, a second night restating the adjusted history whole, and one refused fund named with nine kept. Model: sonnet.
+- [x] **The ten funds the four strategies are scored on are kept with their dividends in, beside their prices as traded**
       {id: data-judge-funds-dividends-kept; outcome: ag; evidence: his-2026-12-13, LAD-01; after: data-judge-broad-funds-held; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_traded}
 - [ ] **A line's old rows with dividends taken out are replaced by the archive's as-traded ones, so one history has one kind of price** Must be true: a command takes the lines that still hold rows from the old desk's store, a set number a run, asks the archive for each line's whole history once, and lets it replace those rows through the one writer; the broker's rows stand, every row replaced is kept as a correction, a day the archive lacks keeps its old row and is named. Nothing is deleted.
       Seen failing: 14 Dec, 1,021 lines read two million old rows with dividends taken out beside newer ones as traded; EWU read 23.60, 36.96, 23.80 on three days of February 2011, and 409 lines hold such a day.
@@ -1667,17 +1665,11 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       {id: grid-judge-crash-read; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-market-read; files: lab/judge_crash.py, manifest/grid.toml, tests/unit/test_lab_judge_crash.py; check: tests/unit/test_lab_judge_crash.py::test_each_crash_is_read_against_the_whole_capital_and_one_never_traded_through_is_untested}
 - [x] **PLUMB 5b-i, tries: every rule ever tried is counted once, and the luck mark for that count is worked out**
       {id: grid-judge-tries-count; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-crash-read; files: lab/judge_tries.py, manifest/grid.toml, tests/unit/test_lab_judge_tries.py; check: tests/unit/test_lab_judge_tries.py::test_a_rule_with_its_settings_is_one_try_whatever_its_lines_folds_and_windows_and_the_mark_rises_with_the_count}
-- [x] **PLUMB 9b-i, size: histories drawn again from the daily book name the largest size that keeps the worst fall inside a limit** Must be true: one function takes the daily book, the limit, the share of histories that must stay inside it, the years to live and a seed. It draws the book's days again in runs, so days that move together stay together, with the average gain halved and the swings kept, and gives the largest size at which the worst fall stays inside the limit in that share of histories, rounded down to the next 5% and never above the most it is told the desk may hold, or no size, said plainly. The same seed gives the same size. It takes one daily book: several strategies held together are summed, day by day, by its caller.
-      Seen failing: 13 Dec, the old check draws five full fifths, always invested, so no rule can pass it, and no module on main names a size.
-      Done when: on a planted book whose answer is worked out apart the size is the same; tripled swings give about a third of it, 20 of 20; a book that cannot stay inside at 5% is given no size; a larger limit never gives a smaller size; and with the gain not halved on purpose, it is seen to be caught. The 15% of the operator's ruling, its record and the pass or refusal are the PLUMB lane's card. A6 blind review. Model: opus.
+- [x] **PLUMB 9b-i, size: histories drawn again from the daily book name the largest size that keeps the worst fall inside a limit**
       {id: grid-judge-size-read; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-tries-count; files: lab/judge_survival.py, manifest/grid.toml, tests/unit/test_lab_judge_survival.py; check: tests/unit/test_lab_judge_survival.py::test_tripled_swings_give_a_third_of_the_size_and_the_gain_is_halved_before_any_history_is_drawn}
-- [x] **PLUMB 10a-i: each piece of a pass is kept under exactly what made it, so a stopped pass finds what is done and an edit redoes only what it touched** Must be true: one store keeps a piece of work, whatever it is, under a name made from everything that went into it, and gives it back only when every part of that name is the same. A piece is written aside and then put in place, so one cut short is never read as done; a piece that is damaged is named and made again, never trusted.
-      Seen failing: the operator's words, 13 Dec: "can we ensure that any L5 test can stop and resume from where it left off and not have to start again?" On the old ladder one key covers 147 files, so any edit voids a night of judging, and no module on main keeps a piece for the new one.
-      Done when: killed at three planted points, the store begun again gives back every finished piece the same byte for byte and makes the unfinished one again, by count; one part of the name changed misses that piece alone; a piece cut short on purpose is named and never given back. What the PLUMB lane keeps in it, rung by rung, is that lane's card. A6 blind review. Model: opus.
+- [x] **PLUMB 10a-i: each piece of a pass is kept under exactly what made it, so a stopped pass finds what is done and an edit redoes only what it touched**
       {id: grid-judge-kept-store; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-size-read; files: lab/judge_kept.py, manifest/grid.toml, tests/unit/test_lab_judge_kept.py; check: tests/unit/test_lab_judge_kept.py::test_a_piece_is_given_back_only_under_everything_that_made_it_and_one_cut_short_is_made_again}
-- [x] **PLUMB 11b-i: the other four strategies are written down as plain holdings before any score of them exists** Must be true: index pullback, month-end rebalancing flow, risk-balanced holding and turn of the month each say what they hold a day on the broad funds, long or in cash, decided at a close from that close and the days before it, with every setting a plain figure beside its published source and the place its author ran it. A rule that turns on the calendar is given the sessions' own dates. No real price is judged here.
-      Seen failing: 14 Dec, four of the eight strategies stood on main and the other four waited for the last rung, though nothing in their holdings needs a rung.
-      Done when: each matches a case worked by hand; every day's holdings sum to no more than the account and are never negative; no holding up to a day moves when later days are added, 20 of 20 markets; and one fed the next day's close on purpose is caught. The four already written hold what they held. Closing the list and the markets of no edge are grid-judge-eight-strategies. A6 blind review. Model: opus.
+- [x] **PLUMB 11b-i: the other four strategies are written down as plain holdings before any score of them exists**
       {id: grid-judge-other-four-written; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-parity-read; files: lab/judge_strategies.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_reads_a_later_day}
 - [ ] **PLUMB 11b: the other four are closed as a list and proven on markets of no edge** Must be true: index pullback, month-end rebalancing flow, and two controls, risk-balanced holding and turn of the month: each says what it holds on the broad funds, long or in cash, decided at a close and filled at the next open, with its settings and published source, before any result is seen. A ninth, or a changed setting, is one more trial, counted before it is judged.
       Seen failing: the same; and the old ladder counted trials four ways in a month, so a family was charged for what it had not tried.
@@ -1885,66 +1877,23 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
 - [x] **The board never judges a cell kept under other code**
       {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_cell_kept_under_other_code_is_named_never_judged}
-- [x] **A changed pinned dependency changes every cell's code version** (card writer, Thu 10 Dec 02:2x; STATUS GRID found, not fixed, "cell key leaves out"; canon B5, BT-04):
-      `cell.code_version` (lab/cell.py) hashes only the repository's files a module reaches, so a new pinned numpy in
-      `requirements.txt` reuses every kept cell as if nothing changed. Root: the digest takes the root's `requirements.txt`
-      bytes beside the files reached, one read through `_read`'s size-and-time memo. Gate, written first: in a tmp root,
-      editing `requirements.txt` alone changes `code_version`. Model: haiku.
+- [x] **A changed pinned dependency changes every cell's code version** (BT-04)
       {id: grid-code-version-pins; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_changed_pinned_dependency_changes_the_code_version}
-- [x] **Two passes never share the PC at once** (card writer, Thu 10 Dec 02:2x; R-GRID-1's "a pass can never take the PC down"; pattern 20):
-      `tune.run` (lab/tune.py) gives each pass 95% of the PC's memory and every free core, and a second pass (the week's,
-      a trawl) started while the first is running takes the same again: 190% between them. Root: `run` refuses by name,
-      before it touches the flag, a pass started while `autotune.json` is busy and renewed within twice REFRESH; a flag
-      older than that is a killed pass, named as today. Gate, written first: a pass started beside a fresh busy flag
-      raises naming the flag's time and runs no work. Model: sonnet.
+- [x] **Two passes never share the PC at once**
       {id: grid-tune-one-pass-at-once; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_started_beside_a_live_one_is_refused_by_name}
-- [x] **One rule's fault on a line leaves the line's other rules scored in the transfer study** (card writer, Thu 10 Dec 03:1x; pattern 20, one line's fault stops every line; canon A4 fail loudly):
-      `transfer.scorer`'s `score` (lab/transfer.py) judges every name of a line inside one `try`, so a `ladder.FAILED`
-      raised by one name's `rung.judge` or `ladder_parts._made` (an unproven row, a reproduction not made) turns every
-      name on that line, the five's included, into that one error. Root: the per-name judging catches `ladder.FAILED`
-      for its own name, its words kept; the line-wide catch stays only for the batch run and the bars read. Gate,
-      written first: a judge that raises for one name scores the line's other names as verdicts. Model: sonnet.
+- [x] **One rule's fault on a line leaves the line's other rules scored in the transfer study**
       {id: grid-transfer-one-rule-fault; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_one_rules_fault_on_a_line_leaves_its_other_rules_scored}
-- [x] **The batch's refusal of changed code names both code versions and the journal** (card writer, Thu 10 Dec 03:1x; canon A4, errors say what failed with which ids; pattern 10):
-      `batch.run` (lab/batch.py) refuses with "the code on disk has changed since this process loaded it" alone, so a
-      week or trawl pass's `why` line cannot tell which code the worker held, which main brought, or which ticker it
-      stopped. Root: the refusal names `cell.LOADED`, the disk's `cell.code_version()` and the journal's path, its
-      words kept. Gate, written first: a run after the code changes raises naming both versions and the journal.
-      Model: haiku.
+- [x] **The batch's refusal of changed code names both code versions and the journal**
       {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
-- [x] **A kept result is never reused under another Python** (card writer, Thu 10 Dec 04:5x; STATUS GRID found, not fixed, "Cell key leaves out Python version"; canon B5, BT-04):
-      `cell.code_version` (lab/cell.py) hashes the files a module reaches and the root's `requirements.txt`, but not the
-      interpreter, so a new Python reuses every kept cell as if nothing changed. Root: the digest takes `sys.version`
-      beside the pins, once a call. Every kept cell is run again once when this lands. Gate, written first: with
-      `sys.version` monkeypatched to another string, `code_version(tmp_path)` changes. Model: haiku.
+- [x] **A kept result is never reused under another Python** (BT-04)
       {id: grid-code-python-version; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_another_python_changes_the_code_version}
-- [x] **A set's chain names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5, every run records its commit; pattern 10):
-      `chain.report` (lab/chain.py) writes `<tag>-chain.json` and `.md` with the set, the status and the trial count, but
-      not the code that made them, so a chain made by old code is read as today's. `transfer.dated` already stamps its
-      study. Root: the json carries `"code": cell.code_version(module="lab.chain")` and the page's head line names it.
-      Gate, written first: a report in a tmp home writes a json whose `code` is that version, and the page names it.
-      Model: haiku.
+- [x] **A set's chain names the code that made it**
       {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
-- [x] **The trawl's board names the code that made it** (card writer, Thu 10 Dec 04:5x; canon B5; pattern 10):
-      `trawl_board.write` (lab/trawl_board.py) writes `winners` and `refused` only, so set TRAWL
-      (`lab/ladder_set_trawl.py`, which reads `winners` alone) cannot tell a board made by other code from today's.
-      Root: `write` adds a top-level `"code": cell.LOADED` beside the two lists. Gate, written first: a written board
-      reads back with `code` equal to `cell.LOADED`, and its winners are unchanged. Model: haiku.
+- [x] **The trawl's board names the code that made it**
       {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it}
-- [x] **The generic row of a rule the first rung cannot judge says so** (card writer, Thu 10 Dec 04:5x; pattern 10, a refusal in the wrong words; canon A4):
-      `trawl.board` (lab/trawl.py) asks `unproven` once a row and gives each line's row that refusal, but the row's
-      `generic` is still built from no surfaces and refused "under 2 lines with a whole surface: 0", hiding the
-      real reason. Root: `generic` takes the row's refusal and, when it has one, refuses the ALL row with
-      "the first rung cannot judge it: <refusal>" before pooling. Gate, written first: a board whose row
-      `published.proven` refuses has its generic row's reason naming that refusal. Model: sonnet.
+- [x] **The generic row of a rule the first rung cannot judge says so**
       {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
-- [x] **A garbled line in a pass's journal is refused naming the journal and its line** (card writer, Thu 10 Dec 05:3x; pattern 10, the silent failure; canon A4, errors say what failed with which ids):
-      `batch.rows` and `batch._resume` (lab/batch.py) each parse the journal's lines with a bare `json.loads`, so one
-      garbled line mid-journal fails every later pass on that ticker with only "Expecting value: line 1 column 1",
-      naming neither the journal nor which of its lines, and the week's `why` cannot say where to look. Root: one
-      reader of the journal's whole lines that both use (pattern 8, two homes), refusing by name a line it cannot read:
-      the journal's path and the line's number. Gate, written first: a journal whose second line is garbled makes
-      `batch.run` raise naming the journal's path and "line 2", and runs no cell. Model: haiku.
+- [x] **A garbled line in a pass's journal is refused naming the journal and its line**
       {id: grid-batch-garbled-line-named; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_garbled_journal_line_is_refused_naming_the_journal_and_its_line}
 - [x] **A held-lines pass refused because the folder is taken names the pass that holds it**
       {id: grid-pass-names-holder; outcome: ag; evidence: job-grid-held; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_a_pass_refused_for_a_held_folder_names_the_pid_that_holds_it}
@@ -1954,28 +1903,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-transfer-lines-from-history; outcome: ag; evidence: ladder-transfer-2026-12-11-run-3bf0babe, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; after: grid-transfer-published-rules-only; check: tests/unit/test_lab_transfer.py::test_the_study_takes_his_held_lines_from_the_history_database_never_the_csv_folder}
 - [x] **The trawl asks his held lines and its rules' declared lines only, so its first pass can finish and set TRAWL has a board to judge**
       {id: grid-trawl-held-lines; outcome: ag; evidence: his-2026-12-10, LAD-04; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_asks_the_declared_lines_and_his_held_lines_only}
-- [x] **The transfer study names each of his held lines it could not fit on, never drops it silently** (red record: run
-      188333c1, 12 Dec 06:24, fitted on 6 of his 23 held lines, 0 fits sent on; VUAG, 3LGO, VHYG and 14 more appear in no
-      row and the report never says so, failure pattern 10; LAD-01): `transfer.study` lists each `universe.WATCHLIST` line
-      the store's history does not hold, and the report line and the JSON carry it ('17 held lines not in the store: ...').
-      Gate, written first: with held lines A, B and C and the store holding A and B only, C is named as not held and A and B
-      are fitted as now. Net lab lines not up. Model: sonnet.
+- [x] **The transfer study names each of his held lines it could not fit on, never drops it silently**
       {id: grid-transfer-names-unheld-fit-lines; outcome: ag; evidence: ladder-transfer-2026-12-12-run-188333c1, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_held_line_the_store_lacks_is_named_in_the_study_never_dropped}
-- [x] **Every setting of the full grid is run under each of three stops, on every ticker it tries, not only counted under them** (GRID; his Sat 12 Dec "put three tests on all
-      of the full grid backtests, not just leveraged tickers, all tickers", "at least 3 exit strategies"; LAD-12, BT-08; red record: `lab/trawl.py`'s own header, "the overlay's
-      own run being the engine's to come", so a pass charges luck for stops that never ran): Root: `trawl.plan` makes one cell a setting and only a name for each stop. Each
-      `presets.Overlay` becomes a cell: the setting's spec with his stop's block laid over it (`block_stops`: fixed, support trail, ATR ratchet, at one
-      declared value each, his 29 Nov), beside the setting's own exit with none. The names and the trial count do not move, so no setting is charged twice. The
-      board reads a stop as its own surface and says which of the four won. Gate, written first: a planted line that falls by half is sold at each of the three stops on
-      its own day and held by the setting with none; every trial counted has a cell that ran; a second pass runs nothing again. `lab/cell.py` is not
-      touched: a change there throws away every trade EPON has kept (its tapes are keyed by that file). A6 blind review. Model: opus.
+- [x] **Every setting of the full grid is run under each of three stops, on every ticker it tries, not only counted under them** (BT-08)
       {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
-- [x] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together** (GRID; his Sat 12 Dec "all tickers"; today `trawl.lines` gives
-      35 lines): Root: 634 quick settings on 35 lines is 22,190 cells; on the 3,541 held it is 2.2 million before the stops, and a winner picked from single
-      lines among so many tries could only be luck. `lines` gives every held line, a share of them a pass, oldest-asked first, so each pass ends and the next
-      takes up the rest. The board judges a setting on its pooled trades over the lines done so far, against the row's whole trial count, and names the lines count
-      beside it. What wins there goes to set TRAWL and so to the five checks. Gate, written first: a setting that earns on one planted line of forty is no winner;
-      one that earns a little on each is; a pass stopped and started again runs no cell twice. A6 blind review. Model: opus.
+- [x] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together**
       {id: grid-trawl-every-ticker; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_takes_every_held_line_a_share_a_pass_and_pools_its_verdict}
 - [ ] **The full grid runs at 5m, 15m, 30m, 1h, 2h, 4h, daily and weekly bars, not daily alone** (GRID; his Sat 12 Dec "The timeframes we need to backtest: 5m, 15m, 30m, 1h, 2h, 4h,
       1d, 1wk"): Root: `cell.run` refuses any span but the daily one by name, though `desk/spans.py` holds all eight and `Cell.span` names them. `run` reads the span's own
@@ -1984,15 +1916,9 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       same trades on daily bars as today; on hourly bars it buys and sells inside one day at the bar after its signal; a day's two bars are never read as one. It waits: a change to
       `lab/cell.py` throws away every trade EPON has kept, so it lands after the first pass on the five checks. A6 blind review. Model: opus.
       {id: grid-cell-every-span; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops, rungs-five-checks; waits: 2026-12-15; files: lab/cell.py, lab/trawl.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_cell.py::test_a_cell_runs_on_the_bars_of_its_own_span_and_the_daily_answer_does_not_move}
-- [x] **The search a winner came from is run again on shuffled history** (his "extract anything useful that can help us towards our goals".) Root: `lab/shuffle.py`
-      shuffles one fixed setting, and `lab/deflated.py` corrects by formula; nothing repeats the search. A new pure module takes a row's cells on one line (every setting,
-      every stop), draws 200 orders of the line's days by `shuffle`'s own draw, seeded by row and line, runs every cell on each, chooses as the board does
-      (`plateau.choose`, the best stop), and gives the share of searches whose winner's t is the real one's or more. `lab/shuffle.py` is not edited: its text keys kept
-      tapes. Cost measured: 0.04 s a cell, about 5 minutes a 36-cell row.
+- [x] **The search a winner came from is run again on shuffled history**
       {id: grid-search-shuffled; outcome: ag; evidence: his-2026-12-12; files: lab/shuffled_search.py, manifest/grid.toml, tests/unit/test_lab_shuffled_search.py; check: tests/unit/test_lab_shuffled_search.py::test_a_search_over_noise_is_matched_often_and_a_planted_edge_hardly_ever}
-- [x] **The board says beside each winner how often luck's search did as well** INFORMATION, never a gate: the five checks decide and no bar moves. Root: `trawl.board`
-      (`lab/trawl.py:222`) writes a winner with no such figure. `trawl_board.Winner` gains it, empty by default so an old board still reads; `board` asks it of
-      ticker-specific winners only, never a refused line. A pooled winner, or a row over 150 cells, says "not asked": it would pass the hour.
+- [x] **The board says beside each winner how often luck's search did as well**
       {id: grid-board-says-lucks-search; outcome: ag; evidence: his-2026-12-12; after: grid-search-shuffled; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_moves}
 - [x] **A cell can hold a short-term rule: the two intraday rules' names are known to it on an intraday span, and only there**
       {id: grid-cell-takes-intraday-names; outcome: ag; evidence: his-2026-12-12, LAD-01; files: lab/intraday_names.py, lab/cell.py, manifest/grid.toml, tests/unit/test_lab_intraday_names.py; check: tests/unit/test_lab_intraday_names.py::test_a_cell_takes_an_intraday_rules_name_on_an_intraday_span_and_only_there}
@@ -2003,9 +1929,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [x] **The chain refuses to start while its set's pass is running, naming the pass**
       {id: grid-chain-refuses-a-live-pass; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_asked_beside_a_live_pass_is_refused_by_name}
 
-- [x] **A journal of finished cells is read a line at a time, so a pass over the held lines' 2.4 GB of journals never holds one whole beside its parsed rows** (failure pattern 26's debt; measured 13 Dec on the PC: the grid's per-line journals under `grid/held` total 2,433 MB, the largest 63 MB (AAL), each read whole as bytes by `lab/batch.py`'s `_whole` and again as rows, and `lab/sweep.py` counts every line's rows each pass).
-      Wanted: `_resume` and `rows` read the journal line by line, stopping at the last whole line, and the sweep's count of finished cells is a count, never a list of rows. The same rows, the same resume point, the same refusal of a garbled line by journal and line number. Gate, written first: a journal of 20,000 lines is resumed and counted with every whole-file read of it refused, and gives the rows it gave before; a stop cut through its last line leaves that line out as now. Fix at root, never a patch: no cap, no sampling. Delete more lines than are written. Model: sonnet.
-      His words, 13 Dec: "fix at root not patch".
+- [x] **A journal of finished cells is read a line at a time, so a pass over the held lines' 2.4 GB of journals never holds one whole beside its parsed rows**
       {id: grid-journal-read-by-line; outcome: ag; evidence: his-2026-12-13, ladder-epon-2026-12-11-worker-idle; files: lab/batch.py, lab/sweep.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_is_resumed_and_counted_a_line_at_a_time_never_read_whole}
 - [x] **PLUMB 9b-i, size (re-cut of the set-aside grid-judge-size-read, GRID alone owning the new module): histories drawn again from the daily book name the largest size that keeps the worst fall inside a limit** Must be true: one function takes the daily book, the limit, the share of histories that must stay inside it, the years to live and a seed. It draws the book's days again in runs, so days that move together stay together, with the average gain halved and the swings kept. It gives the largest size at which the worst fall stays inside the limit in that share of histories, rounded down to the next 5% and never above the most it is told the desk may hold, or no size, said plainly. The same seed gives the same size. The module is listed under GRID in the lane's own module list in the same change, so no other lane's box claims it.
       Seen failing: 13 Dec, the old check draws five full fifths, always invested, so no rule can pass it, and no module on main names a size; 14 Dec, the first box for this step ended blocked because the module was claimed by two lanes' boxes at once.
@@ -3249,6 +3173,14 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [ ] **Every daily rule the rule book knows stands in one set of ten, and a rule it does not know (Grimes, the wiring rule) is left out by name, never a fault** (re-cut of the set-aside rungs-desk-rules-in-tens, which failed BLOCKED because `rulebook.rules` (lab/rulebook.py, GRID's) does not know GRIMES or WIRING and a set holding them faults at lab/cell.py:67; this cut changes only `lab/ladder_set_tens.py`, asks the rule book and never edits it; his Sat 12 Dec "i think we have over 100 strategies to test"; LAD-03). ema_9_21 is a WIRING rule, never an A-GATE candidate, and the intraday pair wait for their own set.
   Deletes: no test
   {id: rungs-tens-known-rules-only; outcome: ag; waits: 2026-12-15; evidence: his-2026-12-12, LAD-03; files: lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_the_rule_book_does_not_know_is_named_and_left_out_of_the_tens_never_faulted}
+- [ ] **Planted markets where a strategy picks one of ten settings: none pays, one pays throughout, or the paying one changes half-way** Must be true: a seed makes a market in which one of ten settings of a simple rule pays a chosen strength, either through all the years or only until half-way after which another one pays, or none pays at all, and the market says which setting paid when. The same seed always makes the same market. This re-cuts the set-aside box rungs-judge-walk-forward: its first part, the markets, built alone.
+      Seen failing: 13 Dec, the operator asked whether the new ladder tests walk-forward, and no planted market gives a strategy any setting to choose, so nothing can show a fitted setting being caught.
+      Done when: the test shows the paying setting's own gain standing about at the planted strength in its years and near nothing outside them, over twenty seeds, and a market with no edge paying no setting.
+      {id: rungs-walk-setting-worlds; outcome: ag; evidence: his-2026-12-13, LAD-01; files: lab/worlds.py, manifest/rungs.toml, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_planted_setting_pays_only_in_its_own_years_and_none_pays_in_a_market_with_no_edge}
+- [ ] **The walk's choice of a setting is made only on the years before each window, and the middle of a good stretch is taken, never a lone peak** Must be true: on the planted setting markets each window's setting is chosen from the years before that window alone, as the middle of a good stretch; where only one setting exists nothing is chosen and the table says so, never a second proof; a few lucky late trades never make unseen years beat the seen. This re-cuts the set-aside box rungs-judge-walk-forward: its second part, the choice, built before the rung that judges it. Past faults PF42 to PF45, each named by a test (the past-faults guard).
+      Seen failing: 13 Dec, the years rung reads the last five years of the whole history, so a setting fitted on all twenty years reaches it unseen, and no step yet chooses a setting on earlier years alone.
+      Done when: changing a day after a window's end changes nothing chosen for that window; a choice forced onto the window it judges is caught; a lone best setting whose neighbours lose is not taken; a lone setting is told as nothing chosen; and PF42 to PF45 are each named by a test.
+      {id: rungs-walk-chosen-before; outcome: ag; evidence: his-2026-12-13, LAD-01; after: rungs-walk-setting-worlds; files: lab/judge.py, manifest/rungs.toml, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_day_after_a_windows_end_changes_nothing_chosen_for_it_and_choosing_on_the_window_is_caught}
 
 ## Phase 5 — the edge
 
