@@ -227,6 +227,11 @@ def test_the_lines_swing_and_move_together_inside_the_range_of_real_shares() -> 
     assert _outside(0.5) == ["fall", "move"]  #: its moves and its worst fall both halve
 
 
+def _digest(figures: np.ndarray) -> str:
+    """The first sixteen hex figures of the sha256 of the array's bytes."""
+    return hashlib.sha256(figures.tobytes()).hexdigest()[:16]
+
+
 def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_given_none_is_unchanged() -> (  # noqa: E501 - the card's own check name
     None
 ):
@@ -237,6 +242,8 @@ def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_give
     same = make(3, Plant(1.0, years=20, swings=1.0, cash=0.0))
     assert plain.returns.tobytes() == same.returns.tobytes()
     assert plain.prices.tobytes() == same.prices.tobytes()
+    before = ("cc8f134b4d28e768", "04d3095a8e98261e")  #: taken from the market before the knobs
+    assert (_digest(plain.returns), _digest(plain.prices)) == before
     assert make(3, Plant(None, fault="pence")).prices.shape == (LINES, SESSIONS)
     paid = make(3, Plant(1.0, years=16, swings=3.0, cash=0.04)).returns
     unpaid = make(3, Plant(1.0, years=16, swings=3.0)).returns

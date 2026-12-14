@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -38,7 +39,12 @@ class Plant:
 
     def __post_init__(self) -> None:
         """One thing only: an edge, the ride or a fault together would plant two."""
-        if self.years < 1 or self.swings <= 0 or (self.fault is not None and self.years != 20):
+        if (
+            self.years < 1
+            or not math.isfinite(self.swings * self.cash)
+            or self.swings <= 0
+            or (self.fault is not None and self.years != 20)
+        ):
             raise ValueError(f"a market of {self.years} years, swings x{self.swings}, {self.fault}")
         if self.edge and self.ride:
             raise ValueError("a world plants an edge or the ride, never both")
