@@ -31,6 +31,8 @@
 "lab/universe_history.py" = "the research bars in the history database: the research store's CSV bars and the ladder's pound table and Shiller's 1901 line let in through the one writer, each bar under its source, only on days the database holds none"
 "lab/shiller.py" = "the S&P 500 total-return monthly line from January 1901: Shiller's free monthly table (price and dividend) turned into flat monthly bars with dividends reinvested, source shiller, a gap or bad price refused"
 "lab/store_hot.py" = "the store is hot or it is not: one read-only command asking, for every line the store holds and each span held, for the bar of the venue's last ended session, short cells counted by span, a line no source prices listed apart"
+"lab/longrun.py" = "a century of month-end US share returns and cash rates from July 1926: French's monthly table kept as two growth indexes through the one writer, each month once, a missing or repeated month refused by its date"
+"lab/longrun_kinds.py" = "the other kinds' month-end history: shares outside the United States kept from French's Developed ex US table, each other kind (bonds, gold, commodities, property) listed as missing with no stand-in"
 "lab/bills.py" = "the US short-rate monthly line from January 1901: a free monthly table (rate and source per month) parsed into months, each naming its source, a gap or bad rate refused"
 "lab/members.py" = "the lists' past members: who was on a published list on a past day, the ones still listed told from the ones that left"
 "lab/members_feed.py" = "the FTSE reviews read in: an announcement's joiners and leavers and the Wikipedia page's members either side of it (MediaWiki API), joined by members.reconcile, a disagreement named"

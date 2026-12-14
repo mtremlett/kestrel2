@@ -1,25 +1,12 @@
 """headstart - THE OLD DESK'S STORES AS A HEAD START (the operator's ask of 14 November 2026).
 The archive forgets a five-minute bar after sixty days; the old desk kept its own since
-February 2026, read here once into the fast store. Its numbers are not trusted, so no bar
-enters on the old desk's word:
-
-- the line's own daily bar from the archive, cleaned by the one store, must vouch for it: the
-  bar lies within that day's high and low, as far out as the store lets an open or a close
-  sit (STRETCH). A day with no fresh daily bar vouches for nothing;
-- a bar of a line priced in pounds that fits its day only as pence is read as pence; then the
-  fast store's own checks: hours, prices that can be, a wrong unit;
-- the store must already hold, from another source, bars for some of the same moments, at
-  least half agreeing: else nothing proves the clock and the instrument, and none is kept.
-
-What enters is kept under its source's name and only fills moments that hold no bar: a fresh
-bar, held or arriving later, wins, and each bar that differs from one held is counted.
-
-The old stores are read and never written, nor is anything written beside them: every store
-the data register in the desk's notes tags IMPORT, read by its form (`python -m lab.headstart`,
-into the two databases of the data folder). Six forms have a reader: the matrices of Stooq's
-bars, the database mark_the_trend.db, the parquet folders of ibkr_store (each venue's own clock) and
-stooq_store, mark_the_trend's Stooq files and the raw Stooq zips (Stooq's clock); any other is
-counted as having none yet. A source held already is not read again. Indicators are never read."""
+February 2026, read here once into the fast store. Its numbers are not trusted: a bar enters
+only if the line's own daily bar from the archive vouches for it (inside that day's high and
+low, as far out as STRETCH lets an open or close sit; pence read as pence), it passes the fast
+store's checks, and the store already holds other-source bars for some of the same moments, at
+least half agreeing. It fills only moments that hold no bar; each differing bar is counted.
+Old stores are read, never written: every store the data register tags IMPORT, by form
+(`python -m lab.headstart`); a form with no reader is counted; indicators are never read."""
 
 from __future__ import annotations
 
@@ -44,51 +31,15 @@ from desk.compare import doubt
 from desk.lines import LINES, Line
 from desk.spans import Timed
 from desk.store import STRETCH, Bar, Refused
+
+# isort: off
 from lab.headstart_parts import (  # noqa: F401  # the readers, still reached as lab.headstart.<name>
-    MARKET as MARKET,
-)
-from lab.headstart_parts import (
-    PARQUET as PARQUET,
-)
-from lab.headstart_parts import (
-    PENCE as PENCE,
-)
-from lab.headstart_parts import (
-    TREND as TREND,
-)
-from lab.headstart_parts import (
-    WARSAW as WARSAW,
-)
-from lab.headstart_parts import (
-    _ahead as _ahead,
-)
-from lab.headstart_parts import (
-    _named as _named,
-)
-from lab.headstart_parts import (
-    _priced as _priced,
-)
-from lab.headstart_parts import (
-    _stamped as _stamped,
-)
-from lab.headstart_parts import (
-    asked as asked,
-)
-from lab.headstart_parts import (
-    database as database,
-)
-from lab.headstart_parts import (
-    matrices as matrices,
-)
-from lab.headstart_parts import (
-    matrix_days as matrix_days,
-)
-from lab.headstart_parts import (
-    parquet as parquet,
-)
-from lab.headstart_parts import (
-    raw as raw,
-)
+    MARKET as MARKET, PARQUET as PARQUET, PENCE as PENCE, TREND as TREND,
+    WARSAW as WARSAW, _ahead as _ahead, _named as _named, _priced as _priced,
+    _stamped as _stamped, asked as asked, database as database, matrices as matrices,
+    matrix_days as matrix_days, parquet as parquet, raw as raw,
+)  # fmt: skip
+# isort: on
 
 DAYS = "SELECT ts, close FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 RAW = "*/5_*_txt*.zip"  #: where Stooq's five-minute zips lie: a dated folder each

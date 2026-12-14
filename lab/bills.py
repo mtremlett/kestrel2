@@ -14,7 +14,7 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 
 from desk.lines import Line
-from lab.shiller import JANUARY_1901
+from lab.shiller import JANUARY_1901, number
 
 MOST_PERCENT = Decimal(100)
 #: A reference series, never traded: each month's rate (percent a year) is the close of a bar.
@@ -39,9 +39,12 @@ def monthly(text: str) -> list[Month]:
         day = date.fromisoformat(row["Date"])
         if day < JANUARY_1901:
             continue
-        if day.day != 1 or (months and _number(day) != _number(months[-1].day) + 1):
+        if day.day != 1 or (months and number(day) != number(months[-1].day) + 1):
             raise ValueError(f"{day} is not the month after the one before it")
-        months.append(Month(day, _rate(day, row.get("Rate")), _source(day, row.get("Source"))))
+        source = (row.get("Source") or "").strip()
+        if not source:
+            raise ValueError(f"{day} names no source")
+        months.append(Month(day, _rate(day, row.get("Rate")), source))
     if not months or months[0].day != JANUARY_1901:
         raise ValueError(f"the table does not begin at {JANUARY_1901}")
     return months
@@ -56,16 +59,3 @@ def _rate(day: date, cell: str | None) -> Decimal:
     if not rate.is_finite() or not 0 <= rate <= MOST_PERCENT:
         raise ValueError(f"{day} has a rate outside 0 to {MOST_PERCENT} percent: {rate}")
     return rate
-
-
-def _source(day: date, cell: str | None) -> str:
-    """The month's named source, or a refusal naming the month."""
-    source = (cell or "").strip()
-    if not source:
-        raise ValueError(f"{day} names no source")
-    return source
-
-
-def _number(day: date) -> int:
-    """The month's count since year 0, so the next month is one more."""
-    return day.year * 12 + day.month
