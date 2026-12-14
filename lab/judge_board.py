@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date
 from functools import partial
@@ -103,24 +104,48 @@ def rows(
     kept = extend({}, up, partial(_asked, closes=closes), judged)
     return tuple(
         judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
-        + _figures(judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()))
+        + _figures(
+            judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
+            len(closes),
+        )
         + f"; judged {judged}"
         for name in THE_FOUR
     )
 
 
-def _figures(read: judge_costs.Read) -> str:
-    """A row's money: the yearly gain after costs, with every cost doubled, and how many times the
-    costs could rise before the gain is gone."""
+def _figures(read: judge_costs.Read, days: int) -> str:
+    """A row's money: the average yearly gain on the starting capital after costs, the growth a
+    year compounded over the days, with every cost doubled, and how many times the costs could
+    rise before the gain is gone."""
     year = YEAR / judge.CAPITAL
     return (
-        f"; yearly gain {read.gain * year:.2%}, doubled costs {read.doubled * year:.2%},"
+        f"; yearly gain {read.gain * year:.2%}, compounded {compounded(read, days):.2%},"
+        f" doubled costs {read.doubled * year:.2%},"
         f" costs could rise {read.times:.1f} times"
     )
 
 
+FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as plain figures
+    ("blend 21", 21.0),
+    ("blend 63", 63.0),
+    ("blend 252", 252.0),
+    ("dual", 252.0),
+    ("average", 210.0),
+    ("rank 63", 63.0),
+    ("rank 126", 126.0),
+    ("rank 252", 252.0),
+)
+FILED_MARKS = (("costs", (("floor", 0.0),)),)  #: each rung's marks as written down on `FILED`
+
+
 def filed() -> dict[str, Filed]:
-    """Each strategy's settings and the rungs' marks as filed on `FILED`."""
+    """Each strategy's settings and the rungs' marks as written down on `FILED`, never read from
+    the code as it stands."""
+    return {name: Filed(name, FILED, FILED_SETTINGS, FILED_MARKS) for name in THE_FOUR}
+
+
+def live() -> dict[str, Filed]:
+    """Each strategy's settings and the rungs' marks as they stand in the code now."""
     settings = tuple((f"blend {lag}", float(lag)) for lag in judge_strategies.BLEND)
     settings += (
         ("dual", float(judge_strategies.DUAL)),
@@ -129,6 +154,31 @@ def filed() -> dict[str, Filed]:
     settings += tuple((f"rank {lag}", float(lag)) for lag in judge_strategies.RANK)
     marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
     return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
+
+
+def _items(file: Filed) -> Counter[tuple[str, float]]:
+    """Every setting, rung and mark of a file, each counted, so a repeat or an added rung shows."""
+    out = [(f"setting {k}", v) for k, v in file.settings]
+    for rung, marks in file.marks:
+        out.append((f"rung {rung}", 0.0))
+        out += [(f"{rung} mark {k}", v) for k, v in marks]
+    return Counter(out)
+
+
+def agree(files: dict[str, Filed], now: dict[str, Filed]) -> None:
+    """Refused, naming the strategy and setting or mark, where the code differs from its file."""
+    for name, was in files.items():
+        asked, got = _items(was), _items(now[name])
+        for key in sorted({k for k, _ in (asked - got) | (got - asked)}):
+            filed_v = next((v for k, v in sorted(asked.elements()) if k == key), None)
+            now_v = next((v for k, v in sorted(got.elements()) if k == key), None)
+            raise Refused(f"{name}: {key} is {now_v}, filed {filed_v}")
+
+
+def compounded(read: judge_costs.Read, days: int) -> float:
+    """The yearly growth that, kept up over `days` sessions, turns the capital into what the mean
+    daily gain made of it."""
+    return float((1 + read.gain * days / judge.CAPITAL) ** (YEAR / days) - 1)
 
 
 def funds() -> tuple[Line, ...]:
@@ -146,6 +196,7 @@ def command(
     """The four strategies' rows on the funds' real prices, from the last fund's first day. Refused
     by name, with no row, when a file is not dated before `judged`, a fund is not held, or a fund
     lacks a session another has."""
+    agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})
     lines = lines or funds()
     held_: dict[str, list[Bar]] = {}
