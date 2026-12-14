@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_costs
+from lab import judge, judge_book, judge_costs, judge_luck
 from lab.judge import PLANTED, Answer, Rung
 from lab.worlds import BROKEN, FALSE, HISTORY, MENDED, UNIT_FAULTS, YEAR, Plant, World, make
 
@@ -275,3 +275,44 @@ def test_a_rung_broken_on_purpose_is_caught_by_the_night_and_its_seed_is_red_aga
     assert not empty.green and "NOT GREEN (nothing to judge)" in judge.tell(empty)
     with pytest.raises(ValueError, match="no rung named"):
         judge.again((), named)
+
+
+def _sign(world: World) -> tuple[judge_book.Book, float, int]:
+    book, trades = judge.sign_book(world)
+    return book, 0.0, trades
+
+
+def test_no_edge_hardly_ever_passes_and_a_true_one_does_at_its_fixed_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PF33 cash is no edge, its own rate taken off; PF34 a book that never moves is nothing to
+    judge, passed by no one; PF35 under two trades is neither passed nor failed. Over 200 worlds of
+    ten years: no edge passes in at most 2 and reaches 2 in at most 10; a yearly Sharpe of 1.0
+    passes in 80 to 120 (about 100, fixed before the rung); with the widening taken out, days that
+    move together are caught passing."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    mark = dict(judge.LUCK.marks)["mark"]
+    assert judge.faults(judge.LUCK, judge.DOOR_COLUMNS["luck"]) == []
+    for seeds in (range(200), range(1000, 1200)):  #: and seeds the choice of line never saw
+        got = {
+            name: [judge_luck.read(*_sign(judge.market(s, plant)), mark) for s in seeds]
+            for name, plant in judge.LUCKY.items()
+        }
+        none, edge = ([g.figure for g in v if isinstance(g, judge_luck.Read)] for v in got.values())
+        assert len(none) == len(edge) == 200
+        assert sum(f >= mark for f in none) <= 2 and sum(f >= 2 for f in none) <= 10
+        assert 80 <= sum(f >= mark for f in edge) <= 120
+    flat = judge_book.Book((), np.full(2520, 0.0001))
+    assert isinstance(judge_luck.read(flat, 0.0, 9, mark), judge_luck.Nothing), "PF34"
+    rich = judge_book.Book((), np.random.default_rng(1).standard_normal(2520) * 0.001 + 0.001)
+    assert judge.stands(rich, 5, {"mark": mark}) and not judge.stands(rich, 1, {"mark": mark})
+    rng = np.random.default_rng(3)
+    echo = []
+    for _ in range(200):
+        x = rng.standard_normal(2520) * 0.01
+        for t in range(1, 2520):
+            x[t] += 0.5 * x[t - 1]
+        echo.append(judge_book.Book((), x))
+    assert sum(judge.stands(b, 9, {"mark": mark}) for b in echo) <= 2
+    monkeypatch.setattr(judge_luck, "_widening", lambda _: 1.0)
+    assert sum(judge.stands(b, 9, {"mark": mark}) for b in echo) > 2, "widening out: caught"
