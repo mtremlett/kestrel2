@@ -259,3 +259,45 @@ def test_the_command_asks_the_luck_rung_of_each_strategys_own_book_with_cash_tak
     own = judge_strategies.held("cash", closes)
     raw = judge_book.run(closes, own, judge.CAPITAL, judge_book.Costs())
     assert judge.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]
+
+
+def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Through the command: a strategy whose luck figure passes the 3.16 of one try fails once
+    many rules were tried, and its row prints the raised mark."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    import numpy as np
+
+    from desk.lines import TAG
+    from desk.store import Bar
+    from lab import judge_strategies, judge_tries
+
+    strong = lambda c: np.where(np.arange(c.shape[1]) == 0, 9000, 0) * np.ones(c.shape, int)  # noqa: E731
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", {"strong": strong})
+    monkeypatch.setattr(jb, "THE_FOUR", {"strong": strong})
+    monkeypatch.setattr(
+        jb.judge, "standing", lambda rungs, _table: rungs
+    )  #: the rungs' own faults are other tests
+    lines = jb.funds()
+    days = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(1300)) if d.weekday() < 5]
+    rng = np.random.default_rng(7)
+    prices = {
+        ln.symbol: 100 * np.exp(np.cumsum(rng.normal(0.0025 if i == 0 else 0.0, 0.01, len(days))))
+        for i, ln in enumerate(lines)
+    }
+
+    def door(line: object) -> list[Bar]:
+        p = prices[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
+        return [Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0) for d, x in zip(days, p, strict=True)]
+
+    many = [judge_tries.Try("rule", (("n", float(n)),)) for n in range(100_000)]
+    raised = jb.command(door, RAN, tries=many)[0]
+    mark = judge_tries.mark(100_000)
+    figure = float(raised.split("luck figure ")[1].split(" ")[0])
+    assert 3.16 <= figure < mark  #: it would pass at one try
+    assert (
+        f"luck no (mark {mark})" in raised and f"luck figure {figure:.2f} (mark {mark})" in raised
+    )

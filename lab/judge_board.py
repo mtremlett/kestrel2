@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import date
 from functools import partial
@@ -30,6 +30,7 @@ from lab import (
     judge_costs,
     judge_luck,
     judge_strategies,
+    judge_tries,
     universe,
 )
 from lab.judge_book import FULL
@@ -100,7 +101,10 @@ def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> 
 
 
 def rows(
-    door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line], judged: date
+    door: Callable[[Line], Sequence[Bar]],
+    lines: Sequence[Line],
+    judged: date,
+    tries: Iterable[judge_tries.Try] = (),
 ) -> tuple[str, ...]:
     """Each strategy's row on the real prices: every rung that stands, its answer, and the day.
 
@@ -110,7 +114,11 @@ def rows(
     if world.prices.shape[0] != len(lines) or np.isnan(world.prices).any():
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
     closes = np.round(world.prices.T * 100).astype(np.int64)
-    up = judge.standing(judge.WRITTEN, judge.DOOR_COLUMNS)
+    mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
+    up = tuple(
+        r._replace(marks=(("mark", mark),)) if r.name == "luck" else r
+        for r in judge.standing(judge.WRITTEN, judge.DOOR_COLUMNS)
+    )
     kept = extend({}, up, partial(_asked, closes=closes), judged)
     return (
         *(
@@ -119,7 +127,7 @@ def rows(
                 judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
                 len(closes),
             )
-            + _luck_figure(name, closes)
+            + _luck_figure(name, closes, mark)
             + f"; judged {judged}"
             for name in THE_FOUR
         ),
@@ -221,12 +229,16 @@ def funds() -> tuple[Line, ...]:
 
 
 def command(
-    door: Callable[[Line], Sequence[Bar]], judged: date, lines: Sequence[Line] | None = None
+    door: Callable[[Line], Sequence[Bar]],
+    judged: date,
+    lines: Sequence[Line] | None = None,
+    tries: Iterable[judge_tries.Try] = (),
 ) -> tuple[str, ...]:
     """The four strategies' rows, then simply holding US shares, on the funds' prices with their
     dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
-    not held, or a fund lacks a session another has."""
+    not held, or a fund lacks a session another has. The luck mark is the one `tries` (every rule
+    tried) sets, never under 3.16."""
     agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
@@ -247,7 +259,7 @@ def command(
         if lacks:
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     try:
-        return rows(lambda ln: whole[ln.symbol], lines, judged)
+        return rows(lambda ln: whole[ln.symbol], lines, judged, tries)
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
@@ -268,10 +280,9 @@ def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, in
     return replace(book, returns=book.returns - cash), int(trades)
 
 
-def _luck_figure(name: str, closes: NDArray[np.int64]) -> str:
+def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
     """The luck rung's figure beside its one mark, or why the book has nothing to judge."""
     book, trades = _own_book(name, closes)
-    mark = dict(judge.LUCK.marks)["mark"]
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
