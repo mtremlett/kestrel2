@@ -308,3 +308,27 @@ def test_his_typed_command_lifts_every_halt_in_force_in_his_words(
         with pytest.raises(SystemExit, match=named):
             halt.main(argv, clock)
     assert halt.in_force(tmp_path) == (his,) and [*(tmp_path / "home").iterdir()] == []
+
+
+def test_a_days_blocked_list_is_kept_while_another_program_holds_it_open_and_reads_as_it_did(
+    tmp_path: Path,
+) -> None:
+    held = Blocked("20251110-bollinger-A", Blocker.HALT, 0, "not sent, a halt is in force")
+    part = Blocked("20251110-rsi-B", Blocker.BROKER, 5, "5 of 10, filled in part")
+    path = tmp_path / halt.BLOCKED / "2025-11-10.csv"
+    path.parent.mkdir()
+    path.write_bytes(b"order_id,blocker,filled,reason\r\nA,HALT,0,old\r\nB,KILL,0,old\r\n")
+    with path.open("rb"):  #: another program has the list open while the answers are kept
+        halt.note(tmp_path, MON, [held, part])
+        halt.note(tmp_path, MON, [replace(part, filled=7)], ["A"])
+    found = halt.morning(tmp_path, MON)
+    assert [b.order_id for b in found[Blocker.HALT]] == [held.order_id]
+    assert [b.order_id for b in found[Blocker.KILL]] == ["B"]
+    assert found[Blocker.BROKER] == (replace(part, filled=7),)
+    assert not list(path.parent.glob("*.part")), "the list was swapped in whole"
+    with path.open("a", encoding="utf-8") as out:
+        out.write("C,HALT,0,not sen")  #: a crash mid-row
+    with pytest.raises(ValueError, match="C,HALT,0,not sen.*cut short"):
+        halt.stopped(tmp_path, MON)
+    with pytest.raises(ValueError, match="cut short"):  #: and no row is run on to it
+        halt.note(tmp_path, MON, [held])
