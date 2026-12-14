@@ -162,3 +162,27 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
     }
     assert len(words) == 1 and "not sent" in words.pop(), (daily, zoo, five)
     assert daily.blocker is zoo.blocker and daily.blocker is not None
+
+
+def test_a_line_sold_this_morning_is_refused_in_one_set_of_words_on_the_sides_each_round_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sale by a side the round counts refuses the buy in one set of words, HELD: the daily round
+    counts the desk's own side, the zoo and the incubation every side; another day, a buy or a
+    side not counted leaves it open."""
+    mon, tue = date(2025, 11, 10), date(2025, 11, 11)
+    fills = [
+        Mock(symbol=sym, day=when, quantity=qty, order_id=f"{when:%Y%m%d}-{kind}_r-{sym}")
+        for sym, when, qty, kind in (
+            ("D", mon, -1, "desk"), ("Z", mon, -1, "zoo"), ("I", mon, -1, "inc"),
+            ("B", mon, 1, "desk"), ("O", tue, -1, "desk"),
+        )
+    ]  # fmt: skip
+    monkeypatch.setattr(book, "fills", lambda _root: fills)
+    every = ("zoo", "inc", "desk")
+    for symbol in "DZIBO":
+        for sides in (("desk",), every):
+            got = day_send.sold_refusal(tmp_path, "n", symbol, mon, sides)
+            counted = symbol in {"D", "Z", "I"} and (sides == every or symbol == "D")
+            want = ("n: not sent, " + symbol + " was sold this morning", Blocker.HELD)
+            assert got == (want if counted else None), (symbol, sides)

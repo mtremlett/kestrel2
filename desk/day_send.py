@@ -118,20 +118,14 @@ def _asked(round_: Sequence[book.Sent]) -> int:
     return asks
 
 
-def _sold(root: Path, day: date, zoo: bool) -> set[str]:
-    """The lines one side sold on day, by its rule or its stop: the zoo's (orders.is_zoo) or the
-    desk's own (the incubation's is apart: _sold_any)."""
-    return _sold_by(root, day, "zoo" if zoo else "desk")
-
-
-def _sold_any(root: Path, day: date) -> set[str]:
-    """The lines any side sold on day: the zoo's, the incubation's and the desk's."""
-    return _sold_by(root, day, "zoo", "inc", "desk")
-
-
-def _sold_by(root: Path, day: date, *sides: str) -> set[str]:
-    return {
-        f.symbol
+def sold_refusal(
+    root: Path, name: str, symbol: str, day: date, sides: Sequence[str]
+) -> tuple[str, Blocker] | None:
+    """Why a buy is not sent when its line was sold this morning by any of `sides` (the book's
+    kinds: the desk's own `desk`, the zoo's `zoo`, the incubation's `inc`): its words and HELD."""
+    if any(
+        f.symbol == symbol and f.day == day and f.quantity < 0 and book.kind(f.order_id) in sides
         for f in book.fills(root)
-        if f.day == day and f.quantity < 0 and book.kind(f.order_id) in sides
-    }
+    ):
+        return f"{name}: not sent, {symbol} was sold this morning", Blocker.HELD
+    return None
