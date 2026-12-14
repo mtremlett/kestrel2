@@ -4,6 +4,7 @@ lines, and their bars kept through the one store's checks."""
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_CEILING, Decimal
@@ -13,8 +14,8 @@ from statistics import median
 import numpy as np
 import pytest
 
+from desk import archive, store, venues
 from desk import bars as database
-from desk import store, venues
 from desk.bars import Source
 from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, WATCHED, Line
 from desk.store import Bar
@@ -369,6 +370,8 @@ def test_each_broad_fund_names_its_london_twin_and_both_are_on_the_list_the_hist
     assert len(universe.BROAD) == 10
     for kind, (us, uk) in universe.BROAD.items():
         assert (us, "US") in named and (uk, "LSE") in named, kind
+    #: 14 Dec: listed in dollars, so every answer, in pounds, was refused and its bars stopped
+    assert named["XMWX", "LSE"].currency == "GBP"
     pounds = {date(2020 + n // 12, 1 + n % 12, 3): Decimal(1) for n in range(72)}
     path = _funds(tmp_path, 72, 1.0)
     said = universe.stand(path, date(2030, 1, 1), pounds, named)
@@ -399,3 +402,40 @@ def test_a_month_whose_last_day_has_no_rate_is_left_out_and_an_empty_rate_table_
     assert all(s.agree and s.agree > 0.99 for s in said), "a missing rate made a -100% month"
     with pytest.raises(LookupError, match="no rates"):
         universe.stand(path, day, {}, named)
+
+
+def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_traded(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / database.LIVE
+    traded = {line: _ask(line, DAY) for line in universe.FUNDS_SCORED}
+    assert len(traded) == 10 and universe.keep(path, DAY, universe.FUNDS_SCORED, _ask) == {}
+
+    def adjusted(by: Decimal, refuse: str = "") -> Callable[..., tuple[Bar, ...]]:
+        def ask(line: Line, day: date, since: date) -> tuple[Bar, ...]:
+            assert (line.symbol.endswith("-ADJUSTED"), since) == (True, archive.REFERENCE_SINCE)
+            if line.symbol == refuse + "-ADJUSTED":
+                raise TimeoutError("the archive did not answer")
+            return tuple(_scaled(bar, by) for bar in _ask(line, day))
+
+        return ask
+
+    assert universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.9"))) == ""
+    for line, twin in zip(universe.FUNDS_SCORED, universe.FUNDS_ADJUSTED, strict=True):
+        assert database.daily(path, line) == traded[line]  # the price as traded, unchanged
+        assert database.daily(path, twin) == tuple(_scaled(b, Decimal("0.9")) for b in traded[line])
+    said = universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.8"), "GLD"))
+    assert (
+        said.startswith("; with dividends refused: GLD-ADJUSTED (TimeoutError")
+        and "VTI" not in said
+    )
+    twins = {t.symbol: database.daily(path, t) for t in universe.FUNDS_ADJUSTED}
+    assert twins["VTI-ADJUSTED"] == tuple(
+        _scaled(b, Decimal("0.8")) for b in traded[universe.FUNDS_SCORED[0]]
+    )
+    assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
+        "0.9"
+    )
+    assert sum(len(h) > 0 for h in twins.values()) == 10 and said.count("ADJUSTED") == 1
+    night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
+    assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
