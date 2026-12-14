@@ -33,6 +33,7 @@ record (`notes`). A step that fails raises to its asker; the next tries again.""
 
 from __future__ import annotations
 
+import sqlite3
 import sys
 from collections.abc import Mapping
 from datetime import date, datetime, timedelta
@@ -52,6 +53,7 @@ from desk import (
     messenger,
     placing,
     rounds,
+    rsi_alarm,
     venues,
     watch,
 )
@@ -238,6 +240,10 @@ def _say(desk: Desk, now: datetime, known: Known) -> None:
     today (messenger.fills); and, in his waking hours, his weekly login's reminder and each
     thing the desk did in the last day (notes)."""
     root, post, local = desk.root, desk.post, venues.uk_time(now)
+    try:
+        rsi_alarm.tell(root, desk.hot, now, post)
+    except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as refused:  # a shut door
+        _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
     if known.state is State.HIS:
         since = local - timedelta(hours=gateway.WAKES.hour)
         messenger.send(root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
