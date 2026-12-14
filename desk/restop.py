@@ -350,8 +350,8 @@ def _rest(
     if sides is None:
         _owe(root, kept, due, lost)
         return moved
-    #: a stop left unasked by a silent broker at the last step goes first (Python's sort is stable)
-    first = sorted(due.values(), key=lambda d: d[1].replace("-stop", NOT_ASKED_MARK) not in kept)
+    #: a stop left unasked by a silent broker goes first, the longest left first (stable sort)
+    first = sorted(due.values(), key=lambda d: -kept.get(d[1].replace("-stop", NOT_ASKED_MARK), 0))
     for symbol, name, level, trailed in first:
         if symbol in sides[is_zoo(name)] and _moved(broker, symbol, name, level, lost):
             kept[name] = level
@@ -369,11 +369,15 @@ def _owe(
     due: Mapping[str, tuple[str, str, Decimal, bool]],
     lost: Lost,
 ) -> None:
-    """Keep a marker (`<id>-unasked`) for each stop a silent broker left unasked this pass, and
-    drop it from each due stop that was asked, so the next step asks the unasked first."""
-    marks = {name.replace("-stop", NOT_ASKED_MARK): Decimal(0) for name in lost.unasked}
+    """Keep a marker (`<id>-unasked`) for each stop a silent broker left unasked this pass, the
+    count of passes it has been left, and drop it from each due stop that was asked, so the next
+    step asks the unasked first, the longest left first."""
+    marks = {
+        (mark := name.replace("-stop", NOT_ASKED_MARK)): kept.get(mark, Decimal(0)) + 1
+        for name in lost.unasked
+    }
     asked = {name.replace("-stop", NOT_ASKED_MARK) for _, name, _, _ in due.values()} - marks.keys()
-    if marks.keys() - kept.keys() or asked & kept.keys():
+    if marks != {k: kept.get(k) for k in marks} or asked & kept.keys():
         for gone in asked:
             kept.pop(gone, None)
         kept.update(marks)
