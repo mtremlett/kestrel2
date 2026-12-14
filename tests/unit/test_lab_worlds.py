@@ -225,3 +225,37 @@ def test_the_lines_swing_and_move_together_inside_the_range_of_real_shares() -> 
     """Over 200 seeds each figure is in its range; a market made twice as calm is caught."""
     assert _outside(1.0) == []
     assert _outside(0.5) == ["fall", "move"]  #: its moves and its worst fall both halve
+
+
+def _digest(figures: NDArray[np.float64]) -> str:
+    """The first sixteen hex figures of the sha256 of the array to five places (a machine's last bit
+    of an exp is its own)."""
+    return hashlib.sha256(np.round(figures, 5).tobytes()).hexdigest()[:16]
+
+
+def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_given_none_is_unchanged() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Given none, the very market (the plain call and the stated defaults match to the byte);
+    given sixteen years, tripled swings and a cash rate, the days, their size and the edge above
+    cash are as asked."""
+    plain = make(3, Plant(1.0))
+    same = make(3, Plant(1.0, years=20, swings=1.0, cash=0.0))
+    assert plain.returns.tobytes() == same.returns.tobytes()
+    assert plain.prices.tobytes() == same.prices.tobytes()
+    before = ("92d20d5adb3cd4c0", "d3fd168ddc3df577")  #: taken from the market before the knobs
+    assert (_digest(plain.returns), _digest(plain.prices)) == before
+    assert make(3, Plant(None, fault="pence")).prices.shape == (LINES, SESSIONS)
+    paid = make(3, Plant(1.0, years=16, swings=3.0, cash=0.04)).returns
+    unpaid = make(3, Plant(1.0, years=16, swings=3.0)).returns
+    assert np.allclose(paid - unpaid, 0.04 / 252, rtol=0, atol=1e-12)  #: every line, every day
+    edges = []
+    for seed in range(60):
+        w = make(seed, Plant(1.0, years=16, swings=3.0, cash=0.04))
+        assert w.returns.shape == (LINES, 16 * 252)
+        calm = w.swing == w.swing.min()
+        assert w.swing.min() == pytest.approx(0.03)
+        z = ((w.returns - 0.04 / 252) / w.swing)[:, calm]
+        past, now = z[:, :-1], z[:, 1:]
+        edges.append((np.sign(past) * now).mean() * YEAR)
+    assert float(np.mean(edges)) == pytest.approx(1.0, abs=0.15)
