@@ -7,6 +7,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from typing import NamedTuple
 
 import numpy as np
@@ -173,22 +174,87 @@ OWNER |= {"costs-1.5": "costs"}  #: an edge of one and a half times its costs, t
 Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right, seeds tried)
 
 
+def right(rung: Rung, world: str, seed: int) -> bool:
+    """One rung, one planted market, one seed: right when it refuses what it owns, else passes."""
+    plant = (rung.asked or PLANTED)[world]
+    return rung.judge(market(seed, plant), dict(rung.marks)) == must_pass(rung.name, world)
+
+
 def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:
     """Each rung on each planted market: right when it refuses a market it owns, passes the rest.
     A market refused by a rung that does not own it is wrong, whatever the reason."""
     return {
         r.name: {
-            w: (
-                sum(
-                    r.judge(market(s, p), dict(r.marks)) == must_pass(r.name, w)
-                    for s in range(seeds)
-                ),
-                seeds,
-            )
-            for w, p in (r.asked or PLANTED).items()
+            w: (sum(right(r, w, s) for s in range(seeds)), seeds) for w in (r.asked or PLANTED)
         }
         for r in rungs
     }
+
+
+class Wrong(NamedTuple):
+    """One wrong answer: the rung, the planted market and the seed that lives it again."""
+
+    rung: str
+    world: str
+    seed: int
+
+
+class Night(NamedTuple):
+    """A night: markets planned and judged, wrong answers, right count by rung and market."""
+
+    planned: int
+    judged: int
+    wrong: tuple[Wrong, ...]
+    tally: Board
+
+    @property
+    def green(self) -> bool:
+        """Green only when something was planned, every market was judged and none was wrong."""
+        return 0 < self.planned == self.judged and not self.wrong
+
+
+def seeds_of(day: date, count: int) -> range:
+    """The seeds of one night: a thousand a day, none repeated."""
+    if not 0 < count <= 1000:
+        raise ValueError(f"a night draws 1 to 1000 seeds, not {count}")
+    return range(day.toordinal() * 1000, day.toordinal() * 1000 + count)
+
+
+def night(rungs: tuple[Rung, ...], seeds: range, stop: Callable[[], bool] = lambda: False) -> Night:
+    """Every planted market of every rung given, on every seed, by the same `right` the board uses;
+    a `stop` ends it part-way and the count says how far it got."""
+    jobs = [(r, w, s) for s in seeds for r in rungs for w in (r.asked or PLANTED)]
+    wrong: list[Wrong] = []
+    tally: dict[str, dict[str, tuple[int, int]]] = {}
+    judged = 0
+    for r, w, s in jobs:
+        if stop():
+            break
+        ok = right(r, w, s)
+        judged += 1
+        got, tried = tally.setdefault(r.name, {}).get(w, (0, 0))
+        tally[r.name][w] = (got + ok, tried + 1)
+        if not ok:
+            wrong.append(Wrong(r.name, w, s))
+    return Night(len(jobs), judged, tuple(wrong), tally)
+
+
+def again(rungs: tuple[Rung, ...], wrong: Wrong) -> bool:
+    """A wrong answer lived again from its seed alone; True when the rung is right this time."""
+    named = {r.name: r for r in rungs}
+    if wrong.rung not in named:
+        raise ValueError(f"no rung named {wrong.rung} among {sorted(named)}")
+    return right(named[wrong.rung], wrong.world, wrong.seed)
+
+
+def tell(result: Night) -> str:
+    """The night as text: markets judged, each wrong answer with its replay command."""
+    head = f"night: judged {result.judged} of {result.planned} markets, {len(result.wrong)} wrong"
+    lines = [f"WRONG python -m lab.judge again {w.rung} {w.world} {w.seed}" for w in result.wrong]
+    verdict = (
+        "green" if result.green else "NOT GREEN" + " (nothing to judge)" * (not result.planned)
+    )
+    return chr(10).join([head, *lines, verdict])
 
 
 def render(table: Board) -> str:
@@ -236,7 +302,19 @@ def planted_costs_3(rung: Rung) -> bool:
     return rung.judge(market(0, COSTED["costs-3"]), dict(rung.marks))
 
 
-if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 on any fault
+def main(argv: list[str]) -> int:
+    """`night [YYYY-MM-DD [seeds]]` judges the standing rungs on that day's new seeds; `again <rung>
+    <market> <seed>` lives one wrong answer again; no word is the board. Exits 1 on any fault."""
+    up = standing(WRITTEN, DOOR_COLUMNS)
+    if argv[:1] == ["night"]:
+        day = date.fromisoformat(argv[1]) if len(argv) > 1 else date.today()
+        result = night(up, seeds_of(day, int(argv[2]) if len(argv) > 2 else 20))
+        sys.stdout.write(tell(result) + chr(10))
+        return 0 if result.green else 1
+    if argv[:1] == ["again"] and len(argv) == 4:
+        ok = again(up, Wrong(argv[1], argv[2], int(argv[3])))
+        sys.stdout.write(("right" if ok else "wrong") + chr(10))
+        return 0 if ok else 1
     sys.stdout.write(render(board(WRITTEN)) + chr(10))
     sys.stdout.write(show("planted-costs-3", WRITTEN, DOOR_COLUMNS, planted_costs_3) + chr(10))
     go(
@@ -244,3 +322,8 @@ if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 
         DOOR_COLUMNS,
         lambda: sys.stdout.write(f"door open: {len(WRITTEN)} rungs" + chr(10)),
     )
+    return 0
+
+
+if __name__ == "__main__":  #: the board first, so a broken rung shows; exits 1 on any fault
+    sys.exit(main(sys.argv[1:]))

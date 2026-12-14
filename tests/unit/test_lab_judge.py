@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import date
 
 import numpy as np
 import pytest
@@ -246,3 +247,31 @@ def test_an_edge_of_three_times_its_costs_passes_over_many_planted_worlds(
     assert judge.faults(rung, column) == []
     three = judge.paid(judge.market(0, judge.COSTED["costs-3"]))
     assert three.times > 2 and three.doubled > 0  #: costs could rise three times, shown beside it
+
+
+def test_a_rung_broken_on_purpose_is_caught_by_the_night_and_its_seed_is_red_again_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A night draws new seeds a day, names each wrong answer with its seed, lives it again from
+    that seed alone, says how far a stopped night got and never reads a night of nothing green."""
+    monkeypatch.setattr(judge, "OWNER", SHIPPED)
+    rung, _ = _only("costs-1.5")
+    one = rung._replace(asked={w: judge.COSTED[w] for w in judge.COSTED})
+    day = judge.seeds_of(date(2026, 12, 14), 2)
+    assert not set(day) & set(judge.seeds_of(date(2026, 12, 15), 2)), "a new night, new seeds"
+    good = judge.night((one,), day)
+    assert good.green and good.judged == good.planned == 4
+    assert good.tally["costs"]["costs-1.5"] == (2, 2)
+    broken = one._replace(judge=_yes)  #: passes the thin edge it must refuse
+    caught = judge.night((broken,), day)
+    assert not caught.green and {w.world for w in caught.wrong} == {"costs-1.5"}
+    named = caught.wrong[0]
+    assert named.seed in day and f"again costs costs-1.5 {named.seed}" in judge.tell(caught)
+    assert not judge.again((broken,), named), "red again by itself, from its seed alone"
+    assert judge.again((one,), named), "and right once the rung is mended"
+    part = judge.night((one,), day, stop=lambda: True)
+    assert (part.judged, part.planned, part.green) == (0, 4, False)
+    empty = judge.night((), day)
+    assert not empty.green and "NOT GREEN (nothing to judge)" in judge.tell(empty)
+    with pytest.raises(ValueError, match="no rung named"):
+        judge.again((), named)
