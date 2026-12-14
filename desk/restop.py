@@ -6,6 +6,7 @@ gap up keeps it 10% under its own. Every step looks again and moves a stop only 
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -33,6 +34,8 @@ STOPS_CLEAR = "No stop's move is owed any more."
 TRAIL_WINDOW, TRAIL_ATRS = 22, 3  #: the chandelier: the highest high since entry, 3 ATR(22) under
 NOT_ASKED_MARK = "-unasked"  #: a stop left unasked by a silent broker is marked so in the levels
 OWED_MARK = "-owed"  #: a stop whose move is owed is marked so in the levels
+#: a share of the step's 900 s (paper.STEP_SECONDS) the stop pass may spend asking the broker
+ASKING_SECONDS = 300.0
 DESK_SIDE = 0  #: Broker.sides lists the desk's stops first, the zoo's second
 #: STP-03: (close over the buy, share of the open gain the stop holds): half at 5% up, 3/4 at 10%
 LOCKS = ((Decimal("1.05"), Decimal("0.5")), (Decimal("1.10"), Decimal("0.75")))
@@ -50,6 +53,8 @@ class Lost:
     words: dict[str, str] = field(default_factory=dict)  #: by the stop's name, why
     silent: bool = False  #: the broker fell silent on one: no other is asked of in this pass
     unasked: set[str] = field(default_factory=set)  #: stop names left unasked by that silence
+    clock: Callable[[], float] = time.monotonic
+    until: float = float("inf")  #: when the pass's share of the step's time is spent
 
 
 def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
@@ -201,6 +206,7 @@ def _ask(
     alone. A silent broker (TimeoutError) is asked no more: the rest are `unasked` stops, the
     faulting call's too when `left` (it asked a list, not the stop)."""
     why: BaseException | None = None
+    lost.silent = lost.silent or lost.clock() >= lost.until  #: the time spent reads as silence
     if not lost.silent:
         try:
             return (call(),)
@@ -431,6 +437,7 @@ def move(
     day: date | None = None,
     tell: book.Tell | None = None,
     venue: str | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
     the level as the desk's own (book.levels) once the broker has it; the lines moved, by
@@ -444,7 +451,7 @@ def move(
     profit in thirds (_profits), its sales dated the session `day` it was decided on, a
     disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
     buy held before its R was first kept still has its first stop to measure R by.
-    A stop owed on a `venue` line with no fit bars stays owed (_owing). Killed: nothing sent."""
+    A `venue` stop with no fit bars stays owed (_owing). Killed: nothing sent. ASKING_SECONDS."""
     if book.killed(root) is not None:
         return {}
     kept = book.levels(root)
@@ -453,7 +460,7 @@ def move(
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {o: h for o, h in held.items() if o not in due or due[o][3]})
-    lost = Lost()
+    lost = Lost(clock=clock, until=clock() + ASKING_SECONDS)
     moved = _rest(root, broker, kept, due, lost)
     if settings is not None:
         #: after the fill's own stop is rested: R is its first stop's (a stop not moved has none)
