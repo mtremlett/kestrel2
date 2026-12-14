@@ -363,6 +363,12 @@ class Tape:
     def __init__(self, found: dict[Line, listing.Listing]) -> None:
         self.by_id = {str(n): (line, one) for n, (line, one) in enumerate(found.items(), 1)}
         self.held: dict[str, list[Quote]] = {}
+        self.again = False
+
+    def stop(self, send: paper.Send) -> None:
+        """Every line's trades stopped, each under its own number."""
+        for number in self.by_id:
+            send(paper.message(paper.STOP_TRADES, 1, number))
 
     def ask(self, send: paper.Send) -> None:
         """Every line's trades asked, each under its own number."""
@@ -373,7 +379,13 @@ class Tape:
     def take(self, fields: list[str]) -> None:
         """One message of the gateway: a trade tick is held, news of the feeds passed over, any
         other message refused in the door's words."""
-        if fields and fields[0] != paper.TICK_STRING and fields[0] not in paper.TICKS:
+        if (
+            fields[:1] == [paper.NEWS]
+            and len(fields) > 4
+            and (paper.ANSWERS.get(fields[3]) is paper.Kind.LINK_BACK)
+        ):  # a farm broke and came back: its streams may be gone, so every line is asked again
+            self.again = True
+        elif fields and fields[0] != paper.TICK_STRING and fields[0] not in paper.TICKS:
             paper.other(fields)
         elif fields[3:4] == [paper.RT_VOLUME]:
             if len(fields) != 5:
@@ -411,6 +423,10 @@ def hold(
         while not over(now := clock()):
             with suppress(TimeoutError):  # reason: a quiet gateway; the minute may have turned
                 tape.take(paper.receive(wire))
+            if tape.again:  # the trades held stay; the lines are stopped and asked afresh
+                tape.again = False
+                tape.stop(send)
+                tape.ask(send)
             if (this := now.replace(second=0, microsecond=0)) > minute:
                 minute = this
                 try:
@@ -419,8 +435,7 @@ def hold(
                     refused.append(f"{this:%H:%M} {busy}")
                 else:
                     rounds += 1
-        for number in tape.by_id:
-            send(paper.message(paper.STOP_TRADES, 1, number))
+        tape.stop(send)
         return rounds
 
     return paper.dial(paper.Slow(talk, SESSION_SECONDS), seconds=live.QUIET), refused
