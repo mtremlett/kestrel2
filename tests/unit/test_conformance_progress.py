@@ -6,18 +6,33 @@ from __future__ import annotations
 
 import csv
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from test_conformance import FX, MON, _plan, _run, _run_soak, _world
+from test_conformance import (
+    FX,
+    HOME,
+    LAST,
+    MON,
+    SPY,
+    STAMP,
+    VUAG,
+    _market,
+    _run,
+    _run_soak,
+    _seen,
+    _world,
+)
 
-from desk import book, command, conformance, gateway, placing, pnl
-from desk import conformance_parts as parts
+from desk import book, command, conformance, gateway, keeper, placing, pnl
 from desk import conformance_tape as tape
 from desk.broker import Pretend, Report
+from desk.lines import Line
 from desk.orders import Order, Sale
+from desk.store import Bar
 
 US = datetime(2026, 11, 16, 15, 25, tzinfo=UTC)  #: a Monday: London and New York both open
 CLEAN = "CONFORMANCE us: 6 of 6 steps done on AAPL, each recorded beside the pretend broker's in x."
@@ -138,31 +153,37 @@ def test_his_hourly_message_says_the_streak_while_the_gateway_is_up(
     assert "\nConformance: UK 0, US 1 clean in a row" in post.call_args.args[0]
 
 
-def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
+def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_gates_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """London 14 Dec 08:35, 08:52: two buys went unfilled, the sale and the moved stop were not
-    tried, yet the line said '8 of 8 steps done' and the record 'whole'."""
-    broker = _world(monkeypatch)
-    monkeypatch.setattr(conformance, "reasons", lambda _door: {})
-    run, place = _plan(monkeypatch), broker.place
+    _world(monkeypatch)
+    thanksgiving = datetime(2026, 11, 26, 10, 5, tzinfo=UTC)  # New York shut, London in session
+    day = date(2026, 11, 25)
 
-    def unfilled(order: Order | Sale) -> Report:
-        if order.order_id != run.first.order_id:
-            return place(order)
-        return Report(order.order_id, (), f"{order.order_id}: Cancelled by Trader")
+    def saved(
+        _home: Path, _day: date, lines: list[Line]
+    ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
+        return {
+            x: (Bar(day, *(Decimal(LAST[x.symbol][0]),) * 4, LAST[x.symbol][1]),) for x in lines
+        }, set()
 
-    monkeypatch.setattr(broker, "place", unfilled)
-    assert _run(tmp_path, MON, "london") == 0  #: the broker's answer, never a failure
+    monkeypatch.setattr(keeper, "saved", saved)
+    broker = _market(conformance.plan([VUAG], SPY, thanksgiving.date(), FX, STAMP, HOME), VUAG)
+    monkeypatch.setattr(placing, "Paper", lambda _list, _root, _clock, door: _seen(door) or broker)
+    monkeypatch.setattr(
+        conformance,
+        "_raised",
+        lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
+    )
+    assert _run(tmp_path, thanksgiving, "london") == 0
+    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
+
+
+def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch, late=True)
+    assert _run(tmp_path, MON, "london") == 1
     said = capsys.readouterr().out
-    record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
-    with record.open(newline="", encoding="utf-8") as kept:
-        rows = list(csv.reader(kept))
-    buy = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL))
-    sale = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL_UNTRIED))
-    assert "7 of 8 steps done" in said and "8 of 8" not in said
-    assert f"unfilled buys: {buy}; steps not tried: {sale}" in said
-    assert rows[-1][2].startswith("PART") and rows[-1][2] != "whole"
-    was, whole = tape.Streak(2, None, None), said.replace(" PART,", "")
-    assert tape._after(was, "london", MON, said).clean == 2  #: neither clean nor fault
-    assert tape._after(was, "london", MON, whole).clean == 3
+    assert "FAILED: the stop triggered. A later day tries again; the account left as found." in said
+    assert "NOT AS FOUND" not in said
