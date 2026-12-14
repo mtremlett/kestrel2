@@ -547,6 +547,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Seen failing: 14 Dec 12:27, the board judged four rules on about 21 years, where a rule of the strength usually published needs 40 or more to reach the luck mark.
       Done when: a planted copy of the file is kept whole, one with a month missing is refused naming it, and a second run changes nothing. Model: sonnet.
       {id: data-month-end-long-history; outcome: ag; evidence: his-2026-12-14; files: lab/longrun.py, manifest/data.toml, tests/unit/test_lab_longrun.py; check: tests/unit/test_lab_longrun.py::test_month_end_history_is_kept_whole_and_a_missing_month_is_refused_by_name}
+- [ ] **Month-end history of the other broad kinds is held back to the 1970s where a free source has it** (the operator, Mon 14 Dec, typed to #901: "Access more historical data? ... Take the lead on this"; LAD-01).
+      Must be true: for long and medium government bonds, gold, commodities, property and shares outside the United States, month-end total returns are kept through the one writer from a named free source that needs no account, as far back as it goes. A kind with no such source, or one that publishes only monthly averages, is listed by name as missing and nothing stands in for it.
+      Seen failing: 14 Dec 12:27, the youngest of the ten funds the board judges began in 2006, so no rule across them had more than about 21 years; the asset-class ranking needs about 43 at its shown strength.
+      Done when: a planted source is kept whole, a missing month is refused by name, a kind with no source is listed, and a second run changes nothing. Model: sonnet.
+      {id: data-month-end-broad-kinds; outcome: ag; evidence: his-2026-12-14; after: data-month-end-long-history; files: lab/longrun_kinds.py, manifest/data.toml, tests/unit/test_lab_longrun_kinds.py; check: tests/unit/test_lab_longrun_kinds.py::test_each_kind_is_held_from_a_named_free_source_or_listed_as_missing}
 - [x] **A studied fund that no source prices any more is said once a day by name, and the data light is judged on the lines the desk trades or tests**
       {id: data-silent-studied-line-said-apart; outcome: fl; evidence: his-2026-12-13; files: desk/quality.py, desk/quality_kinds.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_a_studied_line_no_source_prices_is_named_apart_and_a_traded_one_still_turns_the_light_red}
 - [x] **What the broker cannot give of a line's short bars is asked of Yahoo, so a research line's gap is filled from the free archive and marked as its own**
@@ -3057,16 +3062,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       rising, sell the reverse. Neither source's code was read: each row says so. Gate, written first: each buys and sells on a case worked by hand, and no
       answer up to a day moves when later bars are added. A6 blind review. Model: sonnet.
       {id: rungs-ten-oscillator-kernel; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-averages; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_ultimate_rsi_and_the_kernel_each_buy_and_sell_on_a_case_worked_by_hand}
-- [ ] **The last three of his ten, the trailing lines: AlphaTrend, Chandelier Exit and the Optimized Trend Tracker, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards").
-      Root: as rungs-ten-averages, same frame, source `QUARRY:`, no ranges. AlphaTrend 14: a is the plain mean of 14 true ranges; with the money flow index 14 of (high + low + close) / 3
-      at 50 or more the line is the higher of low - a and its last value, else the lower of high + a and its last value; buy it crossing over its value two bars back,
-      sell under. Chandelier 22 and 3: the long stop is the highest close of 22 less 3 Wilder ATR(22), only rising while the close before held over it, the short stop its
-      mirror; buy on the close over the last short stop after a down state, sell on the close under the last long stop after an up one. Tracker 2 and 1.4: the support is
-      an average whose weight is 2/3 of the size of the 9-bar momentum (ups less downs over both); a stop 1.4% off it only tightens and flips as the support crosses it; the
-      line is the stop x 1.007 with the support over it, else x 0.993; buy the support crossing over the line two bars back, sell under. Chandelier's code was not
-      read: its row says so. Gate, written first: each buys and sells on a case worked by hand, and no answer up to a day moves when later bars are
-      added. A6 blind review. Model: opus.
-      {id: rungs-ten-trailing-lines; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-oscillator-kernel; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_alphatrend_chandelier_and_the_tracker_each_buy_and_sell_on_a_case_worked_by_hand}
 - [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
