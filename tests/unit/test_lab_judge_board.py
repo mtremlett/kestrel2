@@ -99,6 +99,7 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
 
     import numpy as np
 
+    from desk.lines import TAG, Line
     from desk.store import Bar
     from lab import judge, judge_book, judge_costs
     from lab.judge_strategies import THE_FOUR, held
@@ -108,7 +109,7 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
     first = {ln.symbol: 3 * i for i, ln in enumerate(lines)}  # staggered starts, the last latest
 
     def door(line: object) -> list[Bar]:
-        i = first[line.symbol]  # type: ignore[attr-defined]
+        i = first[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
         return [
             Bar(d, *(Decimal(10000 + 20 * k + 3 * (k % 7)),) * 4, 0)
             for k, d in enumerate(days)
@@ -117,24 +118,29 @@ def test_the_command_prints_the_four_strategies_scores_from_settings_filed_befor
 
     run = date(2026, 12, 14)
     got = jb.command(door, run)
-    assert len(got) == 4
+    assert len(got) == 5 and got[4].startswith("holding US shares: ")
     closes = np.array(
         [[round(float(b.close) * 100) for b in door(ln) if b.day >= days[27]] for ln in lines]
     ).T
-    for name, line in zip(THE_FOUR, got, strict=True):
+    for name, line in zip(THE_FOUR, got, strict=False):
         read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
         assert line.startswith(f"{name}: ") and line.endswith(f"judged {run}")
         assert jb._figures(read, len(closes)) in line
 
-    def refusing(ln: object) -> list[Bar]:
-        if ln is lines[3]:
+    def refusing(ln: Line) -> list[Bar]:
+        if ln.symbol == lines[3].symbol + TAG:
             raise ValueError("no such line")
         return door(ln)
 
     with pytest.raises(jb.Refused, match=f"not held: {lines[3].symbol}"):
         jb.command(refusing, run)
-    with pytest.raises(jb.Refused, match=f"{lines[5].symbol}: lacks 1 sessions"):
-        jb.command(lambda ln: door(ln)[:60] + door(ln)[61:] if ln is lines[5] else door(ln), run)
+    with pytest.raises(jb.Refused, match=f"{lines[5].symbol}{TAG}: lacks 1 sessions"):
+        jb.command(
+            lambda ln: door(ln)[:60] + door(ln)[61:]
+            if ln.symbol == lines[5].symbol + TAG
+            else door(ln),
+            run,
+        )
     with pytest.raises(jb.Refused, match="file dated 2026-12-13"):
         jb.command(door, jb.FILED)
 
@@ -168,3 +174,38 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
     read = judge_costs.Read(judge.CAPITAL / days, 0.0, 0.0)  # doubles the capital in two years
     assert jb.compounded(read, days) == pytest.approx(2**0.5 - 1)
     assert "compounded 41.42%" in jb._figures(read, days)
+
+
+def test_the_command_scores_dividends_in_refuses_a_fund_without_them_and_prints_holding_us_shares() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """A fund flat as traded and rising with its dividends is scored on the rise; one held only as
+    traded is refused by name; holding US shares is worked by hand."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from desk.lines import TAG
+    from desk.store import Bar
+
+    days = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(600)) if d.weekday() < 5]
+    n = len(days)
+    up = [round(100 * 2 ** (k / (n - 1)), 2) for k in range(n)]  # doubles over the days, one year+
+
+    def bars_of(prices: list[float]) -> list[Bar]:
+        return [Bar(d, *(Decimal(str(p)),) * 4, 0) for d, p in zip(days, prices, strict=True)]
+
+    def door(ln: object) -> list[Bar]:
+        symbol = ln.symbol  # type: ignore[attr-defined]
+        if not symbol.endswith(TAG):
+            raise AssertionError(f"{symbol}: read as traded, never with dividends")
+        return bars_of(up if symbol == "VTI" + TAG else [100.0] * n)
+
+    got = jb.command(door, date(2026, 12, 14))
+    # by hand: the price doubles over n-1 sessions, so 252 of them make 2**(252/(n-1)) - 1 = 50.4%,
+    # less the one entry cost and the mean-gain compounding; the only fall is that entry cost
+    gain, fall = (
+        float(x.split("%")[0]) / 100 for x in got[4].split("compounded ")[1].split("fall ")
+    )
+    assert gain == pytest.approx(2 ** (252 / (n - 1)) - 1, abs=0.01) and 0 <= fall < 0.005
+    with pytest.raises(jb.Refused, match=f"not held: EFA{TAG}"):
+        jb.command(lambda ln: [] if ln.symbol == "EFA" + TAG else door(ln), date(2026, 12, 14))
