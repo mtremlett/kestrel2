@@ -46,6 +46,10 @@ NEEDS = {SALE: FIRST, MOVED: ZOO, TRIGGER: BOUGHT}  #: each step, and the buy wh
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
+SILENCE_AT = " (the broker did not answer in time; the question was '{}', on {})"
+BARE = (
+    "STAND UNDER NO STOP"  #: said when the last sale went unanswered after the stops were cancelled
+)
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
 
@@ -261,6 +265,11 @@ def _restop(side: Side, run: Plan) -> str:
     return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
 
 
+def _silence(fault: BaseException) -> bool:
+    """The broker did not answer in time: a TimeoutError, or the Alarm (book.send) it caused."""
+    return isinstance(fault, TimeoutError) or isinstance(fault.__cause__, TimeoutError)
+
+
 def _leave(side: Side, run: Plan) -> str:
     """THE ACCOUNT PUT BACK: working orders cancelled, shares sold, the check clean; or an error."""
     did = [f"cancelled {name}" for name in side.broker.cancel()]
@@ -272,7 +281,13 @@ def _leave(side: Side, run: Plan) -> str:
             continue
         line = lines[symbol]
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
-        did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
+        try:
+            did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
+        except (TimeoutError, book.Alarm) as silent:
+            if not _silence(silent):
+                raise
+            bare = ", ".join(f"{s} {n}" for s, n in book.positions(side.root).items())
+            raise TimeoutError(f"{silent}; shares {BARE}: {bare}") from silent  #: no stop is left
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
     found, held = side.check(), book.positions(side.root)
@@ -335,6 +350,8 @@ def live(
             empty.add(name)
         except Exception as fault:  # noqa: BLE001 - a step that fails is the run's finding, named
             said = f"{FAILED}{type(fault).__name__}: {fault}"
+            if _silence(fault):  #: the broker's silence names its question
+                said += SILENCE_AT.format(name, run.second.line.symbol)
             failed.append(name)
         note(name, said)
     return failed + skipped
