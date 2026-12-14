@@ -534,7 +534,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **A held price short of the last session fails a check** (LAD-01)
       {id: data-store-hot-check; outcome: fl; evidence: his-2026-12-14; files: lab/store_hot.py, manifest/data.toml, tests/unit/test_lab_store_hot.py; check: tests/unit/test_lab_store_hot.py::test_a_held_cell_short_of_the_last_ended_session_is_named_by_span_and_ends_one}
 - [ ] **The tickers the operator named on 14 December are on the desk's list, priced on every span** (the operator, typed to #901: "to the list of tickers, please add ... ensure we have price data across all timeframes"; FIRST-LIGHT).
-      Must be true: each of these is a line of the master with its facts read from the broker, or is named with the reason it cannot be: ANT, 3LSI, 5SPY, MAG5, SMH, 3CON, 3TSL, SPLT, LPLA, IISU, ICSI (perhaps the held ICSU), IHSU, 3ANT, AI3, 3SMH, SOX4, MUSK, 3NVD, 3AMD, ICDU, IUSU, IESU. A line with its facts is one the test strategies and the price alarms read, unless the account may not hold it. Nothing is guessed from a name, and no line gets money from the main desk's five rules.
+      Must be true: each of these is a line of the master with its facts read from the broker, and is on the watched list so every span is kept: 3LSI, 5SPY, MAG5, 3CON, 3TSL, SPLT, IISU, ANT (New York only; the card says which company the broker means), ICSU (typed as ICSI), 3ANT, AI3, 3SMH, SOX4, MUSK, 3NVD, 3AMD, ICDU, IUSU, IESU, SMH and LPLA. A London line quoted in pence is kept in pounds; SMH and LPLA answer in London only in dollars. IHSU is unknown to the broker and is named as such. No line gets money from the main desk's five rules.
       Seen failing: 14 Dec 16:33, ten of the named tickers had no price in either database and ten held ones were studied only.
       Done when: a planted broker answer for a named ticker puts it on the list with its facts, an unknown one is named and left off, and the main desk's buys are unchanged. Model: sonnet.
       {id: data-operator-tickers-14-dec; outcome: fl; evidence: his-2026-12-14; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_with_why_not}
@@ -614,6 +614,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 ### The money lane's book — scenes 4 to 7, in order
 
+- [ ] **SimCity plays a broker that falls silent** (the operator, Mon 14 Dec, typed to #901: "are we using simcity to its fullest capability?"; FIRST-LIGHT).
+      Must be true: a broker that gives no end to an answer within its time is one of SimCity's faults, at every one of its moments, and after each the desk holds no share without a stop and buys nothing twice.
+      Seen failing: 14 Dec, four silences on the paper broker; SimCity's table had no such fault.
+      Done when: the silent broker is drawn at each moment and each promise holds, and the count of built cells rises. Model: sonnet.
+      {id: money-simcity-silent-broker; outcome: fl; evidence: his-2026-12-14; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice}
 - [x] **The zoo stands down from the desk's paper account, its shares sold once through the gate**
       {id: money-zoo-stands-down; outcome: fl; evidence: records-2026-12-09-scene-6; files: desk/day_zoo.py, tests/unit/test_day_zoo.py; check: tests/unit/test_day_zoo.py::test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_sends_nothing}
 - [x] **A line the zoo's own ledger holds short is never sold again by the zoo's round, and is named once while every other line trades**
@@ -1656,6 +1661,11 @@ his PC with the desk's own client id (222), never 4001.
       Seen failing: 14 Dec 09:30, 10:04, 11:05 and 15:17, the read ran 30 seconds with no end and left nothing to say which part was missing; each stopped the order test.
       Done when: a planted broker that sends part of the account and stops leaves those messages with their times, and a whole read keeps nothing extra. Model: sonnet.
       {id: paper-silence-kept; outcome: fl; evidence: job-conformance-us, his-2026-12-14; after: paper-conformance-silence-named; files: desk/conformance.py, desk/conformance_parts.py, desk/paper.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times}
+- [ ] **The order test varies what it sends from run to run** (the operator, Mon 14 Dec, typed to #901: "are we running enough conformance trades in enough variation?"; FIRST-LIGHT).
+      Must be true: the run's seed, which draws the line, also draws the order of the steps and whether a stop is moved once or twice, and the run says what it drew. Sizes stay at one share and no step is added that could leave a share without a stop.
+      Seen failing: 14 Dec, every run of the day sent the same eight steps in the same order.
+      Done when: two planted seeds send different orders, the same seed sends the same one, and every order of steps leaves no share bare. Model: sonnet.
+      {id: paper-conformance-varied; outcome: fl; evidence: his-2026-12-14; after: paper-silence-kept; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare}
 - [x] **Each zoo line's RSI is read on its finished fifteen-minute bars, and a crossing is found once**
       {id: paper-rsi-crossing-read; outcome: fl; evidence: his-2026-12-14; files: desk/rsi_alarm.py, manifest/paper.toml, tests/unit/test_rsi_alarm.py; check: tests/unit/test_rsi_alarm.py::test_a_line_entering_overbought_or_oversold_on_a_finished_bar_alarms_once_until_it_comes_back}
 - [x] **The RSI alarms reach the operator's Telegram, once each, in market hours**
@@ -1951,13 +1961,6 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
 - [x] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together**
       {id: grid-trawl-every-ticker; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_takes_every_held_line_a_share_a_pass_and_pools_its_verdict}
-- [ ] **The full grid runs at 5m, 15m, 30m, 1h, 2h, 4h, daily and weekly bars, not daily alone** (GRID; his Sat 12 Dec "The timeframes we need to backtest: 5m, 15m, 30m, 1h, 2h, 4h,
-      1d, 1wk"): Root: `cell.run` refuses any span but the daily one by name, though `desk/spans.py` holds all eight and `Cell.span` names them. `run` reads the span's own
-      bars through the one history door, a bar's moment its key and never its day, so two bars of a day are two bars; a line whose span holds too few bars is
-      named and left out, never filled from another. The trawl's plan makes a cell a span, each a trial. Gate, written first: one rule on one planted line gives the
-      same trades on daily bars as today; on hourly bars it buys and sells inside one day at the bar after its signal; a day's two bars are never read as one. It waits: a change to
-      `lab/cell.py` throws away every trade EPON has kept, so it lands after the first pass on the five checks. A6 blind review. Model: opus.
-      {id: grid-cell-every-span; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops, rungs-five-checks; files: lab/cell.py, lab/trawl.py, tests/unit/test_lab_cell.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_cell.py::test_a_cell_runs_on_the_bars_of_its_own_span_and_the_daily_answer_does_not_move}
 - [x] **The search a winner came from is run again on shuffled history**
       {id: grid-search-shuffled; outcome: ag; evidence: his-2026-12-12; files: lab/shuffled_search.py, manifest/grid.toml, tests/unit/test_lab_shuffled_search.py; check: tests/unit/test_lab_shuffled_search.py::test_a_search_over_noise_is_matched_often_and_a_planted_edge_hardly_ever}
 - [x] **The board says beside each winner how often luck's search did as well**
@@ -3038,14 +3041,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       kept cells do not move; no ranges, the video's own settings only. Gate, written first: each row buys, stops and sells on its own worked case, refuses a buy under the
       200 average, and EPON's rules are the same before and after. Model: sonnet.
       {id: rungs-ten-donchian-ema; outcome: ag; evidence: his-2026-12-12; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_the_videos_donchian_and_ema_rows_buy_stop_and_sell_and_epon_does_not_move}
-- [ ] **Three more of his ten, the averages: Zero-Lag MA, Hull Suite and the Williams Alligator, are in the spec book** (RUNGS; his Sat 12 Dec "add all 10 cards"). Root: each is a
-      buy and a sell block with its fast twin, in the frame of rungs-ten-donchian-ema, source `QUARRY:`, no ranges. Zero-Lag 15: e is the EMA of the close, z the EMA of
-      close + (close - e); buy z crossing over e, sell under. Hull 55: h is WMA 7 of (2 x WMA 27 - WMA 55); buy when h over h two bars back turns true, sell when it turns
-      false. Alligator: on (high + low) / 2, the jaw is Wilder's average of 13 read 8 bars back, the lips of 5 read 3 bars back, never a later bar; buy lips crossing
-      over the jaw, sell under. The sources' code was not read for Zero-Lag and the Alligator: each row says so. Gate, written first: each buys and sells on a case
-      worked by hand, and no answer up to a day moves when later bars are added. It waits for the first pass on the five checks, as a changed block
-      throws away kept trades. A6 blind review. Model: sonnet.
-      {id: rungs-ten-averages; outcome: ag; evidence: his-2026-12-12; after: rungs-ten-donchian-ema, rungs-five-checks; files: lab/catalogue.toml, lab/block_trend.py, tests/unit/test_lab_block_trend.py, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_block_trend.py::test_zero_lag_hull_and_alligator_each_buy_and_sell_on_a_case_worked_by_hand}
 - [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
       nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
       priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
