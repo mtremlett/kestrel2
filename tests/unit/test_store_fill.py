@@ -230,6 +230,16 @@ def test_inside_a_tier_the_hour_goes_first_then_30m_4h_and_weeklies_then_15m(rig
     assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "MMM", "AOS", "III", "AI3"]
 
 
+def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines(rig: Rig) -> None:
+    """The first real batch, 14 Dec, spent its 25 pages on one line two years behind."""
+    far, near = line("AAA"), line("ZZZ")
+    rig.lines, rig.tiers = {("US", "AAA"): far, ("US", "ZZZ"): near}, [set()]
+    rig.put(rig.long, "1h", far, OLD - timedelta(days=400))
+    rig.put(rig.long, "1h", near, OLD)
+    rig.run()
+    assert [s for s, _ in rig.asked] == ["ZZZ", "AAA"]
+
+
 def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_rolled_from_dailies(
     rig: Rig,
 ) -> None:

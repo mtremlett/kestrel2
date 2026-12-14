@@ -11,7 +11,23 @@ import pytest
 from numpy.typing import NDArray
 
 from lab.judge import OWNER, PLANTED
-from lab.worlds import BROKEN, DEAD, FALSE, HISTORY, LINES, SESSIONS, YOUNG, Plant, World, make
+from lab.worlds import (
+    BROKEN,
+    DEAD,
+    FALSE,
+    HISTORY,
+    LINES,
+    RISE_AT,
+    SESSIONS,
+    SWING,
+    YOUNG,
+    Plant,
+    StrategyMarket,
+    World,
+    make,
+    settings_market,
+    strategy_market,
+)
 
 SEEDS = range(200)
 YEAR = np.sqrt(252)
@@ -259,3 +275,82 @@ def test_a_market_given_years_swings_and_a_cash_rate_keeps_its_edge_and_one_give
         past, now = z[:, :-1], z[:, 1:]
         edges.append((np.sign(past) * now).mean() * YEAR)
     assert float(np.mean(edges)) == pytest.approx(1.0, abs=0.15)
+
+
+def _sharpe(gains: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Each row's yearly Sharpe over its columns."""
+    return np.asarray(gains.mean(axis=-1) / gains.std(axis=-1) * YEAR)
+
+
+def test_a_market_of_ten_settings_holds_its_edge_where_it_was_planted_and_older_markets_do_not_move() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Over 20 seeds: none asked is the very market it was; 'none' has no edge on any setting yet
+    the best of ten looks good on the whole history; 'stretch' pays its settings and no other;
+    'change' pays one setting before half-way and another after."""
+    assert (_digest(make(3, Plant(1.0)).returns), _digest(make(3, Plant(1.0)).prices)) == (
+        "92d20d5adb3cd4c0",
+        "d3fd168ddc3df577",
+    )
+    with pytest.raises(ValueError, match="sideways"):
+        settings_market(1, "sideways")
+    runs = {k: [settings_market(s, k) for s in range(20)] for k in ("none", "stretch", "change")}
+    assert np.array_equal(runs["none"][4].gains, settings_market(4, "none").gains)
+    assert runs["none"][0].gains.shape == (10, SESSIONS)
+    whole = np.array([_sharpe(m.gains) for m in runs["none"]])
+    assert abs(whole.mean()) < 0.1 and whole.max(axis=1).mean() > whole.mean() + 0.2
+    stretch = runs["stretch"][0].before
+    assert stretch == runs["stretch"][0].after and len(stretch) == 3
+    paid = np.array([_sharpe(m.gains) for m in runs["stretch"]])
+    others = [i for i in range(10) if i not in stretch]
+    assert paid[:, list(stretch)].mean() == pytest.approx(0.8, abs=0.1)
+    assert abs(paid[:, others].mean()) < 0.1
+    cut = runs["change"][0].change
+    assert cut == SESSIONS // 2 and runs["change"][0].before != runs["change"][0].after
+    for m in runs["change"]:
+        assert m.change == cut and len(m.before) == len(m.after) == 1
+    first = np.array([_sharpe(m.gains[:, :cut]) for m in runs["change"]])
+    last = np.array([_sharpe(m.gains[:, cut:]) for m in runs["change"]])
+    (b,), (a,) = runs["change"][0].before, runs["change"][0].after
+    assert first[:, b].mean() > 1.5 and abs(last[:, b].mean()) < 0.5
+    assert last[:, a].mean() > 1.5 and abs(first[:, a].mean()) < 0.5
+
+
+def _slope(m: StrategyMarket) -> float:
+    """The book's days on the market's: the slope the plain arithmetic reads back."""
+    return float(np.cov(m.book, m.market)[0, 1] / m.market.var(ddof=1))
+
+
+def _own_sharpe(m: StrategyMarket) -> float:
+    """The yearly Sharpe of a yesterday-sign rule on the book's own noise, the link taken out."""
+    g = (m.book - 0.5 * m.market) / (0.5 * SWING)
+    return float((np.sign(g[:-1]) * g[1:]).mean() * YEAR)
+
+
+def test_a_planted_strategys_link_to_the_market_is_read_back_and_an_early_rise_stands_before_it_joins() -> (  # noqa: E501 - the card's own check name
+    None
+):
+    """Over 20 seeds: a named link is the slope of the book on the market within a tenth, the
+    lines held are the market itself, a true edge stays beside its link, a rise stands wholly
+    before the first judged day, and asked for none of it every older market is the same."""
+    for link in (0.3, 1.0, 2.0):
+        reads = [_slope(strategy_market(s, link)) for s in range(20)]
+        assert float(np.mean(reads)) == pytest.approx(link, abs=0.1)
+    own = strategy_market(5, None)
+    assert np.array_equal(own.book, own.market) and _slope(own) == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="own lines"):
+        strategy_market(5, None, edge=1.0)
+    for edge in (None, 1.0):
+        paid = [strategy_market(s, 0.5, edge=edge) for s in range(20)]
+        assert float(np.mean([_slope(m) for m in paid])) == pytest.approx(0.5, abs=0.1)
+        assert float(np.mean([_own_sharpe(m) for m in paid])) == pytest.approx(edge or 0.0, abs=0.3)
+    cut = [strategy_market(s, 0.5, rise=-0.4).lines for s in range(20)]
+    for s, lines in enumerate(cut):
+        base = strategy_market(s, 0.5).lines
+        assert lines[3, :RISE_AT].sum() == pytest.approx(np.log(0.6))
+        assert np.array_equal(lines[3, RISE_AT:], base[3, RISE_AT:])
+        assert np.array_equal(np.delete(lines, 3, axis=0), np.delete(base, 3, axis=0))
+    assert (_digest(make(3, Plant(1.0)).returns), _digest(make(3, Plant(1.0)).prices)) == (
+        "92d20d5adb3cd4c0",
+        "d3fd168ddc3df577",
+    )

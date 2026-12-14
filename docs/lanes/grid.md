@@ -544,3 +544,15 @@ Blind review (opus): fixed, the board is only told from 22:00 UK (the closes sto
 ## 14 Dec - grid-judge-other-four-written
 
 `lab/judge_strategies.py` `OTHER_FOUR` and `held(name, closes, dates)`: index pullback (Connors and Alvarez 2008: US shares over the 200-session average with a plain-sum RSI(2) of ours under 5, not Wilder's, held until over the 5-session average), month-end rebalancing flow (our rule, motivated by Etula et al. 2020; from the 25th, the Treasuries if shares beat them since the last month's close, shares if they lagged), risk-balanced holding (inverse 252-session volatility over the nine risky kinds, no borrowing), turn of the month (Lakonishok and Smidt 1988: a close on the 28th to the 2nd holds shares). The calendar rules take the sessions' own days, refused if absent, unequal in count or not rising; they read the day of the month of the close itself, never a later session's date, so truncating the days moves nothing. Options: the last or first sessions of a month by counting (rejected, needs days not yet given); the month's end read from the next session's date (rejected, a later day). Settings beyond the sources (25th, 28th, 252, the nine kinds) are ours, said in each docstring. His "always go with recommended". Held-back grid-week restart ruling: runner ops and docs/PLAN.md, outside the claim; left for the runner, as on the last cards.
+
+## 14 Dec - grid-judge-worlds-settings
+
+`lab/worlds.py` `settings_market(seed, kind)`: ten settings' daily gains apart from `make` (so every older market is untouched, digest pinned), kind none / stretch (settings 3-5 at 0.8 Sharpe all through) / change (setting 2 at 2.0 to half-way, setting 7 after). Options for the plant: a field on `Plant` (touches every market's signature) or a separate door (chosen). The runner-ops item (restart the grid week, re-date grid-week's wait) is no lane work and needs docs/PLAN.md outside the claim; his "always go with recommended" leaves it to the runner.
+
+## 14 Dec - grid-judge-worlds-market
+
+`lab/worlds.py` `strategy_market(seed, link, edge, rise)`: the ride-planted market of `make` (untouched, digest pinned) and a book of `link` times the market's day plus its own noise (link None: the lines held equally, the market itself); `edge` adds a yesterday-sign gain; `rise` moves line 3 wholly before session `RISE_AT`, its first judged day. The first item (restart the grid week job, re-date grid-week) is runner ops and PLAN, outside this lane's claim: not done here, left to the runner.
+
+## 14 Dec - grid-week restart (his "always go with recommended")
+
+The restart of the grid week job and the re-dating of its wait are runner ops, outside this lane's claim: left to the runner; PR 5494 was restored first (review fixes: the planted edge is now read back on paid markets, market taken after the rise).
