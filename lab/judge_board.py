@@ -7,6 +7,7 @@ refused by name, so a setting changed after a run cannot go unseen."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import sys
@@ -281,10 +282,28 @@ def command(
         raise Refused(str(why)) from why
 
 
+def _sources(start: tuple[str, ...]) -> list[Path]:
+    """The source files of the `lab` modules named and every `lab` module they import, in turn."""
+    seen: dict[str, Path] = {}
+    todo = list(start)  #: dotted names; `lab.x` is the file x.py beside this one
+    while todo:
+        name = todo.pop()
+        source = Path(__file__).parent / f"{name.split('.')[1] if '.' in name else name}.py"
+        if name in seen or not source.exists():
+            continue
+        seen[name] = source
+        tree = ast.parse(seen[name].read_text(encoding="utf-8"))  # bounded: one source file
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
+                todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+            elif isinstance(node, ast.Import):
+                todo += [a.name for a in node.names if a.name.startswith("lab")]
+    return [seen[n] for n in sorted(seen)]
+
+
 def _code_digest() -> str:
-    """A digest of the source of every module that makes a board answer."""
-    mods = (judge_strategies, judge_rung_luck, judge_rung_years, judge_costs, judge_book, judge)
-    files = [Path(__file__), *(Path(str(m.__file__)) for m in mods)]
+    """A digest of the source of every `lab` module that makes a board answer, by import."""
+    files = _sources(("lab.judge_board",))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
     return hashlib.sha256(text.encode()).hexdigest()
 

@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
 from lab import judge, judge_board
@@ -56,3 +57,36 @@ def test_a_second_run_asks_no_rung_and_a_changed_mark_asks_that_rung_alone(
     assert _run(store, moved, closes + 1) == 3 * n
     assert _run(store, moved, closes, Costs(commission_bp=9)) == 3 * n
     assert _run(store, moved, closes, Costs(commission_bp=9), (date(2026, 1, 1),)) == 3 * n
+
+
+def test_a_changed_module_the_answers_lean_on_asks_again_and_a_kept_no_comes_back_no(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The world-drawing module is under the digest, and a kept False is given back as False."""
+    store = Store(tmp_path)
+    closes = np.arange(1, 41, dtype=np.int64).reshape(10, 4)
+    answers: list[bool] = []
+
+    def run() -> int:
+        calls: list[int] = []
+
+        def ask(_n: str, _r: judge.Rung) -> bool:
+            calls.append(1)
+            return False
+
+        got = judge_board.extend(
+            {}, (_rung("luck"),), judge_board.remembered(store, closes, (DAY,), ask), DAY
+        )
+        answers.extend(c.answer for row in got.values() for c in row.values())
+        return len(calls)
+
+    assert run() > 0
+    assert run() == 0
+    assert not any(answers)
+    real = Path.read_text
+
+    def edited(self: Path, *a: object, **k: object) -> str:
+        return real(self, *a, **k) + ("#" if self.name == "worlds.py" else "")  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "read_text", edited)
+    assert run() > 0
