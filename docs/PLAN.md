@@ -1320,12 +1320,12 @@ his PC with the desk's own client id (222), never 4001.
       Must be true: some runs, by their seed, send a limit order beside the market orders, one priced so it cannot fill, which is cancelled and seen to be gone. One share, and no share is ever left without a stop.
       Seen failing: 14 Dec, no run of the day sent an order that could not fill.
       Done when: a planted broker fills, leaves and cancels as expected, and a limit that is left resting at the end fails the run. Model: sonnet.
-      {id: paper-conformance-limit-unfilled; waits: 2026-12-17; outcome: fl; evidence: his-2026-12-14; after: paper-conformance-varied; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_limit_that_cannot_fill_is_cancelled_and_seen_gone}
+      {id: paper-conformance-limit-unfilled; outcome: fl; evidence: his-2026-12-14; after: paper-conformance-varied; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_limit_that_cannot_fill_is_cancelled_and_seen_gone}
 - [ ] **The order test works two tickers at once, restarts halfway and sends one order twice** (the operator, Mon 14 Dec, typed to #901: "please card these"; FIRST-LIGHT).
       Must be true: some runs hold two lines at the same time, some stop and start again between two steps, and some send the same order twice; the second send buys nothing, and after a restart each share still has its stop.
       Seen failing: 14 Dec, every run held one line, ran unbroken and sent each order once.
       Done when: a planted broker shows one buy for an order sent twice, and a restart at every step leaves no share bare. Model: sonnet.
-      {id: paper-conformance-two-and-restart; waits: 2026-12-17; outcome: fl; evidence: his-2026-12-14; after: paper-conformance-limit-unfilled; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_restart_at_any_step_and_a_repeated_send_leave_one_share_and_its_stop}
+      {id: paper-conformance-two-and-restart; outcome: fl; evidence: his-2026-12-14; after: paper-conformance-limit-unfilled; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_restart_at_any_step_and_a_repeated_send_leave_one_share_and_its_stop}
 - [x] **A line the broker never answers for does not keep the lines behind it without their stops**
       {id: paper-silent-lines-asked-last; outcome: fl; evidence: his-2026-12-13, job-desk-day; after: paper-fills-unlisted-line-alone; files: desk/running_parts.py, desk/running_notes.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_two_lines_always_silent_never_keep_a_third_without_its_stop}
 - [x] **A sale that never left, as its line's old stop did not answer, holds back that line alone**
