@@ -40,7 +40,7 @@ def named(book: judge_book.Book, seed: int) -> Named:
     return Named(size, 0.0 if size is None else halved * size * judge_survival.YEAR)
 
 
-def floor_cost(size: float, trades: int, account: int) -> float:
+def floor_cost(size: float, trades: float, account: int) -> float:
     """What the commission's floor adds a year at `size`, as a share of the account: each of the
     `trades` a year pays the floor where its smaller trade would otherwise pay less, so costs read
     at the full size would not hold at the size named."""
@@ -50,7 +50,7 @@ def floor_cost(size: float, trades: int, account: int) -> float:
 
 
 def passes(
-    book: judge_book.Book, seed: int, trades: int = 0, account: int = judge_rung.BOOK_PENCE
+    book: judge_book.Book, seed: int, trades: float = 0, account: int = judge_rung.BOOK_PENCE
 ) -> bool:
     """A size is named and, at that size and with the floor of its costs paid, it earns at least
     `MIN_GAIN` a year of the account of `account` pence."""
@@ -63,7 +63,7 @@ def passes(
 def survives(world: World, seed: int) -> bool:
     """The rung's answer for a market: its sign book passes, its trades paying the floor."""
     book, trades = sign_book(world)
-    return passes(book, seed, trades * judge_survival.YEAR // book.returns.size)
+    return passes(book, seed, trades * judge_survival.YEAR / book.returns.size)
 
 
 def sided() -> Sided:

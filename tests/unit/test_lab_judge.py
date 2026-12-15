@@ -650,7 +650,9 @@ def test_tripled_swings_get_a_third_of_the_size_and_a_gain_not_halved_is_caught(
     got = judge_rung_survival.named(book, 1)
     assert got.size is not None and 0 < got.size < 1
     small = 10**5  # a thousand pounds: the floor binds hard at small sizes
-    assert judge_rung_survival.floor_cost(1.0, 100, small) == 0.0
     assert judge_rung_survival.floor_cost(got.size, 100, small) > 0.0
-    assert judge_rung_survival.passes(book, 1, 0, small) is judge_rung_survival.passes(book, 1)
-    assert judge_rung_survival.passes(book, 1, 100_000, small) is False
+    assert judge_rung_survival.passes(book, 1) is True
+    assert judge_rung_survival.passes(book, 1, 0, small) is True
+    assert judge_rung_survival.passes(book, 1, 15, small) is True
+    assert judge_rung_survival.passes(book, 1, 20, small) is False  # costs hold at full size only
+    assert judge_rung_survival.passes(book, 1, 17.5, small) is True  # a part-trade a year counts
