@@ -98,6 +98,13 @@ def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, da
     return out
 
 
+def reach(got: Mapping[str, tuple[date, bool]], due: date) -> date:
+    """The last day a line's short bars can enter: its last held daily bar's, which vouches for
+    them, or the venue's last ended session if that is older. A day asked for before its daily is
+    held is answered and left out, and was not asked again (3,500 lines, the night of 14 Dec)."""
+    return min(due, got[DAILY][0]) if DAILY in got else due
+
+
 def owed(
     seen: Seen, due: Mapping[str, date], given: Given, notes: Mapping[str, Any], today: date
 ) -> list[Want]:
@@ -105,10 +112,12 @@ def owed(
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
+        last = reach(got, due[key[0]])
         for kind, day, frame, since in _owes(got) if key in given.known else ():
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
-            if not rest and notes["asked"].get(f"{name}/{frame}") != due[key[0]].isoformat():
+            asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
+            if not rest and not asked and (frame == "roll" or day < last):
                 out.append(
                     ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
                 )
@@ -177,7 +186,7 @@ class Batch:
     notes: dict[str, dict[str, Any]]
     row: dict[str, Any]
     units: Mapping[str, int]
-    due: Mapping[str, date]
+    last: Mapping[Key, date]  #: each line's `reach`
     until: float  #: the clock's reading when the batch's time is out
     sent: Counter[Any] = field(default_factory=Counter)  #: pages planned, by cell
     ended: list[str] = field(default_factory=list)
@@ -303,7 +312,7 @@ class Batch:
                 self.from_archive(page)
         if t["done"] == self.sent[cell]:
             name = f"{line.venue}/{line.symbol}/{cell.span}"
-            self.notes["asked"][name] = self.due[line.venue].isoformat()
+            self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
@@ -318,7 +327,7 @@ class Batch:
             began, name = self.given.tick(), f"{line.venue}/{line.symbol}/roll"
             since = max(EPOCH, datetime.combine(day - timedelta(day.weekday()), time(), UTC))
             self.row["rolled"] += history_write.roll(self.home / bars.LIVE, line, self.now, since)
-            self.notes["asked"][name] = self.due[line.venue].isoformat()
+            self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
             if (took := self.took("slowest_roll", began, f"a roll of {line.symbol}")) > SLOW:
                 _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s", self.now)
 
@@ -344,7 +353,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
-    b = Batch(given, home, now, notes, row, units, due, given.tick() + budget)
+    last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
+    b = Batch(given, home, now, notes, row, units, last, given.tick() + budget)
     b.sent.update(a.cell for a in asks)
     try:
         given.fetch(asks, b.answer, open_, b.late)
