@@ -48,14 +48,18 @@ def _unpriced(venue: str, symbol: str, shorts: dict[str, Finding], now: datetime
 def report(live: Path, now: datetime) -> tuple[str, bool]:
     """The store's one line and whether it is hot: cells short by span, the first few named, the
     lines listed apart with their reasons."""
-    cells, short, apart = 0, defaultdict[tuple[str, str], dict[str, Finding]](dict), {}
+    cells, empty, short = 0, 0, defaultdict[tuple[str, str], dict[str, Finding]](dict)
+    apart: dict[str, str] = {}
     held = _held(live)
     for venue, symbol, span in held:
         if venue not in venues.RULES:
             apart[symbol] = f"no calendar for venue {venue}"
             continue
         cells += 1
-        if (why := quality.behind(live, audit.line_of(venue, symbol), span, now)) is not None:
+        why = quality.behind(live, audit.line_of(venue, symbol), span, now)
+        if why is not None and why.kind is Kind.GAP:
+            empty += 1  # a held row with no bar in it is told apart, never short
+        elif why is not None:
             short[(venue, symbol)][span] = why
     for (venue, symbol), shorts in sorted(short.items()):
         spans = {s for v, y, s in held if (v, y) == (venue, symbol)}
@@ -68,6 +72,7 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         f"store hot: {sum(by_span.values())} of {cells} held cells short"
         + (f" ({', '.join(f'{s} {n}' for s, n in sorted(by_span.items()))})" if by_span else "")
         + (f"; first: {', '.join(first)}" if first else "")
+        + (f"; {empty} empty" if empty else "")
         + "".join(f"; apart: {y}, {w}" for y, w in sorted(apart.items()))
     )
     return said, not by_span
