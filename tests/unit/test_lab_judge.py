@@ -632,3 +632,29 @@ def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
         plant = judge_rung_survival.SURVIVAL[kind]
         n = sum(judge_rung_survival.survives(make(s, plant), s) for s in range(2000, 2020))
         assert (n >= 16) is answer.passes and (n == 0) is not answer.passes, kind
+
+
+def test_tripled_swings_get_a_third_of_the_size_and_a_gain_not_halved_is_caught() -> None:
+    """PF55 the size falls with the swings, and costs are read at the size named: tripled swings
+    get about a third of the size in 20 of 20 books, the gain at it is the halved, never the
+    measured, and a book whose costs hold at the full size and not at the size named is refused."""
+    for seed in range(20):
+        days = np.random.default_rng(seed).normal(0.0004, 0.005, 4000)
+        wide = 0.0004 + 3 * (days - 0.0004)
+        one = judge_rung_survival.named(judge_book.Book((), days), seed)
+        three = judge_rung_survival.named(judge_book.Book((), wide), seed)
+        assert one.size is not None and three.size is not None
+        assert one.size / 3 - 0.1 <= three.size <= one.size / 3 + 0.1, seed
+        assert one.gain < float(days.mean()) * one.size * YEAR, "the gain is halved, not measured"
+    book = judge_book.Book((), np.random.default_rng(1).normal(0.0004, 0.005, 4000))
+    got = judge_rung_survival.named(book, 1)
+    assert got.size is not None and 0 < got.size < 1
+    small = 10**5  # a thousand pounds: the floor binds hard at small sizes
+    assert judge_rung_survival.floor_cost(got.size, 100, small) > 0.0
+    assert judge_rung_survival.passes(book, 1) is True
+    assert judge_rung_survival.passes(book, 1, 0, small) is True
+    assert judge_rung_survival.passes(book, 1, 15, small) is True
+    assert judge_rung_survival.passes(book, 1, 20, small) is False  # costs hold at full size only
+    assert (
+        judge_rung_survival.passes(book, 1, 17.9, small) is False
+    )  # a part-trade a year counts: 17 would pass
