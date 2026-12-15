@@ -3841,3 +3841,7 @@ Check: drive: drive_ration
 His words, Sun 13 Dec 21:20, told that 472 lines were left and would not hold the whole ladder: "If plumb needs more lines then this is ok". They cover `lab_lines` for PLUMB alone; the second rise is made on those same words, not on new ones.
 14 Dec 20:30: lab/ held 23,996, so no PLUMB card could land and the lane stood idle. About 14 steps remain at about 85 lines. Options: delete the old ladder first (owed, but lab/promotion.py still reads its held-out rung, a gate until the walk-forward rung is proven); raise to what the steps need (chosen); more (refused). The old modules go as PLUMB's rungs replace them, and the ceiling falls with them.
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
+
+## 2026-12-15 - lab/'s ceiling rises for the build-out: 25,200 to 27,000 (#902)
+His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words. Options: wait for the old ladder's modules to go (they go as PLUMB's rungs replace them); raise (chosen, his word); more (refused: he named 27,000).
+Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
