@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
@@ -105,3 +106,20 @@ def test_a_finding_that_is_new_or_doubled_since_last_night_turns_the_night_red_b
     simcity_night.keep(tmp_path, last)
     assert simcity_night.past(tmp_path) == last
     assert simcity_night.past(tmp_path / "none") == []
+
+
+def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_no_fault_is_red() -> (  # noqa: E501 - the check name is fixed
+    None
+):
+    """15 Dec: days the book stays apart after a planted fault carry its name; a drift has none."""
+    apart, alike = SimpleNamespace(profit=None), SimpleNamespace(profit=Decimal(1))
+    one = SimpleNamespace(seed=1, owing=(), left=(), stopped="")
+    one.records, one.caused = (
+        [alike, apart, apart, apart, alike],
+        ["", "DISCONNECT", "", simcity.DAY, ""],
+    )
+    two = SimpleNamespace(seed=2, owing=(), left=(), stopped="")
+    two.records, two.caused = [alike, apart, alike], ["", "", ""]
+    rows = simcity._rows(cast("list[simcity._Life]", [one, two]), {})
+    assert rows["book not the broker's, DISCONNECT"].count == 3
+    assert rows[simcity.NO_FAULT] == simcity_night.Finding(1, 2)

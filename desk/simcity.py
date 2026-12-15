@@ -305,11 +305,13 @@ def _rows(lives: Sequence[_Life], broke: Mapping[str, Sequence[int]]) -> dict[st
     for life in lives:
         found = [f"unlived: {s}" for s in life.owing] + [f"left out: {s}" for s in life.left]
         found += ["the desk stops on no day"] * bool(life.stopped)
+        left = ""  #: the cause of the apart days running up to this one: a fault leaves it so
         for record, cause in zip(life.records, life.caused, strict=True):
             if record.profit is None:
-                found.append(
-                    f"book not the broker's, {cause}" if cause not in ("", DAY) else NO_FAULT
-                )
+                left = cause if cause not in ("", DAY) else left
+                found.append(f"book not the broker's, {left}" if left else NO_FAULT)
+            else:
+                left = ""
         for key in found:
             count, first = seen.get(key, (0, life.seed))
             seen[key] = (count + 1, first)
