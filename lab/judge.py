@@ -159,7 +159,6 @@ def row(
 OWNER = {"none": "chance", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
-OWNER |= dict(rare="survival")
 PLACED = judge_rung.discover()  #: every rung file, in its place: a new rung is a new file
 SIDED = judge_rung.sides()  #: rungs read apart from the board, each its own file's gift
 OWNER |= judge_rung.owners(PLACED) | {w: n for s in SIDED for w, n in s.owns.items()}
