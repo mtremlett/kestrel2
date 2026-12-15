@@ -137,6 +137,20 @@ def rows(
     )
 
 
+def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
+    """The rungs whose planted proof has landed and that the board does not ask of strategies.
+
+    A rung not yet built is in neither list: it reads as still to come, never as a fault."""
+    return tuple(sorted(set(landed) - set(asked)))
+
+
+def refuse_unasked(landed: Iterable[str], asked: Iterable[str]) -> None:
+    """Turn the board red, by name, when a landed rung is left out of what it asks."""
+    left = unasked(landed, asked)
+    if left:
+        raise ValueError(f"the board does not ask the landed rungs: {', '.join(left)}")
+
+
 def _holding(closes: NDArray[np.int64]) -> str:
     """Simply holding US shares, the first kind, bought at the second close (the strategies' first
     day) and kept, after the same costs: its yearly gain compounded and its worst fall."""
