@@ -14,10 +14,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
+import numpy as np
+
 UNIT_JUMP = 20  #: an overnight move of this many times, up or down, is two units
 FALSE_SPLITS = (2, 3, 4, 5, 10)  #: the shares-for-one splits a fall can be mistaken for
 MIN_SESSIONS = 252  #: sessions a line needs before its first judged day
 WITHIN = 0.02  #: how near a split's price ratio a move must be to count as that split
+NO_SPLIT_ABOVE = 0.52  #: past a 2-for-1 fall's reach: above it only a UNIT_JUMP is refused
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,12 @@ def refusal(
     5 or 10-for-1 fall, is refused."""
     if len(days) != len(closes):
         raise ValueError(f"{len(days)} days but {len(closes)} closes")
-    for day, before, after in zip(days[1:], closes, closes[1:], strict=False):
+    price = np.asarray(closes, dtype=np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        moves = price[1:] / price[:-1]
+    looked = ~((moves > NO_SPLIT_ABOVE) & (moves < UNIT_JUMP))  # the few days worth a look
+    for k in np.flatnonzero(looked):
+        day, before, after = days[k + 1], closes[k], closes[k + 1]
         move = after / before
         recorded = splits.get(day)
         if recorded is not None and _near(move, 1 / recorded):
