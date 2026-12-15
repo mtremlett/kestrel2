@@ -55,4 +55,4 @@ def sided() -> Sided:
     """This rung's column, fixed beforehand: a true yearly Sharpe of 1.0 gets a size and passes in
     at least 80 of 100 markets; no edge never does."""
     answers = {"survival-edge": Answer(True, 0.8, 100), "survival-none": Answer(False, 0.9, 100)}
-    return Sided("survival", ((("limit", FALL_LIMIT),), answers), {})
+    return Sided("survival", ((("limit", FALL_LIMIT),), answers), {"rare": "survival"})
