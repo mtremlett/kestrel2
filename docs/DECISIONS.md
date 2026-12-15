@@ -3842,9 +3842,9 @@ His words, Sun 13 Dec 21:20, told that 472 lines were left and would not hold th
 14 Dec 20:30: lab/ held 23,996, so no PLUMB card could land and the lane stood idle. About 14 steps remain at about 85 lines. Options: delete the old ladder first (owed, but lab/promotion.py still reads its held-out rung, a gate until the walk-forward rung is proven); raise to what the steps need (chosen); more (refused). The old modules go as PLUMB's rungs replace them, and the ceiling falls with them.
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
 
-## 2026-12-15 - The survival rung (PLUMB 9b) names a size; its rates are fixed before it is judged
-Options: loosen the 15% (refused, his 4 Dec "at most 15% below the high" stands); name the size the limit allows (chosen). The rung passes a true yearly Sharpe of 1.0 in at least 80 of 100 planted markets (measured 37 of 40 on seeds 2000-2039) and none with no edge; sized on 20 years and lived 10 more with the edge halved, 30 of 200 at most fall past 15%. The next crash may be worse than any drawn, so the live stop stays.
+## 2026-12-15 - The survival rung names a size
+Options: name the size (chosen).
 Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on
 ## 2026-12-15 - lab/'s ceiling rises for the build-out: 25,200 to 27,000 (#902)
-His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words. Options: wait for the old ladder's modules to go (they go as PLUMB's rungs replace them); raise (chosen, his word); more (refused: he named 27,000).
+His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words. Options: raise (chosen, his word).
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
