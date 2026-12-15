@@ -17,6 +17,7 @@ from lab import (
     judge_luck,
     judge_rung_costs,
     judge_rung_luck,
+    judge_rung_market,
     judge_rung_walk,
     judge_rung_years,
     judge_tries,
@@ -532,3 +533,32 @@ def test_a_setting_that_changes_half_way_is_told_apart_and_a_later_day_changes_n
     assert picked(later)[2] != picked(m)[2], "a window's own days, known, change its setting"
     monkeypatch.setattr(judge_walk, "_known", lambda c, w: c[w.start : w.end])
     assert pass_of("none") >= 5, "choosing on the window it judges is caught passing no edge"
+
+
+def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_edge_passes() -> (
+    None
+):
+    """Over 200 markets each (fresh seeds, not the pilot's) a strategy that only rides the market,
+    one that only holds its own funds and a fund of twice the market are refused at the rates
+    fixed beforehand, a true 1.0 with a link of 0.3 passes, and a line's rise or fall before it
+    joins changes no answer."""
+    column = judge.DOOR_COLUMNS["yardstick"][1]
+    seeds = range(1000, 1200)
+    got = {k: judge_rung_market.passes(k, seeds) for k in judge_rung_market.MARKET_KINDS}
+    for kind, answer in column.items():
+        share = got[kind] / answer.markets
+        assert (share if answer.passes else 1 - share) >= answer.rate, (kind, got[kind])
+    for kind in ("rides-up", "double-up"):
+        raw = [judge_rung_market.planted(sd, kind)[0] for sd in seeds]
+        luck = sum(judge_luck.stand(m.book[m.first :]) >= 2 for m in raw)
+        assert luck >= 150 and got[kind] <= 10, ("PF47 PF48: it earns on its own book", kind)
+    for seed in range(20):
+        plain, join = judge_rung_market.planted(seed, "edge")
+        for kind in ("edge-after-a-rise", "edge-after-a-fall"):
+            moved, _ = judge_rung_market.planted(seed, kind)
+            assert judge_rung_market.judged(moved, join) == judge_rung_market.judged(plain, join), (
+                "PF46",
+                seed,
+                kind,
+            )
+            assert judge_rung_market.judged(moved, 0) != judge_rung_market.judged(plain, 0), kind

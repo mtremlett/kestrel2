@@ -155,7 +155,7 @@ def row(
     return f"{name}: {cells}; {to_come} rungs still to come; {done}"
 
 
-OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
+OWNER = {"none": "chance", "pence": "command", "fall": "stress", "died": "alive"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 OWNER |= dict(short="span", late="span", holed="span")
 OWNER |= dict(rare="survival")
