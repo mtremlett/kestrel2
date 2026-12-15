@@ -22,8 +22,10 @@ from lab import (
     judge_rung_crash,
     judge_rung_luck,
     judge_rung_market,
+    judge_rung_survival,
     judge_rung_walk,
     judge_rung_years,
+    judge_survival,
     judge_tries,
     judge_walk,
     judge_years,
@@ -604,3 +606,29 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
     for kind, answer in judge.DOOR_COLUMNS["crash"][1].items():
         got = judge_rung_crash.passes(kind, range(20), 0.5)
         assert (got == 20) is answer.passes and (got == 0) is not answer.passes, kind
+
+
+def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
+    """PF52 PF53 PF54 sized on twenty years and lived ten more with the edge halved, a true yearly
+    1.0 falls past 15% in at most 30 of 200 and is given a size (PF52); the size is set on the gain
+    halved, never the measured (PF53); the gain is read at the size named (PF54); the limit is his
+    4 Dec 15% below the high, and a true 1.0 passes where no edge never does."""
+    assert judge_rung_survival.FALL_LIMIT == 0.15
+    assert "at most 15% below the high" in Path("docs/DECISIONS.md").read_text(encoding="utf-8")
+    broke = sized = 0
+    for seed in range(200):
+        world = make(seed, Plant(1.0, years=30))
+        days = judge_rung_luck.sign_book(world)[0].returns
+        sizing, lived = days[: 20 * YEAR], days[20 * YEAR :]
+        got = judge_rung_survival.named(judge_book.Book((), sizing), seed)
+        sized += got.size is not None
+        run = judge_survival.calm(lived)[None, :] * (got.size or 0.0)
+        broke += not judge_survival.stays_inside(run, 0.15, 1.0)
+    assert sized == 200 and broke <= 30, (sized, broke)
+    for mean, passed in ((0.00003, False), (0.0001, True)):
+        book = judge_book.Book((), np.full(2 * YEAR, mean))
+        assert judge_rung_survival.passes(book, 1) is passed, mean
+    for kind, answer in judge.DOOR_COLUMNS["survival"][1].items():
+        plant = judge_rung_survival.SURVIVAL[kind]
+        n = sum(judge_rung_survival.survives(make(s, plant), s) for s in range(2000, 2020))
+        assert (n >= 16) is answer.passes and (n == 0) is not answer.passes, kind

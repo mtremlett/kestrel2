@@ -1,0 +1,58 @@
+"""judge_rung_survival - the survival rung of the new ladder (PLUMB 9b): it names the largest size
+at which the account keeps its worst fall inside 15% (his ruling, 4 Dec) in 95 of 100 histories of
+ten years drawn again with the gain halved, and passes only when at that size the halved gain is
+still at least 1% of the account a year. The size goes with the answer; paper may trade no larger.
+It names a size only, the limit is not loosened. Its column is frozen in `sided()`."""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+from lab import judge_book, judge_survival
+from lab.judge_rung import Answer, Sided
+from lab.judge_rung_luck import sign_book
+from lab.worlds import Plant, World
+
+FALL_LIMIT = 0.15  #: the worst fall of the account the desk keeps; it never moves
+KEPT_SHARE = 0.95  #: the share of drawn histories that must stay inside it
+YEARS_LIVED = 10  #: the years each history lives
+LARGEST_SIZE = (
+    1.0  #: the largest size, the whole account (the order gate's own cap is the caller's)
+)
+MIN_GAIN = 0.01  #: the halved gain, a year, of the account at the size named
+SURVIVAL = {"survival-edge": Plant(1.0), "survival-none": Plant(None)}
+#: a true yearly Sharpe of 1.0 gets a size; no edge earns nothing, so never passes
+
+
+class Named(NamedTuple):
+    """The size named (None: no size keeps the account inside the limit) and the halved gain a year
+    of the account at that size, costs inside the book's days."""
+
+    size: float | None
+    gain: float
+
+
+def named(book: judge_book.Book, seed: int) -> Named:
+    """The largest size inside the limit in the kept share of histories, and the halved gain a year
+    at that size (the size scales the returns, so costs are read at the size passed)."""
+    size = judge_survival.size(book, FALL_LIMIT, KEPT_SHARE, YEARS_LIVED, seed, LARGEST_SIZE)
+    halved = float(judge_survival.calm(book.returns).mean())
+    return Named(size, 0.0 if size is None else halved * size * judge_survival.YEAR)
+
+
+def passes(book: judge_book.Book, seed: int) -> bool:
+    """A size is named and it earns at least `MIN_GAIN` a year at that size."""
+    got = named(book, seed)
+    return got.size is not None and got.gain >= MIN_GAIN
+
+
+def survives(world: World, seed: int) -> bool:
+    """The rung's answer for a market: its sign book passes."""
+    return passes(sign_book(world)[0], seed)
+
+
+def sided() -> Sided:
+    """This rung's column, fixed beforehand: a true yearly Sharpe of 1.0 gets a size and passes in
+    at least 80 of 100 markets; no edge never does."""
+    answers = {"survival-edge": Answer(True, 0.8, 100), "survival-none": Answer(False, 0.9, 100)}
+    return Sided("survival", ((("limit", FALL_LIMIT),), answers), {})
