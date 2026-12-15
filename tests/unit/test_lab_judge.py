@@ -655,4 +655,6 @@ def test_tripled_swings_get_a_third_of_the_size_and_a_gain_not_halved_is_caught(
     assert judge_rung_survival.passes(book, 1, 0, small) is True
     assert judge_rung_survival.passes(book, 1, 15, small) is True
     assert judge_rung_survival.passes(book, 1, 20, small) is False  # costs hold at full size only
-    assert judge_rung_survival.passes(book, 1, 17.9, small) is False  # a part-trade a year counts: 17 would pass
+    assert (
+        judge_rung_survival.passes(book, 1, 17.9, small) is False
+    )  # a part-trade a year counts: 17 would pass
