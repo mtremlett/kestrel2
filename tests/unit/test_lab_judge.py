@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,9 +15,11 @@ from lab import (
     judge,
     judge_book,
     judge_costs,
+    judge_crash,
     judge_luck,
     judge_market,
     judge_rung_costs,
+    judge_rung_crash,
     judge_rung_luck,
     judge_rung_market,
     judge_rung_walk,
@@ -569,3 +572,35 @@ def test_a_rise_before_a_line_joins_changes_nothing() -> None:
             assert isinstance(got, judge_market.Read)
             left_in = judge_luck.stand(moved.book[moved.first :])
             assert left_in != got.after_market_errors, ("share left in", seed, kind)
+
+
+def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_untested() -> None:
+    """PF49 PF50 PF51 over 20 books at each of five sizes a crash costing 25% of the capital given
+    fails, one costing 15% survives, and one that began before trading is untested; the limit is
+    his 16 Nov 20%; the cost read against the size let in, on purpose, would pass a 25% crash."""
+    ruling = "named crashes cost at most 20% of its capital (his 16 Nov)"
+    assert judge_rung_crash.MOST_COST == 0.20 and ruling in Path("docs/DECISIONS.md").read_text()
+    verdict = judge_rung_crash.Verdict
+    crash = judge_rung_crash.crash_of
+    rescued = 0
+
+    def read(kind: str, seed: int, size: float) -> judge_rung_crash.Verdict:
+        book = judge_rung_crash.planted(seed, kind, size)
+        return judge_rung_crash.read(book, judge_rung_crash.CAPITAL_GIVEN, [crash(kind)])
+
+    for size in (0.05, 0.25, 0.5, 0.75, 1.0):
+        for seed in range(20):
+            assert read("crash-25", seed, size) is verdict.FAILED, (size, seed)
+            assert read("crash-15", seed, size) is verdict.SURVIVED, (size, seed)
+            assert read("crash-untested", seed, size) is verdict.UNTESTED, (size, seed)
+            book = judge_rung_crash.planted(seed, "crash-25", size)
+            (fall,) = judge_crash.falls(
+                book, judge_rung_crash.CAPITAL_GIVEN, [crash("crash-25")], 10, 25
+            )
+            assert isinstance(fall, judge_crash.Fall) and 0.24 < fall.share < 0.26
+            let_in = int(judge_rung_crash.CAPITAL_GIVEN / size)
+            rescued += judge_rung_crash.read(book, let_in, [crash("crash-25")]) is verdict.SURVIVED
+    assert rescued >= 60, "the size let in loosens the limit, and this test sees it"
+    for kind, answer in judge.DOOR_COLUMNS["crash"][1].items():
+        got = judge_rung_crash.passes(kind, range(20), 0.5)
+        assert (got == 20) is answer.passes and (got == 0) is not answer.passes, kind
