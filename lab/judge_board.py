@@ -7,6 +7,8 @@ refused by name, so a setting changed after a run cannot go unseen."""
 
 from __future__ import annotations
 
+import ast
+import hashlib
 import os
 import sys
 from collections import Counter
@@ -35,6 +37,7 @@ from lab import (
     universe,
 )
 from lab.judge_book import FULL
+from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR, held
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
@@ -105,8 +108,10 @@ def rows(
     lines: Sequence[Line],
     judged: date,
     tries: Iterable[judge_tries.Try] = (),
+    store: Store | None = None,
 ) -> tuple[str, ...]:
     """Each strategy's row on the real prices: every rung that stands, its answer, and the day.
+    With a `store`, an answer already kept under all that made it is not asked again.
 
     `lines` are the ten kinds' lines, cash last; a line the readers leave out, or a session any
     lacks, is refused by name, for a strategy holds every kind."""
@@ -121,7 +126,8 @@ def rows(
         for r in judge.standing((*judge.WRITTEN, judge_rung_years.YEARS_RUNG), judge.DOOR_COLUMNS)
     )
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
-    kept = extend({}, up, partial(_asked, closes=closes, days=days), judged)
+    ask = partial(_asked, closes=closes, days=days)
+    kept = extend({}, up, ask if store is None else remembered(store, closes, days, ask), judged)
     return (
         *(
             judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
@@ -245,6 +251,7 @@ def command(
     judged: date,
     lines: Sequence[Line] | None = None,
     tries: Iterable[judge_tries.Try] = (),
+    store: Store | None = None,
 ) -> tuple[str, ...]:
     """The four strategies' rows, then simply holding US shares, on the funds' prices with their
     dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
@@ -270,9 +277,67 @@ def command(
         if lacks:
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     try:
-        return rows(lambda ln: whole[ln.symbol], lines, judged, tries)
+        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store)
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
+
+
+def _sources(start: tuple[str, ...]) -> list[Path]:
+    """The source files of the `lab` modules named and every `lab` module they import, in turn."""
+    seen: dict[str, Path] = {}
+    todo = list(start)  #: dotted names; `lab.x` is the file x.py beside this one
+    while todo:
+        name = todo.pop()
+        source = Path(__file__).parent / f"{name.split('.')[1] if '.' in name else name}.py"
+        if name in seen or not source.exists():
+            continue
+        seen[name] = source
+        tree = ast.parse(seen[name].read_text(encoding="utf-8"))  # bounded: one source file
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
+                todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+            elif isinstance(node, ast.Import):
+                todo += [a.name for a in node.names if a.name.startswith("lab")]
+    return [seen[n] for n in sorted(seen)]
+
+
+def _code_digest() -> str:
+    """A digest of the source of every `lab` module that makes a board answer, by import."""
+    files = _sources(("lab.judge_board",))
+    text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def remembered(
+    store: Store,
+    closes: NDArray[np.int64],
+    days: tuple[date, ...],
+    ask: Callable[[str, judge.Rung], bool],
+    costs: judge_book.Costs | None = None,
+    capital: int = judge.CAPITAL,
+) -> Callable[[str, judge.Rung], bool]:
+    """`ask`, each answer kept in the store under the strategy, the rung, its marks and code, the
+    prices, the capital, the costs and the number library's version: one part changed asks only
+    the answers it touches."""
+    base = {
+        "prices": hashlib.sha256(closes.tobytes()).hexdigest() + str(closes.shape),
+        "days": hashlib.sha256(repr(days).encode()).hexdigest(),
+        "code": _code_digest(),
+        "capital": str(capital),
+        "costs": repr(costs or judge_book.Costs()),
+        "numpy": np.__version__,
+    }
+
+    def keep(name: str, rung: judge.Rung) -> bool:
+        parts = {
+            **base,
+            "strategy": name,
+            "rung": rung.name,
+            "marks": repr(rung.marks),
+        }
+        return store.keep(parts, lambda: b"1" if ask(name, rung) else b"0").data == b"1"
+
+    return keep
 
 
 def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
