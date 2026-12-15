@@ -230,6 +230,25 @@ def test_inside_a_tier_the_hour_goes_first_then_30m_4h_and_weeklies_then_15m(rig
     assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "MMM", "AOS", "III", "AI3"]
 
 
+def test_a_session_is_asked_for_only_once_its_daily_bar_is_held_and_then_it_lands(
+    tmp_path: Path,
+) -> None:
+    """The night of 14 Dec: 3,500 lines were asked for a day whose dailies came six hours later, so
+    every bar was left out and the line was not asked again."""
+    rig = Rig(tmp_path)
+    late, before = line("ZZZ"), NIGHT.date() - timedelta(days=1)
+    rig.lines, rig.tiers = {("US", "ZZZ"): late}, [set()]
+    rig.put(rig.long, "daily", late, before)
+    rig.put(rig.long, "30m", late, datetime.combine(before, time(20, 30), UTC))
+    rig.run()
+    assert rig.asked == []  # its bars reach the last daily held: nothing more can enter yet
+    rig.put(rig.long, "daily", late, NIGHT.date())
+    rig.run(NIGHT + timedelta(hours=8))
+    assert [f for _, f in rig.asked] == ["30m"] and rig.rows[-1]["bars"] > 0
+    rig.run(NIGHT + timedelta(hours=9))
+    assert rig.asked == []
+
+
 def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines(rig: Rig) -> None:
     """The first real batch, 14 Dec, spent its 25 pages on one line two years behind."""
     far, near = line("AAA"), line("ZZZ")
@@ -297,6 +316,7 @@ def test_a_line_the_broker_gave_nothing_for_rests_seven_days(
     rig.empty = {"III"}
     rig.run()
     rig.put(rig.long, "15m", C, OLD)
+    rig.put(rig.long, "daily", C, NIGHT.date() + timedelta(days=days))  # the daily came
     rig.run(NIGHT + timedelta(days=days))
     assert (("III", "15m") in rig.asked) is asked
 
@@ -449,6 +469,7 @@ def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_the
         return real(given, now)
 
     monkeypatch.setattr(rig, "plan", seen)
+    rig.put(rig.long, "daily", TR, NIGHT.date() + timedelta(days=1))  # the next daily came
     rig.run(NIGHT + timedelta(days=1))
     assert {w.since for w in wants if w.line == TR and w.frame != "roll"} == {NIGHT.date()}
 
