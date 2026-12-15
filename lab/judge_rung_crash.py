@@ -1,0 +1,71 @@
+"""judge_rung_crash - the crash rung of the new ladder: each named crash may cost at most 20% of the
+whole capital the strategy was given (his 16 Nov), at any size it trades, read on the account's
+own book. A crash it was not trading through is untested, never survived. Its column is frozen in
+`sided()`."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+import numpy as np
+
+from lab import judge_book, judge_crash
+from lab.judge_rung import Answer, Sided
+
+MOST_COST = 0.20  #: the most a named crash may cost, of the whole capital given; it never moves
+CAPITAL_GIVEN = 1_000_000  #: pence given to a planted strategy
+DAYS, FIRST, LAST, TRADING_FROM, HISTORY = 200, 60, 90, 10, 25
+#: the planted strategies: (what the crash costs of the capital given, the day it began)
+CRASH_KINDS = {"crash-25": (0.25, FIRST), "crash-15": (0.15, FIRST), "crash-untested": (0.25, 5)}
+
+
+class Verdict(Enum):
+    """What the crash rung says of a strategy."""
+
+    SURVIVED = "survived"
+    FAILED = "failed"
+    UNTESTED = "untested"
+
+
+def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) -> Verdict:
+    """Failed when any crash tested cost over the limit of the whole capital; else untested when any
+    could not be traded through (or none named); else survived."""
+    got = judge_crash.falls(book, capital, crashes, TRADING_FROM, HISTORY)
+    if any(isinstance(f, judge_crash.Fall) and f.share > MOST_COST for f in got):
+        return Verdict.FAILED
+    if not got or any(isinstance(f, judge_crash.Untested) for f in got):
+        return Verdict.UNTESTED
+    return Verdict.SURVIVED
+
+
+def planted(seed: int, kind: str, size: float) -> judge_book.Book:
+    """An account of `size` of the capital in the market: small seeded steps, then a straight fall
+    over the crash days that costs the kind's share of the whole capital, whatever the size (the
+    market fell the more the smaller the size). `crash-untested` begins before trading."""
+    cost, begins = CRASH_KINDS[kind]
+    market = np.cumsum(np.random.default_rng(seed).integers(-500, 500, DAYS)).astype(np.float64)
+    market[begins:] -= np.append(np.linspace(0, 1, LAST - begins + 1), np.ones(DAYS - LAST - 1)) * (
+        cost * CAPITAL_GIVEN / size
+    )
+    equity = CAPITAL_GIVEN + np.round(size * market).astype(np.int64)
+    return judge_book.Book(tuple(equity.tolist()), np.zeros(DAYS))
+
+
+def crash_of(kind: str) -> judge_crash.Crash:
+    """The one named crash of a planted kind."""
+    return judge_crash.Crash("planted", CRASH_KINDS[kind][1], LAST)
+
+
+def passes(kind: str, seeds: range, size: float) -> int:
+    """How many books of `seeds` of a planted kind the rung says survived."""
+    crash = crash_of(kind)
+    return sum(
+        read(planted(s, kind, size), CAPITAL_GIVEN, [crash]) is Verdict.SURVIVED for s in seeds
+    )
+
+
+def sided() -> Sided:
+    """This rung's column, fixed beforehand: a crash of 25% fails and one never traded through is
+    untested, never survived, in every one of 20; one of 15% survives in every one."""
+    answers = {k: Answer(k == "crash-15", 1.0, 20) for k in CRASH_KINDS}
+    return Sided("crash", ((("limit", MOST_COST),), answers), {})
