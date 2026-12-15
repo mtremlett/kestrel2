@@ -15,6 +15,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_market,
     judge_rung_costs,
     judge_rung_luck,
     judge_rung_market,
@@ -552,13 +553,19 @@ def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_e
         raw = [judge_rung_market.planted(sd, kind)[0] for sd in seeds]
         luck = sum(judge_luck.stand(m.book[m.first :]) >= 2 for m in raw)
         assert luck >= 150 and got[kind] <= 10, ("PF47 PF48: it earns on its own book", kind)
+
+
+def test_a_rise_before_a_line_joins_changes_nothing() -> None:
+    """PF46 in 20 markets of 20 a line's rise or fall before it joins leaves the market read the
+    same to the last figure; with the days outside the judged ones let in, or the market's share
+    left in, each is seen to be caught."""
     for seed in range(20):
         plain, join = judge_rung_market.planted(seed, "edge")
         for kind in ("edge-after-a-rise", "edge-after-a-fall"):
             moved, _ = judge_rung_market.planted(seed, kind)
-            assert judge_rung_market.judged(moved, join) == judge_rung_market.judged(plain, join), (
-                "PF46",
-                seed,
-                kind,
-            )
-            assert judge_rung_market.judged(moved, 0) != judge_rung_market.judged(plain, 0), kind
+            got = judge_rung_market.judged(moved, join)
+            assert got == judge_rung_market.judged(plain, join), ("PF46", seed, kind)
+            assert got != judge_rung_market.judged(moved, 0), ("days let in", seed, kind)
+            assert isinstance(got, judge_market.Read)
+            left_in = judge_luck.stand(moved.book[moved.first :])
+            assert left_in != got.after_market_errors, ("share left in", seed, kind)
