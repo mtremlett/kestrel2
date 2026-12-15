@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from lab import judge_book, judge_survival
+from lab import judge_book, judge_rung, judge_survival
 from lab.judge_rung import Answer, Sided
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World
@@ -40,15 +40,30 @@ def named(book: judge_book.Book, seed: int) -> Named:
     return Named(size, 0.0 if size is None else halved * size * judge_survival.YEAR)
 
 
-def passes(book: judge_book.Book, seed: int) -> bool:
-    """A size is named and it earns at least `MIN_GAIN` a year at that size."""
+def floor_cost(size: float, trades: int, account: int) -> float:
+    """What the commission's floor adds a year at `size`, as a share of the account: each of the
+    `trades` a year pays the floor where its smaller trade would otherwise pay less, so costs read
+    at the full size would not hold at the size named."""
+    costs = judge_book.Costs()
+    extra = costs.of(round(size * account)) - size * costs.of(account)
+    return max(0.0, extra) * trades / account
+
+
+def passes(
+    book: judge_book.Book, seed: int, trades: int = 0, account: int = judge_rung.BOOK_PENCE
+) -> bool:
+    """A size is named and, at that size and with the floor of its costs paid, it earns at least
+    `MIN_GAIN` a year of the account of `account` pence."""
     got = named(book, seed)
-    return got.size is not None and got.gain >= MIN_GAIN
+    if got.size is None:
+        return False
+    return got.gain - floor_cost(got.size, trades, account) >= MIN_GAIN
 
 
 def survives(world: World, seed: int) -> bool:
-    """The rung's answer for a market: its sign book passes."""
-    return passes(sign_book(world)[0], seed)
+    """The rung's answer for a market: its sign book passes, its trades paying the floor."""
+    book, trades = sign_book(world)
+    return passes(book, seed, trades * judge_survival.YEAR // book.returns.size)
 
 
 def sided() -> Sided:
