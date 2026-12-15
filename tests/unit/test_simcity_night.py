@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
@@ -119,6 +120,6 @@ def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_
     )
     two = SimpleNamespace(seed=2, owing=(), left=(), stopped="")
     two.records, two.caused = [alike, apart, alike], ["", "", ""]
-    rows = simcity._rows([one, two], {})
+    rows = simcity._rows(cast("list[simcity._Life]", [one, two]), {})
     assert rows["book not the broker's, DISCONNECT"].count == 3
     assert rows[simcity.NO_FAULT] == simcity_night.Finding(1, 2)
