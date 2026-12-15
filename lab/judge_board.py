@@ -11,6 +11,7 @@ import ast
 import hashlib
 import os
 import sys
+import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
@@ -79,18 +80,58 @@ class Cell(NamedTuple):
 Kept = dict[str, dict[str, Cell]]  #: strategy -> rung -> its answer, kept from run to run
 
 
+HUNG_AFTER = 600.0  #: the time one strategy has to answer every rung
+
+
+class Hung(Exception):
+    """A strategy that did not answer inside its time."""
+
+
+def _within(column: Callable[[], dict[str, Cell]], limit: float) -> dict[str, Cell]:
+    """One strategy's whole column, given `limit` seconds; one that runs past it raises `Hung`, its
+    worker left behind as a daemon, never waited for. A fault in the worker reaches the caller."""
+    got: list[dict[str, Cell]] = []
+    failed: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            got.append(column())
+        finally:  # a fault still ends the worker loudly, and is handed to the caller as well
+            if (fault := sys.exc_info()[1]) is not None:
+                failed.append(fault)
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(limit)
+    if failed:
+        raise failed[0]
+    if not got:
+        raise Hung(f"not answered in {limit:g}s")
+    return got[0]
+
+
 def extend(
     kept: Kept,
     up: tuple[judge.Rung, ...],
     ask: Callable[[str, judge.Rung], bool],
     judged: date,
+    limit: float = HUNG_AFTER,
 ) -> Kept:
     """The kept board with a column for each standing rung it lacks, asked now and dated `judged`;
-    a column already kept is never asked again, its answer and day unchanged."""
-    return {
-        name: {r.name: kept.get(name, {}).get(r.name) or Cell(ask(name, r), judged) for r in up}
-        for name in THE_FOUR
-    }
+    a column already kept is never asked again, its answer and day unchanged. A strategy that
+    runs past `limit` over all its rungs is stopped and left out, the others as they would be
+    without it."""
+    board: Kept = {}
+
+    def column(name: str) -> dict[str, Cell]:
+        return {r.name: kept.get(name, {}).get(r.name) or Cell(ask(name, r), judged) for r in up}
+
+    for name in THE_FOUR:
+        try:
+            board[name] = _within(partial(column, name), limit)
+        except Hung:
+            continue
+    return board
 
 
 def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> World:
@@ -109,6 +150,7 @@ def rows(
     judged: date,
     tries: Iterable[judge_tries.Try] = (),
     store: Store | None = None,
+    limit: float = HUNG_AFTER,
 ) -> tuple[str, ...]:
     """Each strategy's row on the real prices: every rung that stands, its answer, and the day.
     With a `store`, an answer already kept under all that made it is not asked again.
@@ -127,10 +169,14 @@ def rows(
     )
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     ask = partial(_asked, closes=closes, days=days)
-    kept = extend({}, up, ask if store is None else remembered(store, closes, days, ask), judged)
+    kept = extend(
+        {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit
+    )
     return (
         *(
-            judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
+            f"{name}: hung, stopped after {limit:g}s and given no answer"
+            if name not in kept
+            else judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
             + _figures(
                 judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
                 len(closes),
