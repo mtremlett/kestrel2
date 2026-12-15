@@ -616,6 +616,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 
 ### The money lane's book — scenes 4 to 7, in order
 
+- [ ] **A simulated day whose book is apart from the broker's is blamed on the fault that left it so, or the desk is mended** Must be true: a day the book is not the broker's because an earlier planted fault left it apart is named with that fault, and a day with no such cause still turns the night red. If the days traced prove to be the desk drifting from the broker on its own, the desk is mended and the night stays red until it is. First step: trace one such day in world 3 of the 15 Dec 00:00 run and say which it is. Seen failing: 15 Dec 00:08, the night ran red on 1,853 such days, the same days the morning before had lived unjudged. Done when: the test plants a fault that leaves the book apart over several days and sees each day named with it and the night green on that row, and plants a drift with no fault and sees it red.
+      {id: money-simcity-book-apart-blamed-rightly; outcome: fl; evidence: job-simcity; files: desk/simcity.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_no_fault_is_red}
+
 - [ ] **SimCity plays a broker that falls silent** (the operator, Mon 14 Dec, typed to #901: "are we using simcity to its fullest capability?"; FIRST-LIGHT).
       Must be true: a broker that gives no end to an answer within its time is one of SimCity's faults, at every one of its moments, and after each the desk holds no share without a stop and buys nothing twice.
       Seen failing: 14 Dec, four silences on the paper broker; SimCity's table had no such fault.
