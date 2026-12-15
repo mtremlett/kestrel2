@@ -22,7 +22,7 @@ def test_a_piece_is_given_back_only_under_everything_that_made_it_and_one_cut_sh
 ) -> None:
     """Killed at three planted points the store begun again gives every finished piece back byte
     for byte and makes the unfinished one; one part changed misses that piece alone; a cut or
-    altered piece is named REMADE and never given."""
+    altered piece is named REMADE and never given (PF59: a half-written piece is never read)."""
     pieces = [{**PARTS, "line": f"L{i}"} for i in range(5)]
     made: list[int] = []
 

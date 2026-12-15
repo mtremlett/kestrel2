@@ -13,6 +13,7 @@ from numpy.typing import NDArray
 
 from lab import (
     judge,
+    judge_board,
     judge_book,
     judge_costs,
     judge_crash,
@@ -31,6 +32,7 @@ from lab import (
     judge_years,
 )
 from lab.judge import PLANTED, Answer, Rung
+from lab.judge_kept import Store
 from lab.worlds import (
     BROKEN,
     FALSE,
@@ -658,3 +660,45 @@ def test_tripled_swings_get_a_third_of_the_size_and_a_gain_not_halved_is_caught(
     assert (
         judge_rung_survival.passes(book, 1, 17.9, small) is False
     )  # a part-trade a year counts: 17 would pass
+
+
+def test_an_edit_to_one_rung_judges_only_that_rung_and_a_killed_pass_judges_nothing_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Killed at three planted points and begun again, the table is the first run's and each answer
+    was asked once in all (PF57 a killed run is never recorded clean; PF60 an answer that errored is
+    asked again once, never kept); an edit to the years module asks years alone (PF55)."""
+    day = date(2026, 12, 15)
+    closes = np.arange(1, 41, dtype=np.int64).reshape(10, 4)
+    rungs = tuple(
+        Rung(n, (("mark", 1.0),), lambda _w, _m: True) for n in ("costs", "luck", "years")
+    )
+    asked: list[tuple[str, str]] = []
+
+    def run(root: Path, kill_at: int | None = None) -> judge_board.Kept:
+        def ask(name: str, rung: Rung) -> bool:
+            if kill_at is not None and len(asked) == kill_at:
+                raise KeyboardInterrupt(f"killed before answer {kill_at}")
+            asked.append((name, rung.name))
+            return rung.name != "luck"
+
+        got = judge_board.remembered(Store(root), closes, (date(2026, 1, 1),), ask)
+        return judge_board.extend({}, rungs, got, day)
+
+    whole = run(tmp_path / "whole")
+    total = len(asked)
+    asked.clear()
+    for kill in (1, 5, 10):
+        with pytest.raises(KeyboardInterrupt):
+            run(tmp_path / "cut", kill)
+    assert run(tmp_path / "cut") == whole
+    assert len(asked) == total == len(set(asked))  # nothing judged twice
+    asked.clear()
+    real = Path.read_text
+
+    def edited(self: Path, *a: object, **k: object) -> str:
+        return real(self, *a, **k) + ("#" if self.name == "judge_rung_years.py" else "")  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "read_text", edited)
+    assert run(tmp_path / "cut") == whole
+    assert {rung for _, rung in asked} == {"years"}

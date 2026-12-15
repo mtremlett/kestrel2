@@ -44,7 +44,8 @@ def test_a_second_run_asks_no_rung_and_a_changed_mark_asks_that_rung_alone(
     tmp_path: Path,
 ) -> None:
     """A second run on the same prices asks nothing; a new luck mark asks luck alone; a changed
-    price or cost asks every answer it touches."""
+    price or cost asks every answer it touches (PF56 capital, costs, library; PF58 another
+    set's prices)."""
     store = Store(tmp_path)
     closes = np.arange(1, 41, dtype=np.int64).reshape(10, 4)
     rungs = (_rung("costs"), _rung("luck"), _rung("years"))
