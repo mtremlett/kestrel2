@@ -124,7 +124,13 @@ def rows(
     kept = extend({}, up, partial(_asked, closes=closes, days=days), judged)
     return (
         *(
-            judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
+            judge.row(
+                name,
+                judge.WRITTEN,
+                up,
+                partial(_kept_answer, cells=kept[name]),
+                frozenset(s.name for s in judge.SIDED),
+            )
             + _figures(
                 judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
                 len(closes),

@@ -61,6 +61,7 @@ def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_
     assert len(asked) == 10
     assert got[0].startswith("all in: costs yes (floor 0.0)") and got[0].endswith(f"judged {RAN}")
     assert got[1].startswith("idle: costs no (floor 0.0)") and got[1].endswith(f"judged {RAN}")
+    assert all("landed but not asked: walk" in g and "no verdict yet" in g for g in got[:2])
 
 
 def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
@@ -345,3 +346,16 @@ def test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ag
 
     got = dict(zip(four, jb.command(door, date(2026, 12, 14)), strict=False))
     assert "years yes (floor" in got["lasting"] and "years no (floor" in got["died"]
+
+
+def test_a_rung_that_has_landed_and_is_not_asked_turns_the_board_red_by_its_name() -> None:
+    """A rung standing on planted markets and left out is named and blocks a pass; one not built is
+    only counted as still to come."""
+    from lab import judge, judge_rung_years
+
+    asked = (*judge.WRITTEN, judge_rung_years.YEARS_RUNG)
+    run = lambda _: True  # noqa: E731
+    landed = frozenset(s.name for s in judge.SIDED)
+    got = judge.row("s", asked, asked, run, landed)
+    assert "landed but not asked: walk" in got and got.endswith("no verdict yet")
+    assert "not asked" not in judge.row("s", asked, asked, run, landed - {"walk"})

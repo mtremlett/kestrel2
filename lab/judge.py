@@ -140,19 +140,27 @@ def show(
 
 
 def row(
-    name: str, rungs: tuple[Rung, ...], up: tuple[Rung, ...], run: Callable[[Rung], bool]
+    name: str,
+    rungs: tuple[Rung, ...],
+    up: tuple[Rung, ...],
+    run: Callable[[Rung], bool],
+    landed: frozenset[str] = frozenset(),
 ) -> str:
-    """A strategy's row from the rungs already found standing, so a board checks them once."""
+    """A strategy's row from the rungs already found standing, so a board checks them once. A
+    `landed` rung (its planted proof stands) the board does not ask is named, never "to come"."""
     open_ = [(r, run(r)) for r in up]
     cells = "; ".join(
         f"{r.name} {'yes' if got else 'no'} ({', '.join(f'{k} {v}' for k, v in r.marks)})"
         + WEAK_SAID.get(r.name, "")
         for r, got in open_
     )
-    to_come = len((set(OWNER.values()) | {r.name for r in rungs}) - {r.name for r, _ in open_})
-    every = open_ and to_come == 0 and all(got for _, got in open_)
+    asked = {r.name for r, _ in open_}
+    to_come = len((set(OWNER.values()) | {r.name for r in rungs}) - asked - landed)
+    unasked = sorted(landed - asked)
+    every = open_ and to_come == 0 and not unasked and all(got for _, got in open_)
     done = "passes every rung" if every else "no verdict yet"
-    return f"{name}: {cells}; {to_come} rungs still to come; {done}"
+    named = f"; landed but not asked: {', '.join(unasked)}" * bool(unasked)
+    return f"{name}: {cells}; {to_come} rungs still to come{named}; {done}"
 
 
 OWNER = {"none": "chance", "ride": "market", "pence": "command", "fall": "stress", "died": "alive"}
