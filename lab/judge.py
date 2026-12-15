@@ -97,11 +97,12 @@ def read_histories(world: World) -> judge_inputs.Reading:
     """The command's second question, of every line: is its history there, on traded prices? A line
     too young, holed or adjusted is named and counted, never a fault; the others go on."""
     held = ~np.isnan(world.prices)
-    sessions = [f"s{t:05d}" for t in np.flatnonzero(held.any(axis=0))]
+    named = np.array([f"s{t:05d}" for t in range(held.shape[1])], dtype=object)  # named once
+    sessions = named[held.any(axis=0)].tolist()
     lines = {
         f"line-{i}": (
             judge_inputs.Basis.ADJUSTED if i in world.adjusted else judge_inputs.Basis.TRADED,
-            [f"s{t:05d}" for t in np.flatnonzero(row)],
+            named[row].tolist(),
         )
         for i, row in enumerate(held)
     }
