@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import inspect
 import os
 import sys
 import threading
@@ -347,11 +348,26 @@ def _sources(start: tuple[str, ...]) -> list[Path]:
     return [seen[n] for n in sorted(seen)]
 
 
-def _code_digest() -> str:
-    """A digest of the source of every `lab` module that makes a board answer, by import."""
-    files = _sources(("lab.judge_board",))
+#: the modules each rung's answer leans on, besides the strategies' holdings and the book
+RUNG_CODE = {
+    "costs": ("lab.judge_costs",),
+    "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
+    "years": ("lab.judge_rung_years",),
+}
+HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
+
+
+def _code_digest(rung: str) -> str:
+    """A digest of the source of every `lab` module one rung's answer is made by, by import: an
+    edit to another rung's module leaves it as it was."""
+    if rung not in RUNG_CODE:
+        raise KeyError(f"{rung}: no modules named for the rung's code")
+    files = _sources((*HOLDINGS_CODE, *RUNG_CODE[rung]))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
-    return hashlib.sha256(text.encode()).hexdigest()
+    own = inspect.getsource(_asked) + inspect.getsource(
+        _own_book
+    )  #: the board's own part of an answer
+    return hashlib.sha256((text + own).encode()).hexdigest()
 
 
 def remembered(
@@ -368,15 +384,18 @@ def remembered(
     base = {
         "prices": hashlib.sha256(closes.tobytes()).hexdigest() + str(closes.shape),
         "days": hashlib.sha256(repr(days).encode()).hexdigest(),
-        "code": _code_digest(),
         "capital": str(capital),
         "costs": repr(costs or judge_book.Costs()),
         "numpy": np.__version__,
     }
 
+    codes: dict[str, str] = {}  #: each rung's digest, read once
+
     def keep(name: str, rung: judge.Rung) -> bool:
+        codes.setdefault(rung.name, _code_digest(rung.name))
         parts = {
             **base,
+            "code": codes[rung.name],
             "strategy": name,
             "rung": rung.name,
             "marks": repr(rung.marks),
