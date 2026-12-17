@@ -3714,10 +3714,6 @@ Check: tests/guards/test_guards.py::test_status_and_scoreboard_open_with_the_two
 (d) Every open box names `evidence:` and its id starts with its book's lane: red on main's PLAN (seven MONEY boxes with none, filled from their own text) and on a planted paper- id in MONEY's book.
 Check: tests/guards/test_lanes.py::test_every_open_box_names_its_outcome_and_a_new_one_its_evidence
 
-## 2026-12-10 — The grid lane back at one session, A-GATE cards only
-His words, Thu 10 Dec in chat: "Give GRID one session for the A-GATE". slots_per_lane grid 0 -> 1. GRID owns the ladder's cell and grid (`lab/cell.py`, `lab/sweep.py`). Options: every grid card; `outcome: ag` only. Chosen: the last, as DATA's return was bound to `fl`. Its book holds no open box today.
-Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
-
 ## 2026-12-11 — No trade on a line is THIN; no trade anywhere stays FAULT (RUNGS; his "Yes, unless never trades")
 Asked: no trades on a line, THIN or FAULT (ruling #112, 13 Nov: FAULT)? He chose the middle: THIN per line, FAULT when the rule trades on no line.
 Check: gate: rungs-no-trade-is-thin
@@ -3832,10 +3828,13 @@ Check: gate: rungs-judge-whole-ladder
 7. Both desks' ladder faults, 196 rows read 13 Dec, are 76 by cause, each owed a test: `test_every_past_fault_of_a_ladder_test_is_named_by_a_test_of_the_step_that_catches_it`.
 Check: gate: rungs-judge-walk-forward
 
-## 2026-12-13 — The week's token line reaches 90% by Monday 08:00, not 80% (his "increase the cap")
-
-His words, Sun 13 Dec ~14:10 in chat: "increase the cap for 8am monday from 80 to 90". It replaces his 10 Dec "I think token cap of 80% by Monday 8am is fair" and his 13 Dec 09:53 "we need to cap at 80 for 8am tomorrow". The 97% ceiling to the Thursday reset stands. The runner keeps the one figure, `MONDAY` in its governor.
+## 2026-12-17 — The week rationed by the day; GRID stood down; guards on every core (the Thursday review)
+His words, Thu 17 Dec in chat: "revert to the default token use profile, where we add caps for mon/tues/weds to ensure we do not run out of tokens too soon", then "YES TO ALL. I trust your recommendations." Last week: weekend 47 points, Mon-Wed 17, 100% by Wed 23:50. Options: one line to Monday (ran out), an even line, day caps (chosen): 80, 86, 92, 96% at Mon-Thu 08:00, 97% at the reset; replaces 13 Dec's 90% and 15 Dec's 98%.
 Check: drive: drive_ration
+GRID 0, replacing 10 Dec's 1: RUNGS is the A-GATE's bottleneck and GRID's two cards were both held; the open-box ceiling 25 -> 20, five a lane.
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
+The fast check runs its guards on every core: near a minute to 25 s.
+Check: tests/guards/test_workflow.py::test_the_fast_check_runs_its_guards_on_every_core
 
 ## 13 and 14 Dec - lab/'s ceiling rises for PLUMB, the new ladder: 22,500 to 24,000, then 25,200 (#899; runner seat #897)
 His words, Sun 13 Dec 21:20, told that 472 lines were left and would not hold the whole ladder: "If plumb needs more lines then this is ok". They cover `lab_lines` for PLUMB alone; the second rise is made on those same words, not on new ones.
