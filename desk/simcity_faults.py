@@ -7,21 +7,23 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import book
-from desk.broker import Crash, Fault, Pretend
+from desk.broker import Crash, Disconnected, Fault, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
-from desk.orders import Order, Settings
+from desk.orders import Order, Sale, Settings
 from desk.paper import LINK
 from desk.store import Bar
 
 CLASSES = (
     "1100", "1101", "1102", *(str(n) for n in range(2103, 2159)),  # fmt: skip
-    "201", "202", "10147", "100", "162", "hang-up",
+    "201", "202", "10147", "100", "162", "hang-up", "silent",
 )  # fmt: skip
 MOMENTS = (
     "before transmit", "after accept", "after a part fill", "while resting the stop",
@@ -32,6 +34,7 @@ PROMISES = (
     "the book equals the broker after the next step",
     "trading resumes without the operator",
     "the kill switch only for a true unknown",
+    "no share held without its stop",
 )
 UNRECONCILED_LIMIT = Decimal(
     "0.05"
@@ -52,12 +55,37 @@ PLAYS: dict[Cell, Fault | None] = {
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
-BUILT: frozenset[Cell] = frozenset(PLAYS)
+#: The silent broker gives no end to its answer (TimeoutError) at three moments: the fault it plays
+#: on the first order and whether the broker had the order when it fell silent.
+SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
+    ("silent", "before transmit"): (None, False),
+    ("silent", "after accept"): (None, True),
+    ("silent", "after a part fill"): (Fault.PARTIAL, True),
+}
+BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
+
+
+class _Silent(Pretend):
+    """A broker whose answer to a place never ends: the desk hears TimeoutError, not the report."""
+
+    def __init__(self, *args: Any, heard: bool) -> None:
+        super().__init__(*args)
+        self._heard = heard
+
+    def place(self, order: Order | Sale) -> Report:
+        if self._heard:  #: it has the order (and fills what it fills) before it falls silent
+            with suppress(Disconnected):
+                super().place(order)
+        raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
 
 
 def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     """The pretend broker set to play the cell on the archive's first line."""
-    symbol, play = next(iter(archive)).symbol, PLAYS[cell]
+    symbol = next(iter(archive)).symbol
+    if cell in SILENCES:
+        play, heard = SILENCES[cell]
+        return _Silent(archive, {} if play is None else {symbol: play}, {symbol}, heard=heard)
+    play = PLAYS[cell]
     breaks = {symbol} if play in (None, Fault.PARTIAL) else set()
     return Pretend(archive, {} if play is None else {symbol: play}, breaks)
 
@@ -101,6 +129,8 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
     the promises it broke, none when it kept them all."""
     if cell not in BUILT:
         raise NotImplementedError(f"fault matrix cell {cell} is not yet built")
+    if cell in SILENCES:
+        return _silent(root, broker, order, settings)
     try:
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
@@ -112,4 +142,22 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         broke.append(PROMISES[1])
     if not resumed or book.killed(root) is not None:
         broke.append(PROMISES[2])
+    return broke
+
+
+def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
+    """A broker silent around the buy is a true unknown: the kill switch goes on, the order is not
+    sent again, and every share the broker holds rests under its stop."""
+    try:
+        book.send(root, broker, order, settings)
+        return ["the cell's fault was not played"]
+    except book.Alarm:
+        pass
+    with suppress(Stopped):  #: asked again: refused, never sent twice
+        book.send(root, broker, order, settings)
+    broke = [] if book.killed(root) is not None else [f"{PROMISES[3]}: left off by a silence"]
+    if broker.submitted().count(order.order_id) > 1:
+        broke.append(PROMISES[0])
+    if dict(broker.holdings()) != dict(broker.stops()):
+        broke.append(PROMISES[4])
     return broke
