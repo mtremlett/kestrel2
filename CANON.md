@@ -182,7 +182,7 @@ Every rule names its check. A lesson is done only when its gate exists and was s
   driven stale and current, a worktree's old copy too (10 Dec); the deny hook, `hooks/guard.py` (22 Nov).
 - **Two outcome numbers** (his 10 Dec): FIRST-LIGHT n of 10 and the A-GATE n of 3 head the Telegram, STATUS and
   SCOREBOARD, each read from its one function, the week's tokens beneath; no activity number heads them. Check: `drive_hourly`, `test_status_and_scoreboard_open_with_the_two_outcome_numbers`.
-- **One session takes one box to landed** (his 4 Dec), at most one per lane and none in a lane stood down (his 10 Dec):
+- **One session takes one box to landed** (his 4 Dec), at most one per lane and none in a lane stood down (his 10 Dec); work chains at merge, never waits on a tick, a timestamp or an hourly batch (his 17 Dec, `drive_flow`):
   it ends at its push, and a red check is its lane's next session (`drive_handoff`); its PR is code and tests only with a `Ticks:` line, and the runner
   ticks the box when its check passes on main; no 'Remains:' part-landing: a box is cut to what one session lands, in
   any file its lane owns (pattern 21); a box handed twice with no new green test is set aside; every open box names its
