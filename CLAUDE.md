@@ -17,7 +17,7 @@ its line beneath. Boxes, cards, commits, sessions and PRs are activity, never pr
 ## Who works here
 
 **The bottleneck gets work first, then every card left** (his 12 Dec, over his 10 Dec "only"): the stall causes, the written cards, the put-off requirements. Lanes build: MONEY and
-PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS (GRID for its cards) for the A-GATE, one session each; RUNNER at 0
+PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS for the A-GATE, one session each; GRID 0 (17 Dec), RUNNER 0
 (`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
 `docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
 returned PR is its next session, before any new box. No standing seats; a chat seat answers him, changes the
@@ -25,9 +25,9 @@ runner in one batch, hands over at its line (`relay.py`) and ends. **A card name
 step to FIRST-LIGHT or the A-GATE needs (`LAD-03`), his own words (`his-2026-12-10`), or a red record (a day that
 did not count, a failed job, a blocked ladder run, red main). Every open box names `outcome: fl|ag`, a new one its
 `evidence:`; the runner's code writes none (a card-writer session it starts, `drive_cardsupply`, is bound alike); the open-box ceiling stands within two of the open count
-(`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 10 Dec): the week from
-Thursday 13:00 rises evenly to ninety per cent by Monday 08:00 (his 13 Dec), then to 97% at the reset; the line is said, never a stop
-(his 'indicative'): only 97% stops a start (the governor). Trading never spends one (`test_no_trading_code_calls_a_model`).
+(`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 17 Dec day caps): the week from
+Thursday 13:00 reaches eighty per cent by Monday 08:00, 86, 92 and 96% by Tuesday, Wednesday and Thursday 08:00, 97% at the reset; the line is
+said, and each day's cap stops a start, so Monday to Wednesday always have tokens (`drive_ration`). Trading never spends one (`test_no_trading_code_calls_a_model`).
 
 ## A lane session
 
@@ -43,7 +43,7 @@ rulings, written with its options and reason in its lane's part of `docs/DECISIO
 ## The commands
 
     python check.py              everything (the gate for a merge, run by GitHub)
-    python check.py --fast       format, lint and guards, before every push
+    python check.py --fast       format, lint and guards on every core (about 25 s), before every push
     python check.py --scenes     the scenes alone, in plain English
     python check.py --ship       the inner loop (--changed), then commit, push, open the PR
 
