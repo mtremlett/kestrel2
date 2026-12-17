@@ -764,7 +764,7 @@ def test_a_restart_at_any_step_and_a_repeated_send_leave_one_share_and_its_stop(
         assert {n for n, s in held.items() if s} <= {n for n, _ in broker.stops()}
 
 
-def test_another_clients_stop_on_a_us_line_is_named_not_barring_london_but_on_a_london_line_bars(
+def test_another_clients_stop_on_a_line_of_the_other_market_is_named_and_does_not_bar_this_markets_run(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     stop = "{}: an order resting at the broker to SELL 486 (STP, P, client 9): not the desk's own"
