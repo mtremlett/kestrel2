@@ -429,6 +429,22 @@ class _Deadline:
         return got
 
 
+SLOWEST: dict[str, tuple[float, float]] = {}  # kind of call -> (slowest answer s, its limit s)
+
+
+def slowing() -> dict[str, float]:
+    """Each kind of call whose slowest answer so far passed half its time limit, with that time:
+    a broker that is slowing is seen before a call fails."""
+    return {kind: took for kind, (took, limit) in SLOWEST.items() if took * 2 > limit}
+
+
+def _timed(talk: Callable[[BinaryIO, Send], T], took: float, limit: float) -> None:
+    """Keep the slowest answer of this kind of call."""
+    kind = getattr(getattr(talk, "talk", talk), "__qualname__", repr(talk))
+    if took >= SLOWEST.get(kind, (0.0, limit))[0]:
+        SLOWEST[kind] = (took, limit)
+
+
 def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T:
     """Hold one conversation with the gateway, waiting seconds at each step for it to speak.
     It dials the paper port and no other. A conversation that went well ends only when the
@@ -441,10 +457,12 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
     if seconds is None:
         seconds = talk.seconds if isinstance(talk, Slow) else SECONDS
     limit = talk.seconds if isinstance(talk, Slow) else max(seconds, FILL_SECONDS + SECONDS)
+    began = time.monotonic()
     with socket.create_connection((HOST, PORT), timeout=SECONDS) as link:
         link.settimeout(seconds)
         try:
             answer = talk(cast(BinaryIO, _Deadline(link, seconds, limit)), link.sendall)
+            _timed(talk, time.monotonic() - began, limit)
             # A reset says the gateway's side is shut; a gateway silent past the wait leaves the
             # answer (maybe a sent order's) standing, and a still-held id is named at the next
             # connect by its 326. Either way the answer is never lost to the close.
