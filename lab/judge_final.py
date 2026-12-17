@@ -30,13 +30,25 @@ from lab import (
     judge_tries,
     judge_walk,
 )
-from lab.judge_planted import FIRST_CLOSE, HELD, PERIOD, PLANTED_CAPITAL, PlantedMarket
+from lab.judge_planted import (
+    FIRST_CLOSE,
+    HELD,
+    PERIOD,
+    PLANTED_CAPITAL,
+    PlantedMarket,
+    planted_market,
+)
 from lab.judge_rung import BOOK_PENCE, Rung
 from lab.worlds import SESSIONS, SWING, YEAR, World
 
 TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
+CRASH_FIRST, CRASH_DAYS, CRASH_FALL = (
+    84 * 12 * 3 + 2,
+    30,
+    0.05,
+)  #: a held spell in year 12, a 5% fall
 HOLDS = (HELD - 6, HELD, HELD + 6)  #: the settings the walk chooses among: sessions held a trip
 
 
@@ -206,3 +218,22 @@ def asked(
         MARKET: market_of(strategy),
         WALK: walk_of(strategy),
     }
+
+
+def crashed(seed: int, sharpe: float) -> tuple[PlantedMarket, list[judge_crash.Crash]]:
+    """The one planted market of `seed` with a named crash inside its trading years: its line
+    falls `CRASH_FALL` over `CRASH_DAYS` sessions of a held spell, the book paid on those prices."""
+    m = planted_market(seed, sharpe)
+    cut = np.ones(len(m.closes))
+    cut[CRASH_FIRST : CRASH_FIRST + CRASH_DAYS] = 1 - CRASH_FALL * np.linspace(0, 1, CRASH_DAYS)
+    cut[CRASH_FIRST + CRASH_DAYS :] = 1 - CRASH_FALL
+    closes = np.rint(m.closes * cut[:, None]).astype(np.int64)
+    book = judge_book.run(closes, m.weights, PLANTED_CAPITAL, judge_book.Costs())
+    named = [judge_crash.Crash("planted", CRASH_FIRST, CRASH_FIRST + CRASH_DAYS)]
+    return PlantedMarket(closes, m.weights, book), named
+
+
+def answer_on_one_market(seed: int, sharpe: float) -> Final:
+    """The whole ladder's answer for one seeded strategy on its one market, crash named."""
+    strategy, named = crashed(seed, sharpe)
+    return answer(strategy, named, seed)
