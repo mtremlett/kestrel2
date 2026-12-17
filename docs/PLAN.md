@@ -1732,6 +1732,11 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-day-runs-only-checked-code; outcome: fl; evidence: his-2026-12-17; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_changed_file_refuses}
 - [x] **The paper door sends an order that carries a limit price to the broker as a limit order, never as a market order**
       {id: paper-door-sends-a-limit-price; outcome: fl; evidence: his-2026-12-14; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_an_order_with_a_limit_goes_to_the_broker_as_a_limit_order_at_its_price_and_one_without_stays_at_the_market}
+- [ ] **A share the paper broker holds that no book records and no stop covers is booked from its own fills and sold, so one stray holding never stops every day from counting** (the cause of the 17 Dec record: BOOK: NVDA, VUSA).
+      Must be true: when the broker holds shares of a line that the desk's book does not, with no stop resting on them, and the broker's fills show they came from an earlier conformance run's own orders, the next run books them from those fills and sells them, and the day's check then reads clean. Shares whose fills are not a conformance run's own are never sold, and are named instead.
+      Seen failing: 17 Dec, the day's check read "differs" at 07:15, 09:02, 14:33 and 21:40: the broker held 486 NVDA and 1 VUSA, the desk's book none, and no stop rested on them; FIRST-LIGHT stayed 0 of 10, the same state since 15 Dec evening.
+      Done when: the test plants a broker holding 486 shares with no stop and no book, fills from a conformance run, and sees them booked and sold and the account quiet; a second holding with fills from no conformance run is left alone and named.
+      {id: paper-conformance-bare-leftover-booked-and-sold; outcome: fl; evidence: records-2026-12-17; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_own_fills_and_sold_and_one_not_its_own_is_left_named}
 
 ## Phase 4 — the ladder
 
