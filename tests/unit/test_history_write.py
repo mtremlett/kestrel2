@@ -15,7 +15,7 @@ import pytest
 
 from desk import backfill, bars, bars_read, conformance_tape, history, listing, paper, venues
 from desk import keeper as rounds
-from desk.history_write import clashes, deep, green, held, keeper, main, roll
+from desk.history_write import clashes, deep, deep_pass, green, held, keeper, main, roll
 from desk.lines import LINES, POLLED_LINES, TRADED, Line
 from desk.rollup import Candle
 from desk.spans import EPOCH
@@ -512,3 +512,31 @@ def test_a_pass_whose_only_red_cells_all_rest_for_the_day_asks_nothing_and_ends_
     out = capsys.readouterr()
     assert out.out.startswith(f"0 asks made, 0 to go, 0 rolled; {len(cells)} cells rest today")
     assert f"{cells[0][0].symbol}/{cells[0][1]}" in out.out
+
+
+def test_a_greenkeeper_pass_walks_each_polled_lines_minutes_back_from_its_oldest_bar_and_never_asks_a_page_twice(  # noqa: E501 (the named check's own name)
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live, asked = tmp_path / bars.LIVE, list[tuple[str, date]]()
+    third = next(x for x in POLLED_LINES if x not in (AAPL, NVDA))
+    units, noted = {x.symbol: 1 for x in (AAPL, NVDA, third)}, list[date]()
+    broker = pretend(noted)
+
+    def page(line: Line, frame: str, end: date, *_: Any) -> Any:
+        asked.append((line.symbol, end))
+        return broker(line, frame, end)
+
+    monkeypatch.setattr(history, "page", page)
+    deep(live, [AAPL], units, "5m", 2000, SAT, lambda _: None)  # AAPL walked: the broker ran out
+    deep(live, [NVDA], units, "5m", 2024, SAT, lambda _: None, pages=2)  # NVDA part-walked
+    oldest, before = bars.oldest(live, NVDA, "5m"), len(asked)
+    told = deep_pass(live, [AAPL, NVDA, third], units, ("5m",), SAT, lambda _: None, pages=2)
+    assert asked[before:] == [("NVDA", oldest.date() + timedelta(1)), (third.symbol, SAT.date())]
+    assert "AAPL 5m: the broker has nothing older, done" in told[0] and len(told) == 3
+    assert len(set(asked)) == len(asked)  # no page asked twice, in all the passes
+
+
+@pytest.fixture(autouse=True)
+def _no_deep_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pass's deep pages dial no gateway here: the broker answers every page empty."""
+    monkeypatch.setattr(history, "page", lambda *_: ())
