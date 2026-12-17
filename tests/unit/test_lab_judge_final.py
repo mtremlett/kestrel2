@@ -100,3 +100,17 @@ def test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_
     assert not judge_final.crash_of(_crashed(0.02), early, 1.0).passed
     got = final(judge_final.STRATEGY_RUNGS, judge_final.asked(_crashed(0.9), crash, 1.0))
     assert "crash" in got.refused
+
+
+def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_crash_it_trades_through() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """A true edge of 1.0 on seed 0 passes every rung that stands, its crash survived and none
+    silent; the same market with no crash named is refused by the crash rung alone; no edge is
+    refused."""
+    strategy, named = judge_final.crashed(0, 1.0)
+    said = judge_final.asked(strategy, named, 0.3)
+    assert set(said) == set(judge_final.STRATEGY_RUNGS) and said["crash"].passed
+    assert judge_final.answer_on_one_market(0, 1.0) == (Verdict.PASSED, (), 0.3)
+    assert judge_final.answer(strategy, [], 0) == (Verdict.REFUSED, ("crash",), 0.3)
+    assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
