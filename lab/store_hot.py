@@ -7,17 +7,20 @@ fresh nor short; so is a line whose venue has no calendar."""
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import sys
 from collections import Counter, defaultdict
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from desk import audit, bars, keeper, quality, venues
 from desk.lines import TRADED, WATCHED
 from desk.quality_kinds import GOLDEN, UNPRICED_SESSIONS, Finding, Kind
+
+FILL_NOTES = "greenkeeper-store.json"  #: what the store fill kept of each ask, beside the store
 
 
 def _held(live: Path) -> list[tuple[str, str, str]]:
@@ -45,9 +48,27 @@ def _unpriced(venue: str, symbol: str, shorts: dict[str, Finding], now: datetime
     return f"no source priced it since {daily.first}" if len(behind) >= UNPRICED_SESSIONS else None
 
 
+def _session(venue: str, symbol: str, now: datetime) -> date:
+    """The venue's last ended session for a line."""
+    return quality._last_session(audit.line_of(venue, symbol), now)
+
+
+def _asked(notes: dict[str, dict[str, dict[str, str]]], cell: str, session: date) -> str:
+    """What the store fill last did about a short cell since its session `session` ended."""
+    for kind, said in (("refused", "asked and refused"), ("quiet", "asked and answered no bar")):
+        if (row := notes.get(kind, {}).get(cell)) and row["on"] >= session.isoformat():
+            return f"{said} on {row['on']}: {row['why']}"
+    return f"not asked since {session}"
+
+
 def report(live: Path, now: datetime) -> tuple[str, bool]:
-    """The store's one line and whether it is hot: cells short by span, the first few named, the
-    lines listed apart with their reasons."""
+    """The store's one line and whether it is hot: cells short by span, the first few named with
+    what the store fill last did about each, the lines listed apart with their reasons."""
+    try:
+        text = (live.parent / FILL_NOTES).read_text("utf-8")  # bounded: a row a line and span
+        notes = json.loads(text)
+    except FileNotFoundError:
+        notes = {}  # the fill has not run: every short cell reads 'not asked'
     cells, empty, short = 0, 0, defaultdict[tuple[str, str], dict[str, Finding]](dict)
     apart: dict[str, str] = {}
     held = _held(live)
@@ -67,7 +88,11 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
             apart[symbol] = unpriced
             del short[(venue, symbol)]
     by_span = Counter(span for shorts in short.values() for span in shorts)
-    first = [f"{y}/{s} ({w})" for (_, y), ss in sorted(short.items()) for s, w in ss.items()][:5]
+    first = [
+        f"{y}/{s} ({w}; fill: {_asked(notes, f'{v}/{y}/{s}', _session(v, y, now))})"
+        for (v, y), ss in sorted(short.items())
+        for s, w in ss.items()
+    ][:5]
     said = (
         f"store hot: {sum(by_span.values())} of {cells} held cells short"
         + (f" ({', '.join(f'{s} {n}' for s, n in sorted(by_span.items()))})" if by_span else "")

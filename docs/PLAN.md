@@ -600,7 +600,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-greenkeeper-all-resting-ends-clean; outcome: fl; evidence: job-greenkeeper-red3-4228906162; after: data-cell-no-source-holds-rests; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_pass_whose_only_red_cells_all_rest_for_the_day_asks_nothing_and_ends_clean_naming_them}
 - [x] **The day's live US minute stream goes on after the gateway says its contract-lookup farm broke and came back, never ends for the day**
       {id: data-stream-redials-after-farm-news; outcome: fl; evidence: job-keeper-stream-2026-12-14; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_a_stream_the_gateway_tells_a_farm_broke_asks_again_and_keeps_the_trades_it_held}
-- [ ] **A thin London line that is quiet is told as quiet by the one-minute round, never as a missed bar (re-cuts the set-aside data-thin-line-quiet-never-missed)** Must be true: when the broker answers a line cleanly and the line's own held minutes show it trades less often than every two minutes, the round says it was quiet and counts no miss; a line that is refused, or that trades every minute and has gone silent, is still told as missed. Seen failing: 17 Dec, the live keeper job failed 11 times in 24 hours on 2MU and then 6 more times on 5QQQ, each "no bar within 2 minutes", though both trade only a few times an hour. Done when: the test plants a line whose held minutes are five apart and a clean answer ending four minutes ago and sees it told quiet with no miss, plants a line with a bar every minute and the same answer and sees it missed, and sees a refused line still missed.
+- [x] **A thin London line that is quiet is told as quiet by the one-minute round, never as a missed bar (re-cuts the set-aside data-thin-line-quiet-never-missed)** Must be true: when the broker answers a line cleanly and the line's own held minutes show it trades less often than every two minutes, the round says it was quiet and counts no miss; a line that is refused, or that trades every minute and has gone silent, is still told as missed. Seen failing: 17 Dec, the live keeper job failed 11 times in 24 hours on 2MU and then 6 more times on 5QQQ, each "no bar within 2 minutes", though both trade only a few times an hour. Done when: the test plants a line whose held minutes are five apart and a clean answer ending four minutes ago and sees it told quiet with no miss, plants a line with a bar every minute and the same answer and sees it missed, and sees a refused line still missed.
       {id: data-keeper-live-quiet-line-told-quiet; outcome: fl; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; evidence: job-keeper-live; check: tests/unit/test_keeper_live.py::test_a_thin_line_with_a_clean_answer_older_than_two_minutes_is_quiet_while_a_busy_line_or_a_refused_one_is_missed}
 - [ ] **The store-hot check says for each short cell whether the fill asked for it since its session ended and what came back, so a red hot check names its cause** Must be true: every cell the check names as short carries what the store fill last did about it (asked and refused, with the reason; asked and answered with no bar; or not asked since its session ended), and the check still fails on every short cell exactly as before. Seen failing: 17 Dec, the hot check was red on 1,859 of 32,481 cells, 362 of them daily, all short by the single session of 16 Dec, and its line named only the first five cells with no word of why they stayed short. Done when: the test plants one short cell the fill was refused on, one it was answered empty on and one it never asked, sees each named with its own cause, and sees the check still fail.
       {id: data-hot-check-names-the-fills-last-ask; outcome: fl; files: lab/store_hot.py, tests/unit/test_lab_store_hot.py; evidence: job-store-hot; check: tests/unit/test_lab_store_hot.py::test_a_short_cell_is_named_with_the_fills_last_ask_of_it_or_that_none_was_made_and_the_check_still_fails}
@@ -1334,17 +1334,9 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-silence-kept; outcome: fl; evidence: job-conformance-us, his-2026-12-14; after: paper-conformance-silence-named; files: desk/conformance.py, desk/conformance_parts.py, desk/paper.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times}
 - [x] **The order test varies what it sends from run to run**
       {id: paper-conformance-varied; outcome: fl; evidence: his-2026-12-14; after: paper-silence-kept; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare}
-- [x] **A cancel the broker gives no answer to within its time is settled by reading the account, never by pulling the kill switch** (a red record: conformance-london's kill switch pulled 17 Dec 13:33; FIRST-LIGHT).
-      Must be true: when the desk's cancels go unanswered within their time, the account is read again and each order is named as gone, still working, or not known. One still working is cancelled at the next step. Only an order the broker cannot account for is a true unknown. A silent cancel is never itself a reason to stop all trading.
-      Seen failing: 17 Dec 13:33 UTC, an ISF order's cancel waited 30 s with no answer, the place was called failed and the kill switch went on. Every London run after it sent nothing, although the broker held the one share with its stop resting and the ledger had booked it. The second paper day running (16 and 17 Dec) that did not count.
-      Done when: a planted broker that is silent on a cancel, at each of its steps, leaves the switch off and the order named; and one that loses an order it cannot account for still pulls it. Model: sonnet.
+- [x] **A cancel the broker gives no answer to within its time is settled by reading the account, never by pulling the kill switch**
       {id: paper-cancel-silence-never-kills; outcome: fl; evidence: job-conformance-london; files: desk/placing.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill_switch_stays_off}
-- [ ] **A buy is judged protected by its own fills and its own stop, never by how the whole account's holding of the line moved** (a red record: conformance-us pulled its kill switch 17 Dec 15:10; FIRST-LIGHT).
-      Must be true: when two orders on one line fill close together, each buy is judged by its own fills against its own stop. A change in the account's holding that another order explains is no fault. Only shares that no fill and no stop accounts for are named, and only those stop trading.
-      Seen failing: 17 Dec 15:10 UTC, two one-share AAPL test buys filled a few seconds apart. One read of the account showed AAPL go from 1 to 4, the buy was called unprotected and the switch went on. The broker held 2 shares with a stop on each, and the ledger had both fills.
-      Done when: a planted broker fills two buys of one line together, and the account is read between them, at each order; the switch stays off and each stop is named. Shares no fill explains still pull it. Model: sonnet.
-      {id: paper-buy-judged-by-its-own-fills; outcome: fl; evidence: job-conformance-us; files: desk/placing.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_two_buys_of_one_line_filled_together_are_each_judged_by_their_own_fills_and_stop}
-- [ ] **A sale of a line held under two or more of the desk's own stops cancels them all first and sells, never refusing for ever** (a red record: both order tests sent nothing from 17 Dec 15:15, failing 8 and 7 times in a row; FIRST-LIGHT).
+- [x] **A sale of a line held under two or more of the desk's own stops cancels them all first and sells, never refusing for ever** (a red record: both order tests sent nothing from 17 Dec 15:15, failing 8 and 7 times in a row; FIRST-LIGHT).
       Must be true: when the desk sells a line whose shares rest under several of its own stops, each covering part of the shares, every one of them is cancelled before the sale and put back if the sale does not go. Two stops on one line are refused only when they cover more shares than are held, or one is not the desk's own. A sale is never refused for ever on a line the desk itself stopped in two pieces.
       Seen failing: 17 Dec 15:10, the US order test bought AAPL twice, one share each, under two stops. The run failed, and every later run's clear-up sale was refused because the line had more than one stop. So the account was never quiet, and neither test sent an order again that day.
       Done when: a planted broker holding two shares under two one-share stops of the desk's own sees both cancelled and both shares sold, the account quiet, and the next run go. Stops covering more than is held are still refused, named. Model: sonnet.
@@ -1758,7 +1750,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-book-back-from-copy; outcome: fl; evidence: his-2026-12-14, OPS-15; files: desk/records_kept.py, tests/unit/test_records_kept.py; check: tests/unit/test_records_kept.py::test_an_empty_machine_given_the_newest_copy_answers_the_same_holdings_cash_and_stops}
 - [x] **A conformance run does not begin when the paper gateway is already slow to answer, so it never sends into a silence that pulls the kill switch and bars every later run**
       {id: paper-conformance-slow-gateway-not-begun; outcome: fl; evidence: job-conformance-us; files: desk/conformance.py, tests/unit/test_conformance_slow.py; check: tests/unit/test_conformance_slow.py::test_a_run_on_a_gateway_slow_to_answer_its_first_read_sends_nothing_and_leaves_the_switch_off}
-- [ ] **A conformance run settles a share its book holds beyond its stop, so one share never bars every later run** (job-conformance-london, 53 failures in 24 hours; FIRST-LIGHT).
+- [x] **A conformance run settles a share its book holds beyond its stop, so one share never bars every later run** (job-conformance-london, 53 failures in 24 hours; FIRST-LIGHT).
       Must be true: when a run's own book holds more of a line than the run's own stop at the broker covers, the run settles the gap before it judges the account quiet, by selling the shares beyond the stop and naming them, never by leaving the refusal to stand. Shares under no stop of the run's own and no book are still only named.
       Seen failing: 17 Dec 08:50 UTC the London run bought 1371 IITU and the book then held 1372, one share more than the stop covered; from then on every London run was refused as not quiet because the stop was for 1371 and the book 1372 (53 failures in 24 hours), and the day did not count.
       Done when: the test plants a book of 1372 with a stop for 1371 and shows the next run selling the one share beyond the stop, finding the account quiet and going on, and shows a gap with no stop at all still refused by name.
@@ -1773,6 +1765,11 @@ his PC with the desk's own client id (222), never 4001.
       Seen failing: a stop refused at every step sent him a message at each step; the hourly report and the alarm that starts a session are drowned by the repeats (his 11 Dec: root blockers first).
       Done when: the test plants a broker that refuses one line's stop for ten steps running and shows one message sent, the attempts still made each step, a second message when the reason changes, and a stop that is finally put back clearing the note.
       {id: paper-refused-stop-told-once; outcome: fl; evidence: his-2026-12-11; files: desk/running.py, desk/running_notes.py, tests/unit/test_running_notes.py; check: tests/unit/test_running_notes.py::test_a_stop_refused_with_the_same_reason_at_every_step_is_told_once}
+- [ ] **Two buys of one line that fill together are each judged by their own fills and stop, so the kill switch stays off** (re-cuts the set-aside box paper-buy-judged-by-its-own-fills, held by the churn guard until pattern 28 named this card; a red record: the US order test pulled its kill switch 17 Dec 15:10; FIRST-LIGHT).
+      Must be true: when two orders on one line fill close together, each buy is judged by its own fills against its own stop, and a change in the account's holding that another order explains is no fault. Only shares that no fill and no stop accounts for are named, and only those stop trading.
+      Seen failing: 17 Dec 15:10 UTC, two one-share test buys of one US line filled a few seconds apart. One read of the account showed the line go from 1 to 4, the buy was called unprotected and the kill switch went on. The broker held 2 shares with a stop on each, and the ledger had both fills. The US order test then sent nothing again that day.
+      Done when: a planted broker fills two buys of one line together, with the account read between them, and the switch stays off with each stop named. Shares that no fill explains still pull it. Model: sonnet.
+      {id: paper-buy-own-fills-own-stop; outcome: fl; evidence: job-conformance-us; files: desk/placing.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_two_buys_of_one_line_filled_together_leave_the_switch_off_and_each_stop_named}
 
 ## Phase 4 — the ladder
 
@@ -1830,7 +1827,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
 
 - [x] **The trawl's board step pools each line into every setting's book and lets the line's results go, keeping only where its journal is**
       {id: grid-trawl-board-pools-line-by-line; outcome: ag; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it}
-- [x] **The trawl's board is written from the winners' lines read back from their journals, the same file as before** Must be true: after the pooling pass, only the winning settings' lines are read again, each from its journal, and the board file is written from them alone, byte for byte as the board before the cut, every winner the search found kept for the ladder. Seen failing: the same four MemoryErrors; the trawl has given no board since 12 Dec. Done when: the test writes a board of many lines both ways and sees the files the same, and sees only the winners' journals read the second time.
+- [x] **The trawl's board is written from the winners' lines read back from their journals, the same file as before**
       {id: grid-trawl-board-rereads-winners; outcome: ag; evidence: job-trawl; after: grid-trawl-board-pools-line-by-line; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_read_back_from_the_winners_journals_is_the_same_file}
 - [x] **Twenty strategies each keep a pretend account of their own on his tickers, shown on one board each day**
       {id: grid-twenty-shadow-books; outcome: ag; evidence: his-2026-12-13, STR-05; after: rungs-judge-power-curve-deleted; files: lab/shadow.py, manifest/grid.toml, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_twenty_strategies_each_keep_their_own_account_and_no_order_leaves_the_machine}
@@ -2195,46 +2192,36 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Done when: two planted strategies that move together are both cut and their joint fall is inside 15%, 20 of 20; two that move apart are cut less; with their days unpaired on purpose, it is seen to be caught. A6 blind review. Model: opus.
       Past faults PF76 to PF76, each named by a test (the past-faults guard).
       {id: rungs-judge-held-together; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: rungs-judge-same-as-the-desk, grid-judge-together-read; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_two_strategies_that_move_together_are_both_cut_until_they_fit_the_limit}
-- [ ] **The ladder's board tests share one built board, so their file runs in under a minute and every card's check is minutes faster** (his Thu 17 Dec: "i need all phases of a card to be scrutinized and made as quick as possible ... the average card duration times to be less than 10minutes").
+- [x] **The ladder's board tests share one built board, so their file runs in under a minute and every card's check is minutes faster** (his Thu 17 Dec: "i need all phases of a card to be scrutinized and made as quick as possible ... the average card duration times to be less than 10minutes").
       Must be true: the five board tests that each build the same board from planted markets build it once for the file and read it, so each asserts what it did before. The board's file takes under 60 seconds on GitHub, and every test still fails when its rung is broken.
       Seen failing: 17 Dec, GitHub's slowest durations: the board file 480 s, five tests at 90 to 115 s each, which made one of the eight unit shares 6.2 minutes against 1.8 to 4.7 for the rest, and so every card's check about 8 minutes.
       Done when: the file's durations on GitHub total under 60 s, its tests' assertions are unchanged, and each of its tests is seen red with its rung broken by hand. Model: sonnet.
       {id: rungs-judge-board-tests-one-board; outcome: ag; evidence: his-2026-12-17; files: tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_built_once_for_the_file_answers_each_rung_as_it_did_built_per_test}
-- [x] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (his 12 Dec "create sets of 10 and then chain them all ... gate onto the next set"; LAD-03; cut 1 of 3 of rungs-catalogue-in-tens, refused twice as too big for one session.) Of the 47 catalogue rules,
-      20 stand in EPON and 2 are measuring baselines; the other 25 are placed by one function that reads the catalogue, never typed names: a rule that decides on its own daily prices, is in no
-      other set and is no baseline is placed, in catalogue order; one function returns the placed rules in sets of at most ten. A rule no set can pool today is not forced into one: the
-      function names it with the reason the code gives. Today that is Mansfield's and Zweig's rows (they read ratio and breadth bars, and the pool feeds a cell none: the cell refuses them), the VWAP
-      row (five-minute bars; no daily set judges it) and the triple-EMA row (set SIMPLE already judges it, in its weather). No card of its own exists for their data, and none is invented here.
-      Pure reading of the catalogue; no set is run, `SETS` is not touched. New module registered in the rungs manifest first. Family trials counted as today, no bar moved.
+- [x] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (LAD-03)
       {id: rungs-tens-membership; outcome: ag; evidence: his-2026-12-12; after: grid-catalogue-reads-a-folder; files: lab/ladder_set_tens.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives}
-- [x] **The first two sets of ten are in the ladder's door, each told to his phone** (his 12 Dec, as above; cut 2 of 3.) `ladder_sets.SETS` gains the words `ten1` and `ten2`, each written out as a literal key
-      (the runner's set chain reads the keys by parsing the file), each after EPON's entry and in order. Each set pools by the five checks under its own name, on EPON's lines and runner, its rules the
-      next ten the membership function places, its own register and trial count, its summary told as every set's is. The next set waits on the previous one's told result; the runner's chain does that
-      gating, so this card writes no gate of its own. A rule judged by another set stays there. A6 blind review.
+- [x] **The first two sets of ten are in the ladder's door, each told to his phone**
       {id: rungs-tens-first-two; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-verdict-for-a-pooled-line; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order}
-- [x] **Every catalogue rule EPON does not judge stands in a set of ten, or is named with why not** (his 12 Dec, as above; LAD-03; cut 3 of 3, the card of the original id.) The remainder of the placed rules
-      stands in the third set, `ten3`, a literal key of `SETS` after `ten2`, judged and told as the first two are. Then the whole is held by one test: every catalogue rule is in EPON, a baseline, one set of
-      at most ten, or named as left out with its reason; none is in two. Family trials counted as today, no bar moved. A6 blind review.
+- [x] **Every catalogue rule EPON does not judge stands in a set of ten, or is named with why not** (LAD-03)
       {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-tens-first-two, rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
-- [x] **An EPON cell's memory grows with one line, never with its variants** (O360, coordinator 819 Tue 8 Dec 05:1x;
+- [x] **An EPON cell's memory grows with one line, never with its variants**
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
-- [x] **The lab makes room: the two modules no verdict reads go** (card factory, Tue 8 Dec; rank 1, EPON; canon A1.3,
+- [x] **The lab makes room: the two modules no verdict reads go**
       {id: rungs-lab-room; files: lab/regime.py, lab/weather_intraday.py, tests/unit/test_lab_regime.py, tests/unit/test_lab_weather_intraday.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_every_regime_and_weather_module_is_read_by_the_ladder}
-- [x] **A declared soft rung's WEAK counts in the row's one answer** (card factory, Tue 8 Dec; the mechanism under
+- [x] **A declared soft rung's WEAK counts in the row's one answer**
       {id: rungs-declared-one-answer; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_declared_soft_rungs_weak_counts_in_the_rows_one_answer}
-- [x] **The A-GATE's target is compared exactly** (STATUS Found, not fixed, 5 Dec, #3246's review; card factory, Tue 8
+- [x] **The A-GATE's target is compared exactly**
       {id: rungs-agate-exact; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_sum_exactly_at_the_target_is_never_short_by_a_last_digit}
-- [x] **Clenow's rising score is worked out in a constant time a bar** (T0, coordinator 725 Sat 5 Dec 18:4x, from
+- [x] **Clenow's rising score is worked out in a constant time a bar**
       {id: rungs-score-quick; files: lab/blocks_parts.py, tests/unit/test_lab_blocks.py; after: money-clenow-rolling-score; check: tests/unit/test_lab_blocks.py::test_a_rising_score_bar_costs_the_same_whatever_its_window}
-- [x] **HAND SIGNALS try EPON's survivors** (O298 T0, his Sat 5 Dec 13:0x via chat 505: trade Mon 08:00; B6): the
+- [x] **HAND SIGNALS try EPON's survivors**
       {id: rungs-hand-epon; files: lab/hand_choice.py, tests/unit/test_lab_hand_choice.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_choice.py::test_an_epon_survivor_is_a_candidate_and_counted_a_trial}
-- [x] **A rule row says which bars it reads** (O296 row 31, chat 505 Sat 5 Dec 12:5x; pattern 14 twin: a rule's name
+- [x] **A rule row says which bars it reads**
       {id: rungs-ratio-declared; files: lab/spec.py, tests/unit/test_lab_spec.py, lab/catalogue.toml; check: tests/unit/test_lab_spec.py::test_a_row_declares_the_bars_it_decides_on}
-- [x] **The stop study reads the desk's one ATR** (coordinator 605, 4 Dec 23:4x; one home per number, A4, pattern 8):
+- [x] **The stop study reads the desk's one ATR**
       {id: rungs-stop-rules-desk-atr; files: lab/stop_rules.py, tests/unit/test_lab_stop_rules.py, lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; after: money-atr-home; check: tests/unit/test_lab_hand_signals.py::test_a_buy_names_its_stop_and_three_targets_by_its_atr}
-- [x] **The rung tests' costs follow the desk's rates** (EPON gate, coordinator 586, 4 Dec 20:4x; one home per number, A4):
+- [x] **The rung tests' costs follow the desk's rates**
       {id: rungs-rung-costs-from-rates; files: tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rungs_costs_follow_the_desks_rates_when_they_change}
-- [x] **The known-answer paid edge holds at any cost rates** (EPON gate, coordinator 682, 5 Dec 06:5x; split from
+- [x] **The known-answer paid edge holds at any cost rates**
       {id: rungs-paid-edge-any-cost; files: tests/unit/test_lab_rung_known_answer.py, tests/unit/test_lab_rung_known_answer_noise.py, docs/DECISIONS.md; check: tests/unit/test_lab_rung_known_answer.py::test_the_known_answers_hold_at_doubled_cost_rates}
 - [x] **Every other lab test's figures follow the desk's cost rates**
       {id: rungs-tests-follow-rates; files: tests/unit/test_lab_holding.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_spec.py, tests/unit/test_lab_market.py, tests/unit/test_lab_rung_golden.py, tests/unit/test_lab_stress.py, docs/DECISIONS.md; check: tests/unit/test_lab_ladder.py::test_the_planted_edges_hold_at_doubled_cost_rates}
@@ -2243,7 +2230,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 each judged after costs, the two shown side by side, and the verdict given on the worst
 fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 
-- [x] **ONE DOOR FOR PRICES, the ladder's pound** (his 22 Nov ~10:00, "paramount": every price is read from market_history.db or market_live.db alone): `ladder.rates` loses its `archive.fetch` default and the
+- [x] **ONE DOOR FOR PRICES, the ladder's pound**
       {id: rungs-door-pound; files: lab/ladder.py, lab/rung.py, lab/montecarlo.py, tests/unit/test_lab_ladder*.py, tests/unit/test_lab_rung*.py, tests/unit/test_lab_montecarlo*.py}
 - [x] The first rung proven: it catches a planted edge and rejects a planted non-edge, after
       the broker's costs and the desk's own stop (`lab/rung.py`)
@@ -2277,9 +2264,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-beta; files: lab/beta.py, tests/unit/test_lab_beta.py, manifest.toml}
 - [x] Connors' Double 7's as a catalogue row (R-RUNGS-10; re-carded from MONEY's money-connors7 by coordinator 541,
       {id: rungs-double-7; files: lab/blocks.py, lab/blocks_parts.py, lab/fast_parts.py, lab/catalogue.toml, lab/published_epon.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_fast.py, tests/unit/test_lab_catalogue.py, tests/unit/test_lab_published_epon.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_published_epon.py::test_double_sevens_row_buys_a_seven_day_closing_low_and_sells_a_seven_day_high}
-- [x] **A trade clears cash, not nothing** (R-MONEY-65; chat 501, his 14:0x): the third rung asks a rule's mean gain
+- [x] **A trade clears cash, not nothing**
       {id: rungs-cash-hurdle; files: lab/rung_ci.py, tests/unit/test_lab_rung_ci.py; after: rungs-reproduce; check: tests/unit/test_lab_rung_ci.py::test_a_trade_must_clear_the_bills_rate_for_its_days_held}
-- [x] **The ladder judges on total return** (chat 501, his 14:0x): `desk.bars.total_return` (data-dividends) is read by
+- [x] **The ladder judges on total return**
       {id: rungs-total-return; files: lab/history_bars.py, tests/unit/test_lab_history_bars.py; check: tests/unit/test_lab_history_bars.py::test_the_daily_reader_serves_total_return_bars}
 - [x] Reproduces a published strategy's own published result. Built: `lab/reproduce.py`
       (#120). Built: the first rung waits for a figure on file (#139); the Double 7's
@@ -2305,21 +2292,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       before the history) (TST-06). Built: `lab/stress.py` (#140). Remains: nothing calls it;
       judged by the loss limit when MONEY sets it (R-RUNGS-11); first run on real bars
       {id: rungs-stress; files: lab/stress.py, tests/unit/test_lab_stress.py, manifest.toml}
-- [x] **The eleven rungs made trustworthy before any verdict counts**, the old desk's
-      biggest failure (its rung audit of 20 October is the quarry): sample size by effective
-      trades; costs charged; a confidence interval; excess over the benchmark after the
-      market risk taken, judged by its size and not merely measured; at least two regime
-      windows; benchmark-relative excess judged by a confidence interval, not a sign; the
-      deflated Sharpe with the number of trials and their spread taken from one clustered
-      set; combinatorial purged cross-validation (or the probability of overfitting across
-      the whole roster); a placebo on blocks of days; walk-forward folds; a block bootstrap
-      that duplicates no other rung. Each rung proven alone: a planted edge passes it,
-      five hundred cells of pure noise pass it at about its stated rate and no more, a power
-      curve at three effect sizes, a broken copy of the rung caught, and each defect the old
-      audit found kept as a case that must fail (LAD-09, LAD-03, LAD-08). Built: all eleven
-      modules, each proven alone (#343-#365, #412). Remains: the Sharpe a trade has one home (#746); the ladder judges by three of them
-      (costs #438, ci #440, cpcv #445 declare a RUNG; "rungs built" counts 4 of 12 (the map names twelve, each row marked built or `no RUNG`, #1625); regimes #1165 now declares one too; rungs 7, 10, 11, 12 still undeclared or gate-less); wiring the rest, the clustered
-      trials (#379 built) into the verdict, the gap-through loss (R-RUNNER-187 declined, #409). Also remains (R-RUNNER-191): market.fit, rung_dsr.chance vs deflated._deflated, rung_regimes/rung_bootstrap bands (rung_ci keeps its own, open at both ends, #815; rung_benchmark reads rung.mean_and_error, #827; one home for a mean and its interval, rung.interval, #838; rung_dsr's wrapper of the paper's formula gone, #848); Fold/Walked out of rung_folds.py (R-RUNNER-191 part b, blocked on R-RUNGS-29; part a, the golden ladder verdict test, #919); ease-switch-on done (R-RUNGS-30 #942; EASED = True, golden verdicts re-pinned, #993); the ladder pool yields memory (#1082); EASED tests pinned per test, registry strict again (#1124); the key carries the capital (#1201); rung 5 regimes declares its RUNG (#1165); `Candidate` refuses any unrun rung (#1256); the scorecard rule is named constants in lab/verdict.py, not yet wired into judge() (#1411); the results file is compacted by `Kept.compact()` in `door` (#1420); rung 4's judge `banded` lives in lab/market.py, lab/rung_beta.py is an empty docstring awaiting deletion by the coordinator, the map counts rungs built at 5 (#1425). Built since: a cell's key carries its own rule's code, so an edit re-judges only that rule (#912); the retail rung stands in a basket row behind EASED (#927, map row 12; remains: `ladder_sets.baskets()` passing `against=` to `basket.row`, R-RUNGS-30)
+- [x] **The eleven rungs made trustworthy before any verdict counts** (LAD-03 LAD-08 LAD-09)
       {id: rungs-trustworthy; files: *; after: rungs-beta}
 - [x] **LADDER READY, the cards (his ruling, 15 November: "done properly and to elite desk
       specifications", then the ladder runs 24x7).** Ranked; each card one test and one change:
