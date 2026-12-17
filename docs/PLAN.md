@@ -1355,7 +1355,7 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-cancel-silence-never-kills; outcome: fl; evidence: job-conformance-london; files: desk/placing.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill_switch_stays_off}
 - [x] **A sale of a line held under two or more of the desk's own stops cancels them all first and sells, never refusing for ever**
       {id: paper-sale-under-several-own-stops; outcome: fl; evidence: job-conformance-us; files: desk/placing.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_a_sale_under_two_of_the_desks_own_stops_cancels_both_and_sells}
-- [ ] **The order test sends limit orders, one of which never fills** (the operator, Mon 14 Dec, typed to #901: "please card these"; FIRST-LIGHT).
+- [x] **The order test sends limit orders, one of which never fills** (the operator, Mon 14 Dec, typed to #901: "please card these"; FIRST-LIGHT).
       Must be true: some runs, by their seed, send a limit order beside the market orders, one priced so it cannot fill, which is cancelled and seen to be gone. One share, and no share is ever left without a stop.
       Seen failing: 14 Dec, no run of the day sent an order that could not fill.
       Done when: a planted broker fills, leaves and cancels as expected, and a limit that is left resting at the end fails the run. Model: sonnet.
