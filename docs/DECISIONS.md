@@ -888,15 +888,9 @@ request without one. The runner also refuses to land a pull request whose `Claim
 not the claim it gave, and reads the worst of the two "check" runs (the push's and the pull
 request's), since only the pull request's can read the claim.
 
-**The shared documents.** Twelve sessions writing STATUS, SCOREBOARD and DECISIONS at once
-would collide. So a session writes `Ticks:`, its status, decisions and requests in its pull
-request, and a small scribe session per lane (Sonnet, about every two hours) folds them in.
-A ticked box counts as done the moment its pull request lands, so the next box waits for no
-scribe. The scribe also keeps each STATUS section under 50 lines, which the document guard
-in #46 needs.
+**The shared documents.** Superseded: a session's PR carries `Ticks:`; the runner writes the plan (CLAUDE.md).
 
-**The machine.** No session starts while under 25% of memory is free, while twelve run, or
-while more than eight run and the grid's auto-tune says a pass is busy; one start a minute.
+**The machine.** Superseded 10 Dec: one session a lane (BUDGET.json `slots_per_lane`).
 
 **Driven (canon A7).** The guard: 26 cases in a scratch clone, each failing for its stated
 reason, among them a change outside the claim, STATUS without claiming it, a pull request
@@ -1612,7 +1606,6 @@ Not done, left in the lane's book: a rule with an author's figure still has its 
 
 This lane's decisions are in `docs/lanes/money.md`; its scribe writes there (from
 14 November 2026, 21:04) and moves there any entry that lands below.
-
 
 ## DATA
 
@@ -3457,7 +3450,6 @@ desk/book_parts2.py), a measurement only, while the figure EPON prices with is s
 which stays in the gate (failure pattern 21: a claim too narrow from the start).
 Check: gate: rungs-epon-first
 
-
 ## 2026-12-04 - A fall of 15% from the high refuses every new desk entry; the golden run re-pinned (his ruling)
 His words (4 Dec 11:5x, AG-05 as amended): "at most 15% below the high", "limit drawdown with excellent use of stops". The one
 pre-trade gate (`orders.gate`, `_within_standing`) refuses a buy while the book's pounds below its high (`Standing.fall`) are at or
@@ -3477,7 +3469,6 @@ R-MONEY-84's dollar minimum), rungs-cash-hurdle (a trade clears the bills rate, 
 products pay nil), so data-stamp-duty no longer waits on data-isa-twins. data-isa-twins moves SPY out of LINES, which
 lab/ladder.py reads (ladder.py:205; a hub no card may claim, G34), so it waits for EPON's run instead of a lab card.
 Check: gate: rungs-epon-first
-
 
 ## 2026-12-04 - The runner lane runs three sessions at once (his ruling, a loosened guard)
 His words (4 Dec 17:3x, to chat 504, answering "how many runner sessions may run at once?"): "3 at once (Recommended)".
@@ -3535,7 +3526,6 @@ The tests that priced a London order at 3 pounds (chat 504, 5 Dec 10:3x: make th
 Golden run re-pinned (canon B5, the desk approves, his 22 Nov): the same 310 days, 30 fills and 15 round trips; the run's profit 212.42 to 255.52 pounds, its costs 249.97 to 206.88; the market yardstick 783.73 unchanged. Why: each London order pays the Tiered fee (about 1.17 to 1.35 pounds on its 2,000-odd pounds) instead of the fixed 3, so the same trades keep 43.09 pounds more, a penny's rounding apart. The fixture's figure, never evidence of an edge.
 Check: tests/unit/test_orders.py::test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds
 
-
 ## 2026-12-05 - The rounds take each holding's thirds; the fills replay reads the first stop; the backtest's day waits (money-take-profit-thirds)
 His ruling (26 Nov 13:30, R-RUNNER-545, "TP1/TP2/TP3 take-profits") was built in `desk/restop.py` and run by no caller. The daily
 round and the intraday round now hand `restop.move` the bars they decided on, the room, the step's answers (the one order cap)
@@ -3548,7 +3538,6 @@ price): so the replay now reads a raised stop's first as the fill less its R (`<
 outside the claim, pattern 21, canon A8), or land the rounds, which are what the paper desk trades, and card the backtest's
 day (chosen: money-thirds-backtest). Until it lands the backtest's day sells no third: it is not the paper desk's (B2 owed).
 Check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one
-
 
 ## 2026-12-05 - Git merges the append-only docs by union and commits LF; CR judged per line; unit shares measured, not split (chat 505 review, rows 11, 12, 16)
 Row 11, PRs DIRTY on two appends to DECISIONS: `.gitattributes` gives docs/DECISIONS.md and docs/SCOREBOARD.md git's own
@@ -3788,6 +3777,8 @@ Not each line's own marks: one book, as the retail rung reads it (LAD-01). No th
 
 ## 2026-12-13 — Every lane has cards ahead of it: the ceiling counts what a lane may start, five a lane
 His words, Sun 13 Dec, typed to seat #885 on "Are cards written ahead for each lane?": "this is urgent now. we keep having this issue" and "fix in code, in gates, in goals, in loops"; on the saved cards: "write them up in the correct format so they can be implemented". max_open_plan_boxes 21 -> 25, five for each of the five lanes that run, with five saved cards.
+His words, 17 Dec: "raise the limit to 30": max_open_plan_boxes 20 -> 30.
+His words, 17 Dec: "list everything these top firms do and card each one", "yes card the shadow run too": max_open_plan_boxes 30 -> 38.
 Why: the ceiling counted goals and cards waiting for a date (11 of 20) and stood within two of the count, so five lanes shared two places and GRID and PAPER stood idle. Options: (a) raise it card by card, as on 11, 12 and 13 Dec; (b) count only what a lane may start, at most five a lane: chosen. A card still needs its outcome and its evidence.
 Merged here, each beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add": the rises of 12 and 13 Dec for the set-of-ten, audit and desk cards, and one refusal for every buy.
 Driven (A7): a ceiling of 26 is red; a card given `waits:` takes no place; 26 cards a lane may start are red.

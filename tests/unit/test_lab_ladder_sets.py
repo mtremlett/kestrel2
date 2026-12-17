@@ -691,9 +691,9 @@ def test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives() -> Non
     }
     assert "ratio" in named["mansfield_rs_momentum"] and "breadth" in named["zweig_breadth_thrust"]
     assert "daily set" in named["vwap_mean_revert"] and "SIMPLE" in named["triple_ema_stack"]
-    assert len(placed) == 21 and not set(placed) & set(named)
+    assert len(placed) == 22 and not set(placed) & set(named)
     assert not set(placed) & {"overnight_baseline", "same_day_baseline", "faber_tactical"}
-    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10, 1]
+    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10, 2]
     assert sum(ladder_set_tens.tens(), ()) == placed
 
 

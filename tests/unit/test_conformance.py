@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import zip_longest
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import test_paper
@@ -762,3 +763,38 @@ def test_a_restart_at_any_step_and_a_repeated_send_leave_one_share_and_its_stop(
             parts._send(side, again)  # the same order again
         assert dict(broker.holdings()) == held
         assert {n for n, s in held.items() if s} <= {n for n, _ in broker.stops()}
+
+
+def test_another_clients_stop_on_a_line_of_the_other_market_is_named_and_does_not_bar_this_markets_run(  # noqa: E501 - the box names its check by this name
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stop = "{}: an order resting at the broker to SELL 486 (STP, P, client 9): not the desk's own"
+    _world(monkeypatch, found=(stop.format("SPY"),))
+    assert _run(tmp_path, MON, "london") == 0
+    assert "Left, on the other market's lines: SPY: an order resting" in capsys.readouterr().out
+    _world(monkeypatch, found=(stop.format("VUAG"),))
+    assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
+    assert (
+        "NOT BEGUN, nothing sent: the paper account is not quiet: VUAG" in capsys.readouterr().out
+    )
+
+
+def test_a_stop_step_after_a_withdrawn_sale_leaves_the_earlier_shares_stop_resting(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """17 Dec: only the run's own stop goes to settle, never a withdrawn sale's share's."""
+    listed, run = LISTED["VUAG"], _plan(monkeypatch)
+    n, name = run.second.quantity, f"{ID.format(3)}-stop"
+    paid = Fill("0001", ID.format(3), "VUAG", n, Decimal("110.004"), MON.date())
+    book._record(tmp_path, [paid])
+    earlier, mine = SimpleNamespace(ref="earlier-stop"), SimpleNamespace(ref=name)
+    monkeypatch.setattr(paper, "read", lambda _door: None)
+    monkeypatch.setattr(placing, "on", lambda *_: (Decimal(n + 1), [earlier, mine]))
+    monkeypatch.setattr(placing.Paper, "fills", lambda _: (paid,))
+    settled = list[tuple[object, ...]]()
+    monkeypatch.setattr(placing.Paper, "settle", lambda _, *asked: settled.append(asked))
+    door = paper.Door(conformance.CLIENT)
+    adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
+    assert isinstance(listed, Listing)
+    conformance._raised(adapter, tmp_path, listed, lambda _s: None, door)(run.second)
+    assert [stops for _, _, stops, _ in settled] == [[mine], [mine]]

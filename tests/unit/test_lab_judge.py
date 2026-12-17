@@ -17,6 +17,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_crash,
+    judge_final,
     judge_luck,
     judge_market,
     judge_rung_costs,
@@ -33,6 +34,7 @@ from lab import (
 )
 from lab.judge import PLANTED, Answer, Rung
 from lab.judge_kept import Store
+from lab.judge_planted import planted_market
 from lab.worlds import (
     BROKEN,
     FALSE,
@@ -560,6 +562,32 @@ def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_e
         raw = [judge_rung_market.planted(sd, kind)[0] for sd in seeds]
         luck = sum(judge_luck.stand(m.book[m.first :]) >= 2 for m in raw)
         assert luck >= 150 and got[kind] <= 10, ("PF47 PF48: it earns on its own book", kind)
+
+
+def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at_the_frozen_rates() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """Over 200 seeded worlds each, read from the whole ladder's final answer with a crash named in
+    a held spell: no edge passes in at most 2 and reaches the paper trial in at most 10; one that
+    only rides the market reaches the trial or better in at most 12; a silent rung is a fault."""
+    first = 84 * 12 * 3 + 2
+    crash = [judge_crash.Crash("planted", first, first + 30)]
+    better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
+    got = {
+        kind: [judge_final.answer(make(s), crash, s) for s in range(200)]
+        for kind, make in (
+            ("none", lambda s: planted_market(s, 0.0)),
+            ("rides", judge_final.riding),
+        )
+    }
+    none, rides = ([g.verdict for g in v] for v in got.values())
+    assert none.count(judge_final.Verdict.PASSED) <= 2
+    assert sum(v in better for v in none) <= 10
+    assert sum(v in better for v in rides) <= 12
+    said = judge_final.asked(planted_market(0, 0.0), crash, 0.25)
+    del said["walk"]
+    with pytest.raises(judge_final.Silent, match="walk"):
+        judge_final.final(judge_final.STRATEGY_RUNGS, said)
 
 
 def test_a_rise_before_a_line_joins_changes_nothing() -> None:
