@@ -202,6 +202,8 @@ def _trades_priced(
     at = {bar.day: n for n, bar in enumerate(read)}
     spec = rulebook.specs().get(record.key.cell.strategy.partition("[")[0])
     price = _PRICE[Holding.NEXT_OPEN if spec is None else spec.holding]
+    if spec is not None and spec.underlying not in (None, record.key.cell.line.underlying):
+        return ()  #: a row for one underlying buys no other's line, whatever its ticker
     done = [t for t in record.trades if at[t.bought] + 1 < len(read)]  #: its buy filled
     with localcontext(ARITHMETIC):
         return tuple(price(record.key.cell, t, read, at, settings, rates) for t in done)
@@ -297,7 +299,9 @@ def _overnight(
     decision = Decision(c.strategy, line.symbol, trade.bought, Action.BUY)
     order = orders.size(decision, line, close.close, rate(line, rates, close.day), settings, {})
     buy = (Leg.BUY, close.close, close.day)
-    return _priced(line, rates, order, trade, buy, _at_open(morning, order.stop))
+    spec = rulebook.specs().get(c.strategy.partition("[")[0])
+    quoted = spec is not None and spec.underlying is not None  #: one underlying: its quoted spread
+    return _priced(line, rates, order, trade, buy, _at_open(morning, order.stop), quoted=quoted)
 
 
 def _same_day(
@@ -335,12 +339,13 @@ def _priced(
     buy: Fill,
     sale: Fill,
     marked: bool = False,
+    quoted: bool = False,
 ) -> Priced:
     """Both legs' values and every cost in pounds at each one's day's rate, and the return had
-    the stop sold it on the sale's day (G2)."""
-    paid, buying = leg(line, rates, order.quantity, *buy)
-    received, selling = leg(line, rates, order.quantity, *sale)
-    at_stop, stopping = leg(line, rates, order.quantity, Leg.STOP, order.stop, sale[2])
+    the stop sold it on the sale's day (G2); `quoted` charges the line's quoted spread."""
+    paid, buying = leg(line, rates, order.quantity, *buy, quoted=quoted)
+    received, selling = leg(line, rates, order.quantity, *sale, quoted=quoted)
+    at_stop, stopping = leg(line, rates, order.quantity, Leg.STOP, order.stop, sale[2], quoted)
     ifstopped = (at_stop - paid - (buying + stopping).total) / paid
     held = (buy[2], sale[2])
     return Priced(trade, order.quantity, paid, received, buying + selling, held, ifstopped, marked)
