@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import random
 import time
+import weakref
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import product
 from pathlib import Path
+from typing import Any
 
 import pytest
 from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
@@ -23,11 +27,26 @@ from test_lab_plateau import (  # noqa: F401 - the fixture is used by name
     _verdict,
 )
 from test_lab_rung import FREE, line_of
+from test_lab_rung import _walk as _prices
 
 from desk.lines import LINES, Line
-from lab import batch, cell, plateau, presets, rulebook, rung, sweep, trawl, trawl_board
+from desk.strategy import STRATEGIES
+from lab import (
+    batch,
+    cell,
+    plateau,
+    presets,
+    rulebook,
+    rung,
+    sweep,
+    trawl,
+    trawl_board,
+    trials,
+    tune,
+)
 from lab.cell import Cell, Key, Trade
 from lab.folds import Fold, Walked
+from lab.ladder_set_trawl import BOARD, TRIALS
 from lab.plateau import Grid, Setting
 from lab.rung import Priced, Verdict
 from lab.trawl_board import Refused, Winner
@@ -50,6 +69,10 @@ def _tried(days: tuple[int, int] = TEN_YEARS) -> dict[Setting, Verdict]:
 
 
 def _walk(verdict: Verdict) -> Walked[Verdict]:
+    return Walked((Fold(verdict, verdict),))
+
+
+def _walks(verdict: Any) -> Walked[Any]:
     return Walked((Fold(verdict, verdict),))
 
 
@@ -289,3 +312,97 @@ def test_a_lines_winner_chooses_its_plateau_once(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(plateau, "choose", counted)
     won = trawl_board.judge("row", GRID, _tried(), SEVEN_AND_FORTY, _walk, lambda v: v)
     assert isinstance(won, Winner) and won.setting == ("30", "30") and len(asked) == 1
+
+
+class _Held(trawl_board.Pool):
+    """The board before the cut: every line's verdicts held whole beside the pool."""
+
+    def __init__(self, again: Any) -> None:
+        super().__init__(again)
+        self.kept: list[tuple[Line, Mapping[Setting, Verdict]]] = []
+
+    def add(self, line: Line, surface: Mapping[Setting, Verdict]) -> None:
+        super().add(line, surface)
+        self.kept.append((line, surface))
+
+    def at(self, setting: Setting) -> dict[str, Verdict]:
+        return {f"{n.symbol}.{n.venue}": s[setting] for n, s in self.kept}
+
+
+def test_the_board_read_back_from_the_winners_journals_is_the_same_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book, planned, register, kept, taken = _pass(tmp_path, monkeypatch)
+    names = [line.symbol for line in planned.cells]
+
+    def crowned(_: Any = None) -> Any:
+        return (
+            lambda r: _world(
+                r.key.cell.line.symbol,
+                0.0004,
+                names.index(r.key.cell.line.symbol),
+                r.key.cell.strategy,
+            ),
+            _walks,
+            lambda v: v,
+            lambda _l: (_walks, lambda v: v),
+        )
+
+    reads: Counter[Path] = Counter()
+    real = trawl_board.outcomes
+    monkeypatch.setattr(trawl_board, "outcomes", lambda p: (reads.update([p]), real(p))[1])
+    trawl.board(book, planned.cells, register, kept, crowned(), (), taken)
+    pooled_way, twice = (tmp_path / BOARD).read_bytes(), dict(reads)
+    reads.clear()
+    monkeypatch.setattr(trawl_board, "Pool", _Held)
+    trawl.board(book, planned.cells, register, kept, crowned(), (), taken)
+    assert pooled_way == (tmp_path / BOARD).read_bytes()
+    assert json.loads(pooled_way)["generic"], "a winning pooled row is the one that reads back"
+    stops = {c.strategy.partition("|")[2] for cells in planned.cells.values() for c in cells}
+    assert set(reads.values()) == {1}  # held whole: each journal read once
+    assert set(twice.values()) == {1 + len(stops)}  # pooled: read again once per stop that won
+
+
+def _pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """A quick pass run and its journals kept: the book, plan, register, journals, lines taken."""
+    monkeypatch.setattr(cell, "STRATEGIES", STRATEGIES)  # the five, not the file's any-rule double
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    lines, register, kept = (
+        tuple(line_of(s) for s in ("VUSA", "ISF", "EQQQ", "VUAG")),
+        tmp_path / TRIALS,
+        tmp_path / "quick",
+    )
+    earns = _prices(7, 0.012)
+    planned = trawl.plan(book, presets.Preset.QUICK, lines, earns[0].day, earns[-1].day)
+    trials.start(register)
+    done: tune.Report[Line] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+    trawl.run(planned, presets.Preset.QUICK, register, tmp_path, tmp_path, lambda *_: done)
+    for line, cells in planned.cells.items():
+        sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+        batch.run(cells, lambda _line: earns, sweep.journal(kept, line))
+    return book, planned, register, kept, {f"{line.symbol}.{line.venue}" for line in lines}
+
+
+def test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Judging a new line finds no verdict of an earlier line alive: each is pooled and let go."""
+    book, planned, register, kept, taken = _pass(tmp_path, monkeypatch)
+    lines = tuple(planned.cells)
+    held: dict[str, list[weakref.ref[Verdict]]] = {}
+    alive: list[int] = []
+
+    def passes(record: Any) -> Verdict:
+        symbol = record.key.cell.line.symbol
+        if symbol not in held:  # a line's first cell: every earlier line is pooled by now
+            gc.collect()
+            alive.append(sum(r() is not None for refs in held.values() for r in refs))
+        made = _world(symbol, 0.0004, len(held) - (symbol in held), record.key.cell.strategy)
+        held.setdefault(symbol, []).append(weakref.ref(made))
+        return made
+
+    crowned = (passes, _walks, lambda v: v, lambda _l: (_walks, lambda v: v))
+    trawl.board(book, planned.cells, register, kept, crowned, (), taken)
+    assert alive == [0] * len(lines)
+    board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+    assert [(w["line"], w["kind"]) for w in board["generic"]] == [("ALL", "generic")]
