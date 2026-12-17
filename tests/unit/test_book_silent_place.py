@@ -22,7 +22,9 @@ class _Silent(Pretend):
     """The gateway takes the order, then says nothing; its look answers or stays silent too."""
 
     def __init__(self, looks: bool, fails: type[Exception] = TimeoutError) -> None:
-        super().__init__({A: (Bar(TUE, *map(Decimal, (50, 51, 49, 51)), 1),)}, {})
+        super().__init__(
+            {A: (Bar(TUE, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1),)}, {}
+        )
         self.looks, self.fails = looks, fails
 
     def place(self, order: Order | Sale) -> Report:
