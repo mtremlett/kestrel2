@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -176,3 +177,24 @@ def test_every_restopping_broker_moves_one_sides_stop_alone() -> None:
     assert tuple(broker.stops()) == (("A", 10),)
     broker.cancel_stop("A")
     assert not tuple(broker.stops())
+
+
+def test_a_limit_order_fills_at_its_price_rests_short_of_it_and_is_cancelled() -> None:
+    def limit(order_id: str, price: str) -> Order:
+        return replace(_order(order_id), limit=Decimal(price))
+
+    broker = _broker()
+    reached, short, away = (
+        broker.place(limit(i, p)) for i, p in (("l-1", "49"), ("l-2", "48"), ("l-3", "40"))
+    )
+    assert reached.fills[0].price == 49 and reached.reason is None, "the low reached its limit"
+    assert short.fills == () == away.fills and "working" in str(short.reason)
+    assert broker.working() == ("l-2", "l-3") and broker.cancel() == ("l-2", "l-3")
+    again = _broker(None, limit("l-2", "48"))
+    again.open(TUE)  #: a resting buy fills at Tuesday's open, at or better than its limit
+    filled = again.report("l-2")
+    assert filled and filled.fills[0].price == 48 and again.working() == ()
+    sale = again.place(replace(Sale("s-1", A, 10), limit=Decimal(60)))
+    assert sale.fills == () and again.working() == ("s-1",), "a sale waits for its price"
+    with pytest.raises(ValueError, match="limit"):
+        replace(_order("x"), limit=Decimal(0))
