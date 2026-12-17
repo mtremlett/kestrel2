@@ -336,9 +336,21 @@ def _place(
             if isinstance(error, Refused):  #: the note stays for _settle; a refusal never arrived
                 going.unlink()
             raise
+        if isinstance(error, TimeoutError) and _held(broker, order):
+            words = f"{order.order_id}: no answer to the place; the broker holds it"
+            raise Disconnected(words) from error
         report = _disagreed(root, broker, order, error, tell, judged)
     going.unlink()
     return report
+
+
+def _held(broker: Broker, order: Order | Sale) -> bool:
+    """A place the broker never answered: asked once for the order by its number. True when it
+    holds it (the note stays for the next step); a look that gets no answer either is False."""
+    try:
+        return broker.report(order.order_id) is not None
+    except (OSError, ValueError):  #: a look that fails (silent, cut short, refused) is no answer
+        return False
 
 
 def _disagreed(
