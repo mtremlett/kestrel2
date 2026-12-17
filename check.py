@@ -75,18 +75,40 @@ def lived(path: Path) -> bool:
 def changed_tests(paths: list[str]) -> list[str]:
     """The unit test files of the changed paths, each once, in order: a module of desk/ or lab/
     brings tests/unit/test_<stem>*.py (test_lab_<stem>*.py for lab/), a changed unit test file
-    itself; a module the world is lived on brings the lived world too (RB-178: it went red
-    on GitHub for #5264, 13 Dec, and was never picked here); anything else brings none."""
+    itself; a docs/*.md file the unit tests that name it; a module the world is lived on brings
+    the lived world too (RB-178: red on GitHub for #5264, 13 Dec); anything else brings none."""
     unit, found = ROOT / UNIT_DIR, dict[str, None]()
     for path in map(Path, paths):
         prefix = PACKAGES.get(path.parent.as_posix()) if path.suffix == ".py" else None
         if path.parent.as_posix() == UNIT_DIR and path.name.startswith("test_"):
             files = [ROOT / path] if (ROOT / path).is_file() else []
+        elif plan_only([path.as_posix()]):  #: a doc's tests are the unit tests that read it
+            files = [f for f in sorted(unit.glob("test_*.py")) if path.name in f.read_text("utf-8")]
         else:
             files = sorted(unit.glob(f"{prefix}{path.stem}*.py")) if prefix else []
         found |= dict.fromkeys(f.relative_to(ROOT).as_posix() for f in files)
         found |= {LIVED: None} if lived(path) else {}
     return list(found)
+
+
+def plan_only(paths: list[str]) -> bool:
+    """A change of docs/*.md files alone (his 17 Dec: "Plan-only changes skip the unit tests on
+    GitHub, guarded so no unit test reads the docs"): its unit step runs only their readers."""
+    return bool(paths) and all(re.fullmatch(r"docs/[^/]+\.md", p) for p in paths)
+
+
+def readers_only(paths: list[str], part: int) -> list[Step]:
+    """A plan-only pull request's unit share: the first runs the docs' readers, the rest nothing."""
+    tests = changed_tests(paths) if part == 1 else []
+    print(f"plan-only change ({', '.join(paths)}): share {part} runs {len(tests)} reader files")
+    return [("unit", ["pytest", "-q", "-n", "auto", *tests])] if tests else []
+
+
+def share(command: list[str], part: int, parts: int) -> list[Step]:
+    """One unit share: on a plan-only pull request its docs' readers alone; on main, every test."""
+    if os.environ.get("GITHUB_BASE_REF") and plan_only(paths := changed()):
+        return readers_only(paths, part)
+    return [("unit", shard(command, part, parts))]
 
 
 def changed_steps(paths: list[str]) -> list[Step]:
@@ -374,7 +396,7 @@ def main(argv: list[str] | None = None) -> int:
         part, parts = (int(x) for x in args.shard.split("/"))
         if args.only != "unit" or not 1 <= part <= parts:
             parser.error("--shard I/N needs --only unit and 1 <= I <= N")
-        steps = [("unit", shard(steps[0][1], part, parts))]
+        steps = share(steps[0][1], part, parts)
 
     results: list[tuple[str, int, float]] = []
     with turn() if steps is FULL else contextlib.nullcontext():

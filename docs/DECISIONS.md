@@ -3734,9 +3734,9 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 His words, Fri 11 Dec 11:47: "yes, take all four recommendations". OPS-11: a secret scan in the check, every tracked file, one line at a time, naming file, line and kind, never the secret. No lane owns tests/guards, so this seat built it. Driven (A7): a private key and AWS, GitHub, model, Slack, Telegram and Google keys planted in README.md, red naming 7 lines; removed, green. TST-11: standing, met by the duplicate-body and unused-definition ratchets. STR-05 and REG-02 return after FIRST-LIGHT 10 of 10, not the A-GATE.
 Check: tests/guards/test_guards.py::test_no_secret_is_committed
 
-## 2026-12-11 — Seats hand over at 55% (his five token savings)
-His words, Fri 11 Dec 12:3x: "yes, take all five token savings". A seat hands over at 55%, not 70: each turn re-reads its history. No Fable unless he names it. Driven: drive_relay red 3 on 70, green on 55.
-Check: drive: drive_relay
+## 2026-12-17 — Plan-only changes run only their docs' unit readers (his words)
+His words, Thu 17 Dec: "Plan-only changes skip the unit tests on GitHub, guarded so no unit test reads the docs." Main runs all.
+Check: tests/guards/test_workflow.py::test_a_changed_doc_runs_every_unit_test_that_reads_it
 
 ## 2026-12-11 — The runner restarts as soon as new code is swept green (his "Drop the daily cap")
 His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the once-an-hour spacing? i told you to chain work to avoid any unecessary pauses." Why: in the build-out each runner fix waited for midnight once four restarts were spent (11 Dec, the hourly rebuild 4ce603c). Kept, none of them a time: a restart only onto new code whose full sweep is green, never twice onto one commit, never with a step half done. Built in the runner by #858, rounds.refuse_restart.
