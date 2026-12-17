@@ -168,3 +168,33 @@ def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold
     conformance._caught_up(odd, told, account("223"), paper.Door(223), MON)  # type: ignore[arg-type]
     assert book.positions(odd) == {"VUAG": 486}
     assert [f.execution_id for f in book.fills(odd)] == ["orphan-20261116-VUAG"]
+
+
+def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account_found_quiet(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """17 Dec: the book holds 1372 SMGB, the run's own stop is for 1371: the run sells the lot
+    (the stop goes with the sale) and finds the account quiet."""
+    root, held = tmp_path / "conformance", {"SMGB": 1372}
+    stop = paper.Resting(
+        "1", "7", "223", "DU1", "SMGB", "SELL", Decimal(1371), "STP", "9", OLD,
+        "PreSubmitted", Decimal(1371), Decimal(100),
+    )  # fmt: skip
+    smgb = paper.Account((paper.Holding("DU1", "SMGB", "STK", "GBP", Decimal(1372)),), (stop,))
+    reads = {"account": smgb}
+    monkeypatch.setattr(paper, "read", lambda _door: reads["account"])
+    monkeypatch.setattr(listing, "kept", lambda *_: {})
+    monkeypatch.setattr(book, "positions", lambda _root, *_: dict(held))
+    monkeypatch.setattr(book, "collect", lambda *_: None)
+
+    def send(at: Path, _broker: object, order: Sale, _room: object) -> SimpleNamespace:
+        clearance.require(at, MON, order.order_id)
+        held.clear()
+        reads["account"] = paper.Account((), ())
+        return SimpleNamespace(order_id=order.order_id, filled=1372)
+
+    monkeypatch.setattr(book, "send", send)
+    door = paper.Door(223)
+    said = conformance._settled(root, None, door, smgb, MON)  # type: ignore[arg-type]
+    assert said == ("20261113-conf8lse1005-SMGB: sold 1372 of 1372 SMGB",)
+    assert clearance.check(root, MON, door).found == ()
