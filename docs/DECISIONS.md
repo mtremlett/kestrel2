@@ -1604,28 +1604,24 @@ Not done, left in the lane's book: a rule with an author's figure still has its 
 
 ## MONEY
 
-This lane's decisions are in `docs/lanes/money.md`; its scribe writes there (from
-14 November 2026, 21:04) and moves there any entry that lands below.
+Each lane's decisions are in `docs/lanes/<lane>.md`; its scribe writes there (from 14 November
+2026, 21:04) and moves there any entry that lands below. This lane's: `docs/lanes/money.md`.
 
 ## DATA
 
-This lane's decisions are in `docs/lanes/data.md`; its scribe writes there (from
-14 November 2026, 21:04) and moves there any entry that lands below.
+This lane's: `docs/lanes/data.md`.
 
 ## PAPER
 
-This lane's decisions are in `docs/lanes/paper.md`; its scribe writes there (from
-14 November 2026, 21:04) and moves there any entry that lands below.
+This lane's: `docs/lanes/paper.md`.
 
 ## GRID
 
-This lane's decisions are in `docs/lanes/grid.md`; its scribe writes there (from
-14 November 2026, 21:04) and moves there any entry that lands below.
+This lane's: `docs/lanes/grid.md`.
 
 ## RUNGS
 
-This lane's decisions are in `docs/lanes/rungs.md`; its scribe writes there (from
-14 November 2026, 21:04) and moves there any entry that lands below.
+This lane's: `docs/lanes/rungs.md`.
 
 ### R-RUNNER-107 — the master and the calendars agree (DATA, 15 November 2026)
 
@@ -3782,6 +3778,7 @@ His words, 17 Dec: "list everything these top firms do and card each one", "yes 
 Why: the ceiling counted goals and cards waiting for a date (11 of 20) and stood within two of the count, so five lanes shared two places and GRID and PAPER stood idle. Options: (a) raise it card by card, as on 11, 12 and 13 Dec; (b) count only what a lane may start, at most five a lane: chosen. A card still needs its outcome and its evidence.
 Merged here, each beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add": the rises of 12 and 13 Dec for the set-of-ten, audit and desk cards, and one refusal for every buy.
 Driven (A7): a ceiling of 26 is red; a card given `waits:` takes no place; 26 cards a lane may start are red.
+His words, 17 Dec: "card all of these enhancements so we do not forget" and "please do not forget to card all of them to land ultimately in code, in gates, in goals, in loops": max_open_plan_boxes 27 -> 39, twelve cards (the methods the ladder lacks, two intraday strategies, the register of all 28 and the two the new ladder does not tell); 22 ticked DATA boxes cut for their room.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-13 — No third patch

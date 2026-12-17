@@ -149,27 +149,13 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **A cell of the live store that no source can give a bar for stops being asked again every pass, so the greenkeeper job stops reading red over cells nobody holds**
       {id: data-cell-no-source-holds-rests; outcome: fl; evidence: job-greenkeeper; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_intraday_cell_no_source_holds_rests_until_a_new_bar_is_due_while_a_link_fault_is_asked_again}
 
-- [x] **A held row with no bar in it is counted apart by the hot check, never as a cell short of its bars**
-      {id: data-hot-check-empty-row-not-short; outcome: fl; evidence: job-store-hot; files: lab/store_hot.py, tests/unit/test_lab_store_hot.py; check: tests/unit/test_lab_store_hot.py::test_a_held_row_with_no_bar_is_told_empty_and_never_counted_short}
 
-- [x] **A free-archive close given in dollars for a London line never replaces the desk's own day**
-      {id: data-archive-dollar-close-never-taken; outcome: fl; evidence: his-2026-12-14; files: desk/backfill.py, tests/unit/test_backfill.py; check: tests/unit/test_backfill.py::test_an_archive_close_in_dollars_never_replaces_a_london_day_and_a_taken_one_is_mended}
 - [x] **The tickers the operator named on 14 December are on the desk's list, priced on every span**
       {id: data-operator-tickers-14-dec; outcome: fl; evidence: his-2026-12-14; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_with_why_not}
-- [x] **A line the store never held is told to its caller alone, so a job's red line is its own fault and not IWN**
-      {id: data-read-thread-tells-once; outcome: fl; evidence: his-2026-12-12; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_line_never_held_is_refused_to_its_caller_and_nothing_is_printed}
-- [x] **Each line of the quality record says when it was written** (GOV-13 OPS-04)
-      {id: data-quality-record-says-when; outcome: fl; evidence: his-2026-12-12; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_every_line_of_the_quality_record_ends_with_the_runs_own_time_green_or_red}
-- [x] **A resident keeper holds the US lines' trade streams**
-      {id: data-us-stream-keeper; files: desk/keeper.py, desk/keeper_live.py, desk/live.py, tests/unit/test_keeper_live.py; after: paper-us-rtvolume-door; check: tests/unit/test_keeper_live.py::test_a_resident_stream_keeps_each_us_lines_ended_minutes_on_its_own_client_id}
-- [x] **In session a US line's five-minute bars come from its streamed minutes**
-      {id: data-us-five-from-stream; files: desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper.py, tests/unit/test_keeper_live_rounds.py; after: data-us-stream-keeper; check: tests/unit/test_keeper_live_rounds.py::test_a_us_session_whose_history_times_out_keeps_every_line_from_its_streamed_minutes}
 
 - [x] **The data hover says UNKNOWN when the broker cannot be reached**
       {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
 
-- [x] **The data hover is never green while the keeper's last round kept no line**
-      {id: data-hover-round-empty; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_round_that_kept_no_line_makes_the_hover_unknown}
 - [x] The rehearsal data in a file of its own (`tests/scenes/rehearsal.py`)
 - [x] The rehearsal data lengthened to about fourteen months, the five rules buying and
       selling in it on every clean line, its UK and US holidays respected; the spoilt line's
@@ -221,9 +207,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] The store's keeper: its cadence, a dated receipt for each run, a restart drill; each
       bar's source and arrival time kept (DQ-12, DQ-10)
       {id: data-keeper-receipts; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/bars.py, tests/unit/test_bars*.py, desk/keeper_receipt.py; after: data-kept-hot}
-- [x] The keeper's receipt is written and read under one lock: a reader holding the day's
-      19; the incident job:keeper:PermissionError of 23 Nov, whose SimCity replay waits on it) (DQ-12, R-RUNNER-484)
-      {id: data-keeper-receipt-lock; files: desk/keeper_receipt.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_receipt.py::test_a_reader_holding_the_receipt_never_refuses_the_keeper}
 - [x] The keeper never fails beside the greenkeeper (O205; coordinator 497, Thu 3 Dec 12:3x; his Telegram 2 and 3 Dec):
       {id: data-keeper-beside-greenkeeper; files: desk/history_write.py, desk/bars.py, desk/keeper_live.py, tests/unit/test_history_write.py, tests/unit/test_bars*.py, tests/unit/test_keeper*.py; check: tests/unit/test_history_write.py::test_a_keeper_round_lands_while_a_greenkeeper_write_is_in_flight}
 - [x] The keeper's roll never hangs on the hot database (O250 (a), O254 (i); coordinator 571, Fri 4 Dec): 17 keeper
@@ -231,10 +214,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **The keeper's five-minute round never touches the long database**
       {id: data-roll-from-lacking; files: desk/keeper_live.py, desk/bars.py, desk/bars_schema.py, tests/unit/test_keeper_live.py, tests/unit/test_bars.py; check: tests/unit/test_keeper_live.py::test_the_roll_copies_from_the_oldest_day_the_long_database_lacks}
       {id: data-round-no-roll; after: data-roll-from-lacking; files: desk/keeper.py, tests/unit/test_keeper_round_lock.py, tests/unit/test_keeper_roll.py; check: tests/unit/test_keeper_round_lock.py::test_a_held_lock_on_the_long_database_never_stops_a_keeper_round}
-- [x] **The greenkeeper never holds the long database across a pass**
-      {id: data-greenkeeper-line-at-a-time; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_never_holds_the_long_database_between_lines}
-- [x] **A greenkeeper pass ends inside its limit on the long database**
-      {id: data-greenkeeper-reads-its-days; files: desk/history_write.py, desk/bars.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_roll_reads_only_the_days_since_its_start}
 - [x] A bar rolled up that differs from the bar held for its moment is a finding said once, never a
       general rule pinned by a fixture row, never tuned on the live line) (DQ-12)
       {id: data-clash-said-once; files: desk/history_write.py, desk/keeper.py, tests/unit/test_history_write.py, tests/unit/test_keeper*.py; check: tests/unit/test_keeper_roll.py::test_a_round_writes_the_hour_the_five_minute_bars_complete_and_no_partial_span}
@@ -257,8 +236,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-ibkr-daily-newest; files: desk/keeper.py, desk/bars.py, tests/unit/test_keeper*.py, tests/unit/test_bars*.py; after: data-rollup-hot}
 - [x] The history database keeps the live day's five-minute and one-minute bars from every keeper round, not once at
       {id: data-history-fine; files: desk/keeper.py, desk/keeper_live.py, tests/unit/test_keeper*.py; after: data-ibkr-daily-newest}
-- [x] The history pull paces by bar size (coordinator 165, 23 Nov 21:4x): IBKR's sixty-requests-in-ten-minutes limit binds
-      {id: data-history-pacing; files: desk/history.py, tests/unit/test_history*.py; after: data-rollup-hot}
 - [x] No missing trading day: a line's gap on a day its venue traded (SPY 2022-09-28, ISF 2012-05-28 among
       {id: data-no-missing-day; files: desk/backfill.py, desk/venues.py, tests/unit/test_backfill.py, tests/unit/test_venues*.py; after: data-monitor; check: tests/unit/test_backfill.py::test_a_planted_missing_traded_day_is_filled_and_a_named_holiday_stays_empty}
 - [x] One silent broker step never stops the quality job (coordinator 523, 4 Dec; failure pattern 20): on 3 Dec
@@ -305,8 +282,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       checked against the broker's price of record each day once PAPER connects (DQ-03,
       DAT-07, DAT-01, DAT-02)
       {id: data-second-source; files: desk/archive.py, tests/unit/test_archive*.py, desk/quality.py, tests/unit/test_quality*.py; after: data-polite; check: tests/unit/test_quality.py::test_a_failing_feed_is_replaced_from_the_ranked_second_source}
-- [x] The broker's replaced days are found by key, never by walking every correction (O367, Fable audit 8 Dec: desk/bars.py
-      {id: data-correction-index; after: data-roll-from-lacking; files: desk/bars_schema.py, desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_the_broker_replaced_days_are_read_by_the_corrections_index_never_a_scan}
 - [x] Dividends and corporate actions: total-return history for the ladder, the paper
       profit and the hold-the-market yardstick (UNI-07)
       {id: data-dividends; files: desk/bars.py, tests/unit/test_bars*.py; check: tests/unit/test_bars.py::test_total_return_holds_dividend_events_and_splits}
@@ -337,8 +312,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
 - [x] **IBKR's 90 live streams and the measured ramp**
       {id: data-ibkr-streams; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; check: tests/unit/test_keeper_live.py::test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the_ramp}
-- [x] **The keeper's five-minute round and the minute round never share a gateway client id**
-      {id: data-keeper-own-client; files: desk/live.py, desk/keeper.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_every_job_that_talks_to_the_gateway_has_its_own_client_id}
 - [x] **A free collector, started now, before anything uses it:** (BIC-06 DAT-01)
       {id: data-collector; files: desk/collector.py, tests/unit/test_collector.py; after: data-polite; check: tests/unit/test_collector.py::test_earnings_dates_that_disagree_between_finnhub_and_alpha_vantage_are_flagged}
 - [x] **Every hole in the research store's daily history listed by one rule**
@@ -360,26 +333,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **TRAWL, the 2h bar** (LAD-13 STR-03)
       {id: data-trawl-2h; files: desk/spans.py, desk/rollup.py, tests/unit/test_spans.py, tests/unit/test_rollup.py; waits: 2026-12-03; check: tests/unit/test_rollup.py::test_two_hour_bars_roll_from_the_hour_inside_the_session}
 
-- [x] **The 2027 central-bank decision days in the one calendar** (BIC-06)
-      {id: data-events-2027; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_calendar_names_2027s_decision_days_from_the_banks_published_lists}
-- [x] **The 2024 and 2025 central-bank decision days in the one calendar** (BIC-06)
-      {id: data-events-2024-2025; files: desk/venues.py, tests/unit/test_venues.py; check: tests/unit/test_venues.py::test_the_calendar_names_2024s_and_2025s_decision_days_from_the_banks_published_lists}
-- [x] **Each line's earnings dates as the collector knew them at a moment** (BIC-06)
-      {id: data-earnings-as-known; files: desk/collector.py, tests/unit/test_collector.py; check: tests/unit/test_collector.py::test_an_earnings_date_told_after_a_moment_is_unknown_at_that_moment}
-- [x] **One events calendar, point in time, for rules and stops** (BIC-06)
-      {id: data-events-calendar; files: desk/events.py, tests/unit/test_events.py; after: data-earnings-as-known; check: tests/unit/test_events.py::test_a_day_with_earnings_and_a_bank_decision_names_both_as_known_then}
-- [x] **A canary bar compared across two sources before the open** (DQ-03 OPS-04)
-      {id: data-canary-two-sources; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_canary_close_apart_from_its_second_source_is_red_naming_both}
-- [x] **The morning audit re-reads only what changed**
-      {id: data-audit-unchanged; after: data-canary-two-sources; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_second_audit_with_nothing_changed_reads_no_lines_bars}
-- [x] **Every price database whole before the open** (OPS-04 TST-21)
-      {id: data-checksums-whole; files: desk/audit.py, tests/unit/test_audit.py; check: tests/unit/test_audit.py::test_a_corrupted_price_database_is_named_red_by_the_whole_check}
 
-- [x] **A stale store names the sessions it lacks**
-      {id: data-stale-sessions; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_stale_names_each_session_the_store_lacks}
 
-- [x] **A hole every source answers empty is named once, never a nightly RED**
-      {id: data-hole-answered-empty; files: desk/quality.py, desk/backfill.py, tests/unit/test_quality.py, tests/unit/test_backfill.py; check: tests/unit/test_quality.py::test_a_hole_every_source_answered_empty_is_named_never_red}
 
 - [x] A history ask that hears no bars within its own wait is that line's named fault, and the round keeps the lines
       {id: data-history-ask-deadline; files: desk/history.py, tests/unit/test_history.py; check: tests/unit/test_history.py::test_a_history_ask_that_hears_no_answer_in_its_wait_is_that_lines_named_fault}
@@ -2091,6 +2046,14 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-judge-together-read; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-size-read-recut; files: lab/judge_together.py, manifest/grid.toml, tests/unit/test_lab_judge_together.py; check: tests/unit/test_lab_judge_together.py::test_books_that_move_together_are_cut_alike_until_their_joint_fall_fits_and_unpaired_days_are_caught}
 - [x] **PLUMB 12a-i, the comparison: one strategy's daily account made again in the desk's own engine, and every day that differs named**
       {id: grid-judge-parity-read; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-together-read; files: lab/judge_parity.py, manifest/grid.toml, tests/unit/test_lab_judge_parity.py; check: tests/unit/test_lab_judge_parity.py::test_a_planted_strategys_account_is_the_desk_engines_own_to_the_penny_or_the_day_is_named}
+- [ ] **A search's best rule is believed only when it beats a named benchmark by Hansen's superior predictive ability test, never only zero** Must be true: the test is studentised and block-bootstrapped over the search's whole family; the benchmark is the line simply held over the same hours (for a night family, the plain night), named in the table.
+      Seen failing: 17 Dec, the gap search's winners on 3AMD made 95 bp a night unseen yet less than simply holding every night.
+      Done when: the test plants a family whose best only equals holding and sees it refused, and one with a true edge over holding and sees it pass.
+      {id: grid-search-beats-its-benchmark; outcome: ag; evidence: his-2026-12-17; files: lab/shuffled_search.py, tests/unit/test_lab_shuffled_search.py; check: tests/unit/test_lab_shuffled_search.py::test_a_best_rule_that_only_equals_holding_is_refused_and_a_true_edge_over_it_passes}
+- [ ] **Strategies that pass are combined into one book weighted by how much each moves and how little they move together, and the book is judged by the same ladder** Must be true: weights come from in-sample days only, each strategy's volatility and their correlation; the combined book faces every rung, its trials counted.
+      Seen failing: 17 Dec, MORNING MEND, NIGHT REBOUND and NIGHT GOLD trade different hours, and nothing judges them as one book.
+      Done when: the test plants two weak uncorrelated edges and sees the combined book's out-of-sample Sharpe above either alone.
+      {id: grid-passing-strategies-one-book; outcome: ag; evidence: his-2026-12-17; after: grid-search-beats-its-benchmark; files: lab/judge_together.py, tests/unit/test_lab_judge_together.py; check: tests/unit/test_lab_judge_together.py::test_two_weak_uncorrelated_edges_judge_better_as_one_book_than_either}
 
 ### The rungs lane's book
 
@@ -3221,6 +3184,46 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-judge-final-one-book-for-every-rung; outcome: ag; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-final-one-seed-every-rung; check: tests/unit/test_lab_judge_final.py::test_one_strategys_whole_final_answer_takes_under_a_quarter_second_and_matches_the_slow_one}
 - [ ] **Real prices start only when the whole ladder's final answers hold the frozen rates, not the nightly board** Re-cut of the set-aside box rungs-judge-whole-ladder-rates, whose door was left reading the nightly board. Must be true: the door that starts a set of real prices shuts and names the rung that refused most whenever the final answers of the planted strategies miss a frozen rate, and opens when they all hold; a rung broken on purpose shuts it. Seen failing: 17 Dec: the whole-ladder card ended blocked 15 times; the door still reads only the nightly board, so a rung broken on purpose can pass the night and the door open real prices with the final answer wrong. Done when: the test shows the door open on the shipped rungs, shut with a rung broken on purpose and naming that rung, and shut with a frozen rate missed, ending within the check's time on small planted markets.
       {id: rungs-judge-door-reads-final-answers; outcome: ag; files: lab/judge.py, tests/unit/test_lab_judge.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-ladder-passes-true-edges-at-frozen-rates; check: tests/unit/test_lab_judge.py::test_the_door_for_real_prices_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_answers}
+- [ ] **Two intraday strategies from the 17 Dec search go to the ladder: MORNING MEND (a US-priced line bought at 11:00 London after a falling morning, sold at 13:30 or a 1% stop) and NIGHT REBOUND (a line bought at the close of a day that opened with a gap down, sold at 10:30 next morning or a 1% stop)** Must be true: two catalogue rows; each records the variants it was picked from (34,335 on 3NVD; 5,544 a line) and is priced at each line's quoted spread.
+      Seen failing: 17 Dec research on IBKR one-minute bars: MORNING MEND, chosen on 3NVD's first 60% (71 bp a trade before costs, t 5.05, past luck's 4.0), held on the unseen 40% (38 bp, t 2.66) and on 3AMD and 3SMH; after a gap-down day a night beat an ordinary night on 3LGO, 3NVD, 3AMD and 3SMH in both halves, eight of eight, and after a gap-up day earned less.
+      Done when: the test plants a falling and a rising morning, and a gap-down and a gap-up day, and sees each row buy only its own case and sell at its time or its stop.
+      {id: rungs-morning-mend-and-night-rebound; outcome: ag; evidence: his-2026-12-17; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_morning_mend_and_night_rebound_each_buy_only_their_own_case_and_sell_at_their_time_or_stop}
+- [ ] **How much of a family's best is luck is told three ways: Holm's step-down over its winners, the share of its passes luck alone would give (Benjamini-Yekutieli), and its probability of backtest overfitting by combinatorially symmetric cross-validation (never per rule, as O314 refused)** Must be true: beside today's bound, each winner is kept or dropped by the step-down; the family's table names its false-pass share and its overfitting chance (its daily results cut in sixteen stretches, each half-and-half split's in-sample best ranked out of sample); no pass rule loosens.
+      Seen failing: 17 Dec, searches of 137,000 intraday variants had no figure for how many of their best were luck, and MUSK's 200 best in-sample variants made 49 bp a trade and lost 60 bp unseen.
+      Done when: the test plants a noise family with one true edge and sees the edge kept by the step-down, the noise's false share near its planted rate, a noise family's overfitting chance near one half or more and a planted edge family's near nought, and the old bound's answers unchanged.
+      {id: rungs-family-luck-told-three-ways; outcome: ag; evidence: his-2026-12-17; files: lab/luck.py, lab/search_pbo.py, tests/unit/test_lab_luck.py, tests/unit/test_lab_search_pbo.py, manifest/rungs.toml; check: tests/unit/test_lab_luck.py::test_a_family_names_its_false_share_and_overfitting_chance_and_the_step_down_keeps_a_planted_edge}
+- [ ] **The last twelve months of every line are a sealed vault: no search, rung or table reads them before a rule's final judgement, which reads them once** Must be true: every research read of prices ends a year before the newest bar unless the caller is the final judge; the final judge reads the vault once a rule and records it, and a second look is refused by name.
+      Seen failing: 17 Dec searches chose on 60% and judged on 40% that any later search may look at again.
+      Done when: the test plants a store with a year of vault and sees a search refused those days, the final judge read them once, and its second read refused.
+      {id: rungs-sealed-vault; outcome: ag; evidence: his-2026-12-17; files: lab/history_bars.py, lab/judge_final.py, tests/unit/test_lab_history_bars.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search}
+- [ ] **A search's whole grid is filed and dated before it reads one price, and a grid changed after a run is a new family whose trials are all counted** Must be true: the grid's settings are written to the family's register with the day before any price is read; a run whose grid differs from its filed one is refused, and a refiled grid adds its trials to the count.
+      Seen failing: 17 Dec, variants were added between runs while results were seen,.
+      Done when: the test files a grid, runs it, changes one setting, and sees the run refused until refiled, then both grids' trials counted.
+      {id: rungs-search-grid-filed-first; outcome: ag; evidence: his-2026-12-17; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_grid_changed_after_its_run_is_refused_until_refiled_and_both_are_counted}
+- [ ] **Each condition of a rule that passes is taken out in turn and the rule judged again, so a condition that adds no edge is named idle** Must be true: for a passing rule, every entry condition, filter and exit is dropped one at a time on the same days and costs; one whose loss leaves the edge inside its own error is named idle in the table.
+      Seen failing: 17 Dec, MORNING MEND's trigger touching the 9-minute average did no better than none at all on 3NVD.
+      Done when: the test plants a rule with one working and one idle condition and sees only the idle one named.
+      {id: rungs-idle-conditions-named; outcome: ag; evidence: his-2026-12-17; after: rungs-search-grid-filed-first; files: lab/ablation.py, tests/unit/test_lab_ablation.py, manifest/rungs.toml; check: tests/unit/test_lab_ablation.py::test_only_the_condition_that_adds_no_edge_is_named_idle}
+- [ ] **A promoted strategy's paper results are set each week against the range its backtest promised, and one outside it two weeks running is paused by name** Must be true: the range is the backtest's own weekly spread at the promotion, written then; the watch reads paper fills only, and its pause names the strategy, the weeks and the figures.
+      Seen failing: 17 Dec, a kill condition is judged once at promotion and nothing watches an edge fade afterwards.
+      Done when: the test plants a strategy inside its range for three weeks then under it for two and sees it paused only after the second.
+      {id: rungs-edge-decay-watch; outcome: ag; evidence: his-2026-12-17; after: rungs-idle-conditions-named; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_strategy_under_its_promised_range_two_weeks_running_is_paused_by_name}
+- [ ] **A second, simple judge learns from a rule's own past trades when its signal tends to work and sizes each trade by that chance, judged on unseen days only** Must be true: the second judge reads only what was known at each trade's moment, is fitted in-sample, and its sizing is told beside the rule's own, never on the desk until it passes the ladder.
+      Seen failing: 17 Dec, MORNING MEND won 52% to 60% of its trades, each trade the same size.
+      Done when: the test plants a rule whose wins come only on high-volume mornings and sees the sized book beat the flat one out of sample.
+      {id: rungs-trades-sized-by-their-chance; outcome: ag; evidence: his-2026-12-17; after: rungs-edge-decay-watch; files: lab/meta_label.py, tests/unit/test_lab_meta_label.py, manifest/rungs.toml; check: tests/unit/test_lab_meta_label.py::test_a_rule_whose_wins_come_on_one_kind_of_morning_is_better_sized_out_of_sample}
+- [ ] **Every research method the desk holds is pinned by one test, so none is lost: each of the 28 published methods of the 17 Dec review is named with how it acts (one of the five checks, a figure told beside the answer, a nightly job, the grid's search or a desk step), the module that does it and the test that fails without it, or the open card that will build it** Must be true: a method's module, its test or its card gone, or a card ticked with no module, turns the check red naming the method; the 28 (the published canon, read on main 17 Dec): the five checks (costs and taxes, luck over every trial, the years, the market's share, the block-drawn worst fall) and walk-forward; the trial register and effective trials; deflated Sharpe; the shuffle test; the search on shuffled history (the grid's trawl); the block bootstrap; the plateau; regimes and weather; thin never a pass; planted edges at frozen rates (the old noise-rate module runs nowhere); future-blind tests; survivorship; paper incubation; the nightly Monte Carlo; purged cross-validation and capacity (rungs-judge-tells-folds-and-capacity); unseen lines (rungs-judge-tells-unseen-lines); Holm, false discoveries and PBO; Hansen's SPA; the vault; the filed grid; each condition taken out; with the edge-decay watch, sizing by chance and one book (their cards). Financing is in a leveraged product's price.
+      Seen failing: 17 Dec: 17 of the 28 methods are built, but nothing holds the desk to them: purged cross-validation and capacity are asked only by the old ladder's rung map, the transfer to unseen lines only by a night job, and the noise pass rate by nothing that runs.
+      Done when: the test names all 28 with their homes, and each planted loss (a module renamed, a test deleted, an open card removed) is seen red by name.
+      {id: rungs-methods-register; outcome: ag; evidence: his-2026-12-17; files: tests/unit/test_lab_judge_final_methods.py; check: tests/unit/test_lab_judge_final_methods.py::test_every_published_method_has_a_home_that_does_it_and_a_test_or_an_open_card}
+- [ ] **The new ladder's answer tells, beside its five checks, the worst purged and embargoed fold and the most pounds the strategy can trade, as information, never a gate (his 12 Dec: every other rung is information)** Must be true: each figure is the built purged-fold and liquidity rungs' own judgement, never a copy; a figure that cannot be made is a fault said by name; the five checks' answers are unchanged.
+      Seen failing: 17 Dec: both rungs are built and tested, but only the old ladder's map asks them, so a strategy the new ladder passes is never told how its purged folds fared or what size its lines can take.
+      Done when: a planted strategy whose edge lives in one fold shows that fold's loss, and one on a thin line shows its capacity in pounds, beside the same PASS.
+      {id: rungs-judge-tells-folds-and-capacity; outcome: ag; evidence: his-2026-12-17; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_the_answer_tells_the_worst_purged_fold_and_the_capacity_beside_an_unchanged_pass}
+- [ ] **The new ladder's answer tells how a strategy's settings fared on lines it was never tuned on, as information beside its five checks** Must be true: the figure is the built transfer's own judgement, on lines outside those its settings were chosen on, each named; a strategy with no unseen line says so, never a pass.
+      Seen failing: 17 Dec research: MORNING MEND, chosen on 3NVD, earned on 3AMD and 3SMH never tuned on and was flat on MUSK and 3LGO; the new ladder never asks, and the transfer runs only as a night job on the old grid's tables.
+      Done when: a planted strategy that earns only on its own line is told flat on two unseen ones, and one with a true edge is told positive on both, beside an unchanged answer.
+      {id: rungs-judge-tells-unseen-lines; outcome: ag; evidence: his-2026-12-17; after: rungs-judge-tells-folds-and-capacity; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_the_answer_tells_each_unseen_lines_result_beside_an_unchanged_answer}
 
 ## Phase 5 — the edge
 
