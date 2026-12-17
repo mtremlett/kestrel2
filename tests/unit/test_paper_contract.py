@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 import test_placing as tp
-from test_paper import _account, _gateway
+from test_paper import _account, _but, _gateway, _order
 from test_reports import BOUGHT, BUY, DONE, END, IITU
 
 from desk import book, paper
@@ -93,3 +93,24 @@ def test_gateway_news_of_a_broken_link_after_an_order_is_unknown_and_the_kill_sw
     assert book.switch(root)[-1][1] is book.Switch.DRILLED  # and the kill switch is not turned on
     with pytest.raises(Disconnected, match="2110"):
         paper.other(["4", "2", "-1", "2110", "link broken", ""])
+
+
+def test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill_switch_stays_off(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The place's cancel goes unanswered; the account read again names the order."""
+    idle, paper_ = _account([tp.HELD], *tp.CHILD), tp._paper(tp._ready(tmp_path))
+    ended = [_but(DONE, 77, "Cancelled"), ("102",)]
+    start: list[Sequence[Sequence[str]]] = [[], tp.BARE, [tp.CHILD[1]], []]
+    # gone: among the day's ended ones, the send goes on as for any cancelled buy
+    _gateway(monkeypatch, *start, idle, ended, idle, ended, [END], idle, [tp.ENDED_42], silent=True)
+    assert "withdrawn by the desk" in str(paper_.place(tp.BUY_IT).reason)
+    # still working: Disconnected, which the send path keeps its note for, never the switch
+    working = _account([tp.HELD], *_order("41", "BUY MKT", tp.ID, "Submitted"))
+    _gateway(monkeypatch, *start, working, silent=True)
+    with pytest.raises(Disconnected, match=r"still lists it working; it is cancelled at the next"):
+        paper_.place(tp.BUY_IT)
+    # known nowhere: the silence itself, an unknown the switch is pulled for
+    _gateway(monkeypatch, *start, idle, [("102",)], silent=True)
+    with pytest.raises(TimeoutError):
+        paper_.place(tp.BUY_IT)
