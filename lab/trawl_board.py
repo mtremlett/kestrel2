@@ -162,24 +162,73 @@ def generic(
     trials: int,
     rerun: Rerun,
 ) -> Winner | Refused:
-    """The rule's one generic setting: its lines pooled setting by setting, the centre of the
-    pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused as
-    ticker-specific unless it passes by itself on LEAST_LINES lines."""
-    if len(by_line) < LEAST_LINES:
-        raise ValueError(f"row {row}: {len(by_line)} lines pooled, {LEAST_LINES} or more")
+    """The rule's one generic setting from every line's whole surface (`generic_pooled`)."""
     named = sorted(by_line)
     settings = {s for tried in by_line.values() for s in tried}
     pooled = {s: basket.pool([by_line[n][s] for n in named if s in by_line[n]]) for s in settings}
+
+    def at(setting: Setting) -> dict[str, Verdict]:
+        return {n: v for n in named for s, v in by_line[n].items() if s == setting}
+
+    return generic_pooled(row, grid, pooled, len(by_line), at, trials, rerun)
+
+
+def generic_pooled(
+    row: str,
+    grid: Grid,
+    pooled: Mapping[Setting, Verdict],
+    lines: int,
+    at: Callable[[Setting], Mapping[str, Verdict]],
+    trials: int,
+    rerun: Rerun,
+) -> Winner | Refused:
+    """The rule's one generic setting: its lines pooled setting by setting (`Pool`), the centre of
+    the pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused
+    as ticker-specific unless it passes by itself on LEAST_LINES lines. Only the centre's own
+    line by line verdicts are asked for, once (`at`: each line read again from its journal)."""
+    if lines < LEAST_LINES:
+        raise ValueError(f"row {row}: {lines} lines pooled, {LEAST_LINES} or more")
     centre = plateau.choose(grid, pooled)
     out = _pooled(row, centre, len(pooled), trials, rerun)
     if not isinstance(out, Winner):
         return out
-    at = {n: v for n in named for s, v in by_line[n].items() if tuple(map(str, s)) == out.setting}
-    carrier = max(at, key=lambda n: (at[n].t is not None, at[n].t or 0))
-    rest = [v for n, v in at.items() if n != carrier]
-    if len(at) < LEAST_LINES or not basket.pool(rest).passed:
+    each = at(centre.setting)
+    carrier = max(each, key=lambda n: (each[n].t is not None, each[n].t or 0))
+    rest = [v for n, v in each.items() if n != carrier]
+    if len(each) < LEAST_LINES or not basket.pool(rest).passed:
         return Refused(ALL, row, f"ticker-specific: carried by {carrier}", GENERIC)
-    return replace(out, lines=len(at))
+    return replace(out, lines=len(each))
+
+
+class Pool:
+    """A row's one stop, its lines pooled setting by setting as each is judged: the line's
+    verdicts are let go at once, each setting keeping only its trades (the pooled book) and a
+    verdict stripped of them, and the line only its place in the journal (`again` reads it
+    back, for the one setting that wins)."""
+
+    def __init__(self, again: Callable[[Line, Setting], Verdict]) -> None:
+        self.lines: list[Line] = []
+        self._again = again
+        self._thin: dict[Setting, list[Verdict]] = {}
+        self._trades: dict[Setting, list[tuple[Priced, ...]]] = {}
+
+    def add(self, line: Line, surface: Mapping[Setting, Verdict]) -> None:
+        """Pool a line's whole surface; the caller then lets it go."""
+        self.lines.append(line)
+        for setting, verdict in surface.items():
+            self._thin.setdefault(setting, []).append(replace(verdict, trades=()))
+            self._trades.setdefault(setting, []).append(verdict.trades)
+
+    def pooled(self) -> dict[Setting, Verdict]:
+        """Each setting's lines pooled (`basket.pool`), once, at the end."""
+        return {
+            s: basket.pool([replace(t, trades=b) for t, b in zip(self._thin[s], book, strict=True)])
+            for s, book in self._trades.items()
+        }
+
+    def at(self, setting: Setting) -> dict[str, Verdict]:
+        """Each pooled line's own verdict at one setting, read back from its journal."""
+        return {f"{n.symbol}.{n.venue}": self._again(n, setting) for n in self.lines}
 
 
 def _book(trades: Sequence[Priced]) -> list[tuple[date, float]]:

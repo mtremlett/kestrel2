@@ -286,7 +286,7 @@ def board(
     store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
     one. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
-    whole: dict[str, dict[str, dict[Line, Mapping[Setting, Verdict]]]] = {}  #: by row, stop, line
+    whole: dict[str, dict[str, trawl_board.Pool]] = {}  #: by row, stop: the lines pooled so far
     failed, journal = 0, partial(sweep.journal, kept)
     rows = families(book, register)
     refusals = unjudgeable(book)  # one proof a row
@@ -302,13 +302,14 @@ def board(
             one, short, tried = judged(
                 row, book[row], line, todo, read, family, judging, refusals.get(row)
             )
-            for stop, surface in tried.items():
-                whole.setdefault(row, {}).setdefault(stop, {})[line] = surface
+            again = partial(reread, row, book[row], cells, journal, judging[0])
+            keep(whole.setdefault(row, {}), line, tried, again)
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
                 one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
             one = luck_asked(one, book[row], tried, searched)
             made.append(one)
             failed += short
+            del tried
     made += pooled(book, whole, rows, refusals, judging, searched)
     trawl_board.write(register.parent / BOARD, made)
     won = sum(isinstance(one, trawl_board.Winner) for one in made)
@@ -321,7 +322,7 @@ def board(
 
 def pooled(
     book: Mapping[str, Spec],
-    whole: Mapping[str, Mapping[str, Mapping[Line, Mapping[Setting, Verdict]]]],
+    whole: Mapping[str, Mapping[str, trawl_board.Pool]],
     rows: Mapping[str, tuple[int, set[str]]],
     refusals: Mapping[str, str],
     judging: Judging,
@@ -436,7 +437,7 @@ def surface(
 def generic(
     row: str,
     spec: Spec,
-    by_stop: Mapping[str, Mapping[Line, Mapping[Setting, Verdict]]],
+    by_stop: Mapping[str, trawl_board.Pool],
     family: int,
     pooling: Pooling,
     refusal: str | None,
@@ -450,29 +451,64 @@ def generic(
         said = f"the first rung cannot judge it: {refusal}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
     return chosen(
-        [generic_stop(row, spec, by_line, family, pooling) for by_line in by_stop.values()]
-        or [generic_stop(row, spec, {}, family, pooling)]
+        [generic_stop(row, spec, pool, family, pooling) for pool in by_stop.values()]
+        or [generic_stop(row, spec, None, family, pooling)]
     )
 
 
 def generic_stop(
     row: str,
     spec: Spec,
-    by_line: Mapping[Line, Mapping[Setting, Verdict]],
+    pool: trawl_board.Pool | None,
     family: int,
     pooling: Pooling,
 ) -> trawl_board.Winner | trawl_board.Refused:
     """One stop's pooled surface of a ranged row: refused under two lines, a fault named."""
-    if len(by_line) < trawl_board.LEAST_LINES:
-        said = f"under {trawl_board.LEAST_LINES} lines with a whole surface: {len(by_line)}"
+    held = pool.lines if pool else []
+    if len(held) < trawl_board.LEAST_LINES or pool is None:
+        said = f"under {trawl_board.LEAST_LINES} lines with a whole surface: {len(held)}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
-    named = {f"{line.symbol}.{line.venue}": tried for line, tried in by_line.items()}
     try:
-        _, rerun = pooling(list(by_line))
-        return trawl_board.generic(row, tuple(spec.ranges.values()), named, family, rerun)
+        _, rerun = pooling(held)
+        grid, pooled = tuple(spec.ranges.values()), pool.pooled()
+        return trawl_board.generic_pooled(row, grid, pooled, len(held), pool.at, family, rerun)
     except JUDGING_FAULTS as why:
         said = f"{FAULT}{type(why).__name__}: {why}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
+
+
+def keep(
+    pools: dict[str, trawl_board.Pool],
+    line: Line,
+    tried: Mapping[str, Mapping[Setting, Verdict]],
+    again: Callable[[str], Callable[[Line, Setting], Verdict]],
+) -> None:
+    """A line's whole surfaces pooled into the row's stops, then let go by the caller: only
+    the journal's place is kept (`reread`)."""
+    for stop, surface in tried.items():
+        pools.setdefault(stop, trawl_board.Pool(again(stop))).add(line, surface)
+
+
+def reread(
+    row: str,
+    spec: Spec,
+    cells: Mapping[Line, Sequence[Cell]],
+    journal: Callable[[Line], Path],
+    judge: trawl_board.Judge,
+    stop: str,
+) -> Callable[[Line, Setting], Verdict]:
+    """A line's verdict at one setting of a row's stop, read back from its journal and judged
+    again: the line's results are never held beside the pool (`trawl_board.Pool`)."""
+    base = {v.setting: v.spec.name for v in variants.variants(spec)}
+
+    def again(line: Line, setting: Setting) -> Verdict:
+        name = f"{base[setting]}|{stop}" if stop else base[setting]
+        todo = [c for c in cells[line] if c.strategy == name]
+        last = trawl_board.outcomes(journal(line))
+        laid = trawl_board.laid(lambda _: last, {line: todo}, {row: spec}, judge)
+        return laid.tried[(f"{row}|{stop}" if stop else row, named(line))][setting]
+
+    return again
 
 
 def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging:
