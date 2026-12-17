@@ -762,3 +762,17 @@ def test_a_restart_at_any_step_and_a_repeated_send_leave_one_share_and_its_stop(
             parts._send(side, again)  # the same order again
         assert dict(broker.holdings()) == held
         assert {n for n, s in held.items() if s} <= {n for n, _ in broker.stops()}
+
+
+def test_another_clients_stop_on_a_line_of_the_other_market_is_named_and_does_not_bar_this_markets_run(  # noqa: E501 - the box names its check by this name
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stop = "{}: an order resting at the broker to SELL 486 (STP, P, client 9): not the desk's own"
+    _world(monkeypatch, found=(stop.format("SPY"),))
+    assert _run(tmp_path, MON, "london") == 0
+    assert "Left, on the other market's lines: SPY: an order resting" in capsys.readouterr().out
+    _world(monkeypatch, found=(stop.format("VUAG"),))
+    assert _run(tmp_path, MON + timedelta(minutes=30), "london") == 1
+    assert (
+        "NOT BEGUN, nothing sent: the paper account is not quiet: VUAG" in capsys.readouterr().out
+    )
