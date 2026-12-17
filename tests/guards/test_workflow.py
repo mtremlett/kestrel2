@@ -81,6 +81,16 @@ def test_the_required_check_is_green_only_when_every_step_is() -> None:
     assert 'test "${{ needs.step.result }}" = "success"' in job
 
 
+def test_the_fast_check_runs_its_guards_on_every_core() -> None:
+    """THE INNER LOOP STAYS QUICK (his 17 Dec: "the 'quick tests' are not quick"): the guards ran
+    one at a time, near a minute of every fast check; on every core the same guards take 23 s."""
+    steps = dict(_check_py().FAST)
+    assert steps["guards"][-2:] == [
+        "-n",
+        "auto",
+    ], f"the guards run one at a time: {steps['guards']}"
+
+
 def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     check = _check_py()
     changed = [

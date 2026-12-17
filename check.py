@@ -43,7 +43,7 @@ Step = tuple[str, list[str]]
 FAST: list[Step] = [
     ("format", ["ruff", "format", "--check", "."]),
     ("lint", ["ruff", "check", "."]),
-    ("guards", ["pytest", "tests/guards", "-q"]),
+    ("guards", ["pytest", "tests/guards", "-q", "-n", "auto"]),
 ]
 
 FULL: list[Step] = [
