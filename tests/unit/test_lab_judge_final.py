@@ -1,10 +1,11 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
+import numpy as np
 import pytest
 
-from lab import judge, judge_final
+from lab import judge, judge_book, judge_crash, judge_final
 from lab.judge_final import Said, Silent, Verdict, final
-from lab.judge_planted import planted_market
+from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
 from lab.judge_rung import Rung
 from lab.worlds import Plant
 
@@ -62,11 +63,40 @@ def test_the_final_answer_asks_the_market_and_walk_forward_rungs_of_the_strategy
     """No edge: refused with the market rung named; a true edge: refused by neither; a rung left
     silent is a fault by name."""
     names = judge_final.STRATEGY_RUNGS
-    none = judge_final.asked(planted_market(0, 0.0))
+    none = judge_final.asked(planted_market(0, 0.0), [], 0.25)
     got = final(names, none)
     assert got.verdict is Verdict.REFUSED and "market" in got.refused
-    edge = judge_final.asked(planted_market(0, 1.5))
-    assert final(names, edge) == (Verdict.PASSED, (), None)
+    edge = judge_final.asked(planted_market(0, 1.5), [], 0.25)
+    assert final(names, edge).refused == ("crash",)  # no crash named: untested, never survived
     del edge["walk"]
     with pytest.raises(Silent, match="walk"):
         final(names, edge)
+
+
+def _crashed(fall: float) -> PlantedMarket:
+    """A planted strategy whose line falls `fall` over 30 sessions of a held spell in year 12."""
+    m = planted_market(0, 1.5)
+    first = 84 * 12 * 3 + 2
+    cut = np.ones(len(m.closes))
+    cut[first : first + 30] = 1 - fall * np.linspace(0, 1, 30)
+    cut[first + 30 :] = 1 - fall
+    closes = np.rint(m.closes * cut[:, None]).astype(np.int64)
+    book = judge_book.run(closes, m.weights, PLANTED_CAPITAL, judge_book.Costs())
+    return PlantedMarket(closes, m.weights, book)
+
+
+def test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_untested_crash_is_never_a_pass() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """A book losing over a fifth of the capital in a named crash is refused naming the crash
+    rung; a milder one is not; one before trading is untested, never a pass."""
+    first = 84 * 12 * 3 + 2
+    crash = [judge_crash.Crash("planted", first, first + 30)]
+    deep = judge_final.crash_of(_crashed(0.9), crash, 1.0)
+    mild = judge_final.crash_of(_crashed(0.02), crash, 1.0)
+    assert not deep.passed and mild.passed
+    assert judge_final.crash_of(_crashed(0.9), crash, 0.01).passed  # the size scales the book
+    early = [judge_crash.Crash("early", 5, 40)]
+    assert not judge_final.crash_of(_crashed(0.02), early, 1.0).passed
+    got = final(judge_final.STRATEGY_RUNGS, judge_final.asked(_crashed(0.9), crash, 1.0))
+    assert "crash" in got.refused
