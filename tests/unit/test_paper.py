@@ -7,6 +7,7 @@ import io
 import re
 import socket
 import struct
+import time
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
@@ -553,3 +554,30 @@ def test_every_question_the_door_can_ask_is_asked_by_the_desk() -> None:
     for name in ("START", "ASK_HOLDINGS", "ASK_ORDERS", "ASK_BARS", "ASK_TRADES", "STOP_TRADES"):
         sends = re.findall(rf"\b{name}\b", text)
         assert len(sends) > 2, f"{name} is asked by no desk code"
+
+
+def test_a_broker_call_slower_than_half_its_limit_is_named_with_its_time_and_a_quick_one_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    link = SimpleNamespace(
+        makefile=lambda _mode: nullcontext(None),
+        sendall=print,
+        settimeout=print,
+        shutdown=print,
+        recv=lambda _n: b"",
+    )
+    monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(link))
+    now = [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(paper, "SLOWEST", {})
+    limit = max(7, paper.FILL_SECONDS + paper.SECONDS)
+
+    def quick(_wire: object, _send: object) -> None:
+        now[0] += limit / 10
+
+    def slow(_wire: object, _send: object) -> None:
+        now[0] += limit * 0.6
+
+    paper.dial(quick)
+    paper.dial(slow)
+    assert paper.slowing() == {slow.__qualname__: pytest.approx(limit * 0.6)}
