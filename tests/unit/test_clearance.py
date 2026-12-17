@@ -276,6 +276,26 @@ def test_a_line_the_conformance_door_will_sell_next_is_no_unstopped_difference_f
     assert wrong and "SELL 4" in wrong[0]  # a stop that is not its own is still named
 
 
+def test_a_conformance_line_whose_own_stop_covers_other_shares_is_settled_never_a_deadlock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """17 Dec, 49 runs refused: IITU held 1372 under the run's own stop for 1371, and the settling
+    sale (which cancels that stop first, then sells every share) was refused by the check naming
+    the very stop it clears. Through the conformance door its own line is settled whatever its own
+    stop covers; the desk's door still names the stop."""
+    row = "C1,20261113-conf3-AAPL,AAPL,10,171.5,2026-11-13"
+    (tmp_path / book.LEDGER).write_text(",".join(book.COLUMNS) + "\n" + row, encoding="utf-8")
+    client = clearance.CONFORMANCE[0]
+    nine = replace(OURS, client=client, shares=Decimal(9), left=Decimal(9))
+    short = Account((TEN,), (nine,))
+    answers = iter((LISTED, short, LISTED, short))
+    monkeypatch.setattr(listing, "read", lambda lines, _door: next(answers) if lines else {})
+    monkeypatch.setattr(paper, "read", lambda _door: next(answers))
+    assert clearance.check(tmp_path, NOW, paper.Door(int(client))).found == ()
+    desk = clearance.check(tmp_path, NOW + timedelta(hours=1), DOOR).found
+    assert desk is not None and desk[0] == STOP.format(0, 10) and "SELL 9" in desk[1]
+
+
 def test_the_us_conformance_runs_own_client_is_told_as_conformances_never_a_strangers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
