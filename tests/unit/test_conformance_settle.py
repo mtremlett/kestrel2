@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_conformance import (
+    FRI,
     MON,
     PRETEND,
     _run,
@@ -21,6 +22,7 @@ from test_conformance import (
 )
 
 from desk import book, clearance, conformance, conformance_parts, listing, paper
+from desk.broker import Fill
 from desk.orders import Refused, Sale
 
 OLD = "20261124-conf3lse1013-SMGB-stop"
@@ -122,3 +124,30 @@ def test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_be
 ) -> None:
     sold(monkeypatch, tmp_path, capsys)  # the sale unread, the broker's fills tell of it
     assert "VUAG" not in book.positions(tmp_path / "conformance")  # the book is flat again
+
+
+def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold(
+    tmp_path: Path,
+) -> None:
+    """15 Dec: 486 held under the run's own client's stop, every book empty: booked to the run's
+    own book (so the settling sale takes them); the same under another client's stop is left."""
+    held = paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(486))
+
+    def account(client: str) -> paper.Account:
+        stop = paper.Resting(
+            "1", "7", client, "DU1", "VUAG", "SELL", Decimal(486), "STP", "9", OLD,
+            "PreSubmitted", Decimal(486), Decimal(100),
+        )  # fmt: skip
+        return paper.Account((held,), (stop,))
+
+    root = tmp_path / "conformance"
+    said = conformance_parts.booked(root, account("223"), paper.Door(223), MON.date())
+    assert book.positions(root) == {"VUAG": 486}
+    assert said == ("VUAG: 486 held under this run's own stop, booked from the broker",)
+    quiet = tmp_path / "other"
+    assert conformance_parts.booked(quiet, account("222"), paper.Door(223), MON.date()) == ()
+    assert not book.positions(quiet)
+    real = Fill("e9", "20261113-conf3lse1005-VUAG", "VUAG", 486, Decimal(99), FRI)
+    again = tmp_path / "again"  # the buy is still told: its own fills are booked, never doubled
+    conformance_parts.booked(again, account("223"), paper.Door(223), MON.date(), [real])
+    assert book.positions(again) == {"VUAG": 486}
