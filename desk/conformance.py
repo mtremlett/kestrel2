@@ -341,8 +341,9 @@ def _caught_up(
     """The run's own book brought to the broker's word: shares under its own stop that no book
     records are booked (`booked`), then a fill of the run's own orders on a line it
     holds, which a read that timed out never recorded, is entered, and each is said."""
+    held = book.positions(root)  #: before `booked`: a line it stood in is never caught up again
     orphans = booked(root, account, door, now.date(), broker.fills())
-    held, seen = book.positions(root), {f.execution_id for f in book.fills(root)}
+    seen = {f.execution_id for f in book.fills(root)}
     new = [
         f
         for f in broker.fills()

@@ -164,7 +164,7 @@ def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold
     early = [Fill("e1", "20261113-conf3-VUAG", "VUAG", 500, Decimal(98), FRI)]
     early.append(Fill("e2", "20261113-conf4-VUAG", "VUAG", -14, Decimal(98), FRI))
     early.append(Fill("e3", "20261113-conf5-VUAG", "VUAG", -100, Decimal(98), FRI))
-    conformance_parts.booked(odd, account("223"), paper.Door(223), MON.date(), early)
-    assert [(f.execution_id, f.price) for f in book.fills(odd)] == [
-        ("orphan-20261116-VUAG", Decimal(100))
-    ]
+    told = SimpleNamespace(fills=lambda: early)
+    conformance._caught_up(odd, told, account("223"), paper.Door(223), MON)  # type: ignore[arg-type]
+    assert book.positions(odd) == {"VUAG": 486}
+    assert [f.execution_id for f in book.fills(odd)] == ["orphan-20261116-VUAG"]
