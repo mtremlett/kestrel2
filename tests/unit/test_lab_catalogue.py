@@ -144,7 +144,9 @@ def test_the_overnight_baseline_buys_every_close_and_holds_one_night() -> None:
     spec = rulebook.specs()["overnight_baseline"]
     day = rulebook.specs()["same_day_baseline"]  #: its twin for set GAP, sold at the day's close
     assert spec.holding is Holding.OVERNIGHT and day.holding is Holding.SAME_DAY
-    assert {spec.name, day.name} == NIGHTS and day.name not in ladder_epon.eponymous()
+    assert {spec.name, day.name} == NIGHTS - {
+        "night_gold"
+    } and day.name not in ladder_epon.eponymous()
     assert "row 101 of set-catalogue.md" in spec.source and spec.params["exit"] == {}
     assert "overnight_baseline" not in ladder_epon.eponymous()
     assert "after_one_night" not in BLOCKS
@@ -301,3 +303,30 @@ def test_the_videos_donchian_and_ema_rows_buy_stop_and_sell_and_epon_does_not_mo
             with pytest.raises(ValueError, match="gives"):
                 Spec.parse({"name": spec.name, **row, "cases": [mine]})
     assert not set(VIDEO_ROWS) & (set(RULES) | set(ladder_epon.eponymous()))
+
+
+def test_night_gold_buys_only_a_gold_line_at_the_close_and_sells_it_at_the_next_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Night gold is the baseline's night on a line whose reference data names gold, never one
+    picked by its ticker: a share line is never bought, a gold line is bought at each close and
+    sold at the next open, and one with no quoted spread is refused by name."""
+    from desk import orders  # noqa: PLC0415
+    from desk.orders import Settings  # noqa: PLC0415
+    from lab import rung  # noqa: PLC0415
+
+    spec = rulebook.specs()["night_gold"]
+    base = rulebook.specs()["overnight_baseline"]
+    assert spec.holding is base.holding and spec.params == base.params and spec.underlying == "GOLD"
+    gold, shares = (next(x for x in LINES if x.symbol == s) for s in ("3LGO", "VUSA"))
+    bars = _bars(1, 40)
+    days = [bar.day for bar in bars]
+    kept = cell.run(cell.Cell("night_gold", shares, days[0], days[-1]), bars)
+    assert rung.priced(kept, bars, Settings(Decimal(10_000)), {}) == ()
+    record = cell.run(cell.Cell("night_gold", gold, days[0], days[-1]), bars)
+    assert record.trades == tuple(map(cell.Trade, days, [*days[1:], None]))
+    with pytest.raises(ValueError, match="3LGO: no quoted spread"):
+        rung.priced(record, bars, Settings(Decimal(10_000)), {})
+    monkeypatch.setitem(orders.QUOTED, "3LGO", Decimal("0.0006"))
+    done = rung.priced(record, bars, Settings(Decimal(10_000)), {})
+    assert [p.held for p in done] == list(zip(days[:-1], days[1:], strict=True))
