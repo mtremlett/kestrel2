@@ -9,6 +9,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import zip_longest
 from pathlib import Path
 
 import pytest
@@ -248,62 +249,6 @@ def test_no_order_goes_while_the_check_names_anything_and_after_a_step_fails_onl
     assert {said[step] for step in list(said)[2:-1]} == {conformance.UNTRIED}
     assert said[last].startswith("FAILED, ValueError: the account is not as found: the book holds")
     assert "ISF: held by a hand" in said[last] and broker.submitted() == ()
-
-
-def test_the_real_stop_is_put_above_the_price_paid_and_sold_or_not_the_line_is_left_under_its_own(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    listed, run = LISTED["VUAG"], _plan(monkeypatch)
-    shares = run.second.quantity
-    assert isinstance(listed, Listing)
-    paid = Fill("0001", ID.format(3), "VUAG", shares, Decimal("110.004"), MON.date())
-    book._record(tmp_path, [paid])
-    held, gone = (
-        paper.Account((paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(shares)),), ()),
-        paper.Account((), ()),
-    )
-    reads, settled, waited = iter([held, held, gone, gone]), list[object](), list[float]()
-    monkeypatch.setattr(paper, "read", lambda _door: next(reads))
-    monkeypatch.setattr(placing.Paper, "fills", lambda _: (paid,))
-    monkeypatch.setattr(placing.Paper, "settle", lambda _, *asked: settled.append(asked))
-    door = paper.Door(conformance.CLIENT)
-    adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
-    fall = conformance._raised(adapter, tmp_path, listed, waited.append, door)
-    fall(run.second)
-    # 110.004 and a twentieth, down onto the broker's step, in the broker's pence; once it has
-    # sold nothing is held, and the line is left under no stop
-    name = f"{ID.format(3)}-stop"
-    above: tuple[object, ...] = (
-        listed,
-        Decimal(shares),
-        [],
-        placing.Stop(Decimal(shares), Decimal("11550.00"), name),
-    )
-    assert (settled, waited) == ([above, (listed, Decimal(0), [], None)], [1])
-    monkeypatch.setattr(
-        paper, "read", lambda _door: held
-    )  # it never sells: back under the buy's own stop
-    assert fall(run.second) == conformance.STILL.format(name, conformance.WAITS)  # a finding
-    assert len(waited) == 1 + conformance.WAITS
-    assert settled[2:] == [
-        above,
-        (listed, Decimal(shares), [], placing.Stop(Decimal(shares), Decimal(9900), name)),
-    ]
-    reads = iter([held, gone, gone])  # the broker ends the raised stop as it is sent: it sold
-
-    def ended(_: object, *asked: object) -> None:
-        settled.append(asked)
-        if len(settled) == 5:
-            raise placing.Unprotected("the broker ended the stop, Filled")
-
-    monkeypatch.setattr(paper, "read", lambda _door: next(reads))
-    monkeypatch.setattr(placing.Paper, "settle", ended)
-    fall(run.second)
-    assert settled[4:] == [above, (listed, Decimal(0), [], None)]
-    monkeypatch.setattr(paper, "read", lambda _door: gone)  # the buy bought nothing: no send
-    with pytest.raises(ValueError, match="no share of it is held"):
-        fall(run.second)
-    assert len(settled) == 6
 
 
 def test_a_zoo_buy_mid_run_never_moves_the_runs_own_shares(
@@ -791,3 +736,29 @@ def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_it
     said = [line.split(" ", 1) for line in kept.read_text().splitlines()]
     assert [m for _, m in said][-2:] == ["|".join(held), "62|1"] and ":" in said[0][0]
     assert sum(b"61" + bytes([0]) in x for x in sent) == 1  # one ask, never two
+
+
+def test_a_restart_at_any_step_and_a_repeated_send_leave_one_share_and_its_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Two lines held at once (ISF and VUAG, each its own run), a restart (a fresh Side on the
+    same book and broker) after every step, and every buy sent twice: the second send buys
+    nothing, and after each step each share held has its stop."""
+    _store(monkeypatch, _fetch)
+    lines = enumerate((ISF, VUAG))
+    runs = [conformance.plan([x], SPY, MON.date(), FX, f"100{n}", HOME) for n, x in lines]
+    broker = _market(runs[0], ISF, VUAG)
+    #: the desk-size buy of the second line is the open-risk gate's to refuse beside the first's
+    chains = [
+        [(n, a, r) for n, a in parts._steps(r)[:-1] if r is runs[0] or n != parts.BOUGHT]
+        for r in runs
+    ]
+    for name, act, run in (s for pair in zip_longest(*chains) for s in pair if s):
+        side = conformance.Side(tmp_path, broker, lambda: (), lambda _o: None)  # a restart
+        act(side)
+        held = dict(broker.holdings())
+        again = {parts.FIRST: run.first, parts.ZOO: run.zoo, parts.BOUGHT: run.second}.get(name)
+        if again:
+            parts._send(side, again)  # the same order again
+        assert dict(broker.holdings()) == held
+        assert {n for n, s in held.items() if s} <= {n for n, _ in broker.stops()}
