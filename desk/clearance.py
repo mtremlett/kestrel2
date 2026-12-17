@@ -79,17 +79,16 @@ def differences(
     are each named. Then every other order: the desk's own that is no stop, and anyone else's.
     beside is the conformance desk's share by its ledger: added to the book's; its stops for
     that share are left out. A share its ledger lacks, or any other order of its, is named.
-    settling is the conformance door's own held lines, which its next step sells: one of them
-    with no stop at all is not named as unstopped (the sale that clears it needs this check
-    clean); a stop of other shares, or two, still is. owners is each line's side (book.owners): a
-    holding gap of a line held or beside names each side's shares, so a gap is laid at one book's
-    door. mid_run: the client id of a conformance run going (its tape has no end mark): its orders
-    resting now are the run's own, so they are no difference; once it ends they are named. An own
+    settling: the conformance door's own held lines, sold whole next once its stops there are
+    cancelled, so none is set against them (_ours; 17 Dec, 49 runs refused); another client's
+    order is still named. owners is each line's side (book.owners): a holding gap names each
+    side's shares, laid at one book's door. mid_run: a conformance run going (no end mark on its
+    tape): its orders resting now are the run's, no difference; once it ends, named. An own
     order on no line the broker lists (_adrift) is named on its line, its protection unknown."""
     sums = {s: held.get(s, 0) + beside.get(s, 0) for s in held.keys() | beside.keys()}
     gaps = paper.differences(account, sums, lines)
     holdings = tuple(_by_book(f, held, owners, beside) for f in gaps)
-    ours = tuple(o for o in account.orders if not _its_stop(o, beside) and o.client != mid_run)
+    ours = tuple(o for o in account.orders if _ours(o, beside, mid_run, settling, door))
     told = reports.orders(ours, listings, door, zoo=True)
     adrift = _adrift(ours, listings, door, sums)
     settled = tuple(o for o in told.unsettled if o not in adrift)
@@ -199,6 +198,21 @@ def _by_side(
             else:
                 summed[name] = summed.get(name, Decimal(0)) + shares
     return [*entries, *summed.items()]
+
+
+def _ours(
+    o: Resting,
+    beside: Mapping[str, int],
+    mid_run: str | None,
+    settling: frozenset[str],
+    door: paper.Door,
+) -> bool:
+    """An order the check sets against the book: not the conformance desk's beside, not a
+    running run's, and no sell stop of the door's own on a line it settles next (the settling
+    sale cancels that first, conformance_parts.settle, so its size is the sale's)."""
+    stop = (o.action, o.kind) == ("SELL", "STP")
+    selling = stop and o.client == str(door.client) and o.symbol in settling
+    return not (_its_stop(o, beside) or o.client == mid_run or selling)
 
 
 def _its_stop(o: Resting, beside: Mapping[str, int]) -> bool:
