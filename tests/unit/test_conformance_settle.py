@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_conformance import (
+    FRI,
     MON,
     PRETEND,
     _run,
@@ -21,6 +22,7 @@ from test_conformance import (
 )
 
 from desk import book, clearance, conformance, conformance_parts, listing, paper
+from desk.broker import Fill
 from desk.orders import Refused, Sale
 
 OLD = "20261124-conf3lse1013-SMGB-stop"
@@ -122,3 +124,47 @@ def test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_be
 ) -> None:
     sold(monkeypatch, tmp_path, capsys)  # the sale unread, the broker's fills tell of it
     assert "VUAG" not in book.positions(tmp_path / "conformance")  # the book is flat again
+
+
+def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold(
+    tmp_path: Path,
+) -> None:
+    """15 Dec: 486 held under the run's own client's stop, every book empty: booked to the run's
+    own book (so the settling sale takes them); the same under another client's stop is left."""
+    held = paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(486))
+
+    def account(client: str) -> paper.Account:
+        stop = paper.Resting(
+            "1", "7", client, "DU1", "VUAG", "SELL", Decimal(486), "STP", "9", OLD,
+            "PreSubmitted", Decimal(486), Decimal(100),
+        )  # fmt: skip
+        return paper.Account((held,), (stop,))
+
+    root = tmp_path / "conformance"
+    said = conformance_parts.booked(root, account("223"), paper.Door(223), MON.date())
+    assert book.positions(root) == {"VUAG": 486}
+    assert said == ("VUAG: 486 held under this run's own stop, booked from the broker",)
+    quiet = tmp_path / "other"
+    assert conformance_parts.booked(quiet, account("222"), paper.Door(223), MON.date()) == ()
+    assert not book.positions(quiet)
+    real = Fill("e9", "20261113-conf3lse1005-VUAG", "VUAG", 486, Decimal(99), FRI)
+    again = tmp_path / "again"  # the buy is still told: its own fill is booked, once
+    told = SimpleNamespace(fills=lambda: [real])
+    said = conformance._caught_up(
+        again,
+        told,  # type: ignore[arg-type]
+        account("223"),
+        paper.Door(223),
+        MON,
+    )
+    assert [(f.execution_id, f.price) for f in book.fills(again)] == [("e9", Decimal(99))]
+    assert said == ("VUAG: 486 held under this run's own stop, booked from the broker",)
+    assert book.positions(again) == {"VUAG": 486}
+    odd = tmp_path / "odd"  # earlier fills that net to other than the 486 held: one stand-in
+    early = [Fill("e1", "20261113-conf3-VUAG", "VUAG", 500, Decimal(98), FRI)]
+    early.append(Fill("e2", "20261113-conf4-VUAG", "VUAG", -14, Decimal(98), FRI))
+    early.append(Fill("e3", "20261113-conf5-VUAG", "VUAG", -100, Decimal(98), FRI))
+    told = SimpleNamespace(fills=lambda: early)
+    conformance._caught_up(odd, told, account("223"), paper.Door(223), MON)  # type: ignore[arg-type]
+    assert book.positions(odd) == {"VUAG": 486}
+    assert [f.execution_id for f in book.fills(odd)] == ["orphan-20261116-VUAG"]
