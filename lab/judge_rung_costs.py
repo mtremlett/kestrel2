@@ -24,10 +24,15 @@ def paid(world: World) -> judge_costs.Read:
     return judge_costs.read(closes, weights, BOOK_PENCE, judge_book.Costs())
 
 
-def spares(world: World, marks: dict[str, float]) -> bool:
+def stands(read: judge_costs.Read, marks: dict[str, float]) -> bool:
     """Passes only a mean daily gain above the floor (nothing) with every cost doubled; the times
-    costs could rise is `paid(world).times`, shown beside it."""
-    return paid(world).doubled > marks["floor"]
+    costs could rise is `read.times`, shown beside it."""
+    return read.doubled > marks["floor"]
+
+
+def spares(world: World, marks: dict[str, float]) -> bool:
+    """The probe's book, judged by `stands`."""
+    return stands(paid(world), marks)
 
 
 COSTS = Rung("costs", (("floor", 0.0),), spares, COSTED)

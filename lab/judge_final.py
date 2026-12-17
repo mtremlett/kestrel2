@@ -11,7 +11,15 @@ from collections.abc import Iterable, Mapping
 from enum import Enum
 from typing import NamedTuple
 
-from lab import judge_luck, judge_rung_luck, judge_rung_survival
+from lab import (
+    judge_book,
+    judge_costs,
+    judge_luck,
+    judge_rung_costs,
+    judge_rung_luck,
+    judge_rung_survival,
+)
+from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket
 from lab.judge_rung import Rung
 from lab.worlds import World
 
@@ -69,6 +77,13 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     ):
         return Final(Verdict.PAPER_TRIAL, refused, size)
     return Final(Verdict.REFUSED, refused, size)
+
+
+def costs_of(strategy: PlantedMarket) -> Said:
+    """The costs rung asked of the strategy's own holdings: its gain stays above the rung's floor
+    with every cost of the desk's one schedule doubled (never of the rung's own probe)."""
+    read = judge_costs.read(strategy.closes, strategy.weights, PLANTED_CAPITAL, judge_book.Costs())
+    return Said(judge_rung_costs.stands(read, dict(judge_rung_costs.COSTS.marks)))
 
 
 def through(world: World, rungs: Iterable[Rung], seed: int) -> dict[str, Said]:
