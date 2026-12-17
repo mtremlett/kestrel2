@@ -2376,8 +2376,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       main (#3972, 10:52); a real candidate's kill numbers come with the first ladder-passed rule, the ladder job's
       {id: rungs-promotion; files: lab/promotion.py, tests/unit/test_lab_promotion.py;
       after: rungs-killed-file; check: tests/unit/test_lab_promotion.py::test_a_candidate_declares_its_kill_numbers}
-- [x] **The kill fall's ceiling is his AG-05, 15% of the paper capital** (coordinator 549, Fri 4 Dec; O233, his ruling
-      'at most 15% below the high'): lab/promotion.py's `DEEPEST` (1,500 pounds, the old AG-05 on 10,000) becomes the desk's AG-05
+- [x] **The kill fall's ceiling is his AG-05, 15% of the paper capital**
       {id: rungs-kill-fall-ag05; files: lab/promotion.py, tests/unit/test_lab_promotion.py; after: money-drawdown-stop; check: tests/unit/test_lab_promotion.py::test_no_candidate_without_the_ladders_pass_and_a_kill_condition_that_can_bite}
 - [x] At least three ladder-passed strategies and a feasibility number before A-GATE paper
       (NS-04). Built: `lab/feasibility.py` (#415); ticking needs three real rules through the ladder (#416),
@@ -3221,6 +3220,8 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 17 Dec research on one-minute bars: 3NVD and MUSK move about 2 bp a minute before the US open and 29 to 54 bp a minute in its first half hour, and about a quarter of days make both their high and their low there, but nothing in the ladder says in which phase a trade was entered, so a rule that only rode the storm reads as an edge.
       Done when: the test plants a session in an ordinary week and one in a clock-change week, sees a trade at 14:35 London named the storm in the first and after it in the second, and a London line's trade never named a US phase.
       {id: rungs-weather-us-open-storm; outcome: ag; evidence: his-2026-12-17; files: lab/weather.py, tests/unit/test_lab_weather.py; check: tests/unit/test_lab_weather.py::test_a_trade_is_named_by_the_us_open_phase_on_new_yorks_own_clock_and_a_london_line_never_is}
+- [ ] **One planted strategy's whole final answer comes in under a quarter of a second, by building its daily book once and handing it to every rung** Re-cut of the set-aside box rungs-judge-final-quarter-second, which ended blocked because its speed-up reached three book files that another lane owns. Must be true: the full answer for one seeded strategy builds that strategy's daily book one time and gives the same book to each rung that asks, so six hundred answers fit within one test's time limit, and every answer is the same as before. Seen failing: 17 Dec: one world took about 5 seconds through the rungs, so six hundred would take about 50 minutes against a 200-second limit, and the run that tried to fix it inside the other lane's book files ended blocked on lane ownership. Done when: the test times one strategy's whole answer under a quarter of a second and shows the same answers as the slow path on several seeds, with no file of another lane changed.
+      {id: rungs-judge-final-one-book-for-every-rung; outcome: ag; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-final-one-seed-every-rung; check: tests/unit/test_lab_judge_final.py::test_one_strategys_whole_final_answer_takes_under_a_quarter_second_and_matches_the_slow_one}
 
 ## Phase 5 — the edge
 
