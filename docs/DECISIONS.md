@@ -3783,7 +3783,7 @@ His words, 17 Dec: "raise the limit to 30": max_open_plan_boxes 20 -> 30.
 Why: the ceiling counted goals and cards waiting for a date (11 of 20) and stood within two of the count, so five lanes shared two places and GRID and PAPER stood idle. Options: (a) raise it card by card, as on 11, 12 and 13 Dec; (b) count only what a lane may start, at most five a lane: chosen. A card still needs its outcome and its evidence.
 Merged here, each beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add": the rises of 12 and 13 Dec for the set-of-ten, audit and desk cards, and one refusal for every buy.
 Driven (A7): a ceiling of 26 is red; a card given `waits:` takes no place; 26 cards a lane may start are red.
-His words, 17 Dec: "card all of these enhancements so we do not forget": max_open_plan_boxes 30 -> 39, the published research methods the ladder lacks, one card each, and two intraday strategies in one; 21 ticked DATA boxes cut for their room.
+His words, 17 Dec: "card all of these enhancements so we do not forget": max_open_plan_boxes 30 -> 39, the published research methods the ladder lacks and two intraday strategies, nine cards; 21 ticked DATA boxes cut for their room.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-13 — No third patch
