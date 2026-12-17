@@ -51,9 +51,12 @@ def _send(root: Path, broker: _Silent) -> book.Sent:
 def test_a_silent_send_the_broker_holds_leaves_the_switch_off_and_one_it_cannot_read_pulls_it(
     tmp_path: Path,
 ) -> None:
-    _send(tmp_path, _Silent(looks=True))
-    assert book.killed(tmp_path) is None
-    assert (tmp_path / book.GOING).exists()  #: noted for the next step
+    held = _Silent(looks=True)
+    sent = _send(tmp_path, held)
+    assert (book.killed(tmp_path), sent.filled) == (None, 3)
+    assert not (tmp_path / book.GOING).exists()  #: answered once, never settled again
+    book._settle(tmp_path, held)
+    assert book.summed(tmp_path) == {"A": 3}  #: booked once, as the broker holds it
     with pytest.raises(book.Alarm):
         _send(tmp_path / "b", _Silent(looks=False))
     assert book.killed(tmp_path / "b") is not None
