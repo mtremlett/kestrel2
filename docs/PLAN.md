@@ -629,7 +629,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **A simulated day whose book is apart from the broker's is blamed on the fault that left it so, or the desk is mended**
       {id: money-simcity-book-apart-blamed-rightly; outcome: fl; evidence: job-simcity; files: desk/simcity.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_no_fault_is_red}
 
-- [ ] **An order may carry a limit price, and the pretend broker fills it, leaves it resting or cancels it** (PAPER's order-test card stopped twice: the desk has no limit order; FIRST-LIGHT).
+- [x] **An order may carry a limit price, and the pretend broker fills it, leaves it resting or cancels it** (PAPER's order-test card stopped twice: the desk has no limit order; FIRST-LIGHT).
       Must be true: an order says whether it is a market order or a limit at a price; the pretend broker fills a limit only at or better than its price, leaves it resting otherwise, and a cancel takes a resting one away; every order the desk sends today stays a market order.
       Seen failing: 14 and 15 Dec, the paper lane's order-test card ended BLOCKED twice, as the order has no limit price.
       Done when: the broker's contract test fills a limit that the price reaches, leaves one it does not, and sees a cancel take it away; the market orders' tests still pass. A6 blind review. Model: sonnet.
