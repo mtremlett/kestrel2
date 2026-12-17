@@ -8,6 +8,7 @@ No mark moves here."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from enum import Enum
 from typing import NamedTuple
 
@@ -16,9 +17,11 @@ import numpy as np
 from lab import (
     judge_book,
     judge_costs,
+    judge_crash,
     judge_luck,
     judge_market,
     judge_rung_costs,
+    judge_rung_crash,
     judge_rung_luck,
     judge_rung_market,
     judge_rung_survival,
@@ -31,8 +34,8 @@ from lab.judge_rung import BOOK_PENCE, Rung
 from lab.worlds import YEAR, World
 
 TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
-LUCK, SURVIVAL, MARKET, WALK = "luck", "survival", "market", "walk"
-STRATEGY_RUNGS = ("costs", MARKET, WALK)  #: the rungs asked of a strategy's own book
+LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
+STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
 HOLDS = (HELD - 6, HELD, HELD + 6)  #: the settings the walk chooses among: sessions held a trip
 
 
@@ -148,9 +151,23 @@ def walk_of(strategy: PlantedMarket) -> Said:
     return Said(isinstance(read, judge_luck.Read) and read.figure >= mark)
 
 
-def asked(strategy: PlantedMarket) -> dict[str, Said]:
+def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: float) -> Said:
+    """The crash rung asked of the strategy's own book at the survival rung's size: the book's
+    gain and loss scaled to `size`, each named crash read against the capital given. A crash not
+    traded through is untested, never survived."""
+    cap = PLANTED_CAPITAL
+    scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
+    book = replace(strategy.book, equity=tuple(scaled))
+    got = judge_rung_crash.read(book, cap, crashes)
+    return Said(got is judge_rung_crash.Verdict.SURVIVED)
+
+
+def asked(
+    strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: float
+) -> dict[str, Said]:
     """Every rung of `STRATEGY_RUNGS` asked of one planted strategy's own book."""
     return {
+        CRASH: crash_of(strategy, crashes, size),
         "costs": costs_of(strategy),
         MARKET: market_of(strategy),
         WALK: walk_of(strategy),
