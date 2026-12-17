@@ -93,12 +93,13 @@ def _place(
     first, ref, shares = paper.start(wire, send, door), order.order_id, order.quantity
     number, numbers = str(first), [str(first)]
     times.sent(number)
+    kind = MARKET if order.limit is None else ("LMT", f"{order.limit:f}", "", "DAY")
     if alone or not isinstance(order, Order):
         action = "SELL" if isinstance(order, Sale) else "BUY"
-        send(parts.message(number, listed, (action, *MARKET), shares, ref))
+        send(parts.message(number, listed, (action, *kind), shares, ref))
     else:
         numbers.append(str(first + 1))
-        buy = parts.message(number, listed, ("BUY", *MARKET), shares, ref, "0")
+        buy = parts.message(number, listed, ("BUY", *kind), shares, ref, "0")
         send(buy + parts.selling(numbers[1], listed, _with(listed, order), "1", number))
     notices: list[str] = []
     try:
@@ -117,13 +118,14 @@ def _wait(door: paper.Door) -> int:
     return SHUT_SECONDS if isinstance(door, Shut) else paper.FILL_SECONDS
 
 
-def _withdrawn(report: Report, wait: int) -> Report:
+def _withdrawn(report: Report, wait: int, order: Order | Sale) -> Report:
     """An order the desk cancelled after its wait, told as the desk's own act: it went at the
-    market (MARKET) and was not filled within the door's wait. What the broker then says of it
-    follows; an order the broker ends itself keeps the broker's own words (Paper.report)."""
+    market (MARKET) or at its limit and was not filled within the door's wait. What the broker
+    then says of it follows; an order the broker ends itself keeps the broker's own words."""
     if report.reason is None:
         return report
-    why = f"{report.order_id}: withdrawn by the desk: not filled at the market within "
+    kind = "at the market" if order.limit is None else f"at its limit of {order.limit:f}"
+    why = f"{report.order_id}: withdrawn by the desk: not filled {kind} within "
     why += f"{wait} seconds"
     broker = report.reason.removeprefix(f"{report.order_id}: ")
     if broker.startswith("the broker says "):
@@ -240,7 +242,7 @@ class Paper:
             if (
                 silent and last in GONE
             ):  #: the broker found it working, and cancelled it for the desk
-                report = _withdrawn(report, _wait(self._door))
+                report = _withdrawn(report, _wait(self._door), order)
             moved = sum(fill.quantity for fill in report.fills)
             held, stops = on(paper.read(self._door), listed, self._door)
             if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):

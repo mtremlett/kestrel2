@@ -43,6 +43,7 @@ NO_FILL, NO_FILL_UNTRIED = (
 )  #: a buy the broker left unfilled, its sale
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
+UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
 NEEDS = {SALE: FIRST, MOVED: ZOO, TRIGGER: BOUGHT}  #: each step, and the buy whose fill it needs
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
@@ -78,6 +79,7 @@ class Plan:
     zoo_sale: Sale  #: of that share, once its stop is moved
     draw: tuple[int, ...] = DEFAULT_DRAW  #: the chain each slot takes its next step from
     moves: int = 1  #: how many times the zoo buy's stop is moved before its share is sold
+    rest: Order | None = None  #: a seed's one-share limit buy priced to never fill, then cancelled
 
 
 @dataclass(frozen=True)
@@ -256,7 +258,10 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     market a day on, past a rate); a sale never comes before its buy, so no share is left bare."""
     slots = [0, 1, 1, 2, 2]
     rng.shuffle(slots)
-    return (*slots, 3, 3), rng.choice((1, 2))
+    moves = rng.choice((1, 2))
+    if rng.random() < 0.5:  #: half the seeds also send a limit that cannot fill (slot 4)
+        slots.insert(rng.randrange(len(slots) + 1), 4)
+    return (*slots, 3, 3), moves
 
 
 def plan(
@@ -299,7 +304,9 @@ def plan(
     zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
     zoo = replace(sized("zoo_conf4"), quantity=1)
     second = _held_to_risk(sized("conf3"))
-    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves)
+    never = (found[line][1] / 2).quantize(Decimal("0.01"))  #: half the market: it cannot fill
+    rest = replace(sized("conf6"), quantity=1, limit=never) if 4 in draw else None
+    return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest)
 
 
 def _send(side: Side, order: Order | Sale) -> str:
@@ -340,6 +347,21 @@ def _restop(side: Side, run: Plan) -> str:
     return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
 
 
+def _limit(side: Side, run: Plan) -> str:
+    """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, the broker names it; asked again, it
+    is gone. A fill, or an order still working after its cancel, is an error."""
+    rest = cast(Order, run.rest)
+    sent = _send(side, rest)
+    named = tuple(side.broker.cancel())
+    if named != (rest.order_id,) and not (named == () and "withdrawn by the desk" in sent):
+        raise ValueError(  #: the real door withdraws an unfilled order itself (placing.Paper.place)
+            f"{rest.order_id}: its cancel named {named}, the limit alone was due: {sent}"
+        )
+    if rest.order_id in side.broker.cancel():
+        raise ValueError(f"{rest.order_id}: the limit is still working after its cancel")
+    return f"{sent}; cancelled and seen gone"
+
+
 def _silence(fault: BaseException) -> bool:
     """The broker did not answer in time: a TimeoutError, or the Alarm (book.send) it caused."""
     return isinstance(fault, TimeoutError) or isinstance(fault.__cause__, TimeoutError)
@@ -347,7 +369,10 @@ def _silence(fault: BaseException) -> bool:
 
 def _leave(side: Side, run: Plan) -> str:
     """THE ACCOUNT PUT BACK: working orders cancelled, shares sold, the check clean; or an error."""
-    did = [f"cancelled {name}" for name in side.broker.cancel()]
+    cancelled = tuple(side.broker.cancel())
+    if run.rest is not None and run.rest.order_id in cancelled:
+        raise ValueError(f"{run.rest.order_id}: the limit was left resting at the end of the run")
+    did = [f"cancelled {name}" for name in cancelled]
     book.collect(side.root, side.broker)
     lines, strange = {x.symbol: x for x in known()}, list[str]()
     for symbol, shares in book.positions(side.root).items():
@@ -381,6 +406,7 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
             (BOUGHT, lambda side: _send(side, run.second)),
             (TRIGGER, lambda side: side.fall(run.second)),
         ],
+        [(UNFILLED_LIMIT, lambda side: _limit(side, run))],
     )  #: inside a chain the order is fixed: a sale never comes before the buy it sells
     nexts = [iter(chain) for chain in chains]
     drawn = tuple(next(nexts[n]) for n in run.draw)
