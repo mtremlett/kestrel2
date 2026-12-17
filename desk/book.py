@@ -337,7 +337,9 @@ def _place(
             if isinstance(error, Refused):  #: the note stays for _settle; a refusal never arrived
                 going.unlink()
             raise
-        found = _looked(broker, order, error)  #: the broker holds it: its report is the answer
+        found = _looked(broker, order, error)  #: the broker holds it: its report is the answer,
+        if found and _unfound(root, broker, order.line, judged):  #: if its shares have their stop
+            found = None
         report = found or _disagreed(root, broker, order, error, tell, judged)
     going.unlink()
     return report
