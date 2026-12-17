@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
-from datetime import date
+import math
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
 
+import numpy as np
 import pytest
+from numpy.typing import NDArray
 
+from desk.lines import TAG, Line
+from desk.store import Bar
+from lab import judge, judge_book, judge_costs, judge_rung_costs, judge_rung_luck, judge_strategies
 from lab import judge_board as jb
-from lab import judge_rung_costs, judge_rung_luck
 
 RAN = date(2026, 12, 14)
 
@@ -32,35 +41,105 @@ def test_a_strategys_file_dated_after_its_first_run_is_refused() -> None:
         jb.accept({}, first)
 
 
-def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_dates_its_row(
-    monkeypatch: pytest.MonkeyPatch,
+def _only(line: int) -> object:
+    return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
+
+
+FOUR = {
+    "strong": _only(2),
+    "chance": _only(1),
+    "died": _only(3),
+    "cash": _only(9),
+    "idle": _only(-1),
+}
+RUN = date(2026, 12, 14)
+DAYS = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(3700)) if d.weekday() < 5]
+STAGGER = 3  #: the funds start on different days, the last latest
+
+
+@dataclass
+class Built:
+    """The one board, built once for the file: the prices, the door's asks and the rows."""
+
+    lines: tuple[Line, ...]
+    prices: dict[str, NDArray[Any]]
+    asked: list[str]
+    rows: dict[str, str]
+    holding: str
+    reads: int = 0
+
+    def door(self, line: Line) -> list[Bar]:
+        """The funds' bars from each fund's own first day, dividends in only."""
+        symbol = line.symbol
+        if not symbol.endswith(TAG):
+            raise AssertionError(f"{symbol}: read as traded, never with dividends")
+        self.asked.append(symbol)
+        i = STAGGER * [ln.symbol for ln in self.lines].index(symbol.removesuffix(TAG))
+        p = self.prices[symbol.removesuffix(TAG)]
+        return [
+            Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0) for d, x in list(zip(DAYS, p, strict=False))[i:]
+        ]
+
+    def closes(self) -> NDArray[Any]:
+        """The funds' closes in cents from the last fund's first day, as the board reads them."""
+        s = STAGGER * (len(self.lines) - 1)
+        return np.array(
+            [
+                [round(float(b.close) * 100) for b in self.door(ln) if b.day >= DAYS[s]]
+                for ln in map(lambda x: replace(x, symbol=x.symbol + TAG), self.lines)
+            ]
+        ).T
+
+
+@pytest.fixture(scope="module")
+def built() -> Iterator[Built]:
+    """One market of ten funds, built once: VTI a smooth rise, one strong fund, a chance one, one
+    whose edge died five years ago, the cash fund rising slowly, the rest flat noise."""
+    mp = pytest.MonkeyPatch()
+    mp.setattr(judge_strategies, "THE_FOUR", FOUR)
+    mp.setattr(jb, "THE_FOUR", FOUR)
+    lines = jb.funds()
+    rng = np.random.default_rng(7)
+    cut = sum(d.year < 2015 for d in DAYS)
+    drift = [0.0] * 10
+    drift[2], drift[9] = 0.0012, 0.0001
+    sd = [0.01] * 9 + [0.001]
+    sd[0] = 0.0
+    prices = {}
+    for i, ln in enumerate(lines):
+        mu = np.full(len(DAYS), drift[i])
+        if i == 3:
+            mu[:cut], mu[cut:] = 0.0012, -0.0015
+        if i == 0:
+            mu[:] = 0.0004
+        prices[ln.symbol] = 100 * np.exp(np.cumsum(rng.normal(mu, sd[i])))
+    board = Built(lines, prices, [], {}, "")
+    try:
+        got = jb.command(board.door, RUN)
+    finally:
+        mp.undo()
+    board.rows = dict(zip(FOUR, got, strict=False))
+    board.holding = got[5]
+    board.reads = len(board.asked)
+    yield board
+
+
+def test_the_board_built_once_for_the_file_answers_each_rung_as_it_did_built_per_test(
+    built: Built,
 ) -> None:
-    """Each row is that strategy's own holdings, every standing rung's answer and its day."""
-    from datetime import timedelta
-    from decimal import Decimal
+    """One build serves every test below: ten funds each read once through the one door, every
+    strategy has its row dated, and the holding row stands last."""
+    assert built.reads == 10 and len(built.rows) == 5 and built.holding.startswith("holding")
+    assert "strong: costs yes (floor 0.0)" in built.rows["strong"]
 
-    import numpy as np
 
-    from desk.store import Bar
-    from lab import judge_strategies, universe
-
-    everything = lambda c: np.full(c.shape, 900, dtype=np.int64)  # noqa: E731
-    nothing = lambda c: np.zeros(c.shape, dtype=np.int64)  # noqa: E731
-    both = {"all in": everything, "idle": nothing}
-    monkeypatch.setattr(judge_strategies, "THE_FOUR", both)
-    monkeypatch.setattr(jb, "THE_FOUR", both)
-    lines = universe.UNIVERSE[:10]
-    asked: list[str] = []
-    days = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(420)) if d.weekday() < 5]
-
-    def door(line: object) -> list[Bar]:
-        asked.append(str(line))
-        return [Bar(d, *(Decimal(10000 + 20 * i),) * 4, 0) for i, d in enumerate(days)]
-
-    got = jb.rows(door, lines, RAN)
-    assert len(asked) == 10
-    assert got[0].startswith("all in: costs yes (floor 0.0)") and got[0].endswith(f"judged {RAN}")
-    assert got[1].startswith("idle: costs no (floor 0.0)") and got[1].endswith(f"judged {RAN}")
+def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_dates_its_row(
+    built: Built,
+) -> None:
+    """Each row is that strategy's own, every standing rung's answer, its day."""
+    assert built.reads == 10
+    assert all(row.endswith(f"judged {RUN}") for row in built.rows.values())
+    assert built.rows["idle"].startswith("idle: costs no (floor 0.0)")
 
 
 def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
@@ -90,60 +169,39 @@ def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
     assert got["idle"]["second"] == board.Cell(False, new)
 
 
-def test_the_command_prints_the_four_strategies_scores_from_settings_filed_before_the_run_and_names_a_missing_fund() -> (  # noqa: E501 - the card names this check
-    None
-):
-    """Ten funds starting on different days: four rows from the last first day, figures equal to
-    the costs read by itself; a missing fund, a holed session, a run on the file's day: refused."""
-    from datetime import timedelta
-    from decimal import Decimal
-
-    import numpy as np
-
-    from desk.lines import TAG, Line
-    from desk.store import Bar
-    from lab import judge, judge_book, judge_costs
-    from lab.judge_strategies import THE_FOUR, held
-
-    lines = jb.funds()
-    days = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(520)) if d.weekday() < 5]
-    first = {ln.symbol: 3 * i for i, ln in enumerate(lines)}  # staggered starts, the last latest
-
-    def door(line: object) -> list[Bar]:
-        i = first[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
-        return [
-            Bar(d, *(Decimal(10000 + 20 * k + 3 * (k % 7)),) * 4, 0)
-            for k, d in enumerate(days)
-            if k >= i
-        ]
-
-    run = date(2026, 12, 14)
-    got = jb.command(door, run)
-    assert len(got) == 5 and got[4].startswith("holding US shares: ")
-    closes = np.array(
-        [[round(float(b.close) * 100) for b in door(ln) if b.day >= days[27]] for ln in lines]
-    ).T
-    for name, line in zip(THE_FOUR, got, strict=False):
-        read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
-        assert line.startswith(f"{name}: ") and line.endswith(f"judged {run}")
+def test_the_command_prints_the_four_strategies_scores_from_settings_filed_before_the_run_and_names_a_missing_fund(  # noqa: E501 - the card names this check
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ten funds starting on different days: a row per strategy from the last first day, figures
+    equal to the costs read by itself; a missing fund, a holed session, a run on the file's day:
+    refused."""
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
+    lines = built.lines
+    closes = built.closes()
+    for name, line in built.rows.items():
+        read = judge_costs.read(
+            closes, judge_strategies.held(name, closes), judge.CAPITAL, judge_book.Costs()
+        )
+        assert line.startswith(f"{name}: ") and line.endswith(f"judged {RUN}")
         assert jb._figures(read, len(closes)) in line
+        assert f"costs {'yes' if read.doubled > 0 else 'no'} (floor" in line
 
     def refusing(ln: Line) -> list[Bar]:
         if ln.symbol == lines[3].symbol + TAG:
             raise ValueError("no such line")
-        return door(ln)
+        return built.door(ln)
 
     with pytest.raises(jb.Refused, match=f"not held: {lines[3].symbol}"):
-        jb.command(refusing, run)
+        jb.command(refusing, RUN)
     with pytest.raises(jb.Refused, match=f"{lines[5].symbol}{TAG}: lacks 1 sessions"):
         jb.command(
-            lambda ln: door(ln)[:60] + door(ln)[61:]
+            lambda ln: built.door(ln)[:60] + built.door(ln)[61:]
             if ln.symbol == lines[5].symbol + TAG
-            else door(ln),
-            run,
+            else built.door(ln),
+            RUN,
         )
     with pytest.raises(jb.Refused, match="file dated 2026-12-13"):
-        jb.command(door, jb.FILED)
+        jb.command(built.door, jb.FILED)
 
 
 def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_is_shown_compounded(
@@ -181,86 +239,31 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
     assert "compounded 41.42%" in jb._figures(read, days)
 
 
-def test_the_command_scores_dividends_in_refuses_a_fund_without_them_and_prints_holding_us_shares() -> (  # noqa: E501 - the card names this check
-    None
-):
-    """A fund flat as traded and rising with its dividends is scored on the rise; one held only as
-    traded is refused by name; holding US shares is worked by hand."""
-    from datetime import timedelta
-    from decimal import Decimal
-
-    from desk.lines import TAG
-    from desk.store import Bar
-
-    days = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(600)) if d.weekday() < 5]
-    n = len(days)
-    up = [round(100 * 2 ** (k / (n - 1)), 2) for k in range(n)]  # doubles over the days, one year+
-
-    def bars_of(prices: list[float]) -> list[Bar]:
-        return [Bar(d, *(Decimal(str(p)),) * 4, 0) for d, p in zip(days, prices, strict=True)]
-
-    def door(ln: object) -> list[Bar]:
-        symbol = ln.symbol  # type: ignore[attr-defined]
-        if not symbol.endswith(TAG):
-            raise AssertionError(f"{symbol}: read as traded, never with dividends")
-        return bars_of(up if symbol == "VTI" + TAG else [100.0] * n)
-
-    got = jb.command(door, date(2026, 12, 14))
-    # by hand: the price doubles over n-1 sessions, so 252 of them make 2**(252/(n-1)) - 1 = 50.4%,
-    # less the one entry cost and the mean-gain compounding; the only fall is that entry cost
+def test_the_command_scores_dividends_in_refuses_a_fund_without_them_and_prints_holding_us_shares(  # noqa: E501 - the card names this check
+    built: Built,
+) -> None:
+    """A fund read as traded is refused by the door; one held only as traded is refused by name;
+    holding US shares, a smooth rise of 0.04% a session, is worked by hand."""
     gain, fall = (
-        float(x.split("%")[0]) / 100 for x in got[4].split("compounded ")[1].split("fall ")
+        float(x.split("%")[0]) / 100 for x in built.holding.split("compounded ")[1].split("fall ")
     )
-    assert gain == pytest.approx(2 ** (252 / (n - 1)) - 1, abs=0.01) and 0 <= fall < 0.005
+    assert gain == pytest.approx(math.exp(0.0004 * 252) - 1, abs=0.01) and 0 <= fall < 0.005
     with pytest.raises(jb.Refused, match=f"not held: EFA{TAG}"):
-        jb.command(lambda ln: [] if ln.symbol == "EFA" + TAG else door(ln), date(2026, 12, 14))
+        jb.command(lambda ln: [] if ln.symbol == "EFA" + TAG else built.door(ln), RUN)
 
 
 def test_the_command_asks_the_luck_rung_of_each_strategys_own_book_with_cash_taken_off(
-    monkeypatch: pytest.MonkeyPatch,
+    built: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Through the command, ten years: a strong strategy passes luck, a chance one fails, one that
     holds only the rising cash fund fails (its gain taken off; left in it would pass), one that
-    never trades is nothing to judge; the costs answers are the costs rung's own."""
-    from datetime import timedelta
-    from decimal import Decimal
-
-    import numpy as np
-
-    from desk.lines import TAG
-    from desk.store import Bar
-    from lab import judge, judge_book, judge_costs, judge_strategies
-
-    def only(line: int) -> object:
-        return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
-
-    four = {"strong": only(0), "chance": only(1), "cash": only(9), "idle": only(-1)}
-    monkeypatch.setattr(judge_strategies, "THE_FOUR", four)
-    monkeypatch.setattr(jb, "THE_FOUR", four)
-    lines = jb.funds()
-    days = [d for d in (date(2010, 1, 1) + timedelta(n) for n in range(3700)) if d.weekday() < 5]
-    rng = np.random.default_rng(7)
-    drift = [0.0012, 0.0, *[0.0] * 7, 0.0001]
-    sd = [0.01] * 9 + [0.001]
-    prices = {
-        ln.symbol: 100 * np.exp(np.cumsum(rng.normal(m, s, len(days))))
-        for ln, m, s in zip(lines, drift, sd, strict=True)
-    }
-
-    def door(line: object) -> list[Bar]:
-        p = prices[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
-        return [Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0) for d, x in zip(days, p, strict=True)]
-
-    got = dict(zip(four, jb.command(door, date(2026, 12, 14)), strict=False))
+    never trades is nothing to judge."""
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
+    got = built.rows
     assert "luck yes (mark 3.16)" in got["strong"] and "luck figure" in got["strong"]
     assert "luck no (mark 3.16)" in got["chance"] and "luck no (mark 3.16)" in got["cash"]
     assert "luck: nothing to judge (0 trades held" in got["idle"]
-    closes = np.array([[round(float(b.close) * 100) for b in door(ln)] for ln in lines]).T
-    for name in four:
-        read = judge_costs.read(
-            closes, judge_strategies.held(name, closes), judge.CAPITAL, judge_book.Costs()
-        )
-        assert f"costs {'yes' if read.doubled > 0 else 'no'} (floor" in got[name]
+    closes = built.closes()
     own = judge_strategies.held("cash", closes)
     raw = judge_book.run(closes, own, judge.CAPITAL, judge_book.Costs())
     assert judge_rung_luck.stands(raw, 2, {"mark": 3.16}) and "luck no" in got["cash"]
@@ -309,39 +312,8 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
 
 
 def test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ago(
-    monkeypatch: pytest.MonkeyPatch,
+    built: Built,
 ) -> None:
     """Through the command, on the funds' own session dates: a strategy whose gain turned to a
     steady loss five years ago fails its years, one whose gain lasts passes them."""
-    from datetime import timedelta
-    from decimal import Decimal
-
-    import numpy as np
-
-    from desk.lines import TAG
-    from desk.store import Bar
-    from lab import judge_strategies
-
-    def only(line: int) -> object:
-        return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
-
-    four = {"lasting": only(0), "died": only(1)}
-    monkeypatch.setattr(judge_strategies, "THE_FOUR", four)
-    monkeypatch.setattr(jb, "THE_FOUR", four)
-    lines = jb.funds()
-    days = [d for d in (date(2006, 1, 1) + timedelta(n) for n in range(5480)) if d.weekday() < 5]
-    rng = np.random.default_rng(7)
-    cut = sum(d.year < 2016 for d in days)
-    prices = {}
-    for i, ln in enumerate(lines):
-        drift = np.full(len(days), 0.0012 if i == 0 else 0.0)
-        if i == 1:
-            drift[:cut], drift[cut:] = 0.0012, -0.0015
-        prices[ln.symbol] = 100 * np.exp(np.cumsum(rng.normal(drift, 0.01)))
-
-    def door(line: object) -> list[Bar]:
-        p = prices[line.symbol.removesuffix(TAG)]  # type: ignore[attr-defined]
-        return [Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0) for d, x in zip(days, p, strict=True)]
-
-    got = dict(zip(four, jb.command(door, date(2026, 12, 14)), strict=False))
-    assert "years yes (floor" in got["lasting"] and "years no (floor" in got["died"]
+    assert "years yes (floor" in built.rows["strong"] and "years no (floor" in built.rows["died"]
