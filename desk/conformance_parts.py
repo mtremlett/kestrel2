@@ -15,8 +15,9 @@ from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, paper, venues
-from desk.broker import Broker, Disconnected, Pretend, Restopping
+from desk.broker import Broker, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
+from desk.command import ROOT as DESK
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
@@ -91,6 +92,46 @@ class Side:
 
 class Unsettled(Exception):
     """An order of an earlier run's is still working at the broker after its cancel."""
+
+
+def booked(
+    root: Path, account: paper.Account, door: paper.Door, today: date, told: Sequence[Fill] = ()
+) -> tuple[str, ...]:
+    """BEFORE THE RUN SETTLES: the shares of a known line that the broker holds under a sell stop
+    of the door's own client, which neither this run's book nor the desk's records hold (a run
+    whose buy timed out left them, 15 Dec), are booked to the run's own book from the broker's
+    word, so the settling sale takes them: its own fills of the line where it still tells them,
+    else one stand-in fill at the stop's level (the buy's price is no longer known). Shares under
+    no such stop, or a short, are never booked."""
+    mine, desk = book.positions(root), book.positions(root.parent / DESK)
+    seen = {f.execution_id for f in book.fills(root)}
+    stops = [
+        o
+        for o in account.orders
+        if o.client == str(door.client) and (o.action, o.kind) == ("SELL", "STP")
+        if o.state not in OVER and o.level is not None
+    ]
+    said = list[str]()
+    for x, h in ((x, h) for x in known() for h in account.holdings if h.name == paper.own(x)):
+        covers = [o for o in stops if o.symbol == x.symbol]
+        if x.symbol in {*mine, *desk} or h.shares <= 0 or sum(o.left for o in covers) < h.shares:
+            continue
+        real = [
+            f
+            for f in told
+            if f.symbol == x.symbol and "conf" in f.order_id and f.execution_id not in seen
+        ]
+        if sum(f.quantity for f in real) != h.shares:
+            real = []  #: fills that do not net to the shares held are no word of them: stand in
+        name, level = f"{today:%Y%m%d}-conf0-{x.symbol}-orphan", covers[0].level or Decimal(0)
+        stand = Fill(
+            f"orphan-{today:%Y%m%d}-{x.symbol}", name, x.symbol, int(h.shares), level, today
+        )
+        book._record(root, real or [stand])
+        said.append(
+            f"{x.symbol}: {h.shares} held under this run's own stop, booked from the broker"
+        )
+    return tuple(said)
 
 
 def settle(

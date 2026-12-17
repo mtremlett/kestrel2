@@ -65,6 +65,7 @@ from desk.conformance_parts import (
     NO_FILL_UNTRIED,
     SKIPPED,
     Unpriced,
+    booked,
     drawn,
     known,
 )
@@ -334,17 +335,22 @@ def _own(root: Path) -> dict[str, int]:
     return {paper.own(x): held[x.symbol] for x in known() if x.symbol in held}
 
 
-def _caught_up(root: Path, broker: placing.Paper) -> tuple[str, ...]:
-    """The run's own book brought to the broker's word: a fill of the run's own orders on a line it
+def _caught_up(
+    root: Path, broker: placing.Paper, account: paper.Account, door: paper.Door, now: datetime
+) -> tuple[str, ...]:
+    """The run's own book brought to the broker's word: shares under its own stop that no book
+    records are booked (`booked`), then a fill of the run's own orders on a line it
     holds, which a read that timed out never recorded, is entered, and each is said."""
-    held, seen = book.positions(root), {f.execution_id for f in book.fills(root)}
+    held = book.positions(root)  #: before `booked`: a line it stood in is never caught up again
+    orphans = booked(root, account, door, now.date(), broker.fills())
+    seen = {f.execution_id for f in book.fills(root)}
     new = [
         f
         for f in broker.fills()
         if f.symbol in held and f.execution_id not in seen and "conf" in f.order_id
     ]
     book._record(root, new)
-    return tuple(
+    return orphans + tuple(
         f"{f.symbol} settled from the broker's fills: {f.order_id} {f.quantity:+}" for f in new
     )
 
@@ -409,7 +415,7 @@ def trade(
     account, slow = _whole(root, market, clock, door)
     if slow:
         return False, BARRED.format(market) + slow
-    caught = _caught_up(root, placing.Paper(listings, root, clock, door))
+    caught = _caught_up(root, placing.Paper(listings, root, clock, door), account, door, now)
     held, busy, overlap = tape.share(account, _own(root))
     if overlap:
         return False, BARRED.format(market) + "; ".join(overlap)
