@@ -560,3 +560,7 @@ The restart of the grid week job and the re-dating of its wait are runner ops, o
 ## 14 Dec - grid-judge-worlds-crash
 
 `lab/worlds.py` `crash_market(seed, cost, gap, late)`: the held market as a book that falls `cost` of the capital given across ten sessions (spread evenly in log, from the close before, so the worst fall is exact), `gap` one night's loss, `late` a book of nothing until after the crash. Options: a field on `strategy_market` or a new door (chosen: older markets untouched, digest pinned). The grid-week restart is runner ops and PLAN, outside this claim, left to the runner (his "always go with recommended").
+
+## 17 Dec - grid-trawl-board-pools-line-by-line (his "always go with recommended")
+
+`lab/trawl_board.py` `Pool`: the board step pools each line's whole surface into each setting's book as the line is judged, then lets the line's verdicts go (`del tried`), keeping only the trades and the journal's place; the generic row's carrier test reads back only the winning setting's verdict of each line (`trawl.reread`). Options: keep every line's verdicts (the four out-of-memory ends); re-judge each line twice (slow). Taken: pool and read back one setting. The grid-week restart and its re-dating are runner ops outside this claim, left to the runner as on 14 Dec.
