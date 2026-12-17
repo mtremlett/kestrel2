@@ -530,6 +530,7 @@ def test_a_greenkeeper_pass_walks_each_polled_lines_minutes_back_from_its_oldest
     deep(live, [AAPL], units, "5m", 2000, SAT, lambda _: None)  # AAPL walked: the broker ran out
     deep(live, [NVDA], units, "5m", 2024, SAT, lambda _: None, pages=2)  # NVDA part-walked
     oldest, before = bars.oldest(live, NVDA, "5m"), len(asked)
+    assert oldest is not None
     told = deep_pass(live, [AAPL, NVDA, third], units, ("5m",), SAT, lambda _: None, pages=2)
     assert asked[before:] == [("NVDA", oldest.date() + timedelta(1)), (third.symbol, SAT.date())]
     assert "AAPL 5m: the broker has nothing older, done" in told[0] and len(told) == 3
