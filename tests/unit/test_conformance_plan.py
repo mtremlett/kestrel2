@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from test_conformance import FRI, FX, HOME, ID, ISF, MON, SPY, STAMP, VUAG, _fetch, _plan, _store
 
 from desk import conformance
+from desk import conformance_parts as parts
+from desk.broker import Pretend
 from desk.command import CAPITAL
 from desk.orders import Order, Sale
+from desk.store import Bar
 from desk.strategy import Action, Decision
 
 
@@ -35,3 +39,21 @@ def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.Monk
     run = _plan(monkeypatch)
     _store(monkeypatch, lambda line, day: () if line is ISF else _fetch(line, day))
     assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).first == run.first
+
+
+def test_a_limit_cancelled_between_a_buy_and_its_sale_leaves_the_buys_stop_resting(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _store(monkeypatch, _fetch)
+    run = next(
+        r
+        for s in range(40)
+        if (r := conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME, s)).rest
+    )
+    at = Decimal(110 if run.first.line is VUAG else 10)
+    broker = Pretend({run.first.line: (Bar(run.today, *(at,) * 4, 0),) * 2}, {})
+    broker.open(run.today)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    parts._send(side, run.first)
+    assert parts._limit(side, run).endswith("cancelled and seen gone")
+    assert broker.stops() == ((run.first.line.symbol, 1),)

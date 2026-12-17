@@ -352,8 +352,10 @@ def _limit(side: Side, run: Plan) -> str:
     is gone. A fill, or an order still working after its cancel, is an error."""
     rest = cast(Order, run.rest)
     sent = _send(side, rest)
-    if rest.order_id not in side.broker.cancel():
-        raise ValueError(f"{rest.order_id}: the limit did not rest to be cancelled: {sent}")
+    if (named := tuple(side.broker.cancel())) != (rest.order_id,):
+        raise ValueError(
+            f"{rest.order_id}: its cancel named {named}, the limit alone was due: {sent}"
+        )
     if rest.order_id in side.broker.cancel():
         raise ValueError(f"{rest.order_id}: the limit is still working after its cancel")
     return f"{sent}; cancelled and seen gone"
