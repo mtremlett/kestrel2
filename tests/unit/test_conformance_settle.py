@@ -148,6 +148,15 @@ def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold
     assert conformance_parts.booked(quiet, account("222"), paper.Door(223), MON.date()) == ()
     assert not book.positions(quiet)
     real = Fill("e9", "20261113-conf3lse1005-VUAG", "VUAG", 486, Decimal(99), FRI)
-    again = tmp_path / "again"  # the buy is still told: its own fills are booked, never doubled
-    conformance_parts.booked(again, account("223"), paper.Door(223), MON.date(), [real])
+    again = tmp_path / "again"  # the buy is still told: its own fill is booked, once
+    told = SimpleNamespace(fills=lambda: [real])
+    said = conformance._caught_up(
+        again,
+        told,  # type: ignore[arg-type]
+        account("223"),
+        paper.Door(223),
+        MON,
+    )
+    assert [(f.execution_id, f.price) for f in book.fills(again)] == [("e9", Decimal(99))]
+    assert said == ("VUAG: 486 held under this run's own stop, booked from the broker",)
     assert book.positions(again) == {"VUAG": 486}
