@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -51,6 +52,21 @@ def test_a_buy_fills_at_the_open_under_the_brokers_id_and_leaves_its_stop() -> N
     assert broker.resting_stops()["A"] == (15, Decimal(47)), "one stop covers the whole line"
     again = _broker(None, _order("o-1"), _order("o-2", B, 3, "15"), _order("o-3", A, 5, "47"))
     assert again.fills() == broker.fills(), "the same orders gave other fills"
+
+
+def test_a_limit_order_fills_at_its_price_rests_short_of_it_and_is_cancelled() -> None:
+    broker = _broker()  # Monday: A opens 50, low 49, high 51
+    buy = broker.place(replace(_order("l-1"), limit=Decimal(49)))
+    assert [(f.price, f.quantity) for f in buy.fills] == [(Decimal(49), 10)]
+    rest = broker.place(replace(_order("l-2"), limit=Decimal(48)))
+    assert rest.fills == () and rest.reason and "working" in rest.reason
+    assert broker.working() == ("l-2",) and broker.holdings() == (("A", 10),)
+    sold = broker.place(Sale("l-3", A, 4, limit=Decimal(51)))
+    assert [(f.price, f.quantity) for f in sold.fills] == [(Decimal(51), -4)]
+    assert broker.place(Sale("l-4", A, 1, limit=Decimal(52))).fills == ()
+    assert broker.cancel() == ("l-2", "l-4") and broker.working() == ()
+    report = broker.report("l-2")
+    assert report is not None and report.reason and "cancelled" in report.reason
 
 
 def test_each_fault_is_stated_and_hits_only_the_symbols_first_order() -> None:
