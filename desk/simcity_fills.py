@@ -84,8 +84,8 @@ def replay(
             found.append(Mismatch(f.execution_id, "size", str(f.quantity), str(owed)))
         elif f.quantity > 0 and name not in ("stranger", orders.BUYBACK):
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            mine = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
-            found += _one(f, name, before, stops, mine, holders, room, rates)
+            own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
+            found += _one(f, name, before, stops, own, holders, room, rates)
             holders.setdefault(f.symbol, name)
         if orders.is_zoo(f.order_id):
             zoo = {
