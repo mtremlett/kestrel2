@@ -3739,7 +3739,7 @@ His words, Fri 11 Dec, to seat #859: "Drop the daily cap", then "why keep the on
 Check: drive: drive_restart
 
 ## 2026-12-12 — Seven carding notes of 11 and 12 Dec, in one
-His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for red records: SimCity's two promises, EPON's one worker, US conformance, fills-replay, EPON's first table, the price history's 30 s wait, the stalled read, Monday's US stream; and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
+His words, Fri 11 Dec 11:5x: "as a rule, raise it when it is justified"; 16:5x, to "I'd do 1-3 first" (the ladder's speed cards): "yes"; 17:4x: "elite desk recommendations to fix in code, in gates, in goals, in loops". Each raised max_open_plan_boxes for a red record (eight on 11 Dec; the ceiling is 20 since 17 Dec); and, 12 Dec, 19 -> 23: two ladder cards read as "plainly over one session" cut in three each.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
 
 ## 2026-12-12 — the lab's room rises, and the Monte Carlo rung stays
@@ -3779,10 +3779,6 @@ Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_a
 ## 2026-12-12 — The stalls of 11 and 12 December, cut into ten-minute cards
 His words, 12 Dec: "I need all previous blockers and issues to be mitigated. we need to build and land all remaining cards and we need to have card duration times below 10 minutes.": max_open_plan_boxes 27 -> 31, each stall and each card set aside as too big cut to one concern. The shuffled search is information, never a gate.
 Check: tests/guards/test_ratchets.py::test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls
-## 2026-12-12 — RUNGS is back to one session: the five checks are on
-His "Yes, run two" held until `rungs-five-checks` was ticked (#5030). `slots_per_lane` rungs 2 to 1. Driven: 2 turns it red.
-Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
-
 ## 2026-12-12 — Six rulings changed on his yes
 His words, 12 Dec, to seat #883's list: "yes to all your rulings recommendations." The bottleneck gets work first, not only: stall causes, written cards, then the put-off requirements. Fresh prices: traded lines and the ladder's first. A seat hands over later (`relay.py`). No closing paste box. His hours are no build rule. No Fable for reviews. A session ends at its push; a red check is its lane's next session ("you are the expert. i trust your recommendations").
 Check: drive: drive_relay, drive_handoff
@@ -3831,7 +3827,9 @@ Check: gate: rungs-judge-walk-forward
 ## 2026-12-17 — The week rationed by the day; GRID stood down; guards on every core (the Thursday review)
 His words, Thu 17 Dec in chat: "revert to the default token use profile, where we add caps for mon/tues/weds to ensure we do not run out of tokens too soon", then "YES TO ALL. I trust your recommendations." Last week: weekend 47 points, Mon-Wed 17, 100% by Wed 23:50. Options: one line to Monday (ran out), an even line, day caps (chosen): 80, 86, 92, 96% at Mon-Thu 08:00, 97% at the reset; replaces 13 Dec's 90% and 15 Dec's 98%.
 Check: drive: drive_ration
-GRID 0, replacing 10 Dec's 1: RUNGS is the A-GATE's bottleneck and GRID's two cards were both held; the open-box ceiling 25 -> 20, five a lane.
+GRID 0 that morning; open-box ceiling 25 -> 20. RUNGS 1 from 12 Dec (#5030).
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
+His words, Thu 17 Dec 14:45: "GRID back to one session after PLUMB 12b, for the eight strategies and the trawl fix." slots_per_lane grid 0 -> 1. Then: "can we allow all lanes to be open to work at best speed?" GRID runs now; the eight before 12a, which needs them (after 12b, a loop). Options: now, after 12b, 0.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 The fast check runs its guards on every core: near a minute to 25 s.
 Check: tests/guards/test_workflow.py::test_the_fast_check_runs_its_guards_on_every_core
