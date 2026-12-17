@@ -12,9 +12,9 @@ import os
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from functools import partial
 from pathlib import Path
 
@@ -65,9 +65,14 @@ def replay(
     each zoo order's decision bar close as the story kept it (book.chains): a bar rewritten since
     is named, never replayed as another answer."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
+    zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
         name = orders.strategy_of(f.order_id)
-        if f.quantity > 0 and name in intraday.ZOO_RULES:
+        if f.quantity > 0 and name in intraday.ZOO_DAILY:
+            before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
+            found += _zoo_daily(f, name, before, stops, zoo, rates)
+            holders.setdefault(f.symbol, name)
+        elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
             found += _intraday(f, name, sessions, stops, mine, read or {})
             holders.setdefault(f.symbol, name)
@@ -79,8 +84,13 @@ def replay(
             found.append(Mismatch(f.execution_id, "size", str(f.quantity), str(owed)))
         elif f.quantity > 0 and name not in ("stranger", orders.BUYBACK):
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _one(f, name, before, stops, held, holders, room, rates)
+            own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
+            found += _one(f, name, before, stops, own, holders, room, rates)
             holders.setdefault(f.symbol, name)
+        if orders.is_zoo(f.order_id):
+            zoo = {
+                s: n for s, n in {**zoo, f.symbol: zoo.get(f.symbol, 0) + f.quantity}.items() if n
+            }
         held = {
             s: n for s, n in {**held, f.symbol: held.get(f.symbol, 0) + f.quantity}.items() if n
         }
@@ -124,6 +134,41 @@ def _one(
     if level is not None and level != due:
         return differs("stop", level, due)
     return []
+
+
+def _zoo_daily(
+    f: Fill,
+    name: str,
+    before: Mapping[Line, Sequence[Bar]],
+    stops: Mapping[str, Decimal],
+    zoo: Mapping[str, int],
+    rates: Mapping[str, Decimal],
+) -> list[Mismatch]:
+    """One zoo daily buy decided again as day_zoo._zoo_buy did: the rule's own run over its line,
+    one share on the zoo's own allowance (ZOO_DAY), counted against the zoo's own holdings and
+    never the desk's five."""
+
+    def differs(field: str, recorded: object, replayed: object) -> list[Mismatch]:
+        return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
+
+    line = next(x for x in before if x.symbol == f.symbol)
+    with localcontext(strategy.ARITHMETIC):
+        *_, d = strategy._run(name, intraday.ZOO_DAILY[name](), f.symbol, before[line], False, None)
+    if d.action is not Action.BUY:
+        return differs("signal", Action.BUY.name, d.action.name)
+    price, fx = before[line][-1].close, rates[line.currency]
+    level = orders.zoo_level(line, price, before[line])
+    try:
+        order = replace(
+            orders.size(d, line, price, fx, orders.ZOO_DAY, zoo, level=level), quantity=1
+        )
+        orders.gate(order, orders.ZOO_DAY, zoo)
+    except Refused as refused:
+        return differs("refusal", "bought", refused)
+    if f.quantity != 1:
+        return differs("size", f.quantity, 1)
+    first = _first(f, stops)
+    return differs("stop", first, level) if first is not None and first != level else []
 
 
 def _intraday(

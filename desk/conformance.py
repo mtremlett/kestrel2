@@ -157,10 +157,11 @@ def _raised(side: placing.Paper, root: Path, listed: Listing, wait: Wait, door: 
             return tape.own_shares(side.fills(), order.order_id, name)
 
         def held() -> tuple[Decimal, list[Resting], Decimal]:
-            """The account's shares of the line, its stops, and the run's own of them: a
-            neighbour's buy or sale on the line mid-run moves the first, never the last."""
+            """The account's shares of the line, the run's own stop on it, and the run's own
+            shares: a neighbour's buy or sale mid-run moves the first, never the last, and an
+            earlier share's stop is never the run's to cancel."""
             shares, stops = placing.on(paper.read(door), listed, door)
-            return shares, stops, min(shares, mine())
+            return shares, [o for o in stops if o.ref == name], min(shares, mine())
 
         paid = [fill.price for fill in book.fills(root) if fill.order_id == order.order_id]
         shares, stops, own = held()
