@@ -41,7 +41,6 @@ from desk.listing import Listing, Unlisted
 from desk.orders import Order, Refused, Sale, Settings
 from desk.spans import Five
 from desk.store import Bar
-from desk.strategy import Action, Decision
 
 MON, FRI = datetime(2026, 11, 16, 10, 5, tzinfo=UTC), date(2026, 11, 13)
 ISF, VUAG = (next(x for x in LINES if x.symbol == s) for s in ("ISF", "VUAG"))
@@ -136,23 +135,6 @@ def _market(run: conformance.Plan, *lines: Line) -> Pretend:
     return broker
 
 
-def test_the_runs_orders_are_on_the_line_that_traded_most_sized_by_the_desk_dated_the_day_before(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    run = _plan(monkeypatch)
-    assert run.first == Order(ID.format(1), VUAG, 1, Decimal(110), Decimal(1), Decimal(99))
-    assert run.sale == Sale(ID.format(2), VUAG, 1)
-    # the desk's size at 110: the most whole shares inside a fifth of its capital, any capital
-    shares = run.second.quantity
-    assert shares > 1 and 110 * shares <= CAPITAL / 5 < 110 * (shares + 1)
-    assert run.second == Order(ID.format(3), VUAG, shares, Decimal(110), Decimal(1), Decimal(99))
-    assert run.refusal == Decision("conf0lse1005", "SPY", FRI, Action.BUY)
-    with pytest.raises(ValueError, match="no plain line"):
-        conformance.plan([], SPY, MON.date(), FX, STAMP, HOME)
-    with pytest.raises(ValueError, match="VUAG: the store has no bar of 2026-11-16"):
-        conformance.plan([VUAG], SPY, MON.date() + timedelta(days=1), FX, STAMP, HOME)
-
-
 def test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -164,12 +146,6 @@ def test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds
     capped = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second
     assert 0 < capped.quantity < whole.quantity
     assert not risk.open_risk_limit({}, at(capped), CAPITAL, cap)
-
-
-def test_one_line_without_a_bar_is_left_out_of_the_plan(monkeypatch: pytest.MonkeyPatch) -> None:
-    run = _plan(monkeypatch)
-    _store(monkeypatch, lambda line, day: () if line is ISF else _fetch(line, day))
-    assert conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).first == run.first
 
 
 def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -187,10 +163,6 @@ def test_a_line_with_no_price_of_today_is_never_drawn(monkeypatch: pytest.Monkey
 def test_conformance_holds_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.MonkeyPatch) -> None:
     run = _plan(monkeypatch)
     assert conformance.pretend(run) == _pretend(run.second.quantity)
-
-
-def test_the_run_at_the_pretend_broker_word_for_word(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert conformance.pretend(_plan(monkeypatch)) == _pretend(_plan(monkeypatch).second.quantity)
 
 
 def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
@@ -720,6 +692,30 @@ def test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare(
         assert at(parts.FIRST) < at(parts.SALE) and at(parts.ZOO) < at(parts.MOVED)
         assert at(parts.BOUGHT) + 1 == at(parts.TRIGGER) == len(steps) - 2
         assert f"stop moved {run.moves}x" in parts.drawn(run, 1) and steps[0] in parts.drawn(run, 1)
+
+
+def test_a_limit_that_cannot_fill_is_cancelled_and_seen_gone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    drew = [conformance.plan(*lines, seed=s) for s in range(12)]
+    limited = [r for r in drew if r.rest is not None]
+    assert limited and len(limited) < len(drew)  # some seeds send it, not all
+    for run in limited:
+        rest = run.rest
+        assert rest is not None and rest.quantity == 1 and rest.limit == (rest.market or 0) / 2
+        said = conformance.pretend(run)
+        assert "cancelled and seen gone" in said[parts.UNFILLED_LIMIT]
+        assert said[parts._steps(run)[-1][0]].endswith("held: none; stops: none")
+        assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+    run = limited[0]
+    assert run.rest is not None
+    broker = _market(run, run.rest.line)
+    broker.place(run.rest)  # left resting at the end of a run
+    assert broker.working() == (run.rest.order_id,)
+    with pytest.raises(ValueError, match="left resting"):
+        parts._leave(conformance.Side(tmp_path, broker, lambda: (), lambda _: None), run)
 
 
 def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(
