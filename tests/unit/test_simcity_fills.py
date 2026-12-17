@@ -142,3 +142,26 @@ def test_a_zoo_fill_whose_bars_were_rewritten_after_it_replays_its_signal_or_nam
         five, {}, [replace(buy, order_id=f"{oid}-r1")], {}, ROOM, RATES, read={oid: n[20]}
     )
     assert resent.field == "bar"
+
+
+def test_a_zoo_buy_beside_five_desk_holdings_replays_as_it_was_recorded(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """The zoo's daily buy is counted against the zoo's own room, never the desk's five holdings."""
+    base, line = lived[0][0], LINES[0]
+    on = CLEAN[line][60].day
+    desk = [
+        replace(base, order_id=f"{on:%Y%m%d}-stranger-{s}", symbol=s, quantity=1, execution_id=s)
+        for s in ("A", "B", "C", "D", "E")
+    ]
+    buy = replace(
+        base,
+        order_id=f"{on:%Y%m%d}-zoo_breakout_20_10-{line.symbol}",
+        symbol=line.symbol,
+        quantity=1,
+        day=on,
+        execution_id="z1",
+    )
+    assert replay(STORE, CLEAN, [*desk, buy], {}, ROOM, RATES) == ()
+    (more,) = replay(STORE, CLEAN, [*desk, replace(buy, quantity=2)], {}, ROOM, RATES)
+    assert (more.fill, more.field) == ("z1", "size")
