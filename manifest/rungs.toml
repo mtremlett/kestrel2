@@ -88,3 +88,4 @@
 
 "lab/leveraged.py" = "a leveraged fund's daily history made from its index fund: the multiple of each day's move less its fee and the cost of borrowing at the short rate, named as modelled, kept only within one point a year of the real fund over the days both have; never a line the desk can buy"
 "lab/judge_final.py" = "the new ladder's one answer for one strategy: passed when every rung passes, the paper trial when only luck refuses at a figure from 2 to its mark, else refused with each refusing rung named, and the survival rung's size; a rung with no answer is a named fault"
+"lab/judge_planted.py" = "the planted strategy (PLUMB 10b-a): one seed makes a twenty-year market of one line and the holdings of a strategy that trades three times a year, its book from the desk's one book with every cost paid, its yearly Sharpe planted as the one left after those costs"
