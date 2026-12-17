@@ -1299,6 +1299,11 @@ Begun alongside phase 2 by his ruling of 13 November: "Five lanes, phase 3 now".
 
 ### The paper lane's book
 
+- [ ] **A conformance run's own shares that no book records are booked from the broker and sold** Must be true: before a run sends, shares the broker holds of a line under the run's own client's stop, which neither its book nor the desk's records, are booked to the run's own book from the broker's word and sold with an earlier run's leftovers, so the desk's book is the broker's again; shares under no stop of the run's own are still named, never sold.
+      Seen failing: 15 Dec 20:06 a US conformance buy of NVDA timed out and the kill switch was pulled; 486 NVDA and one VUSA were never booked, so the paper days of 15, 16 and 17 Dec did not count (the desk's check: the broker holds 486, the desk's book 0).
+      Done when: a planted account holding 486 of a line under the run's own stop, every book empty, ends the next run's settling flat and booked, and the desk's check names nothing; one under another client's stop is named and left. A6 blind review. Model: opus.
+      {id: paper-conformance-books-the-brokers-orphans; outcome: fl; evidence: records-2026-12-16; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold}
+
 **Lane objective:** the real paper-broker adapter behind the same interface as
 `broker.Pretend`, through the one door (`desk/paper.py`) with the standard library alone,
 built from what it reads towards what it sends. The account and each of the twenty lines as
