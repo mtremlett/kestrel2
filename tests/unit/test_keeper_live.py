@@ -469,6 +469,28 @@ def test_a_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming
     assert len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), now)) == 1
 
 
+def test_a_thin_line_with_a_clean_answer_older_than_two_minutes_is_quiet_while_a_busy_line_or_a_refused_one_is_missed(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """17 Dec: 2MU and 5QQQ trade a few times an hour, so a clean answer ending 4 minutes ago is
+    quiet, not missed; a line with a bar every minute, or a refused one, is still missed."""
+    now, hot = datetime(2026, 11, 17, 10, tzinfo=UTC), tmp_path / keeper.HOT
+    lines = [Line(s, "LSE", "GBP", 1) for s in ("THIN", "BUSY", "GONE")]
+    price = Decimal(5)
+
+    def bar(back: int) -> Timed:
+        return Timed("1m", now - timedelta(minutes=back), price, price, price, price, 1)
+
+    def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
+        if line.symbol == "GONE":
+            raise ValueError("no market data")
+        gap = 5 if line.symbol == "THIN" else 1
+        return tuple(bar(4 + gap * k) for k in range(3))
+
+    stale, _ = keeper_live._asked(hot, lines, now, ask)
+    assert [s.split(":")[0] for s in stale] == ["BUSY", "GONE"]
+
+
 def test_a_five_minute_round_whose_line_answers_past_its_deadline_ends_in_time_naming_it_and_keeps_the_others(  # noqa: E501 - the box's named check
     tmp_path: Path,
 ) -> None:
