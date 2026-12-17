@@ -1006,6 +1006,24 @@ source = "QUARRY: row 101 of set-catalogue.md, the overnight baseline (R6 ON00, 
 bars = [[11, 9, 10], [12, 10, 11], [10, 8, 9]]
 wants = [1, 1, 1]
 
+# NIGHT GOLD (17 Dec research, 3LGO 1,018 sessions from March 2022: 21 bp a night before costs, t 2.15,
+# the London day -5 bp): the baseline's own entry, holding and exit on a line whose reference data
+# names gold, priced at the line's quoted spread, a line with none refused by name
+[night_gold]
+entry = "every_close"
+exit = "no_exit"
+stop = "no_stop"
+filter = "no_filter"
+holding = "overnight"
+underlying = "GOLD"
+source = "QUARRY: his 17 Dec research pass over IBKR one-minute bars of 3LGO: its whole gain came overnight, worth nothing past about 12 bp of round-trip spread; row 101's night on gold alone"
+
+[night_gold.params]
+
+[[night_gold.cases]]
+bars = [[11, 9, 10], [12, 10, 11], [10, 8, 9]]
+wants = [1, 1, 1]
+
 # His same-day holding (set GAP, his 'Yes, card it' 29 Nov): the day beside row 101's night, sold
 # by its holding at the close of the day it was bought (lab/cell.py, lab/rung.py)
 [same_day_baseline]
