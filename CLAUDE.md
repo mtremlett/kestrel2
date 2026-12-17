@@ -16,7 +16,7 @@ its line beneath. Boxes, cards, commits, sessions and PRs are activity, never pr
 
 ## Who works here
 
-**The bottleneck gets work first, then every card left** (his 12 Dec, over his 10 Dec "only"): the stall causes, the written cards, the put-off requirements. Lanes build: MONEY and
+**The bottleneck gets work first, then every card left** (his 12 Dec, over his 10 Dec "only"): the stall causes, the written cards, the put-off requirements. **A card is timed phase by phase** (his 17 Dec): hand-out to merged, a median under 10 minutes, made faster at its slowest phase, never cut smaller to pass: one `--ship` a card (`drive_fastcheck`), a lane over 10 told (`drive_slowlane`); a merged card frees the next at once, never on a tick or a clock (`drive_flow`). Lanes build: MONEY and
 PAPER (DATA for its faults) for FIRST-LIGHT, RUNGS for the A-GATE, one session each; GRID 0 (17 Dec), RUNNER 0
 (`test_each_lane_runs_one_session`). A runner on his PC starts each on one card of its lane's book in
 `docs/PLAN.md`, any file its lane owns (`manifest/<lane>.toml`), and lands PRs through one merge train. A lane's
@@ -27,7 +27,7 @@ did not count, a failed job, a blocked ladder run, red main). Every open box nam
 `evidence:`; the runner's code writes none (a card-writer session it starts, `drive_cardsupply`, is bound alike); the open-box ceiling stands within two of the open count
 (`test_every_open_box_names_its_outcome_and_a_new_one_its_evidence`). **Tokens** (his 17 Dec day caps): the week from
 Thursday 13:00 reaches eighty per cent by Monday 08:00, 86, 92 and 96% by Tuesday, Wednesday and Thursday 08:00, 97% at the reset; the line is
-said, and each day's cap stops a start, so Monday to Wednesday always have tokens (`drive_ration`). Trading never spends one (`test_no_trading_code_calls_a_model`).
+said, and each day's cap stops a start, so Monday to Wednesday always have tokens (`drive_ration`). Trading never spends one (`test_no_trading_code_calls_a_model`). A token stop he types lasts to that week's reset: its hold says `lifts: <date>`, and one without is a FAULT (`drive_cardsupply`).
 
 ## A lane session
 

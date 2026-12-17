@@ -234,7 +234,7 @@ class Paper:
             )
             silent = last is None
             if silent:
-                last = self._ended({number: ref}).require()[number]
+                last = self._cancelled_in_silence(number, ref, isinstance(order, Sale))
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
             if (
@@ -259,6 +259,33 @@ class Paper:
         if report.reason is None or not notices:
             return report
         return replace(report, reason=f"{report.reason}; it said: {'; '.join(notices)}")
+
+    def _cancelled_in_silence(self, number: str, ref: str, sale: bool) -> str:
+        """The broker's last word of an order the desk cancelled after its wait; the cancel met
+        with no answer is settled by the account (_settled_by_account)."""
+        try:
+            return self._ended({number: ref}).require()[number]
+        except TimeoutError as unanswered:
+            return self._settled_by_account(ref, unanswered, sale)
+
+    def _settled_by_account(self, ref: str, silence: TimeoutError, sale: bool) -> str:
+        """A cancel the broker gave no answer to, settled by reading the account again: the
+        order among the day's ended ones is gone (its state is given); one still working is
+        Disconnected, its note kept so the next step cancels it, the kill switch left off; one
+        the broker cannot account for is the silence raised, a true unknown. A SALE still working
+        is the silence raised too: its stop was cancelled and is put back for all the shares, so
+        it is cancelled at once (the switch), never left beside that stop."""
+        if any(o.ref == ref and o.state not in OVER for o in self._orders().unsettled):
+            if sale:
+                raise silence
+            raise Disconnected(
+                f"{ref}: its cancel was not answered in time and the broker still"
+                " lists it working; it is cancelled at the next step"
+            ) from silence
+        for ended in reports.ended(self._door):
+            if ended.ref == ref:
+                return ended.state
+        raise silence
 
     def _cleared(self, order: Order | Sale) -> tuple[Listing, Stop | None]:
         """The line as the broker lists it, and the stop a buy goes with (_with), for an order
@@ -288,8 +315,10 @@ class Paper:
 
     def _before(self, listed: Listing, order: Order | Sale) -> tuple[Decimal, Stop | None]:
         """A line before an order goes: the shares the account holds of it and the one stop of
-        the desk's own it is under, or None. Refused: two stops open on it, or one the broker
-        is not holding; and while another order is open at the broker ON THIS LINE, anyone's.
+        the desk's own it is under, or None. Refused: two stops open on it (a sale may find
+        several, each part of the shares held, and cancels them all), stops for more shares
+        than are held, or one the broker is not holding; and while another order is open at the
+        broker ON THIS LINE, anyone's.
         A SALE GOES ONLY WHEN NO STOP RESTS UNDER THE SAME SHARES (R-MONEY-17): the line's stop
         is cancelled first (not tied at the broker, both could sell); if it ended another way
         meanwhile, the stop is put back for the shares held, Refused; if it sold, Unprotected."""
@@ -300,7 +329,8 @@ class Paper:
         )
         kept = [o for o in stops if o.state in reports.HELD]
         rests = [Stop(o.left, o.level, o.ref) for o in kept if o.level is not None]
-        if len(stops) > 1 or len(rests) != len(stops):
+        over = len(rests) > 1 and sum((r.shares for r in rests), Decimal(0)) > held
+        if (len(stops) > 1 and not isinstance(order, Sale)) or len(rests) != len(stops) or over:
             said = [f"{o.ref} ({o.state})" for o in stops]
             where = f"the desk's own stops on {listed.line.symbol} are not settled: {said}"
             raise Refused(f"{order_id}: not sent, {where}")

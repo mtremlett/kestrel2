@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 import test_placing as tp
-from test_paper import _account, _gateway
+from test_paper import FLAT, _account, _but, _gateway, _order, _wire
 from test_reports import BOUGHT, BUY, DONE, END, IITU
 
 from desk import book, paper
 from desk.broker import Broker, Disconnected, Pretend, Report, Restopping
-from desk.orders import Settings
+from desk.orders import Refused, Settings
 from desk.store import Bar
 
 DAY, LEVEL = BUY.made.date(), Decimal(33)
@@ -93,3 +93,54 @@ def test_gateway_news_of_a_broken_link_after_an_order_is_unknown_and_the_kill_sw
     assert book.switch(root)[-1][1] is book.Switch.DRILLED  # and the kill switch is not turned on
     with pytest.raises(Disconnected, match="2110"):
         paper.other(["4", "2", "-1", "2110", "link broken", ""])
+
+
+def test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill_switch_stays_off(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The place's cancel goes unanswered; the account read again names the order."""
+    idle, paper_ = _account([tp.HELD], *tp.CHILD), tp._paper(tp._ready(tmp_path))
+    ended = [_but(DONE, 77, "Cancelled"), ("102",)]
+    start: list[Sequence[Sequence[str]]] = [[], tp.BARE, [tp.CHILD[1]], []]
+    # gone: among the day's ended ones, the send goes on as for any cancelled buy
+    _gateway(monkeypatch, *start, idle, ended, idle, ended, [END], idle, [tp.ENDED_42], silent=True)
+    assert "withdrawn by the desk" in str(paper_.place(tp.BUY_IT).reason)
+    # still working: Disconnected, which the send path keeps its note for, never the switch
+    working = _account([tp.HELD], *_order("41", "BUY MKT", tp.ID, "Submitted"))
+    _gateway(monkeypatch, *start, working, silent=True)
+    with pytest.raises(Disconnected, match=r"still lists it working; it is cancelled at the next"):
+        paper_.place(tp.BUY_IT)
+    # known nowhere: the silence itself, an unknown the switch is pulled for
+    _gateway(monkeypatch, *start, idle, [("102",)], silent=True)
+    with pytest.raises(TimeoutError):
+        paper_.place(tp.BUY_IT)
+
+
+def test_a_sale_under_two_of_the_desks_own_stops_cancels_both_and_sells(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broker = tp._paper(tp._ready(tmp_path))
+    stops = [_order(n, "SELL STP 3600.0", f"{tp.ID}-stop{n}", "PreSubmitted", 13) for n in "78"]
+    two = _account([tp.HELD, FLAT], *stops[0], *stops[1])
+    gone = [tp.ENDED_7, _order("8", "SELL STP", "x", "Cancelled", 0)[1]]
+    flat = _account([_but(FLAT, 14, "5")])
+    sold: list[Sequence[Sequence[str]]] = [
+        [_but(tp.MINE[1], 2, "Filled")],
+        flat,
+        [DONE, ("102",)],
+        [tp.SOLD, END],
+        flat,
+    ]
+    sent = _gateway(monkeypatch, [], two, gone, tp.BARE, *sold)
+    assert broker.place(tp.SALE).reason is None
+    cancels = _wire(("4", "1", "7", "")).getvalue() + _wire(("4", "1", "8", "")).getvalue()
+    assert (
+        any(cancels in one for one in sent) and tp.PLACED in sent
+    )  # both cancelled, then the sale
+    # stops covering more shares than are held are still refused, named
+    more = _account(
+        [tp.HELD], *_order("7", "SELL STP", f"{tp.ID}-stop7", "PreSubmitted", 20), *stops[1]
+    )
+    _gateway(monkeypatch, [], more)
+    with pytest.raises(Refused, match="not settled"):
+        broker.place(tp.SALE)
