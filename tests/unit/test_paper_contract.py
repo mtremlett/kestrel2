@@ -12,8 +12,8 @@ import test_placing as tp
 from test_paper import _account, _but, _gateway, _order
 from test_reports import BOUGHT, BUY, DONE, END, IITU
 
-from desk import book, paper
-from desk.broker import Broker, Disconnected, Pretend, Report, Restopping
+from desk import book, book_parts2, paper, placing
+from desk.broker import Broker, Disconnected, Fill, Pretend, Report, Restopping
 from desk.orders import Settings
 from desk.store import Bar
 
@@ -64,6 +64,32 @@ def test_a_buy_is_placed_filled_and_left_under_one_stop(desk: tuple[Restopping, 
     assert _words(report) == _words(broker) == (mine,)
     tape("held")
     assert tuple(broker.holdings()) == (("IITU", 26),) == tuple(broker.stops())
+
+
+def test_two_buys_of_one_line_filled_together_are_each_judged_by_their_own_fills_and_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """17 Dec 15:10: the account's line went 0 to 31 as this buy (26) and another's (5) filled
+    together; the other's shares are a fill's, so no fault. Shares no fill names still are."""
+    other = _but(_but(_but(BOUGHT, 14, "x.1"), 19, "5"), 26, "20261113-ibs-IITU")
+    two = _account([_but(tp.HELD, 14, "31")], *tp.CHILD)
+    paper_ = tp._paper(tp._ready(tmp_path))
+    _gateway(monkeypatch, [], tp.EMPTY, tp.FILLING, two, [DONE, ("102",)], [BOUGHT, other, END],
+             two, tp.RESTS, [tp.ENDED_42])  # fmt: skip
+    assert paper_.place(tp.BUY_IT).reason is None
+    three = _account([_but(tp.HELD, 14, "34")], *tp.CHILD)  # 3 shares no fill explains
+    _gateway(
+        monkeypatch, [], tp.EMPTY, tp.FILLING, three, [DONE, ("102",)], [BOUGHT, other, END], three
+    )
+    with pytest.raises(placing.Unprotected, match="do not agree"):
+        paper_.place(tp.BUY_IT)
+    # a fill the ledger held before the send is in the shares the line began with, never again
+    book_parts2._record(tmp_path, [Fill("x.1", "20261113-ibs-IITU", "IITU", 5, Decimal(1), DAY)])  # noqa: SLF001
+    _gateway(
+        monkeypatch, [], tp.EMPTY, tp.FILLING, two, [DONE, ("102",)], [BOUGHT, other, END], two
+    )
+    with pytest.raises(placing.Unprotected, match="do not agree"):
+        paper_.place(tp.BUY_IT)
 
 
 def test_a_stop_is_moved_and_none_working_is_cancelled(desk: tuple[Restopping, Tape]) -> None:

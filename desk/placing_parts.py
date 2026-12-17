@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import BinaryIO, NamedTuple
 
 from desk import listing, paper, reports
+from desk.broker import Fill
 from desk.listing import Listing
 from desk.paper import Resting
 
@@ -95,6 +96,24 @@ def due(before: Stop | None, held: Decimal, moved: int, new: Stop | None) -> Sto
     of the stop the line was under before, and a line under none before is given none."""
     kept = new if moved > 0 and new else before
     return kept._replace(shares=held) if kept and held > 0 else None
+
+
+def others_fills(every: Sequence[Fill], ref: str, symbol: str) -> list[int]:
+    """The shares each OTHER order of the desk filled on a line today, one total an order."""
+    totals: dict[str, int] = {}
+    for fill in every:
+        if fill.symbol == symbol and fill.order_id != ref:
+            totals[fill.order_id] = totals.get(fill.order_id, 0) + fill.quantity
+    return list(totals.values())
+
+
+def explained(change: Decimal, totals: Sequence[int]) -> bool:
+    """Whether the account's change in a line beyond an order's own fills is no change, or is
+    what some of the line's other orders filled together: only shares no fill names are not."""
+    sums = {0}
+    for total in totals:
+        sums |= {s + total for s in sums}
+    return change in sums
 
 
 def moved(listed: Listing, held: Decimal, stops: Sequence[Resting], level: Decimal) -> Stop:

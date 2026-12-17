@@ -26,7 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import BinaryIO
 
-from desk import clearance, gateway, kill, order_times, paper, reports, venues
+from desk import book_parts2, clearance, gateway, kill, order_times, paper, reports, venues
 from desk import placing_parts as parts
 from desk.broker import Disconnected, Fill, Report
 from desk.listing import Listing, Unlisted
@@ -146,6 +146,32 @@ def _rest(wire: BinaryIO, send: paper.Send, listed: Listing, stop: Stop, door: p
             raise Unprotected(f"{stop.ref}: the broker ended the stop, {word}; it said: {notices}")
 
 
+def _agree(
+    root: Path,
+    order: Order | Sale,
+    listed: Listing,
+    said: tuple[Decimal, int, Decimal, str | None],
+    every: Sequence[Fill],
+) -> None:
+    """The broker's last word of an order, its own fills and the account's shares of its line
+    must agree: a change beyond them that other orders' fills on the line make up is no fault;
+    shares no fill names are Unprotected."""
+    was, moved, held, last = said
+    booked = {f.execution_id for f in book_parts2.fills(root)}  #: before the send: in `was`
+    every = [f for f in every if f.execution_id not in booked]
+    symbol = listed.line.symbol
+    others = parts.others_fills(every, order.order_id, symbol)
+    if parts.explained(held - was - moved, others) and not (
+        last == "Filled" and abs(moved) != order.quantity
+    ):
+        return
+    raise Unprotected(
+        f"{order.order_id}: the broker's last word of it was {last}, its fills come to {moved} "
+        f"shares, and the account's {symbol} went from {was} to {held}: "
+        "these do not agree, and the line's stops are left as they are"
+    )
+
+
 def on(account: paper.Account, listed: Listing, door: paper.Door) -> tuple[Decimal, list[Resting]]:
     """A line in one reading of the account: the shares the account holds of it, and the
     door's own stops to sell open on it, held by the broker or not yet."""
@@ -194,20 +220,25 @@ class Paper:
         entry, as cancelled; a fill is still unseen.) The reason is None only for an order
         the broker lists once, ended and filled whole, with fills that come to the shares it
         says were filled; otherwise it is everything the broker says of it."""
+        return self._told(order_id)[0]
+
+    def _told(self, order_id: str) -> tuple[Report | None, tuple[Fill, ...]]:
+        """report, with every fill of the day the broker listed (other orders' too)."""
         listed = [o for o in self._orders().unsettled if o.ref == order_id]
         ended = [e for e in reports.ended(self._door) if e.ref == order_id]
-        fills = tuple(fill for fill in self.fills() if fill.order_id == order_id)
+        every = self.fills()
+        fills = tuple(fill for fill in every if fill.order_id == order_id)
         if not (listed or ended or fills):
-            return None
+            return None, every
         done = sum(abs(fill.quantity) for fill in fills)
         whole = reports.Ended(order_id, "Filled", Decimal(done), Decimal(0))
         if fills and not listed and ended == [whole]:
-            return Report(order_id, fills, None)
+            return Report(order_id, fills, None), every
         said = [f"{o.state}, {o.left} shares still to be done" for o in listed]
         said += [f"{e.state}, {e.filled} shares filled and {e.left} not" for e in ended]
         told = "; ".join(said) or "nothing of the order"
         reason = f"{order_id}: the broker says {told}; its fills today come to {done} shares"
-        return Report(order_id, fills, reason)
+        return Report(order_id, fills, reason), every
 
     def place(self, order: Order | Sale) -> Report:
         """Send an order to the paper broker and give its last answer (_place) as the broker
@@ -236,19 +267,15 @@ class Paper:
             if silent:
                 last = self._cancelled_in_silence(number, ref, isinstance(order, Sale))
                 times.note("cancelled")
-            report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
+            told, every = self._told(ref)
+            report = told or Report(ref, (), f"{ref}: the broker tells nothing of it")
             if (
                 silent and last in GONE
             ):  #: the broker found it working, and cancelled it for the desk
                 report = _withdrawn(report, _wait(self._door))
             moved = sum(fill.quantity for fill in report.fills)
             held, stops = on(paper.read(self._door), listed, self._door)
-            if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):
-                raise Unprotected(
-                    f"{ref}: the broker's last word of it was {last}, its fills come to {moved} "
-                    f"shares, and the account's {listed.line.symbol} went from {was} to {held}: "
-                    "these do not agree, and the line's stops are left as they are"
-                )
+            _agree(self._root, order, listed, (was, moved, held, last), every)
         except Exception:  #: a sale cancelled its stop: put it back for what is held, re-raise
             if isinstance(order, Sale) and before:
                 self._putback(listed, before)
