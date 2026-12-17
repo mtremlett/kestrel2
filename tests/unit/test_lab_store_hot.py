@@ -3,6 +3,7 @@ a line no source prices is listed apart, never counted."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime, time
@@ -54,3 +55,25 @@ def test_a_held_row_with_no_bar_is_told_empty_and_never_counted_short(tmp_path: 
         held.timed(audit.line_of("US", "SPY"), "1h", [Timed("1h", old, ONE, ONE, ONE, ONE, 5)])
     said, hot = store_hot.report(path, NOW)
     assert not hot and "1 of 3 held cells short (1h 1); first: SPY/1h" in said and "1 empty" in said
+
+
+def test_a_short_cell_is_named_with_the_fills_last_ask_of_it_or_that_none_was_made_and_the_check_still_fails(  # noqa: E501 - the card names this test
+    tmp_path: Path,
+) -> None:
+    path, old = tmp_path / bars.LIVE, datetime(2026, 11, 10, 15, tzinfo=UTC)
+    with bars.writing(path, bars.Source.IBKR) as held:
+        for venue, symbol in (("LSE", "ISF"), ("US", "QQQ"), ("US", "SPY")):
+            held.timed(
+                audit.line_of(venue, symbol), "1h", [Timed("1h", old, ONE, ONE, ONE, ONE, 5)]
+            )
+    row = {"on": "2026-11-17"}
+    notes = {
+        "refused": {"LSE/ISF/1h": {**row, "why": "pacing violation"}},
+        "quiet": {"US/QQQ/1h": {**row, "why": "none given"}},
+    }
+    (tmp_path / store_hot.FILL_NOTES).write_text(json.dumps(notes), "utf-8")
+    said, hot = store_hot.report(path, NOW)
+    assert not hot and "3 of 3 held cells short (1h 3)" in said
+    assert "ISF/1h (" in said and "fill: asked and refused on 2026-11-17: pacing violation" in said
+    assert "fill: asked and answered no bar on 2026-11-17: none given" in said
+    assert "fill: not asked since 2026-11-16" in said
