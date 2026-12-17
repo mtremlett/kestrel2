@@ -81,13 +81,49 @@ def test_the_required_check_is_green_only_when_every_step_is() -> None:
     assert 'test "${{ needs.step.result }}" = "success"' in job
 
 
+def test_the_fast_check_runs_its_guards_on_every_core() -> None:
+    """THE INNER LOOP STAYS QUICK (his 17 Dec: "the 'quick tests' are not quick"): the guards ran
+    one at a time, near a minute of every fast check; on every core the same guards take 23 s."""
+    steps = dict(_check_py().FAST)
+    assert steps["guards"][-2:] == [
+        "-n",
+        "auto",
+    ], f"the guards run one at a time: {steps['guards']}"
+
+
+def test_a_changed_doc_runs_every_unit_test_that_reads_it() -> None:
+    """A DOC'S READERS RUN WITH IT (his 17 Dec: "Plan-only changes skip the unit tests on GitHub,
+    guarded so no unit test reads the docs"): the unit tests that read docs/<name>.md are its
+    tests, as a module's are, so a plan-only change runs them and skips only the rest."""
+    check, unit = _check_py(), ROOT / "tests" / "unit"
+    for doc in ("PLAN.md", "DECISIONS.md", "STATUS.md"):
+        readers = {
+            f.relative_to(ROOT).as_posix()
+            for f in unit.glob("test_*.py")
+            if doc in f.read_text(encoding="utf-8")
+        }
+        got = set(check.changed_tests([f"docs/{doc}"]))
+        assert readers <= got, f"docs/{doc}'s readers never run on its change: {readers - got}"
+    assert "tests/unit/test_lab_promotion.py" in check.changed_tests(["docs/PLAN.md"])
+    assert "tests/unit/test_keeper.py" not in check.changed_tests(["docs/PLAN.md"])
+
+
+def test_only_a_change_of_docs_alone_is_plan_only() -> None:
+    """On a pull request whose every path is a docs/*.md file, the unit step runs that change's
+    readers and skips the other unit tests; any other path, or none, runs every unit test."""
+    plan_only = _check_py().plan_only
+    assert plan_only(["docs/PLAN.md"]) and plan_only(["docs/PLAN.md", "docs/DECISIONS.md"])
+    for paths in ([], ["docs/PLAN.md", "desk/day.py"], ["CLAUDE.md"], ["docs/x/PLAN.md"]):
+        assert not plan_only(paths), paths
+
+
 def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     check = _check_py()
     changed = [
         "desk/keeper.py",  # its tests: test_keeper*.py
         "lab/folds.py",  # a lab module's: test_lab_folds*.py
         "tests/unit/test_paper.py",  # a changed test runs itself
-        "docs/PLAN.md",  # no module: no unit test
+        "docs/SCOREBOARD.md",  # a doc no unit test reads: none
         "desk/gone.py",  # deleted, or no test of its own: none
     ]
     got = check.changed_tests(changed)
@@ -99,11 +135,11 @@ def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     }
     assert set(got) == want and len(got) == len(want), got
     assert "tests/unit/test_lab_ladder.py" not in got  # an unchanged module's tests never run
-    assert check.changed_tests(["docs/PLAN.md"]) == []
+    assert check.changed_tests(["docs/SCOREBOARD.md"]) == []
     steps = check.changed_steps(["desk/keeper.py"])
     assert [name for name, _ in steps] == [name for name, _ in check.FAST] + ["unit"]
     assert "tests/unit/test_keeper.py" in steps[-1][1] and "tests/unit" not in steps[-1][1]
-    assert [name for name, _ in check.changed_steps(["docs/PLAN.md"])] == [
+    assert [name for name, _ in check.changed_steps(["docs/SCOREBOARD.md"])] == [
         name for name, _ in check.FAST
     ]
 
