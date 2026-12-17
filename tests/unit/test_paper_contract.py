@@ -3,7 +3,9 @@ a gateway tape, give the same answers to the same orders (R-RUNNER-142)."""
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -144,3 +146,27 @@ def test_a_sale_under_two_of_the_desks_own_stops_cancels_both_and_sells(
     _gateway(monkeypatch, [], more)
     with pytest.raises(Refused, match="not settled"):
         broker.place(tp.SALE)
+
+
+def test_an_order_with_a_limit_goes_to_the_broker_as_a_limit_order_at_its_price_and_one_without_stays_at_the_market(  # noqa: E501  the card fixes this name
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    kinds = []
+    for order in (
+        tp.BUY_IT,
+        replace(tp.BUY_IT, limit=Decimal("36.5")),
+        replace(tp.SALE, limit=Decimal("41.25")),
+    ):
+        sent = _gateway(monkeypatch, *PAPER_TAPE["place"])
+        broker = tp._paper(tp._ready(tmp_path))
+        with contextlib.suppress(IndexError):  # the tape ends before the order's last read
+            broker.place(order)
+        kinds.append(b"\0".join(sent).split(b"\0"))
+    market, buy, sale = kinds
+    assert b"MKT" in market and b"LMT" not in market
+    assert (
+        buy[buy.index(b"LMT") + 1 : buy.index(b"LMT") + 4] == [b"36.5", b"", b"DAY"]
+        and b"MKT" not in buy
+        and b"STP" in buy
+    )
+    assert sale[sale.index(b"LMT") + 1] == b"41.25"
