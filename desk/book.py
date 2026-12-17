@@ -337,6 +337,8 @@ def _place(
                 going.unlink()
             raise
         report = _disagreed(root, broker, order, error, tell, judged)
+        if isinstance(error, TimeoutError):  #: silent, then found by its number: the note stays
+            return report
     going.unlink()
     return report
 
@@ -355,6 +357,9 @@ def _disagreed(
     the book the broker's on it, every share under its stop, the disagreement is the caller's
     finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
     unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
+    if isinstance(error, TimeoutError) and (held := _looked_for(broker, order)) is not None:
+        cancel_all(root, broker, datetime.now(UTC).date())  #: still working: ended at once
+        return held  #: a silent place: the broker holds the order, so no switch is pulled
     disagrees = reach(error, sent=True) is Reach.LINE
     unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
@@ -370,6 +375,21 @@ def _disagreed(
     halt.stop(root, broker, datetime.now(UTC), why, by="send path")
     tell(f"disagree {order.order_id}", f"{words}. Buying is halted; sales go on.")
     return broker.report(order.order_id) or Report(order.order_id, (), words)
+
+
+def _looked_for(broker: Broker, order: Order | Sale) -> Report | None:
+    """The broker's report of the order by its number, asked once; None when it has none or the
+    look too gets no answer (fail safe, B1: the caller then pulls the switch)."""
+    try:
+        return broker.report(order.order_id)
+    except (
+        OSError,
+        RuntimeError,
+        LookupError,
+        TypeError,
+        ValueError,
+    ):  #: the look failed too: not found
+        return None
 
 
 def _unfound(
