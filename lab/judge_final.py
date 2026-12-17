@@ -26,12 +26,13 @@ from lab import (
     judge_rung_market,
     judge_rung_survival,
     judge_rung_walk,
+    judge_survival,
     judge_tries,
     judge_walk,
 )
-from lab.judge_planted import HELD, PERIOD, PLANTED_CAPITAL, PlantedMarket
+from lab.judge_planted import FIRST_CLOSE, HELD, PERIOD, PLANTED_CAPITAL, PlantedMarket
 from lab.judge_rung import BOOK_PENCE, Rung
-from lab.worlds import YEAR, World
+from lab.worlds import SESSIONS, SWING, YEAR, World
 
 TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
@@ -160,6 +161,39 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     book = replace(strategy.book, equity=tuple(scaled))
     got = judge_rung_crash.read(book, cap, crashes)
     return Said(got is judge_rung_crash.Verdict.SURVIVED)
+
+
+def riding(seed: int) -> PlantedMarket:
+    """A strategy that only rides the market: its one line rises at a yearly Sharpe of 1.0 and the
+    strategy holds it every day, so its book is the market's own and no edge of its own."""
+    moves = SWING * np.random.default_rng(seed).standard_normal(SESSIONS) + SWING / YEAR**0.5
+    closes = np.rint(FIRST_CLOSE * np.exp(np.cumsum(moves))).astype(np.int64)[:, None]
+    weights = np.full((SESSIONS, 1), judge_book.TAKEN, dtype=np.int64)
+    book = judge_book.run(closes, weights, PLANTED_CAPITAL, judge_book.Costs())
+    return PlantedMarket(closes, weights, book)
+
+
+def answer(strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int) -> Final:
+    """The whole ladder's one answer for a strategy's own book: luck and survival beside every rung
+    of `STRATEGY_RUNGS`, the crash read at the size survival names (none named: none traded). A book
+    whose luck figure is under `TRIAL_FLOOR` (or stopped), or that the market rung refuses, is
+    refused there alone: no later rung could lift it to a trial."""
+    book, trades = strategy.book, len(strategy.book.returns) // PERIOD * 3
+    marks = dict(judge_rung_luck.LUCK.marks)
+    got = judge_luck.read(book, 0.0, trades, marks["mark"])
+    stopped = judge_rung_luck.too_good(book)
+    figure = got.figure if isinstance(got, judge_luck.Read) and not stopped else None
+    luck = Said(judge_rung_luck.stands(book, trades, marks), figure, marks["mark"])
+    if figure is None or figure < TRIAL_FLOOR:  #: no trial or pass is possible: the rest add names
+        return Final(Verdict.REFUSED, (LUCK,), None)
+    riding_it = market_of(strategy)
+    if not riding_it.passed:  #: the cheapest rung that refuses a ride: nothing later gives a trial
+        return Final(Verdict.REFUSED, (MARKET,) if luck.passed else (LUCK, MARKET), None)
+    named = judge_rung_survival.named(book, seed)
+    per_year = trades * judge_survival.YEAR / len(book.returns)
+    survival = Said(judge_rung_survival.passes(book, seed, per_year), size=named.size)
+    said = asked(strategy, crashes, named.size or 0.0)
+    return final((LUCK, SURVIVAL, *STRATEGY_RUNGS), {**said, LUCK: luck, SURVIVAL: survival})
 
 
 def asked(
