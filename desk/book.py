@@ -16,6 +16,7 @@ from enum import Enum
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType, ModuleType
+from typing import Any
 
 from desk import halt
 from desk.book_fills import (
@@ -336,9 +337,29 @@ def _place(
             if isinstance(error, Refused):  #: the note stays for _settle; a refusal never arrived
                 going.unlink()
             raise
+        if (found := _looked(broker, order, error)) is not None:
+            return found  #: the broker holds it: the note stays for the next step's _settle
         report = _disagreed(root, broker, order, error, tell, judged)
     going.unlink()
     return report
+
+
+def _tried(call: Callable[..., Any], *args: Any) -> tuple[Any, Exception | None]:
+    """A broker read that may fail: its answer, or the fault it met (fail safe: never taken as
+    agreement, and the caller says it)."""
+    try:
+        return call(*args), None
+    except Exception as lost:  # noqa: BLE001 - fail safe: a read that failed is told, not hidden
+        return None, lost
+
+
+def _looked(broker: Broker, order: Order | Sale, error: Exception) -> Report | None:
+    """A place the broker went silent on (not a disagreement, not a cancel refused): the broker is
+    asked once for the order by its number. Its report, or None when the look gets no answer."""
+    if isinstance(error, _placing().NotCancelled) or reach(error, sent=True) is not Reach.DESK:
+        return None
+    found, _ = _tried(broker.report, order.order_id)
+    return found if found is not None and found.reason is None else None  #: only one over
 
 
 def _disagreed(
@@ -379,10 +400,10 @@ def _unfound(
     finds the book the broker's on it, every share under its stop. A read that cannot finish is
     said, never taken as agreement (fail safe, B1): the switch is then pulled. The read takes the
     fills by the send's own collect (judged), so a stop sold past the gap limit halts buying."""
-    try:
-        differ = _compare(root, broker, collecting=judged)[1]
-    except Exception as lost:  # noqa: BLE001 - fail safe: a line not read is not as found; said
+    read, lost = _tried(lambda: _compare(root, broker, collecting=judged))
+    if lost is not None:
         return f"; the line could not be read again: {lost!r}"
+    differ = read[1]
     return f"; the book is not the broker's on {line.symbol}" * (line.symbol in differ)
 
 
