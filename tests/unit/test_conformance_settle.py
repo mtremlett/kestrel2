@@ -160,3 +160,11 @@ def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold
     assert [(f.execution_id, f.price) for f in book.fills(again)] == [("e9", Decimal(99))]
     assert said == ("VUAG: 486 held under this run's own stop, booked from the broker",)
     assert book.positions(again) == {"VUAG": 486}
+    odd = tmp_path / "odd"  # earlier fills that net to other than the 486 held: one stand-in
+    early = [Fill("e1", "20261113-conf3-VUAG", "VUAG", 500, Decimal(98), FRI)]
+    early.append(Fill("e2", "20261113-conf4-VUAG", "VUAG", -14, Decimal(98), FRI))
+    early.append(Fill("e3", "20261113-conf5-VUAG", "VUAG", -100, Decimal(98), FRI))
+    conformance_parts.booked(odd, account("223"), paper.Door(223), MON.date(), early)
+    assert [(f.execution_id, f.price) for f in book.fills(odd)] == [
+        ("orphan-20261116-VUAG", Decimal(100))
+    ]

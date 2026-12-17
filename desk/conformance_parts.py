@@ -104,6 +104,7 @@ def booked(
     else one stand-in fill at the stop's level (the buy's price is no longer known). Shares under
     no such stop, or a short, are never booked."""
     mine, desk = book.positions(root), book.positions(root.parent / DESK)
+    seen = {f.execution_id for f in book.fills(root)}
     stops = [
         o
         for o in account.orders
@@ -115,7 +116,13 @@ def booked(
         covers = [o for o in stops if o.symbol == x.symbol]
         if x.symbol in {*mine, *desk} or h.shares <= 0 or sum(o.left for o in covers) < h.shares:
             continue
-        real = [f for f in told if f.symbol == x.symbol and "conf" in f.order_id]
+        real = [
+            f
+            for f in told
+            if f.symbol == x.symbol and "conf" in f.order_id and f.execution_id not in seen
+        ]
+        if sum(f.quantity for f in real) != h.shares:
+            real = []  #: fills that do not net to the shares held are no word of them: stand in
         name, level = f"{today:%Y%m%d}-conf0-{x.symbol}-orphan", covers[0].level or Decimal(0)
         stand = Fill(
             f"orphan-{today:%Y%m%d}-{x.symbol}", name, x.symbol, int(h.shares), level, today
