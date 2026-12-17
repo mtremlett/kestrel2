@@ -362,6 +362,44 @@ def _left(root: Path) -> tuple[str, ...]:
     )
 
 
+def _other(market: str, found: Sequence[str]) -> tuple[list[str], list[str]]:
+    """The findings that bar this market's run, and the orders of another client on another market's
+    lines (named in the run's record, left): a finding is by the line it opens with."""
+    away = {n for x in known() if x.venue != MARKETS[market] for n in (x.symbol, paper.own(x))}
+    here = {n for x in known() if x.venue == MARKETS[market] for n in (x.symbol, paper.own(x))}
+    left = [
+        f
+        for f in found
+        if f.endswith(clearance.NOT_OURS) and f.partition(":")[0].split()[0] in away - here
+    ]
+    return [f for f in found if f not in left], left
+
+
+def _barring(market: str, root: Path, clock: Callable[[], datetime], door: paper.Door) -> list[str]:
+    """The day's check, run now: what it names that bars this market's run."""
+    return _other(market, clearance.check(root, clock(), door).found or ())[0]
+
+
+def _quiet(
+    root: Path, market: str, seen: tuple[placing.Paper, paper.Account, datetime], door: paper.Door
+) -> tuple[str, tuple[str, ...], list[str]]:
+    """What the earlier runs left, settled, then the account's quiet judged on this market's own
+    lines: the refusal in words (empty when quiet), what was settled, and the other market's
+    lines' orders of another client, named and left."""
+    broker, account, now = seen
+    try:
+        settled = _settled(root, broker, door, account, now)
+    except Unsettled as unsettled:
+        return f"{BARRED.format(market)}{unsettled}", (), []
+    found, aside = _other(market, (*(clearance.check(root, now, door).found or ()), *_left(root)))
+    return BARRED.format(market) + _not_quiet(found, settled) if found else "", settled, aside
+
+
+def _aside(aside: Sequence[str]) -> str:
+    """What was named on the other market's lines and left, for the run's line."""
+    return f" Left, on the other market's lines: {'; '.join(aside)}." * bool(aside)
+
+
 def _not_quiet(found: Sequence[str], settled: Sequence[str]) -> str:
     """Why the account is not quiet, and what was settled (cancelled) before the refusal."""
     said = f" (first settled: {'; '.join(settled)})" * bool(settled)
@@ -421,12 +459,9 @@ def trade(
         return False, BARRED.format(market) + "; ".join(overlap)
     door = replace(door, apart=paper.Apart(frozenset(held)))  #: the desk's share is not this run's
     broker = placing.Paper(listings, root, clock, door)
-    try:
-        settled = _settled(root, broker, door, account, now)
-    except Unsettled as unsettled:
-        return False, f"{BARRED.format(market)}{unsettled}"
-    if found := (*(clearance.check(root, now, door).found or ()), *_left(root)):
-        return False, BARRED.format(market) + _not_quiet(found, settled)
+    refusal, settled, aside = _quiet(root, market, (broker, account, now), door)
+    if refusal:
+        return False, refusal
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
     if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
         return False, NOTHING.format(market, NO_LINE_FREE) + NOT_MADE  #: not made is a failure
@@ -435,7 +470,7 @@ def trade(
     except Unpriced as unpriced:
         return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
-    side = Side(root, broker, lambda: clearance.check(root, clock(), door).found, fall)
+    side = Side(root, broker, partial(_barring, market, root, clock, door), fall)
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
@@ -444,7 +479,9 @@ def trade(
     done = len(beside) - len(failed) - len(untried)
     counts = (market, done, len(beside), run.second.line.symbol, record)
     fault = _moved(door, held)
-    return not (failed or fault), _told(counts, seed, failed, rows, run) + part + fault
+    return not (failed or fault), _told(counts, seed, failed, rows, run) + part + fault + _aside(
+        aside
+    )
 
 
 def main(
