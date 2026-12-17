@@ -256,6 +256,7 @@ class Spec:
     reads: Reads = Reads.OWN  #: the bars it decides on
     index: str | None = None  #: the index line a ratio row divides by; None for any other
     span: Timeframe = Timeframe.DAILY  #: the bar it trades on, its rule's `declared.bar`
+    underlying: str | None = None  #: the one underlying it trades, priced at quoted spreads
 
     @classmethod
     def parse(cls, row: Mapping[str, Any]) -> Spec:
@@ -264,7 +265,11 @@ class Spec:
             raise ValueError(f"spec {row['name']}: a size; the desk's sizer sizes every trade")
         row, filters = _filters(row)
         fields = {"name", "source", "params", "cases", *PLACES}
-        extra = set(row) - fields - {"ranges", "holding", "order", "reads", "index", "span"}
+        extra = (
+            set(row)
+            - fields
+            - {"ranges", "holding", "order", "reads", "index", "span", "underlying"}
+        )
         if fields - set(row) or extra:
             raise ValueError(
                 f"spec row: missing {sorted(fields - set(row))}, extra {sorted(extra)}"
@@ -281,8 +286,12 @@ class Spec:
         chosen = {place: _place(row, place) for place in PLACES}
         ranges = _ranges(row, {place: chosen[place][1] for place in PLACES})
         reads, index = _reads(row)
+        under = row.get("underlying")
+        if under is not None and (not isinstance(under, str) or not under.strip()):
+            raise ValueError(f"spec {name}: underlying {under!r} is not a market's name")
         spec = cls(
             name=name,
+            underlying=under,
             source=str(row["source"]),
             params=MappingProxyType({place: chosen[place][1] for place in PLACES}),
             cases=tuple(_case(n, raw) for n, raw in enumerate(row["cases"])),
