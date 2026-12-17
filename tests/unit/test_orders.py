@@ -57,6 +57,16 @@ def _order(line: Line, quantity: int, price: str, fx: str = "1") -> orders.Order
     return orders.Order("o", line, quantity, Decimal(price), Decimal(fx), Decimal("0.01"))
 
 
+def test_an_order_is_a_market_order_or_a_limit_at_a_positive_price_and_a_price_of_zero_is_refused() -> (  # noqa: E501
+    None
+):
+    assert _order(PLAIN, 1, "10").limit is None
+    assert replace(_order(PLAIN, 1, "10"), limit=Decimal("9.5")).limit == Decimal("9.5")
+    for bad in ("0", "-1"):
+        with pytest.raises(ValueError, match="on P: limit"):
+            replace(_order(PLAIN, 1, "10"), limit=Decimal(bad))
+
+
 def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls() -> None:
     for line, fx, room in (
         (PLAIN, "1", Decimal(2000)),
