@@ -11,20 +11,29 @@ from collections.abc import Iterable, Mapping
 from enum import Enum
 from typing import NamedTuple
 
+import numpy as np
+
 from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_market,
     judge_rung_costs,
     judge_rung_luck,
+    judge_rung_market,
     judge_rung_survival,
+    judge_rung_walk,
+    judge_tries,
+    judge_walk,
 )
-from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket
-from lab.judge_rung import Rung
-from lab.worlds import World
+from lab.judge_planted import HELD, PERIOD, PLANTED_CAPITAL, PlantedMarket
+from lab.judge_rung import BOOK_PENCE, Rung
+from lab.worlds import YEAR, World
 
 TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
-LUCK, SURVIVAL = "luck", "survival"
+LUCK, SURVIVAL, MARKET, WALK = "luck", "survival", "market", "walk"
+STRATEGY_RUNGS = ("costs", MARKET, WALK)  #: the rungs asked of a strategy's own book
+HOLDS = (HELD - 6, HELD, HELD + 6)  #: the settings the walk chooses among: sessions held a trip
 
 
 class Silent(ValueError):
@@ -104,3 +113,45 @@ def through(world: World, rungs: Iterable[Rung], seed: int) -> dict[str, Said]:
         else:
             out[rung.name] = Said(passed)
     return out
+
+
+def market_of(strategy: PlantedMarket) -> Said:
+    """The market rung asked of the strategy's own daily book beside its one line: what is left
+    after the market's share stands the rung's errors above nothing. A one-line strategy's lines
+    held equally are the market itself, so that second figure is no yardstick here."""
+    c = strategy.closes[:, 0].astype(np.float64)
+    r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
+    got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
+    left = dict(judge_rung_market.MARKET_MARKS)["left"]
+    return Said(isinstance(got, judge_market.Read) and got.after_market_errors >= left)
+
+
+def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
+    """The planted strategy's rule at a setting: held the first `setting` sessions of each trip."""
+    on = np.arange(len(closes)) % PERIOD < setting
+    return np.where(on, judge_book.TAKEN, 0).astype(np.int64)[:, None]
+
+
+def walk_of(strategy: PlantedMarket) -> Said:
+    """The walk-forward rung asked of the strategy's own closes and costs: each year after the
+    tenth held at the setting chosen on the years before, the years joined at the luck mark
+    raised by every setting tried."""
+    years = len(strategy.closes) // YEAR
+    windows = tuple(
+        judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR)
+        for y in range(judge_rung_walk.OWN_YEARS, years)
+    )
+    got = judge_walk.walk(strategy.closes, _held, HOLDS, windows, BOOK_PENCE, judge_book.Costs())
+    tries = [judge_tries.Try("setting", (("n", s),)) for s in HOLDS]
+    mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
+    read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
+    return Said(isinstance(read, judge_luck.Read) and read.figure >= mark)
+
+
+def asked(strategy: PlantedMarket) -> dict[str, Said]:
+    """Every rung of `STRATEGY_RUNGS` asked of one planted strategy's own book."""
+    return {
+        "costs": costs_of(strategy),
+        MARKET: market_of(strategy),
+        WALK: walk_of(strategy),
+    }

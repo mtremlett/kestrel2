@@ -252,9 +252,23 @@ def _asked(
             none.append(line.symbol)
         elif isinstance(answer, Refused):
             stale.append(f"{line.symbol}: {answer.reason}")
-        elif not answer or now - max(b.start for b in answer) - live.MINUTE > LATE:
+        elif _missed(answer, now):
             stale.append(f"{line.symbol}: no bar within {LATE.seconds // 60} minutes")
     return stale, none
+
+
+def _missed(answer: Sequence[Timed], now: datetime) -> bool:
+    """Whether a clean answer is a missed bar: none, or newest later than LATE and not quiet."""
+    if not answer or now - max(b.start for b in answer) - live.MINUTE <= LATE:
+        return not answer
+    return not _thin(answer)
+
+
+def _thin(answer: Sequence[Timed]) -> bool:
+    """Whether the line's own held minutes show it trading less often than every two minutes
+    (two or more bars, their average spacing LATE or more): quiet, never a missed bar."""
+    starts = sorted(b.start for b in answer)
+    return len(starts) >= 2 and (starts[-1] - starts[0]) / (len(starts) - 1) >= LATE
 
 
 def minute_round(
