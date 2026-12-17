@@ -533,8 +533,10 @@ def test_a_greenkeeper_pass_walks_each_polled_lines_minutes_back_from_its_oldest
     assert oldest is not None
     told = deep_pass(live, [AAPL, NVDA, third], units, ("5m",), SAT, lambda _: None, pages=2)
     assert asked[before:] == [("NVDA", oldest.date() + timedelta(1)), (third.symbol, SAT.date())]
-    assert "AAPL 5m: the broker has nothing older, done" in told[0] and len(told) == 3
+    assert "AAPL 5m: the broker had nothing older today, done" in told[0] and len(told) == 3
     assert len(set(asked)) == len(asked)  # no page asked twice, in all the passes
+    morrow = deep(live, [AAPL], units, "5m", 2000, SAT + timedelta(1), lambda _: None)
+    assert "nothing older, done" in morrow[0] and len(asked) > before + 2  # asked again next day
 
 
 @pytest.fixture(autouse=True)

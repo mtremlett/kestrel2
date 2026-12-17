@@ -233,13 +233,14 @@ def _midnight(day: date) -> datetime:
 
 
 ENDED = (bars.Source.IBKR,)  #: the source a finished deep walk is kept under
-_SPAN = "deep-{}"  #: the cell's span for a frame's deep walk, kept for ever (day: date.max)
+_SPAN = "deep-{}"  #: the cell's span for a frame's deep walk, resting the day it ended
 DEEP_PASS_PAGES = 4  #: deep pages the greenkeeper's pass asks, one a line a frame
 
 
-def _ended(path: Path, line: Line, frame: str) -> None:
-    """The line's frame is walked as far back as the broker gives: never asked again."""
-    backfill.keep_cell_empty(path, line, _SPAN.format(frame), ENDED, date.max)
+def _ended(path: Path, line: Line, frame: str, day: date) -> None:
+    """The line's frame is walked as far back as the broker gave today: it rests today, and is asked
+    again tomorrow (an empty page may be a quiet gateway, never a lifetime verdict)."""
+    backfill.keep_cell_empty(path, line, _SPAN.format(frame), ENDED, day)
 
 
 def _walk(
@@ -251,9 +252,9 @@ def _walk(
     is kept, then rolled over its own days alone (from the Monday before them). A refusal, an
     unheard page or no progress ends the line, named; Busy ends the run."""
     (page, keep), asked, name = ways, 0, f"{line.symbol} {frame}"
-    if _SPAN.format(frame) in {s for x, s in backfill.cells_empty(path, ENDED, date.max)
+    if _SPAN.format(frame) in {s for x, s in backfill.cells_empty(path, ENDED, now.date())
                                if x == line.symbol}:  # fmt: skip
-        return f"{name}: the broker has nothing older, done", 0
+        return f"{name}: the broker had nothing older today, done", 0
     while room is None or asked < room:
         old = bars.oldest(path, line, frame)
         if old and old.date() <= floor:
@@ -267,13 +268,13 @@ def _walk(
         if isinstance(got, Refused):
             return f"{name}: the broker refused the page before {end}: {got.reason}", asked
         if not got:
-            _ended(path, line, frame)
+            _ended(path, line, frame, now.date())
             return f"{name}: the broker has nothing before {end}, done", asked
         keep(line, frame, got)
         start = end - timedelta(history.DEEP_REACH[frame])
         roll(path, line, _midnight(end), _midnight(start - timedelta(start.weekday())))
         if bars.oldest(path, line, frame) == old:
-            _ended(path, line, frame)
+            _ended(path, line, frame, now.date())
             return f"{name}: the page before {end} brought nothing older, done", asked
     return f"{name}: stopped at its page limit", asked
 
