@@ -315,8 +315,10 @@ class Paper:
 
     def _before(self, listed: Listing, order: Order | Sale) -> tuple[Decimal, Stop | None]:
         """A line before an order goes: the shares the account holds of it and the one stop of
-        the desk's own it is under, or None. Refused: two stops open on it, or one the broker
-        is not holding; and while another order is open at the broker ON THIS LINE, anyone's.
+        the desk's own it is under, or None. Refused: two stops open on it (a sale may find
+        several, each part of the shares held, and cancels them all), stops for more shares
+        than are held, or one the broker is not holding; and while another order is open at the
+        broker ON THIS LINE, anyone's.
         A SALE GOES ONLY WHEN NO STOP RESTS UNDER THE SAME SHARES (R-MONEY-17): the line's stop
         is cancelled first (not tied at the broker, both could sell); if it ended another way
         meanwhile, the stop is put back for the shares held, Refused; if it sold, Unprotected."""
@@ -327,7 +329,8 @@ class Paper:
         )
         kept = [o for o in stops if o.state in reports.HELD]
         rests = [Stop(o.left, o.level, o.ref) for o in kept if o.level is not None]
-        if len(stops) > 1 or len(rests) != len(stops):
+        over = len(rests) > 1 and sum((r.shares for r in rests), Decimal(0)) > held
+        if (len(stops) > 1 and not isinstance(order, Sale)) or len(rests) != len(stops) or over:
             said = [f"{o.ref} ({o.state})" for o in stops]
             where = f"the desk's own stops on {listed.line.symbol} are not settled: {said}"
             raise Refused(f"{order_id}: not sent, {where}")
