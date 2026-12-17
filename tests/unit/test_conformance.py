@@ -797,4 +797,4 @@ def test_a_stop_step_after_a_withdrawn_sale_leaves_the_earlier_shares_stop_resti
     adapter = placing.Paper(LISTED, tmp_path, lambda: MON, door)
     assert isinstance(listed, Listing)
     conformance._raised(adapter, tmp_path, listed, lambda _s: None, door)(run.second)
-    assert [stops for _, _, stops, _ in settled] == [[mine]] * len(settled)
+    assert [stops for _, _, stops, _ in settled] == [[mine], [mine]]
