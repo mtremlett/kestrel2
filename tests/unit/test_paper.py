@@ -7,6 +7,7 @@ import io
 import re
 import socket
 import struct
+import time
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
@@ -567,7 +568,7 @@ def test_a_broker_call_slower_than_half_its_limit_is_named_with_its_time_and_a_q
     )
     monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: nullcontext(link))
     now = [0.0]
-    monkeypatch.setattr(paper.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
     monkeypatch.setattr(paper, "SLOWEST", {})
     limit = max(7, paper.FILL_SECONDS + paper.SECONDS)
 
