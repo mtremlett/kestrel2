@@ -54,3 +54,19 @@ def test_the_costs_rung_is_asked_of_the_strategys_own_book_and_not_of_its_probe(
     assert not any(judge_final.costs_of(planted_market(s, -0.5)).passed for s in range(5))
     for seed in (0, 2):  # a gain at the desk's costs that doubled costs take away
         assert not judge_final.costs_of(planted_market(seed, 0.2)).passed
+
+
+def test_the_final_answer_asks_the_market_and_walk_forward_rungs_of_the_strategys_own_book() -> (
+    None
+):
+    """No edge: refused with the market rung named; a true edge: refused by neither; a rung left
+    silent is a fault by name."""
+    names = judge_final.STRATEGY_RUNGS
+    none = judge_final.asked(planted_market(0, 0.0))
+    got = final(names, none)
+    assert got.verdict is Verdict.REFUSED and "market" in got.refused
+    edge = judge_final.asked(planted_market(0, 1.5))
+    assert final(names, edge) == (Verdict.PASSED, (), None)
+    del edge["walk"]
+    with pytest.raises(Silent, match="walk"):
+        final(names, edge)
