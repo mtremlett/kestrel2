@@ -352,8 +352,9 @@ def _limit(side: Side, run: Plan) -> str:
     is gone. A fill, or an order still working after its cancel, is an error."""
     rest = cast(Order, run.rest)
     sent = _send(side, rest)
-    if (named := tuple(side.broker.cancel())) != (rest.order_id,):
-        raise ValueError(
+    named = tuple(side.broker.cancel())
+    if named != (rest.order_id,) and not (named == () and "withdrawn by the desk" in sent):
+        raise ValueError(  #: the real door withdraws an unfilled order itself (placing.Paper.place)
             f"{rest.order_id}: its cancel named {named}, the limit alone was due: {sent}"
         )
     if rest.order_id in side.broker.cancel():

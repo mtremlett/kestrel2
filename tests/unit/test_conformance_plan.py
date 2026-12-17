@@ -57,3 +57,25 @@ def test_a_limit_cancelled_between_a_buy_and_its_sale_leaves_the_buys_stop_resti
     parts._send(side, run.first)
     assert parts._limit(side, run).endswith("cancelled and seen gone")
     assert broker.stops() == ((run.first.line.symbol, 1),)
+
+
+def test_a_limit_the_real_door_withdrew_itself_is_seen_gone_and_any_other_cancel_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _store(monkeypatch, _fetch)
+    run = next(
+        r
+        for s in range(40)
+        if (r := conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME, s)).rest
+    )
+    at = Decimal(110 if run.first.line is VUAG else 10)
+    broker = Pretend({run.first.line: (Bar(run.today, *(at,) * 4, 0),) * 2}, {})
+    broker.open(run.today)
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    monkeypatch.setattr(
+        parts, "_send", lambda *_: "x: 0 of 1 shares done (x: withdrawn by the desk)"
+    )
+    assert parts._limit(side, run).endswith("cancelled and seen gone")  # nothing left to cancel
+    monkeypatch.setattr(parts, "_send", lambda *_: "x: 0 of 1 shares done")
+    with pytest.raises(ValueError, match="the limit alone was due"):
+        parts._limit(side, run)
