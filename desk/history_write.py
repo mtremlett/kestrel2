@@ -232,6 +232,17 @@ def _midnight(day: date) -> datetime:
     return datetime.combine(day, time(), UTC)
 
 
+ENDED = (bars.Source.IBKR,)  #: the source a finished deep walk is kept under
+_SPAN = "deep-{}"  #: the cell's span for a frame's deep walk, resting the day it ended
+DEEP_PASS_PAGES = 4  #: deep pages the greenkeeper's pass asks, one a line a frame
+
+
+def _ended(path: Path, line: Line, frame: str, day: date) -> None:
+    """The line's frame is walked as far back as the broker gave today: it rests today, and is asked
+    again tomorrow (an empty page may be a quiet gateway, never a lifetime verdict)."""
+    backfill.keep_cell_empty(path, line, _SPAN.format(frame), ENDED, day)
+
+
 def _walk(
     path: Path, line: Line, frame: str, floor: date, now: datetime, ways: tuple[Page, Keep],
     room: int | None,
@@ -241,6 +252,9 @@ def _walk(
     is kept, then rolled over its own days alone (from the Monday before them). A refusal, an
     unheard page or no progress ends the line, named; Busy ends the run."""
     (page, keep), asked, name = ways, 0, f"{line.symbol} {frame}"
+    if _SPAN.format(frame) in {s for x, s in backfill.cells_empty(path, ENDED, now.date())
+                               if x == line.symbol}:  # fmt: skip
+        return f"{name}: the broker had nothing older today, done", 0
     while room is None or asked < room:
         old = bars.oldest(path, line, frame)
         if old and old.date() <= floor:
@@ -254,11 +268,13 @@ def _walk(
         if isinstance(got, Refused):
             return f"{name}: the broker refused the page before {end}: {got.reason}", asked
         if not got:
+            _ended(path, line, frame, now.date())
             return f"{name}: the broker has nothing before {end}, done", asked
         keep(line, frame, got)
         start = end - timedelta(history.DEEP_REACH[frame])
         roll(path, line, _midnight(end), _midnight(start - timedelta(start.weekday())))
         if bars.oldest(path, line, frame) == old:
+            _ended(path, line, frame, now.date())
             return f"{name}: the page before {end} brought nothing older, done", asked
     return f"{name}: stopped at its page limit", asked
 
@@ -286,6 +302,29 @@ def deep(
             return [*told, str(busy)]
         told.append(ended)
         left = None if left is None else left - used
+    return told
+
+
+def deep_pass(
+    path: Path, lines: Sequence[Line], units: Mapping[str, int], frames: Sequence[str],
+    now: datetime, wait: history.Wait, pages: int = DEEP_PASS_PAGES,
+) -> list[str]:  # fmt: skip
+    """THE GREENKEEPER'S DEEP PAGES: at most `pages` asked in all, one a line a frame, each from
+    the line's oldest broker bar (a walked line costs none): each line goes back a page a pass."""
+    told: list[str] = []
+    for frame in frames:
+        for line in lines:
+            if pages <= 0:
+                return told
+            try:
+                ended, used = _walk(
+                    path, line, frame, EPOCH.date(), now,
+                    (lambda x, f, e: history.page(x, f, e, now, wait), keeper(path, units)), 1,
+                )  # fmt: skip
+            except history.Busy as busy:
+                return [*told, str(busy)]
+            told.append(ended)
+            pages -= used
     return told
 
 
@@ -331,6 +370,7 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
         ]
         made = history.run(asks, keeper(path, units), now.date(), now, limit=limit) if asks else 0
         rolled, faults = green(path, lines, now)
+        deeper = deep_pass(path, lines, units, ("1m", "5m"), now, clocks.sleep)
     except history.Busy as busy:
         sys.stderr.write(f"{busy}\n")
         return 1
@@ -348,6 +388,7 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     sys.stdout.write(
         f"{made} asks made, {len(asks) - made} to go, {rolled} rolled{why if resting else ''}\n"
     )
+    sys.stdout.writelines(f"{t}\n" for t in deeper)
     return 0
 
 
