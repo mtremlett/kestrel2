@@ -148,6 +148,21 @@ def test_each_fill_is_the_next_opens_costed_by_orders_charges_and_a_last_bar_is_
     )
 
 
+def test_an_intraday_trade_is_charged_at_its_lines_quoted_spread_and_a_line_without_one_is_refused() -> (  # noqa: E501 - the card's check names this test
+    None
+):
+    isf = next(x for x in LINES if x.symbol == "ISF")
+    trade = _priced(range(2, 5))[0]
+    loose = orders.charges(isf, Leg.BUY, trade.shares, Decimal(103), Decimal(1)).total
+    loose += orders.charges(isf, Leg.SALE, trade.shares, Decimal(106), Decimal(1)).total
+    assert trade.costs.total != loose  # the quote, not the flat half spread
+    bars = _ramp(date(2026, 11, 16))
+    got = intraday.run("t", _Hold(range(2, 5)), "LSE", "ISF", bars)
+    unquoted = replace(isf, symbol="NOQUOTE")
+    with pytest.raises(ValueError, match="NOQUOTE: no quoted spread"):
+        lab_intraday.priced(unquoted, [*got], bars, {}, Settings(Decimal(10000)))
+
+
 def test_a_rule_that_traded_on_no_line_is_a_fault_on_every_line_it_was_judged_on() -> None:
     #: his 11 Dec: a line with none is THIN unless its rule traded on no line of the set
     rows = [
