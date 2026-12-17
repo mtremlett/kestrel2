@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 import test_placing as tp
-from test_paper import _account, _but, _gateway, _order
+from test_paper import FLAT, _account, _but, _gateway, _order, _wire
 from test_reports import BOUGHT, BUY, DONE, END, IITU
 
 from desk import book, paper
 from desk.broker import Broker, Disconnected, Pretend, Report, Restopping
-from desk.orders import Settings
+from desk.orders import Refused, Settings
 from desk.store import Bar
 
 DAY, LEVEL = BUY.made.date(), Decimal(33)
@@ -114,3 +114,33 @@ def test_a_cancel_the_broker_is_silent_on_is_settled_by_the_account_and_the_kill
     _gateway(monkeypatch, *start, idle, [("102",)], silent=True)
     with pytest.raises(TimeoutError):
         paper_.place(tp.BUY_IT)
+
+
+def test_a_sale_under_two_of_the_desks_own_stops_cancels_both_and_sells(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broker = tp._paper(tp._ready(tmp_path))
+    stops = [_order(n, "SELL STP 3600.0", f"{tp.ID}-stop{n}", "PreSubmitted", 13) for n in "78"]
+    two = _account([tp.HELD, FLAT], *stops[0], *stops[1])
+    gone = [tp.ENDED_7, _order("8", "SELL STP", "x", "Cancelled", 0)[1]]
+    flat = _account([_but(FLAT, 14, "5")])
+    sold: list[Sequence[Sequence[str]]] = [
+        [_but(tp.MINE[1], 2, "Filled")],
+        flat,
+        [DONE, ("102",)],
+        [tp.SOLD, END],
+        flat,
+    ]
+    sent = _gateway(monkeypatch, [], two, gone, tp.BARE, *sold)
+    assert broker.place(tp.SALE).reason is None
+    cancels = _wire(("4", "1", "7", "")).getvalue() + _wire(("4", "1", "8", "")).getvalue()
+    assert (
+        any(cancels in one for one in sent) and tp.PLACED in sent
+    )  # both cancelled, then the sale
+    # stops covering more shares than are held are still refused, named
+    more = _account(
+        [tp.HELD], *_order("7", "SELL STP", f"{tp.ID}-stop7", "PreSubmitted", 20), *stops[1]
+    )
+    _gateway(monkeypatch, [], more)
+    with pytest.raises(Refused, match="not settled"):
+        broker.place(tp.SALE)
