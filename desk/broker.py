@@ -146,6 +146,17 @@ class _Stop:
     level: Decimal
 
 
+def _limit_price(order: Order | Sale, bar: Bar) -> Decimal | None:
+    """The price the day fills the order at: the open for a market order, the limit or better
+    for a limit order; None when the day's range does not reach the limit."""
+    limit, sale = order.limit, isinstance(order, Sale)
+    if limit is None:
+        return bar.open
+    if bar.high < limit if sale else bar.low > limit:
+        return None
+    return max(bar.open, limit) if sale else min(bar.open, limit)
+
+
 class Pretend:
     def __init__(
         self,
@@ -312,12 +323,16 @@ class Pretend:
             return Report(order.order_id, (), f"{order.order_id}: rejected by the broker")
         if bar is None:
             return Report(order.order_id, (), f"{order.order_id}: no market in {symbol} now")
+        price = _limit_price(order, bar)
+        if price is None:
+            self._working[order.order_id] = order  #: the day did not reach it: it rests
+            return Report(order.order_id, (), f"{order.order_id}: working, none filled yet")
         filled = wanted // 2 if fault is Fault.PARTIAL else wanted
         if filled == 0:
             return Report(order.order_id, (), f"{order.order_id}: none of {wanted} filled")
         reason = None if filled == wanted else f"{order.order_id}: {filled} of {wanted} filled"
         if isinstance(order, Sale):
-            fill = self._fill(order.order_id, symbol, -filled, bar.open, bar.day)
+            fill = self._fill(order.order_id, symbol, -filled, price, bar.day)
             zoo = is_zoo(order.order_id)
             stops, other = self._side(zoo), self._side(not zoo).get(symbol)
             stop = stops.pop(symbol, None)  #: it guards no more than is held beyond the other's
@@ -325,7 +340,7 @@ class Pretend:
             if stop is not None and min(stop.shares, left) > 0:
                 stops[symbol] = replace(stop, shares=min(stop.shares, left))
             return Report(order.order_id, (fill,), reason)
-        fill = self._fill(order.order_id, symbol, filled, bar.open, bar.day)
+        fill = self._fill(order.order_id, symbol, filled, price, bar.day)
         if self._held[symbol] <= 0:  #: a short bought back: no stop on a flat line, as paper's
             return Report(order.order_id, (fill,), reason)
         zoo = is_zoo(order.order_id)

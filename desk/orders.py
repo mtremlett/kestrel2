@@ -138,10 +138,11 @@ class Sale:
     line: Line
     quantity: int
     session: date | None = field(default=None, compare=False)  #: as Order.session
+    limit: Decimal | None = field(default=None, kw_only=True)  #: as Order.limit
 
     def __post_init__(self) -> None:
-        if self.quantity <= 0:
-            raise ValueError(f"sale {self.order_id}: needs shares to sell")
+        if self.quantity <= 0 or (self.limit is not None and self.limit <= 0):
+            raise ValueError(f"sale {self.order_id}: needs shares to sell, at a limit above 0")
 
 
 class Leg(Enum):
