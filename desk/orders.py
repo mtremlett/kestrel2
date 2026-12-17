@@ -116,8 +116,12 @@ class Order:
     session: date | None = field(default=None, kw_only=True, compare=False)
     #: The live price when the order is sent (R-RUNNER-407); None where none was read.
     market: Decimal | None = field(default=None, kw_only=True, compare=False)
+    #: A limit order's price; None is a market order, as every order is today.
+    limit: Decimal | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        if self.limit is not None and self.limit <= 0:
+            raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}")
         if self.quantity <= 0 or not 0 < self.stop < self.price:
             raise ValueError(f"order {self.order_id}: needs shares, and a stop below its price")
         if self.fx <= 0 or (self.line.currency == "GBP" and self.fx != 1):
