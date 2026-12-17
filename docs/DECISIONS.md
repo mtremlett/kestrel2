@@ -888,15 +888,9 @@ request without one. The runner also refuses to land a pull request whose `Claim
 not the claim it gave, and reads the worst of the two "check" runs (the push's and the pull
 request's), since only the pull request's can read the claim.
 
-**The shared documents.** Twelve sessions writing STATUS, SCOREBOARD and DECISIONS at once
-would collide. So a session writes `Ticks:`, its status, decisions and requests in its pull
-request, and a small scribe session per lane (Sonnet, about every two hours) folds them in.
-A ticked box counts as done the moment its pull request lands, so the next box waits for no
-scribe. The scribe also keeps each STATUS section under 50 lines, which the document guard
-in #46 needs.
+**The shared documents.** Superseded: a session's PR carries `Ticks:`; the runner writes the plan (CLAUDE.md).
 
-**The machine.** No session starts while under 25% of memory is free, while twelve run, or
-while more than eight run and the grid's auto-tune says a pass is busy; one start a minute.
+**The machine.** Superseded 10 Dec: one session a lane (BUDGET.json `slots_per_lane`).
 
 **Driven (canon A7).** The guard: 26 cases in a scratch clone, each failing for its stated
 reason, among them a change outside the claim, STATUS without claiming it, a pull request
@@ -3784,6 +3778,7 @@ Not each line's own marks: one book, as the retail rung reads it (LAD-01). No th
 ## 2026-12-13 — Every lane has cards ahead of it: the ceiling counts what a lane may start, five a lane
 His words, Sun 13 Dec, typed to seat #885 on "Are cards written ahead for each lane?": "this is urgent now. we keep having this issue" and "fix in code, in gates, in goals, in loops"; on the saved cards: "write them up in the correct format so they can be implemented". max_open_plan_boxes 21 -> 25, five for each of the five lanes that run, with five saved cards.
 His words, 17 Dec: "raise the limit to 30": max_open_plan_boxes 20 -> 30.
+His words, 17 Dec: "list everything these top firms do and card each one", "yes card the shadow run too": max_open_plan_boxes 30 -> 38.
 Why: the ceiling counted goals and cards waiting for a date (11 of 20) and stood within two of the count, so five lanes shared two places and GRID and PAPER stood idle. Options: (a) raise it card by card, as on 11, 12 and 13 Dec; (b) count only what a lane may start, at most five a lane: chosen. A card still needs its outcome and its evidence.
 Merged here, each beside his 11 Dec "if a card is justified and enables us to reach our goals and north star then always add": the rises of 12 and 13 Dec for the set-of-ten, audit and desk cards, and one refusal for every buy.
 Driven (A7): a ceiling of 26 is red; a card given `waits:` takes no place; 26 cards a lane may start are red.
