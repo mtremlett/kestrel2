@@ -448,3 +448,8 @@ def test_a_pools_peak_is_the_same_for_three_times_the_lines_and_it_pools_as_the_
     assert {s: replace(v, trades=()) for s, v in slow.items()} == pooled
     said = trawl_board.generic_pooled("row", NINE, pooled, 40, pool.at, 1680, lambda v: v)
     assert said == trawl_board.generic("row", NINE, by_line, 1680, lambda v: v)
+    for short in ({}, {s: replace(v, trades=v.trades[1:]) for s, v in by_line["L000.LSE"].items()}):
+        other = trawl_board.Pool(lambda line, settings: short)  # read back other than judged
+        other.add(lines[0], by_line["L000.LSE"])
+        with pytest.raises(ValueError, match="read back"):
+            other.pooled()

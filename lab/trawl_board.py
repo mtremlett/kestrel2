@@ -281,12 +281,15 @@ class Pool:
     def pooled(self) -> dict[Setting, Verdict]:
         """Each setting's lines pooled (`basket.pool`), its trades let go, once, at the end."""
         means = {s: f.gains()[1] for s, f in self._figures.items()}
-        spread = dict.fromkeys(means, Decimal(0))
+        spread, read = dict.fromkeys(means, Decimal(0)), dict.fromkeys(means, 0)
         with localcontext(ARITHMETIC):
             for line in self.lines:
                 for s, verdict in self._again(line, means.keys()).items():
+                    read[s] += len(verdict.trades)
                     for trade in verdict.trades:
                         spread[s] += (trade.gain - means[s]) ** 2
+            if odd := {s: n for s, n in read.items() if n != self._figures[s].trades}:
+                raise ValueError(f"trades read back other than judged, by setting: {odd}")
             for s, f in self._figures.items():
                 if f.stop is not None:  #: the planted gain, last, as `rung.planted` puts it
                     spread[s] += (f.stop - means[s]) ** 2
