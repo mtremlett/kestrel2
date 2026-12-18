@@ -305,7 +305,7 @@ def back_to_back(
             broke.append(f"run {run} would begin on {left or why}")
         if run == 6:
             break
-        if why:
+        if why and f"c{silent}:" in why:
             at = datetime.combine(day, time(9), UTC)
             kill.release(root, at, f"c{silent}: the broker's answer never ended; examined")
         buy = Order(f"c{run}", line, 10, Decimal(50), Decimal(1), Decimal(45))

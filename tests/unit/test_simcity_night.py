@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
@@ -142,12 +142,17 @@ def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_
 def test_a_silent_place_the_desk_never_hears_is_a_broken_promise(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Review of #5832: a desk that swallows the broker's silence leaves the switch off."""
-    day, archive = SHORT[YARDSTICK][40].day, {YARDSTICK: SHORT[YARDSTICK]}
+    """Review of #5832: a desk that ignores the silence on the drawn order and its sale, and
+    sends every other as it does, leaves its book unlike the broker's from that run on."""
+    day, archive, real = SHORT[YARDSTICK][40].day, {YARDSTICK: SHORT[YARDSTICK]}, book.send
 
-    def deaf(_: Path, broker: object, order: Order, __: object) -> None:
+    def deaf(root: Path, broker: Any, order: Order, room: Any, **kw: Any) -> Any:
+        if order.order_id not in ("c2", "s2"):
+            return real(root, broker, order, room, **kw)
         with suppress(TimeoutError):
-            broker.place(order)  # type: ignore[attr-defined]
+            broker.place(order)
+        return None
 
     monkeypatch.setattr(book, "send", deaf)
-    assert any("never heard" in x for x in simcity_night.back_to_back(tmp_path, day, archive, 2))
+    broke = simcity_night.back_to_back(tmp_path, day, archive, 2)
+    assert broke and broke[0].startswith("run 2's answer was never heard")
