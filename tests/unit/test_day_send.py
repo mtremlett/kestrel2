@@ -122,6 +122,32 @@ def test_the_one_refusal_refuses_a_buy_against_the_trend_or_market_filter(tmp_pa
     assert held and held[1] is Blocker.HELD
 
 
+def test_a_line_whose_fourth_buy_filled_today_is_parked_by_the_desk_and_its_sale_still_goes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three filled buys of a line leave it free; the fourth parks it under the desk's name, the
+    fifth is refused by name with the reason, a sale still goes, lifting frees it."""
+    from desk.broker import Fill
+    from desk.orders import Sale
+
+    line, mon, five = LINES[0], date(2025, 11, 10), Decimal(5)
+    made: list[Fill] = []
+    monkeypatch.setattr(book, "fills", lambda _root: tuple(made))
+    monkeypatch.setattr(book, "send", lambda *a: book.Sent(a[2].order_id, 1, None))
+    for n in range(4):
+        assert not handpark.parked(tmp_path)
+        made.append(Fill(f"e{n}", f"o{n}", line.symbol, 1, five, mon))
+        order = Order(f"o{n}", line, 1, five, Decimal(1), Decimal(4))
+        day_send._send(tmp_path, Mock(), order, Settings(Decimal(10_000)), None, None)
+    parked = day_send.refusal(tmp_path, "n", line, {}, (), {})
+    assert parked and parked[1] is Blocker.GATE and "4 buys filled" in parked[0]
+    assert handpark.held(tmp_path, "desk")
+    sale = Sale("s1", line, 1)
+    assert day_send._send(tmp_path, Mock(), sale, Settings(Decimal(10_000)), None, None).filled == 1
+    handpark.release(tmp_path, "desk", [line.symbol])
+    assert not handpark.parked(tmp_path)
+
+
 @pytest.mark.parametrize("case", ["isa", "retail", "hand", "held", "trend", "index"])
 def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
