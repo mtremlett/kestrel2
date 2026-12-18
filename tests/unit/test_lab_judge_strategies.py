@@ -153,3 +153,12 @@ def test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_rea
     for bad in (None, dates[:-1], dates[::-1], dates.astype("datetime64[s]")):
         with pytest.raises(ValueError, match="own days"):
             js.held(name, c, bad)
+
+
+def test_the_eight_are_one_closed_list_and_a_ninth_raises_the_count() -> None:
+    assert len(js.EIGHT) == 8 and len(set(js.EIGHT)) == 8
+    assert set(js.EIGHT) == set(js.THE_FOUR) | set(js.OTHER_FOUR)
+    assert js.trials(()) == 8
+    assert js.trials(("a ninth",)) == 9
+    assert js.trials(("a ninth", "a ninth")) == 9
+    assert js.trials(("trend blend",)) == 8
