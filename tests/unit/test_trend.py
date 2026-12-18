@@ -44,6 +44,29 @@ def test_a_line_or_an_index_under_its_200_day_average_refuses_the_buy_and_says_w
         )
 
 
+def test_a_buy_by_the_five_under_a_falling_index_is_sent() -> None:
+    """The five are not held to the index; only rsi2 and the %b pullback to their own line's
+    average; a zoo buy keeps both gates."""
+    line = Line("XYZ", "US", "USD", 1)
+    for strategy, own, index in (
+        ("trend_50_200", UP, DOWN),  #: sent under a falling SPY
+        ("trend_50_200", DOWN, UP),  #: its own line's average is not its rule
+        ("rsi2_pullback", UP, DOWN),
+        ("rsi2_pullback", DOWN, UP),  #: refused
+        ("bollinger_pullback", DOWN, UP),  #: refused
+        ("zoo_x", UP, DOWN),  #: refused
+    ):
+        no = trend.refusal(f"20241231-{strategy}-XYZ", line, _bars(own), {"SPY": _bars(index)})
+        assert (no is not None) == (
+            (strategy, own, index)
+            in (
+                ("rsi2_pullback", DOWN, UP),
+                ("bollinger_pullback", DOWN, UP),
+                ("zoo_x", UP, DOWN),
+            )
+        )
+
+
 def test_the_us_index_line_is_read_from_the_references() -> None:
     """SPY is named by INDEX and held in REFERENCE, so it may leave LINES and still be read."""
     spy = next(line for line in REFERENCE if line.symbol == trend.INDEX["US"])
@@ -62,7 +85,7 @@ def test_the_day_refuses_a_filtered_buy_on_the_morning_list_and_sends_an_unfilte
     days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 6, 30))
     closes = [10] * 20 + [9, 10.5, 10.5]
     for n, (before, index, blocker) in enumerate(
-        ((20, UP, Blocker.GATE), (5, DOWN, Blocker.GATE), (5, UP, None))
+        ((20, UP, Blocker.GATE), (5, DOWN, None), (5, UP, None))  #: the five ignore the index
     ):
         line = Line("A", "LSE", "GBP", 1)
         series = [before] * 200 + closes
