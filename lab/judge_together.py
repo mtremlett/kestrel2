@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import NDArray
 
 from lab import judge_book, judge_survival
 
@@ -54,3 +55,32 @@ def together(
             part = step / judge_survival.TWENTIETHS
             return Cut(tuple(size * part for size in sizes), part)
     return None
+
+
+def weights(books: Sequence[judge_book.Book], insample: int) -> NDArray[np.float64]:
+    """Each book's share of the combined book, from its first `insample` days alone: the less it
+    moves the more it gets, and the more it moves with the others the less (shares sum to 1)."""
+    days = np.array([book.returns[:insample] for book in books])
+    if days.ndim != 2 or days.shape[0] < 1 or days.shape[1] < 2:
+        raise ValueError(f"every book needs at least two in-sample days: {insample}")
+    spread = days.std(axis=1, ddof=1)
+    if np.any(spread == 0):
+        raise ValueError("a book that never moves cannot be weighted by how much it moves")
+    apart = np.zeros(len(books))
+    if len(books) > 1:
+        link = np.corrcoef(days)
+        apart = np.clip((link.sum(axis=1) - 1) / (len(books) - 1), 0.0, None)
+    raw: NDArray[np.float64] = 1 / (spread * (1 + apart))
+    share: NDArray[np.float64] = raw / raw.sum()
+    return share
+
+
+def one_book(books: Sequence[judge_book.Book], insample: int) -> judge_book.Book:
+    """The books as one: every day the weighted sum of their returns, the weights read from the
+    first `insample` days only, so the later days judge it out of sample like any other book."""
+    length = books[0].returns.size
+    if any(book.returns.size != length for book in books):
+        raise ValueError("the books must share the same days to be one book")
+    share = weights(books, insample)
+    days = np.tensordot(share, np.array([book.returns for book in books]), axes=1)
+    return judge_book.Book((), days)
