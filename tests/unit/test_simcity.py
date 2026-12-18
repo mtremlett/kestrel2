@@ -719,3 +719,17 @@ def test_a_seed_that_dies_or_hangs_is_kept_as_failing_and_the_block_goes_on(
     kept = [json.loads(x) for x in (tmp_path / simcitycmd.FAILING).read_text("utf-8").splitlines()]
     assert [k["seed"] for k in kept] == [100, 101]
     assert "planted death" in kept[0]["promises"][0] and "stuck" in kept[1]["promises"][0]
+
+
+def test_more_refuses_before_drawing_a_block_when_the_commit_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from desk import simcitycmd
+
+    refused = subprocess.CompletedProcess(["git"], 128, stdout="", stderr="no repo")
+    monkeypatch.setattr(simcitycmd.supervisor, "git", lambda *_a, **_k: refused)
+    with pytest.raises(ValueError, match="commit"):
+        simcitycmd.more(tmp_path, SHORT, ROOM, RATES, NOW)
+    assert not (tmp_path / simcitycmd.SOAKED).exists()

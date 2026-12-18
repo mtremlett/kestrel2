@@ -211,8 +211,11 @@ def more(
     nights kept and the deep record are never touched; every seed that breaks a promise is
     appended, with its promises and the commit, to FAILING. A promise about the whole block
     (a scenario never drawn, a rule never asked) is no seed's and is not kept."""
+    asked = supervisor.git(("git", "rev-parse", "HEAD"))
+    head = asked.stdout.strip()
+    if asked.returncode or len(head) != 40:
+        raise ValueError(f"SimCity more: the commit cannot be read (git said {asked.stderr!r})")
     seeds, failed = soak(data, now), 0
-    head = supervisor.git(("git", "rev-parse", "HEAD")).stdout.strip()
     for seed in seeds:
         try:
             with TemporaryDirectory() as scratch:
