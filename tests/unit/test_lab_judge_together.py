@@ -40,3 +40,28 @@ def test_books_that_move_together_are_cut_alike_until_their_joint_fall_fits_and_
     assert min(gaps) >= 0 and sum(gaps) > 0.3  # unpaired days are cut visibly less
     losing = _book(np.full(40, -0.02))
     assert judge_together.together([losing], (1.0,), 0.1, 0.9, 2, 1) is None
+
+
+def test_two_weak_uncorrelated_edges_judge_better_as_one_book_than_either() -> None:
+    """Two weak edges of different size that never move together: weights read from the first
+    half only, the later half's Sharpe of the one book, over many histories, is above either
+    alone; a book with a twin gets less against the large one than without."""
+    seen = []
+    for seed in range(40):
+        rng = np.random.default_rng(seed)
+        small = _book(rng.normal(0.0003, 0.005, 1000))
+        large = _book(rng.normal(0.0006, 0.010, 1000))
+        both = judge_together.one_book([small, large], 500)
+        share = judge_together.weights([small, large], 500)
+        assert share[0] > share[1] and abs(share.sum() - 1) < 1e-12
+        seen.append(
+            [
+                float(b.returns[500:].mean() / b.returns[500:].std(ddof=1))
+                for b in (both, small, large)
+            ]
+        )
+    mean = np.mean(seen, axis=0)
+    assert mean[0] > mean[1] + 0.01 and mean[0] > mean[2] + 0.01
+    twin = _book(small.returns.copy())
+    crowd = judge_together.weights([small, twin, large], 500)
+    assert crowd[0] / crowd[2] < share[0] / share[1]
