@@ -1,7 +1,7 @@
 """quality - THE DATA QUALITY MONITOR (R-RUNNER-217, his ruling of 16 November 2026), first steps:
 the daily timeframe, then the rollups. Every line's daily bars are audited against its venue's
 calendar (a session with no bar is a gap; a fault is whatever the store's own checks find), each
-gap is backfilled by desk/backfill.py (the broker, local Stooq when handed, then the archive), the
+gap is backfilled by desk/backfill.py (the broker, then the archive), the
 line is audited again, and one line is printed: green, or what stays red and why. The coarser
 timeframes the store can build (1h, 4h, 1wk) are rolled up from the finer bars it holds, and a
 built bar that differs from a pulled one is a red fault. Exit 0 only when green."""
@@ -331,11 +331,10 @@ def monitor(
     archived: backfill.Ask,
     now: datetime,
     pulls: Pulls = (),
-    local: backfill.Ask | None = None,
     limit: float = MONITOR_SECONDS,
     clock: Callable[[], float] = clocks.monotonic,
 ) -> Finding:
-    """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
+    """Audit, backfill every gap (the broker, then the archive), audit again: the
     one line saying green, or what stays red, ending with the run's own time. The whole run has
     one deadline (pattern 24): past `limit` seconds no line or day begins in any step,
     and the first step cut short is named red with the lines it did not reach."""
@@ -350,7 +349,7 @@ def monitor(
         return reach(step, every, lambda line: line.symbol)
 
     fill_cells(path, lined("fill cells"), pulls, now)
-    asks: backfill.Asks = (*backfill.ordered(broker, archived, local), (Source.ROLLUP_5M, built_by))
+    asks: backfill.Asks = (*backfill.ordered(broker, archived), (Source.ROLLUP_5M, built_by))
     sources = [source for source, _ in asks]
     asked = gaps(path, lined("gaps"), today, backfill.answered(path, sources, today))
     wanted = reach("backfill", asked, lambda ask: ask[0].symbol)
@@ -716,9 +715,9 @@ def exit_code(said: Finding) -> int:
     return 0 if TREAT[said.kind].green else 1
 
 
-def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
-    """THE QUALITY JOB over every line of the database in home: the monitor with the broker, the
-    archive and (when given) a local daily source; its one line printed, 0 only when green.
+def run(home: Path, now: datetime) -> int:
+    """THE QUALITY JOB over every line of the database in home: the monitor with the broker and
+    the archive, no old store (his 17 Dec); its one line printed, 0 only when green.
     It watches every polled line, a studied one too; only the record run stays on the traded."""
     said = monitor(
         home / keeper.HOT,
@@ -730,7 +729,6 @@ def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
             (backfill.PULL_SOURCES[0], history.recent(now, home)),
             (backfill.PULL_SOURCES[1], archive.five_pull(now)),
         ),
-        local,
     )
     sys.stdout.write(f"{said}\n")
     return exit_code(said)
