@@ -9,11 +9,12 @@ from contextlib import suppress
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from desk import simcity_faults as faults
-from desk.broker import Crash, Disconnected, Fault
+from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.lines import Line
 from desk.orders import Order, Settings
 from desk.store import Bar
@@ -125,21 +126,28 @@ def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
 def test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twice(
     tmp_path: Path,
 ) -> None:
-    assert RESTING in faults.BUILT and _run(RESTING, tmp_path / "ok") == []
-    planted = {"bare": faults.PROMISES[4], "resend": faults.PROMISES[0]}
+    planted = {"": None, "bare": faults.PROMISES[4], "resend": faults.PROMISES[0]}
     for plant, promise in planted.items():
         broker = faults.pretend(RESTING, {A: (BAR,)})
         broker.open(MON)
+
+        def bare(order: Order, broker: Pretend = broker, place: Any = broker.place) -> object:
+            try:
+                return place(order)
+            except TimeoutError:  #: the silence takes the resting stop with it
+                broker.cancel_stop(A.symbol)
+                raise
+
+        def lost(i: str, report: Any = broker.report) -> object:  #: the first buy, no longer found
+            return None if i == ORDER.order_id else report(i)
+
         if plant == "bare":
-            broker.stops = lambda: ()  # type: ignore[method-assign]
-        else:  #: the first buy, its stop resting, is no longer found by its number
-
-            def lost(i: str, report: object = broker.report) -> object:
-                return None if i == ORDER.order_id else report(i)  # type: ignore[operator]
-
+            broker.place = bare  # type: ignore[method-assign,assignment]
+        if plant == "resend":
             broker.report = lost  # type: ignore[method-assign,assignment]
         broke = faults.run(RESTING, tmp_path / plant, broker, ORDER, Settings(Decimal(10_000)))
-        assert promise in broke
+        assert broker.silenced and dict(broker.holdings())  # type: ignore[attr-defined]
+        assert broke == [] if promise is None else promise in broke
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

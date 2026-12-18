@@ -164,7 +164,7 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
     """A broker silent around the buy: one that holds the order is found by its number and leaves
     the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
     order is not sent again, and every share the broker holds rests under its stop."""
-    with suppress(book.Alarm, Stopped):  #: a bare line refuses the buy: its promise judges it
+    with suppress(book.Alarm):
         book.send(root, broker, order, settings)
     seen = broker.report(order.order_id)
     held = seen is not None and seen.reason is None  #: the broker filled the order whole
