@@ -140,6 +140,30 @@ def test_a_book_only_luck_refuses_at_a_figure_from_two_to_its_mark_is_given_the_
         assert got.verdict is not Verdict.PAPER_TRIAL
 
 
+def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (
+    None
+):
+    """The walk refusing at 2 to its unchanged mark, alone or beside luck in its own trial range,
+    is the paper trial naming both; under 2, or with no figure, it is refused; the walk's answer
+    carries its figure and its mark."""
+    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
+    base = {n: Said(True) for n in names}
+    base["survival"] = Said(True, size=0.25)
+    walk = judge_final.WALK
+    for fig in (2.0, 3.0):
+        said = {**base, walk: Said(False, fig, 3.16)}
+        assert final(names, said) == (Verdict.PAPER_TRIAL, (walk,), 0.25)
+    both = {**base, "luck": Said(False, 2.5, 3.16), walk: Said(False, 2.4, 3.16)}
+    assert final(names, both) == (Verdict.PAPER_TRIAL, ("luck", walk), 0.25)
+    for weak in (Said(False, 1.99, 3.16), Said(False)):
+        got = final(names, {**base, walk: weak})
+        assert got.verdict is Verdict.REFUSED and got.refused == (walk,)
+    market = {**base, walk: Said(False, 2.5, 3.16), judge_final.MARKET: Said(False)}
+    assert final(names, market).verdict is Verdict.REFUSED
+    told = judge_final.walk_of(judge_final.crashed(0, 1.0, judge_final.SHORT_YEARS)[0])
+    assert told.figure is not None and told.mark is not None and told.mark >= 3.16
+
+
 def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
     """On 40 fixed seeds of 8-year markets with a crash named mid-market, no edge and a ride on the
     market each pass in at most 1 and reach the paper trial or better in at most 2, and a true

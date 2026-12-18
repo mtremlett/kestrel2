@@ -1,7 +1,8 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED when every rung passes; the PAPER TRIAL when only luck refuses, its figure from 2 to its
-mark (DECISIONS, 12 Dec, "five checks and a paper trial"); else REFUSED, each refusing rung named.
+PASSED when every rung passes; the PAPER TRIAL when only luck or the walk refuse, each its figure
+from 2 to its own unchanged mark (DECISIONS, 12 Dec, "five checks and a paper trial"; his 18 Dec,
+"do not be too strict"); else REFUSED, each refusing rung named.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 No mark moves here."""
 
@@ -42,9 +43,10 @@ from lab.judge_planted import (
 from lab.judge_rung import BOOK_PENCE, Rung
 from lab.worlds import SWING, YEAR, World
 
-TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
+TRIAL_FLOOR = 2.0  #: the luck or walk figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
+NEAR_RUNGS = (LUCK, WALK)  #: the rungs whose figure under its mark may still earn a paper trial
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
 SHORT_SEEDS = range(40)  #: the fixed seeds the short rates were measured on
@@ -69,8 +71,8 @@ class Verdict(Enum):
 
 
 class Said(NamedTuple):
-    """One rung's answer: yes or no, and what the join needs of luck (its figure and mark) and of
-    survival (its size)."""
+    """One rung's answer: yes or no, and what the join needs of luck and the walk (each its figure
+    and mark) and of survival (its size)."""
 
     passed: bool
     figure: float | None = None
@@ -96,16 +98,14 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     size = said[SURVIVAL].size if SURVIVAL in said else None
     if not refused:
         return Final(Verdict.PASSED, (), size)
-    luck = said.get(LUCK)
-    if (
-        refused == (LUCK,)
-        and luck is not None
-        and luck.figure is not None
-        and luck.mark is not None
-        and TRIAL_FLOOR <= luck.figure < luck.mark
-    ):
+    if all(n in NEAR_RUNGS and _near(said[n]) for n in refused):
         return Final(Verdict.PAPER_TRIAL, refused, size)
     return Final(Verdict.REFUSED, refused, size)
+
+
+def _near(s: Said) -> bool:
+    """A refusal by a figure from `TRIAL_FLOOR` to its own mark (one at or over it is too good)."""
+    return s.figure is not None and s.mark is not None and TRIAL_FLOOR <= s.figure < s.mark
 
 
 def costs_of(strategy: PlantedMarket) -> Said:
@@ -155,7 +155,7 @@ def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
 def walk_of(strategy: PlantedMarket) -> Said:
     """The walk-forward rung asked of the strategy's own closes and costs: each year after the
     fifth held at the setting chosen on the years before, the years joined at the luck mark
-    raised by every setting tried."""
+    raised by every setting tried; its figure (none if unread) and that mark said beside."""
     years = len(strategy.closes) // YEAR
     windows = tuple(
         judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR)
@@ -165,7 +165,8 @@ def walk_of(strategy: PlantedMarket) -> Said:
     tries = [judge_tries.Try("setting", (("n", s),)) for s in HOLDS]
     mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
-    return Said(isinstance(read, judge_luck.Read) and read.figure >= mark)
+    figure = read.figure if isinstance(read, judge_luck.Read) else None
+    return Said(figure is not None and figure >= mark, figure, mark)
 
 
 def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: float) -> Said:
