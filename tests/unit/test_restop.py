@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, day, restop, venues
+from desk import book, book_parts, day, restop, strategy, venues
 from desk.broker import Disconnected, Fill, Pretend
 from desk.halt import Blocker
 from desk.lines import Line
@@ -401,3 +401,22 @@ def test_a_stop_the_broker_will_not_raise_to_the_buy_is_named_and_the_other_line
     named = [(s.order_id, s.blocker) for s in told if s.blocker]
     assert named == [("d-rule-0-stop", Blocker.BROKER)] and "ended the stop" in str(told[-1].reason)
     assert "d-rule-0-trail" not in book.levels(tmp_path)
+
+
+@pytest.mark.parametrize("rule", sorted(strategy.STRATEGIES))
+def test_a_holding_of_the_five_sells_no_third_and_trails_no_stop(tmp_path: Path, rule: str) -> None:
+    """RB-199 (his 18 Dec, "be faithful to the strategy logic"): bought 9 at 10 by one of the five,
+    its stop at 9 (R = 1), the closes run to +3R: no third is sold and its stop is never moved, as
+    its rule never sells in thirds nor trails; a desk buy not of the five still does (above)."""
+    bars = [Bar(DAYS[i], *(Decimal(10 + i),) * 4, 10**7) for i in range(4)]
+    broker = Pretend({LINE: bars}, {})
+    book.record_rates(tmp_path, DAYS[0], POUNDS)
+    broker.open(DAYS[0])
+    buy = Order(f"20250106-{rule}-A", LINE, 9, Decimal(10), Decimal(1), Decimal(9), session=DAYS[0])
+    book.send(tmp_path, broker, buy, ROOM)
+    for i in range(1, 4):
+        broker.open(DAYS[i])
+        restop.move(tmp_path, broker, [LINE], {LINE: bars[:i]}, ROOM, [], DAYS[i - 1])
+        book.collect(tmp_path, broker, [LINE], ROOM)
+    assert book.positions(tmp_path)["A"] == 9 and broker.resting_stops()["A"] == (9, Decimal(9))
+    assert [f for f in book.fills(tmp_path) if f.quantity < 0] == []

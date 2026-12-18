@@ -54,7 +54,7 @@ from desk.orders_stop import stop_under as stop_under
 from desk.orders_stop import zoo_level as zoo_level
 from desk.risk import AtRisk, Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
-from desk.strategy import Action, Decision
+from desk.strategy import STRATEGIES, Action, Decision
 
 moves = daily_moves  #: the daily returns the correlation gate reads (orders_parts2)
 
@@ -340,6 +340,12 @@ ZOO_DAY = replace(ZOO_ROOM, holdings=1)
 def is_zoo(order_id: str) -> bool:
     """Whether the order, or the stop it left, is a zoo rule's: its strategy part begins ZOO."""
     return order_id.split("-")[1:2] != [] and order_id.split("-")[1].startswith(ZOO)
+
+
+def is_five(order_id: str) -> bool:
+    """Whether the order, or the stop it left, is one of the five's (strategy.STRATEGIES): its
+    strategy part is the rule's name (RB-199: the desk adds no rule of its own to theirs)."""
+    return order_id.split("-")[1:2] != [] and order_id.split("-")[1] in STRATEGIES
 
 
 _INTRADAY = re.compile(r"^\d{8}-.+-\d{4}[BS](-.+)?$")

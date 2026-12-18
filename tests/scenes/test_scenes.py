@@ -261,5 +261,5 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
         sum((t.costs.total for t in trips), Decimal(0)).quantize(penny),
         sum((r.market for r in records), Decimal(0)),
     )
-    #: money-heat-cap: 3% open risk held the Feb-Jun 2025 fall to 8 losers, under the fall halt
-    assert golden == (310, 65, 40, Decimal("1407.12"), Decimal("375.38"), Decimal("783.73"))
+    #: RB-199: the five sell no thirds and trail no stop, so each holding keeps its first R in heat
+    assert golden == (310, 12, 6, Decimal("244.42"), Decimal("80.61"), Decimal("783.73"))

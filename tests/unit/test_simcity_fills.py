@@ -56,9 +56,7 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
     size = [*fills[:i], replace(fills[i], quantity=fills[i].quantity + 1), *fills[i + 1 :]]
     first = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
     assert replay(STORE, CLEAN, size, stops, ROOM, RATES)[0] == Mismatch(*first)
-    oid = fills[i].order_id  #: its stop since raised (the thirds, the trail): kept as never raised
-    plain = {k: v for k, v in stops.items() if k.rpartition("-")[0] != oid}
-    plain[f"{oid}-stop"] = fills[i].price - stops[f"{oid}-risk"]
+    oid, plain = fills[i].order_id, stops  #: the five's stop is kept as bought (RB-199)
     assert replay(STORE, CLEAN, fills, plain, ROOM, RATES) == ()
     (wrong,) = replay(
         STORE, CLEAN, fills, {**plain, f"{oid}-stop": plain[f"{oid}-stop"] - 1}, ROOM, RATES
@@ -75,10 +73,12 @@ def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:
     """money-take-profit-thirds: a stop the day raised since (to the trail or the buy price,
-    marked `<id>-trail`: every buy of these months, money-thirds-backtest) is judged by the first
+    marked `<id>-trail`: a book kept before RB-199, money-thirds-backtest) is judged by the first
     one, the fill less its R (`<id>-risk`); a raised stop with no R kept is named, never passed."""
-    fills, raised = lived
+    fills, stops = lived
     i, oid = next((i, f.order_id) for i, f in enumerate(fills) if f.quantity > 0)
+    at, first = fills[i].price, stops[f"{oid}-stop"]
+    raised = {**stops, f"{oid}-stop": at, f"{oid}-trail": at, f"{oid}-risk": at - first}
     assert f"{oid}-trail" in raised and replay(STORE, CLEAN, fills, raised, ROOM, RATES) == ()
     wrong = {**raised, f"{oid}-risk": raised[f"{oid}-risk"] + 1}
     (low,) = replay(STORE, CLEAN, fills, wrong, ROOM, RATES)

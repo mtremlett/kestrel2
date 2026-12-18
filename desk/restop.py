@@ -20,7 +20,7 @@ from desk.book_parts import keep
 from desk.broker import Broker, Restopping
 from desk.halt import Blocker
 from desk.lines import Line
-from desk.orders import Sale, Settings, atr, is_zoo, stop_under
+from desk.orders import Sale, Settings, atr, is_five, is_zoo, stop_under
 from desk.store import Bar
 
 T = TypeVar("T")
@@ -149,7 +149,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = _trail(line, seen, entered, at)
+        trail = None if is_five(order_id) else _trail(line, seen, entered, at)  #: RB-199
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (
@@ -162,6 +162,11 @@ def _due(
                 trail is not None and level == trail and level > under,
             )
     return due
+
+
+def _thirds_due(order_id: str) -> bool:
+    """Whether a buy sells in thirds: a desk buy not of the five, whose rules never do (RB-199)."""
+    return book.kind(order_id) == "desk" and not is_five(order_id)
 
 
 def _sold(root: Path) -> dict[str, int]:
@@ -183,7 +188,7 @@ def _risks(
     new = {
         f"{order_id}-risk": at - first
         for order_id, (_, _, at, _) in held.items()
-        if book.kind(order_id) == "desk"
+        if _thirds_due(order_id)
         and f"{order_id}-risk" not in kept
         and f"{order_id}-trail" not in kept  #: its stop has moved: no longer the first one rested
         and (first := kept.get(f"{order_id}-stop")) is not None
@@ -320,7 +325,7 @@ def _profits(
     kept = book.levels(root)
     for order_id, (symbol, shares, at, entered) in held.items():
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
-        if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
+        if not _thirds_due(order_id) or not closed or closed[-1].day < entered:
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"
@@ -445,9 +450,9 @@ def move(
     moves nothing. The stop moved is the side's of the buy (zoo or desk). A held line not in
     `lines` is one fault on the round's answers (_unlisted); a line whose side rests no stop of
     its own (IDTL, 4 Dec: the other side's guarded it) is left to the day's list (day._bare);
-    either way every other line still moves. A desk buy's stop also ratchets to the
+    either way every other line still moves. A desk buy not of the five (RB-199) also ratchets to the
     chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
-    too (and the round's answers, `round_`, to add each sale's to), a desk buy also takes its
+    too (and the round's answers, `round_`, to add each sale's to), such a buy also takes its
     profit in thirds (_profits), its sales dated the session `day` it was decided on, a
     disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
     buy held before its R was first kept still has its first stop to measure R by.
