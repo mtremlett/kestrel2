@@ -1,8 +1,8 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED when every rung passes; the PAPER TRIAL when only luck or the walk refuse, each its figure
-from 2 to its own unchanged mark (DECISIONS, 12 Dec, "five checks and a paper trial"; his 18 Dec,
-"do not be too strict"); else REFUSED, each refusing rung named.
+PASSED when every rung passes; the PAPER TRIAL when only luck, the walk or survival refuse, each
+its figure from 2 to its own unchanged mark (DECISIONS, 12 Dec, "five checks and a paper trial";
+his 18 Dec, "do not be too strict"); else REFUSED, each refusing rung named.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 No mark moves here."""
 
@@ -46,10 +46,10 @@ from lab.judge_planted import (
 from lab.judge_rung import BOOK_PENCE, Rung
 from lab.worlds import SWING, YEAR, World
 
-TRIAL_FLOOR = 2.0  #: the luck or walk figure from which a book earns a paper trial
+TRIAL_FLOOR = 2.0  #: the luck, walk or survival figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
-NEAR_RUNGS = (LUCK, WALK)  #: the rungs whose figure under its mark may still earn a paper trial
+NEAR_RUNGS = (LUCK, WALK, SURVIVAL)  #: the rungs whose figure under its mark may still earn a trial
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
 SHORT_SEEDS = range(40)  #: the fixed seeds the short rates were measured on
@@ -94,8 +94,8 @@ class Verdict(Enum):
 
 
 class Said(NamedTuple):
-    """One rung's answer: yes or no, and what the join needs of luck and the walk (each its figure
-    and mark) and of survival (its size)."""
+    """One rung's answer: yes or no, and what the join needs of luck, the walk and survival (each
+    its figure and mark) and of survival (its size)."""
 
     passed: bool
     figure: float | None = None
@@ -229,10 +229,10 @@ def answer(strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int)
     riding_it = market_of(strategy)
     if not riding_it.passed:  #: the cheapest rung that refuses a ride: nothing later gives a trial
         return Final(Verdict.REFUSED, (MARKET,) if luck.passed else (LUCK, MARKET), None)
-    named = judge_rung_survival.named(book, seed)
     per_year = trades * judge_survival.YEAR / len(book.returns)
-    survival = Said(judge_rung_survival.passes(book, seed, per_year), size=named.size)
-    said = asked(strategy, crashes, named.size or 0.0)
+    kept = judge_rung_survival.read(book, seed, per_year)
+    survival = Said(kept.passes, kept.figure, kept.mark, kept.size)
+    said = asked(strategy, crashes, kept.size or 0.0)
     return final((LUCK, SURVIVAL, *STRATEGY_RUNGS), {**said, LUCK: luck, SURVIVAL: survival})
 
 
