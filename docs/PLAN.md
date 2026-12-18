@@ -2196,7 +2196,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: the first desk judged with one engine and traded with another, and a mended stop changed one of them alone; the canon asks any second engine to match the first or go (B2).
       Done when: one planted strategy with buys, sales, a split and a holiday agrees to the penny over its whole history; a cost left out of either on purpose is named by its day. A6 blind review. Model: opus.
       Past faults PF75 to PF75, each named by a test (the past-faults guard).
-      {id: rungs-judge-same-as-the-desk; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-eight-strategies, grid-judge-parity-read; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny}
+      {id: rungs-judge-same-as-the-desk; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-parity-read; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny}
 - [ ] **PLUMB 12b: strategies held together stay inside the 15% limit, each cut alike until they do** Must be true: before a second strategy is sent on, the book of all of them at their sizes, their days kept paired by GRID's read, is drawn again as in survival; while its fall passes 15% every size is cut by the same part. No size ever rises here.
       Seen failing: the review of 13 Dec: each inside the limit alone says nothing of them together, and four of the eight are one bet.
       Done when: two planted strategies that move together are both cut and their joint fall is inside 15%, 20 of 20; two that move apart are cut less; with their days unpaired on purpose, it is seen to be caught. A6 blind review. Model: opus.
@@ -2691,22 +2691,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
 - [x] **A rule still holding its one buy at the window's end says so, never "0 trades judged"**
       {id: rungs-held-open-said; outcome: ag; evidence: ladder-epon-2026-12-10-soup-held-open; after: rungs-no-trade-is-thin; files: lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason}
-- [x] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
-      manual signals", again Fri 11 Dec 09:0x: buy, sell and TP1 to TP3 across the zoo's tickers and rules; its orders stood down
-      08:59; folds in money-zoo-signals-to-him, which would have built a second voice in `desk/day_zoo.py`): `lab/hand_signals.py`
-      reads only `universe.WATCHLIST`, 23 lines holding 10 of the zoo's 19, so 9 zoo lines never signal. Its lines become
-      WATCHLIST and `intraday.zoo_lines()` together, each once; a zoo line is read by its chosen rule and by the zoo's daily rules
-      (`intraday.ZOO_DAILY`), each event naming its rule. No order is sent. Gate, written first: a zoo line off WATCHLIST whose
-      zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
-      Model: sonnet.
+- [x] **Every zoo line gets his hand signals, by each of its zoo rules**
       {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
-- [x] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
-      TP3 signals he can trade by hand; today's line, O239's 'the action, the ticker and the price, nothing else', leaves him
-      without the stop or targets the signal already holds): `Signal.said` for a BUY names the price, the stop
-      (`Signal.stop`), TP1, TP2 and TP3 (`Signal.targets`) and the rule; a TP or SELL names its price and the rule. Each event
-      is still told once (`tell`'s delivered names), in the line's own currency sign. His words replace O239's one line.
-      Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
-      the same run again tells nothing. Model: haiku.
+- [x] **A hand signal names its price, stop, three targets and its rule**
       {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
 - [x] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
       record: #2217, #2353, the basket's own date lookup; pattern 18's debt, 'the basket on the one calendar'; root-blocker row 20
@@ -3062,6 +3049,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 17 Dec: MORNING MEND's trigger touching the 9-minute average did no better than none at all on 3NVD, and nothing in the ladder can take one condition out and judge the rest.
       Done when: the test named in check: drops the filter, the stop and the exit of a three-place row and the entry of a ranged row, and sees only that place changed each time and an unknown place refused.
       {id: rungs-spec-drops-one-place; outcome: ag; evidence: his-2026-12-17; files: lab/spec.py, tests/unit/test_lab_spec.py; check: tests/unit/test_lab_spec.py::test_a_spec_with_one_place_dropped_keeps_every_other_place_and_its_settings}
+- [ ] **A research method whose card has landed is pinned to the module that now holds it, so ticking that card never turns the methods check red** Must be true: the register of published methods names a card only while that card's own test is still missing; each method whose card has landed names its module, the thing it holds and its test file.
+      Seen failing: 18 Dec, the runner's tick of sixteen finished cards was refused because the register still pinned five landed methods to their open cards.
+      Done when: the test named in check: finds no method held by a card whose own test already exists, and the register's own check stays green with the five pointed at their modules.
+      {id: rungs-methods-point-to-landed-homes; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: tests/unit/test_lab_judge_final_methods.py; check: tests/unit/test_lab_judge_final_methods.py::test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card}
 
 ## Phase 5 — the edge
 
