@@ -1,6 +1,7 @@
 """simcity_faults: the matrix names every class and moment; its twenty-eight built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
-part fill, 201 after accept, a silent broker at five moments) keep their promises; a planted resend or kill turns one red."""
+part fill, 201 after accept, a silent broker at five moments) keep their promises; a planted
+resend or kill turns one red."""
 
 from __future__ import annotations
 
@@ -108,7 +109,7 @@ def test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_p
 
 
 @pytest.mark.parametrize("moment", [m for _, m in faults.SILENCES])
-def test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice(
+def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     tmp_path: Path, moment: str
 ) -> None:
     _silent_leaves_no_share_bare(tmp_path, moment)
