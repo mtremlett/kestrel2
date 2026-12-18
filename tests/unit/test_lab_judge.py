@@ -168,6 +168,23 @@ def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_an
     assert CALLS == ["started"]
 
 
+def test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny() -> None:
+    """PF75: passed or on trial, a strategy goes on only when the desk's own engine gives its daily
+    account to the penny, with buys, sales, a split and a holiday; a cost left out of either is
+    named by its day and nothing is sent; a refused one is lived and sent nowhere."""
+    closes = np.array([[10000, 20000] * 6, [20000] * 5 + [10000] * 7], dtype=np.int64).T.copy()
+    weights, splits, sat = np.zeros_like(closes), np.ones_like(closes), np.ones_like(closes, bool)
+    weights[1:8, 0], weights[2:11, 1], sat[3, 0], closes[3, 0], splits[5, 1] = 4000, 4000, 0, 1, 2
+    final = [judge_final.Final(v, (), None) for v in _V]  #: line 0 shut on day 3, line 1 split
+    got = [judge.sent_on(f, closes, weights, f.verdict.name.lower, sat, splits) for f in final]
+    assert got == ["passed", "paper_trial", None]
+    for left in ({"costs": judge_book.Costs(0, 0, 0)}, {"desk_charged": False}):
+        with pytest.raises(ValueError, match="day 1: the ladder's .*p, the desk's .*p, 11 of 12"):
+            judge.sent_on(
+                final[0], closes, weights, lambda: pytest.fail("sent"), sat, splits, **left
+            )
+
+
 def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_a_pass_while_one_is_missing(  # noqa: E501 the card names it
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -283,19 +300,15 @@ def test_the_command_names_a_young_a_holed_and_a_wrongly_adjusted_line_and_judge
                 assert why in got.left[0].why
     holes = judge.read_histories(make(0, Plant(None, fault="missing"))).left[0].missing
     assert holes == tuple(f"s{10 * YEAR + i:05d}" for i in range(5))
-    assert (
-        "adjusted prices offered for a figure from traded prices"
-        in judge.read_histories(make(0, Plant(None, fault="adjusted"))).left[0].why
-    )
+    why = judge.read_histories(make(0, Plant(None, fault="adjusted"))).left[0].why
+    assert "adjusted prices offered for a figure from traded prices" in why
 
 
 def _only(world: str) -> tuple[Rung, judge.Column]:
     """The costs rung asked of one planted world, and its column of the frozen answer."""
     marks, answers = judge.DOOR_COLUMNS["costs"]
-    return judge_rung_costs.COSTS._replace(asked={world: judge_rung_costs.COSTED[world]}), (
-        marks,
-        {world: answers[world]},
-    )
+    rung = judge_rung_costs.COSTS._replace(asked={world: judge_rung_costs.COSTED[world]})
+    return rung, (marks, {world: answers[world]})
 
 
 def test_an_edge_thinner_than_twice_its_costs_is_refused_over_many_planted_worlds(
@@ -396,9 +409,8 @@ def test_no_edge_hardly_ever_passes_and_a_true_one_does_at_its_fixed_rate(
     flat = judge_book.Book((), np.full(2520, 0.0001))
     assert isinstance(judge_luck.read(flat, 0.0, 9, mark), judge_luck.Nothing), "PF34"
     rich = judge_book.Book((), np.random.default_rng(1).standard_normal(2520) * 0.001 + 0.0001)
-    assert judge_rung_luck.stands(rich, 5, {"mark": mark}) and not judge_rung_luck.stands(
-        rich, 1, {"mark": mark}
-    )
+    assert judge_rung_luck.stands(rich, 5, {"mark": mark})
+    assert not judge_rung_luck.stands(rich, 1, {"mark": mark})
     rng = np.random.default_rng(3)
     echo = []
     for _ in range(200):
@@ -408,9 +420,8 @@ def test_no_edge_hardly_ever_passes_and_a_true_one_does_at_its_fixed_rate(
         echo.append(judge_book.Book((), x))
     assert sum(judge_rung_luck.stands(b, 9, {"mark": mark}) for b in echo) <= 2
     monkeypatch.setattr(judge_luck, "_widening", lambda _: 1.0)
-    assert (
-        sum(judge_rung_luck.stands(b, 9, {"mark": mark}) for b in echo) > 2
-    ), "widening out: caught"
+    widened = sum(judge_rung_luck.stands(b, 9, {"mark": mark}) for b in echo)
+    assert widened > 2, "widening out: caught"
 
 
 def _figure(book: judge_book.Book, cash: float, trades: int, mark: float) -> float:
@@ -465,9 +476,8 @@ def test_the_mark_rises_with_each_rule_tried_never_a_line_or_a_fold_and_a_sharpe
     figure = _figure(book, 0.0, 9, 3.16)
     assert 3.16 < figure < 3.29 and not judge_rung_luck.too_good(book)
     marks = {"mark": 3.16}
-    assert judge_rung_luck.stands(book, 9, marks) and judge_rung_luck.stands(
-        book, 9, marks, [base, *folds]
-    )
+    assert judge_rung_luck.stands(book, 9, marks)
+    assert judge_rung_luck.stands(book, 9, marks, [base, *folds])
     assert not judge_rung_luck.stands(book, 9, marks, rules)
     monkeypatch.setattr(judge_tries, "count", lambda _: 1)
     assert judge_rung_luck.stands(book, 9, marks, rules), "count ignored: caught"
@@ -525,15 +535,13 @@ def test_the_years_rung_judges_a_book_on_the_dates_it_is_handed() -> None:
     book = judge_book.Book((), 0.0004 + 0.01 * noise)
     assert judge_rung_years.stands_years(book, days, marks)
     holed = tuple(d for d in days if not date(2019, 6, 1) <= d <= date(2019, 6, 25))
-    gap = judge_book.Book(
-        (), np.delete(book.returns, [days.index(d) for d in days if d not in holed])
-    )
+    drop = [days.index(d) for d in days if d not in holed]
+    gap = judge_book.Book((), np.delete(book.returns, drop))
     assert not judge_rung_years.stands_years(gap, holed, marks)
     world = judge.market(0, judge_rung_years.YEARLY["years-edge"])
     sign, _ = judge_rung_luck.sign_book(world)
-    assert judge_rung_years.lasting(world, marks) == judge_rung_years.stands_years(
-        sign, dates(SESSIONS)[1:], marks
-    )
+    want = judge_rung_years.stands_years(sign, dates(SESSIONS)[1:], marks)
+    assert judge_rung_years.lasting(world, marks) == want
 
 
 def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw() -> None:
@@ -555,13 +563,11 @@ def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw(
     stretch = [judge_rung_walk.walked(settings_market(s, "stretch")) for s in range(20)]
     taken = [st.setting for w in stretch for st in w.steps]
     assert all(w.steps[-1].name == "y19" for w in stretch), "PF42"
-    assert np.mean([t in (4, 5, 6) for t in taken]) > 0.6 and taken.count(5) > taken.count(
-        10
-    ), "PF43"
+    near = np.mean([t in (4, 5, 6) for t in taken])
+    assert near > 0.6 and taken.count(5) > taken.count(10), "PF43"
     plain = settings_market(3, "stretch")
-    assert not judge_rung_walk.fitted(
-        plain, dict(marks), (5,)
-    ) and "nothing was chosen" in judge_rung_walk.told((5,))
+    assert not judge_rung_walk.fitted(plain, dict(marks), (5,))
+    assert "nothing was chosen" in judge_rung_walk.told((5,))
     assert judge_rung_walk.told(judge_rung_walk.SET) == "", "PF44"
     late = [settings_market(s, "none") for s in range(20)]
     for m in late:
@@ -627,13 +633,8 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
-    got = {
-        kind: [judge_final.answer(make(s), crash, s) for s in range(200)]
-        for kind, make in (
-            ("none", lambda s: planted_market(s, 0.0)),
-            ("rides", judge_final.riding),
-        )
-    }
+    makes = (("none", lambda s: planted_market(s, 0.0)), ("rides", judge_final.riding))
+    got = {k: [judge_final.answer(make(s), crash, s) for s in range(200)] for k, make in makes}
     none, rides = ([g.verdict for g in v] for v in got.values())
     assert none.count(judge_final.Verdict.PASSED) <= 2
     assert sum(v in better for v in none) <= 10
