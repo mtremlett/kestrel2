@@ -14,7 +14,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_lab_ladder import EDGE, ISF, NOISE, ROOM, VUSA, eased_off  # noqa: F401 - used by name
+from test_lab_ladder import (  # noqa: F401 - used by name
+    EDGE,
+    ISF,
+    NOISE,
+    ROOM,
+    VUSA,
+    _door,
+    _rows,
+    _set,
+    eased_off,
+)
+from test_lab_reproduce import AT_CLOSE, _figure
+from test_lab_reproduce import _bars as _author
 from test_lab_rung import AAPL, FREE
 from test_lab_rung_regimes import CUT, KEY, _priced
 
@@ -26,6 +38,7 @@ from lab import (
     ladder_parts,
     market,
     plateau,
+    reproduce,
     rung,
     rung_ci,
     rung_regimes,
@@ -34,6 +47,7 @@ from lab import (
 )
 from lab.cell import Cell, Key, Trade
 from lab.folds import Pooled
+from lab.reproduce import Fill
 from lab.rung import Answer, Priced, Rates
 
 #: the off ladder's cells, asked for by name
@@ -538,3 +552,20 @@ def test_a_pooled_line_is_asked_no_folds_weather_shuffle_or_plateau() -> None:
     )
     assert {"first", "stress"} <= set(told["rungs"]), "the first rung and stress stay"
     assert set(verdict.POOL_ASKS) <= set(_judge()["rungs"]), "untold, nothing moves"
+
+
+@pytest.mark.usefixtures("eased_off")
+def test_a_rule_whose_figure_misses_its_authors_is_judged_on_every_rung_with_a_doubt_reproduce_and_never_promoted(  # noqa: E501
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(reproduce, "FIGURES", (_figure(Fill.NEXT_OPEN, *AT_CLOSE),))
+    ladder.run(tmp_path, _door({VUSA: _author(), ISF: EDGE}), {}, _set(ISF))
+    (row,) = _rows(tmp_path)
+    answer, why = row["rungs"]["reproduce"]
+    assert answer == "DOUBT" and "not reproduced" in why and "missed by" in why
+    assert {"first", "folds"} <= set(row["rungs"]) and row["every"] is False
+    figure = _figure(Fill.NEXT_OPEN, *AT_CLOSE)
+    with pytest.raises(ValueError, match="no verdict before"):
+        reproduce.settled(figure.strategy, ())
+    with pytest.raises(ValueError, match="no figure on file"):
+        reproduce.settled("rsi2_pullback", (reproduce.reproduce(figure, _author()),))

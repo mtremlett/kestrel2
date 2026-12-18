@@ -475,10 +475,9 @@ def test_a_rule_with_a_figure_on_file_is_judged_only_behind_its_authors_result(
     monkeypatch.setattr(reproduce, "FIGURES", (_figure(Fill.NEXT_OPEN, *AT_CLOSE),))
     said = ladder.run(tmp_path / "missed", _door(book), {}, todo)
     (missed,) = _rows(tmp_path / "missed")
-    assert list(missed["rungs"]) == ["reproduce"] and "answer" not in missed
     answer, why = missed["rungs"]["reproduce"]
-    assert answer == "FAIL" and "not reproduced" in why
-    assert "1 judged now" in said and "1 not the author's rule; 0 passed" in said
+    assert answer == "DOUBT" and "not reproduced" in why and "first" in missed["rungs"]
+    assert "1 judged now" in said and "0 passed" in said
     monkeypatch.setattr(reproduce, "FIGURES", (_figure(Fill.CLOSE, *AT_CLOSE),))
     said = ladder.run(tmp_path / "made", _door(book), {}, todo)
     (made,) = _rows(tmp_path / "made")

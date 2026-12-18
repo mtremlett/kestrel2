@@ -405,9 +405,23 @@ def _month_end(day: date) -> date:
     return day.replace(day=monthrange(day.year, day.month)[1])
 
 
+def missed(made: Sequence[Reproduction]) -> str:
+    """Each number the code made that is outside its author's nearness, beside his, with how far
+    it missed; empty when every figure was reproduced."""
+    return "; ".join(
+        f"{one.figure.source}: {f.stated.measure.value} {f.measured:.2f} against "
+        f"{one.figure.hand.value} {f.stated.value}, missed by "
+        f"{abs(f.measured - f.stated.value):.2f} (within {f.stated.within})"
+        for one in made
+        for f in one.found
+        if not f.same
+    )
+
+
 def settled(strategy: str, made: Sequence[Reproduction]) -> tuple[Reproduction, ...]:
     """The authors' own results that stand behind a verdict on the rule: one for each of its
-    figures on file. Refused loudly while any figure waits, and for anything handed over that
+    figures on file, reproduced or missed (a miss is the reproduce rung's DOUBT, `missed`, and
+    never promoted). Refused loudly while any figure waits, and for anything handed over that
     is not a reproduction of one of them by the code as it now is."""
     owed = [figure for figure in FIGURES if figure.strategy == strategy]
     for one in made:
@@ -419,14 +433,6 @@ def settled(strategy: str, made: Sequence[Reproduction]) -> tuple[Reproduction, 
                 f"{one.figure.source}: made over another market or period than the figure's, "
                 "or by other code than this: run it again"
             )
-        if not one.reproduced:
-            out = "; ".join(
-                f"{f.stated.measure.value}: {f.measured} against "
-                f"{one.figure.hand.value} {f.stated.value}"
-                for f in one.found
-                if not f.same
-            )
-            raise ValueError(f"{one.figure.source}: not reproduced, so no verdict ({out})")
     waiting = [figure.source for figure in owed if all(one.figure != figure for one in made)]
     if waiting:
         raise ValueError(f"{strategy}: no verdict before its published result: {waiting}")
