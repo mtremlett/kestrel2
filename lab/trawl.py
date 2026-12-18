@@ -17,7 +17,7 @@ EVERY HELD LINE, A SHARE A PASS (his 12 Dec "all tickers"). `lines` gives every 
 `share` takes PASS_LINES of them a pass, oldest asked first, so each pass ends and the next takes
 up the rest (`remember` marks them in `<preset>.asked.json` beside the journals, after the pass).
 The trials of every line are entered before the first pass, so a winner is corrected for the whole
-search; the board pools each setting over the lines done so far (`trawl_board.generic`) and names
+search; the board pools each setting over the lines done so far (`trawl_board.Pool`) and names
 how many (`Winner.lines`).
 
 THE BOARD (LAD-04, B6). A pass whose every line finished is read back as each row's surface on
@@ -443,7 +443,7 @@ def generic(
     refusal: str | None,
 ) -> trawl_board.Winner | trawl_board.Refused:
     """A ranged row's one generic row: each stop's lines' whole surfaces pooled and judged
-    (`trawl_board.generic`), the walk and the engine's second run over those lines pooled, and
+    (`trawl_board.Pool`), the walk and the engine's second run over those lines pooled, and
     the stop that won is the row's (`chosen`). Refused in words: a rule the first rung cannot
     judge (its `refusal`, the reason no surface was laid), under two lines with a whole surface;
     a fault in the pooled judging is named."""
@@ -470,8 +470,7 @@ def generic_stop(
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
     try:
         _, rerun = pooling(held)
-        grid, pooled = tuple(spec.ranges.values()), pool.pooled()
-        return trawl_board.generic_pooled(row, grid, pooled, len(held), pool.at, family, rerun)
+        return trawl_board.generic_pooled(row, tuple(spec.ranges.values()), pool, family, rerun)
     except JUDGING_FAULTS as why:
         said = f"{FAULT}{type(why).__name__}: {why}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
