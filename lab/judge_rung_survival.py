@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from lab import judge_book, judge_rung, judge_survival
+import numpy as np
+
+from lab import judge_book, judge_luck, judge_rung, judge_survival
 from lab.judge_rung import Answer, Sided
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World
@@ -49,15 +51,42 @@ def floor_cost(size: float, trades: float, account: int) -> float:
     return max(0.0, extra) * trades / account
 
 
+class Read(NamedTuple):
+    """The rung's answer with the size named, and its figure beside its own mark, on the luck
+    rung's footing: the book's own gain a year at that size, net of the floor of its costs, over
+    its widened error at that size; the mark is the gain that, halved, still keeps `MIN_GAIN`, so
+    the figure reaches the mark exactly when the rung passes. No size, or no gain above nothing,
+    reads no figure: never a paper trial."""
+
+    passes: bool
+    size: float | None
+    figure: float | None = None
+    mark: float | None = None
+
+
+def read(
+    book: judge_book.Book, seed: int, trades: float = 0, account: int = judge_rung.BOOK_PENCE
+) -> Read:
+    """A size is named and, at that size and with the floor of its costs paid, the halved gain
+    earns at least `MIN_GAIN` a year of the account of `account` pence; figure and mark beside."""
+    got = named(book, seed)
+    if got.size is None:
+        return Read(False, None)
+    floor = floor_cost(got.size, trades, account)
+    passed = got.gain - floor >= MIN_GAIN
+    days, mean = book.returns, float(book.returns.mean())
+    if mean <= 0 or np.ptp(days) <= 0:
+        return Read(passed, got.size)
+    error = got.size * mean / judge_luck.stand(days) * judge_survival.YEAR
+    whole = got.size * mean * judge_survival.YEAR - floor
+    return Read(passed, got.size, whole / error, (2 * MIN_GAIN + floor) / error)
+
+
 def passes(
     book: judge_book.Book, seed: int, trades: float = 0, account: int = judge_rung.BOOK_PENCE
 ) -> bool:
-    """A size is named and, at that size and with the floor of its costs paid, it earns at least
-    `MIN_GAIN` a year of the account of `account` pence."""
-    got = named(book, seed)
-    if got.size is None:
-        return False
-    return got.gain - floor_cost(got.size, trades, account) >= MIN_GAIN
+    """The rung's pass or refusal of `read`."""
+    return read(book, seed, trades, account).passes
 
 
 def survives(world: World, seed: int) -> bool:
