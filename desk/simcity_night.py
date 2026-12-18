@@ -276,7 +276,8 @@ class _Mute(Pretend):
 
     def place(self, order: Order | Sale) -> Report:
         """The broker's answer to a drawn order never ends; any other is the pretend's."""
-        if order.order_id in self._mute:
+        if order.order_id in self._mute:  #: the broker has it, fills it, and falls silent
+            super().place(order)
             raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
         return super().place(order)
 
@@ -300,16 +301,21 @@ def back_to_back(
     for run in range(1, 7):  #: the sixth is only the last run's end
         left = [*broker.working(), *(s for s, _ in broker.holdings()), *dict(broker.stops())]
         why = book.killed(root)
-        if left or (why and f"c{silent}" not in why):
+        if left or (why and f"c{silent}:" not in why):
             broke.append(f"run {run} would begin on {left or why}")
         if run == 6:
             break
         if why:
-            kill.release(root, datetime.combine(day, time(9), UTC), f"c{silent} examined")
+            at = datetime.combine(day, time(9), UTC)
+            kill.release(root, at, f"c{silent}: the broker's answer never ended; examined")
         buy = Order(f"c{run}", line, 10, Decimal(50), Decimal(1), Decimal(45))
         with suppress(book.Alarm, Stopped):
             book.send(root, broker, buy, Settings(Decimal(10_000)))
         for _, shares in broker.holdings():
-            broker.place(Sale(f"s{run}", line, shares))
+            sale = Sale(f"s{run}", line, shares)
+            with suppress(Stopped):  #: a book that finds the account unlike its own sells nothing
+                book.send(root, broker, sale, Settings(Decimal(10_000)))
+        if book.fills(root) != broker.fills() or broker.submitted().count(f"c{run}") > 1:
+            broke.append(f"run {run}'s answer was never heard: the book is not the broker's")
         after(run, broker)
     return broke

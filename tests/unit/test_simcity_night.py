@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -15,7 +16,7 @@ from desk import book, orders, simcity, simcity_night, simcity_world
 from desk.broker import Fill
 from desk.day_parts import Clause, Record
 from desk.lines import YARDSTICK
-from desk.orders import Charges
+from desk.orders import Charges, Order
 from desk.simcity_census import Census
 
 
@@ -134,5 +135,19 @@ def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_
     archive = {YARDSTICK: SHORT[YARDSTICK]}
     assert simcity_night.back_to_back(tmp_path / "ok", day, archive, 2) == []
     plant = lambda run, broker: broker.inject(YARDSTICK.symbol, 5) if run == 3 else None  # noqa: E731
-    (broke,) = simcity_night.back_to_back(tmp_path / "left", day, archive, 2, plant)
+    broke, *_ = simcity_night.back_to_back(tmp_path / "left", day, archive, 2, plant)
     assert broke.startswith("run 4 would begin on")
+
+
+def test_a_silent_place_the_desk_never_hears_is_a_broken_promise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review of #5832: a desk that swallows the broker's silence leaves the switch off."""
+    day, archive = SHORT[YARDSTICK][40].day, {YARDSTICK: SHORT[YARDSTICK]}
+
+    def deaf(_: Path, broker: object, order: Order, __: object) -> None:
+        with suppress(TimeoutError):
+            broker.place(order)  # type: ignore[attr-defined]
+
+    monkeypatch.setattr(book, "send", deaf)
+    assert any("never heard" in x for x in simcity_night.back_to_back(tmp_path, day, archive, 2))
