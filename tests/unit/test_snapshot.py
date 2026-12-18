@@ -37,7 +37,7 @@ def test_snapshot_copies_each_store_and_the_ledger_and_keeps_the_last_few(tmp_pa
         "20261116T013000Z", "20261117T013000Z", "20261118T013000Z",
     ]  # fmt: skip
     assert sorted(p.name for p in made.iterdir()) == [
-        "bars.db", "daily", "ledger.csv", "market_history.db", "market_live.db",
+        "bars.db", "counts.json", "daily", "ledger.csv", "market_history.db", "market_live.db",
     ]  # fmt: skip
     assert (made / "daily" / "SPY.csv").read_text(encoding="utf-8") == "d,c\n1,2\n"
     with closing(sqlite3.connect(made / "bars.db")) as copy:
@@ -93,12 +93,15 @@ def test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_na
         db.executemany("INSERT INTO bar VALUES ('L', 'SPY', '1d', ?)", [(1,), (2,)])
         db.commit()
     made = snapshot(data, START)
-    assert restored_whole(data, made) == []
+    with closing(sqlite3.connect(data / "market.db")) as db:
+        db.execute("INSERT INTO bar VALUES ('L', 'SPY', '1d', 3)")  # live moves on after the copy
+        db.commit()
+    assert restored_whole(made) == []
     with closing(sqlite3.connect(made / "market.db")) as db:
         db.execute("DELETE FROM bar WHERE at = 2")
         db.commit()
-    assert restored_whole(data, made) == [
-        "market.db bar L SPY 1d: 1 restored, 2 live",
+    assert restored_whole(made) == [
+        "market.db bar L SPY 1d: 1 restored, 2 held when copied",
     ]
     (made / "bars.db").unlink()
-    assert any(f.startswith("bars.db will not open") for f in restored_whole(data, made))
+    assert any(f.startswith("bars.db will not open") for f in restored_whole(made))
