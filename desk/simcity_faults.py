@@ -55,12 +55,15 @@ PLAYS: dict[Cell, Fault | None] = {
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
-#: The silent broker gives no end to its answer (TimeoutError) at three moments: the fault it plays
-#: on the first order and whether the broker had the order when it fell silent.
+#: The silent broker gives no end to its answer (TimeoutError) at four moments: the fault it plays
+#: on the first order and whether the broker had the order when it fell silent. While the stop
+#: rests, the buy is answered and its stop rests; the line's next buy meets the silence.
+RESTING: Cell = ("silent", "while resting the stop")
 SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     ("silent", "before transmit"): (None, False),
     ("silent", "after accept"): (None, True),
     ("silent", "after a part fill"): (Fault.PARTIAL, True),
+    RESTING: (None, True),
 }
 BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
 
@@ -68,12 +71,14 @@ BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
 class _Silent(Pretend):
     """A broker whose answer to a place never ends: the desk hears TimeoutError, not the report."""
 
-    def __init__(self, *args: Any, heard: bool) -> None:
+    def __init__(self, *args: Any, heard: bool, resting: bool = False) -> None:
         super().__init__(*args)
-        self._heard = heard
+        self._heard, self._resting = heard, resting
         self.silenced = False  #: the place met its silence
 
     def place(self, order: Order | Sale) -> Report:
+        if self._resting and order.line.symbol not in self._stops:  #: silent once a stop rests
+            return super().place(order)
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
                 super().place(order)
@@ -86,7 +91,9 @@ def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     symbol = next(iter(archive)).symbol
     if cell in SILENCES:
         play, heard = SILENCES[cell]
-        return _Silent(archive, {} if play is None else {symbol: play}, {symbol}, heard=heard)
+        breaks = set() if cell == RESTING else {symbol}
+        faulted = {} if play is None else {symbol: play}
+        return _Silent(archive, faulted, breaks, heard=heard, resting=cell == RESTING)
     play = PLAYS[cell]
     breaks = {symbol} if play in (None, Fault.PARTIAL) else set()
     return Pretend(archive, {} if play is None else {symbol: play}, breaks)
@@ -131,6 +138,12 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
     the promises it broke, none when it kept them all."""
     if cell not in BUILT:
         raise NotImplementedError(f"fault matrix cell {cell} is not yet built")
+    if cell == RESTING:  #: the buy answered, its stop resting; the next buy meets the silence
+        book.send(root, broker, order, settings)
+        broke = _silent(root, broker, replace(order, order_id=f"{order.order_id}-next"), settings)
+        with suppress(book.Alarm, Stopped):  #: the first buy asked again: found, never resent
+            book.send(root, broker, order, settings)
+        return broke + [PROMISES[0]] * (broker.submitted().count(order.order_id) > 1)
     if cell in SILENCES:
         return _silent(root, broker, order, settings)
     try:

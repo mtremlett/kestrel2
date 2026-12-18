@@ -1,6 +1,7 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-six built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its twenty-seven built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
-part fill, 201 after accept) keep their promises; a planted resend or kill turns one red."""
+part fill, 201 after accept, a silent broker) keep their promises; a planted resend or kill turns
+one red."""
 
 from __future__ import annotations
 
@@ -8,11 +9,12 @@ from contextlib import suppress
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from desk import simcity_faults as faults
-from desk.broker import Crash, Disconnected, Fault
+from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.lines import Line
 from desk.orders import Order, Settings
 from desk.store import Bar
@@ -20,6 +22,7 @@ from desk.store import Bar
 A, MON = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
 BAR = Bar(MON, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
 ORDER = Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))
+RESTING = ("silent", "while resting the stop")
 
 
 def _run(cell: faults.Cell, root: Path, plant: str = "") -> list[str]:
@@ -52,7 +55,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 26 and "26 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 27 and "27 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -107,7 +110,7 @@ def test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_p
     _keeps_its_promises_and_a_plant_turns_it_red(("201", "after accept"), tmp_path)
 
 
-@pytest.mark.parametrize("moment", sorted(m for _, m in faults.SILENCES))
+@pytest.mark.parametrize("moment", sorted(m for _, m in faults.SILENCES if m != RESTING[1]))
 def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     tmp_path: Path, moment: str
 ) -> None:
@@ -118,6 +121,33 @@ def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
     assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+
+
+def test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twice(
+    tmp_path: Path,
+) -> None:
+    planted = {"": None, "bare": faults.PROMISES[4], "resend": faults.PROMISES[0]}
+    for plant, promise in planted.items():
+        broker = faults.pretend(RESTING, {A: (BAR,)})
+        broker.open(MON)
+
+        def bare(order: Order, broker: Pretend = broker, place: Any = broker.place) -> object:
+            try:
+                return place(order)
+            except TimeoutError:  #: the silence takes the resting stop with it
+                broker.cancel_stop(A.symbol)
+                raise
+
+        def lost(i: str, report: Any = broker.report) -> object:  #: the first buy, no longer found
+            return None if i == ORDER.order_id else report(i)
+
+        if plant == "bare":
+            broker.place = bare  # type: ignore[method-assign,assignment]
+        if plant == "resend":
+            broker.report = lost  # type: ignore[method-assign,assignment]
+        broke = faults.run(RESTING, tmp_path / plant, broker, ORDER, Settings(Decimal(10_000)))
+        assert broker.silenced and dict(broker.holdings())  # type: ignore[attr-defined]
+        assert broke == [] if promise is None else promise in broke
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
