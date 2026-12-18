@@ -589,7 +589,8 @@ def test_a_line_refused_at_a_reconnect_is_asked_first_on_the_next_call(tmp_path:
     keeper_live.minute_round(hot, lines, now, ask)
     assert "S0" in seen
     seen.clear()
-    later = now + timedelta(minutes=1)  # a rota turn that does not hold S0
+    later = now + timedelta(minutes=1)
+    assert "S0" not in [ln.symbol for ln in keeper_live.due(lines, later)]  # a rota turn without S0
     keeper_live.minute_round(hot, lines, later, ask)
     assert (
         seen[0] == "S0"

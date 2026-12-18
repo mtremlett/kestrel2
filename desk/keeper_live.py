@@ -239,15 +239,24 @@ def _owed(hot: Path) -> list[str]:
     if not path.is_file():
         return []
     text = path.read_text(encoding="utf-8")  # bounded: the lines asked, a few symbols
-    owed: list[str] = json.loads(text)
+    try:
+        owed: list[str] = json.loads(text)
+    except ValueError:  # a torn file: nothing is known owed, and the next call rewrites it whole
+        return []
     return owed
 
 
-def _owe(hot: Path, asked: Sequence[Line], refused: Sequence[Line]) -> None:
-    """The owed list: those still owed that were not asked this call, then each line refused."""
-    gone = {line.symbol for line in asked}
-    owed = [s for s in _owed(hot) if s not in gone]
-    owed += [line.symbol for line in refused if line.symbol not in owed]
+def _owe(hot: Path, answers: dict[Line, tuple[Bars, ...] | Refused]) -> None:
+    """The owed list: those still owed that were not answered this call, then each line refused
+    (a line the round never reached stays owed; one the broker has no definition for is dropped)."""
+    refused = {
+        ln.symbol
+        for ln, a in answers.items()
+        if isinstance(a, Refused) and not a.reason.startswith(NONE)
+    }
+    answered = {ln.symbol for ln in answers} - refused
+    owed = [s for s in _owed(hot) if s not in answered and s not in refused]
+    owed += sorted(refused)
     hot.parent.mkdir(parents=True, exist_ok=True)
     (hot.parent / OWED_MINUTES).write_text(json.dumps(owed), encoding="utf-8")  # one writer
 
@@ -271,15 +280,7 @@ def _asked(
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
                 kept.timed(line, MINUTES, answer)
-    _owe(
-        hot,
-        mine,
-        [
-            ln
-            for ln, a in answers.items()
-            if isinstance(a, Refused) and not a.reason.startswith(NONE)
-        ],
-    )
+    _owe(hot, answers)
     stale, none = [], []
     for line, answer in answers.items():
         if isinstance(answer, Refused) and answer.reason.startswith(NONE):
