@@ -80,7 +80,7 @@ def restored_whole(data: Path, copy: Path) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="restore-") as scratch:
         restored = Path(scratch) / copy.name
         shutil.copytree(copy, restored)
-        for path in sorted(restored.glob("*.db")):
+        for path in sorted(restored / d.name for d in data.glob("*.db")):
             try:
                 theirs, ours = _counts(path), _counts(data / path.name)
             except sqlite3.Error as error:

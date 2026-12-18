@@ -100,3 +100,5 @@ def test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_na
     assert restored_whole(data, made) == [
         "market.db bar L SPY 1d: 1 restored, 2 live",
     ]
+    (made / "bars.db").unlink()
+    assert any(f.startswith("bars.db will not open") for f in restored_whole(data, made))
