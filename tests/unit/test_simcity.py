@@ -128,7 +128,8 @@ def test_a_world_of_the_fourteen_months_is_lived_with_every_fault_and_the_night_
     counts = (len(life.records), len(life.records) - len(plain), trips, life.deaths)
     money = (sum(record.profit or 0 for record in plain), sum(r.market for r in plain))
     assert (night.days, night.withheld, night.trips, night.deaths) == counts, "a number misnamed"
-    assert (night.profit, night.market) == money and len(set(counts + money)) >= 5, "or the money"
+    others = {*counts[:2], counts[3], *money}  #: trips' own name is pinned on planted trips below
+    assert (night.profit, night.market) == money and len(others) == 5, "or the money"
     assert night.green and not (night.bare or night.broken), night.words()
     assert (night.worlds, night.days) == (1, len(SESSIONS) - 1), "a session without its day"
     assert all(night.met.values()), f"no order without a fault, or a fault never met: {night.met}"
@@ -317,6 +318,7 @@ def test_a_night_is_its_worlds_added_up_and_a_world_lived_alone_is_the_same_worl
     for sum_of in ("worlds", "days", "deaths", "withheld", "trips", "profit", "market"):
         told = f"{sum_of}: a world lived alone is not the world it was in the night"
         assert getattr(whole, sum_of) == sum(getattr(night, sum_of) for night in alone), told
+    assert whole.trips == sum(seeds) != whole.withheld, "the planted round trips misnamed"
     assert whole.met == {fault: sum(night.met[fault] for night in alone) for fault in whole.met}
     assert sum(whole.met.values()) > whole.met[None] == 0, "an order met no fault"
     for part, ran in whole.census.items():

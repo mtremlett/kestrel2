@@ -44,7 +44,8 @@ def _through(life: _Life, on: date) -> bool:
         return False
     symbol, (shares, level) = next(iter(stops.items()))
     draw = copy(life.rng)  #: a copy of the world's draw, so no other draw moves
-    for line in draw.sample(life.begun(on), min(TWO, len(life.begun(on)))):
+    beside = [x for x in life.begun(on) if x.symbol != symbol]  #: the gapped line's sale left be
+    for line in draw.sample(beside, min(TWO, len(beside))):
         life.pretend.plant(line.symbol, draw.choice(RANDOM_FAULTS))  #: two faults beside the gap
     start = pennies(level * BELOW)
     life.market = {
