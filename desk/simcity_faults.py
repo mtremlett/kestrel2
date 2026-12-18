@@ -13,12 +13,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import book
+from desk import book, halt
 from desk.broker import Crash, Disconnected, Fault, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
 from desk.paper import LINK
+from desk.placing import Unprotected
 from desk.store import Bar
 
 CLASSES = (
@@ -68,7 +69,19 @@ SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     RESTING: (None, True),
     RECOVERY: (Fault.RESTART, True),
 }
-BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
+#: The broker fills the buy and refuses the order that rests its stop (201): shares held bare.
+REFUSED_STOP: Cell = ("201", "while resting the stop")
+BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES) | {REFUSED_STOP}
+
+
+class _Unstopped(Pretend):
+    """A broker that fills the buy and refuses its stop as it rests: the shares held, no stop."""
+
+    def place(self, order: Order | Sale) -> Report:
+        report = super().place(order)
+        if isinstance(order, Order) and self._stops.pop(order.line.symbol, None) is not None:
+            raise Unprotected(f"{order.order_id}: 201, the broker refused its stop")
+        return report
 
 
 class _Silent(Pretend):
@@ -98,6 +111,8 @@ class _Silent(Pretend):
 def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     """The pretend broker set to play the cell on the archive's first line."""
     symbol = next(iter(archive)).symbol
+    if cell == REFUSED_STOP:
+        return _Unstopped(archive, {}, set())
     if cell in SILENCES:
         play, heard = SILENCES[cell]
         breaks = set() if cell in (RESTING, RECOVERY) else {symbol}
@@ -156,6 +171,8 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         return broke + [PROMISES[0]] * (broker.submitted().count(order.order_id) > 1)
     if cell in SILENCES.keys() - {RECOVERY}:
         return _silent(root, broker, order, settings)
+    if cell == REFUSED_STOP:
+        return _unstopped(root, broker, order, settings)
     try:
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
@@ -199,4 +216,21 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
         broke.append(PROMISES[0])
     if dict(broker.holdings()) != dict(broker.stops()):
         broke.append(PROMISES[4])
+    return broke
+
+
+def _unstopped(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
+    """The buy filled and its stop refused (201): the desk itself halts buying and tells him of
+    the bare line, the switch left off, and the buy asked again is never sent twice."""
+    told: list[str] = []
+    for _ in range(2):  #: the refusal, then the buy asked again
+        with suppress(book.Alarm, Stopped):
+            book.send(root, broker, order, settings, tell=lambda key, _: told.append(key))
+    broke = []
+    if broker.submitted().count(order.order_id) != 1:
+        broke.append(PROMISES[0])
+    if book.killed(root) is not None:
+        broke.append(f"{PROMISES[3]}: pulled by a refused stop")
+    if not (told and halt.in_force(root)):
+        broke.append(f"{PROMISES[4]}: the bare line left unsaid")
     return broke
