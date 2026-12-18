@@ -70,8 +70,9 @@ def weights(books: Sequence[judge_book.Book], insample: int) -> NDArray[np.float
     if len(books) > 1:
         link = np.corrcoef(days)
         apart = np.clip((link.sum(axis=1) - 1) / (len(books) - 1), 0.0, None)
-    raw = 1 / (spread * (1 + apart))
-    return raw / raw.sum()
+    raw: NDArray[np.float64] = 1 / (spread * (1 + apart))
+    share: NDArray[np.float64] = raw / raw.sum()
+    return share
 
 
 def one_book(books: Sequence[judge_book.Book], insample: int) -> judge_book.Book:
