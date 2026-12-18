@@ -66,7 +66,7 @@ import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -370,6 +370,43 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     on_paper = graduates(text, Path(env["KESTREL2_DATA"]))
     keep(root, killed(on_paper, book.fills(root), book.round_trips(root, TRADED)))
     return 0
+
+
+def promised_floor(weekly: Sequence[Decimal]) -> Decimal:
+    """The backtest's weekly range at the promotion, its lower end: two spreads beneath its mean.
+    Written then, with the kill condition, and kept; paper never moves it."""
+    mean = sum(weekly, Decimal(0)) / len(weekly)
+    spread = (sum(((w - mean) * (w - mean) for w in weekly), Decimal(0)) / len(weekly)).sqrt()
+    return mean - 2 * spread
+
+
+def fading(
+    strategy: str, floor: Decimal, trips: Iterable[RoundTrip], since: date, through: date
+) -> str | None:
+    """The pause for an edge that has faded: the strategy's own paper sales, week by week (Monday
+    to Sunday, whole weeks ending on or before `through`, a week of no sale made nothing), beneath
+    the promised floor two weeks running, counted from the first whole week after `since` (the
+    promotion), so a strategy that stops trading is paused too.
+    It names the strategy, the weeks and the figures."""
+    weeks: dict[date, Decimal] = {}
+    for trip in trips:
+        if strategy_of(trip.buy.order_id) == strategy:
+            monday = trip.sell.day - timedelta(days=trip.sell.day.weekday())
+            weeks[monday] = weeks.get(monday, Decimal(0)) + trip.profit
+    week, under = since + timedelta(days=7 - since.weekday()), 0
+    last: list[tuple[date, Decimal]] = []
+    while week + timedelta(days=6) <= through:
+        made = weeks.get(week, Decimal(0))
+        under = under + 1 if made < floor else 0
+        last = [*last, (week, made)][-2:]
+        if under >= 2:
+            (first, one), (second, two) = last
+            return (
+                f"{strategy} paused: the weeks of {first} and {second} made {pennies(one)} and "
+                f"{pennies(two)}, beneath its promised weekly floor of {pennies(floor)}"
+            )
+        week += timedelta(days=7)
+    return None
 
 
 def effective(trades: Sequence[Trade]) -> int:
