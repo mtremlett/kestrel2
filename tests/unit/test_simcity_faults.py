@@ -5,6 +5,7 @@ resend or kill turns one red."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import suppress
 from datetime import date
 from decimal import Decimal
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from desk import book
 from desk import simcity_faults as faults
 from desk.broker import Crash, Disconnected, Fault
 from desk.lines import Line
@@ -124,6 +126,16 @@ def test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice(
     _silent_leaves_no_share_bare(tmp_path, moment)
 
 
+def _swallowing(send: Callable[..., book.Sent]) -> Callable[..., book.Sent]:
+    def swallowed(root: Path, broker: object, order: Order, *rest: object) -> book.Sent:
+        try:
+            return send(root, broker, order, *rest)
+        except TimeoutError:  #: the planted fault: the silence told as done
+            return book.Sent(order.order_id, 0, None, None)
+
+    return swallowed
+
+
 def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
     cell = ("silent", moment)
     assert cell in faults.BUILT and _run(cell, tmp_path / "ok") == []
@@ -131,9 +143,13 @@ def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
     broker.open(MON)
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
-    assert (faults.PROMISES[4] in bare) == (moment != "before transmit") and broker.silenced
+    assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+    assert isinstance(broker, faults._Silent) and broker.silenced  #: its silence was met
     if moment in faults.ANSWERED_FIRST:  #: the switch stays off: only the look stops a resend
         assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
+        with pytest.MonkeyPatch.context() as plant:  #: a desk that swallows the silence is red
+            plant.setattr(book, "send", _swallowing(book.send))
+            assert "the silence was swallowed" in " ".join(_run(cell, tmp_path / "swallow"))
     broker = faults.pretend(cell, {A: (BAR,)})
     broker.open(MON)
     place, crashes = broker.place, [Crash("dead")]  #: the desk dies once, on its buy

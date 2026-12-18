@@ -170,6 +170,21 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
     return broke
 
 
+def _silence_met(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
+    """The desk's next step (its restart's settle, then the look by number) meets the silence: the
+    send ends on it loudly, never swallowed, and places nothing; the promise it broke, if any."""
+    placed = len(broker.submitted())
+    try:
+        sent = book.send(root, broker, order, settings)
+    except TimeoutError:  #: loud: the step ends on the silence, its caller told
+        sent = None
+    if len(broker.submitted()) != placed:
+        return [f"{PROMISES[0]}: a step that met the silence placed again"]
+    if sent is not None and sent.blocker is None:
+        return ["the silence was swallowed: a step that met it was told it was done"]
+    return []
+
+
 def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
     """A broker silent around the buy: one that holds the order is found by its number and leaves
     the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
@@ -182,18 +197,17 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
         except Crash:  #: only the crash recovery's cell plays (its RESTART left the link down)
             if moment != "during recovery" or not broker._down:
                 raise
-    if moment in ANSWERED_FIRST:  #: the desk's next step meets the silence, and ends on it
-        with suppress(TimeoutError):
-            book.send(root, broker, order, settings)
+    broke = _silence_met(root, broker, order, settings) if moment in ANSWERED_FIRST else []
     seen = broker.report(order.order_id)
     held = seen is not None and seen.reason is None  #: the broker filled the order whole
     with suppress(Stopped):  #: asked again: refused or answered, never sent twice
         book.send(root, broker, order, settings)
-    broke = (
-        []
-        if isinstance(broker, _Silent) and broker.silenced
-        else ["the cell's fault was not played"]
-    )
+    if not (isinstance(broker, _Silent) and broker.silenced):
+        broke.append("the cell's fault was not played")
+    if moment in ANSWERED_FIRST and (
+        book.fills(root) != broker.fills() or book.reconcile(root, broker)
+    ):
+        broke.append(PROMISES[1])  #: the restart's settle and the look leave the book the broker's
     if (book.killed(root) is not None) is held:
         broke.append(f"{PROMISES[3]}: {'pulled' if held else 'left off'} by a silence")
     if broker.submitted().count(order.order_id) > 1:
