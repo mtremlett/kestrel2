@@ -3,7 +3,7 @@ set by its word, its plan and its judge, each set in its own module, so a new se
 one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1, `leveraged` set LEV,
 `intraday` set INTRADAY (five-minute rules), `variants`
 names set VAR's trials and `trawl` judges the trawl's winners (set
-TRAWL); `ten1` to `ten3` pool the catalogue rules in sets of ten;
+TRAWL); `ten1` and `ten2` pool the catalogue rules in sets of ten;
 `gap` studies his lines' nights against their days (set GAP). Every table is PRE-REVIEW until
 the blind review (R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone
 once (LAD-09), through the one door. A set refused by its pre-flight for gaps in its inputs exits
@@ -66,7 +66,6 @@ SETS = {
     ),
     "ten1": Set(ladder_set_tens.PLANS[0], partial(ladder_set_tens.judge, n=1)),
     "ten2": Set(ladder_set_tens.PLANS[1], partial(ladder_set_tens.judge, n=2)),
-    "ten3": Set(ladder_set_tens.PLANS[2], partial(ladder_set_tens.judge, n=3)),
     "simple": Set(ladder_set_simple.SIMPLE, ladder_set_simple.judge),
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
     "trawl": Set(ladder_set_trawl.TRAWL, ladder_set_trawl.judge),
