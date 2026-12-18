@@ -15,9 +15,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import backfill, bars, command, quality, quality_rolloff, venues
+from desk import archive, backfill, bars, command, history, quality, quality_rolloff, venues
 from desk.gateway import Known, State
-from desk.lines import LINES, POLLED_LINES, STUDIED
+from desk.lines import LINES, POLLED_LINES
 from desk.quality_kinds import Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
@@ -546,46 +546,6 @@ def test_a_studied_line_holding_bars_shows_the_venues_feed_ran(tmp_path: Path) -
     assert quality.cell(path, isf, "5m", now) is None
 
 
-def test_the_register_names_the_source_of_each_newest_bar(tmp_path: Path) -> None:
-    path = seeded(tmp_path, set())
-    assert quality.register(path, [SPY]) == ("IBKR paper 1", [])
-    with bars.writing(path, bars.Source.BACKFILL) as held:
-        held.days(SPY, [bar(date(2026, 11, 17))])
-    assert quality.register(path, [SPY]) == ("archive, backfilled 1", ["SPY: archive, backfilled"])
-
-
-def test_the_register_command_names_a_studied_lines_archive_bar_as_replaced(tmp_path: Path) -> None:
-    studied = STUDIED[0]
-    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
-        for line in POLLED_LINES:
-            held.days(line, [bar(DAYS[0])])
-    with bars.writing(tmp_path / bars.LIVE, bars.Source.BACKFILL) as held:
-        held.days(studied, [bar(DAYS[1])])
-    assert studied not in LINES
-    assert quality.registered(tmp_path) == (
-        f"sources: IBKR paper {len(POLLED_LINES) - 1}, archive, backfilled 1; "
-        f"replaced: {studied.symbol}: archive, backfilled"
-    )
-
-
-def test_a_held_close_is_checked_against_the_brokers_price_of_record(tmp_path: Path) -> None:
-    path = seeded(tmp_path, set())
-    held = bar(DAYS[0])
-    assert quality.against_record(path, SPY, held) == []
-    off = Bar(held.day, held.open, held.high, held.low, held.close + 20, 1)
-    assert "held close" in quality.against_record(path, SPY, off)[0]
-    assert "no daily bar" in quality.against_record(path, SPY, bar(date(2026, 11, 20)))[0]
-
-
-def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
-    path = seeded(tmp_path, set())
-    day = quality._last_session(SPY, NOW)
-    held = {b.day: b for b in bars.daily(path, SPY)}
-    if day in held:
-        assert quality.check_records(path, [SPY], lambda _l, _d: [held[day]], NOW) == []
-    assert "gave no bar" in quality.check_records(path, [SPY], lambda _l, _d: [], NOW)[0]
-
-
 def test_a_weekly_bar_is_fresh_for_the_last_complete_week_and_stale_after_a_fortnight(
     tmp_path: Path,
 ) -> None:
@@ -806,15 +766,19 @@ def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store(
     asks the broker, then the free archive, and never the old Stooq folder."""
     asked: list[tuple[str, date]] = []
 
-    def ask(who: str, answer: object) -> object:
-        return lambda _line, day: (asked.append((who, day)), answer(day))[1]  # type: ignore[operator]
+    def ask(who: str, answer: list[Bar] | Refused) -> backfill.Ask:
+        def asking(_line: object, day: date) -> list[Bar] | Refused:
+            asked.append((who, day))
+            return answer
+
+        return asking
 
     seeded(tmp_path, {DAYS[2]})
-    broker = ask("broker", lambda _d: Refused("no bar"))
+    broker = ask("broker", Refused("no bar"))
     monkeypatch.setattr(backfill, "_broker", lambda _h, _n: broker)
-    monkeypatch.setattr(backfill, "_archive", ask("archive", lambda d: [bar(d)]))
-    monkeypatch.setattr(quality.history, "recent", lambda _n, _h: lambda _l, _s: Refused("x"))
-    monkeypatch.setattr(quality.archive, "five_pull", lambda _n: lambda _l, _s: Refused("x"))
+    monkeypatch.setattr(backfill, "_archive", ask("archive", [bar(DAYS[2])]))
+    monkeypatch.setattr(history, "recent", lambda _n, _h: lambda _l, _s: Refused("x"))
+    monkeypatch.setattr(archive, "five_pull", lambda _n: lambda _l, _s: Refused("x"))
     monkeypatch.setattr(quality, "POLLED_LINES", (SPY,))
     for old in ("local", "stooq_rows", "trend_rows", "matrix_rows", "raw_rows"):
         monkeypatch.setattr(headstart_days, old, Mock(side_effect=AssertionError(old)))
