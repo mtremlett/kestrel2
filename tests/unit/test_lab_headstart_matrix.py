@@ -49,7 +49,7 @@ def test_matrix_spans_enter_by_their_start_vouched_by_their_day_and_a_second_run
     assert [b.start.hour for b in bars.timed(path, LONDON, "30m", *start)] == [7]
     assert bars.sources(path, LONDON, "1h") == {Source.MATRIX_INTRADAY: 3}
     again = headstart_days.main(old, path, [LONDON], headstart_matrix.one)
-    assert "15m not held; 30m already in; 1h already in" in again
+    assert "0 30m bars filled" in again and "0 1h bars filled" in again
 
 
 def test_the_whole_pass_lands_the_matrices_daily_and_intraday_bars_each_under_its_source(
@@ -89,4 +89,4 @@ def test_the_old_database_timeframes_enter_on_their_marks_and_the_rest_are_refus
     assert "1h 1 bars filled" not in said and "1 1h bars filled" in said
     assert said.count("1 off its marks refused") == 2  # the :30 hour and the Friday week
     assert bars.sources(path, LONDON, "1h") == {Source.DATABASE: 1}
-    assert "1h already in" in headstart_days.main(old, path, [LONDON], headstart_matrix.trend)
+    assert "0 1h bars filled" in headstart_days.main(old, path, [LONDON], headstart_matrix.trend)

@@ -65,8 +65,6 @@ def enter(
 def one(line: Line, old: Path, path: Path) -> str:
     """A line's old hourly bars into the history database at path's side, and one line saying
     what came of them. The line's daily bars must be held: they vouch for the hours."""
-    if headstart_days.held(path, line, SPAN, Source.STOOQ_HOURLY):
-        return f"{line.symbol}: already in"
     return enter(line, hours(line, old), path, SPAN, Source.STOOQ_HOURLY)
 
 
