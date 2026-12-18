@@ -18,7 +18,7 @@ from decimal import Decimal, localcontext
 from functools import partial
 from pathlib import Path
 
-from desk import book, command, intraday, keeper, orders, strategy
+from desk import book, command, intraday, keeper, orders, restop, strategy
 from desk.broker import Fill
 from desk.intraday import Span
 from desk.lines import TRADED, Line
@@ -86,6 +86,7 @@ def replay(
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
             own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
             found += _one(f, name, before, stops, own, holders, room, rates)
+            found += _moved(f, archive, stops)
             holders.setdefault(f.symbol, name)
         if orders.is_zoo(f.order_id):
             zoo = {
@@ -207,6 +208,36 @@ def _intraday(
         return differs("size", f.quantity, 1)
     level, due = _first(f, stops), orders.zoo_level(line, seen[-1].close, seen)
     return differs("stop", level, due) if level is not None and level != due else []
+
+
+def _moved(
+    f: Fill, archive: Mapping[Line, Sequence[Bar]], stops: Mapping[str, Decimal]
+) -> list[Mismatch]:
+    """A desk buy's stop raised since (`<id>-trail`) is the level the stop rule reaches on some
+    session after the buy, decided again from the bars to that session: the chandelier or the gain's
+    lock over the level under the fill. A raised level no session reaches is named, a moved stop."""
+    kept = stops.get(f"{f.order_id}-stop")
+    if kept is None or f"{f.order_id}-trail" not in stops:
+        return []
+    line = next((x for x in archive if x.symbol == f.symbol), None)
+    if line is None:
+        return [Mismatch(f.execution_id, "stop move", str(kept), "no bars of its line")]
+    floor, bars = orders.stop_under(line, f.price), archive[line]
+    reached = {
+        max(x for x in (floor, restop.chandelier(line, seen, f.day), _lock(f, seen)) if x)
+        for i in range(len(bars))
+        if bars[i].day > f.day and (seen := bars[: i + 1])
+    }
+    return (
+        []
+        if kept in reached
+        else [Mismatch(f.execution_id, "stop move", str(kept), str(max(reached, default=floor)))]
+    )
+
+
+def _lock(f: Fill, seen: Sequence[Bar]) -> Decimal | None:
+    """The gain's lock on the session's close (restop.locked), the buy price being the fill's."""
+    return restop.locked(f.price, seen[-1].close)
 
 
 def _first(f: Fill, stops: Mapping[str, Decimal]) -> Decimal | str | None:
