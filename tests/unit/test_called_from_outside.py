@@ -32,12 +32,12 @@ from desk import (
 )
 from desk.lines import LINES
 from desk.quality_kinds import Finding, Kind
-from lab import feasibility, headstart_days, history_bars, intraday
+from lab import feasibility, history_bars, intraday
 
 #: each function called from outside: how many values it is handed in order, then by name
 CALLED: tuple[tuple[Callable[..., object], int, tuple[str, ...]], ...] = (
     (backfill.fill, 4, ()),
-    (backfill.ordered, 3, ()),
+    (backfill.ordered, 2, ()),
     (bars.daily, 2, ()),
     (bars.files, 1, ()),
     (conformance_tape.round_at, 2, ()),
@@ -63,7 +63,6 @@ CALLED: tuple[tuple[Callable[..., object], int, tuple[str, ...]], ...] = (
     (store.Refused, 1, ()),
     (streak.count, 1, ()),
     (venues.sessions, 3, ()),
-    (headstart_days.local, 2, ()),
     (history_bars.database, 1, ()),
     (history_bars.holes, 1, ()),
     (intraday.lines, 2, ()),

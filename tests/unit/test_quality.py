@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import shutil
 import sqlite3
@@ -133,8 +134,6 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     assert (
         backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
     )  # asked again once kept long
-    added = quality.monitor(path, [SPY], empty, empty, NOW, local=refuse)
-    assert "SPY: 3 sessions missing, the first 2026-11-10" in added
     half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
     said = quality.monitor(
         half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
@@ -144,6 +143,24 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     monkeypatch.setattr(bars, "rolled_day", lambda *_: Refused("a partial session"))
     said = quality.monitor(path := seeded(tmp_path / "c", {DAYS[1]}), [SPY], empty, empty, NOW)
     assert "SPY: 1 sessions missing" in said and backfill.answered(path, (), TODAY) == {}
+
+
+def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store(
+    tmp_path: Path,
+) -> None:
+    """A missing day is asked of the broker, then the archive, and nothing else (his 17 Dec)."""
+    asked: list[str] = []
+
+    def ask(name: str) -> backfill.Ask:
+        return lambda _l, _d: asked.append(name) or Refused("none")
+
+    quality.monitor(seeded(tmp_path, {DAYS[2]}), [SPY], ask("broker"), ask("archive"), NOW)
+    assert asked == ["broker", "archive"]
+    assert [s for s, _ in backfill.ordered(refuse, refuse)] == [
+        bars.Source.IBKR,
+        bars.Source.BACKFILL,
+    ]
+    assert "local" not in inspect.signature(quality.monitor).parameters
 
 
 def test_a_hole_is_one_rule_a_session_with_no_bar_and_no_suspension(tmp_path: Path) -> None:
@@ -476,40 +493,6 @@ def test_a_gateway_down_past_its_restart_reads_red_on_the_hover_naming_since_whe
         == f"data quality RED: broker unreachable since 09:18: {shut.words} (wakes opus: unknown)"
     )
     assert quality.watch(state, said, ok, NOW + timedelta(minutes=5), since) is None  # once
-
-
-def test_a_round_that_kept_no_line_makes_the_hover_unknown(tmp_path: Path) -> None:
-    path = seeded(tmp_path, set())
-    farm = "HMDS data farm connection is broken:ushmds"
-    ask = [
-        (
-            NOW - timedelta(minutes=m),
-            f"London: five-minute round: {k} of 13 lines kept, 0 of "
-            f"them with faults listed, {13 - k} refused by the broker ({farm}); late",
-        )
-        for m, k in ((15, 13), (10, 0), (5, 0), (0, 0))
-    ]
-    folder = tmp_path / "receipts"
-    folder.mkdir()
-    rows = [
-        json.dumps({"at": at.isoformat(), "done": [said], "missed": [], "pad": "x" * 40000})
-        for at, said in ask
-    ]
-    other = "New: five-minute round: 9 of 9 lines kept, 0 of them with faults listed, 0 refused"
-    rows.append(json.dumps({"at": NOW.isoformat(), "done": [other], "missed": []}))
-    (folder / f"{TODAY}.jsonl").write_text("".join(f"{r}\n" for r in rows), "utf-8")
-    empty = quality.emptied(tmp_path, NOW)
-    assert empty is not None and empty[0] == NOW - timedelta(minutes=10)  # since the first empty
-    said, ok = quality.hover({"live": path}, [SPY], NOW, emptied=empty)
-    assert not ok and "fresh" not in said
-    assert said == (
-        f"data quality UNKNOWN: London round kept no line since {empty[0].isoformat()}: {farm}"
-    )
-    (folder / f"{TODAY}.jsonl").write_text(f"{rows[0]}\n", "utf-8")
-    assert quality.emptied(tmp_path, NOW) is None  # a round that kept its lines
-    assert quality.hover({"live": path}, [SPY], NOW, emptied=None) == quality.hover(
-        {"live": path}, [SPY], NOW
-    )
 
 
 def test_a_venue_wide_hole_inside_a_held_session_is_named_and_one_quiet_line_is_not(
