@@ -164,6 +164,38 @@ def _due(
     return due
 
 
+def _split_held(
+    root: Path,
+    broker: Restopping,
+    kept: dict[str, Decimal],
+    held: Mapping[str, tuple[str, int, Decimal, date]],
+    named: Mapping[str, Line],
+    bars: Mapping[Line, Sequence[Bar]],
+    lost: Lost,
+) -> dict[str, tuple[str, int, Decimal, date]]:
+    """money-split-moves-the-stop: each named line's buy, shares and price as a split since entry (a
+    line's `splits`, up to its last bar; the ratio multiplies old prices) leaves them, and its
+    resting stop moved by the same ratio once (`<id>-split` keeps the ratio applied), no sale."""
+    now: dict[str, tuple[str, int, Decimal, date]] = {}
+    for order_id, (symbol, shares, at, entered) in held.items():
+        if symbol not in named:
+            continue
+        seen, name = bars.get(line := named[symbol], ()), f"{order_id}-stop"
+        ratio = Decimal(1)
+        for when, one in line.splits:
+            ratio *= one if seen and entered < when <= seen[-1].day else 1
+        now[order_id] = symbol, int(shares / ratio), at * ratio, entered
+        done = kept.get(f"{order_id}-split", Decimal(1))
+        if ratio == done or name not in kept:
+            continue
+        level = (kept[name] * ratio / done).quantize(PLACES, ROUND_FLOOR)
+        sides = _sides(broker, {name: (symbol, level)}, lost)
+        if sides and symbol in sides[is_zoo(name)] and _moved(broker, symbol, name, level, lost):
+            kept[name], kept[f"{order_id}-split"] = level, ratio
+            keep(root / book.STOPS, [book.LEVELS, *kept.items()])
+    return now
+
+
 def _sold(root: Path) -> dict[str, int]:
     """The shares each sale id has sold; a sale sent again as `<id>-r1` (pattern 25), for what
     a part fill left as `<id>-p<sold>`, or dated `<id>-d<session>` counts as its own id's."""
@@ -456,11 +488,11 @@ def move(
         return {}
     kept = book.levels(root)
     named, newest = {line.symbol: line for line in lines}, _newest(root)
-    held = {order_id: buy for order_id, buy in newest.items() if buy[0] in named}
+    lost = Lost(clock=clock, until=clock() + ASKING_SECONDS)
+    held = _split_held(root, broker, kept, newest, named, bars or {}, lost)
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {o: h for o, h in held.items() if o not in due or due[o][3]})
-    lost = Lost(clock=clock, until=clock() + ASKING_SECONDS)
     moved = _rest(root, broker, kept, due, lost)
     if settings is not None:
         #: after the fill's own stop is rested: R is its first stop's (a stop not moved has none)

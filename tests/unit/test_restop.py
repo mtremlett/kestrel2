@@ -401,3 +401,34 @@ def test_a_stop_the_broker_will_not_raise_to_the_buy_is_named_and_the_other_line
     named = [(s.order_id, s.blocker) for s in told if s.blocker]
     assert named == [("d-rule-0-stop", Blocker.BROKER)] and "ended the stop" in str(told[-1].reason)
     assert "d-rule-0-trail" not in book.levels(tmp_path)
+
+
+def test_a_held_line_that_splits_two_for_one_has_its_stop_halved_and_is_not_sold(
+    tmp_path: Path,
+) -> None:
+    """money-split-moves-the-stop: a recorded split after the buy divides the stop (a ratio of 0.5
+    is two for one, as the store reads it) once, and an unsplit line's stop is left alone."""
+    other = Line("B", "LSE", "GBP", 1)
+    split = Line("A", "LSE", "GBP", 1, splits=frozenset({(DAYS[22], Decimal("0.5"))}))
+    fills = [Fill("x-1", "d-rule-1", "A", 5, Decimal(10), DAYS[0])]
+    fills += [Fill("x-2", "d-rule-2", "B", 5, Decimal(10), DAYS[0])]
+    book_parts.keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    book_parts.keep(
+        tmp_path / book.STOPS,
+        [book.LEVELS, ("d-rule-1-stop", Decimal(9)), ("d-rule-2-stop", Decimal(9))],
+    )
+    broker = Mock()
+    broker.sides.return_value = [[("A", 5), ("B", 5)], []]
+    flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
+    bars = [*flat, Bar(DAYS[22], *(Decimal(5),) * 4, 2 * 10**7)]
+    adjusted = [
+        Bar(b.day, *(p / 2 for p in (b.open, b.high, b.low, b.close)), b.volume) for b in flat
+    ]
+    seen = {split: [*adjusted, bars[-1]], other: [*flat, Bar(DAYS[22], *(Decimal(10),) * 4, 10**7)]}
+    restop.move(tmp_path, broker, [split, other], seen)
+    broker.restop.assert_called_once_with("A", Decimal("4.5"))
+    assert book.levels(tmp_path)["d-rule-1-stop"] == Decimal("4.5")
+    assert book.levels(tmp_path)["d-rule-2-stop"] == Decimal(9)
+    assert restop.move(tmp_path, broker, [split, other], seen) == {}, "once"
+    assert broker.restop.call_count == 1
+    broker.sell.assert_not_called()
