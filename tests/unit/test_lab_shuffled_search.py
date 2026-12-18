@@ -60,3 +60,12 @@ def test_a_search_over_noise_is_matched_often_and_a_planted_edge_hardly_ever(
     monkeypatch.setattr(shuffled_search, "SEARCHES", 20)
     assert _share(0) > Decimal("0.15")
     assert _share(0.6) <= Decimal("0.1")
+
+
+def test_a_best_rule_that_only_equals_holding_is_refused_and_a_true_edge_over_it_passes() -> None:
+    rng = random.Random(2)  # noqa: S311 - a repeatable night
+    held = [rng.gauss(0.002, 0.01) for _ in range(250)]
+    noise = [[h + rng.gauss(0, 0.004) for h in held] for _ in range(5)]
+    edge = [h + 0.004 + rng.gauss(0, 0.004) for h in held]
+    assert shuffled_search.superior(noise, held, "n") > shuffled_search.SPA_P
+    assert shuffled_search.superior([*noise, edge], held, "e") <= shuffled_search.SPA_P
