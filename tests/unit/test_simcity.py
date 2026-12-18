@@ -30,6 +30,7 @@ from desk import (
     clearance,
     day,
     history_write,
+    keeper,
     orders,
     pnl,
     simcity,
@@ -38,6 +39,7 @@ from desk import (
     simcity_world,
     store_parts,
     strategy,
+    supervisor,
     venues,
 )
 from desk.broker import RANDOM_FAULTS, Crash, Disconnected, Fault, Pretend, _Stop
@@ -662,7 +664,7 @@ def test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record
     monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
     monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
     monkeypatch.setattr(
-        simcitycmd.keeper,
+        keeper,
         "saved",
         lambda _h, _d, lines: ({x: SHORT[x] for x in lines}, frozenset()),
     )
@@ -699,7 +701,7 @@ def test_a_seed_that_dies_or_hangs_is_kept_as_failing_and_the_block_goes_on(
     monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
     monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
     monkeypatch.setattr(
-        simcitycmd.keeper,
+        keeper,
         "saved",
         lambda _h, _d, lines: ({x: SHORT[x] for x in lines}, frozenset()),
     )
@@ -729,7 +731,7 @@ def test_more_refuses_before_drawing_a_block_when_the_commit_cannot_be_read(
     from desk import simcitycmd
 
     refused = subprocess.CompletedProcess(["git"], 128, stdout="", stderr="no repo")
-    monkeypatch.setattr(simcitycmd.supervisor, "git", lambda *_a, **_k: refused)
+    monkeypatch.setattr(supervisor, "git", lambda *_a, **_k: refused)
     with pytest.raises(ValueError, match="commit"):
         simcitycmd.more(tmp_path, SHORT, ROOM, RATES, NOW)
     assert not (tmp_path / simcitycmd.SOAKED).exists()

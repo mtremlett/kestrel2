@@ -37,6 +37,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -222,9 +223,7 @@ def more(
                 night = within(
                     PER_WORLD,
                     f"seed {seed}",
-                    lambda scratch=scratch, seed=seed: simcity.run(
-                        Path(scratch), saved, room, rates, now, [seed]
-                    ),
+                    partial(simcity.run, Path(scratch), saved, room, rates, now, [seed]),
                 )
             broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
         except (
