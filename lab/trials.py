@@ -77,6 +77,7 @@ import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from functools import cache
 from pathlib import Path
 
@@ -185,6 +186,29 @@ def enter(register: Path, question: str, trials: Iterable[str]) -> int:
     new = [trial for trial in dict.fromkeys(names) if trial not in known]
     _append(register, seen, [{"question": question, "trial": trial} for trial in new])
     return len(known) + len(new)
+
+
+def file_grid(register: Path, question: str, grid: Sequence[str], day: date) -> int:
+    """The question's whole grid filed with its day, before any price is read, and its trials
+    counted at once; a changed grid is filed again, and then both grids' trials are counted.
+    The question's count after them."""
+    _, _, seen = _read(register)
+    if not asked(register, question) or not grid:
+        raise ValueError(f"{question!r}: a grid is filed under an opened question, and not empty")
+    _append(register, seen, [{"question": question, "grid": [*grid], "filed": day.isoformat()}])
+    return enter(register, question, grid)
+
+
+def run_grid(register: Path, question: str, grid: Sequence[str]) -> None:
+    """Refused unless this grid is the last one filed for the question."""
+    last: list[str] | None = None
+    with register.open("rb") as lines:
+        for line in lines:
+            match json.loads(line) if line.strip() else {}:
+                case {"question": str(q), "grid": list(g)} if q == question:
+                    last = g
+    if last != [*grid]:
+        raise ValueError(f"{question!r}: the grid run is not the one filed ({last}): file it anew")
 
 
 def count(register: Path, question: str) -> int:
@@ -411,6 +435,8 @@ def _entered(line: bytes, book: dict[str, set[str]], families: dict[str, tuple[s
     match row:
         case {"question": str(q), "trial": str(t)} if len(row) == 2 and q in book and t.strip():
             book[q].add(t)
+        case {"question": str(q), "grid": list(), "filed": str()} if len(row) == 3 and q in book:
+            pass
         case {"question": str(q)} if len(row) == 1 and q.strip() and q not in book:
             book[q] = set()
         case {"question": str(q), "family": list(rules)} if (
