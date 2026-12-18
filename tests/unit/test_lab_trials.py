@@ -271,3 +271,19 @@ def test_a_fold_is_never_a_trial_of_its_rules_family(register: Path) -> None:
     family = trials.family([register], rule)
     assert family == {NAMES[0], f"{rule}[entry.n=10]"}, "one look a line, no fold, a variant kept"
     assert trials.look(later) == trials.look(NAMES[0]) != trials.look(f"{rule}[entry.n=10]")
+
+
+def test_a_grid_changed_after_its_run_is_refused_until_refiled_and_both_are_counted(
+    register: Path,
+) -> None:
+    grid = [f"rule[n={n}]" for n in range(3)]
+    assert trials.file_grid(register, ASKED, grid, date(2026, 12, 18)) == 3
+    trials.run_grid(register, ASKED, grid)
+    changed = [*grid[:2], "rule[n=9]"]
+    with pytest.raises(ValueError, match="file it anew"):
+        trials.run_grid(register, ASKED, changed)
+    assert trials.file_grid(register, ASKED, changed, date(2026, 12, 19)) == 4
+    trials.run_grid(register, ASKED, changed)
+    with pytest.raises(ValueError, match="file it anew"):
+        trials.run_grid(register, ASKED, grid)
+    assert trials.count(register, ASKED) == 4
