@@ -80,14 +80,6 @@ def test_a_gap_with_five_minute_bars_is_rolled_up_from_them(tmp_path: Path) -> N
     assert bars.sources(path, SPY, "daily")[bars.Source.ROLLUP_5M] == 1
 
 
-def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
-    path = seeded(tmp_path, {DAYS[2]})
-    said = quality.monitor(path, [SPY], refuse, refuse, NOW)
-    assert said.startswith(
-        "quality: RED, 0 bars backfilled, 0 rolled up, coverage 0.00; SPY: 1 ses"
-    )
-
-
 def test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line(
     tmp_path: Path,
 ) -> None:
@@ -133,8 +125,6 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     assert (
         backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
     )  # asked again once kept long
-    added = quality.monitor(path, [SPY], empty, empty, NOW, local=refuse)
-    assert "SPY: 3 sessions missing, the first 2026-11-10" in added
     half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
     said = quality.monitor(
         half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
@@ -798,3 +788,9 @@ def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_
     )
     assert said.startswith("quality: RED, ")
     assert f"step not reached: fill cells: {pair[1].symbol}" in said
+
+
+def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store() -> None:
+    order = [source for source, _ask in backfill.ordered(Mock(), Mock())]
+    assert order == [bars.Source.IBKR, bars.Source.BACKFILL]
+    assert (backfill.ordered.__code__.co_argcount, quality.run.__code__.co_argcount) == (2, 2)

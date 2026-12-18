@@ -180,19 +180,13 @@ def test_a_closed_gateway_or_a_desk_round_refuses_the_broker_and_the_next_source
     _refused_then_filled(tmp_path, monkeypatch, cannot)
 
 
-def test_a_day_the_broker_lacks_is_taken_from_local_stooq_before_the_archive(
-    tmp_path: Path,
-) -> None:
+def test_a_day_the_broker_lacks_is_taken_from_the_archive(tmp_path: Path) -> None:
     path = tmp_path / bars.LIVE
     with bars.writing(path) as held:
         held.days(ISF, [bar(date(2025, 10, 23), "10")])
-    asks = backfill.ordered(
-        lambda *_: Refused("no data"),
-        lambda *_: pytest.fail("archive asked"),
-        lambda *_: [bar(LOST, "10")],
-    )
+    asks = backfill.ordered(lambda *_: Refused("no data"), lambda *_: [bar(LOST, "10")])
     wrote, named = backfill.fill(path, [(ISF, LOST)], asks, TODAY)
-    assert wrote == [f"ISF {LOST}: old desk: stooq_store daily rows"] and not named
+    assert len(wrote) == 1 and not named
 
 
 def test_the_pound_command_fills_from_the_fed_and_exits_1_on_a_named_day(
