@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # Two pushes to one branch: the older run gives way (never on main).
 concurrency:
@@ -19,7 +20,30 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  weights:
+    # Once a run, the latest green main run's seconds per unit test file, merged into one map
+    # for every shard. None to fetch (first run, expired, an error) gives {} and check.py
+    # then weighs by file size and says so.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      seconds: ${{ steps.fetch.outputs.seconds }}
+    steps:
+      - id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "${{ github.repository }}" --workflow check --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          echo "latest green main run: ${id:-none}"
+          if [ -n "$id" ]; then
+            gh run download "$id" --repo "${{ github.repository }}" --pattern 'unit-seconds-*' --dir measured || echo "run $id has no measured seconds (expired?)"
+          fi
+          merged=$( (find measured -name '*.json' -print0 2>/dev/null | xargs -0 -r jq -cs 'add // {}') || true)
+          [ -n "$merged" ] || merged='{}'
+          echo "seconds=$merged" >> "$GITHUB_OUTPUT"
+
   step:
+    needs: weights
     # THE ONE CHECK, ITS STEPS SIDE BY SIDE: each runs `python check.py --only <step>`, the
     # unit tests in eight shares. tests/guards/test_workflow.py holds this list to check.py's.
     name: step (${{ matrix.step }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
@@ -63,8 +87,28 @@ jobs:
       - name: install the declared environment
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
+      - name: the seconds main's own unit shards measured
+        # Every shard reads the ONE map the weights job fetched, so all eight cut the same
+        # shares: no file in two shares, none in none.
+        if: matrix.step == 'unit'
+        env:
+          WEIGHTS: ${{ needs.weights.outputs.seconds }}
+        run: mkdir -p measured && printf '%s' "$WEIGHTS" > measured/main.json
+
       - name: one step of the one check
+        env:
+          KESTREL2_WEIGHTS: measured
+          KESTREL2_SECONDS_OUT: ${{ runner.temp }}/seconds.json
         run: python check.py --only ${{ matrix.step }} ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+
+      - name: keep this shard's measured seconds (main only)
+        if: matrix.step == 'unit' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-seconds-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/seconds.json
+          retention-days: 14
+          if-no-files-found: error
 
   check:
     # The required check: green only when every step above passed. Skipped, cancelled or
