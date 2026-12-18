@@ -27,7 +27,6 @@ from lab import (
     judge_rung_survival,
     judge_rung_walk,
     judge_survival,
-    judge_tries,
     judge_walk,
 )
 from lab.judge_planted import (
@@ -158,8 +157,7 @@ def walk_of(strategy: PlantedMarket) -> Said:
         for y in range(judge_rung_walk.OWN_YEARS, years)
     )
     got = judge_walk.walk(strategy.closes, _held, HOLDS, windows, BOOK_PENCE, judge_book.Costs())
-    tries = [judge_tries.Try("setting", (("n", s),)) for s in HOLDS]
-    mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
+    mark = judge_rung_walk.mark_for(dict(judge_rung_walk.WALK_MARKS)["mark"], len(got.steps), HOLDS)
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     return Said(isinstance(read, judge_luck.Read) and read.figure >= mark)
 
