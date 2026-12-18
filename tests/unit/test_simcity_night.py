@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
@@ -15,7 +16,7 @@ from desk import book, orders, simcity, simcity_night, simcity_world
 from desk.broker import Fill
 from desk.day_parts import Clause, Record
 from desk.lines import YARDSTICK
-from desk.orders import Charges
+from desk.orders import Charges, Order
 from desk.simcity_census import Census
 
 
@@ -123,3 +124,37 @@ def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_
     rows = simcity._rows(cast("list[simcity._Life]", [one, two]), {})
     assert rows["book not the broker's, DISCONNECT"].count == 3
     assert rows[simcity.NO_FAULT] == simcity_night.Finding(1, 2)
+
+
+def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_order_breaks_the_promise(  # noqa: E501 - the check name is fixed
+    tmp_path: Path,
+) -> None:
+    """3-17 Dec: a timeout left the switch on and orders left behind barred 190 runs. Five runs, a
+    silent place drawn into the second: each begins quiet; a planted leftover breaks it."""
+    day = SHORT[YARDSTICK][40].day
+    archive = {YARDSTICK: SHORT[YARDSTICK]}
+    assert simcity_night.back_to_back(tmp_path / "ok", day, archive, 2) == []
+    (unplayed,) = simcity_night.back_to_back(tmp_path / "none", day, archive, 9)
+    assert unplayed == "the silence drawn into run 9 was not played"
+    plant = lambda run, broker: broker.inject(YARDSTICK.symbol, 5) if run == 3 else None  # noqa: E731
+    broke, *_ = simcity_night.back_to_back(tmp_path / "left", day, archive, 2, plant)
+    assert broke.startswith("run 4 would begin on")
+
+
+def test_a_silent_place_the_desk_never_hears_is_a_broken_promise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review of #5832: a desk that ignores the silence on the drawn order and its sale, and
+    sends every other as it does, leaves its book unlike the broker's from that run on."""
+    day, archive, real = SHORT[YARDSTICK][40].day, {YARDSTICK: SHORT[YARDSTICK]}, book.send
+
+    def deaf(root: Path, broker: Any, order: Order, room: Any, **kw: Any) -> Any:
+        if order.order_id not in ("c2", "s2"):
+            return real(root, broker, order, room, **kw)
+        with suppress(TimeoutError):
+            broker.place(order)
+        return None
+
+    monkeypatch.setattr(book, "send", deaf)
+    broke = simcity_night.back_to_back(tmp_path, day, archive, 2)
+    assert broke and broke[0].startswith("run 2's answer was never heard")
