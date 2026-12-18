@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from lab import judge_book
+from lab import judge_book, judge_market, judge_rung_market
 from lab.judge_planted import PLANTED_CAPITAL, planted_market
 from lab.worlds import YEAR
 
@@ -35,3 +35,22 @@ def test_one_seed_gives_one_market_whose_book_is_the_desks_own_and_pays_its_cost
     assert one.book.equity == desk.equity
     free = judge_book.run(one.closes, one.weights, PLANTED_CAPITAL, judge_book.Costs(0, 0, 0))
     assert free.equity[-1] > one.book.equity[-1]
+
+
+def test_a_planted_edge_left_after_its_line_is_the_planted_sharpe_and_a_ride_is_still_refused() -> (
+    None
+):
+    left, book = [], []
+    for seed in range(100):
+        m = planted_market(seed, 1.0)
+        c = m.closes[:, 0].astype(np.float64)
+        r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
+        got = judge_market.read(m.book, r, [judge_market.Line(r, 0, len(r) - 1)])
+        assert isinstance(got, judge_market.Read)
+        rest = (m.book.returns - got.link * r).std()
+        left.append(got.after_market / rest * np.sqrt(YEAR))
+        book.append(m.book.returns.mean() / m.book.returns.std() * np.sqrt(YEAR))
+    assert abs(np.mean(left) - 1.0) < 0.1, f"left after the line {np.mean(left):.2f}, not 1.0"
+    assert abs(np.mean(book) - 1.0) < 0.1, f"book {np.mean(book):.2f}, not 1.0"
+    assert judge_rung_market.passes("rides", range(30)) <= 2
+    assert judge_rung_market.passes("double", range(30)) == 0

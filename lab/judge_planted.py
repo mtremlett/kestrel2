@@ -21,6 +21,8 @@ PERIOD, HELD = YEAR // 3, YEAR // 6  #: a round trip every 84 sessions, 42 of th
 PLANTED_YEARS = 25  #: the length the 12 Dec frozen rates were measured on
 PLANTED_SESSIONS = PLANTED_YEARS * YEAR  #: the one home of a planted market's length
 PLANTED_CAPITAL = 10_000_000  #: pence at the start: a hundred thousand pounds
+GIVE_BACK = math.sqrt(2) - 1  #: of a held day's rise the unheld days give back, so the line's own
+#: share leaves the planted Sharpe: a full give-back leaves root two times it (18 Dec blind review)
 FIRST_CLOSE = 10_000  #: the line's first close in pence
 
 
@@ -52,7 +54,8 @@ def planted_market(seed: int, sharpe: float) -> PlantedMarket:
     weights = np.where(held, judge_book.TAKEN, 0).astype(np.int64)[:, None]
     yesterday = np.concatenate(([False], held[:-1]))
     moves = SWING * np.random.default_rng(seed).standard_normal(PLANTED_SESSIONS)
-    moves += np.where(yesterday, _drift(sharpe), 0.0)
+    rise = _drift(sharpe)
+    moves += np.where(yesterday, rise, -GIVE_BACK * rise)  #: the unheld days give a part back
     closes = np.rint(FIRST_CLOSE * np.exp(np.cumsum(moves))).astype(np.int64)[:, None]
     return PlantedMarket(
         closes, weights, judge_book.run(closes, weights, PLANTED_CAPITAL, judge_book.Costs())
