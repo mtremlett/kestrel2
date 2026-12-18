@@ -47,6 +47,20 @@ def test_snapshot_copies_each_store_and_the_ledger_and_keeps_the_last_few(tmp_pa
     assert (made / "ledger.csv").read_text(encoding="utf-8") == "a,b\n1,2\n"
 
 
+def test_the_nightly_copy_leaves_the_two_newest_complete_copies_and_no_older_part_built_one(
+    tmp_path: Path,
+) -> None:
+    data = _data(tmp_path)
+    (data / "backup" / "20261101T013000Z.partial").mkdir(parents=True)
+    for night in range(4):
+        snapshot(data, START + timedelta(days=night))
+    (data / "backup" / "20261201T013000Z.partial").mkdir()
+    snapshot(data, START + timedelta(days=4))
+    assert sorted(p.name for p in (data / "backup").iterdir()) == [
+        "20261118T013000Z", "20261119T013000Z", "20261201T013000Z.partial",
+    ]  # fmt: skip
+
+
 def test_snapshot_refuses_without_a_database_or_for_a_night_already_kept(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="nothing to snapshot"):
         snapshot(tmp_path, START)

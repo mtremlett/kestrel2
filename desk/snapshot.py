@@ -17,7 +17,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-BACKUP, KEEP = "backup", 7  #: the folder inside the data folder; how many snapshots stay
+BACKUP, KEEP = "backup", 2  #: the folder inside the data folder; how many snapshots stay
 DATABASES = ("market_history.db", "market_live.db", "market.db", "bars.db")  #: those present
 DAILY = "daily"  #: the daily store's folder, copied whole when present
 RECORDS = "desk"  #: the desk's folder, whose top-level csv records are copied
@@ -55,7 +55,9 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     if (data / DAILY).is_dir():
         shutil.copytree(data / DAILY, building / DAILY)
     building.rename(final)
-    for old in sorted(p for p in folder.iterdir() if p.is_dir() and p.suffix != ".partial")[:-keep]:
+    kept = sorted(p for p in folder.iterdir() if p.is_dir() and p.suffix != ".partial")
+    partial = (p for p in folder.iterdir() if p.is_dir() and p.suffix == ".partial")
+    for old in [*kept[:-keep], *(p for p in partial if p.name < kept[-1].name)]:
         shutil.rmtree(old)
     return final
 

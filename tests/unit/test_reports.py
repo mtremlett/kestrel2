@@ -291,3 +291,23 @@ def test_the_fills_are_asked_through_the_one_door(monkeypatch: pytest.MonkeyPatc
     wire = _wire(HELLO, ACCOUNTS, READY, BOUGHT, SOLD, END)
     monkeypatch.setattr(paper, "dial", lambda talk: talk(wire, sent.append))
     assert reports.read(DOOR) == (BUY, SALE) and len(sent) == 3
+
+
+def test_each_broker_reading_given_a_wait_waits_that_long_and_one_not_given_waits_the_usual(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float | None] = []
+
+    def dial(_talk: object, seconds: float | None = None) -> tuple[object, ...]:
+        waits.append(seconds)
+        return ()
+
+    monkeypatch.setattr(paper, "dial", dial)
+    readers = (paper.whole, paper.read, reports.read, reports.ended)
+    for reader in readers:
+        reader(DOOR, seconds=200)
+    assert waits == [200] * len(readers)
+    waits.clear()
+    for reader in readers:
+        reader(DOOR)
+    assert waits == [None] * len(readers)
