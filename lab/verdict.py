@@ -630,6 +630,8 @@ def _reproduced(
     """The reproduce rung in the form that judged it: the author's figures, each reproduced
     (`reproduce.settled` refused any that was not); with none on file, `_determined`, but only
     for a rule no author's test binds (`published_epon.TESTED`): one that binds waits, None."""
+    if out := reproduce.missed(made):
+        return Answer.DOUBT, f"not reproduced, so never promoted: {out}"
     if made:
         said = "; ".join(f"{m.figure.hand.value} result, {m.figure.source}" for m in made)
         return Answer.PASS, f"reproduced: {said}"

@@ -160,21 +160,17 @@ def test_a_grid_cell_is_priced_from_the_database_never_a_bar_held_only_in_a_csv(
     with pytest.raises(ladder.FAILED, match="NONE on US"):  # counted as one failure, never a stop
         priced(replace(job, cell=replace(todo, line=replace(BOEING, symbol="NONE"))))
     #: a rule with an author's figure on file is judged behind its reproduction, made once from
-    #: the same door (O240); one not reproduced is the cell's named fault, never a verdict
+    #: the same door (O240); one not reproduced is no fault, the rule's gains are priced alike
     rule = "supertrend_10_3"  #: two trades on the wave, both sold
     traded = montecarlo.Job("ladder", replace(todo, strategy=rule), "made", None)
     gains = priced(traded)
-    for count, said in ((2, None), (3, "not reproduced")):
+    for count in (2, 3):
         numbers = (Stated(Measure.TRADES, D(count), D(0)),)
         on_file = (rule, "a planted author", BOEING, START, DAY - timedelta(2))
         monkeypatch.setattr(
             reproduce, "FIGURES", (Figure(*on_file, Fill.CLOSE, numbers, Hand.AUTHOR),)
         )
-        if said is None:
-            assert len(gains) == 2 and montecarlo.priced(tmp_path)(traded) == gains
-        else:
-            with pytest.raises(ladder.FAILED, match=said):
-                montecarlo.priced(tmp_path)(traded)
+        assert len(gains) == 2 and montecarlo.priced(tmp_path)(traded) == gains
 
 
 def test_a_line_missing_from_history_is_a_named_fault_never_a_stop(tmp_path: Path) -> None:

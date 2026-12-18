@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib
 import json
 import operator
+import re
 import sys
 from collections import Counter
 from collections.abc import Callable, MutableMapping, Sequence
@@ -265,8 +266,8 @@ def test_every_published_rule_reproduces_its_authors_figure(
     #: on file is waited for, not the first alone
     missed = reproduce.reproduce(_figure(Fill.NEXT_OPEN, *AT_CLOSE), bars)
     monkeypatch.setattr(reproduce, "FIGURES", (figure, missed.figure))
-    with pytest.raises(ValueError, match=r"not reproduced.*: 12.5\d* against the author's 22.36"):
-        judge(made, missed)
+    assert re.search(r"12.5\d* against the author's 22.36, missed by", reproduce.missed([missed]))
+    assert judge(made, missed).reproduced == (made, missed)
     with pytest.raises(ValueError, match="no verdict before"):
         judge(made)
     #: a replication standing in for the author is waited for alike, the verdict carries
@@ -280,8 +281,9 @@ def test_every_published_rule_reproduces_its_authors_figure(
     with pytest.raises(ValueError, match="a planted author is no figure on file"):
         judge(made)  #: the author's own is not the replication on file
     monkeypatch.setattr(reproduce, "FIGURES", (astray,))
-    with pytest.raises(ValueError, match="against the replication's 22.36"):
-        judge(reproduce.reproduce(astray, bars))
+    assert "against the replication's 22.36" in reproduce.missed(
+        [reproduce.reproduce(astray, bars)]
+    )
 
 
 def test_a_rule_with_no_figure_is_judged_on_determinism_and_a_planted_coin_fails_it(
