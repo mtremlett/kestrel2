@@ -211,3 +211,37 @@ def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
     tenth = [""] * 9 + ["share gap"]
     red = faults.unreconciled(tenth * 10)
     assert red and red.startswith("RED unreconciled days: 10 of 100") and "share gap 10" in red
+
+
+def test_two_faults_on_two_lines_in_one_day_buy_each_once_and_keep_every_promise_recut(
+    tmp_path,
+):
+    from datetime import date
+    from decimal import Decimal
+
+    from desk import simcity_faults as faults
+    from desk.lines import Line
+    from desk.orders import Order, Settings
+    from desk.store import Bar
+
+    first, second = Line("A", "LSE", "GBP", 1), Line("B", "LSE", "GBP", 1)
+    day = date(2025, 11, 10)
+    bar = Bar(day, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
+    archive = {first: (bar,), second: (bar,)}
+    cells = (("1100", "after accept"), ("1100", "before transmit"))
+    prices = tuple(map(Decimal, (50, 1, 45)))
+    orders = (Order("o-a", first, 10, *prices), Order("o-b", second, 10, *prices))
+
+    def lived(root, plant):
+        broker = faults.pretend_pair(cells, archive)
+        broker.open(day)
+        if plant:
+            broker.report = lambda _: None
+        broke = faults.run_pair(cells, root, broker, orders, Settings(Decimal(10_000)))
+        return broke, broker
+
+    broke, broker = lived(tmp_path / "ok", False)
+    assert broke == []
+    assert [broker.submitted().count(o.order_id) for o in orders] == [1, 1]
+    resent, _ = lived(tmp_path / "resend", True)
+    assert faults.PROMISES[0] in resent

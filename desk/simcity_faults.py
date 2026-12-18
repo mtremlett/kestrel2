@@ -149,6 +149,35 @@ def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     return Pretend(archive, {} if play is None else {symbol: play}, breaks)
 
 
+def pretend_pair(cells: Sequence[Cell], archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
+    """One pretend broker playing each plain built cell on the archive's line of its place."""
+    faulted: dict[str, Fault] = {}
+    breaks: set[str] = set()
+    for cell, line in zip(cells, archive, strict=True):
+        if cell not in PLAYS:
+            raise NotImplementedError(f"fault matrix cell {cell} cannot be paired")
+        if PLAYS[cell] is not None:
+            faulted[line.symbol] = PLAYS[cell]
+        if PLAYS[cell] in (None, Fault.PARTIAL):
+            breaks.add(line.symbol)
+    return Pretend(archive, faulted, breaks)
+
+
+def run_pair(
+    cells: Sequence[Cell], root: Path, broker: Pretend, orders: Sequence[Order], settings: Settings
+) -> list[str]:
+    """Each order sent through its cell's fault in one day; the promises broken, none when kept."""
+    broke: list[str] = []
+    try:
+        for _, order in zip(cells, orders, strict=True):  #: one cell for each order
+            played, resumed = _steps(root, broker, order, settings)
+            broke += _kept(root, broker, order, played=played, resumed=resumed)
+    except book.Alarm as alarm:
+        broke.append(f"{PROMISES[3]}: {alarm}")
+    twice = any(broker.submitted().count(o.order_id) > 1 for o in orders)
+    return list(dict.fromkeys(broke + [PROMISES[0]] * twice))
+
+
 def summary() -> str:
     """The matrix counted: how many cells are built and how many are not yet."""
     unbuilt = len(CELLS) - len(BUILT)
