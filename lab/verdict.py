@@ -628,7 +628,7 @@ def _reproduced(
     c: Cell, own: Sequence[Bar], pounds: Rates, verdict: Verdict, made: Sequence[Reproduction]
 ) -> Pair | None:
     """The reproduce rung in the form that judged it: the author's figures, each reproduced
-    (`reproduce.settled` refused any that was not); with none on file, `_determined`, but only
+    or a miss told as DOUBT (`reproduce.missed`); with none on file, `_determined`, but only
     for a rule no author's test binds (`published_epon.TESTED`): one that binds waits, None."""
     if out := reproduce.missed(made):
         return Answer.DOUBT, f"not reproduced, so never promoted: {out}"

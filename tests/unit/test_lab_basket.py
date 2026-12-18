@@ -649,4 +649,3 @@ def test_a_basket_of_a_rule_whose_figure_misses_its_authors_is_doubt_and_never_e
         row = basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)
         assert row["answer"] == "DOUBT" and row["every"] is False
     assert row["rungs"]["reproduce"][0] == "WEAK" and "missed by" in row["rungs"]["reproduce"][1]
-    assert row["answer"] == "DOUBT" and row["every"] is False
