@@ -235,8 +235,6 @@ def one(line: Line, old: Path, path: Path, day: date) -> str:
     """A line's old daily rows into the store at path, ready to trade on day, and one line
     saying what came of them; the store's checks may refuse it, and nothing is kept."""
     source, read = form(old)
-    if held(path, line, bars.DAILY, source):
-        return f"{line.symbol}: already in"
     try:
         have_days = list(bars.daily(path, line))
     except LookupError:

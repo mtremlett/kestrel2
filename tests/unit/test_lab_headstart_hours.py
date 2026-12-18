@@ -49,7 +49,7 @@ def test_hourly_bars_enter_by_their_start_under_their_source_and_a_second_run_ad
     assert [bar.start.hour for bar in got] == [7, 8, 9]
     assert bars.sources(path, LONDON, "1h") == {Source.STOOQ_HOURLY: 3}
     assert bars.sources(path, LONDON, bars.DAILY) == {Source.ARCHIVE: 1}
-    assert headstart_days.main(old, path, [LONDON], headstart_hours.one) == "BA: already in"
+    assert "0 1h bars filled" in headstart_days.main(old, path, [LONDON], headstart_hours.one)
     other = Line("ZZ", "LSE", "GBP", 1)
     assert "ZZ: refused: ticker=ZZ.UK holds no hourly bar" in headstart_days.main(
         old, path, [other], headstart_hours.one

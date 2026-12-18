@@ -21,8 +21,9 @@ import pytest
 from desk import archive, bars
 from desk.bars import Five, Source
 from desk.lines import LINES, Line
+from desk.spans import Timed
 from desk.store import Bar, Refused
-from lab import headstart
+from lab import headstart, headstart_days, headstart_matrix
 from lab.headstart import Adopted, Tally
 
 US, UK = Line("BA", "US", "USD", 1), Line("BA", "LSE", "GBP", 1)  #: one symbol, two companies
@@ -447,3 +448,43 @@ def test_an_old_store_is_named_deletable_only_once_counts_checksums_and_the_dril
 
 def _gone() -> list[Five]:
     return [_at(0), _at(5)]
+
+
+def test_the_old_stores_missing_days_of_a_desk_line_enter_the_history_and_the_count_of_what_they_lack_falls_to_the_refused(  # noqa: E501 (the card names this test)
+    tmp_path: Path,
+) -> None:
+    old, path = tmp_path / "old.db", tmp_path / "market_live.db"
+    with sqlite3.connect(old) as db:
+        db.execute("CREATE TABLE ohlcv (ticker, timeframe, ts, open, high, low, close, volume)")
+        for span, day, at in (
+            ("1h", "2026-10-20", "07:00"),
+            ("1h", "2026-10-20", "08:00"),
+            ("1h", "2026-10-20", "07:30"),  # off its marks: the one refusal
+            ("15m", "2026-10-20", "07:00"),
+            ("15m", "2026-10-20", "07:15"),
+            ("1d", "2026-10-20", "00:00"),
+            ("1d", "2026-10-21", "00:00"),
+        ):
+            db.execute(
+                "INSERT INTO ohlcv VALUES ('BA.L', ?, ?, 100, 101, 99, 100, 9)",
+                (span, f"{day}T{at}:00+00:00"),
+            )
+    with bars.writing(path) as round_:
+        round_.daily(
+            UK, [Bar(date(2026, 10, 20), Decimal(100), Decimal(105), Decimal(95), Decimal(100), 9)]
+        )
+    held = Timed(
+        "1h",
+        datetime(2026, 10, 20, 7, tzinfo=UTC),
+        Decimal(100),
+        Decimal(100),
+        Decimal(100),
+        Decimal(100),
+        9,
+    )
+    with bars.writing(path, Source.DATABASE) as round_:
+        round_.timed(UK, "1h", [held])  # a bar already held, read once before
+    assert headstart_matrix.lacks(UK, old, path) == {"1h": 2, "15m": 2}
+    headstart_days.main(old, path, [UK], headstart_matrix.trend)
+    assert headstart_matrix.lacks(UK, old, path) == {"1h": 1, "15m": 0}  # the refusal stays
+    assert bars.sources(path, UK, "1h") == {Source.DATABASE: 2}
