@@ -88,8 +88,10 @@ class _Silent(Pretend):
     def place(self, order: Order | Sale) -> Report:
         if self._moment in ANSWERED_FIRST:  #: answered; silent after
             report = super().place(order)
-            if self._moment == "while resting the stop":
-                self._down = True  #: the next call is unanswered
+            if self._moment == "while resting the stop":  #: filled; its stop's answer never ends
+                self.cancel_stop(order.line.symbol)
+                self.silenced = True
+                raise TimeoutError(f"{order.order_id}: no end to the answer resting its stop")
             return report
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
