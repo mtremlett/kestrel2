@@ -580,3 +580,7 @@ The ruling to restart the grid week job on current main and re-date grid-week's 
 ## 18 Dec - grid-search-beats-its-benchmark: the test, its first step (his "please always go with recommended to avoid waiting for me to attend")
 
 `shuffled_search.superior` gives Hansen's superior predictive ability p-value of a family's best rule over holding (studentised, block bootstrap over the whole family, poor rules recentred as Hansen 2005); a planted family equal to holding is refused, one with a true edge passes. Options: (a) a plain max-t over zero: rejected, the very flaw named; (b) SPA, chosen. The table's naming of the benchmark and the trawl's use of it are left for a next box (found, not fixed). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as on 18 Dec 06:40.
+
+## 18 Dec - grid-shadow-fifty-books, its first step (his "always go with recommended")
+
+`shadow.fifty()` names the twenty then thirty more daily rules of the book in name order, leaving out settings variants (`name[..]`) and any rule the twenty hold as itself or as its `zoo_` copy. Options: (a) take the first thirty of the whole book: rejected, variants and twins; (b) chosen, sorted filter. The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
