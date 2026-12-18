@@ -16,11 +16,12 @@ from lab import (
     judge_costs,
     judge_crash,
     judge_final,
+    judge_rung_survival,
     ladder,
     universe,
 )
 from lab.judge_final import Said, Silent, Verdict, final
-from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
+from lab.judge_planted import PERIOD, PLANTED_CAPITAL, PlantedMarket, planted_market
 from lab.judge_rung import Rung
 from lab.worlds import Plant
 
@@ -177,6 +178,30 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
     assert final(names, market).verdict is Verdict.REFUSED
     told = judge_final.walk_of(judge_final.crashed(0, 1.0, judge_final.SHORT_YEARS)[0])
     assert told.figure is not None and told.mark is not None and told.mark >= 3.16
+
+
+def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """At a true 0.7, a book the walk alone refuses in range, and one survival and the walk refuse
+    in range, are each the paper trial; survival's figure reaches its mark exactly when it passes;
+    under 2, or with no figure (no size), it is refused by name; no edge in 200 reaches a trial."""
+    trial = judge_final.Verdict.PAPER_TRIAL
+    assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
+    assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)
+    for seed in range(4):
+        book = judge_final.crashed(seed, 0.7)[0].book
+        read = judge_rung_survival.read(book, seed, 3 * 252 / PERIOD)
+        assert read.figure is not None and read.mark is not None
+        assert read.passes == (read.figure >= read.mark)
+        assert seed != 1 or 2 <= read.figure < read.mark
+    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
+    base = {n: Said(True) for n in names}
+    for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
+        got = final(names, {**base, "survival": weak})
+        assert got.verdict is (trial if weak.figure == 2.5 else Verdict.REFUSED)
+        assert got.refused == ("survival",)
+    assert not any(judge_final.answer_on_one_market(s, 0.0).verdict is trial for s in range(200))
 
 
 def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
