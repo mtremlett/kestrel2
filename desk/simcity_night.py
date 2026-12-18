@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import redirect_stdout, suppress
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, time
@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import book, kill, orders, venues
-from desk.broker import Fault
+from desk.broker import Fault, Pretend, Report
 from desk.day_parts import Clause
+from desk.halt import Stopped
 from desk.lines import Line
-from desk.orders import pennies
+from desk.orders import Order, Sale, Settings, pennies
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -264,3 +265,51 @@ def _killed(life: _Life, on: date) -> None:
     with suppress(kill.Failed):  #: a drill that failed is not on the record: said below
         kill.drill(life.desk, at)
     life.promise("the kill switch's drill is on the record", kill.drilled(life.desk, on))
+
+
+class _Mute(Pretend):
+    """The one pretend account whose place meets silence for the order ids in `mute`, unheard."""
+
+    def __init__(self, archive: Archive, mute: frozenset[str]) -> None:
+        super().__init__(archive, {}, set())
+        self._mute = mute
+
+    def place(self, order: Order | Sale) -> Report:
+        """The broker's answer to a drawn order never ends; any other is the pretend's."""
+        if order.order_id in self._mute:
+            raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
+        return super().place(order)
+
+
+def back_to_back(
+    root: Path,
+    day: date,
+    archive: Archive,
+    silent: int,
+    after: Callable[[int, Pretend], None] = lambda *_: None,
+) -> list[str]:
+    """Five conformance runs one after another on one pretend account, each a buy of the archive's
+    first line then its sale, the place of run `silent` drawn silent. After each run (and `after`,
+    the world's own hand on the account) the account holds nothing the run left and the switch is
+    off, or on naming the order that pulled it; a switch so named is released, with the fault in
+    the reason, before the next run. The promises broken, none when all were kept."""
+    line = next(iter(archive))
+    broker = _Mute(archive, frozenset({f"c{silent}"}))
+    broker.open(day)
+    broke = list[str]()
+    for run in range(1, 7):  #: the sixth is only the last run's end
+        left = [*broker.working(), *(s for s, _ in broker.holdings()), *dict(broker.stops())]
+        why = book.killed(root)
+        if left or (why and f"c{silent}" not in why):
+            broke.append(f"run {run} would begin on {left or why}")
+        if run == 6:
+            break
+        if why:
+            kill.release(root, datetime.combine(day, time(9), UTC), f"c{silent} examined")
+        buy = Order(f"c{run}", line, 10, Decimal(50), Decimal(1), Decimal(45))
+        with suppress(book.Alarm, Stopped):
+            book.send(root, broker, buy, Settings(Decimal(10_000)))
+        for _, shares in broker.holdings():
+            broker.place(Sale(f"s{run}", line, shares))
+        after(run, broker)
+    return broke
