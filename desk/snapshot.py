@@ -13,6 +13,7 @@ import os
 import shutil
 import sqlite3
 import sys
+import tempfile
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,9 +63,44 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     return final
 
 
+def _counts(path: Path) -> dict[str, int]:
+    """Each table's name (1), and the bars of each (venue, symbol, span) of the bar table."""
+    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
+        found = {r[0]: 1 for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if "bar" in found:
+            rows = db.execute("SELECT venue, symbol, span, count(*) FROM bar GROUP BY 1, 2, 3")
+            found.update({f"bar {v} {s} {p}": n for v, s, p, n in rows})
+    return found
+
+
+def restored_whole(data: Path, copy: Path) -> list[str]:
+    """Restore `copy` into a scratch folder, open each database in it and count it against the
+    live one; name every copy that fails to open or differs. The scratch folder is removed."""
+    named: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="restore-") as scratch:
+        restored = Path(scratch) / copy.name
+        shutil.copytree(copy, restored)
+        for path in sorted(restored / d.name for d in data.glob("*.db")):
+            try:
+                theirs, ours = _counts(path), _counts(data / path.name)
+            except sqlite3.Error as error:
+                named.append(f"{path.name} will not open or count: {error}")
+                continue
+            named += [
+                f"{path.name} {key}: {theirs.get(key, 0)} restored, {ours.get(key, 0)} live"
+                for key in sorted(theirs.keys() | ours.keys())
+                if theirs.get(key) != ours.get(key)
+            ]
+    return named
+
+
 if __name__ == "__main__":
     try:
-        made = snapshot(Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC))
+        data_folder = Path(os.environ["KESTREL2_DATA"])
+        made = snapshot(data_folder, datetime.now(UTC))
+        faults = restored_whole(data_folder, made)
+        if faults:
+            sys.exit("snapshot restored but differs: " + "; ".join(faults))
     except (KeyError, OSError, RuntimeError, sqlite3.Error) as error:
         sys.exit(f"snapshot failed: {error!r}")
     sys.stdout.write(f"snapshot: {made}\n")
