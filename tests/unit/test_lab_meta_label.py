@@ -27,7 +27,7 @@ def test_a_rule_whose_wins_come_on_one_kind_of_morning_is_better_sized_out_of_sa
 def test_the_judge_reads_only_its_in_sample_trades_and_refuses_a_book_it_cannot_split() -> None:
     book = _mornings(7, 400)
     changed = book[:200] + [Trade(t.feature, -t.gain) for t in book[200:]]
-    assert fit(book[:200]) == fit(changed[:200])
+    assert tell(changed, 200).sized_gain == -tell(book, 200).sized_gain
     assert fit(book[:200]).size(0.9) > 1 > fit(book[:200]).size(0.1)
     with pytest.raises(ValueError, match="4 trades"):
         fit(book[:3])
