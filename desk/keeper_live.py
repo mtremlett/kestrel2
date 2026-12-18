@@ -238,7 +238,9 @@ def _owed(hot: Path) -> list[str]:
     path = hot.parent / OWED_MINUTES
     if not path.is_file():
         return []
-    return json.loads(path.read_text(encoding="utf-8"))  # bounded: the lines asked, a few symbols
+    text = path.read_text(encoding="utf-8")  # bounded: the lines asked, a few symbols
+    owed: list[str] = json.loads(text)
+    return owed
 
 
 def _owe(hot: Path, asked: Sequence[Line], refused: Sequence[Line]) -> None:
