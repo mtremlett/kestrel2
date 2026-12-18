@@ -116,7 +116,7 @@ def booked(
     said = list[str]()
     for x, h in ((x, h) for x in known() for h in account.holdings if h.name == paper.own(x)):
         covers = [o for o in stops if o.symbol == x.symbol]
-        if x.symbol in {*mine, *desk} or h.shares <= 0 or sum(o.left for o in covers) < h.shares:
+        if x.symbol in {*mine, *desk} or h.shares <= 0:
             continue
         real = [
             f
@@ -125,7 +125,10 @@ def booked(
         ]
         if sum(f.quantity for f in real) != h.shares:
             real = []  #: fills that do not net to the shares held are no word of them: stand in
-        name, level = f"{today:%Y%m%d}-conf0-{x.symbol}-orphan", covers[0].level or Decimal(0)
+        if sum(o.left for o in covers) < h.shares and not real:
+            continue  #: no stop and no run's own fills: not ours, left and named by the check
+        name = f"{today:%Y%m%d}-conf0-{x.symbol}-orphan"
+        level = covers[0].level or Decimal(0) if covers else Decimal(0)
         stand = Fill(
             f"orphan-{today:%Y%m%d}-{x.symbol}", name, x.symbol, int(h.shares), level, today
         )

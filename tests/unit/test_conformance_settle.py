@@ -170,6 +170,44 @@ def test_shares_under_the_runs_own_stop_that_no_book_records_are_booked_and_sold
     assert [f.execution_id for f in book.fills(odd)] == ["orphan-20261116-VUAG"]
 
 
+def test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_own_fills_and_sold_and_one_not_its_own_is_left_named(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """17 Dec: 486 held, no stop, no book, fills of a conformance run's own: booked, sold, the
+    account quiet; 5 SMGB whose fills are no conformance run's are left held, and named."""
+    root = tmp_path / "conformance"
+    mine = Fill("e9", "20261113-conf3lse1005-VUAG", "VUAG", 486, Decimal(99), FRI)
+    other = Fill("e8", "20261113-desk-SMGB", "SMGB", 5, Decimal(99), FRI)
+    both = (
+        paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(486)),
+        paper.Holding("DU1", "SMGB", "STK", "GBP", Decimal(5)),
+    )
+    said = conformance_parts.booked(
+        root, paper.Account(both, ()), paper.Door(223), MON.date(), [mine, other]
+    )
+    assert said == ("VUAG: 486 held under this run's own stop, booked from the broker",)
+    assert book.positions(root) == {"VUAG": 486}
+    reads = {"account": paper.Account(both[:1], ())}  # the stray SMGB is another test's, below
+    monkeypatch.setattr(paper, "read", lambda _door: reads["account"])
+    monkeypatch.setattr(listing, "kept", lambda *_: {})
+    monkeypatch.setattr(book, "collect", lambda *_: None)
+
+    def send(at: Path, _broker: object, order: Sale, _room: object) -> SimpleNamespace:
+        clearance.require(at, MON, order.order_id)
+        reads["account"] = paper.Account((), ())
+        book._record(at, [Fill("s1", order.order_id, "VUAG", -486, Decimal(99), MON.date())])
+        return SimpleNamespace(order_id=order.order_id, filled=486)
+
+    monkeypatch.setattr(book, "send", send)
+    door = paper.Door(223)
+    sold_ = conformance._settled(root, None, door, reads["account"], MON)  # type: ignore[arg-type]
+    assert sold_ == ("20261113-conf8lse1005-VUAG: sold 486 of 486 VUAG",)
+    assert clearance.check(root, MON, door).found == ()
+    reads["account"] = paper.Account(both[1:], ())  # the stray stays held and is named
+    assert any("SMGB" in f for f in clearance.check(root, MON, door).found or ())
+    assert not book.positions(root)
+
+
 def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account_found_quiet(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
