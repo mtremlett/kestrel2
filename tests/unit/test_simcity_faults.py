@@ -131,7 +131,7 @@ def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
     broker.open(MON)
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
-    assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+    assert (faults.PROMISES[4] in bare) == (moment != "before transmit") and broker.silenced
     if moment in faults.ANSWERED_FIRST:  #: the switch stays off: only the look stops a resend
         assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
     broker = faults.pretend(cell, {A: (BAR,)})
@@ -144,9 +144,8 @@ def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
         return place(order)
 
     broker.place = dies_once  # type: ignore[method-assign,assignment]
-    if moment != "during recovery":  #: a crash its cell does not play is never swallowed
-        with pytest.raises(Crash):
-            faults.run(cell, tmp_path / "crash", broker, ORDER, Settings(Decimal(10_000)))
+    with pytest.raises(Crash, match="^dead$"):  #: a crash its cell never plays is re-raised
+        faults.run(cell, tmp_path / "crash", broker, ORDER, Settings(Decimal(10_000)))
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

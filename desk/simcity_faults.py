@@ -173,13 +173,14 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
 def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
     """A broker silent around the buy: one that holds the order is found by its number and leaves
     the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
-    order is not sent again by the desk, and every share the broker holds rests under its stop."""
+    order is not sent again by the desk, and every share the broker holds rests under its stop.
+    The desk's next step is a fresh send of the same order: send looks by number before placing."""
     moment = broker._moment if isinstance(broker, _Silent) else ""
     with suppress(book.Alarm):
         try:
             book.send(root, broker, order, settings)
-        except Crash:  #: the desk dies on its buy in recovery's cell alone; elsewhere it is real
-            if moment != "during recovery":
+        except Crash:  #: only the crash recovery's cell plays (its RESTART left the link down)
+            if moment != "during recovery" or not broker._down:
                 raise
     if moment in ANSWERED_FIRST:  #: the desk's next step meets the silence, and ends on it
         with suppress(TimeoutError):
