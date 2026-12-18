@@ -19,11 +19,13 @@ def halted(life: _Life, on: date) -> None:
     """A halt is called before the day: no buy may reach the broker, and the day's list names it."""
     at, reached = datetime.combine(on, time(7), UTC), life.pretend.buys
     called = halt.call(life.desk, at, "SimCity halts a day")
-    (shut,) = life.begun(on)[:1] or [None]  #: its first line's own trading is halted too
+    shut = next(iter(life.begun(on)), None)  #: its first line's own trading is halted too
     if shut:
         life.pretend.halt(shut.symbol)
-    life.live(on)
-    if shut:
-        life.pretend.resume(shut.symbol)
+    try:
+        life.live(on)
+    finally:  #: a day that raises never leaves the line halted for the rest of the life
+        if shut:
+            life.pretend.resume(shut.symbol)
     life.promise(STILL, life.pretend.buys == reached)
     halt.lift(life.desk, called, at, "SimCity lifts it")

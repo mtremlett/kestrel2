@@ -240,16 +240,17 @@ class Pretend:
         self._halted.add(symbol)
 
     def resume(self, symbol: str) -> None:
-        """Trading in the line resumes: its resting orders fill at the open, stops are tested."""
+        """Trading in the line resumes: stops are tested, then its resting
+        orders fill, as at an open: on the day's whole bar, its open priced before the halt."""
         self._halted.discard(symbol)
         bar = None if self._day is None else self._bars.get((symbol, self._day))
+        for zoo in (False, True):  #: as open does: stops first, then the resting orders
+            if symbol in self._side(zoo):
+                self._test(symbol, bar, zoo)
         for order_id, order in tuple(self._working.items()):
             if order.line.symbol == symbol and bar is not None:
                 del self._working[order_id]
                 self._reports[order_id] = self._execute(order, None, bar)
-        for zoo in (False, True):
-            if symbol in self._side(zoo):
-                self._test(symbol, bar, zoo)
 
     def working(self) -> tuple[str, ...]:
         """Every order a dead desk left working here, unfilled, by the desk's order id."""

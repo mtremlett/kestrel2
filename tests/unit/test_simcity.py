@@ -749,11 +749,11 @@ def test_a_line_halted_for_an_hour_gets_no_order_fill_or_stop_move_until_it_trad
     door.halt(line.symbol)
     door._stops[line.symbol] = replace(door._stops[line.symbol], level=Decimal(10**6))
     door.open(day_b)
-    report = door.place(orders.Sale("o-2", line, 2))
+    report = door.place(orders.Order("o-2", line, 4, Decimal(10**6), Decimal(1), Decimal(1)))
     with pytest.raises(ValueError, match="halted"):
         door.restop(line.symbol, Decimal(10**5))
     assert report.fills == () and door.working() == ("o-2",), "the order rests unfilled"
     assert door.fills() == held and door.resting_stops()[line.symbol][1] == Decimal(10**6)
     door.resume(line.symbol)
-    assert not door.working() and not door.resting_stops(), "acting again: filled, stop tested"
-    assert [f.order_id for f in door.fills()][1:] == ["o-2", "o-1-stop"]
+    assert not door.working(), "acting again: the resting order filled"
+    assert [f.order_id for f in door.fills()][1:] == ["o-1-stop", "o-2"], "stops first, as at open"
