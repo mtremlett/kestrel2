@@ -54,6 +54,16 @@ def twenty() -> dict[str, Callable[[], Rule]]:
     }
 
 
+def fifty() -> tuple[str, ...]:
+    """The twenty, then thirty more daily rules of the book in name order: no variant, and none
+    the twenty already hold (itself or as its `zoo_` copy). The same list on every call."""
+    held = set(twenty())
+    more = sorted(
+        n for n in rulebook.daily() if "[" not in n and n not in held and f"zoo_{n}" not in held
+    )
+    return (*twenty(), *more[:30])
+
+
 @dataclass(frozen=True)
 class Row:
     """One strategy's line of the board; `equity` is its account's value at each day's close."""
