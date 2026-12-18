@@ -11,6 +11,7 @@
 "lab/rung_late.py" = "the ladder's one-bar-late rung: every judged trade of a passed rule made one bar later, priced by the first rung's own pricing and judged by its own rule, so an edge paid only on the next open fails"
 "lab/hand_signals.py" = "his hand signals, read only: each WATCHLIST line's newest finished daily and hourly bars by its chosen rule, and its daily bars by the zoo's daily rules, BUY with its ATR stop and three R targets, TP1-3, STOP on a chandelier trail that never moves down, SELL on the rule's exit, each said once through messenger.send; it places nothing"
 "lab/luck.py" = "the ladder's luck rung: every trial counted, and each verdict's chance corrected for the number of trials it was picked from"
+"lab/search_pbo.py" = "how much of a family's best is luck, told three ways beside the luck bound: Holm's step-down, the Benjamini-Yekutieli false-pass share, and the probability of backtest overfitting by combinatorially symmetric cross-validation, never per rule"
 "lab/calibration.py" = "the deep run's Calibration line: each rung's pass rate on seeded worlds of noise, a command the desk may not compute (R-MONEY-43)"
 "lab/folds.py" = "the ladder's folds rung: a history cut into folds, each judged after costs beside the history before it, and the verdict given on the worst"
 "lab/book_fall.py" = "a rule's book drawn again: its trades kept a trade at a time, resampled in blocks to ten years, and the 95th-percentile worst fall judged against the account's limit"
