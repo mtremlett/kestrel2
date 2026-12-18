@@ -23,7 +23,7 @@ from __future__ import annotations
 import enum
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
 from itertools import product
 from types import MappingProxyType
@@ -105,6 +105,7 @@ class Case:
 
     bars: tuple[tuple[Decimal, Decimal, Decimal], ...]
     wants: tuple[bool, ...]
+    times: tuple[time, ...] = ()
 
 
 def _number(where: str, param: Param, value: Any) -> int | Decimal:
@@ -160,12 +161,19 @@ def _filters(row: Mapping[str, Any]) -> tuple[Mapping[str, Any], tuple[Placed, .
 
 
 def _case(n: int, raw: Any) -> Case:
-    if not isinstance(raw, Mapping) or set(raw) != {"bars", "wants"}:
-        raise ValueError(f"case {n}: needs exactly bars and wants, got {raw!r}")
+    if not isinstance(raw, Mapping) or not {"bars", "wants"} <= set(raw) <= {
+        "bars",
+        "wants",
+        "times",
+    }:
+        raise ValueError(f"case {n}: needs bars and wants, and may name times, got {raw!r}")
     if len(raw["bars"]) != len(raw["wants"]) or any(len(bar) != 3 for bar in raw["bars"]):
         raise ValueError(f"case {n}: bars are [high, low, close], one wish for each")
+    times = tuple(time.fromisoformat(t) for t in raw.get("times", ()))
+    if times and len(times) != len(raw["bars"]):
+        raise ValueError(f"case {n}: times are one clock time for each bar, got {len(times)}")
     bars = tuple(tuple(Decimal(str(x)) for x in bar) for bar in raw["bars"])
-    return Case(bars, tuple(bool(w) for w in raw["wants"]))  # type: ignore[arg-type]
+    return Case(bars, tuple(bool(w) for w in raw["wants"]), times)  # type: ignore[arg-type]
 
 
 def _span(where: str, values: Any) -> Any:
