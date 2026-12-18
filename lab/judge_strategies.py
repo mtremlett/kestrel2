@@ -164,6 +164,14 @@ OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
 }
 
 
+EIGHT: tuple[str, ...] = (*THE_FOUR, *OTHER_FOUR)  #: the one closed list
+
+
+def trials(extra: tuple[str, ...] = ()) -> int:
+    """Trials a run is picked from: the eight, plus each other one named, once."""
+    return len(EIGHT) + len(set(extra) - set(EIGHT))
+
+
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision, the first day nothing. Refused unless
     `closes` are whole pence of at least one session for each of the ten kinds, and, for the other
