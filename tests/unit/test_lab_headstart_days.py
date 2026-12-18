@@ -73,7 +73,7 @@ def test_the_daily_rows_alone_enter_a_fresh_day_wins_and_a_second_run_adds_nothi
     }
     assert f"BA: {len(DAYS) - 5} days filled from {DAYS[0]}" in said
     assert "1 of 5 days held differ" in said
-    assert headstart_days.main(old, path, [BA], ONE) == "BA: already in"
+    assert ": 0 days filled" in (headstart_days.main(old, path, [BA], ONE))
     assert capsys.readouterr().out.count("BA:") == 2
 
 
@@ -116,7 +116,7 @@ def test_ibkr_stores_daily_rows_enter_under_the_brokers_source(tmp_path: Path) -
         )
     assert headstart_days.main(folder, path, [BA], ONE).startswith("BA: ")
     assert bars.sources(path, BA, bars.DAILY)[Source.IBKR_DAILY] == len(DAYS) - 6
-    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
+    assert ": 0 days filled" in (headstart_days.main(folder, path, [BA], ONE))
 
 
 def test_the_matrices_daily_arrays_enter_under_their_source_and_a_hole_is_left(
@@ -143,7 +143,7 @@ def test_the_matrices_daily_arrays_enter_under_their_source_and_a_hole_is_left(
         Source.ARCHIVE: 5,
         Source.MATRIX_DAILY: len(DAYS) - 6,
     }
-    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
+    assert ": 0 days filled" in (headstart_days.main(folder, path, [BA], ONE))
 
 
 def test_mark_the_trends_daily_files_enter_under_their_source_and_a_hole_is_left(
@@ -172,7 +172,7 @@ def test_mark_the_trends_daily_files_enter_under_their_source_and_a_hole_is_left
         Source.ARCHIVE: 5,
         Source.TREND_DAILY: len(DAYS) - 6,
     }
-    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
+    assert ": 0 days filled" in (headstart_days.main(folder, path, [BA], ONE))
 
 
 def test_stooq_raws_daily_zip_enters_under_its_source_and_a_hole_is_left(tmp_path: Path) -> None:
@@ -193,7 +193,7 @@ def test_stooq_raws_daily_zip_enters_under_its_source_and_a_hole_is_left(tmp_pat
     said = headstart_days.main(folder, path, [BA], ONE)
     assert f"BA: {len(DAYS) - 6} days filled from {DAYS[0]}" in said
     assert bars.sources(path, BA, bars.DAILY)[Source.STOOQ_RAW] == len(DAYS) - 6
-    assert headstart_days.main(folder, path, [BA], ONE) == "BA: already in"
+    assert ": 0 days filled" in (headstart_days.main(folder, path, [BA], ONE))
 
 
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -43,9 +43,6 @@ def one(line: Line, old: Path, path: Path) -> str:
     left, one the arrays do not hold is said."""
     said = []
     for span in ENDS:
-        if headstart_days.held(path, line, span, Source.MATRIX_INTRADAY):
-            said.append(f"{span} already in")
-            continue
         try:
             given = spans(line, old, span)
         except FileNotFoundError:
@@ -66,9 +63,6 @@ def trend(line: Line, old: Path, path: Path) -> str:
     source, said in one line: a span already in is left, off-mark rows are counted refused."""
     said = []
     for span in TREND:
-        if headstart_days.held(path, line, span, Source.DATABASE):
-            said.append(f"{span} already in")
-            continue
         try:
             given, off = headstart_parts.timeframe(line, old, span)
         except ValueError:
@@ -77,6 +71,23 @@ def trend(line: Line, old: Path, path: Path) -> str:
         text = headstart_hours.enter(line, given, path, span, Source.DATABASE).split(": ", 1)[1]
         said.append(f"{text}; {off} off its marks refused")
     return f"{line.symbol}: " + "; ".join(said)
+
+
+def lacks(line: Line, old: Path, path: Path) -> dict[str, int]:
+    """Per span, the old database's bars of a line the history still lacks, a refused off-mark row
+    counted: zero for a span when the old store adds nothing."""
+    left = {}
+    for span in TREND:
+        try:
+            given, off = headstart_parts.timeframe(line, old, span)
+        except ValueError:
+            continue
+        try:
+            have = {b.start for b in bars.timed(path, line, span, EPOCH, headstart.AFTER_ALL)}
+        except LookupError:
+            have = set()
+        left[span] = off + sum(b.start not in have for b in given)
+    return left
 
 
 FILLED = re.compile(r"(\d+) (?:\w+ )*?filled")

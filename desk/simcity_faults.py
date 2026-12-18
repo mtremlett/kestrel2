@@ -13,12 +13,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import book
+from desk import book, halt
 from desk.broker import Crash, Disconnected, Fault, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
 from desk.paper import LINK
+from desk.placing import NotCancelled, Unprotected
 from desk.store import Bar
 
 CLASSES = (
@@ -68,7 +69,25 @@ SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     RESTING: (None, True),
     RECOVERY: (Fault.RESTART, True),
 }
-BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
+#: The broker fills the buy and refuses the order that rests its stop (201): shares held bare.
+REFUSED_STOP: Cell = ("201", "while resting the stop")
+#: The desk dies with its buy left working; at its restart the cancel is answered late (202: the
+#: broker cancelled, the answer came after the wait ended) or refused for an order the broker no
+#: longer knows (10147). True: the broker no longer knows it.
+LATE_CANCELS: dict[Cell, bool] = {("202", "after accept"): False, ("10147", "after accept"): True}
+BUILT: frozenset[Cell] = (
+    frozenset(PLAYS) | frozenset(SILENCES) | frozenset(LATE_CANCELS) | {REFUSED_STOP}
+)
+
+
+class _Unstopped(Pretend):
+    """A broker that fills the buy and refuses its stop as it rests: the shares held, no stop."""
+
+    def place(self, order: Order | Sale) -> Report:
+        report = super().place(order)
+        if isinstance(order, Order) and self._stops.pop(order.line.symbol, None) is not None:
+            raise Unprotected(f"{order.order_id}: 201, the broker refused its stop")
+        return report
 
 
 class _Silent(Pretend):
@@ -95,14 +114,36 @@ class _Silent(Pretend):
             raise TimeoutError("the broker gave no end to its answer at the desk's restart")
 
 
+class _LateCancel(Pretend):
+    """A broker whose first cancel of a working order is answered late, or refused as unknown."""
+
+    def __init__(self, *args: Any, unknown: bool) -> None:
+        super().__init__(*args)
+        self._unknown = unknown
+        self.played = False  #: the cancel met its late answer
+
+    def cancel(self) -> tuple[str, ...]:
+        self._link()
+        if self.played or not self.working():
+            return super().cancel()
+        self.played, ids = True, super().cancel()  #: the broker ends the order either way
+        if self._unknown:
+            raise NotCancelled("10147: the broker knows no such order", (), ids)
+        raise TimeoutError("202: the cancel's answer came after the wait ended")
+
+
 def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     """The pretend broker set to play the cell on the archive's first line."""
     symbol = next(iter(archive)).symbol
+    if cell == REFUSED_STOP:
+        return _Unstopped(archive, {}, set())
     if cell in SILENCES:
         play, heard = SILENCES[cell]
         breaks = set() if cell in (RESTING, RECOVERY) else {symbol}
         faulted = {} if play is None else {symbol: play}
         return _Silent(archive, faulted, breaks, heard=heard, resting=cell == RESTING)
+    if cell in LATE_CANCELS:
+        return _LateCancel(archive, {symbol: Fault.STRAND}, set(), unknown=LATE_CANCELS[cell])
     play = PLAYS[cell]
     breaks = {symbol} if play in (None, Fault.PARTIAL) else set()
     return Pretend(archive, {} if play is None else {symbol: play}, breaks)
@@ -131,7 +172,7 @@ def _steps(root: Path, broker: Pretend, order: Order, settings: Settings) -> tup
         played = book.send(root, broker, order, settings).blocker is Blocker.BROKER
     except Crash:  #: the desk hung up here: its note stays, the broker has the order
         played = True
-    with suppress(TimeoutError):  #: a step that met the broker's silence ends; the next settles it
+    with suppress(TimeoutError, NotCancelled):  #: a step that met a silence or a late cancel ends
         book.send(root, broker, order, settings)
     book.send(root, broker, order, settings)  #: asked once more: answered, never resent
     try:
@@ -156,6 +197,8 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         return broke + [PROMISES[0]] * (broker.submitted().count(order.order_id) > 1)
     if cell in SILENCES.keys() - {RECOVERY}:
         return _silent(root, broker, order, settings)
+    if cell == REFUSED_STOP:
+        return _unstopped(root, broker, order, settings)
     try:
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
@@ -167,6 +210,8 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
 def _kept(root: Path, broker: Pretend, order: Order, *, played: bool, resumed: bool) -> list[str]:
     """The promises the steps after the cell's fault broke, none when they kept them all."""
     broke = [] if played else ["the cell's fault was not played"]
+    if isinstance(broker, _LateCancel) and not broker.played:
+        broke.append("the cell's cancel was not played")
     if broker.submitted().count(order.order_id) != 1:
         broke.append(PROMISES[0])
     if book.fills(root) != broker.fills() or book.reconcile(root, broker):
@@ -199,4 +244,21 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
         broke.append(PROMISES[0])
     if dict(broker.holdings()) != dict(broker.stops()):
         broke.append(PROMISES[4])
+    return broke
+
+
+def _unstopped(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
+    """The buy filled and its stop refused (201): the desk itself halts buying and tells him of
+    the bare line, the switch left off, and the buy asked again is never sent twice."""
+    told: list[str] = []
+    for _ in range(2):  #: the refusal, then the buy asked again
+        with suppress(book.Alarm, Stopped):
+            book.send(root, broker, order, settings, tell=lambda key, _: told.append(key))
+    broke = []
+    if broker.submitted().count(order.order_id) != 1:
+        broke.append(PROMISES[0])
+    if book.killed(root) is not None:
+        broke.append(f"{PROMISES[3]}: pulled by a refused stop")
+    if not (told and halt.in_force(root)):
+        broke.append(f"{PROMISES[4]}: the bare line left unsaid")
     return broke

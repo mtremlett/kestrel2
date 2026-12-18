@@ -42,9 +42,9 @@ a new rule replaces or merges one, or becomes a check. The first desk forgot 56 
 ## A3. Tests — few, strong, about the product
 - One check command runs everything. The hook, GitHub, the demo and the scoreboard all
   use it. There is no other way of verifying.
-- **One gate per principle, all inside that one check, on every change:** PEP-8, strict types, docstrings, KISS (size,
-  complexity), DRY (no duplicate bodies, one home per number), SOLID (module walls, one contract test per interface).
-  Only slow, deep tests run nightly, and a red one is a fault. A principle with no gate is a wish.
+- **One gate per principle, all inside that one check, on every change:** PEP-8, strict types, docstrings, KISS (size, complexity), DRY (no duplicate bodies, one home per number), SOLID (module walls, one contract test per interface).
+  Only slow, deep tests run nightly (23:00-01:30), and a red one is a fault. Once a fix to its watched files lands on main, a red deep SimCity run may run again by day at low priority (BELOW_NORMAL),
+  01:30-23:00 UK, never in the London 08:00-08:30 or US 14:30-15:00 opens: one run per fix, and a green run ends them. A principle with no gate is a wish.
 - The test suite is the only verification code. No scaffolding in the tree: no verify, check, smoke, debug or harness
   scripts, no tests of test helpers. Scaffolding runs from outside the repository, and its OUTPUT is the evidence.
 - **Levels.** Scenes end to end in business language; contract tests per component;
