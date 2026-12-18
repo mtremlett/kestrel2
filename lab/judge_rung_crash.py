@@ -28,7 +28,7 @@ class Verdict(Enum):
 
 
 def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) -> Verdict:
-    """Failed when any crash tested cost over the limit of the whole capital; else untested when any
+    """Failed when any crash tested cost over the limit of its prior peak; else untested when any
     could not be traded through (or none named); else survived."""
     got = judge_crash.falls(book, capital, crashes, TRADING_FROM, HISTORY)
     spans = {c.name: c for c in crashes}
@@ -42,9 +42,9 @@ def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) 
 
 
 def _from_peak(book: judge_book.Book, crash: judge_crash.Crash) -> float:
-    """The crash's worst drop from the highest close since the day before it, as a share of that
+    """The crash's worst drop from the highest close before it or inside it, as a share of that
     highest close (a fall is a fall from the peak, his 18 Dec)."""
-    peak, worst = book.equity[crash.first - 1], 0.0
+    peak, worst = max(book.equity[: crash.first]), 0.0
     for close in book.equity[crash.first : crash.last + 1]:
         peak = max(peak, close)
         worst = max(worst, (peak - close) / peak)

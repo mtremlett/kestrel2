@@ -75,3 +75,15 @@ def test_a_five_per_cent_fall_on_a_grown_account_reads_five_per_cent() -> None:
     assert rung.read(_grown(0.30), CAPITAL, named) is rung.Verdict.FAILED
     assert rung.passes("crash-25", range(5), 1.0) == 0
     assert rung.passes("crash-15", range(5), 1.0) == 5
+
+
+def test_a_crash_is_read_from_the_highest_value_before_it_not_the_day_before() -> None:
+    """An account that peaked at 5x, drifted to 4x before the named days and then fell to 3.2x
+    has fallen 36% from its highest value: refused."""
+    from lab import judge_rung_crash as rung
+
+    path = [*np.linspace(CAPITAL, 5 * CAPITAL, 30), *np.linspace(5 * CAPITAL, 4 * CAPITAL, 30)]
+    path += [*np.linspace(4 * CAPITAL, 3.2 * CAPITAL, 31), *([3.2 * CAPITAL] * 109)]
+    book = judge_book.Book(tuple(int(x) for x in path), np.zeros(200))
+    named = [judge_crash.Crash("planted", 60, 90)]
+    assert rung.read(book, CAPITAL, named) is rung.Verdict.FAILED
