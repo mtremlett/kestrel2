@@ -1,4 +1,4 @@
-"""judge_rung_walk - the walk-forward rung of the new ladder: each year after the tenth of a market
+"""judge_rung_walk - the walk-forward rung of the new ladder: each year after the fifth of a market
 of settings taken on the years before it alone, the years joined passed only at the luck mark raised
 by every setting tried. Its column is frozen in `sided()`."""
 
@@ -12,7 +12,7 @@ from lab.judge_rung_luck import TOO_GOOD
 from lab.worlds import SETTINGS, SettingsMarket
 
 MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and error), bars a year
-OWN_YEARS = 10  #: the first ten years are only ever chosen on; the rest are the walk's windows
+OWN_YEARS = 5  #: the first five years are only ever chosen on; the rest are the walk's windows
 SET = tuple(range(1, SETTINGS + 1))  #: setting n holds line n-1 whole
 WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
 
@@ -33,7 +33,7 @@ def holds(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
 
 
 def walked(market: SettingsMarket, settings: tuple[int, ...] = SET) -> judge_walk.Walk:
-    """Each year after the tenth chosen on the years before it alone, by the walk that stands."""
+    """Each year after the fifth chosen on the years before it alone, by the walk that stands."""
     closes = monthly(market)
     windows = tuple(
         judge_walk.Window(f"y{y}", y * MONTHS, (y + 1) * MONTHS)
@@ -66,6 +66,6 @@ def told(settings: tuple[int, ...]) -> str:
 
 def sided() -> Sided:
     """This rung's column (none refused 99 in 100, a stretch passes 1 in 5: pilot 5000-5099 gave 0
-    and 29) and the market it owns."""
+    and 29, chosen then after ten years) and the market it owns."""
     answers = {"none": Answer(False, 0.99, 200), "stretch": Answer(True, 0.2, 200)}
     return Sided("walk", (WALK_MARKS, answers), {"early": "walk"})
