@@ -3,6 +3,7 @@ line at fault at the day's check or the recovery is parked alone (pattern 20).""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,7 +14,7 @@ from unittest.mock import Mock
 
 import pytest
 import test_placing as tp
-from test_paper import AAPL_STOP, _account, _gateway
+from test_paper import AAPL_STOP, _account, _but, _gateway, _order
 from test_reports import CENT, END, LISTED
 from test_running import ACCOUNT, FILLS, MON, _desk
 
@@ -261,3 +262,45 @@ def test_a_spent_conversation_is_silence_both_when_said_and_when_read_back(tmp_p
     said = f"XXX {running_parts.UNRESTED}: {paper.Spent('over the limit')!r}"
     running_notes._note(tmp_path, MON, running_notes.RECOVERED, said)
     assert running_parts._pending(tmp_path, MON.date())["XXX"][0]
+
+
+def test_a_desk_stop_one_share_short_is_put_right_beside_the_zoos_shares_and_under_an_older_buy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    older, newer, zoo = "20261113-rsi2-IITU", "20261116-rsi2-IITU", "20261113-zoo_rsi2-IITU"
+    fill = partial(Fill, symbol="IITU", price=Decimal(36), day=MON.date())
+    zoo_fill, zoo_stop = (
+        fill("z", zoo, quantity=1),
+        _order("9", "SELL STP", f"{zoo}-stop", "PreSubmitted", 1, "224"),
+    )
+    both = [fill("e1", older, quantity=24), zoo_fill]
+    two = [fill("e1", older, quantity=20), fill("e2", newer, quantity=4)]
+
+    def short(ref: str, left: int) -> tuple[Sequence[str], Sequence[str]]:
+        return _order("7", "SELL STP", f"{ref}-stop", "PreSubmitted", left)
+
+    cases: list[
+        tuple[str, int, list[Fill], tuple[Sequence[str], ...], list[Sequence[Sequence[str]]]]
+    ]
+    cases = [
+        ("beside", 25, both, (*short(older, 23), *zoo_stop), [tp.RESTS, [tp.ENDED_7]]),
+        ("older", 24, two, short(older, 23), [tp.RESTS, [tp.ENDED_7]]),
+        ("matching", 25, both, (*short(older, 24), *zoo_stop), []),
+        ("zoo's own", 1, [zoo_fill], zoo_stop, []),
+    ]
+    for name, held, fills, stops, rests in cases:
+        root = tmp_path / name
+        kill.drill(root, MON)
+        book._record(root, fills)
+        account = _account([_but(tp.HELD, 14, str(held))], *stops)
+        sent = _gateway(monkeypatch, account, account, [END], account, *rests)
+        broker = tp._paper(root)
+        door = paper.Door(paper.DESK)
+        did = running.recover(
+            root, broker, LISTED, MON.date(), door, partial(book.collect, root, broker)
+        )
+        if rests:
+            want = tp._msg(tp.AT_STOP | {17: "24", 20: "171.5", 26: f"{older}-stop"})
+            assert did == ("IITU left under one stop for 24 shares",) and want in sent
+        else:
+            assert did == () and sent[1:] == [ACCOUNT, FILLS, ACCOUNT]
