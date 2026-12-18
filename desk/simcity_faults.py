@@ -13,12 +13,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import book
+from desk import book, halt
 from desk.broker import Crash, Disconnected, Fault, Pretend, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
 from desk.paper import LINK
+from desk.placing import Unprotected
 from desk.store import Bar
 
 CLASSES = (
@@ -83,6 +84,7 @@ class _Unstopped(Pretend):
         report = super().place(order)
         if isinstance(order, Order) and self._stops.pop(order.line.symbol, None) is not None:
             self.refused = True
+            raise Unprotected(f"{order.order_id}: 201, the broker refused the stop")
         return report
 
 
@@ -190,14 +192,15 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
 
 
 def _unstopped(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
-    """A stop refused as it is placed: the buy stands once, and any share left with no stop
-    resting is named at once, as a line the book is not the broker's on."""
+    """A stop refused as it is placed (the broker's 201 reaches the desk): the buy stands once,
+    and the desk itself, not the harness, halts buying and tells him of the bare line."""
+    told: list[str] = []
     with suppress(book.Alarm, Stopped):
-        book.send(root, broker, order, settings)
+        book.send(root, broker, order, settings, tell=lambda key, _: told.append(key))
     broke = [] if isinstance(broker, _Unstopped) and broker.refused else ["not played"]
     if broker.submitted().count(order.order_id) != 1:
         broke.append(PROMISES[0])
-    if dict(broker.holdings()) != dict(broker.stops()) and not book.reconcile(root, broker):
+    if not (told and halt.in_force(root)):
         broke.append(PROMISES[4])
     return broke
 
@@ -210,10 +213,10 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
         book.send(root, broker, order, settings)
     with suppress(TimeoutError, book.Alarm, Stopped):  #: a call made while the stop rests
         book.send(root, broker, order, settings)
-    seen = None
+    seen, answered = None, False
     for _ in range(2):  #: the first look may meet the silence of a restart; the next is answered
         with suppress(TimeoutError):
-            seen = broker.report(order.order_id)
+            seen, answered = broker.report(order.order_id), True
             break
     held = seen is not None and seen.reason is None  #: the broker filled the order whole
     with suppress(Stopped):  #: asked again: refused or answered, never sent twice
@@ -223,6 +226,8 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
         if isinstance(broker, _Silent) and broker.silenced
         else ["the cell's fault was not played"]
     )
+    if not answered:
+        broke.append("the broker never answered the look for the order")
     if (book.killed(root) is not None) is held:
         broke.append(f"{PROMISES[3]}: {'pulled' if held else 'left off'} by a silence")
     if broker.submitted().count(order.order_id) > 1:

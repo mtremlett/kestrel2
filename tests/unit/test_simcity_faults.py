@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import book
+from desk import halt
 from desk import simcity_faults as faults
 from desk.broker import Crash, Disconnected, Fault
 from desk.lines import Line
@@ -138,7 +138,7 @@ def test_a_refused_stop_is_never_left_unsaid(
     cell = ("201", "while resting the stop")
     assert cell in faults.BUILT and cell in faults.REFUSALS
     assert _run(cell, tmp_path / "ok") == []  #: the buy filled, the stop refused, the line named
-    monkeypatch.setattr(book, "reconcile", lambda *_: ())  #: the line left unnamed
+    monkeypatch.setattr(halt, "stop", lambda *_, **__: None)  #: the desk's halt left out
     assert faults.PROMISES[4] in _run(cell, tmp_path / "mute")
 
 
