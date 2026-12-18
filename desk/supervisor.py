@@ -220,11 +220,16 @@ def _run(job: Job, root: Path) -> str:
     return how.get(ended.returncode) or ENDED.format(ended.returncode, last)
 
 
+def git(call: Sequence[str], timeout: int = 60) -> subprocess.CompletedProcess[str]:
+    """One git call in the code folder, its words spelt out, never raising on a refusal."""
+    return subprocess.run(  # noqa: S603 - git, with fixed words, in the desk's own folder
+        call, cwd=CODE, capture_output=True, errors=SPELT, timeout=timeout, creationflags=HIDDEN
+    )
+
+
 def _pull() -> str:
     """Main's latest into the code folder, fast-forward only. Given back: DONE, or the words."""
-    ended = subprocess.run(  # noqa: S603 - git, with fixed words, in the desk's own folder
-        PULLED, cwd=CODE, capture_output=True, errors=SPELT, timeout=60, creationflags=HIDDEN
-    )
+    ended = git(PULLED)
     last = (ended.stderr.strip().splitlines() or ["it said nothing"])[-1][:SAID]
     return DONE if ended.returncode == 0 else ENDED.format(ended.returncode, last)
 
