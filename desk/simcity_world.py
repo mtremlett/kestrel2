@@ -37,6 +37,7 @@ class _Counted(Pretend):
         self._rng, self.met = rng, Counter[Fault | None]()
         self.buys = 0  #: the orders to buy that reached the door
         self.bought = Counter[str]()  #: and of which line each was
+        self.planted = list[tuple[str, Fault]]()  #: the faults a scenario left waiting, by line
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
@@ -48,6 +49,11 @@ class _Counted(Pretend):
             return super().place(order)
         finally:  #: counted however the order ended, an error raised to the desk too
             self.met[None if order.line.symbol in self._faults else waiting] += 1
+
+    def plant(self, symbol: str, fault: Fault) -> None:
+        """A fault left waiting at the line's door for the next order there."""
+        self._faults[symbol] = fault
+        self.planted.append((symbol, fault))
 
     def reopen(self, on: date, market: Archive) -> None:
         """The market's bars for the day as the world has made them again."""

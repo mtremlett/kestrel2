@@ -6,6 +6,7 @@ or kill turns one red."""
 
 from __future__ import annotations
 
+import sys
 from contextlib import suppress
 from datetime import date
 from decimal import Decimal
@@ -14,13 +15,20 @@ from typing import Any
 
 import pytest
 
+from desk import simcity, simcity_checks
 from desk import simcity_faults as faults
 from desk.broker import Crash, Disconnected, Fault, Pretend
-from desk.lines import Line
+from desk.lines import YARDSTICK, Line
 from desk.orders import Order, Settings
 from desk.placing import Unprotected
+from desk.simcity_census import Census
 from desk.store import Bar
 
+sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
+from rehearsal import CLEAN, LINES  # noqa: E402  the path above comes first
+
+MARKET = {**CLEAN, YARDSTICK: CLEAN[LINES[1]]}  #: the yardstick among its lines, as the scenes'
+RATES = {"GBP": Decimal(1), "USD": Decimal("0.79")}
 A, MON = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
 BAR = Bar(MON, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
 ORDER = Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))
@@ -211,3 +219,29 @@ def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
     tenth = [""] * 9 + ["share gap"]
     red = faults.unreconciled(tenth * 10)
     assert red and red.startswith("RED unreconciled days: 10 of 100") and "share gap 10" in red
+
+
+def _gap_day(root: Path, seed: int, planted: str = "") -> simcity._Life:
+    life = simcity._Life(
+        root, MARKET, Settings(Decimal(10_000)), RATES, seed, Census(simcity.PATH), planted
+    )
+    days = sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began})
+    for day in days:  #: lived plain until a stop rests on a line that trades
+        life.pretend.open(day)
+        if simcity_checks._trading(life.pretend.resting_stops(), life.market, day):
+            break
+        life.live(day)
+    assert simcity_checks._through(life, day), "no stop to gap through"
+    return life
+
+
+def test_two_faults_and_a_gap_in_one_day_keep_every_promise(tmp_path: Path) -> None:
+    """A day with a gap through a stop also leaves two faults waiting, drawn by its seed: the
+    promises hold, the same seed plays the same day, and a broken one is judged on that seed."""
+    life = _gap_day(tmp_path / "a", 7)
+    assert len(life.pretend.planted) == 2 and len({s for s, _ in life.pretend.planted}) == 2
+    assert all(life.kept.values()) and life.kept, life.kept
+    again = _gap_day(tmp_path / "b", 7)
+    assert again.pretend.planted == life.pretend.planted and again.records == life.records
+    broken = _gap_day(tmp_path / "c", 7, simcity_checks.SELLS_AT_OPEN)
+    assert not broken.kept[simcity_checks.SELLS_AT_OPEN] and broken.seed == 7

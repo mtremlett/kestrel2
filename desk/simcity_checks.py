@@ -5,12 +5,14 @@ stop moved and a sale weighed against the gap limit, and the night's reckoning o
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from copy import copy
 from datetime import date
 from decimal import Decimal, localcontext
 from functools import partial
 from typing import TypeVar
 
 from desk import book, halt, orders, strategy
+from desk.broker import RANDOM_FAULTS
 from desk.lines import Line
 from desk.orders import Order, pennies
 from desk.simcity_world import _Life, widen
@@ -22,6 +24,7 @@ THROUGH = "a gap opens below a resting stop"
 SELLS_AT_OPEN = "a gap through a stop sells at the open below it"  #: the promise a weekend breaks
 RECORDED = "the day of a gap through a stop is recorded"
 HALTS = "a gap past the loss limit halts buying as the stop's sale is collected"
+TWO = 2  #: the faults left waiting on the day of a gap, on lines of its own drawing
 BELOW = Decimal("0.9")  #: the gap scenario's open, against the stop it jumps
 
 
@@ -40,6 +43,9 @@ def _through(life: _Life, on: date) -> bool:
         life.live(on)  #: a holiday of the stopped lines is still a session to record
         return False
     symbol, (shares, level) = next(iter(stops.items()))
+    draw = copy(life.rng)  #: a copy of the world's draw, so no other draw moves
+    for line in draw.sample(life.begun(on), min(TWO, len(life.begun(on)))):
+        life.pretend.plant(line.symbol, draw.choice(RANDOM_FAULTS))  #: two faults beside the gap
     start = pennies(level * BELOW)
     life.market = {
         x: tuple(widen(b, start) if x.symbol == symbol and b.day == on else b for b in bars)
