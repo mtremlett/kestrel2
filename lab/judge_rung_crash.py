@@ -33,7 +33,8 @@ def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) 
     got = judge_crash.falls(book, capital, crashes, TRADING_FROM, HISTORY)
     spans = {c.name: c for c in crashes}
     if any(
-        isinstance(f, judge_crash.Fall) and _from_peak(book, spans[f.name]) > MOST_COST for f in got
+        isinstance(f, judge_crash.Fall) and _from_peak(book, capital, spans[f.name]) > MOST_COST
+        for f in got
     ):
         return Verdict.FAILED
     if not got or any(isinstance(f, judge_crash.Untested) for f in got):
@@ -41,13 +42,14 @@ def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) 
     return Verdict.SURVIVED
 
 
-def _from_peak(book: judge_book.Book, crash: judge_crash.Crash) -> float:
-    """The crash's worst drop from the highest close before it or inside it, as a share of that
-    highest close (a fall is a fall from the peak, his 18 Dec)."""
+def _from_peak(book: judge_book.Book, capital: int, crash: judge_crash.Crash) -> float:
+    """The crash's worst drop from the highest close before it or inside it, as a share of the
+    larger of that close and the capital it began with (a fall from the peak, his 18 Dec; never a
+    looser base than the whole capital given, his 16 Nov)."""
     peak, worst = max(book.equity[: crash.first]), 0.0
     for close in book.equity[crash.first : crash.last + 1]:
         peak = max(peak, close)
-        worst = max(worst, (peak - close) / peak)
+        worst = max(worst, (peak - close) / max(peak, capital))
     return worst
 
 
