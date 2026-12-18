@@ -176,3 +176,16 @@ def test_the_twenty_accounts_go_on_each_day_from_one_first_day_and_are_told_to_h
 
     assert expect(2, None) in first and expect(3, HOLED) in second and expect(4, None) in third
     assert expect(2, None) != expect(4, None)
+
+
+def test_the_fifty_are_the_twenty_and_thirty_more_daily_rules_each_once() -> None:
+    from lab import rulebook
+
+    names = list(shadow.fifty())
+    assert len(names) == 50 and len(set(names)) == 50
+    assert set(shadow.twenty()) <= set(names)
+    extra = set(names) - set(shadow.twenty())
+    assert len(extra) == 30 and extra <= set(rulebook.daily())
+    assert not any("[" in n for n in extra)
+    assert not any(f"zoo_{n}" in shadow.twenty() for n in extra)
+    assert list(shadow.fifty()) == names
