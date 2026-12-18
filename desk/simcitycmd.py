@@ -53,7 +53,7 @@ from desk.store import Bar
 USAGE = "python -m desk.simcity [--full | --soak | --more]"
 FAILING = Path("simcity") / "failing.jsonl"  #: under KESTREL2_DATA: one line per failing seed
 SOAKED = Path("simcity") / "seeds.jsonl"  #: under KESTREL2_DATA: one line per block lived
-FIRST, BLOCK = 100, 100  #: the first seed a soak may use (0-99 are the nights'), and a block
+FIRST, BLOCK = 100, 1000  #: the first seed a soak may use (0-99 are the nights'), and a block
 QUICK = range(20)  #: the weekdays' night: a fifth of the worlds
 LIMIT = 7200.0  #: seconds the store read and the stress replay may take; a hang took six hours
 PER_WORLD = 360.0  #: seconds each world may take: the 20 worlds of a night keep their 7200

@@ -279,3 +279,15 @@ def test_every_order_type_makes_its_round_trip_through_the_pretend_broker(
     monkeypatch.setattr(simcitycmd, "stress", lambda *_: kept)
     assert simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
     assert "BROKEN: a cancel" in capsys.readouterr().out
+
+
+def test_a_soak_lives_a_thousand_fresh_worlds_ten_times_the_hundred_of_before_recut(
+    tmp_path: Path,
+) -> None:
+    now = datetime(2025, 11, 17, 22, 0, tzinfo=UTC)
+    first = simcitycmd.soak(tmp_path, now)
+    assert (first.start, len(first)) == (100, 1000)
+    second = simcitycmd.soak(tmp_path, now)
+    assert second.start == first.stop and len(second) == 1000
+    logged = (tmp_path / simcitycmd.SOAKED).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["count"] for line in logged] == [1000, 1000]
