@@ -750,7 +750,6 @@ def test_the_door_for_real_prices_shuts_on_a_broken_rung_or_a_missed_frozen_rate
         judge.final_door(10, judge.ask_final, _real)
     monkeypatch.undo()
     monkeypatch.setattr(judge_final, "market_of", lambda _: judge_final.Said(True))  # a ride passes
-    monkeypatch.setattr(judge, "FINAL_RATES", (("rides", 200, 0),))
-    with pytest.raises(ValueError, match=r"door shut: .*most refused by \w+"):
-        judge.final_door(10, judge.ask_final, _real)
+    with pytest.raises(ValueError, match=r"door shut: rides: 2 passed.*most refused by walk"):
+        judge.final_door(6, judge.ask_final, _real)  # 2 of 6 rides past the frozen 12 in 200
     assert CALLS == ["started"]
