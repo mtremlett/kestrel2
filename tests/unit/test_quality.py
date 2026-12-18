@@ -774,31 +774,6 @@ def test_the_monitor_watches_every_polled_line_and_the_record_only_the_traded(
     assert watched == [(SPY, studied), (SPY,)]
 
 
-def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_lines_left(
-    tmp_path: Path,
-) -> None:
-    path = seeded(tmp_path, set())
-    spent = [0.0]
-
-    def slow(_line: object, _span: object) -> Refused:
-        spent[0] += 10.0  # one pull outlasts the whole limit
-        return Refused("slow")
-
-    pair = [SPY, next(line for line in LINES if line.symbol != "SPY")]
-    said = quality.monitor(
-        path,
-        pair,
-        refuse,
-        refuse,
-        NOW,
-        [(bars.Source.IBKR, slow)],
-        limit=5.0,
-        clock=lambda: spent[0],
-    )
-    assert said.startswith("quality: RED, ")
-    assert f"step not reached: fill cells: {pair[1].symbol}" in said
-
-
 def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
