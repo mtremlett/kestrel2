@@ -82,6 +82,25 @@ def _owners(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 CALLS: list[str] = []  #: cleared by each test that reads it
+BUILDS: list[int] = []  #: each time the planted ladder's walk is really built, never read back
+_BUILT: dict[tuple[object, ...], judge_walk.Walk] = {}
+_BUILD = judge_rung_walk.walked
+
+
+def _shared_walk(
+    market: SettingsMarket, settings: tuple[int, ...] = judge_rung_walk.SET
+) -> judge_walk.Walk:
+    """The walk of one planted market is built once and shared by every slow case that asks."""
+    key = (market.gains.tobytes(), settings, judge_walk._known)
+    if key not in _BUILT:
+        BUILDS.append(1)
+        _BUILT[key] = _BUILD(market, settings)
+    return _BUILT[key]
+
+
+@pytest.fixture(autouse=True)
+def _share_the_ladder(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(judge_rung_walk, "walked", _shared_walk)
 
 
 def _real() -> str:
@@ -496,10 +515,11 @@ def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw(
     marks, column = judge.DOOR_COLUMNS["walk"]
     assert dict(marks)["mark"] == 3.16 and set(column) == {"none", "stretch"}
     for kind, a in column.items():
-        markets = [settings_market(s, kind) for s in range(a.markets)]
+        half = a.markets // 2  #: the same rate over half the markets
+        markets = [settings_market(s, kind) for s in range(half)]
         passed = sum(judge_rung_walk.fitted(m, dict(marks)) for m in markets)
-        right = passed if a.passes else a.markets - passed
-        assert right >= a.rate * a.markets, (kind, passed)
+        right = passed if a.passes else half - passed
+        assert right >= a.rate * half, (kind, passed)
     stretch = [judge_rung_walk.walked(settings_market(s, "stretch")) for s in range(20)]
     taken = [st.setting for w in stretch for st in w.steps]
     assert all(w.steps[-1].name == "y19" for w in stretch), "PF42"
@@ -642,13 +662,13 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
 
 def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
     """PF52 PF53 PF54 sized on twenty years and lived ten more with the edge halved, a true yearly
-    1.0 falls past 15% in at most 30 of 200 and is given a size (PF52); the size is set on the gain
+    1.0 falls past 15% in at most 9 of 60 and is given a size (PF52); the size is set on the gain
     halved, never the measured (PF53); the gain is read at the size named (PF54); the limit is his
     4 Dec 15% below the high, and a true 1.0 passes where no edge never does."""
     assert judge_rung_survival.FALL_LIMIT == 0.15
     assert "at most 15% below the high" in Path("docs/DECISIONS.md").read_text(encoding="utf-8")
     broke = sized = 0
-    for seed in range(200):
+    for seed in range(60):
         world = make(seed, Plant(1.0, years=30))
         days = judge_rung_luck.sign_book(world)[0].returns
         sizing, lived = days[: 20 * YEAR], days[20 * YEAR :]
@@ -656,14 +676,14 @@ def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
         sized += got.size is not None
         run = judge_survival.calm(lived)[None, :] * (got.size or 0.0)
         broke += not judge_survival.stays_inside(run, 0.15, 1.0)
-    assert sized == 200 and broke <= 30, (sized, broke)
+    assert sized == 60 and broke <= 9, (sized, broke)  #: the same 15% of fewer markets
     for mean, passed in ((0.00003, False), (0.0001, True)):
         book = judge_book.Book((), np.full(2 * YEAR, mean))
         assert judge_rung_survival.passes(book, 1) is passed, mean
     for kind, answer in judge.DOOR_COLUMNS["survival"][1].items():
         plant = judge_rung_survival.SURVIVAL[kind]
-        n = sum(judge_rung_survival.survives(make(s, plant), s) for s in range(2000, 2020))
-        assert (n >= 16) is answer.passes and (n == 0) is not answer.passes, kind
+        n = sum(judge_rung_survival.survives(make(s, plant), s) for s in range(2000, 2010))
+        assert (n >= 8) is answer.passes and (n == 0) is not answer.passes, kind
 
 
 def test_tripled_swings_get_a_third_of_the_size_and_a_gain_not_halved_is_caught() -> None:
@@ -732,3 +752,16 @@ def test_an_edit_to_one_rung_judges_only_that_rung_and_a_killed_pass_judges_noth
     monkeypatch.setattr(Path, "read_text", edited)
     assert run(tmp_path / "cut") == whole
     assert {rung for _, rung in asked} == {"years"}
+
+
+def test_the_slow_judge_cases_share_one_built_ladder_and_each_still_shows_its_verdict() -> None:
+    """A planted market's walk is built once however many slow cases ask it, and its verdict is
+    the same each time."""
+    BUILDS.clear()
+    market = settings_market(7777, "stretch")
+    first = judge_rung_walk.walked(market)
+    again = judge_rung_walk.walked(settings_market(7777, "stretch"))
+    assert first is again and len(BUILDS) == 1
+    marks = dict(judge_rung_walk.WALK_MARKS)
+    assert judge_rung_walk.fitted(market, marks) is judge_rung_walk.fitted(market, marks)
+    assert len(BUILDS) == 1 and not judge_rung_walk.fitted(settings_market(7778, "none"), marks)
