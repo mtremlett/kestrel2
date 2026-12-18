@@ -379,6 +379,22 @@ def test_an_incubate_row_with_a_rung_unrun_never_goes_on_paper() -> None:
         Incubating(silent, DAY, ON_PAPER.kill, SET)
 
 
+def test_a_strategy_under_its_promised_range_two_weeks_running_is_paused_by_name() -> None:
+    floor = promotion.promised_floor([Decimal(w) for w in (80, 100, 120, 90, 110)])
+    assert Decimal(60) < floor < Decimal(100)
+    made = ("100", "100", "100", "-50", "-50")
+    trips = [_trip(5 + 7 * n, 5 + 7 * n, p) for n, p in enumerate(made)]
+
+    def week(n: int) -> date:
+        return DAY + timedelta(7 * n + 10)  # the Sunday ending paper week n
+
+    assert promotion.fading(RULE, floor, trips[:4], week(3)) is None
+    assert promotion.fading(RULE, floor, trips, week(3)) is None
+    paused = promotion.fading(RULE, floor, trips, week(4))
+    assert paused is not None and RULE in paused and "-50.00" in paused and "2026-02-02" in paused
+    assert promotion.fading("other_rule", floor, trips, week(4)) is None
+
+
 def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:
     #: R-RUNGS-7: the plan's graduates, each on the ladder's basket line that passes it, judged
     #: on the ledger; the one past its fall (up 200, then 300 under it) is the file's one name
