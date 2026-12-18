@@ -74,6 +74,8 @@ def superior(family: Sequence[Sequence[float]], holding: Sequence[float], seed: 
     night for a night family). Studentised, block-bootstrapped over the whole family, each
     rule's mean recentred to zero unless it trails holding by a clear margin (Hansen 2005)."""
     n = len(holding)
+    if n < 3:
+        raise ValueError(f"the test needs at least 3 periods of holding, got {n}")
     diffs = [[g - h for g, h in zip(rule, holding, strict=True)] for rule in family]
     means = [sum(d) / n for d in diffs]
     block = max(1, round(n ** (1 / 3)))
@@ -86,7 +88,7 @@ def superior(family: Sequence[Sequence[float]], holding: Sequence[float], seed: 
         math.sqrt(sum((row[k] - means[k]) ** 2 for row in draws) / SPA_DRAWS) or math.inf
         for k in range(len(diffs))
     ]
-    floor = math.sqrt(2 * math.log(math.log(n)) / n)
+    floor = math.sqrt(2 * math.log(math.log(n)))
     kept = [m if m <= -e * floor else 0.0 for m, e in zip(means, errors, strict=True)]
     best = max([m / e for m, e in zip(means, errors, strict=True)] + [0.0])
     beaten = sum(
