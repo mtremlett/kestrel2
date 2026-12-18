@@ -388,11 +388,14 @@ def test_a_strategy_under_its_promised_range_two_weeks_running_is_paused_by_name
     def week(n: int) -> date:
         return DAY + timedelta(7 * n + 10)  # the Sunday ending paper week n
 
-    assert promotion.fading(RULE, floor, trips[:4], week(3)) is None
-    assert promotion.fading(RULE, floor, trips, week(3)) is None
-    paused = promotion.fading(RULE, floor, trips, week(4))
+    assert promotion.fading(RULE, floor, trips[:4], DAY, week(3)) is None
+    assert promotion.fading(RULE, floor, trips, DAY, week(3)) is None
+    paused = promotion.fading(RULE, floor, trips, DAY, week(4))
     assert paused is not None and RULE in paused and "-50.00" in paused and "2026-02-02" in paused
-    assert promotion.fading("other_rule", floor, trips, week(4)) is None
+    assert promotion.fading(RULE, floor, [], DAY, week(0)) is None
+    assert promotion.fading(RULE, floor, [], DAY, week(1)) is not None  # silent after promotion
+    other = promotion.fading("other_rule", floor, trips, DAY, week(4))
+    assert other is not None and "-50.00" not in other  # only its own sales are read
 
 
 def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:

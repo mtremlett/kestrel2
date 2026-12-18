@@ -380,18 +380,20 @@ def promised_floor(weekly: Sequence[Decimal]) -> Decimal:
     return mean - 2 * spread
 
 
-def fading(strategy: str, floor: Decimal, trips: Iterable[RoundTrip], through: date) -> str | None:
+def fading(
+    strategy: str, floor: Decimal, trips: Iterable[RoundTrip], since: date, through: date
+) -> str | None:
     """The pause for an edge that has faded: the strategy's own paper sales, week by week (Monday
     to Sunday, whole weeks ending on or before `through`, a week of no sale made nothing), beneath
-    the promised floor two weeks running. It names the strategy, the weeks and the figures."""
+    the promised floor two weeks running, counted from the first whole week after `since` (the
+    promotion), so a strategy that stops trading is paused too.
+    It names the strategy, the weeks and the figures."""
     weeks: dict[date, Decimal] = {}
     for trip in trips:
         if strategy_of(trip.buy.order_id) == strategy:
             monday = trip.sell.day - timedelta(days=trip.sell.day.weekday())
             weeks[monday] = weeks.get(monday, Decimal(0)) + trip.profit
-    if not weeks:
-        return None
-    week, under = min(weeks), 0
+    week, under = since + timedelta(days=7 - since.weekday()), 0
     last: list[tuple[date, Decimal]] = []
     while week + timedelta(days=6) <= through:
         made = weeks.get(week, Decimal(0))
