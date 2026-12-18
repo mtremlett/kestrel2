@@ -1,5 +1,5 @@
 """judge_rung_crash - the crash rung of the new ladder: each named crash may cost at most 20% of the
-whole capital the strategy was given (his 16 Nov), at any size it trades, read on the account's
+account's highest value before it (his 18 Dec), at any size it trades, read on the account's
 own book. A crash it was not trading through is untested, never survived. Its column is frozen in
 `sided()`."""
 
@@ -28,14 +28,29 @@ class Verdict(Enum):
 
 
 def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) -> Verdict:
-    """Failed when any crash tested cost over the limit of the whole capital; else untested when any
+    """Failed when any crash tested cost over the limit of its prior peak; else untested when any
     could not be traded through (or none named); else survived."""
     got = judge_crash.falls(book, capital, crashes, TRADING_FROM, HISTORY)
-    if any(isinstance(f, judge_crash.Fall) and f.share > MOST_COST for f in got):
+    spans = {c.name: c for c in crashes}
+    if any(
+        isinstance(f, judge_crash.Fall) and _from_peak(book, capital, spans[f.name]) > MOST_COST
+        for f in got
+    ):
         return Verdict.FAILED
     if not got or any(isinstance(f, judge_crash.Untested) for f in got):
         return Verdict.UNTESTED
     return Verdict.SURVIVED
+
+
+def _from_peak(book: judge_book.Book, capital: int, crash: judge_crash.Crash) -> float:
+    """The crash's worst drop from the highest close before it or inside it, as a share of the
+    larger of that close and the capital it began with (a fall from the peak, his 18 Dec; never a
+    looser base than the whole capital given, his 16 Nov)."""
+    peak, worst = max(book.equity[: crash.first]), 0.0
+    for close in book.equity[crash.first : crash.last + 1]:
+        peak = max(peak, close)
+        worst = max(worst, (peak - close) / max(peak, capital))
+    return worst
 
 
 def planted(seed: int, kind: str, size: float) -> judge_book.Book:
