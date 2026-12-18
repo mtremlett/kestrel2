@@ -150,7 +150,7 @@ def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
 
 def walk_of(strategy: PlantedMarket) -> Said:
     """The walk-forward rung asked of the strategy's own closes and costs: each year after the
-    tenth held at the setting chosen on the years before, the years joined at the luck mark
+    fifth held at the setting chosen on the years before, the years joined at the luck mark
     raised by every setting tried."""
     years = len(strategy.closes) // YEAR
     windows = tuple(
