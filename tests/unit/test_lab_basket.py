@@ -630,3 +630,23 @@ def test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone() -
     )
     later = {**labels, days[-1] + timedelta(days=1): "down"}  # a later label changes nothing
     assert basket.weathered([whole], "up", later)[0].trades == kept[0].trades
+
+
+def test_a_basket_of_a_rule_whose_figure_misses_its_authors_is_doubt_and_never_every(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from test_lab_reproduce import AT_CLOSE, _figure
+    from test_lab_reproduce import _bars as author
+
+    from lab import reproduce
+    from lab.reproduce import Fill
+
+    monkeypatch.setattr(verdict, "SHARPE_STOP", 99.0)
+    missed = reproduce.reproduce(_figure(Fill.NEXT_OPEN, *AT_CLOSE), author())
+    lines = [replace(_line_verdict(s), reproduced=(missed,)) for s in LINE_NAMES]
+    for said in ("PASS", verdict.INCUBATE):
+        monkeypatch.setattr(verdict, "five_checks", lambda *_, said=said: said)
+        row = basket.row(7, RULE, lines, 50, Answer.PASS, None, UNRUN)
+        assert row["answer"] == "DOUBT" and row["every"] is False
+    assert row["rungs"]["reproduce"][0] == "WEAK" and "missed by" in row["rungs"]["reproduce"][1]
+    assert row["answer"] == "DOUBT" and row["every"] is False

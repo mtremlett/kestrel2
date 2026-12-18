@@ -42,7 +42,17 @@ from desk.command import CAPITAL
 from desk.lines import Line
 from desk.orders import HOLDINGS, Leg
 from desk.store import Bar
-from lab import batch, book_fall, deflated, ladder_parts, rung, rung_costs, verdict, weather
+from lab import (
+    batch,
+    book_fall,
+    deflated,
+    ladder_parts,
+    reproduce,
+    rung,
+    rung_costs,
+    verdict,
+    weather,
+)
 from lab.cell import Cell
 from lab.market import fit
 from lab.rung import MIN_TRADES, Answer, Rates, Verdict
@@ -387,6 +397,15 @@ def _marked_days(
     )
 
 
+def _unless_missed(basket: Verdict, rungs: dict[str, Any], answer: str) -> str:
+    """The answer, lowered to DOUBT when an author's figure missed (never promoted, never paper),
+    with the reproduce rung shown beside it."""
+    if not (out := reproduce.missed(basket.reproduced)):
+        return answer
+    rungs["reproduce"] = (Answer.DOUBT, f"not reproduced, so never promoted: {out}")
+    return Answer.DOUBT.name if answer in (Answer.PASS.name, verdict.INCUBATE) else answer
+
+
 def row(
     tag: int | str,
     rule: str,
@@ -426,6 +445,7 @@ def row(
         answer = "STOP"
     else:
         answer = verdict.five_checks(five, one.yearly or 0.0)
+    answer = _unless_missed(basket, rungs, answer)
     return {
         "set": tag,
         "cell": [rule, *NAME, *batch.row(basket.key.cell)[3:]],  #: a cell's shape, its window
