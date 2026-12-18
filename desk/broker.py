@@ -163,16 +163,19 @@ class Pretend:
         archive: Mapping[Line, Sequence[Bar]],
         faults: Mapping[str, Fault],
         link_breaks: Collection[str] = (),
+        stop_refused: Collection[str] = (),
     ) -> None:
         """Fills at the archive's prices; a fault applies to a symbol's first order that
         meets a market. A symbol in link_breaks has its first order filled, then the link
-        breaks: the desk hears Disconnected (the fault matrix, not a random fault)."""
+        breaks: the desk hears Disconnected (the fault matrix, not a random fault). A symbol in
+        stop_refused has its next buy filled and answered as usual, but no stop rests for it."""
         self._bars = {(line.symbol, bar.day): bar for line, bars in archive.items() for bar in bars}
         unknown = set(faults) - {symbol for symbol, _ in self._bars}
         if unknown:
             raise ValueError(f"faults for symbols the archive does not hold: {sorted(unknown)}")
         self._faults = dict(faults)
         self._breaks = set(link_breaks)
+        self._refused = set(stop_refused)
         self._day: date | None = None
         self._received: list[str] = []
         self._reports: dict[str, Report] = {}
@@ -343,12 +346,20 @@ class Pretend:
         fill = self._fill(order.order_id, symbol, filled, price, bar.day)
         if self._held[symbol] <= 0:  #: a short bought back: no stop on a flat line, as paper's
             return Report(order.order_id, (fill,), reason)
+        self._rest_stop(order, bar, fill)
+        return Report(order.order_id, (fill,), reason)
+
+    def _rest_stop(self, order: Order, bar: Bar, fill: Fill) -> None:
+        """Leave the buy's stop resting for its shares, unless the broker refused it."""
+        symbol = order.line.symbol
+        if symbol in self._refused:  #: the broker refused the stop as it was placed
+            self._refused.discard(symbol)
+            return
         zoo = is_zoo(order.order_id)
         stops = self._side(zoo)
-        shares = filled + (stops[symbol].shares if symbol in stops else 0)
+        shares = fill.quantity + (stops[symbol].shares if symbol in stops else 0)
         stops[symbol] = _Stop(f"{order.order_id}-stop", shares, order.stop)
         self._test(symbol, bar, zoo)  #: the rest of the day's range can reach the new stop
-        return Report(order.order_id, (fill,), reason)
 
     def _test(self, symbol: str, bar: Bar | None, zoo: bool = False) -> None:
         """Sell the stop's shares if the day reached its level: at the level, or at the open
