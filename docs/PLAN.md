@@ -1759,6 +1759,8 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-lookup-given-the-fill-wait-measured; outcome: fl; files: desk/placing.py, tests/unit/test_placing.py; evidence: his-2026-12-18; check: tests/unit/test_placing.py::test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_each_of_the_three_answers}
 - [ ] **URGENT day-2026-12-18: when a conformance run died after its buy and an earlier run had bought and sold the same line out, the shares the broker holds are still booked once into its own book from its own record, so the paper day counts** Must be true: after a conformance run that died after its buy, the next run's book holds exactly the shares the broker holds on that line, even when the run's kept record also holds an earlier run's buy and its sale of the same line. A sale is told from a buy, so an earlier round trip never hides a stray share. The shares are booked once, never twice, however many times the catch-up step runs. Seen failing: the paper day of 18 Dec did not count, as the desk's check named NVDA and VUSA held at the broker beside the desk's book; FIRST-LIGHT stays 0 of 10, and the same fault stopped the 17 Dec day. Today a line with an earlier buy, its sale and a new buy all in the kept record books nothing, because the earlier buy and sale are added to the new buy and the total no longer equals what the broker holds. Done when: the test plants an earlier buy of 50, its sale of 50 and a new buy of 50 on one line, runs the catch-up step twice, and sees the book hold 50 once; today it holds 0.
       {id: paper-orphan-round-trip-told-from-its-sale; outcome: fl; goal: FL; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py; evidence: his-2026-12-18; check: tests/unit/test_conformance_settle.py::test_every_way_a_conformance_run_can_end_leaves_the_shares_booked_once_from_its_own_trail}
+- [ ] **A conformance run that loses its link just after sending a limit order cancels that limit before its next step, so the next buy is never refused and the run ends clean** Must be true: when the link drops after the run's one-share limit was sent, the run says that step was skipped, cancels its own limit as soon as the link answers and says so, leaves nothing of its own resting at the broker, and every later step goes on as if the limit had never been sent. Seen failing: the US run at 20:53 on 18 Dec lost the link at 20:55 after sending its MU limit; the limit stayed working, the next buy was refused by the day's check, and the run's last step failed with the limit left resting. Done when: the test drops the link once after the limit is sent and sees only the limit step skipped, the cancel named in its words, no step failed, and no order or stop left at the broker.
+      {id: paper-link-drop-leaves-nothing-resting; outcome: fl; goal: FL; files: desk/conformance_parts.py, tests/unit/test_conformance.py; evidence: his-2026-12-18; check: tests/unit/test_conformance.py::test_a_link_lost_after_the_limit_was_sent_leaves_none_of_it_resting_and_no_later_step_refused}
 
 ## Phase 4 — the ladder
 
@@ -2699,35 +2701,15 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
 - [x] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar**
       {id: rungs-basket-one-calendar; outcome: ag; evidence: his-2026-12-11; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_the_next_bar}
-- [x] **The register of trials is read a line at a time, never whole** (red record: pattern 26, the ladder held 12.8 GB re-reading
-      every verdict at start, EPON idle nine hours on 21 Nov; R-RUNNER-432, the stores streamed, ladder first; root-blocker row 28
-      (notes register); his Fri 11 Dec 11:47): `trials._read` takes the whole register with `read_bytes` at every count, and the
-      register grows with every trial the ladder ever looks at. Root: the register is read a line at a time, its head checked on
-      the first line, the half line at its end left as now; the whole-file read count falls by two. Gate, written first: a
-      register read with whole-file reads forbidden gives the same book and families as today. Model: sonnet.
+- [x] **The register of trials is read a line at a time, never whole**
       {id: rungs-trials-register-streamed; outcome: ag; evidence: R-RUNNER-432; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_the_register_of_trials_is_read_a_line_at_a_time_never_whole}
 - [x] **The ladder command judges a set's faults on the cells its pass judged, never on old kept cells its plan no longer holds**
       {id: rungs-door-faults-own-cells; outcome: ag; evidence: ladder-epon-2026-12-11-stale-cells-fault; files: lab/ladder.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_door_judges_faults_on_the_sets_planned_cells_never_an_old_kept_cell}
 - [x] **A rule's cells are judged across every worker, never one after another on one**
-      (red record: EPON stood at 23,580 of 39,300 cells from 17:29 to 17:42 Fri 11 Dec, its worker beating and no task
-      ending; at 17:0x one worker (6.7 GB) ran while the other two sat idle; about 6,500 cells an hour, a pass about 6 h;
-      his-2026-12-11 "if a card is justified ... always add"): the warm runs on the pool, but `_group` judges every cell of
-      a rule's group in one task on one worker, so the pool waits on the longest rule. Root: a group's cells go to the pool
-      as one task each (or a few), `ladder.Shared` made once per group, the rows gathered in the serial order. Gate, written
-      first: a group of six cells on a three-worker pool keeps all three busy, its rows equal to the serial run's. Model: sonnet.
       {id: rungs-group-cells-across-the-pool; outcome: ag; evidence: ladder-epon-2026-12-11-one-worker; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_group_of_six_cells_keeps_three_workers_busy_and_writes_the_serial_rows}
 - [x] **A rule's pool holds its lines' bars packed, so an EPON worker needs a fraction of its 5 GB and a pass runs a worker per core**
       {id: rungs-pool-lines-packed; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; after: rungs-baskets-from-judged-cells; files: lab/ladder_parts.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_parts.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_parts.py::test_a_rules_pool_holds_its_bars_packed_and_gives_the_same_rows}
-- [x] **A pass publishing its table keeps its heartbeat and reads its results and bars once** (red record: EPON judged all
-      39,300 cells by 11:40 Fri 11 Dec, then published with no heartbeat for over an hour and was ended at 12:46 as stalled;
-      05:14 the same; no EPON pass has ever ended and `ladder/sets/EPON.json` is from 20 Nov; root-blocker row 42 (notes
-      register); runner side dd6027f spares a publishing pass 4 h): `judge` builds the store's bars twice through `make()`,
-      publish re-reads the 98 MB results file, and the pool's heartbeat stops with its workers. Root: the heartbeat goes on
-      through publishing at its BEAT_SECONDS naming its phase ("publishing", "weather"); the set's cells come from the pass in
-      hand and its bars from one `make()`. Gate, written first: a pass whose publish takes three beats writes three beats naming
-      its phase, with a second `make()` and a whole re-read of the results file forbidden. Already built: the work stands unlanded on
-      `lane/rungs-1211-154959-s1` (35722901), stopped only by lab/'s ceiling; it merges clean on main of Sat 12 Dec 00:18 and adds 43
-      lab lines where 40 are free since #4804: start from it, trim it to fit, never build it again. Model: sonnet.
+- [x] **A pass publishing its table keeps its heartbeat and reads its results and bars once**
       {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
 - [x] **A cell that fails the first rung is not run through the costly rungs, so a pass judges its 39,300 cells in a fraction of the time**
       (his Fri 11 Dec 16:5x, "'I'd do 1-3 first.'....yes"; red record: EPON judges about 5,900 cells an hour on 8 cores at 100%, a
