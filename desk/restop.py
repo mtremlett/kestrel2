@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TypeVar
 
@@ -184,7 +184,12 @@ def _split_held(
         ratio = Decimal(1)
         for when, one in line.splits:
             ratio *= one if seen and entered < when <= seen[-1].day else 1
-        now[order_id] = symbol, int(shares / ratio), at * ratio, entered
+        now[order_id] = (
+            symbol,
+            int((shares / ratio).to_integral_value(ROUND_HALF_UP)),
+            at * ratio,
+            entered,
+        )
         done = kept.get(f"{order_id}-split", Decimal(1))
         if ratio == done or name not in kept:
             continue

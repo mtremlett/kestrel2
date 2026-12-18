@@ -430,3 +430,12 @@ def test_a_held_line_that_splits_two_for_one_has_its_stop_halved_and_is_not_sold
     assert restop.move(tmp_path, broker, [split, other], seen) == {}, "once"
     assert broker.restop.call_count == 1
     broker.sell.assert_not_called()
+
+
+def test_a_three_for_two_split_leaves_the_nine_shares_the_broker_holds_never_eight() -> None:
+    """A ratio kept to four places is not exact: six shares are nine after it, not 8.99."""
+    line = Line("A", "LSE", "GBP", 1, splits=frozenset({(DAYS[22], Decimal("0.6667"))}))
+    bars = {line: [Bar(DAYS[22], Decimal(5), Decimal(5), Decimal(5), Decimal(5), 1)]}
+    held = {"d-rule-1": ("A", 6, Decimal(9), DAYS[0])}
+    now = restop._split_held(Path(), Mock(), {}, held, {"A": line}, bars, Mock())
+    assert now["d-rule-1"][1] == 9
