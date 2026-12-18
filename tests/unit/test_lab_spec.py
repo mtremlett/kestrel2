@@ -230,3 +230,23 @@ def test_a_case_names_each_bars_clock_time_and_one_without_times_or_short_of_the
     short = {**timed, "times": ["14:35"]}
     with pytest.raises(ValueError, match="times"):
         Spec.parse({"name": "vwap_mean_revert", **row, "cases": [short]})
+
+
+def test_a_spec_with_one_place_dropped_keeps_every_other_place_and_its_settings() -> None:
+    book = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
+    spec = Spec.parse({"name": "video_donchian_20", **book["video_donchian_20"]})
+    for place, dull in (("filter", "no_filter"), ("stop", "no_stop"), ("exit", "no_exit")):
+        dropped = spec.without(place)
+        assert getattr(dropped, place) == dull and dropped.params[place] == {}
+        for other in {"entry", "exit", "stop", "filter"} - {place}:
+            assert getattr(dropped, other) == getattr(spec, other)
+            assert dict(dropped.params[other]) == dict(spec.params[other])
+        assert dropped.cases == () and "[" not in dropped.name and dropped.name != spec.name
+    ranged = Spec.parse({"name": "donchian_fade_chop", **book["donchian_fade_chop"]})
+    assert ("entry", "n") in ranged.ranges
+    entry_dropped = ranged.without("entry")
+    assert entry_dropped.entry == "every_close"
+    assert not any(place == "entry" for place, _ in entry_dropped.ranges)
+    assert ("exit", "n") in entry_dropped.ranges
+    with pytest.raises(ValueError, match="holding"):
+        spec.without("holding")

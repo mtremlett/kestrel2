@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import enum
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
 from itertools import product
@@ -314,6 +314,31 @@ class Spec:
         )
         spec.hold_cases()
         return spec
+
+    def without(self, place: str) -> Spec:
+        """The row again with one place made inert (every close buys, no exit, no stop, no
+        filter), the rest and their settings as they were, its ranges for that place and its
+        known answers gone; a name that is no place is refused."""
+        if place not in PLACES:
+            raise ValueError(f"spec {self.name}: {place!r} is no place of {PLACES}")
+        inert: dict[str, Any] = {
+            "entry": "every_close",
+            "exit": "no_exit",
+            "stop": "no_stop",
+            "filter": "no_filter",
+        }
+        return replace(
+            self,
+            name=f"{self.name}-without-{place}",
+            params=MappingProxyType({**self.params, place: {}}),
+            ranges=MappingProxyType(
+                {k: v for k, v in self.ranges.items() if place not in k[0].split("+")}
+            ),
+            order=(),
+            cases=(),
+            filters=() if place == "filter" else self.filters,
+            **{place: inert[place]},
+        )
 
     def ordered(self, setting: tuple[int | Decimal, ...]) -> bool:
         """Whether a setting of the ranges, in their order, keeps the row's order rules."""
