@@ -12,6 +12,7 @@ the search finds as much in noise. Pure: the caller hands in how a cell is judge
 from __future__ import annotations
 
 import hashlib
+import math
 from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from typing import TypeVar
@@ -24,6 +25,8 @@ from lab.rung import Verdict
 from lab.shuffle import _history, _moves
 
 SEARCHES = 200
+SPA_DRAWS = 300  #: block-bootstrap resamples of the family's days
+SPA_P = Decimal("0.05")  #: a best rule is believed only at a p-value under this
 T = TypeVar("T")
 Judge = Callable[[Cell, Sequence[Bar]], Verdict]
 #: each stop's cells by setting: a stop's cells are a surface of their own
@@ -62,3 +65,39 @@ def _order(seed: str, items: Sequence[T]) -> list[T]:
     """The items in an order drawn from the seed: sorted by their hashed places, so repeatable."""
     keyed = ((hashlib.sha256(f"{seed} {n}".encode()).digest(), n) for n in range(len(items)))
     return [items[n] for _, n in sorted(keyed)]
+
+
+def superior(family: Sequence[Sequence[float]], holding: Sequence[float], seed: str) -> Decimal:
+    """Hansen's superior predictive ability p-value: the chance a family's best rule beats
+    simply holding by as many standard errors as it did, if none truly does. `family` is each
+    rule's gain per period and `holding` the benchmark's over the same periods (the plain
+    night for a night family). Studentised, block-bootstrapped over the whole family, each
+    rule's mean recentred to zero unless it trails holding by a clear margin (Hansen 2005)."""
+    n = len(holding)
+    if n < 3:
+        raise ValueError(f"the test needs at least 3 periods of holding, got {n}")
+    diffs = [[g - h for g, h in zip(rule, holding, strict=True)] for rule in family]
+    means = [sum(d) / n for d in diffs]
+    block = max(1, round(n ** (1 / 3)))
+    draws = []
+    for r in range(SPA_DRAWS):
+        starts = [_pick(f"{seed} {r} {b}", n) for b in range(0, n, block)]
+        at = [(s + k) % n for s in starts for k in range(block)][:n]
+        draws.append([sum(d[i] for i in at) / n for d in diffs])
+    errors = [
+        math.sqrt(sum((row[k] - means[k]) ** 2 for row in draws) / SPA_DRAWS) or math.inf
+        for k in range(len(diffs))
+    ]
+    floor = math.sqrt(2 * math.log(math.log(n)))
+    kept = [m if m <= -e * floor else 0.0 for m, e in zip(means, errors, strict=True)]
+    best = max([m / e for m, e in zip(means, errors, strict=True)] + [0.0])
+    beaten = sum(
+        max([(row[k] - means[k] + kept[k]) / errors[k] for k in range(len(diffs))] + [0.0]) >= best
+        for row in draws
+    )
+    return Decimal(beaten + 1) / (SPA_DRAWS + 1)
+
+
+def _pick(seed: str, n: int) -> int:
+    """A place in 0..n-1 drawn from the seed, so repeatable."""
+    return int.from_bytes(hashlib.sha256(seed.encode()).digest()[:8], "big") % n
