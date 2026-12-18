@@ -1275,6 +1275,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 18 Dec, the pretend broker had no way to answer late; the nearest fault also killed the desk, so no drill with a slow broker could be played.
       Done when: the test sends a buy to a lagging line and one to another line, sees the first working and the second filled, then sees the first filled on the next market day.
       {id: money-simcity-lagging-broker; outcome: fl; evidence: his-2026-12-18; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_lagging_line_answers_working_at_once_and_fills_at_its_next_market_and_no_other_line_lags; goal: enabler}
+- [ ] **A zoo daily buy whose last bar was rewritten since is named by that bar, never told as a changed signal** Must be true: when the store's daily bar before a zoo buy no longer has the close the desk read when it bought, the replay names that bar (the close it read, the close now stored). Seen failing: the fills replay failed on the same fill, 0000dc8f.6c2bbe4e.01.01, "signal recorded BUY, replayed HOLD", on 9-11 Dec and again on 17 and 18 Dec, though its mend (money-zoo-buy-replays-as-recorded) is ticked; a rewritten daily bar goes unnoticed today, the replay returns no mismatch. Done when: the test shows a rewritten bar named as a bar mismatch and an unchanged one replays clean. If the cause is instead a changed signal code or a wrong recorded fill, say so plainly in the PR; never edit the recorded fill by hand. Root-blocker row 218.
+      {id: money-zoo-daily-replay-names-a-rewritten-bar; outcome: fl; evidence: his-2026-12-18; goal: enabler; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; check: tests/unit/test_simcity_fills.py::test_a_zoo_daily_buy_whose_bar_was_rewritten_since_names_the_bar_never_a_changed_signal}
 
 ## Phase 3 — the money path, on paper
 
@@ -2712,12 +2714,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **A pass publishing its table keeps its heartbeat and reads its results and bars once**
       {id: rungs-epon-publish-beats; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_pool.py, lab/ladder_table.py, lab/ladder_set_epon.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_publishing_its_table_keeps_writing_its_heartbeat_naming_its_phase}
 - [x] **A cell that fails the first rung is not run through the costly rungs, so a pass judges its 39,300 cells in a fraction of the time**
-      (his Fri 11 Dec 16:5x, "'I'd do 1-3 first.'....yes"; red record: EPON judges about 5,900 cells an hour on 8 cores at 100%, a
-      pass about 7 h, and its table of 20 Nov shows a first-rung FAIL still run through folds, market, regime and stress): every rung
-      runs on every cell whatever the first answered. Root: the cell's judgement stops at a first-rung FAIL (the rule does not earn
-      after costs) and names the rest NOT RUN: FIRST FAILED; the cell is still entered in the register before it is judged, so every
-      trial is counted and every verdict corrected for the whole count, as now. Gate, written first: a cell whose first rung FAILs
-      calls no later rung (each later rung's function forbidden in the test), and its one answer is the same FAIL as today. Model: sonnet.
       {id: rungs-first-fail-stops-the-cell; outcome: ag; evidence: his-2026-12-11; files: lab/ladder.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_that_fails_the_first_rung_runs_no_later_rung}
 - [x] **A pooled basket is one book of one capital, so its return can never fall past everything it holds**
       {id: rungs-basket-one-capital; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-lose-all, LAD-01; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_basket_of_many_lines_is_one_capital_and_no_day_loses_more_than_it}
