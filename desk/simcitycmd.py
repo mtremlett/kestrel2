@@ -214,9 +214,18 @@ def more(
     seeds, failed = soak(data, now), 0
     head = supervisor.git(("git", "rev-parse", "HEAD")).stdout.strip()
     for seed in seeds:
-        with TemporaryDirectory() as scratch:
-            night = simcity.run(Path(scratch), saved, room, rates, now, [seed])
-        broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
+        try:
+            with TemporaryDirectory() as scratch:
+                night = within(
+                    PER_WORLD,
+                    f"seed {seed}",
+                    lambda scratch=scratch, seed=seed: simcity.run(
+                        Path(scratch), saved, room, rates, now, [seed]
+                    ),
+                )
+            broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
+        except Exception as died:  # noqa: BLE001 - a world that dies is the seed's worst promise, kept
+            broke = [f"died: {type(died).__name__}: {' '.join(str(died).split())[:300]}"]
         if broke:
             failed += 1
             entry = {"seed": seed, "promises": broke, "commit": head}

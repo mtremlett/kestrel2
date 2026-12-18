@@ -10,6 +10,7 @@ import csv
 import json
 import random
 import sys
+import threading
 from collections import Counter
 from collections.abc import Callable
 from contextlib import suppress
@@ -686,3 +687,35 @@ def test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record
     firsts = [json.loads(x)["first"] for x in logged]
     assert firsts == [100, 102]
     assert record.read_bytes() == b"the last deep line\n"
+
+
+def test_a_seed_that_dies_or_hangs_is_kept_as_failing_and_the_block_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sound: simcity.Night
+) -> None:
+    from desk import command, simcitycmd
+
+    monkeypatch.setattr(simcitycmd, "BLOCK", 3)
+    monkeypatch.setattr(simcitycmd, "PER_WORLD", 0.3)
+    monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
+    monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
+    monkeypatch.setattr(
+        simcitycmd.keeper,
+        "saved",
+        lambda _h, _d, lines: ({x: SHORT[x] for x in lines}, frozenset()),
+    )
+    monkeypatch.setattr(command, "rates", lambda *_: RATES)
+
+    def lives(
+        _root: Path, _a: object, _r: object, _ra: object, _at: object, worlds: list[int]
+    ) -> object:
+        if worlds[0] == 100:
+            raise RuntimeError("planted death")
+        if worlds[0] == 101:
+            threading.Event().wait(5)
+        return sound
+
+    monkeypatch.setattr(simcity, "run", lives)
+    assert simcitycmd.main(["--more"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
+    kept = [json.loads(x) for x in (tmp_path / simcitycmd.FAILING).read_text("utf-8").splitlines()]
+    assert [k["seed"] for k in kept] == [100, 101]
+    assert "planted death" in kept[0]["promises"][0] and "stuck" in kept[1]["promises"][0]
