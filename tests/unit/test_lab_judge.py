@@ -536,11 +536,13 @@ def test_a_setting_that_changes_half_way_is_told_apart_and_a_later_day_changes_n
     later.gains[2:5, 12 * YEAR : 13 * YEAR] += 0.01  #: settings 3 to 5 paid in year twelve alone
 
     def picked(mk: SettingsMarket) -> list[int]:
-        return [s.setting for s in judge_rung_walk.walked(mk).steps][:4]
+        return [s.setting for s in judge_rung_walk.walked(mk).steps]
 
-    assert picked(later)[:3] == picked(m)[:3] and picked(later)[3] != picked(m)[3], "PF47"
+    after = 13 - judge_rung_walk.OWN_YEARS  #: the walk's window for year thirteen
+    assert picked(later)[:after] == picked(m)[:after], "PF47"
+    assert picked(later)[after] != picked(m)[after], "PF47"
     monkeypatch.setattr(judge_walk, "_known", lambda c, w: c[: w.end])
-    assert picked(later)[2] != picked(m)[2], "a window's own days, known, change its setting"
+    assert picked(later)[after - 1] != picked(m)[after - 1], "a window's own days change its own"
     monkeypatch.setattr(judge_walk, "_known", lambda c, w: c[w.start : w.end])
     assert pass_of("none") >= 5, "choosing on the window it judges is caught passing no edge"
 
