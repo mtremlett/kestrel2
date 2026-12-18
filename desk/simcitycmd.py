@@ -2,6 +2,9 @@
 
     python -m desk.simcity          a night of the first TWENTY worlds
     python -m desk.simcity --full   a night of all the hundred (the weekends')
+    python -m desk.simcity --more   fresh seeds as --soak draws them; each seed that breaks a
+                                    promise is kept in KESTREL2_DATA/simcity/failing.jsonl, and
+                                    nothing is written to the deep record the pre-flight reads
     python -m desk.simcity --soak   the NEXT unused block of a hundred fresh seeds, logged
                                     in KESTREL2_DATA/simcity/seeds.jsonl before it starts
 
@@ -39,14 +42,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeVar
 
-from desk import command, day, keeper, simcity
+from desk import command, day, keeper, simcity, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
 from desk.simcity_checks import SELLS_AT_OPEN
 from desk.store import Bar
 
-USAGE = "python -m desk.simcity [--full | --soak]"
+USAGE = "python -m desk.simcity [--full | --soak | --more]"
+FAILING = Path("simcity") / "failing.jsonl"  #: under KESTREL2_DATA: one line per failing seed
 SOAKED = Path("simcity") / "seeds.jsonl"  #: under KESTREL2_DATA: one line per block lived
 FIRST, BLOCK = 100, 100  #: the first seed a soak may use (0-99 are the nights'), and a block
 QUICK = range(20)  #: the weekdays' night: a fifth of the worlds
@@ -196,6 +200,31 @@ def soak(data: Path, now: datetime) -> range:
     return range(start, start + BLOCK)
 
 
+def more(
+    data: Path,
+    saved: Mapping[Line, Sequence[Bar]],
+    room: Settings,
+    rates: Mapping[str, Decimal],
+    now: datetime,
+) -> tuple[range, int]:
+    """MORE WORLDS: the next fresh block, each seed lived alone on a scratch folder, so the
+    nights kept and the deep record are never touched; every seed that breaks a promise is
+    appended, with its promises and the commit, to FAILING. A promise about the whole block
+    (a scenario never drawn, a rule never asked) is no seed's and is not kept."""
+    seeds, failed = soak(data, now), 0
+    head = supervisor.git(("git", "rev-parse", "HEAD")).stdout.strip()
+    for seed in seeds:
+        with TemporaryDirectory() as scratch:
+            night = simcity.run(Path(scratch), saved, room, rates, now, [seed])
+        broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
+        if broke:
+            failed += 1
+            entry = {"seed": seed, "promises": broke, "commit": head}
+            with (data / FAILING).open("a", encoding="utf-8") as kept:
+                kept.write(json.dumps(entry) + "\n")
+    return seeds, failed
+
+
 def every_stack() -> str:
     """THE DUMP: every live thread by name, its whole stack, the outermost frame first."""
     names = {each.ident: each.name for each in threading.enumerate()}
@@ -239,11 +268,13 @@ def main(
     """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green. A deep
     run keeps one line on the deep record, and one that dies by an error keeps a red one
     naming it, never leaving the night before's line last for the pre-flight."""
-    if argv not in ([], ["--full"], ["--soak"]):
+    if argv not in ([], ["--full"], ["--soak"], ["--more"]):
         raise SystemExit(USAGE)
     root, now = Path(env["KESTREL2_DATA"]) / command.ROOT, clock()
     if not root.is_absolute():
         raise SystemExit(f"KESTREL2_DATA names no whole path to a folder: {root.parent}")
+    if argv == ["--more"]:
+        return _more(env, now)
     try:
         red, said = _lived(argv, env, root, now)
     except Exception as died:
@@ -254,6 +285,22 @@ def main(
     if argv:
         _keep(root, red=red, said=said)
     return int(red)
+
+
+def _more(env: Mapping[str, str], now: datetime) -> int:
+    """The `--more` run: its words to stdout, code 1 if any seed broke a promise; it keeps no
+    deep line, so a failed or dead run never reaches the pre-flight."""
+    data = Path(env["KESTREL2_DATA"])
+    saved, _parked = within(
+        LIMIT, "reading the price store", lambda: keeper.saved(data, now.date(), TRADED)
+    )
+    seeds, failed = more(
+        data, saved, Settings(command.CAPITAL), command.rates(data, now.date()), now
+    )
+    sys.stdout.write(
+        f"SimCity more: seeds {seeds[0]}-{seeds[-1]}, {failed} failing, kept in {FAILING}.\n"
+    )
+    return int(failed > 0)
 
 
 def _keep(root: Path, *, red: bool, said: str) -> None:
@@ -273,9 +320,9 @@ def _lived(
         lambda: keeper.saved(Path(env["KESTREL2_DATA"]), now.date(), TRADED),
     )
     room = Settings(command.CAPITAL)
+    rates = command.rates(Path(env["KESTREL2_DATA"]), now.date())
     worlds = soak(Path(env["KESTREL2_DATA"]), now) if argv == ["--soak"] else QUICK
     worlds = simcity.WORLDS if argv == ["--full"] else worlds
-    rates = command.rates(Path(env["KESTREL2_DATA"]), now.date())
     night = within(
         PER_WORLD * len(worlds),
         "the worlds",

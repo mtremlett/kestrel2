@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import cProfile
 import csv
+import json
 import random
 import sys
 from collections import Counter
@@ -647,3 +648,41 @@ def test_a_desk_dying_after_the_broker_has_its_order_restarts_with_the_brokers_b
     assert held == mine, "the book is not the broker's"
     assert symbol in dict(broker.stops()), "a share left without a stop"
     assert len(broker.submitted()) == len(set(broker.submitted())), "a share bought twice"
+
+
+def test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sound: simcity.Night
+) -> None:
+    """A planted broken promise in one seed is kept with its seed, promise and commit; a second
+    run draws new seeds; the deep record the pre-flight reads is byte for byte unchanged."""
+    from desk import command, simcitycmd
+
+    monkeypatch.setattr(simcitycmd, "BLOCK", 2)
+    monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
+    monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
+    monkeypatch.setattr(
+        simcitycmd.keeper,
+        "saved",
+        lambda _h, _d, lines: ({x: SHORT[x] for x in lines}, frozenset()),
+    )
+    monkeypatch.setattr(command, "rates", lambda *_: RATES)
+    monkeypatch.setattr(
+        simcity,
+        "run",
+        lambda _root, _a, _r, _ra, _at, worlds, **_k: replace(
+            sound, broken=("a planted promise",) * (worlds[0] == 101)
+        ),
+    )
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    record = tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
+    record.parent.mkdir(parents=True)
+    record.write_bytes(b"the last deep line\n")
+    for _ in range(2):
+        simcitycmd.main(["--more"], env, lambda: NOW)
+    kept = [json.loads(x) for x in (tmp_path / simcitycmd.FAILING).read_text("utf-8").splitlines()]
+    assert [(k["seed"], k["promises"]) for k in kept] == [(101, ["a planted promise"])]
+    assert kept[0]["commit"]
+    logged = (tmp_path / simcitycmd.SOAKED).read_text("utf-8").splitlines()
+    firsts = [json.loads(x)["first"] for x in logged]
+    assert firsts == [100, 102]
+    assert record.read_bytes() == b"the last deep line\n"
