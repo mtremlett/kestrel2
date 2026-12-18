@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 
@@ -62,6 +63,19 @@ def fall_limit(standing: Standing, capital: Decimal, share: Decimal) -> str | No
             f"{share:.0%} of the capital of {capital} ({capital * share} pounds)"
         )
     return None
+
+
+ORDERS_PER_MINUTE = 10
+
+
+def next_send_moment(sent: tuple[datetime, ...], now: datetime) -> datetime:
+    """When the next order, cancel or stop move may go, from the moments every kind was sent: now
+    while fewer than ORDERS_PER_MINUTE went in the last minute, else the moment the oldest of
+    those leaves it. Holds and sends nothing, and never touches the kill switch."""
+    recent = sorted(t for t in sent if now - timedelta(minutes=1) < t <= now)
+    if len(recent) < ORDERS_PER_MINUTE:
+        return now
+    return recent[-ORDERS_PER_MINUTE] + timedelta(minutes=1)
 
 
 def event_limit(events: tuple[str, ...]) -> str | None:
