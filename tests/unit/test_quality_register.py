@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import bars, quality
-from desk.lines import LINES, POLLED_LINES, STUDIED
+from desk.lines import LINES
 from desk.store import Bar
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
@@ -36,20 +36,6 @@ def test_the_register_names_the_source_of_each_newest_bar(tmp_path: Path) -> Non
     assert quality.register(path, [SPY]) == ("archive, backfilled 1", ["SPY: archive, backfilled"])
 
 
-def test_the_register_command_names_a_studied_lines_archive_bar_as_replaced(tmp_path: Path) -> None:
-    studied = STUDIED[0]
-    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
-        for line in POLLED_LINES:
-            held.days(line, [bar(DAYS[0])])
-    with bars.writing(tmp_path / bars.LIVE, bars.Source.BACKFILL) as held:
-        held.days(studied, [bar(DAYS[1])])
-    assert studied not in LINES
-    assert quality.registered(tmp_path) == (
-        f"sources: IBKR paper {len(POLLED_LINES) - 1}, archive, backfilled 1; "
-        f"replaced: {studied.symbol}: archive, backfilled"
-    )
-
-
 def test_a_held_close_is_checked_against_the_brokers_price_of_record(tmp_path: Path) -> None:
     path = spy_kept(tmp_path)
     first = bar(DAYS[0])
@@ -66,3 +52,14 @@ def test_the_daily_check_asks_the_broker_for_each_line(tmp_path: Path) -> None:
     if day in kept:
         assert quality.check_records(path, [SPY], lambda _l, _d: [kept[day]], NOW) == []
     assert "gave no bar" in quality.check_records(path, [SPY], lambda _l, _d: [], NOW)[0]
+
+
+def test_todays_bar_is_green_once_its_venue_has_closed_and_named_while_open(tmp_path: Path) -> None:
+    path = spy_kept(tmp_path)
+    with bars.writing(path, bars.Source.IBKR) as held:
+        held.days(SPY, [bar(date(2026, 11, 17))])
+    closed = datetime(2026, 11, 17, 22, 15, tzinfo=UTC)
+    assert quality.audit(path, SPY, closed) == []
+    assert quality.audit(path, SPY, datetime(2026, 11, 17, 12, 0, tzinfo=UTC)) == [
+        "SPY: 2026-11-17 is not a closed session on the US calendar, or too early"
+    ]

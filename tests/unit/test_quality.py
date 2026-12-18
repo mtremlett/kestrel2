@@ -17,7 +17,7 @@ import pytest
 
 from desk import archive, backfill, bars, command, history, quality, quality_rolloff, venues
 from desk.gateway import Known, State
-from desk.lines import LINES, POLLED_LINES
+from desk.lines import LINES, POLLED_LINES, STUDIED
 from desk.quality_kinds import Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
@@ -49,6 +49,20 @@ def seeded(path: Path, planted: set[date]) -> Path:
     with bars.writing(path / bars.LIVE, bars.Source.IBKR) as held:
         held.days(SPY, [bar(d) for d in DAYS if d not in planted])
     return path / bars.LIVE
+
+
+def test_the_register_command_names_a_studied_lines_archive_bar_as_replaced(tmp_path: Path) -> None:
+    studied = STUDIED[0]
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
+        for line in POLLED_LINES:
+            held.days(line, [bar(DAYS[0])])
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.BACKFILL) as held:
+        held.days(studied, [bar(DAYS[1])])
+    assert studied not in LINES
+    assert quality.registered(tmp_path) == (
+        f"sources: IBKR paper {len(POLLED_LINES) - 1}, archive, backfilled 1; "
+        f"replaced: {studied.symbol}: archive, backfilled"
+    )
 
 
 def test_planted_gaps_are_backfilled_and_the_line_is_green(tmp_path: Path) -> None:
@@ -236,17 +250,6 @@ def test_a_daily_series_mixing_adjustment_bases_is_named_red(tmp_path: Path) -> 
         held.days(SPY, [bar(DAYS[0])])
     assert quality.basis(path, SPY) == [
         "SPY: daily series mixes bases: IBKR, old desk: stooq_store daily rows"
-    ]
-
-
-def test_todays_bar_is_green_once_its_venue_has_closed_and_named_while_open(tmp_path: Path) -> None:
-    path = seeded(tmp_path, set())
-    with bars.writing(path, bars.Source.IBKR) as held:
-        held.days(SPY, [bar(TODAY)])
-    closed = datetime(2026, 11, 17, 22, 15, tzinfo=UTC)
-    assert quality.audit(path, SPY, closed) == []
-    assert quality.audit(path, SPY, datetime(2026, 11, 17, 12, 0, tzinfo=UTC)) == [
-        "SPY: 2026-11-17 is not a closed session on the US calendar, or too early"
     ]
 
 
