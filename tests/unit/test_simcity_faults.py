@@ -1,7 +1,8 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-eight built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its thirty-one built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
-part fill, 201 after accept, a silent broker) keep their promises; a planted resend or kill turns
-one red."""
+part fill, 201 after accept or at the stop, a late or unknown cancel, a silent broker) keep their
+promises; a planted resend
+or kill turns one red."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from desk import simcity_faults as faults
 from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.lines import Line
 from desk.orders import Order, Settings
+from desk.placing import Unprotected
 from desk.store import Bar
 
 A, MON = Line("A", "LSE", "GBP", 1), date(2025, 11, 10)
@@ -55,13 +57,18 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 28 and "28 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 31 and "31 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("cell", sorted(faults.BUILT - faults.SILENCES.keys()))
+@pytest.mark.parametrize(
+    "cell",
+    sorted(
+        faults.BUILT - faults.SILENCES.keys() - faults.LATE_CANCELS.keys() - {faults.REFUSED_STOP}
+    ),
+)
 def test_a_built_cell_keeps_its_promises_and_a_planted_resend_or_kill_turns_it_red(
     tmp_path: Path, cell: faults.Cell
 ) -> None:
@@ -96,6 +103,17 @@ def test_link_news_during_recovery_is_built_for_every_link_class_and_keeps_its_p
     cell = (link, "during recovery")
     assert faults.PLAYS[cell] is Fault.RESTART
     _keeps_its_promises_and_a_plant_turns_it_red(cell, tmp_path)
+
+
+@pytest.mark.parametrize("cell", sorted(faults.LATE_CANCELS))
+def test_a_lost_link_and_a_late_cancel_never_buy_twice(tmp_path: Path, cell: faults.Cell) -> None:
+    """The desk dies with its buy working; the cancel at its restart is answered late (202) or
+    refused for an order the broker no longer knows (10147): bought once, no share bare."""
+    broker = faults.pretend(cell, {A: (BAR,)})
+    broker.open(MON)
+    assert faults.run(cell, tmp_path / "ok", broker, ORDER, Settings(Decimal(10_000))) == []
+    assert broker.played and broker.submitted().count(ORDER.order_id) == 1  # type: ignore[attr-defined]
+    assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
 
 
 def test_a_hang_up_before_the_send_is_built_and_keeps_its_promises(tmp_path: Path) -> None:
@@ -159,6 +177,32 @@ def test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twic
         broke = faults.run(RESTING, tmp_path / plant, broker, ORDER, Settings(Decimal(10_000)))
         assert broker.silenced and dict(broker.holdings())  # type: ignore[attr-defined]
         assert broke == [] if promise is None else promise in broke
+
+
+def test_a_refused_stop_is_never_left_unsaid(tmp_path: Path) -> None:
+    """201 as the stop rests: the buy filled, its stop refused. The desk halts buying and tells him,
+    the switch off; a refusal the desk never hears, or one that pulls the switch, is red."""
+    planted = {"": None, "unsaid": faults.PROMISES[4], "kill": faults.PROMISES[3]}
+    for plant, promise in planted.items():
+        broker = faults.pretend(faults.REFUSED_STOP, {A: (BAR,)})
+        broker.open(MON)
+
+        def refused(
+            order: Order, broker: Pretend = broker, place: Any = broker.place, plant: str = plant
+        ) -> object:
+            try:
+                return place(order)
+            except Unprotected:
+                if plant == "kill":
+                    raise RuntimeError("2157") from None
+                return broker.report(order.order_id)  #: the refusal never reaches the desk
+
+        if plant:
+            broker.place = refused  # type: ignore[method-assign,assignment]
+        settings = Settings(Decimal(10_000))
+        broke = faults.run(faults.REFUSED_STOP, tmp_path / plant, broker, ORDER, settings)
+        assert dict(broker.holdings()) and not dict(broker.stops())
+        assert broke == [] if promise is None else any(b.startswith(promise) for b in broke), broke
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

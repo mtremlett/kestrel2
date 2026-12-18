@@ -56,6 +56,7 @@ from desk import (
     rounds,
     running,
     running_notes,
+    supervisor,
     venues,
 )
 from desk import conformance_tape as tape
@@ -210,9 +211,32 @@ def _pound(desk: Desk, today: date) -> str:
     return f"a dollar is £{rate['USD']}, kept for the day from the price store"
 
 
+THE_CODE = "the code"  #: the probe that proves the day trades on code the check passed on main
+
+
+def _git(*words: str) -> tuple[int, str]:
+    """One git question put to the code folder: its exit code and what it printed."""
+    ended = supervisor.git(("git", *words))
+    return ended.returncode, ended.stdout.rstrip()
+
+
+def _code(root: Path, now: datetime) -> str:
+    """The code is checked code: no file changed, and its commit on main (the train lands one
+    only when its check passed). Else ValueError naming the files or the commit. The commit goes
+    on the day's record, so each day says what it traded on."""
+    _, changed = _git("status", "--porcelain", "--untracked-files=no")
+    if changed:
+        files = ", ".join(row[3:] for row in changed.splitlines())
+        raise ValueError(f"changed since its commit: {files}")
+    head = _git("rev-parse", "HEAD")[1]
+    if _git("merge-base", "--is-ancestor", "HEAD", "origin/main")[0]:
+        raise ValueError(f"commit {head[:10]} is not on main, so its check did not pass there")
+    _note(root, now, "traded on commit", head)
+    return f"commit {head[:10]} is on main, no file changed"
+
+
 NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason to stop
 UNBUILT = (
-    "the whole check on main",
     "one SimCity world",
     "the rungs' known answers",
     "a canary bar across two sources",
@@ -280,6 +304,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
+        (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
@@ -291,9 +316,8 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
             late += [wrong[-1]] * isinstance(why, Stale)
     head = f"PREFLIGHT {today:%a %d %b}: "
-    red = any(
-        w.startswith(name) for w in wrong if w not in late for name in (*dict(JOB_RECORDS), UNHEARD)
-    )
+    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE)
+    red = any(w.startswith(name) for w in wrong if w not in late for name in reds)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
     if {said.partition(":")[0] for said in ready} >= {PHONE, *dict(JOB_RECORDS)}:  # each passed
