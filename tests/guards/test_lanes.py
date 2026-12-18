@@ -188,11 +188,14 @@ def test_each_lane_runs_one_session() -> None:
     """AT MOST ONE SESSION A LANE, NONE WHEN STOOD DOWN (his Thu 10 Dec 'Yes, build it': only the
     bottleneck gets work). Two numbers are built for, FIRST-LIGHT and the A-GATE; a lane off that
     path is stood down at 0 and spends no tokens. A second session in a lane is a loosened guard.
-    RUNGS ran two until the five checks landed (his Sat 12 Dec "Yes, run two")."""
+    RUNGS ran two until the five checks landed (his Sat 12 Dec "Yes, run two"), and runs two again
+    for PLUMB's cards 3 and 5 beside cards 1 and 2, files apart (his Fri 18 Dec "yes to a second
+    RUNGS session for cards 3 and 5"), back to one once both land."""
     slots: dict[str, int] = _budget()["slots_per_lane"]
     lanes = sorted(manifest()["lanes"])
     assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
-    many = {lane: n for lane, n in slots.items() if not 0 <= n <= 1}
+    ruled = {"rungs": 2}  # his Fri 18 Dec, quoted in docs/DECISIONS.md; only ever falls back to 1
+    many = {lane: n for lane, n in slots.items() if not 0 <= n <= ruled.get(lane, 1)}
     assert not many, f"a lane runs one session at most, none when stood down: {many}"
 
 
