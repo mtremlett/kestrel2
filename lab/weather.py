@@ -18,10 +18,11 @@ import json
 import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from desk import venues
 from desk.store import Bar
 
 #: The trend's look-back in sessions: the long average the desk's published rules also use.
@@ -297,3 +298,23 @@ def write(folder: Path, contests: Sequence[Entry]) -> None:
     (folder / "weather.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     payload = {"status": "PRE-REVIEW", "layers": rows}
     (folder / "weather.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+#: How long the US cash session's storm lasts from its open.
+STORM = timedelta(minutes=30)
+
+
+def us_phase(venue: str, entered: datetime) -> str | None:
+    """Where in the US cash session an intraday trade was entered: 'london-alone' before its
+    open, 'storm' in its first half hour, 'after' later. The open is the venue calendar's own
+    New York clock, so the weeks the UK and US clocks change apart move it to 13:30 London.
+    None for a line of any other venue, or entered on a day the US is shut. Told beside a
+    rule's results; no verdict reads it."""
+    if venue != "US":
+        return None
+    moment = entered.astimezone(UTC)
+    day = moment.date()
+    if venues.sessions("US", day, day) != (day,):
+        return None
+    opens = venues.hours("US", day).open
+    return "london-alone" if moment < opens else "storm" if moment < opens + STORM else "after"
