@@ -12,8 +12,9 @@ from datetime import date
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import NDArray
 
-from lab import judge_final, judge_inputs, judge_rung
+from lab import judge_book, judge_final, judge_inputs, judge_parity, judge_rung
 from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
@@ -124,6 +125,35 @@ def go(
     if found:
         raise ValueError("door shut: " + "; ".join(found))  #: each fault names rung and market
     return real()
+
+
+DESK_COSTS = judge_parity.DeskCosts()  #: the ladder's account priced by the desk's own schedule
+
+
+def sent_on(
+    final: judge_final.Final,
+    closes: NDArray[np.int64],
+    weights: NDArray[np.int64],
+    send: Callable[[], object],
+    open_: NDArray[np.bool_] | None = None,
+    splits: NDArray[np.int64] | None = None,
+    costs: judge_book.Costs = DESK_COSTS,
+    desk_charged: bool = True,
+) -> object | None:
+    """A strategy passed or sent to the paper trial goes on only when its daily account, lived once
+    in the desk's own engine on the same prices (`judge_parity`), agrees to the penny every day;
+    else the first day that differs is named with both accounts' pence. A refused one goes
+    nowhere."""
+    if final.verdict is judge_final.Verdict.REFUSED:
+        return None
+    seen = judge_parity.compare(closes, weights, CAPITAL, costs, open_, splits, desk_charged)
+    if seen.first is not None:
+        one = seen.first
+        raise ValueError(
+            f"not sent on: day {one.day}: the ladder's {one.ladder}p, the desk's {one.desk}p, "
+            f"{seen.differing} of {seen.days} days differ"
+        )
+    return send()
 
 
 READER: Callable[..., judge_inputs.Refusal | None] = judge_inputs.refusal  #: the units reader
