@@ -459,13 +459,13 @@ def test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_
     assert isinstance(said, Refused) and "yearly Sharpe 2.02" in said.reason  # over the flag
     assert said == trawl_board.generic("row", NINE, by_line, 1680, lambda v: v)
     centre = plateau.choose(NINE, slow)
-    every = deflated.read(luck.correct([slow[centre.setting]], 1679), None)[0]
+    whole = deflated.read(luck.correct([slow[centre.setting]], 1679), None)[0]
     figures = pool.figures(centre.setting)
     mine = (
         trawl_board.chance(centre.verdict, figures, 1680),
         trawl_board.yearly(centre.verdict, figures),
     )
-    assert mine == pytest.approx((every.deflated, every.yearly))
+    assert mine == pytest.approx((whole.deflated, whole.yearly))
     for short in ({}, {s: replace(v, trades=v.trades[1:]) for s, v in by_line["L000.LSE"].items()}):
         other = _reading(short)  # read back other than judged
         other.add(lines[0], by_line["L000.LSE"])

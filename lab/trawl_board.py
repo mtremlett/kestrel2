@@ -30,6 +30,7 @@ out-of-sample t side by side, and every line refused with its reason.
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -378,7 +379,7 @@ def yearly(verdict: Verdict, book: Figures) -> float | None:
     years = (
         verdict.key.cell.end - verdict.key.cell.start
     ).days / 365.25  # the deflated rung's year
-    return deflated.per_trade(float(verdict.t), n) * (n / years) ** 0.5
+    return deflated.per_trade(float(verdict.t), n) * math.sqrt(n / years)
 
 
 def _named(said: Mapping[str, Answer]) -> dict[str, str]:
