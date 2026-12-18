@@ -351,17 +351,15 @@ def _restop(side: Side, run: Plan) -> str:
 
 
 def _limit(side: Side, run: Plan) -> str:
-    """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, the broker names it; asked again, it
-    is gone. A fill, or an order still working after its cancel, is an error."""
-    rest = cast(Order, run.rest)
-    sent = _send(side, rest)
-    named = tuple(side.broker.cancel())
-    if named != (rest.order_id,) and not (named == () and "withdrawn by the desk" in sent):
-        raise ValueError(  #: the real door withdraws an unfilled order itself (placing.Paper.place)
-            f"{rest.order_id}: its cancel named {named}, the limit alone was due: {sent}"
-        )
-    if rest.order_id in side.broker.cancel():
-        raise ValueError(f"{rest.order_id}: the limit is still working after its cancel")
+    """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, it is gone; else an error."""
+    o = cast(Order, run.rest)
+    sent = _send(side, o)
+    got = tuple(side.broker.cancel())
+    gone = "withdrawn by the desk" in sent or "Cancelled, 0 shares" in sent
+    if got != (o.order_id,) and (got or not gone):
+        raise ValueError(f"{o.order_id}: its cancel named {got}, the limit alone was due: {sent}")
+    if o.order_id in side.broker.cancel():
+        raise ValueError(f"{o.order_id}: the limit is still working after its cancel")
     return f"{sent}; cancelled and seen gone"
 
 

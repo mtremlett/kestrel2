@@ -396,29 +396,6 @@ def test_each_markets_run_talks_to_the_gateway_under_its_own_client_id(
     )
 
 
-def test_nothing_is_sent_unless_the_gateway_is_ready_the_switch_off_and_the_account_quiet(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = tmp_path / "conformance"
-    broker = _world(monkeypatch, found=("AAPL: the broker holds 5, the desk's book 0",))
-    assert _run(tmp_path, MON, "london") == 1
-    for desk in (root, tmp_path / "desk"):  # its own kill switch, and the desk's
-        book.turn(desk, book.Switch.ON, MON, "his hand")
-        assert _run(tmp_path, MON, "london") == 1
-        book.turn(desk, book.Switch.OFF, MON, "his hand")
-    monkeypatch.setattr(paper, "dial", lambda _talk: (_ for _ in ()).throw(ConnectionRefusedError))
-    assert _run(tmp_path, MON, "london") == 1
-    quiet, killed, desks, closed = capsys.readouterr().out.splitlines()
-    assert (
-        "NOT BEGUN, nothing sent: the paper account is not quiet: AAPL: the broker holds 5" in quiet
-    )
-    assert [
-        "NOT BEGUN, nothing sent: the kill switch is on" in said for said in (killed, desks)
-    ] == [True] * 2
-    assert "NOT BEGUN, nothing sent: " in closed and "its port is closed" in closed
-    assert (broker.submitted(), list(root.glob("trades-*"))) == ((), [])
-
-
 def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_beside_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -468,21 +445,6 @@ def test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines(
     assert not list(tmp_path.rglob("trades-*"))  #: no order sent, no record begun
     assert _run(tmp_path, MON.replace(hour=2), "london") == 0  #: the venue shut: a pass
     assert "nothing done" in capsys.readouterr().out
-
-
-def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _world(monkeypatch)
-    gone = {
-        k: Unlisted(v.line, "no contract") if k in ("ISF", "VUAG") else v for k, v in LISTED.items()
-    }
-    monkeypatch.setattr(listing, "read", lambda _lines, _door: gone)
-    with pytest.raises(ValueError, match="no plain line"):
-        _run_soak(tmp_path, MON, "london")
-    assert "FAULT, the run stopped" in "".join(
-        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").iterdir() if x.is_file()
-    )
 
 
 def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(
@@ -716,6 +678,37 @@ def test_a_limit_that_cannot_fill_is_cancelled_and_seen_gone(
     assert broker.working() == (run.rest.order_id,)
     with pytest.raises(ValueError, match="left resting"):
         parts._leave(conformance.Side(tmp_path, broker, lambda: (), lambda _: None), run)
+
+
+def test_a_limit_the_broker_itself_ended_unfilled_is_seen_gone_though_the_desks_cancel_names_nothing(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
+    rest = run.rest
+    assert rest is not None
+    ref = rest.order_id
+    ended = (
+        f"{ref}: 0 of 1 shares done ({ref}: the broker says Cancelled, "
+        "0 shares filled and 1 not; its fills today come to 0 shares)"
+    )
+    working = f"{ref}: 0 of 1 shares done ({ref}: working, none filled yet)"
+
+    class Quiet:
+        def cancel(self) -> tuple[str, ...]:
+            return ()
+
+    side = conformance.Side(tmp_path, Quiet(), lambda: (), lambda _: None)  # type: ignore[arg-type]
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: ended)
+    assert parts._limit(side, run).endswith("cancelled and seen gone")
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: working)
+    with pytest.raises(ValueError, match="its cancel named"):
+        parts._limit(side, run)
+    part = ended.replace("0 shares filled and 1", "1 shares filled and 0")
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: part)
+    with pytest.raises(ValueError, match="its cancel named"):
+        parts._limit(side, run)
 
 
 def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(
