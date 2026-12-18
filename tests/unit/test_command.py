@@ -109,7 +109,39 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
         return Mock(side_effect=count(1))
 
     patch.setattr(messenger, "telegram", phone)
+    patch.setattr(command, "_git", _git_says())
     return answers
+
+
+def _git_says(changed: str = "", on_main: bool = True) -> Callable[..., tuple[int, str]]:
+    """The code folder's git: commit abcdef0123456789, the files it says changed, on main or not."""
+
+    def git(*words: str) -> tuple[int, str]:
+        return {"status": (0, changed), "rev-parse": (0, "abcdef0123456789")}.get(
+            words[0], (0 if on_main else 1, "")
+        )
+
+    return git
+
+
+def test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_changed_file_refuses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    ASKED.clear()
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
+    assert "the code: commit abcdef0123 is on main, no file changed;" in capsys.readouterr().out
+    assert [n.words for n in running_notes.notes(tmp_path / "desk")] == ["abcdef0123456789"]
+    monkeypatch.setattr(command, "_git", _git_says(" M desk/book.py\n M desk/paper.py"))
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    assert "the code: ValueError: changed since its commit: desk/book.py, desk/paper.py" in (
+        capsys.readouterr().out
+    )
+    monkeypatch.setattr(command, "_git", _git_says(on_main=False))
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    said = capsys.readouterr().out
+    assert "NO-GO. the code: ValueError: commit abcdef0123 is not on main" in said
+    ASKED.clear()  #: the shared list other tests read is left as found
 
 
 def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
@@ -189,11 +221,12 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "prices: "
         "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
         "from the price store; halts: "
-        "none in force; the last deep run: not run; the quality record: not run; "
+        "none in force; the code: commit abcdef0123 is on main, no file changed; "
+        "the last deep run: not run; the quality record: not run; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
         + ".\n"
     )
-    assert clearance.checks(desk)[-1].found == () and not running_notes.notes(desk)
+    assert clearance.checks(desk)[-1].found == () and len(running_notes.notes(desk)) == 1
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8")  # the pound is kept
     called = halt.call(desk, MON, "a crash")  # a halt: ready, and said at the front
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
