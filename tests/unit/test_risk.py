@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,7 +15,7 @@ from desk import book, book_parts2, halt, orders
 from desk.broker import Fill
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
-from desk.risk import Standing, Unrated, event_limit, fall_limit, open_risk_limit
+from desk.risk import Standing, Unrated, event_limit, fall_limit, next_send_moment, open_risk_limit
 from desk.venues import events
 
 TEN_K = Settings(capital=Decimal(10_000))
@@ -190,3 +190,13 @@ def test_a_day_with_a_known_event_is_a_limit_named_by_its_event() -> None:
     assert "event limit" in str(event_limit(events("US", date(2026, 12, 9))))
     assert "FOMC" in str(event_limit(events("US", date(2026, 12, 9))))
     assert "BoE and rebalance" in str(event_limit(("BoE", "rebalance")))
+
+
+def test_the_eleventh_order_in_a_rolling_minute_is_told_to_wait_until_the_first_leaves_it() -> None:
+    t0 = datetime(2026, 12, 17, 9, 0, tzinfo=UTC)
+    sent = tuple(t0 + timedelta(seconds=i) for i in range(12))  #: orders, cancels, stop moves alike
+    assert next_send_moment(sent[:10], sent[9]) == sent[0] + timedelta(minutes=1)
+    assert next_send_moment(sent[:11], sent[10]) == sent[1] + timedelta(minutes=1)
+    assert next_send_moment(sent[:9], sent[9]) == sent[9]
+    later = t0 + timedelta(minutes=5)
+    assert next_send_moment(sent, later) == later
