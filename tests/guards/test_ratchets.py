@@ -579,8 +579,8 @@ def _open_boxes(plan: str) -> int:
 
 #: how far the open-box ceiling may stand over the open boxes: room never kept for new cards
 SLACK = 2
-#: the cards each lane that runs may have ahead of it (his Sun 13 Dec: "this is urgent now")
-AHEAD = 5
+#: the cards each lane that runs may have ahead of it (his Fri 18 Dec, the cap raised: DECISIONS)
+AHEAD = 10
 
 
 def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
