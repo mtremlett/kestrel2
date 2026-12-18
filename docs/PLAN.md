@@ -589,11 +589,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: money-limit-order; outcome: fl; evidence: his-2026-12-14; files: desk/orders.py, desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_limit_order_fills_at_its_price_rests_short_of_it_and_is_cancelled}
 - [x] **SimCity plays a broker that falls silent around an order: before it is sent, after it is taken, after part of it fills**
       {id: money-simcity-silent-broker-orders; outcome: fl; evidence: his-2026-12-14; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice}
-- [ ] **SimCity plays a broker that falls silent while a stop rests and while the desk recovers** (the operator, Mon 14 Dec, typed to #901: "are we using simcity to its fullest capability?"; FIRST-LIGHT; the second half).
-      Must be true: the same silent broker at the two remaining moments, while the stop rests and during recovery, and after each the desk holds no share without a stop and buys nothing twice.
-      Seen failing: the same four silences of 14 Dec.
-      Done when: the silent broker is drawn at all five moments, each promise holds, and the count of built cells rises by two more. Model: sonnet.
-      {id: money-simcity-silent-broker; outcome: fl; evidence: his-2026-12-14; after: money-simcity-silent-broker-orders, money-silent-place-read-back-recut, money-zoo-buy-replays-as-recorded; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice}
 - [ ] **SimCity refuses the order that places a stop** (the operator, Mon 14 Dec, typed to #901: "please card these"; FIRST-LIGHT).
       Must be true: the broker refusing a stop as it is placed is one of SimCity's faults, and after it no share is left unprotected without being named at once.
       Seen failing: 14 Dec, the table's refused order at the stop was not among its built cells.
