@@ -53,3 +53,25 @@ def test_each_crash_is_read_against_the_whole_capital_and_one_never_traded_throu
     assert judge_crash.gaps(book, held, CAPITAL, 1_000) == want
     with pytest.raises(ValueError, match="days held"):
         judge_crash.gaps(book, held[:3], CAPITAL, 1_000)
+
+
+def _grown(fall: float) -> judge_book.Book:
+    """A book grown five-fold by day 59, then falling `fall` of its peak over days 60-90."""
+    top = 5 * CAPITAL
+    rise = np.linspace(CAPITAL, top, 60)
+    down = np.linspace(top, top * (1 - fall), 31)[1:]
+    held = np.full(109, top * (1 - fall))
+    equity = np.rint(np.concatenate([rise, down, held])).astype(np.int64)
+    return judge_book.Book(tuple(equity.tolist()), np.zeros(200))
+
+
+def test_a_five_per_cent_fall_on_a_grown_account_reads_five_per_cent() -> None:
+    """The crash rung reads a fall from the account's peak: 5% on a five-fold book passes, 30%
+    is refused, and a book that never grew reads as before."""
+    from lab import judge_rung_crash as rung
+
+    named = [judge_crash.Crash("planted", 60, 90)]
+    assert rung.read(_grown(0.05), CAPITAL, named) is rung.Verdict.SURVIVED
+    assert rung.read(_grown(0.30), CAPITAL, named) is rung.Verdict.FAILED
+    assert rung.passes("crash-25", range(5), 1.0) == 0
+    assert rung.passes("crash-15", range(5), 1.0) == 5
