@@ -55,15 +55,18 @@ PLAYS: dict[Cell, Fault | None] = {
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
-#: The silent broker gives no end to its answer (TimeoutError) at four moments: the fault it plays
-#: on the first order and whether the broker had the order when it fell silent. While the stop
-#: rests, the buy is answered and its stop rests; the line's next buy meets the silence.
+#: The silent broker gives no end to its answer (TimeoutError) at all five moments: the fault it
+#: plays on the first order and whether the broker had the order when it fell silent. While the
+#: stop rests, the buy is answered and its stop rests; the line's next buy meets the silence.
+#: During recovery, the desk dies with the broker holding the buy; its restart meets the silence.
 RESTING: Cell = ("silent", "while resting the stop")
+RECOVERY: Cell = ("silent", "during recovery")
 SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     ("silent", "before transmit"): (None, False),
     ("silent", "after accept"): (None, True),
     ("silent", "after a part fill"): (Fault.PARTIAL, True),
     RESTING: (None, True),
+    RECOVERY: (Fault.RESTART, True),
 }
 BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
 
@@ -85,13 +88,19 @@ class _Silent(Pretend):
         self.silenced = True
         raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
 
+    def _link(self) -> None:
+        """The first call after a RESTART's crash meets the silence, never a broken link."""
+        if self._down:
+            self._down, self.silenced = False, True
+            raise TimeoutError("the broker gave no end to its answer at the desk's restart")
+
 
 def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     """The pretend broker set to play the cell on the archive's first line."""
     symbol = next(iter(archive)).symbol
     if cell in SILENCES:
         play, heard = SILENCES[cell]
-        breaks = set() if cell == RESTING else {symbol}
+        breaks = set() if cell in (RESTING, RECOVERY) else {symbol}
         faulted = {} if play is None else {symbol: play}
         return _Silent(archive, faulted, breaks, heard=heard, resting=cell == RESTING)
     play = PLAYS[cell]
@@ -122,7 +131,8 @@ def _steps(root: Path, broker: Pretend, order: Order, settings: Settings) -> tup
         played = book.send(root, broker, order, settings).blocker is Blocker.BROKER
     except Crash:  #: the desk hung up here: its note stays, the broker has the order
         played = True
-    book.send(root, broker, order, settings)
+    with suppress(TimeoutError):  #: a step that met the broker's silence ends; the next settles it
+        book.send(root, broker, order, settings)
     book.send(root, broker, order, settings)  #: asked once more: answered, never resent
     try:
         blocker = book.send(
@@ -144,12 +154,18 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         with suppress(book.Alarm, Stopped):  #: the first buy asked again: found, never resent
             book.send(root, broker, order, settings)
         return broke + [PROMISES[0]] * (broker.submitted().count(order.order_id) > 1)
-    if cell in SILENCES:
+    if cell in SILENCES.keys() - {RECOVERY}:
         return _silent(root, broker, order, settings)
     try:
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
-        return [f"{PROMISES[3]}: {alarm}"]
+        twice = [PROMISES[0]] * (broker.submitted().count(order.order_id) > 1)
+        return [f"{PROMISES[3]}: {alarm}", *twice]  #: an alarm never hides a buy sent twice
+    return _kept(root, broker, order, played=played, resumed=resumed)
+
+
+def _kept(root: Path, broker: Pretend, order: Order, *, played: bool, resumed: bool) -> list[str]:
+    """The promises the steps after the cell's fault broke, none when they kept them all."""
     broke = [] if played else ["the cell's fault was not played"]
     if broker.submitted().count(order.order_id) != 1:
         broke.append(PROMISES[0])
@@ -157,6 +173,8 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         broke.append(PROMISES[1])
     if not resumed or book.killed(root) is not None:
         broke.append(PROMISES[2])
+    if dict(broker.holdings()) != dict(broker.stops()):
+        broke.append(PROMISES[4])
     return broke
 
 
