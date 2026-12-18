@@ -564,3 +564,11 @@ The restart of the grid week job and the re-dating of its wait are runner ops, o
 ## 17 Dec - grid-trawl-board-pools-line-by-line (his "always go with recommended")
 
 `lab/trawl_board.py` `Pool`: the board step pools each line's whole surface into each setting's book as the line is judged, then lets the line's verdicts go (`del tried`), keeping only the trades and the journal's place; the generic row's carrier test reads back only the winning setting's verdict of each line (`trawl.reread`). Options: keep every line's verdicts (the four out-of-memory ends); re-judge each line twice (slow). Taken: pool and read back one setting. The grid-week restart and its re-dating are runner ops outside this claim, left to the runner as on 14 Dec.
+
+## 18 Dec - grid-week restart, again (his "please always go with recommended to avoid waiting for me to attend")
+
+Restarting the grid week job needs the runner's folder, and re-dating its wait needs `docs/PLAN.md`: both outside this lane's claim, so not acted on; left to the runner, as on 14 Dec.
+
+## 18 Dec - grid-trawl-board-memory-flat, its first step (his "always go with recommended")
+
+The board's `Pool` kept every setting's priced trades of every line until the end: the board's memory grew with the lines (job-trawl MemoryError 16 and 17 Dec). Now each setting keeps only `Figures` (its window, trades counted, gains summed in `basket.pool`'s order, its lowest stop); the spread about each mean is a second read of the lines, one at a time, so every pooled t is bit for bit `basket.pool`'s (a test pins it on 40 lines, and 120 lines peak as 40 do). Options: (a) running sums of squares, one pass: rejected, the t is not the same number; (b) keep compact gains: rejected, still grows with the lines; (c) two reads, chosen: the pooled rows' judging is read twice. Left for the box: the winning setting is still pooled whole (one setting of every line) because `lab/deflated.py` and `lab/luck.py` read every gain of a verdict (outside this claim); the t's arithmetic now has a second home beside `rung.mean_and_error` until `lab/rung.py` takes streamed figures (found, not fixed).

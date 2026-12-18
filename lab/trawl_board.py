@@ -31,21 +31,26 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from desk import orders
 from desk.lines import Line
-from lab import basket, batch, cell, deflated, luck, plateau, variants
+from desk.strategy import ARITHMETIC
+from lab import basket, batch, cell, deflated, luck, plateau, rung, variants
 from lab import verdict as five
-from lab.cell import Cell, Record
+from lab.cell import Cell, Key, Record
 from lab.folds import Walked
 from lab.plateau import Grid, Setting
 from lab.rung import Answer, Priced, Verdict
 from lab.spec import Spec
+
+if TYPE_CHECKING:
+    from lab.reproduce import Reproduction
 
 Walk = Callable[[Verdict], Walked[Verdict]]  #: a setting's folds, the in-sample before each
 Rerun = Callable[[Verdict], Verdict]  #: the same cell on the desk's engine
@@ -185,14 +190,16 @@ def generic_pooled(
     """The rule's one generic setting: its lines pooled setting by setting (`Pool`), the centre of
     the pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused
     as ticker-specific unless it passes by itself on LEAST_LINES lines. Only the centre's own
-    line by line verdicts are asked for, once (`at`: each line read again from its journal)."""
+    line by line verdicts are asked for, once (`at`: each line read again from its journal),
+    and pooled whole: the surface may hold its verdicts' figures only (`Pool`)."""
     if lines < LEAST_LINES:
         raise ValueError(f"row {row}: {lines} lines pooled, {LEAST_LINES} or more")
     centre = plateau.choose(grid, pooled)
-    out = _pooled(row, centre, len(pooled), trials, rerun)
+    each = at(centre.setting)
+    whole = replace(centre, verdict=basket.pool(list(each.values())))
+    out = _pooled(row, whole, len(pooled), trials, rerun)
     if not isinstance(out, Winner):
         return out
-    each = at(centre.setting)
     carrier = max(each, key=lambda n: (each[n].t is not None, each[n].t or 0))
     rest = [v for n, v in each.items() if n != carrier]
     if len(each) < LEAST_LINES or not basket.pool(rest).passed:
@@ -200,35 +207,97 @@ def generic_pooled(
     return replace(out, lines=len(each))
 
 
-class Pool:
-    """A row's one stop, its lines pooled setting by setting as each is judged: the line's
-    verdicts are let go at once, each setting keeping only its trades (the pooled book) and a
-    verdict stripped of them, and the line only its place in the journal (`again` reads it
-    back, for the one setting that wins)."""
+Again = Callable[
+    [Line, Collection[Setting]], Mapping[Setting, Verdict]
+]  #: a line's verdicts read back
 
-    def __init__(self, again: Callable[[Line, Setting], Verdict]) -> None:
+
+@dataclass
+class Figures:
+    """One setting's lines pooled so far, in figures that never grow with them: its window, its
+    trades counted, their gains summed in the order `basket.pool` sums them, its lowest stop."""
+
+    key: Key  #: the first line's
+    reproduced: tuple[Reproduction, ...]
+    start: date  #: the window, its earliest line's start to its latest line's end
+    end: date
+    trades: int = 0
+    total: Decimal = Decimal(0)
+    stop: Decimal | None = None  #: the one gain planted among them (`rung.planted`)
+
+    def add(self, verdict: Verdict) -> None:
+        """A line's verdict at this setting, counted and let go."""
+        made = verdict.key.cell
+        self.start, self.end = min(self.start, made.start), max(self.end, made.end)
+        with localcontext(ARITHMETIC):
+            for trade in verdict.trades:
+                self.trades, self.total = self.trades + 1, self.total + trade.gain
+                if trade.stopped is not None:
+                    self.stop = (
+                        trade.stopped if self.stop is None else min(self.stop, trade.stopped)
+                    )
+
+    def gains(self) -> tuple[int, Decimal]:
+        """The gains counted and their mean, the planted one last, as `rung.mean_and_error`."""
+        with localcontext(ARITHMETIC):
+            if self.stop is None:
+                return self.trades, self.total / max(self.trades, 1)
+            return self.trades + 1, (self.total + self.stop) / (self.trades + 1)
+
+    def verdict(self, spread: Decimal) -> Verdict:
+        """The pooled verdict with its trades let go: its t from the squared gaps to the mean."""
+        n, mean = self.gains()
+        t = None
+        with localcontext(ARITHMETIC):
+            if self.trades > 1:
+                if not spread:
+                    raise ValueError(f"{n} gains all of {mean}: no spread to judge them by")
+                t = mean / (spread / (n - 1) / n).sqrt()
+        first = self.key.cell
+        window = Cell(first.strategy, first.line, self.start, self.end, span=first.span)
+        key = replace(self.key, cell=window)
+        return Verdict(key, orders.BROKER, (), t, rung.decide(self.trades, t), self.reproduced)
+
+
+class Pool:
+    """A row's one stop, its lines pooled setting by setting as each is judged: a line's
+    verdicts are counted into each setting's `Figures` and let go, and the line keeps only its
+    place in the journal. The spread about each setting's mean is a second read of the lines,
+    one at a time (`again`), so the pooled t is the sum `basket.pool` makes, in its order."""
+
+    def __init__(self, again: Again) -> None:
         self.lines: list[Line] = []
         self._again = again
-        self._thin: dict[Setting, list[Verdict]] = {}
-        self._trades: dict[Setting, list[tuple[Priced, ...]]] = {}
+        self._figures: dict[Setting, Figures] = {}
 
     def add(self, line: Line, surface: Mapping[Setting, Verdict]) -> None:
         """Pool a line's whole surface; the caller then lets it go."""
         self.lines.append(line)
         for setting, verdict in surface.items():
-            self._thin.setdefault(setting, []).append(replace(verdict, trades=()))
-            self._trades.setdefault(setting, []).append(verdict.trades)
+            made = verdict.key.cell
+            first = Figures(verdict.key, verdict.reproduced, made.start, made.end)
+            self._figures.setdefault(setting, first).add(verdict)
 
     def pooled(self) -> dict[Setting, Verdict]:
-        """Each setting's lines pooled (`basket.pool`), once, at the end."""
-        return {
-            s: basket.pool([replace(t, trades=b) for t, b in zip(self._thin[s], book, strict=True)])
-            for s, book in self._trades.items()
-        }
+        """Each setting's lines pooled (`basket.pool`), its trades let go, once, at the end."""
+        means = {s: f.gains()[1] for s, f in self._figures.items()}
+        spread, read = dict.fromkeys(means, Decimal(0)), dict.fromkeys(means, 0)
+        with localcontext(ARITHMETIC):
+            for line in self.lines:
+                for s, verdict in self._again(line, means.keys()).items():
+                    read[s] += len(verdict.trades)
+                    for trade in verdict.trades:
+                        spread[s] += (trade.gain - means[s]) ** 2
+            if odd := {s: n for s, n in read.items() if n != self._figures[s].trades}:
+                raise ValueError(f"trades read back other than judged, by setting: {odd}")
+            for s, f in self._figures.items():
+                if f.stop is not None:  #: the planted gain, last, as `rung.planted` puts it
+                    spread[s] += (f.stop - means[s]) ** 2
+        return {s: f.verdict(spread[s]) for s, f in self._figures.items()}
 
     def at(self, setting: Setting) -> dict[str, Verdict]:
         """Each pooled line's own verdict at one setting, read back from its journal."""
-        return {f"{n.symbol}.{n.venue}": self._again(n, setting) for n in self.lines}
+        return {f"{n.symbol}.{n.venue}": self._again(n, (setting,))[setting] for n in self.lines}
 
 
 def _book(trades: Sequence[Priced]) -> list[tuple[date, float]]:

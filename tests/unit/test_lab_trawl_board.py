@@ -6,6 +6,7 @@ import gc
 import json
 import random
 import time
+import tracemalloc
 import weakref
 from collections import Counter
 from collections.abc import Mapping
@@ -32,6 +33,7 @@ from test_lab_rung import _walk as _prices
 from desk.lines import LINES, Line
 from desk.strategy import STRATEGIES
 from lab import (
+    basket,
     batch,
     cell,
     plateau,
@@ -328,6 +330,9 @@ class _Held(trawl_board.Pool):
     def at(self, setting: Setting) -> dict[str, Verdict]:
         return {f"{n.symbol}.{n.venue}": s[setting] for n, s in self.kept}
 
+    def pooled(self) -> dict[Setting, Verdict]:
+        return {s: basket.pool([k[s] for _, k in self.kept]) for s in self.kept[0][1]}
+
 
 def test_the_board_read_back_from_the_winners_journals_is_the_same_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -360,7 +365,7 @@ def test_the_board_read_back_from_the_winners_journals_is_the_same_file(
     assert json.loads(pooled_way)["generic"], "a winning pooled row is the one that reads back"
     stops = {c.strategy.partition("|")[2] for cells in planned.cells.values() for c in cells}
     assert set(reads.values()) == {1}  # held whole: each journal read once
-    assert set(twice.values()) == {1 + len(stops)}  # pooled: read again once per stop that won
+    assert set(twice.values()) == {1 + 2 * len(stops)}  # pooled: its spread, then its centre
 
 
 def _pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -397,7 +402,8 @@ def test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it(
         if symbol not in held:  # a line's first cell: every earlier line is pooled by now
             gc.collect()
             alive.append(sum(r() is not None for refs in held.values() for r in refs))
-        made = _world(symbol, 0.0004, len(held) - (symbol in held), record.key.cell.strategy)
+        seed = list(held).index(symbol) if symbol in held else len(held)  #: read back the same
+        made = _world(symbol, 0.0004, seed, record.key.cell.strategy)
         held.setdefault(symbol, []).append(weakref.ref(made))
         return made
 
@@ -406,3 +412,49 @@ def test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it(
     assert alive == [0] * len(lines)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert [(w["line"], w["kind"]) for w in board["generic"]] == [("ALL", "generic")]
+
+
+def _reading(short: dict[Setting, Verdict]) -> trawl_board.Pool:
+    """A pool whose lines read back as `short`, whatever was judged."""
+    return trawl_board.Pool(lambda _line, _settings: short)
+
+
+def test_a_pools_peak_is_the_same_for_three_times_the_lines_and_it_pools_as_the_slow_way() -> None:
+    """The pool keeps each setting's figures, never a line's trades: 120 lines peak as 40 do, and
+    each setting's pooled verdict and the generic row are the slow way's (`basket.pool`)."""
+    books = [_world("VUSA", 0.0008, seed) for seed in range(3)]
+    books = [
+        rung.verdict(b.key, (replace(b.trades[0], stopped=Decimal("-0.02")), *b.trades[13::13]))
+        for b in books
+    ]
+    lines = [replace(LINES[0], symbol=f"L{n:03}") for n in range(120)]
+    every = set(_at_each(books[0]))
+
+    def again(line: Line, settings: Any) -> dict[Setting, Verdict]:  # fresh, as a journal's read
+        book = books[int(line.symbol[1:]) % 3]
+        fresh = replace(book, trades=tuple(replace(p) for p in book.trades))
+        return {s: v for s, v in _at_each(fresh).items() if s in settings}
+
+    def peak(n: int) -> tuple[int, trawl_board.Pool, dict[Setting, Verdict]]:
+        pool = trawl_board.Pool(again)
+        gc.collect()
+        tracemalloc.start()
+        for line in lines[:n]:
+            pool.add(line, again(line, every))
+        pooled = pool.pooled()
+        top = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        return top, pool, pooled
+
+    small, pool, pooled = peak(40)
+    assert peak(120)[0] < small * 1.1
+    by_line = {f"{n.symbol}.{n.venue}": again(n, every) for n in lines[:40]}
+    slow = {s: basket.pool([by_line[n][s] for n in sorted(by_line)]) for s in every}
+    assert {s: replace(v, trades=()) for s, v in slow.items()} == pooled
+    said = trawl_board.generic_pooled("row", NINE, pooled, 40, pool.at, 1680, lambda v: v)
+    assert said == trawl_board.generic("row", NINE, by_line, 1680, lambda v: v)
+    for short in ({}, {s: replace(v, trades=v.trades[1:]) for s, v in by_line["L000.LSE"].items()}):
+        other = _reading(short)  # read back other than judged
+        other.add(lines[0], by_line["L000.LSE"])
+        with pytest.raises(ValueError, match="read back"):
+            other.pooled()
