@@ -15,12 +15,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import backfill, bars, command, quality, quality_rolloff, venues
+from desk import archive, backfill, bars, command, history, quality, quality_rolloff, venues
 from desk.gateway import Known, State
 from desk.lines import LINES, POLLED_LINES, STUDIED
 from desk.quality_kinds import Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
+from lab import headstart_days
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
 TODAY = date(2026, 11, 17)
@@ -133,8 +134,6 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     assert (
         backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
     )  # asked again once kept long
-    added = quality.monitor(path, [SPY], empty, empty, NOW, local=refuse)
-    assert "SPY: 3 sessions missing, the first 2026-11-10" in added
     half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
     said = quality.monitor(
         half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
@@ -798,3 +797,29 @@ def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_
     )
     assert said.startswith("quality: RED, ")
     assert f"step not reached: fill cells: {pair[1].symbol}" in said
+
+
+def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """His 17 Dec: the two databases are the sole source; the nightly gap fill (the runner's
+    `lab.headstart_days gaps`) asks the broker, then the free archive, and no old Stooq store."""
+    asked: list[tuple[str, date]] = []
+
+    def ask(name: str, answer: list[Bar] | None) -> backfill.Ask:
+        return lambda _l, d: asked.append((name, d)) or (answer or Refused(name))  # type: ignore[func-returns-value]
+
+    monkeypatch.setattr(backfill, "_broker", lambda _h, _n: ask("broker", None))
+    monkeypatch.setattr(backfill, "_archive", ask("archive", [bar(DAYS[2])]))
+    monkeypatch.setattr(headstart_days, "local", lambda *_: ask("old Stooq", [bar(DAYS[2])]))
+    monkeypatch.setattr(history, "recent", lambda _n, _h: lambda _l, _s: Refused("none"))
+    monkeypatch.setattr(archive, "five_pull", lambda _n: lambda _l, _s: Refused("none"))
+    monkeypatch.setattr(quality, "POLLED_LINES", (SPY,))
+    seeded(tmp_path, {DAYS[2]})
+    headstart_days.gaps(tmp_path, NOW)
+    assert "1 bars backfilled" in capsys.readouterr().out
+    assert asked == [("broker", DAYS[2]), ("archive", DAYS[2])]
+    assert bars.sources(tmp_path / bars.LIVE, SPY, bars.DAILY) == {
+        bars.Source.IBKR: len(DAYS) - 1,
+        bars.Source.BACKFILL: 1,
+    }
