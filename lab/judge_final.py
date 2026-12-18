@@ -80,8 +80,9 @@ class Vault:
         """The line's vault bars for the rule, once; a second read raises `VaultSeen`."""
         if (rule, line) in self.seen:
             raise VaultSeen(f"{rule} has read the vault of {line.symbol} once already")
+        got = list(self.door.vault(line))
         self.seen.add((rule, line))
-        return list(self.door.vault(line))
+        return got
 
 
 class Verdict(Enum):

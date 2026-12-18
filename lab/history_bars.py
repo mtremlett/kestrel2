@@ -83,7 +83,9 @@ def reader(home: Path, *, sealed: bool = False) -> Bars:
 
 
 @overload
-def reader(home: Path, span: str) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
+def reader(
+    home: Path, span: str, *, sealed: bool = False
+) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
     """Each line's bars of the span named."""
 
 
@@ -99,6 +101,8 @@ def reader(
     if span not in READS:
         raise ValueError(f"{span!r} is no span the ladder reads: one of {', '.join(READS)}")
     path = database(home)
+    if sealed and span != bars.DAILY:
+        raise ValueError(f"{span!r}: only the daily door can be sealed from the vault")
     if span == bars.DAILY:
         return Daily(path, sealed)
     until = datetime.combine(ladder.END + timedelta(1), time(), UTC)

@@ -213,6 +213,8 @@ def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_pat
         opened.days(line, [Bar(d, close, close, close, close, 0) for d in days])
     search = history_bars.reader(tmp_path, sealed=True)
     assert max(b.day for b in search(line)) == days[-1] - history_bars.VAULT
+    with pytest.raises(ValueError, match="sealed"):
+        history_bars.reader(tmp_path, bars.FIVE, sealed=True)
     vault = judge_final.Vault(history_bars.Daily(history_bars.database(tmp_path)))
     got = vault.read("rule", line)
     assert got and min(b.day for b in got) > days[-1] - history_bars.VAULT
