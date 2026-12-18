@@ -53,7 +53,7 @@ def mark_for(base: float, years: int, settings: tuple[int, ...]) -> float:
     a result), and never under the mark raised by every setting tried."""
     tried = judge_tries.count([judge_tries.Try("setting", (("n", n),)) for n in settings])
     over_all = NormalDist().inv_cdf(1 - judge_tries.CHANCE / tried)
-    return max(base * (MARK_YEARS / years) ** 0.5, over_all)
+    return float(max(base * (MARK_YEARS / years) ** 0.5, over_all))
 
 
 def fitted(
