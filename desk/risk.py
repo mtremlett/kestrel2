@@ -87,12 +87,12 @@ BUYS_PER_LINE_PER_DAY = 3
 
 def lines_bought_too_often(fills: tuple[Fill, ...]) -> tuple[str, ...]:
     """The lines one day's filled buys bought more than BUYS_PER_LINE_PER_DAY times, sorted.
-    A sale is no buy and takes none back."""
-    counts: dict[str, int] = {}
+    A buy is an order: its partial fills count once. A sale is no buy and takes none back."""
+    orders: dict[str, set[str]] = {}
     for f in fills:
         if f.quantity > 0:
-            counts[f.symbol] = counts.get(f.symbol, 0) + 1
-    return tuple(sorted(s for s, n in counts.items() if n > BUYS_PER_LINE_PER_DAY))
+            orders.setdefault(f.symbol, set()).add(f.order_id)
+    return tuple(sorted(s for s, ids in orders.items() if len(ids) > BUYS_PER_LINE_PER_DAY))
 
 
 def event_limit(events: tuple[str, ...]) -> str | None:
