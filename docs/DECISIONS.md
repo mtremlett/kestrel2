@@ -1980,10 +1980,9 @@ with the cap at 220, `test_the_rulebooks_stay_short` failed; at 221 it passed.
 
 His ruling in chat (Sun 22 Nov 14:1x): "CANON B6 is correct, but, when the ladder testing is taking so
 long then we need to revise this ruling... run these strategies to test the desk whilst we wait for the
-ladder to finish." The ladder will not finish before about Wed to Thu. Options: (a) wait for the ladder,
-which leaves the desk's intraday path untested on paper for days; (b) let the collated rules trade at the
-desk's normal size, which would read as evidence and risk the desk's book; (c) DECIDED: a machinery test,
-inside the existing safety design. CANON B6 gains the one line (merged with its promotion line, 198 lines).
+ladder to finish." Options: (a) wait, the intraday path
+untested on paper for days; (b) the rules at the desk's size, read as evidence and risking its book;
+(c) DECIDED: a machinery test inside the existing safety design. CANON B6 gains one line.
 
 What (c) is, and the check that fails on each breach (`tests/unit/test_running_intraday.py`,
 `test_the_zoo_is_off_by_default_and_trades_one_share_labelled_only_behind_its_switch`):
@@ -2004,19 +2003,15 @@ What (c) is, and the check that fails on each breach (`tests/unit/test_running_i
   desk's four new lines or its loss limits (`test_day_standing.py`, driven red both ways). The gate also
   counts a buy's holdings and room by side (`book.side`), so the zoo's holdings never fill the desk's five;
   a sale meets the whole book, so go flat (the second kill level) still sells every zoo share.
-BLIND REVIEW (A6 step 6, a fresh reviewer given only the diff and this claim): BLOCKING, the zoo and the
-desk shared the gate's five holdings; fixed by `book.side` (test seen red without it). Also fixed: two zoo
-rules stacking a line in one bar (the book is read afresh for each rule), zoo orders sized with the zoo's
-allowance, the day's rates kept first in the intraday round. Accepted as approximate, with one share each
-worth pence: the zoo's pounds are taken from the day its round trip closes (a zoo line held overnight shifts
-a day's split), and the hourly line counts a refusal's own '; ' as an order. The reviewer's re-check of the
-fixes found one more BLOCKING issue (go flat could not sell zoo shares through `book.side`); fixed, test seen red.
+BLIND REVIEW (A6 step 6): two BLOCKING, both fixed in `book.side`, tests seen red: the zoo and the desk shared
+the gate's five holdings; go flat could not sell zoo shares. Also fixed: two rules stacking a line in a bar, zoo
+sizing, the day's rates first. Accepted (pence a share): zoo pounds dated by the round trip's close; the hourly
+line counts a refusal's '; ' as an order.
 - NEVER A-GATE, NEVER PROMOTED: zoo names are never in `STRATEGIES` or `intraday.RULES`
   (`test_intraday_zoo.py`), and promotion reads only its candidates' own fills (`lab/promotion.py`).
-Scope for Mon 23 Nov: the zoo's seven day-trading rules (5- and 15-minute bars) on the zoo's lines. Owed:
-the zoo's thirteen daily rules (they need the daily round, `desk/day.py`), and the Grimes AG catalogue
-(no AG rule exists as code yet). Guard proven (A7): with `zoo` defaulting to True the test failed at its
-first assert; with the one-share cap removed it failed (23 shares bought, not 1).
+Scope for Mon 23 Nov: the seven day-trading rules (5- and 15-minute bars); later the thirteen daily rules
+(need `desk/day.py`) and the Grimes AG catalogue. Guard proven (A7): red with `zoo`
+on by default, and with the one-share cap removed (23 shares bought, not 1).
 
 ## 22 Nov - Grimes's ten setups join the zoo as a paper MACHINERY TEST (his "both now")
 
@@ -3834,3 +3829,10 @@ Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_t
 His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words. Options: raise (chosen, his word).
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
 - His words, Fri 18 Dec 08:4x: "yes to a second RUNGS session for cards 3 and 5". slots_per_lane rungs 2, files apart from cards 1 and 2; back to 1 once both land. Check: test_each_lane_runs_one_session.
+
+## 2026-12-18 - Deep SimCity re-runs by day after its fix; a stale record is not DESK DOWN
+His words, Fri 18 Dec 08:24: "elite desk recommendations ? if it means we can build the desk sooner then yes. yes to all your root fixes register recommendations."
+(a) Once a fix to its watched files lands on main, a red deep SimCity run starts again by day: BELOW_NORMAL, 01:30-23:00 UK, never in the London 08:00-08:30 or US 14:30-15:00 opens; one run per fix; a green run ends them; the night run unchanged (runner 5f2bb41, canon A3).
+Check: drive: drive_deepbyday
+(b) The stop gate and pages tell trading stopped (a halt, the kill switch, a failed desk-day or conformance run: DESK DOWN) from a stale control record (pre-flight NOT READY, no halt: paged and its lane's session started, never DESK DOWN).
+Check: drive: drive_deskdown
