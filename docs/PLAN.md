@@ -611,7 +611,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Must be true: a link lost after the broker accepts an order, and a cancel answered late or for an order the broker no longer knows, are played after a part fill and at the stop; nothing is bought twice and no share is bare.
       Seen failing: 10 and 14 Dec, links were lost on the paper broker.
       Done when: each is drawn at its moments, each promise holds, and the count of built cells rises. Model: sonnet.
-      {id: money-simcity-link-and-late-cancel; outcome: fl; evidence: his-2026-12-14; after: money-pretend-refuses-a-stop; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_lost_link_and_a_late_cancel_never_buy_twice}
+      {id: money-simcity-link-and-late-cancel; outcome: fl; evidence: his-2026-12-14; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_lost_link_and_a_late_cancel_never_buy_twice}
 - [ ] **SimCity plays two faults in one day, and a price that jumps past a stop** (the operator, Mon 14 Dec, typed to #901: "please card these"; FIRST-LIGHT).
       Must be true: one drawn day can hold two faults together, and a price that opens beyond a resting stop; the desk's promises hold and any day that breaks one is named with the seed that replays it.
       Seen failing: 14 Dec, each drawn day held at most one of the built faults.
