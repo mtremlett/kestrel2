@@ -156,9 +156,10 @@ def pretend_pair(cells: Sequence[Cell], archive: Mapping[Line, Sequence[Bar]]) -
     for cell, line in zip(cells, archive, strict=True):
         if cell not in PLAYS:
             raise NotImplementedError(f"fault matrix cell {cell} cannot be paired")
-        if PLAYS[cell] is not None:
-            faulted[line.symbol] = PLAYS[cell]
-        if PLAYS[cell] in (None, Fault.PARTIAL):
+        play = PLAYS[cell]
+        if play is not None:
+            faulted[line.symbol] = play
+        if play in (None, Fault.PARTIAL):
             breaks.add(line.symbol)
     return Pretend(archive, faulted, breaks)
 

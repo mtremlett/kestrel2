@@ -214,16 +214,8 @@ def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
 
 
 def test_two_faults_on_two_lines_in_one_day_buy_each_once_and_keep_every_promise_recut(
-    tmp_path,
-):
-    from datetime import date
-    from decimal import Decimal
-
-    from desk import simcity_faults as faults
-    from desk.lines import Line
-    from desk.orders import Order, Settings
-    from desk.store import Bar
-
+    tmp_path: Path,
+) -> None:
     first, second = Line("A", "LSE", "GBP", 1), Line("B", "LSE", "GBP", 1)
     day = date(2025, 11, 10)
     bar = Bar(day, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1)
@@ -232,8 +224,8 @@ def test_two_faults_on_two_lines_in_one_day_buy_each_once_and_keep_every_promise
     prices = tuple(map(Decimal, (50, 1, 45)))
     orders = (Order("o-a", first, 10, *prices), Order("o-b", second, 10, *prices))
 
-    def lived(root, plant):
-        broker = faults.pretend_pair(cells, archive)
+    def lived(root: Path, plant: bool) -> tuple[list[str], Pretend]:
+        broker: Any = faults.pretend_pair(cells, archive)
         broker.open(day)
         if plant:
             broker.report = lambda _: None
