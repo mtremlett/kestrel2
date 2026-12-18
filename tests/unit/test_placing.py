@@ -15,7 +15,7 @@ import pytest
 from test_paper import FLAT, WAITS, Said, _account, _but, _gateway, _order, _wire
 from test_reports import AAPL, BOUGHT, BUY, CUT, DONE, END, FEE, IITU, LISTED, SMGB
 
-from desk import book, kill, paper, placing
+from desk import book, kill, paper, placing, strategy
 from desk.broker import Broker, Disconnected, Fill, Report
 from desk.listing import Listing
 from desk.orders import Order, Refused, Sale
@@ -566,3 +566,26 @@ def test_the_kill_switch_a_sale_and_a_stops_move_each_read_one_cancel_answer_and
     with pytest.raises(Refused, match="could not be cancelled: still working") as sold:
         _paper(_ready(tmp_path)).place(SALE)
     assert sold.value.__cause__ is None
+
+
+def test_a_buy_by_the_five_is_placed_with_no_stop_and_a_zoo_buy_keeps_its_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broker, old = _paper(_ready(tmp_path)), _order("7", "SELL STP", "b-stop", "PreSubmitted")
+    for name in (*strategy.STRATEGIES, "zoo_down"):
+        fid, by = f"20261113-{name}-IITU", str(paper.ZOO_CLIENT if "zoo" in name else 222)
+        dealt = [*_order("41", "BUY MKT", fid, "Submitted", client=by)]
+        dealt += [_order("41", "BUY MKT", fid, "Filled", 0, client=by)[1]]
+        did = [[_but(DONE, 22, fid), ("102",)], [_but(_but(BOUGHT, 26, fid), 22, by), END]]
+        rests = _order("42", "SELL STP 3600.0", f"{fid}-stop", "PreSubmitted", client=by)
+        old_too = [(_account([HELD], *old), _account([LOTS], *old))] * (by == "222")
+        for was, after in [(EMPTY, BARE if old_too else _account([HELD], *rests)), *old_too]:
+            sent = _gateway(monkeypatch, [], was, dealt, after, *did, after)
+            assert broker.place(replace(BUY_IT, order_id=fid)).fills == (
+                replace(FILL, order_id=fid),
+            )
+            # the five's buy goes alone, no stop sent after it, and an older one is left as it is;
+            # a zoo buy goes with its stop behind it, and the line is left under that one
+            stop = _msg(AT_STOP | {1: "42", 26: f"{fid}-stop", 28: "41"}) * (not old_too)
+            buy = _msg({16: "BUY", 26: fid} | ({} if old_too else {27: "0"})) + stop
+            assert sent == [b"", ACCOUNT, buy, *ASKED, ACCOUNT]

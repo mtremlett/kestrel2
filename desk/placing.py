@@ -36,6 +36,7 @@ from desk.placing_parts import ASKED, OVER, Ended
 from desk.placing_parts import GONE as GONE
 from desk.placing_parts import NotCancelled as NotCancelled
 from desk.placing_parts import Stop as Stop
+from desk.strategy import STRATEGIES
 
 MARKET = ("MKT", "", "", "DAY")  #: an order's kind: at the market, no price, for the day
 SHUT_SECONDS = 3  #: the fill wait of a rehearsal's account: the market is shut, nothing can fill
@@ -63,6 +64,12 @@ def _working(order: Resting) -> bool:
     return not reports.stop_to_sell(order) and order.state not in OVER | ASKED
 
 
+def _stopless(order: Order | Sale) -> bool:
+    """Whether a buy is one of the five daily strategies' (strategy.STRATEGIES, its id's middle
+    part), which rest no stop: the ladder judges the five with none (RB-199, his 18 Dec)."""
+    return isinstance(order, Order) and order.order_id.split("-")[1:2] in [[n] for n in STRATEGIES]
+
+
 def _with(listed: Listing, order: Order) -> Stop:
     """The stop a buy goes with: its shares, at the order's stop put onto the broker's step
     and unit, under the order's id and "-stop"."""
@@ -87,8 +94,8 @@ def _place(
     for as long as an order is given to fill (paper.FILL_SECONDS): the order is then not over
     (None), and is the desk's to cancel. A gateway that hangs up first is an error: the order
     may have arrived. A buy that leaves the line short or flat (alone) goes without a stop,
-    as a sale does: a stop on no shares could fire as a fresh short sale. The moments it was sent,
-    accepted and filled are taken down (times)."""
+    as a sale does: a stop on no shares could fire as a fresh short sale; so does a buy of the
+    five (_stopless). The moments it was sent, accepted and filled are taken down (times)."""
     wire = times.watch(wire)
     first, ref, shares = paper.start(wire, send, door), order.order_id, order.quantity
     number, numbers = str(first), [str(first)]
@@ -226,7 +233,7 @@ class Paper:
             return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
         was, before = self._before(listed, order)
-        alone = isinstance(order, Sale) or was + order.quantity <= 0
+        alone = isinstance(order, Sale) or was + order.quantity <= 0 or _stopless(order)
         new = None if alone else new
         ref, times = order.order_id, order_times.Times(self._stamp, self._door.client)
         try:
@@ -239,9 +246,7 @@ class Paper:
                 last = self._cancelled_in_silence(number, ref, isinstance(order, Sale))
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
-            if (
-                silent and last in GONE
-            ):  #: the broker found it working, and cancelled it for the desk
+            if silent and last in GONE:  #: the broker found it working, cancelled for the desk
                 report = _withdrawn(report, _wait(self._door), order)
             moved = sum(fill.quantity for fill in report.fills)
             held, stops = on(paper.read(self._door), listed, self._door)
@@ -257,7 +262,8 @@ class Paper:
             raise
         finally:
             times.keep(self._root, ref)
-        self.settle(listed, held, stops, parts.due(before, held, moved, new))
+        due = before if _stopless(order) else parts.due(before, held, moved, new)
+        self.settle(listed, held, stops, due)  #: a five's buy leaves any stop for its own shares
         if report.reason is None or not notices:
             return report
         return replace(report, reason=f"{report.reason}; it said: {'; '.join(notices)}")
