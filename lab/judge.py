@@ -5,6 +5,7 @@ written. No real prices start while an answer is empty or wrong."""
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
@@ -12,7 +13,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_inputs, judge_rung
+from lab import judge_final, judge_inputs, judge_rung
 from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
@@ -69,6 +70,38 @@ def go(rungs: tuple[Rung, ...], table: dict[str, Column], real: Callable[[], obj
     if found:
         raise ValueError("door shut: " + "; ".join(found))  #: each fault names rung and market
     return real()
+
+
+FINAL_RATES = (("none", 2, 10), ("rides", 200, 12))  #: per 200 worlds: most passed, most at a trial
+Asked = Callable[
+    [str, int], tuple[bool, bool, tuple[str, ...]]
+]  #: passed, trial or better, refused
+
+
+def final_door(worlds: int, ask: Asked, real: Callable[[], object]) -> object:
+    """Start real prices only when the whole ladder's final answers hold the frozen rates on
+    `worlds` planted strategies of each kind; else shut, naming the rung that refused most. A rung
+    that gives no answer is the ask's own fault, raised by name."""
+    missed: list[str] = []
+    for kind, top, trial in FINAL_RATES:
+        got = [ask(kind, s) for s in range(worlds)]
+        passed, reached = sum(g[0] for g in got), sum(g[1] for g in got)
+        if passed > -(-top * worlds // 200) or reached > -(-trial * worlds // 200):  #: scaled up
+            by_rung = Counter(r for g in got for r in g[2])
+            named = by_rung.most_common(1)[0][0] if by_rung else "none refused"
+            said = f"{kind}: {passed} passed, {reached} at a trial or better"
+            missed.append(f"{said}; most refused by {named}")
+    if missed:
+        raise ValueError("door shut: " + "; ".join(missed))
+    return real()
+
+
+def ask_final(kind: str, seed: int) -> tuple[bool, bool, tuple[str, ...]]:
+    """One planted strategy of a kind, its whole-ladder final answer as the door reads it."""
+    own, named = judge_final.crashed(seed, 0.0)
+    got = judge_final.answer(judge_final.riding(seed) if kind == "rides" else own, named, seed)
+    better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
+    return got.verdict is judge_final.Verdict.PASSED, got.verdict in better, got.refused
 
 
 READER: Callable[..., judge_inputs.Refusal | None] = judge_inputs.refusal  #: the units reader
@@ -260,6 +293,7 @@ def render(table: Board) -> str:
 WRITTEN: tuple[Rung, ...] = tuple(p.rung for p in PLACED)  #: the rungs the board asks of strategies
 DOOR_COLUMNS: dict[str, Column] = judge_rung.columns(PLACED) | {s.name: s.column for s in SIDED}
 WEAK_SAID = {s.name: s.weak for s in SIDED if s.weak}  #: the row says so
+FINAL_WORLDS = 40  #: planted strategies of each kind the door asks the whole ladder of
 PROBES = judge_rung.probes()  #: the markets the board shows a strategy on
 
 
@@ -287,7 +321,11 @@ def main(argv: list[str]) -> int:
     go(
         WRITTEN,
         DOOR_COLUMNS,
-        lambda: sys.stdout.write(f"door open: {len(WRITTEN)} rungs" + chr(10)),
+        lambda: final_door(
+            FINAL_WORLDS,
+            ask_final,
+            lambda: sys.stdout.write(f"door open: {len(WRITTEN)} rungs" + chr(10)),
+        ),
     )
     return 0
 

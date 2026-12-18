@@ -732,3 +732,25 @@ def test_an_edit_to_one_rung_judges_only_that_rung_and_a_killed_pass_judges_noth
     monkeypatch.setattr(Path, "read_text", edited)
     assert run(tmp_path / "cut") == whole
     assert {rung for _, rung in asked} == {"years"}
+
+
+def test_the_door_for_real_prices_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_answers(  # noqa: E501 the card names it
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Open on the shipped rungs; shut naming the rung left silent; shut, naming the rung that
+    refused most, when a frozen rate is missed."""
+    CALLS.clear()
+    assert judge.final_door(10, judge.ask_final, _real) == "judged" and CALLS == ["started"]
+    shipped = judge_final.asked
+    monkeypatch.setattr(
+        judge_final, "asked", lambda *a: {k: v for k, v in shipped(*a).items() if k != "walk"}
+    )
+    monkeypatch.setattr(judge_final, "market_of", lambda _: judge_final.Said(True))
+    with pytest.raises(judge_final.Silent, match="walk"):
+        judge.final_door(10, judge.ask_final, _real)
+    monkeypatch.undo()
+    monkeypatch.setattr(judge_final, "market_of", lambda _: judge_final.Said(True))  # a ride passes
+    monkeypatch.setattr(judge, "FINAL_RATES", (("rides", 200, 0),))
+    with pytest.raises(ValueError, match=r"door shut: .*most refused by \w+"):
+        judge.final_door(10, judge.ask_final, _real)
+    assert CALLS == ["started"]
