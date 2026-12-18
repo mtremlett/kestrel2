@@ -3,6 +3,7 @@ line at fault at the day's check or the recovery is parked alone (pattern 20).""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -274,13 +275,17 @@ def test_a_desk_stop_one_share_short_is_put_right_beside_the_zoos_shares_and_und
     )
     both = [fill("e1", older, quantity=24), zoo_fill]
     two = [fill("e1", older, quantity=20), fill("e2", newer, quantity=4)]
-    short = lambda ref, left: _order("7", "SELL STP", f"{ref}-stop", "PreSubmitted", left)  # noqa: E731
-    for name, held, fills, stops, rests in (
+
+    def short(ref: str, left: int) -> tuple[Sequence[str], Sequence[str]]:
+        return _order("7", "SELL STP", f"{ref}-stop", "PreSubmitted", left)
+
+    cases: list[tuple[str, int, list[Fill], Any, list[Any]]] = [
         ("beside", 25, both, (*short(older, 23), *zoo_stop), [tp.RESTS, [tp.ENDED_7]]),
         ("older", 24, two, short(older, 23), [tp.RESTS, [tp.ENDED_7]]),
         ("matching", 25, both, (*short(older, 24), *zoo_stop), []),
         ("zoo's own", 1, [zoo_fill], zoo_stop, []),
-    ):
+    ]
+    for name, held, fills, stops, rests in cases:
         root = tmp_path / name
         kill.drill(root, MON)
         book._record(root, fills)
