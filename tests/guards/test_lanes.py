@@ -194,7 +194,7 @@ def test_each_lane_runs_one_session() -> None:
     slots: dict[str, int] = _budget()["slots_per_lane"]
     lanes = sorted(manifest()["lanes"])
     assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
-    ruled = {"rungs": 2}  # his Fri 18 Dec, quoted in docs/DECISIONS.md; only ever falls back to 1
+    ruled = {"rungs": 2, "money": 2, "paper": 2}  # his Fri 18 Dec (rungs 08:4x; money, paper 18:56:59), quoted in docs/DECISIONS.md; only ever falls back to 1
     many = {lane: n for lane, n in slots.items() if not 0 <= n <= ruled.get(lane, 1)}
     assert not many, f"a lane runs one session at most, none when stood down: {many}"
 

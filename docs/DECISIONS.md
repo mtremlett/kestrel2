@@ -888,10 +888,6 @@ request without one. The runner also refuses to land a pull request whose `Claim
 not the claim it gave, and reads the worst of the two "check" runs (the push's and the pull
 request's), since only the pull request's can read the claim.
 
-**The shared documents.** Superseded: a session's PR carries `Ticks:`; the runner writes the plan (CLAUDE.md).
-
-**The machine.** Superseded 10 Dec: one session a lane (BUDGET.json `slots_per_lane`).
-
 **Driven (canon A7).** The guard: 26 cases in a scratch clone, each failing for its stated
 reason, among them a change outside the claim, STATUS without claiming it, a pull request
 with no claim or two, a claim in a bullet, duplicate ids, an `after` naming nothing or
@@ -3837,3 +3833,4 @@ Check: drive: drive_deepbyday
 (b) The stop gate and pages tell trading stopped (a halt, the kill switch, a failed desk-day or conformance run: DESK DOWN) from a stale control record (pre-flight NOT READY, no halt: paged and its lane's session started, never DESK DOWN).
 Check: drive: drive_stalecontrol
 - 18 Dec, His words: "re-measure the marks on the full seven-rung ladder, using planted markets only, before any real price is seen ... i agree" (O460: card 4 re-measured, three corrections; no edge 0 of 200); "raise the cap to 50" (max_open_plan_boxes 50, AHEAD 10 a lane; restored after a card PR cut it to 39; 12:05 "yes to the guard lock": test_ratchets floor); "let us fix this and be faithful to the strategy logic" and, of the index filter, "i agree" (the five trade their published rules whole: no stop, thirds, trail or index gate of the desk's; the gate and kill switches stand). Check: test_lab_judge_rates, test_ratchets, test_orders.
+- His words, Fri 18 Dec 18:56:59: "yes: MONEY and PAPER get 2 slots". slots_per_lane money 2, paper 2. Check: test_each_lane_runs_one_session.
