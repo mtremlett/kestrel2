@@ -1757,6 +1757,8 @@ his PC with the desk's own client id (222), never 4001.
       {id: paper-died-runs-shares-booked-from-its-trail; outcome: fl; files: desk/conformance.py, desk/conformance_parts.py, desk/order_times.py, tests/unit/test_conformance_settle.py; evidence: his-2026-12-18; check: tests/unit/test_conformance_settle.py::test_shares_a_died_run_bought_whose_stop_was_since_cancelled_are_booked_from_its_own_kept_fills}
 - [ ] **When the desk looks up an order by its number, each of the broker's three answers gets the same 120 seconds as the order's own fill, so a slow gateway no longer pulls conformance's kill switch over an order that had filled** Must be true: when the desk looks up an order by its number, it asks for the open orders, the ended orders and the day's fills, and it gives each of the three as long as an order gets to fill. A rehearsal still gets its own short wait. An order that filled in full is still reported as filled in full. Seen failing: on 18 Dec at 10:28 UTC, conformance's switch was pulled when a 30-second look-up ran out on a VHYG sale that had in fact filled. At 12:22 UTC the same thing happened on an IDTL buy, and London's order tests were lost for about two and a half hours (root-blocker rows 204 and 208, his 11:42:03 "yes to all"). Done when: the test watches the three answers of a look-up for an order that filled in full and sees each asked with the 120-second fill wait. Measured on main: each of the three is given no wait, so it falls back to the 30-second account read, at f2b74b53. This re-cuts the set-aside paper-lookup-takes-the-orders-own-wait, which the card-ready gate refused for having no measured figure. Like that card, it replaces the set-aside paper-silent-buy-settled-by-the-account, whose premise was false: the buy's own silence is already settled by the account, and the 30 seconds was the look-up.
       {id: paper-lookup-given-the-fill-wait-measured; outcome: fl; files: desk/placing.py, tests/unit/test_placing.py; evidence: his-2026-12-18; check: tests/unit/test_placing.py::test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_each_of_the_three_answers}
+- [ ] **URGENT day-2026-12-18: when a conformance run died after its buy and an earlier run had bought and sold the same line out, the shares the broker holds are still booked once into its own book from its own record, so the paper day counts** Must be true: after a conformance run that died after its buy, the next run's book holds exactly the shares the broker holds on that line, even when the run's kept record also holds an earlier run's buy and its sale of the same line. A sale is told from a buy, so an earlier round trip never hides a stray share. The shares are booked once, never twice, however many times the catch-up step runs. Seen failing: the paper day of 18 Dec did not count, as the desk's check named NVDA and VUSA held at the broker beside the desk's book; FIRST-LIGHT stays 0 of 10, and the same fault stopped the 17 Dec day. Today a line with an earlier buy, its sale and a new buy all in the kept record books nothing, because the earlier buy and sale are added to the new buy and the total no longer equals what the broker holds. Done when: the test plants an earlier buy of 50, its sale of 50 and a new buy of 50 on one line, runs the catch-up step twice, and sees the book hold 50 once; today it holds 0.
+      {id: paper-orphan-round-trip-told-from-its-sale; outcome: fl; goal: FL; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py; evidence: his-2026-12-18; check: tests/unit/test_conformance_settle.py::test_every_way_a_conformance_run_can_end_leaves_the_shares_booked_once_from_its_own_trail}
 
 ## Phase 4 — the ladder
 
@@ -2691,30 +2693,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
 - [x] **A rule still holding its one buy at the window's end says so, never "0 trades judged"**
       {id: rungs-held-open-said; outcome: ag; evidence: ladder-epon-2026-12-10-soup-held-open; after: rungs-no-trade-is-thin; files: lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_still_holding_its_only_buy_at_the_windows_end_says_so_in_its_thin_reason}
-- [x] **Every zoo line gets his hand signals, by each of its zoo rules** (his Thu 10 Dec 17:2x "i need zoo to send me
-      manual signals", again Fri 11 Dec 09:0x: buy, sell and TP1 to TP3 across the zoo's tickers and rules; its orders stood down
-      08:59; folds in money-zoo-signals-to-him, which would have built a second voice in `desk/day_zoo.py`): `lab/hand_signals.py`
-      reads only `universe.WATCHLIST`, 23 lines holding 10 of the zoo's 19, so 9 zoo lines never signal. Its lines become
-      WATCHLIST and `intraday.zoo_lines()` together, each once; a zoo line is read by its chosen rule and by the zoo's daily rules
-      (`intraday.ZOO_DAILY`), each event naming its rule. No order is sent. Gate, written first: a zoo line off WATCHLIST whose
-      zoo rule buys on its newest finished bar tells one BUY naming the line and the rule; a line on both lists is read once.
-      Model: sonnet.
+- [x] **Every zoo line gets his hand signals, by each of its zoo rules**
       {id: rungs-hand-zoo-all-lines; outcome: fl; evidence: his-2026-12-10; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_zoo_line_off_the_watchlist_gets_its_zoo_rules_signal}
-- [x] **A hand signal names its price, stop, three targets and its rule** (his Fri 11 Dec 09:0x: manual buy, sell and TP1 to
-      TP3 signals he can trade by hand; today's line, O239's 'the action, the ticker and the price, nothing else', leaves him
-      without the stop or targets the signal already holds): `Signal.said` for a BUY names the price, the stop
-      (`Signal.stop`), TP1, TP2 and TP3 (`Signal.targets`) and the rule; a TP or SELL names its price and the rule. Each event
-      is still told once (`tell`'s delivered names), in the line's own currency sign. His words replace O239's one line.
-      Gate, written first: a BUY of VUAG at 100.00 with its stop at 96.00 says the stop, 104.00, 108.00 and 112.00 and its rule;
-      the same run again tells nothing. Model: haiku.
+- [x] **A hand signal names its price, stop, three targets and its rule**
       {id: rungs-hand-message-full; outcome: fl; evidence: his-2026-12-11; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py; check: tests/unit/test_lab_hand_signals.py::test_a_buy_signal_names_its_stop_three_targets_and_its_rule}
-- [x] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar** (red
-      record: #2217, #2353, the basket's own date lookup; pattern 18's debt, 'the basket on the one calendar'; root-blocker row 20
-      (notes register); his Fri 11 Dec 11:47): `basket.days` takes the market's bars as its calendar, so a session whose market bar
-      is missing reads as a shut day and the sale's pounds land silently on the next bar. Root: `booked` asks `venues.sessions` for
-      the market's venue; a sale on a shut day books to the next session, a sale on a session without its bar is a named hole
-      that leaves that cell out. Gate, written first: ISF missing its bar on an open London Tuesday makes a Tuesday sale a hole
-      naming ISF and the day; a sale on Easter Monday books to Tuesday. Model: sonnet.
+- [x] **The basket books a sale on its venue's calendar, so a missing market bar is a named hole, never the next bar**
       {id: rungs-basket-one-calendar; outcome: ag; evidence: his-2026-12-11; files: lab/basket.py, tests/unit/test_lab_basket.py; check: tests/unit/test_lab_basket.py::test_a_sale_on_a_session_whose_market_bar_is_missing_is_a_named_hole_never_the_next_bar}
 - [x] **The register of trials is read a line at a time, never whole** (red record: pattern 26, the ladder held 12.8 GB re-reading
       every verdict at start, EPON idle nine hours on 21 Nov; R-RUNNER-432, the stores streamed, ladder first; root-blocker row 28
