@@ -356,6 +356,9 @@ def _disagreed(
     finding, raised, the switch left off (one line never stops the rest). Else, or a place failed
     unknown (an order the broker may hold), the kill switch is pulled, Alarm raised."""
     disagrees = reach(error, sent=True) is Reach.LINE
+    buy_silence = isinstance(error, TimeoutError) and isinstance(order, Order)  #: not a sale
+    if buy_silence and (held := _looked_for(broker, order)) is not None:
+        return held  #: silence, but the broker holds the order: known, the next collect books it
     unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
@@ -370,6 +373,15 @@ def _disagreed(
     halt.stop(root, broker, datetime.now(UTC), why, by="send path")
     tell(f"disagree {order.order_id}", f"{words}. Buying is halted; sales go on.")
     return broker.report(order.order_id) or Report(order.order_id, (), words)
+
+
+def _looked_for(broker: Broker, order: Order | Sale) -> Report | None:
+    """A silent place is looked for once by its number: the broker's report of it, or None when
+    the broker holds nothing under it or gives no answer to the look either (a true unknown)."""
+    try:
+        return broker.report(order.order_id)
+    except (Disconnected, TimeoutError, RuntimeError):  #: no answer to the look: unknown
+        return None
 
 
 def _unfound(
