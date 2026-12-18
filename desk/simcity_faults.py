@@ -153,7 +153,8 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
     order is not sent again, and every share the broker holds rests under its stop."""
     with suppress(book.Alarm):
         book.send(root, broker, order, settings)
-    held = bool(broker.holdings())  #: the broker took the order before it fell silent
+    seen = broker.report(order.order_id)
+    held = seen is not None and seen.reason is None  #: the broker filled the order whole
     with suppress(Stopped):  #: asked again: refused or answered, never sent twice
         book.send(root, broker, order, settings)
     broke = (

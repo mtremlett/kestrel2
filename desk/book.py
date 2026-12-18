@@ -358,8 +358,8 @@ def _disagreed(
     disagrees = reach(error, sent=True) is Reach.LINE
     buy_silence = isinstance(error, TimeoutError) and isinstance(order, Order)  #: not a sale
     held = _looked_for(broker, order) if buy_silence else None
-    if held is not None and not _unfound(root, broker, order.line, judged):
-        return held  #: silence, but the broker holds the order: known, the next collect books it
+    if held is not None and held.reason is None and not _unfound(root, broker, order.line, judged):
+        return held  #: filled whole at the broker: known
     unread = _unfound(root, broker, order.line, judged) if disagrees and tell is None else ""
     if disagrees and tell is None and not unread:
         (root / GOING).unlink()  #: the broker answered: its word of the order is read by its id
