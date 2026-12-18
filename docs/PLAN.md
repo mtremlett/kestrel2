@@ -601,7 +601,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Must be true: one command draws further worlds on seeds not drawn before, and writes every seed that breaks a promise, with its promise and the commit, to a file of its own. It never writes the record that the morning's readiness check reads, so a failed or dead run of it cannot halt buying.
       Seen failing: 14 Dec, the only way to draw more worlds wrote the record the readiness check reads, and a red run of it would have halted the next day's buying.
       Done when: a planted broken promise is kept with its seed, a second run draws new seeds, and the readiness record is byte for byte unchanged. Model: sonnet.
-      {id: money-simcity-more-worlds; outcome: fl; evidence: his-2026-12-14; after: money-simcity-two-faults-one-day-recut; files: desk/simcity.py, desk/simcitycmd.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record}
+      {id: money-simcity-more-worlds; outcome: fl; evidence: his-2026-12-14; files: desk/simcity.py, desk/simcitycmd.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record}
 - [x] **SimCity runs the conformance job's runs back to back against its pretend broker, a fault drawn into some, and after every run the account is quiet and the kill switch off or on with its cause named**
       {id: money-simcity-conformance-back-to-back; outcome: fl; evidence: his-2026-12-17; after: money-silent-place-read-back-recut; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_order_breaks_the_promise}
 - [x] **The pre-trade gate refuses an order whose price is far from its line's latest broker price**
@@ -1270,6 +1270,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 18 Dec, a soak lived 100 worlds, a tenth of the volume he asked for.
       Done when: the block a soak logs and returns holds a thousand seeds, and the next soak starts after them. Model: sonnet.
       {id: money-simcity-soak-ten-times-recut; outcome: fl; evidence: his-2026-12-18; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_soak_lives_a_thousand_fresh_worlds_ten_times_the_hundred_of_before_recut}
+- [ ] **The pretend broker can answer a line's order late, so SimCity can be drilled with a slow broker** (his Fri 18 Dec, via #927: SimCity must take a load drill at 50 strategies on all lines with broker lag; the lag itself comes first).
+      Must be true: a line named as lagging has its first order answered at once as working with nothing filled, without the desk dying, and the order fills at that line's next market; every other line fills as before.
+      Seen failing: 18 Dec, the pretend broker had no way to answer late; the nearest fault also killed the desk, so no drill with a slow broker could be played.
+      Done when: the test sends a buy to a lagging line and one to another line, sees the first working and the second filled, then sees the first filled on the next market day.
+      {id: money-simcity-lagging-broker; outcome: fl; evidence: his-2026-12-18; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_lagging_line_answers_working_at_once_and_fills_at_its_next_market_and_no_other_line_lags; goal: enabler}
 
 ## Phase 3 — the money path, on paper
 
@@ -2678,20 +2683,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-calibration-band; outcome: ag; files: lab/calibration.py, tests/unit/test_lab_calibration.py; check: tests/unit/test_lab_calibration.py::test_the_line_says_out_of_band_when_the_first_rung_passes_noise_beyond_its_stated_rate}
 - [x] **The A-GATE's count reads only rules a blind review has cleared**
       {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
-- [x] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
-      ladder testing, like epon, to send a heartbeat every few minutes ... showing what Strategy x Rung combination is being
-      worked on"; red record: Thu 10 Dec, EPON's pass wrote no cell
-      14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
-      `ladder/hang-20261205.txt`, reads "Access is denied" for both pids): `ladder_pool.run` and each worker's `_begin` call
-      `faulthandler.dump_traceback_later(STACK_SECONDS, repeat=True, file=...)` into `<data>/ladder/stacks/<pid>.txt`, every
-      600 seconds (one constant), the parent cancelling its own at the end of the pass; so the runner or a doctor reads where a
-      stalled pass waits without attaching to it. Beside it, every 120 seconds (one constant) the parent writes
-      `<data>/ladder/<tag>.heartbeat.json` in one replace: the moment, the rule, rung and line of the group in hand, cells done
-      and planned, and the workers' last beat (`Yielding.beats`, already kept in memory), so the runner's stall alarm and the
-      hourly read progress, never EPON.jsonl's time. Nothing judged changes. Gate, written first: a pass on the pool with
-      `STACK_SECONDS` set to a fraction of a second over a unit that sleeps leaves a `stacks/<pid>.txt` for the parent and one for
-      a worker, each holding a Python stack ("File"), and a heartbeat file naming the group's rule and its cells done of
-      planned; the pass's rows are the same as without them. Model: sonnet.
+- [x] **A running ladder pass writes its heartbeat and where each of its processes waits**
       {id: rungs-pool-stacks-written; outcome: ag; evidence: ladder-2026-12-10-stall-1443; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_waits_to_the_ladder_folder}
 - [x] **A rule that closed no trade on a line is "not enough evidence", never a fault that withholds the whole table**
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
