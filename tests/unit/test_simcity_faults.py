@@ -1,4 +1,4 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-six built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its twenty-seven built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
 part fill, 201 after accept) keep their promises; a planted resend or kill turns one red."""
 
@@ -52,7 +52,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 26 and "26 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 27 and "27 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -118,6 +118,29 @@ def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
     assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+
+
+def test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twice(
+    tmp_path: Path,
+) -> None:
+    cell, capital = ("silent", "while resting the stop"), Settings(Decimal(10_000))
+    assert cell in faults.BUILT and _run(cell, tmp_path / "ok") == []
+    broker = faults.pretend(cell, {A: (BAR,)})
+    broker.open(MON)
+    broker.stops = lambda: ()  # type: ignore[method-assign]
+    assert faults.PROMISES[4] in faults.run(cell, tmp_path / "bare", broker, ORDER, capital)
+    twice = faults.pretend(cell, {A: (BAR,)})
+    twice.open(MON)
+    place = twice.place
+
+    def twice_over(order: Order) -> object:
+        if order.order_id == ORDER.order_id:
+            with suppress(TimeoutError):
+                place(order)
+        return place(order)
+
+    twice.place = twice_over  # type: ignore[method-assign,assignment]
+    assert faults.PROMISES[0] in faults.run(cell, tmp_path / "twice", twice, ORDER, capital)
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

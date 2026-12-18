@@ -55,12 +55,13 @@ PLAYS: dict[Cell, Fault | None] = {
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
-#: The silent broker gives no end to its answer (TimeoutError) at three moments: the fault it plays
+#: The silent broker gives no end to its answer (TimeoutError) at four moments: the fault it plays
 #: on the first order and whether the broker had the order when it fell silent.
 SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     ("silent", "before transmit"): (None, False),
     ("silent", "after accept"): (None, True),
     ("silent", "after a part fill"): (Fault.PARTIAL, True),
+    ("silent", "while resting the stop"): (None, True),
 }
 BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
 
@@ -68,12 +69,17 @@ BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
 class _Silent(Pretend):
     """A broker whose answer to a place never ends: the desk hears TimeoutError, not the report."""
 
-    def __init__(self, *args: Any, heard: bool) -> None:
+    def __init__(self, *args: Any, heard: bool, answers: int = 0) -> None:
         super().__init__(*args)
         self._heard = heard
+        self._answers = answers  #: the places it answers before it falls silent
         self.silenced = False  #: the place met its silence
 
     def place(self, order: Order | Sale) -> Report:
+        if self._answers:
+            self._answers -= 1
+            self._breaks.clear()  #: the link holds until the silence
+            return super().place(order)
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
                 super().place(order)
@@ -86,7 +92,9 @@ def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     symbol = next(iter(archive)).symbol
     if cell in SILENCES:
         play, heard = SILENCES[cell]
-        return _Silent(archive, {} if play is None else {symbol: play}, {symbol}, heard=heard)
+        answers = int(cell[1] == "while resting the stop")
+        faults = {} if play is None else {symbol: play}
+        return _Silent(archive, faults, {symbol}, heard=heard, answers=answers)
     play = PLAYS[cell]
     breaks = {symbol} if play in (None, Fault.PARTIAL) else set()
     return Pretend(archive, {} if play is None else {symbol: play}, breaks)
@@ -132,7 +140,7 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
     if cell not in BUILT:
         raise NotImplementedError(f"fault matrix cell {cell} is not yet built")
     if cell in SILENCES:
-        return _silent(root, broker, order, settings)
+        return _silent(cell, root, broker, order, settings)
     try:
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
@@ -147,11 +155,16 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
     return broke
 
 
-def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
+def _silent(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
     """A broker silent around the buy: one that holds the order is found by its number and leaves
     the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
-    order is not sent again, and every share the broker holds rests under its stop."""
-    with suppress(book.Alarm):
+    order is not sent again, and every share the broker holds rests under its stop. While a stop
+    rests, an earlier buy has filled first and the silence falls on the next."""
+    if cell[1] == "while resting the stop":
+        half = replace(order, order_id=f"{order.order_id}-held", quantity=order.quantity // 2)
+        with suppress(Stopped):  #: a bare share is the promise's to name, not a stop
+            book.send(root, broker, half, settings)  #: filled whole, its stop resting
+    with suppress(book.Alarm, Stopped):
         book.send(root, broker, order, settings)
     seen = broker.report(order.order_id)
     held = seen is not None and seen.reason is None  #: the broker filled the order whole
