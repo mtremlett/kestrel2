@@ -63,7 +63,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import NormalDist, fmean
+from statistics import NormalDist
 
 from lab import luck, trials
 from lab.luck import Corrected
@@ -180,11 +180,39 @@ def believe(chance: float) -> Answer:
     return Answer.PASS if chance >= PASS else Answer.DOUBT if chance >= FAIL else Answer.FAIL
 
 
+@dataclass(frozen=True)
+class Totals:
+    """A setting's running totals: its count of gains and the sums of their first four powers,
+    all the luck test needs of them, so a board never holds every gain to ask it."""
+
+    count: int = 0
+    sums: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+
+    @classmethod
+    def of(cls, values: Sequence[float]) -> Totals:
+        """The totals of values, taken one gain at a time as a board would."""
+        total = cls()
+        for value in values:
+            total = total.add(value)
+        return total
+
+    def add(self, gain: float) -> Totals:
+        """These totals with one more gain."""
+        s1, s2, s3, s4 = self.sums
+        return Totals(self.count + 1, (s1 + gain, s2 + gain**2, s3 + gain**3, s4 + gain**4))
+
+    def shape(self) -> tuple[float, float]:
+        """The skew and kurtosis from the totals' plain moments (a bell's are 0 and 3)."""
+        s1, s2, s3, s4 = (s / self.count for s in self.sums)
+        second = s2 - s1**2
+        third = s3 - 3 * s1 * s2 + 2 * s1**3
+        fourth = s4 - 4 * s1 * s3 + 6 * s1**2 * s2 - 3 * s1**4
+        return third / second**1.5, fourth / second**2
+
+
 def shape(values: Sequence[float]) -> tuple[float, float]:
     """The skew and kurtosis of values from their plain moments (a bell's are 0 and 3)."""
-    mean = fmean(values)
-    second, third, fourth = (fmean((v - mean) ** power for v in values) for power in (2, 3, 4))
-    return third / second**1.5, fourth / second**2
+    return Totals.of(values).shape()
 
 
 def deflate(sharpe: float, bar: float, trades: int, skew: float, kurtosis: float) -> float:
