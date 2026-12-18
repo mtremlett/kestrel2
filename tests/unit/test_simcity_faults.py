@@ -1,6 +1,7 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-six built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its twenty-eight built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
-part fill, 201 after accept) keep their promises; a planted resend or kill turns one red."""
+part fill, 201 after accept, a silent broker at five moments) keep their promises; a planted
+resend or kill turns one red."""
 
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 26 and "26 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 28 and "28 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -107,10 +108,14 @@ def test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_p
     _keeps_its_promises_and_a_plant_turns_it_red(("201", "after accept"), tmp_path)
 
 
-@pytest.mark.parametrize("moment", sorted(m for _, m in faults.SILENCES))
+@pytest.mark.parametrize("moment", [m for _, m in faults.SILENCES])
 def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     tmp_path: Path, moment: str
 ) -> None:
+    _silent_leaves_no_share_bare(tmp_path, moment)
+
+
+def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
     cell = ("silent", moment)
     assert cell in faults.BUILT and _run(cell, tmp_path / "ok") == []
     broker = faults.pretend(cell, {A: (BAR,)})
@@ -118,6 +123,21 @@ def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
     assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+    if moment in faults.ANSWERED_FIRST:  #: the switch stays off: only the look stops a resend
+        assert faults.PROMISES[0] in _run(cell, tmp_path / "resend", "resend")
+    broker = faults.pretend(cell, {A: (BAR,)})
+    broker.open(MON)
+    place, crashes = broker.place, [Crash("dead")]  #: the desk dies once, on its buy
+
+    def dies_once(order: Order) -> object:
+        if crashes:
+            raise crashes.pop()
+        return place(order)
+
+    broker.place = dies_once  # type: ignore[method-assign,assignment]
+    if moment != "during recovery":  #: a crash its cell does not play is never swallowed
+        with pytest.raises(Crash):
+            faults.run(cell, tmp_path / "crash", broker, ORDER, Settings(Decimal(10_000)))
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

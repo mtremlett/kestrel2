@@ -55,25 +55,42 @@ PLAYS: dict[Cell, Fault | None] = {
     ("hang-up", "after accept"): Fault.CRASH,
     ("201", "after accept"): Fault.REJECT,
 }
-#: The silent broker gives no end to its answer (TimeoutError) at three moments: the fault it plays
-#: on the first order and whether the broker had the order when it fell silent.
+#: The silent broker gives no end to its answer (TimeoutError) at all five moments: the fault it
+#: plays on the first order and whether the broker had the order when it fell silent. While the
+#: stop rests: the buy filled and its stop rested in one answer, then the desk's next look is
+#: never answered; in recovery the desk's first call after its crash (RESTART) is never answered.
 SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     ("silent", "before transmit"): (None, False),
     ("silent", "after accept"): (None, True),
     ("silent", "after a part fill"): (Fault.PARTIAL, True),
+    ("silent", "while resting the stop"): (None, True),
+    ("silent", "during recovery"): (Fault.RESTART, True),
 }
+ANSWERED_FIRST = ("while resting the stop", "during recovery")  #: silences after a clean answer
 BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
 
 
 class _Silent(Pretend):
     """A broker whose answer to a place never ends: the desk hears TimeoutError, not the report."""
 
-    def __init__(self, *args: Any, heard: bool) -> None:
+    def __init__(self, *args: Any, heard: bool, moment: str) -> None:
         super().__init__(*args)
         self._heard = heard
+        self._moment = moment
         self.silenced = False  #: the place met its silence
 
+    def _link(self) -> None:
+        """The first call after a crash, or after the stop was rested, meets the silence."""
+        if self._down:
+            self._down, self.silenced = False, True
+            raise TimeoutError("the broker gave no end to its answer at the desk's restart")
+
     def place(self, order: Order | Sale) -> Report:
+        if self._moment in ANSWERED_FIRST:  #: answered; silent after
+            report = super().place(order)
+            if self._moment == "while resting the stop":
+                self._down = True  #: the next call is unanswered
+            return report
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
                 super().place(order)
@@ -86,7 +103,13 @@ def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     symbol = next(iter(archive)).symbol
     if cell in SILENCES:
         play, heard = SILENCES[cell]
-        return _Silent(archive, {} if play is None else {symbol: play}, {symbol}, heard=heard)
+        return _Silent(
+            archive,
+            {} if play is None else {symbol: play},
+            {symbol} if cell[1] not in ANSWERED_FIRST else set(),
+            heard=heard,
+            moment=cell[1],
+        )
     play = PLAYS[cell]
     breaks = {symbol} if play in (None, Fault.PARTIAL) else set()
     return Pretend(archive, {} if play is None else {symbol: play}, breaks)
@@ -150,9 +173,17 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
 def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
     """A broker silent around the buy: one that holds the order is found by its number and leaves
     the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
-    order is not sent again, and every share the broker holds rests under its stop."""
+    order is not sent again by the desk, and every share the broker holds rests under its stop."""
+    moment = broker._moment if isinstance(broker, _Silent) else ""
     with suppress(book.Alarm):
-        book.send(root, broker, order, settings)
+        try:
+            book.send(root, broker, order, settings)
+        except Crash:  #: the desk dies on its buy in recovery's cell alone; elsewhere it is real
+            if moment != "during recovery":
+                raise
+    if moment in ANSWERED_FIRST:  #: the desk's next step meets the silence, and ends on it
+        with suppress(TimeoutError):
+            book.send(root, broker, order, settings)
     seen = broker.report(order.order_id)
     held = seen is not None and seen.reason is None  #: the broker filled the order whole
     with suppress(Stopped):  #: asked again: refused or answered, never sent twice
