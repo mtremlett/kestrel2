@@ -4,6 +4,7 @@ only with its mean day 3.16 widened errors above nothing. Its column is frozen i
 from __future__ import annotations
 
 from collections.abc import Iterable
+from statistics import NormalDist
 
 import numpy as np
 
@@ -25,10 +26,8 @@ def years_mark(years: int, base: float = LUCK_MARK) -> float:
 
 
 def tried_mark(years: int, tries: int, base: float = LUCK_MARK) -> float:
-    """`years_mark`, raised only when `tries` rules tried lift the 5% figure over the base mark."""
-    raised = judge_tries.mark(tries)
-    own = years_mark(years, base)
-    return max(own, raised) if raised > judge_tries.FLOOR_MARK else own
+    """`years_mark`, raised to the 5% figure over every rule tried when that is higher still."""
+    return max(years_mark(years, base), NormalDist().inv_cdf(1 - judge_tries.CHANCE / tries))
 
 
 TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as a likely bug
