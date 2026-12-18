@@ -125,9 +125,9 @@ def converse(wire: BinaryIO, send: paper.Send, door: paper.Door) -> tuple[Execut
             paper.other(fields)
 
 
-def read(door: paper.Door) -> tuple[Execution, ...]:
+def read(door: paper.Door, seconds: float | None = None) -> tuple[Execution, ...]:
     """Every fill the paper broker made on the account today, as the gateway gives them now."""
-    return paper.dial(lambda wire, send: converse(wire, send, door))
+    return paper.dial(lambda wire, send: converse(wire, send, door), **paper.waiting(seconds))
 
 
 @dataclass(frozen=True)
@@ -165,10 +165,10 @@ def finished(wire: BinaryIO, send: paper.Send, door: paper.Door) -> tuple[Ended,
             found.append(Ended(ref, state, *done))
 
 
-def ended(door: paper.Door) -> tuple[Ended, ...]:
+def ended(door: paper.Door, seconds: float | None = None) -> tuple[Ended, ...]:
     """Every order ended on the account today, whoever placed it, as the gateway lists them
     now: the filled and the cancelled."""
-    return paper.dial(lambda wire, send: finished(wire, send, door))
+    return paper.dial(lambda wire, send: finished(wire, send, door), **paper.waiting(seconds))
 
 
 def stop_to_sell(order: Resting) -> bool:
