@@ -183,9 +183,10 @@ class Paper:
         self._listings, self._root, self._clock = dict(listings), root, clock
         self._stamp, self._door, self._within = stamp, door, within
 
-    def _orders(self) -> reports.Orders:
+    def _orders(self, seconds: float | None = None) -> reports.Orders:
         """The orders open at the broker, the zoo's too, told apart (reports.orders)."""
-        return reports.orders(paper.read(self._door).orders, self._listings, self._door, True)
+        account = paper.read(self._door, seconds)
+        return reports.orders(account.orders, self._listings, self._door, True)
 
     def report(self, order_id: str) -> Report | None:
         """What the broker did today with an order id, or None if it tells nothing of it. Its
@@ -196,9 +197,10 @@ class Paper:
         entry, as cancelled; a fill is still unseen.) The reason is None only for an order
         the broker lists once, ended and filled whole, with fills that come to the shares it
         says were filled; otherwise it is everything the broker says of it."""
-        listed = [o for o in self._orders().unsettled if o.ref == order_id]
-        ended = [e for e in reports.ended(self._door) if e.ref == order_id]
-        fills = tuple(fill for fill in self.fills() if fill.order_id == order_id)
+        wait = paper.FILL_SECONDS  #: each answer, a rehearsal's too, as long as an order to fill
+        listed = [o for o in self._orders(wait).unsettled if o.ref == order_id]
+        ended = [e for e in reports.ended(self._door, wait) if e.ref == order_id]
+        fills = tuple(fill for fill in self.fills(wait) if fill.order_id == order_id)
         if not (listed or ended or fills):
             return None
         done = sum(abs(fill.quantity) for fill in fills)
@@ -474,9 +476,10 @@ class Paper:
             raise ValueError(f"{symbol}: the broker does not list it, no stop is {what}")
         return listed
 
-    def fills(self) -> tuple[Fill, ...]:
+    def fills(self, seconds: float | None = None) -> tuple[Fill, ...]:
         """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
-        return reports.fills(reports.read(self._door), self._listings, self._door, True).ours
+        executions = reports.read(self._door, seconds)
+        return reports.fills(executions, self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:
         """Every holding of the account, entry by entry: one of a line of the desk's under
