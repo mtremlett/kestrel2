@@ -109,7 +109,7 @@ def test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_p
 
 
 @pytest.mark.parametrize("moment", [m for _, m in faults.SILENCES])
-def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
+def test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice(
     tmp_path: Path, moment: str
 ) -> None:
     _silent_leaves_no_share_bare(tmp_path, moment)
