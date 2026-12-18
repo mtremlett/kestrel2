@@ -92,8 +92,8 @@ class _Account:
         patch.setattr(clearance, "TRADED", lines)
         patch.setattr(running, "TRADED", lines)
         patch.setattr(listing, "kept", lambda *_: self.listings)
-        patch.setattr(paper, "read", lambda _door: Account(tuple(self.held), tuple(self.stops)))
-        patch.setattr(reports, "read", lambda _door: ())
+        patch.setattr(paper, "read", lambda *_: Account(tuple(self.held), tuple(self.stops)))
+        patch.setattr(reports, "read", lambda *_: ())
         settle = placing.Paper.settle
 
         def settled(broker: placing.Paper, listed: Listing, *rest: Any) -> None:
