@@ -26,7 +26,7 @@ allowed_third_party = ["numpy", "pyarrow"]  # his rulings, 13 and 14 November: r
 money = ["tests/scenes/test_scenes.py"]
 paper = []
 data = ["tests/scenes/rehearsal.py"]
-grid = []
+grid = ["check.py", "tests/unit/test_check.py", ".github/workflows/check.yml"]  # O490(B), RB-209: the unit check's shards (his Fri 18 Dec "Speed-up cards")
 rungs = ["lab/catalogue.toml", "tests/unit/test_lab_catalogue.py"]
 runner = []  # its boxes change the runner's repository only (design item 8)
 
