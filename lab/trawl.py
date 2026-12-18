@@ -481,7 +481,7 @@ def keep(
     pools: dict[str, trawl_board.Pool],
     line: Line,
     tried: Mapping[str, Mapping[Setting, Verdict]],
-    again: Callable[[str], Callable[[Line, Setting], Verdict]],
+    again: Callable[[str], trawl_board.Again],
 ) -> None:
     """A line's whole surfaces pooled into the row's stops, then let go by the caller: only
     the journal's place is kept (`reread`)."""
@@ -496,17 +496,18 @@ def reread(
     journal: Callable[[Line], Path],
     judge: trawl_board.Judge,
     stop: str,
-) -> Callable[[Line, Setting], Verdict]:
-    """A line's verdict at one setting of a row's stop, read back from its journal and judged
+) -> trawl_board.Again:
+    """A line's verdicts at some settings of a row's stop, read back from its journal and judged
     again: the line's results are never held beside the pool (`trawl_board.Pool`)."""
     base = {v.setting: v.spec.name for v in variants.variants(spec)}
+    name = {s: f"{n}|{stop}" if stop else n for s, n in base.items()}
 
-    def again(line: Line, setting: Setting) -> Verdict:
-        name = f"{base[setting]}|{stop}" if stop else base[setting]
-        todo = [c for c in cells[line] if c.strategy == name]
+    def again(line: Line, settings: Collection[Setting]) -> Mapping[Setting, Verdict]:
+        wanted = {name[s] for s in settings}
+        todo = [c for c in cells[line] if c.strategy in wanted]
         last = trawl_board.outcomes(journal(line))
         laid = trawl_board.laid(lambda _: last, {line: todo}, {row: spec}, judge)
-        return laid.tried[(f"{row}|{stop}" if stop else row, named(line))][setting]
+        return laid.tried[(f"{row}|{stop}" if stop else row, named(line))]
 
     return again
 
