@@ -33,7 +33,7 @@ class Silent(Pretend):
 
     def report(self, order_id: str) -> Report | None:
         if self.placed and not self.look_answers:
-            raise TimeoutError("the look got no answer")
+            raise ConnectionResetError("the look got no answer")
         return super().report(order_id)
 
 

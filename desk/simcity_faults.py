@@ -71,11 +71,13 @@ class _Silent(Pretend):
     def __init__(self, *args: Any, heard: bool) -> None:
         super().__init__(*args)
         self._heard = heard
+        self.silenced = False  #: the place met its silence
 
     def place(self, order: Order | Sale) -> Report:
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
                 super().place(order)
+        self.silenced = True
         raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
 
 
@@ -154,7 +156,11 @@ def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> li
     held = bool(broker.holdings())  #: the broker took the order before it fell silent
     with suppress(Stopped):  #: asked again: refused or answered, never sent twice
         book.send(root, broker, order, settings)
-    broke = []
+    broke = (
+        []
+        if isinstance(broker, _Silent) and broker.silenced
+        else ["the cell's fault was not played"]
+    )
     if (book.killed(root) is not None) is held:
         broke.append(f"{PROMISES[3]}: {'pulled' if held else 'left off'} by a silence")
     if broker.submitted().count(order.order_id) > 1:

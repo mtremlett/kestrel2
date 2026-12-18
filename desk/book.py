@@ -380,7 +380,7 @@ def _looked_for(broker: Broker, order: Order | Sale) -> Report | None:
     the broker holds nothing under it or gives no answer to the look either (a true unknown)."""
     try:
         return broker.report(order.order_id)
-    except (Disconnected, TimeoutError, RuntimeError):  #: no answer to the look: unknown
+    except (Disconnected, TimeoutError, RuntimeError, OSError, LookupError, ValueError):  #: unknown
         return None
 
 
