@@ -77,6 +77,30 @@ def test_the_deflated_sharpe_is_the_published_one() -> None:
     assert set(deflated.OWN) - set(deflated.NAMED) == {"luck"}, "one correction, not two"
 
 
+def test_the_luck_test_answers_the_same_from_running_totals_as_from_every_gain() -> None:
+    shapes = {
+        "even": [0.01 * (i % 5 - 2) + 0.004 for i in range(60)],
+        "skewed": [0.01] * 50 + [-0.07] * 3 + [0.02] * 7,
+        "heavy": [0.002 * (i % 7 - 3) for i in range(55)] + [0.2, -0.25, 0.15],
+    }
+    for gains in shapes.values():
+        mean = sum(gains) / len(gains)
+        moment = [sum((g - mean) ** p for g in gains) / len(gains) for p in (2, 3, 4)]
+        by_hand = (moment[1] / moment[0] ** 1.5, moment[2] / moment[0] ** 2)
+        totals = deflated.Totals()
+        for gain in gains:
+            totals = totals.add(gain)
+        assert totals.count == len(gains)
+        assert totals.shape() == pytest.approx(by_hand, abs=1e-9)
+        assert deflated.shape(gains) == pytest.approx(by_hand, abs=1e-9)
+        chance = deflated.deflate(0.2, 0.05, len(gains), *by_hand)
+        assert deflated.deflate(0.2, 0.05, totals.count, *totals.shape()) == pytest.approx(
+            chance, abs=1e-9
+        )
+        short = deflated.Totals.of(gains[1:])
+        assert short.shape() != pytest.approx(by_hand, abs=1e-9), "a missing gain is seen"
+
+
 def test_a_winner_falls_through_the_bands_as_the_trials_it_was_picked_from_grow() -> None:
     winner, noise = _bell(9, 0.012), [_bell(n, 0) for n in range(100, 104)]
     (alone,) = deflated.judge([winner], 0)
