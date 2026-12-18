@@ -579,8 +579,8 @@ def _open_boxes(plan: str) -> int:
 
 #: how far the open-box ceiling may stand over the open boxes: room never kept for new cards
 SLACK = 2
-#: the cards each lane that runs may have ahead of it (his Sun 13 Dec: "this is urgent now")
-AHEAD = 5
+#: the cards each lane that runs may have ahead of it (his Fri 18 Dec, the cap raised: DECISIONS)
+AHEAD = 10
 
 
 def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> None:
@@ -607,6 +607,20 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
     assert ceiling <= max(now + SLACK, stock), (
         f"the open-box ceiling {ceiling} stands {ceiling - now} over the {now} open boxes: lower "
         f"it to within {SLACK} (his Thu 10 Dec ruling) or to {stock}, {AHEAD} for each lane"
+    )
+
+
+def test_the_open_box_ceiling_never_falls_below_his_cap() -> None:
+    """HIS CAP HOLDS (his Fri 18 Dec 09:24:57 UTC "raise the cap", set at AHEAD a running lane;
+    12:05 UTC "yes to the guard lock"): a card PR cut it within the hour and the writers starved
+    again. BUDGET.json's max_open_plan_boxes never stands under AHEAD cards for each lane that
+    runs; only his own words move AHEAD."""
+    budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+    stock = AHEAD * sum(slots > 0 for slots in budget["slots_per_lane"].values())
+    assert budget["max_open_plan_boxes"] >= stock, (
+        f"max_open_plan_boxes is {budget['max_open_plan_boxes']}, under his cap of {stock} "
+        f"({AHEAD} a running lane): a card is paid for by a tick, a merge or a deleted box, "
+        "never by cutting his cap"
     )
 
 

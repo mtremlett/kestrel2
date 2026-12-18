@@ -408,6 +408,7 @@ def gate(
     if _shares(order, held) or isinstance(order, Sale):
         return
     _above_stop(order)
+    _near_market(order)
     if standing is not None:
         _within_standing(order, settings, held, standing)
     if exposure is not None:
@@ -463,6 +464,16 @@ def _liquid(whole: Order, traded: Decimal | None) -> None:
         raise Refused(
             f"{whole.order_id}: {whole.quantity} shares are over {LIQUIDITY:.0%} of the "
             f"{traded} pounds {whole.line.symbol} traded in {TRADED_DAYS} days"
+        )
+
+
+def _near_market(order: Order) -> None:
+    """Refuses a buy sized on a price more than a tenth of itself above the line's latest broker
+    price (a stale or wrong signal price); a live price above the sized one is counted by size."""
+    if order.market is not None and order.price - order.market > order.price / 10:
+        raise Refused(
+            f"{order.order_id}: {order.line.symbol} sized on {order.price} but the broker's "
+            f"latest is {order.market:.1f}, more than a tenth apart"
         )
 
 

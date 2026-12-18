@@ -26,6 +26,7 @@ import argparse
 import ast
 import contextlib
 import fnmatch
+import json
 import os
 import re
 import subprocess
@@ -186,49 +187,55 @@ def changed() -> list[str]:
     return [*_git("diff", "--name-only", base), *_git("ls-files", "--others", "--exclude-standard")]
 
 
-#: Seconds each unit file took in GitHub's check, measured on 29 Nov (draft #2668, run
-#: 46270255699, all five shares summed from `--durations=0`): every file at 10 s or more. A file
-#: not named here weighs its size at 20 KB a second. The 27 Nov table had gone stale (the pool's
-#: 459 s was 124 s, the noise kit's 340 s 110 s): share 5 ran 346 s beside share 1's 124 s.
-#: tests/unit/test_check.py holds the measured shares balanced.
-SECONDS = {
-    "test_lab_ladder.py": 159,
-    "test_lab_ladder_pool.py": 124,
-    "test_lab_rung_known_answer_noise.py": 110,
-    "test_lab_rung_known_answer.py": 107,
-    "test_simcity_incidents.py": 101,
-    "test_lab_ladder_epon.py": 85,
-    "test_simcity.py": 50,
-    "test_lab_shuffle.py": 43,
-    "test_lab_tape.py": 33,
-    "test_lab_chain.py": 32,
-    "test_lab_ladder_known_answer.py": 31,
-    "test_command.py": 31,
-    "test_lab_rung_registry.py": 26,
-    "test_lab_verdict.py": 21,
-    "test_lab_ladder_sets.py": 19,
-    "test_lab_rung_golden.py": 17,
-    "test_lab_ladder_spec.py": 17,
-    "test_lab_tune.py": 16,
-    "test_lab_variants.py": 12,
-}
+#: The weights are main's own measured seconds, never a table kept by hand (it went stale on
+#: 27 and 29 Nov): each unit shard on main writes its seconds per test file (KESTREL2_SECONDS_OUT,
+#: summed from its junit report) and the workflow keeps them; a later run reads the folder named
+#: by KESTREL2_WEIGHTS. A file the map lacks, or no map at all, weighs its size at 20 KB a second,
+#: and says so.
+def load_weights() -> dict[str, float]:
+    """File name -> seconds, merged from every json under the folder KESTREL2_WEIGHTS names."""
+    folder = os.environ.get("KESTREL2_WEIGHTS", "")
+    seen: dict[str, float] = {}
+    for path in sorted(Path(folder).rglob("*.json")) if folder else []:
+        seen |= {k: float(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+    print(f"unit shares weighed by {len(seen)} measured files" if seen else NO_WEIGHTS)
+    return seen
 
 
-def _weight(f: Path) -> float:
-    return SECONDS.get(f.name, f.stat().st_size / 20_000)
+NO_WEIGHTS = "unit shares: no measured seconds from main, weighing by file size at 20 KB a second"
 
 
-def shard(command: list[str], part: int, parts: int) -> list[str]:
+def write_seconds(report: Path, out: Path) -> None:
+    """Seconds per test file (setup, call and teardown summed) from a pytest junit report."""
+    seconds: dict[str, float] = {}
+    for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
+        parts = case.get("classname", "").split(".")
+        if parts[:2] == ["tests", "unit"] and len(parts) > 2:
+            name = f"{parts[2]}.py"
+            seconds[name] = seconds.get(name, 0.0) + float(case.get("time", "0"))
+    out.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+
+
+def shard(
+    command: list[str], part: int, parts: int, seen: dict[str, float] | None = None
+) -> list[str]:
     """The unit step's command for the `part`-th of `parts` shares of its test files,
     slowest first, each to the lightest share so far: every file in exactly one share."""
-    files = sorted((ROOT / UNIT_DIR).glob("test_*.py"), key=lambda f: (-_weight(f), f.name))
+    seen = load_weights() if seen is None else seen
+
+    def weight(f: Path) -> float:
+        return seen.get(f.name, f.stat().st_size / 20_000)
+
+    files = sorted((ROOT / UNIT_DIR).glob("test_*.py"), key=lambda f: (-weight(f), f.name))
     shares: list[list[str]] = [[] for _ in range(parts)]
     loads = [0.0] * parts
     for f in files:
         lightest = loads.index(min(loads))
         shares[lightest].append(f.relative_to(ROOT).as_posix())
-        loads[lightest] += _weight(f)
-    return [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])]
+        loads[lightest] += weight(f)
+    report = os.environ.get("KESTREL2_SECONDS_OUT")
+    extra = [f"--junitxml={report}.xml"] if report else []
+    return [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])] + extra
 
 
 #: The one published progress number, in docs/PLAN.md. The scenes step holds it true.
@@ -401,7 +408,15 @@ def main(argv: list[str] | None = None) -> int:
     results: list[tuple[str, int, float]] = []
     with turn() if steps is FULL else contextlib.nullcontext():
         _steps(steps, results)
+    _keep_seconds(args.shard, results)
     return _report(results)
+
+
+def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]) -> None:
+    """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run."""
+    report = os.environ.get("KESTREL2_SECONDS_OUT")
+    if shard_given and report and all(rc == 0 for _, rc, _ in results):
+        write_seconds(Path(f"{report}.xml"), Path(report))
 
 
 def _steps(steps: list[Step], results: list[tuple[str, int, float]]) -> None:

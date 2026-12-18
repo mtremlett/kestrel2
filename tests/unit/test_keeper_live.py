@@ -572,3 +572,30 @@ def test_the_resident_stream_keeps_a_trade_that_comes_after_a_quiet_spell_and_th
     assert (rounds, refused) == (1, [])
     kept = bars.timed(hot, line, "1m", start - timedelta(hours=1), start + timedelta(hours=1))
     assert [(b.start.minute, int(b.close)) for b in kept] == [(0, 10)]
+
+
+def test_a_line_refused_at_a_reconnect_is_asked_first_on_the_next_call(tmp_path: Path) -> None:
+    hot, now = tmp_path / keeper.HOT, datetime(2026, 11, 17, 10, tzinfo=bars.EPOCH.tzinfo)
+    lines = [Line(f"S{k}", "LSE", "GBP", 1) for k in range(10)]
+    seen: list[str] = []
+    price = Decimal(5)
+
+    def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
+        seen.append(one.symbol)
+        if one.symbol == "S0" and when == now:
+            raise ValueError("IBKR error 162: historical data farm reconnecting")
+        return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 1),)
+
+    keeper_live.minute_round(hot, lines, now, ask)
+    assert "S0" in seen
+    seen.clear()
+    later = now + timedelta(minutes=1)
+    assert "S0" not in [ln.symbol for ln in keeper_live.due(lines, later)]  # a rota turn without S0
+    keeper_live.minute_round(hot, lines, later, ask)
+    assert (
+        seen[0] == "S0"
+        and len(bars.timed(hot, lines[0], "1m", now - timedelta(hours=1), later)) == 1
+    )
+    seen.clear()
+    keeper_live.minute_round(hot, lines, later + timedelta(minutes=1), ask)
+    assert "S0" not in seen[:1]  # kept: it is owed no more

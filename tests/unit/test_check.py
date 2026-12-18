@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import threading
@@ -55,9 +56,8 @@ def test_a_turn_left_by_a_check_that_died_is_freed(
     assert not took.is_alive(), "a dead check's turn was never freed"
 
 
-#: Seconds each unit file took in GitHub's check on 29 Nov (draft #2668, run 46270255699, the
-#: five shares summed from `--durations=0`): every file at 10 s or more. A file not named weighs
-#: its size, as check.py weighs it.
+#: Seconds each unit file took in GitHub's check on 29 Nov: a fixed input to the balance below,
+#: no longer a table check.py reads. A file not named weighs its size, as check.py weighs it.
 MEASURED = {
     "test_lab_ladder.py": 159, "test_lab_ladder_pool.py": 124,
     "test_lab_rung_known_answer_noise.py": 110, "test_lab_rung_known_answer.py": 107,
@@ -72,10 +72,17 @@ MEASURED = {
 SHARES = 8
 
 
-def test_every_slow_unit_file_is_weighed_by_its_measured_seconds() -> None:
-    slow = {name for name, seconds in MEASURED.items() if seconds >= 30}
-    lacks = sorted(slow - set(check.SECONDS))
-    assert not lacks, f"slow files the table lacks: {lacks}"
+def _unit_files() -> list[str]:
+    return sorted(
+        f.relative_to(check.ROOT).as_posix() for f in (check.ROOT / "tests/unit").glob("test_*.py")
+    )
+
+
+def _shares(weights: dict[str, float], parts: int) -> list[list[str]]:
+    return [
+        [a for a in check.shard([check.UNIT_DIR], part, parts, weights) if a.startswith("tests/")]
+        for part in range(1, parts + 1)
+    ]
 
 
 def test_no_unit_share_runs_a_quarter_over_the_mean_on_the_measured_seconds() -> None:
@@ -83,8 +90,54 @@ def test_no_unit_share_runs_a_quarter_over_the_mean_on_the_measured_seconds() ->
         name = Path(path).name
         return MEASURED.get(name, (check.ROOT / path).stat().st_size / 20_000)
 
-    loads = [
-        sum(map(took, check.shard([check.UNIT_DIR], part, SHARES))) for part in range(1, SHARES + 1)
-    ]
+    loads = [sum(map(took, share)) for share in _shares(dict(MEASURED), SHARES)]
     mean = sum(loads) / len(loads)
     assert max(loads) <= mean * 1.25, f"shares' measured seconds {[round(x) for x in loads]}"
+
+
+def test_no_share_holds_more_than_the_mean_and_the_heaviest_file() -> None:
+    files = _unit_files()
+    heavy = Path(files[0]).name
+    seen = {Path(f).name: 1.0 for f in files} | {heavy: 400.0}
+    total, parts = sum(seen.values()), 8
+    for share in _shares(seen, parts):
+        assert sum(seen[Path(f).name] for f in share) <= total / parts + 400.0
+
+
+def test_every_file_lands_in_exactly_one_share_across_parts() -> None:
+    seen = {Path(f).name: float(i % 7 + 1) for i, f in enumerate(_unit_files())}
+    for parts in (1, 2, 3, 8):
+        got = [f for share in _shares(seen, parts) for f in share]
+        assert sorted(got) == _unit_files(), f"{parts} shares: a file lost or doubled"
+
+
+def test_the_measured_seconds_come_from_the_files_the_shards_wrote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One file per shard, merged from a folder; no folder means file size, said out loud."""
+    (tmp_path / "unit-seconds-0").mkdir()
+    (tmp_path / "unit-seconds-0" / "seconds.json").write_text(
+        '{"test_a.py": 5.5}', encoding="utf-8"
+    )
+    (tmp_path / "unit-seconds-1").mkdir()
+    (tmp_path / "unit-seconds-1" / "seconds.json").write_text('{"test_b.py": 7}', encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path))
+    assert check.load_weights() == {"test_a.py": 5.5, "test_b.py": 7.0}
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "nothing"))
+    assert check.load_weights() == {}
+    assert "file size at 20 KB a second" in capsys.readouterr().out
+
+
+def test_a_junit_report_becomes_seconds_per_file(tmp_path: Path) -> None:
+    report = tmp_path / "r.xml"
+    report.write_text(
+        "<testsuites><testsuite>"
+        '<testcase classname="tests.unit.test_a" name="t1" time="1.5"/>'
+        '<testcase classname="tests.unit.test_a.TestK" name="t2" time="2.0"/>'
+        '<testcase classname="tests.unit.test_b" name="t3" time="0.25"/>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    out = tmp_path / "seconds.json"
+    check.write_seconds(report, out)
+    assert json.loads(out.read_text(encoding="utf-8")) == {"test_a.py": 3.5, "test_b.py": 0.25}
