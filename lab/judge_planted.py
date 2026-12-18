@@ -1,4 +1,4 @@
-"""judge_planted - THE PLANTED STRATEGY: one seed makes a twenty-year market of one line, the daily
+"""judge_planted - THE PLANTED STRATEGY: one seed makes a 25-year market of one line, the daily
 holdings of a strategy that buys and sells three times a year, and its daily book with every cost
 paid by the desk's one book (`judge_book.run`).
 
@@ -15,9 +15,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab import judge_book
-from lab.worlds import SESSIONS, SWING, YEAR
+from lab.worlds import SWING, YEAR
 
 PERIOD, HELD = YEAR // 3, YEAR // 6  #: a round trip every 84 sessions, 42 of them held
+PLANTED_YEARS = 25  #: the length the 12 Dec frozen rates were measured on
+PLANTED_SESSIONS = PLANTED_YEARS * YEAR  #: the one home of a planted market's length
 PLANTED_CAPITAL = 10_000_000  #: pence at the start: a hundred thousand pounds
 FIRST_CLOSE = 10_000  #: the line's first close in pence
 
@@ -46,10 +48,10 @@ def _drift(sharpe: float) -> float:
 
 def planted_market(seed: int, sharpe: float) -> PlantedMarket:
     """The market and book of `seed` whose strategy's yearly Sharpe after costs is `sharpe`."""
-    held = np.arange(SESSIONS) % PERIOD < HELD
+    held = np.arange(PLANTED_SESSIONS) % PERIOD < HELD
     weights = np.where(held, judge_book.TAKEN, 0).astype(np.int64)[:, None]
     yesterday = np.concatenate(([False], held[:-1]))
-    moves = SWING * np.random.default_rng(seed).standard_normal(SESSIONS)
+    moves = SWING * np.random.default_rng(seed).standard_normal(PLANTED_SESSIONS)
     moves += np.where(yesterday, _drift(sharpe), 0.0)
     closes = np.rint(FIRST_CLOSE * np.exp(np.cumsum(moves))).astype(np.int64)[:, None]
     return PlantedMarket(

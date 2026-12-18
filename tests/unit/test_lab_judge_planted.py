@@ -5,7 +5,7 @@ import pytest
 
 from lab import judge_book
 from lab.judge_planted import PLANTED_CAPITAL, planted_market
-from lab.worlds import SESSIONS, YEAR
+from lab.worlds import YEAR
 
 
 def _sharpe(seed: int, planted: float) -> float:
@@ -19,11 +19,18 @@ def test_the_planted_yearly_sharpe_is_the_one_left_after_the_desks_costs(planted
     assert abs(mean - planted) < 0.03, f"planted {planted} read {mean:.3f} after costs"
 
 
+def test_a_planted_market_is_twenty_five_years_as_the_frozen_rates_were_measured_on() -> None:
+    one = planted_market(3, 1.0)
+    assert one.closes.shape == (25 * YEAR, 1)
+    assert len(one.book.returns) >= 25 * YEAR - 1  # the book is paid on every session
+    assert abs(np.mean([_sharpe(s, 0.7) for s in range(60)]) - 0.7) < 0.1
+
+
 def test_one_seed_gives_one_market_whose_book_is_the_desks_own_and_pays_its_costs() -> None:
     one, again = planted_market(7, 1.0), planted_market(7, 1.0)
     assert (one.closes == again.closes).all() and one.book.equity == again.book.equity
-    assert one.closes.shape == (SESSIONS, 1)
-    assert 8 <= np.count_nonzero(np.diff(one.weights[:, 0])) / 20 * 2 <= 14  # about 6 trades a year
+    assert one.closes.shape == (25 * YEAR, 1)
+    assert 8 <= np.count_nonzero(np.diff(one.weights[:, 0])) / 25 * 2 <= 14  # about 6 trades a year
     desk = judge_book.run(one.closes, one.weights, PLANTED_CAPITAL, judge_book.Costs())
     assert one.book.equity == desk.equity
     free = judge_book.run(one.closes, one.weights, PLANTED_CAPITAL, judge_book.Costs(0, 0, 0))
