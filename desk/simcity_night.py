@@ -273,11 +273,13 @@ class _Mute(Pretend):
     def __init__(self, archive: Archive, mute: frozenset[str]) -> None:
         super().__init__(archive, {}, set())
         self._mute = mute
+        self.silenced = False  #: a place met its silence
 
     def place(self, order: Order | Sale) -> Report:
         """The broker's answer to a drawn order never ends; any other is the pretend's."""
         if order.order_id in self._mute:  #: the broker has it, fills it, and falls silent
             super().place(order)
+            self.silenced = True
             raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
         return super().place(order)
 
@@ -318,4 +320,6 @@ def back_to_back(
         if book.fills(root) != broker.fills() or broker.submitted().count(f"c{run}") > 1:
             broke.append(f"run {run}'s answer was never heard: the book is not the broker's")
         after(run, broker)
+    if not broker.silenced:
+        broke.append(f"the silence drawn into run {silent} was not played")
     return broke

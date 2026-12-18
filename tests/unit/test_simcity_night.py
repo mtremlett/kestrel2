@@ -134,6 +134,8 @@ def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_
     day = SHORT[YARDSTICK][40].day
     archive = {YARDSTICK: SHORT[YARDSTICK]}
     assert simcity_night.back_to_back(tmp_path / "ok", day, archive, 2) == []
+    (unplayed,) = simcity_night.back_to_back(tmp_path / "none", day, archive, 9)
+    assert unplayed == "the silence drawn into run 9 was not played"
     plant = lambda run, broker: broker.inject(YARDSTICK.symbol, 5) if run == 3 else None  # noqa: E731
     broke, *_ = simcity_night.back_to_back(tmp_path / "left", day, archive, 2, plant)
     assert broke.startswith("run 4 would begin on")
