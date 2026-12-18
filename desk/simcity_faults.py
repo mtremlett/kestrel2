@@ -71,7 +71,10 @@ SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
 }
 #: The broker fills the buy and refuses the order that rests its stop (201): shares held bare.
 REFUSED_STOP: Cell = ("201", "while resting the stop")
-BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES) | {REFUSED_STOP}
+#: Link news as a stop rests: the first buy is answered and its stop rests, then the link breaks
+#: just after the broker takes the line's next buy (Disconnected), the stop already resting.
+LINKED: frozenset[Cell] = frozenset((c, "while resting the stop") for c in LINK)
+BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES) | {REFUSED_STOP} | LINKED
 
 
 class _Unstopped(Pretend):
@@ -81,6 +84,15 @@ class _Unstopped(Pretend):
         report = super().place(order)
         if isinstance(order, Order) and self._stops.pop(order.line.symbol, None) is not None:
             raise Unprotected(f"{order.order_id}: 201, the broker refused its stop")
+        return report
+
+
+class _Linked(Pretend):
+    """A broker whose link breaks after it takes the line's second order, the first stop resting."""
+
+    def place(self, order: Order | Sale) -> Report:
+        report = super().place(order)
+        self._breaks.add(order.line.symbol)  #: reached only when this place was answered
         return report
 
 
@@ -113,6 +125,8 @@ def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     symbol = next(iter(archive)).symbol
     if cell == REFUSED_STOP:
         return _Unstopped(archive, {}, set())
+    if cell in LINKED:
+        return _Linked(archive, {}, set())
     if cell in SILENCES:
         play, heard = SILENCES[cell]
         breaks = set() if cell in (RESTING, RECOVERY) else {symbol}
@@ -173,7 +187,11 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         return _silent(root, broker, order, settings)
     if cell == REFUSED_STOP:
         return _unstopped(root, broker, order, settings)
+    later = replace(order, order_id=f"{order.order_id}-more", quantity=1)
     try:
+        if cell in LINKED:  #: the buy answered, its stop resting; the next buy meets the link
+            book.send(root, broker, order, settings)
+            order = later
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
         twice = [PROMISES[0]] * (broker.submitted().count(order.order_id) > 1)

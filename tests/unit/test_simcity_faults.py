@@ -1,4 +1,4 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-nine built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its thirty-four built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
 part fill, 201 after accept or at the stop, a silent broker) keep their promises; a planted resend
 or kill turns one red."""
@@ -56,14 +56,14 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 29 and "29 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 34 and "34 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
-    "cell", sorted(faults.BUILT - faults.SILENCES.keys() - {faults.REFUSED_STOP})
+    "cell", sorted(faults.BUILT - faults.SILENCES.keys() - {faults.REFUSED_STOP} - faults.LINKED)
 )
 def test_a_built_cell_keeps_its_promises_and_a_planted_resend_or_kill_turns_it_red(
     tmp_path: Path, cell: faults.Cell
@@ -162,6 +162,15 @@ def test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twic
         broke = faults.run(RESTING, tmp_path / plant, broker, ORDER, Settings(Decimal(10_000)))
         assert broker.silenced and dict(broker.holdings())  # type: ignore[attr-defined]
         assert broke == [] if promise is None else promise in broke
+
+
+@pytest.mark.parametrize("link", ["1100", "1101", "1102", "2110", "2157"])
+def test_a_lost_link_and_a_late_cancel_never_buy_twice(tmp_path: Path, link: str) -> None:
+    """Link news just after the broker took a buy while the first stop rests: the buy is found by
+    its number, never sent twice, and no share is bare."""
+    cell = (link, "while resting the stop")
+    assert cell in faults.BUILT
+    _keeps_its_promises_and_a_plant_turns_it_red(cell, tmp_path)
 
 
 def test_a_refused_stop_is_never_left_unsaid(tmp_path: Path) -> None:
