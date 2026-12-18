@@ -37,7 +37,9 @@ no order of its own open."""
 
 from __future__ import annotations
 
+import csv
 import os
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
@@ -256,6 +258,32 @@ def _noted(
             differ.append(step)
 
     return rows, differ, note
+
+
+def replay(run: Plan, tape_file: Path) -> list[str]:
+    """A KEPT TAPE AT THE PRETEND: the run played with what the real broker did (its part fill,
+    its stop's fill or rest, its no-fills), and each step whose answer differs named by its step."""
+    text = tape_file.read_text(encoding="utf-8")  # bounded: one run's dozen rows
+    kept = list(csv.reader(text.splitlines()))[1:]
+    real = {row[1]: row[2] for row in kept}
+    none = frozenset(step for step, said in real.items() if said.startswith(NO_FILL))
+    buy, stop = run.second.order_id, real.get(TRIGGER, "")
+    bought = re.search(rf"{re.escape(buy)} \+(\d+) at", real.get(BOUGHT, ""))
+    sold = re.search(rf"{re.escape(buy)}-stop -(\d+) at ([\d.]+)", stop)
+    shares = int(bought[1]) if bought else 0
+    beside = pretend(
+        run,
+        Decimal(sold[2]) if sold else None,
+        not sold and RESTED in stop,
+        shares,
+        int(sold[1]) if sold else 0,
+        none,
+    )
+    return [
+        step
+        for step, said in real.items()
+        if step in beside and action(said, "") != action(beside[step], "")
+    ]
 
 
 NO_LINE_FREE = "every plain line of the market is the desk's or has its order on it"
