@@ -253,4 +253,8 @@ def test_a_spec_with_one_place_dropped_keeps_every_other_place_and_its_settings(
     stack = Spec.parse({"name": "triple_ema_stack", **book["triple_ema_stack"]})
     kept = stack.without("stop")
     assert kept.order == stack.order and not kept.ordered((20, 10, 30))
-    assert kept.ordered((10, 20, 30)) and stack.without("filter").order == ()
+    assert kept.ordered((10, 20, 30)) and stack.without("filter").order == (
+        (("exit", "a"), ("exit", "b")),
+        (("exit", "b"), ("exit", "c")),
+    )
+    assert set(stack.without("filter").ranges) == {("exit", x) for x in "abc"}
