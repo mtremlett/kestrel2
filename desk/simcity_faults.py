@@ -88,7 +88,8 @@ class _Silent(Pretend):
     def place(self, order: Order | Sale) -> Report:
         if self._moment in ANSWERED_FIRST:  #: answered; silent after
             report = super().place(order)
-            self._down = self._moment == "while resting the stop"  #: the next call is unanswered
+            if self._moment == "while resting the stop":
+                self._down = True  #: the next call is unanswered
             return report
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
@@ -172,13 +173,19 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
 def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
     """A broker silent around the buy: one that holds the order is found by its number and leaves
     the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
-    order is not sent again, and every share the broker holds rests under its stop."""
-    with suppress(book.Alarm, Crash):
-        book.send(root, broker, order, settings)
-    with suppress(TimeoutError, book.Alarm, Stopped):  #: a call made while the stop rests
-        book.send(root, broker, order, settings)
+    order is not sent again by the desk, and every share the broker holds rests under its stop."""
+    after_answer = isinstance(broker, _Silent) and broker._moment in ANSWERED_FIRST
+    with suppress(book.Alarm):
+        try:
+            book.send(root, broker, order, settings)
+        except Crash:  #: only a recovery's silence follows the desk's crash
+            if not after_answer:
+                raise
+    if after_answer:  #: a call made while the stop rests, or the first after the restart
+        with suppress(TimeoutError, book.Alarm, Stopped):
+            book.send(root, broker, order, settings)
     seen = None
-    for _ in range(2):  #: the first look may meet the silence of a restart; the next is answered
+    for _ in range(2 if after_answer else 1):  #: a restart's silence may meet the first look
         with suppress(TimeoutError):
             seen = broker.report(order.order_id)
             break
