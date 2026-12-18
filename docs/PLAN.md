@@ -589,11 +589,6 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: money-limit-order; outcome: fl; evidence: his-2026-12-14; files: desk/orders.py, desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_limit_order_fills_at_its_price_rests_short_of_it_and_is_cancelled}
 - [x] **SimCity plays a broker that falls silent around an order: before it is sent, after it is taken, after part of it fills**
       {id: money-simcity-silent-broker-orders; outcome: fl; evidence: his-2026-12-14; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice}
-- [ ] **SimCity plays a broker that falls silent while a stop rests and while the desk recovers** (the operator, Mon 14 Dec, typed to #901: "are we using simcity to its fullest capability?"; FIRST-LIGHT; the second half).
-      Must be true: the same silent broker at the two remaining moments, while the stop rests and during recovery, and after each the desk holds no share without a stop and buys nothing twice.
-      Seen failing: the same four silences of 14 Dec.
-      Done when: the silent broker is drawn at all five moments, each promise holds, and the count of built cells rises by two more. Model: sonnet.
-      {id: money-simcity-silent-broker; outcome: fl; evidence: his-2026-12-14; after: money-simcity-silent-broker-orders, money-silent-place-read-back-recut, money-zoo-buy-replays-as-recorded; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice}
 - [ ] **SimCity refuses the order that places a stop** (the operator, Mon 14 Dec, typed to #901: "please card these"; FIRST-LIGHT).
       Must be true: the broker refusing a stop as it is placed is one of SimCity's faults, and after it no share is left unprotected without being named at once.
       Seen failing: 14 Dec, the table's refused order at the stop was not among its built cells.
@@ -1264,6 +1259,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 14 Dec, the table of SimCity's faults had no silent broker at the moment a stop rests, so a share could sit unprotected through such a silence and no seeded day would show it.
       Done when: the silent broker is drawn at the stop-resting moment, every promise holds there, a planted second send or a planted bare share turns that day red, and the count of built cells rises by one. Model: sonnet.
       {id: money-simcity-silent-while-stop-rests; outcome: fl; evidence: his-2026-12-14; files: desk/simcity_faults.py, desk/simcity_world.py, desk/simcity_checks.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twice}
+- [ ] **A desk that dies after the broker has its order comes back with its book the broker's** (the deep SimCity's red record: the night of 17 Dec on ff6fff8c, RED BY NAME: DOUBLED: book not the broker's, CRASH (was 1 day, now 2, first world 4); FIRST-LIGHT: the pre-flight reads NOT READY while the last green deep run is over 72 h old).
+      Must be true: when the desk dies after the pretend broker has taken its order and restarts, the book it keeps that day equals the broker's (no mismatch, so the day's profit is counted and its book clause holds), with no share bought twice and none left without a stop.
+      Seen failing: 17 Dec 23:00, deep SimCity: 2 days in 39,060 across 20 worlds whose book was not the broker's after a CRASH (1 the night before), the first in world 4; the book clause failed on 104 days. SimCity's night record calls a count that doubles night over night red by name.
+      Done when: a seeded world in which the desk dies right after the broker accepts a buy (and one after a part fill) restarts and ends the day with its book equal to the broker's, the book clause holding, and a planted book that drops the broker's order turns that day red. If #5770 (a silent buy looked for by its number) already closes it, the test shows that and the box is ticked on its proof. Model: sonnet.
+      {id: money-simcity-crash-restart-book-is-brokers; outcome: fl; evidence: records-2026-12-17, job-deep; files: desk/simcity_world.py, desk/day.py, desk/book.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_a_desk_dying_after_the_broker_has_its_order_restarts_with_the_brokers_book}
 
 ## Phase 3 — the money path, on paper
 
