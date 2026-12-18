@@ -192,3 +192,17 @@ def test_every_restopping_broker_moves_one_sides_stop_alone() -> None:
     assert tuple(broker.stops()) == (("A", 10),)
     broker.cancel_stop("A")
     assert not tuple(broker.stops())
+
+
+def test_a_refused_stop_leaves_the_shares_held_with_no_stop_resting_and_other_buys_keep_theirs() -> (  # noqa: E501
+    None
+):
+    broker = Pretend(ARCHIVE, {}, stop_refused=("A",))
+    broker.open(MON)
+    refused, kept = broker.place(_order("r-1", A, 1)), broker.place(_order("r-2", B, 1, "15"))
+    assert refused.reason is None and len(refused.fills) == 1, "the buy fills as usual"
+    assert broker.holdings() == (("A", 1), ("B", 1)) and broker.stops() == (("B", 1),)
+    assert "A" not in broker.resting_stops() and kept.reason is None
+    assert (
+        broker.place(_order("r-3", A, 1)).fills and broker.resting_stops()["A"][0] == 1
+    ), "only the next buy's stop was refused"
