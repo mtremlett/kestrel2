@@ -473,7 +473,15 @@ def test_the_old_stores_missing_days_of_a_desk_line_enter_the_history_and_the_co
         round_.daily(
             UK, [Bar(date(2026, 10, 20), Decimal(100), Decimal(105), Decimal(95), Decimal(100), 9)]
         )
-    held = Timed("1h", datetime(2026, 10, 20, 7, tzinfo=UTC), *[Decimal(100)] * 4, 9)
+    held = Timed(
+        "1h",
+        datetime(2026, 10, 20, 7, tzinfo=UTC),
+        Decimal(100),
+        Decimal(100),
+        Decimal(100),
+        Decimal(100),
+        9,
+    )
     with bars.writing(path, Source.DATABASE) as round_:
         round_.timed(UK, "1h", [held])  # a bar already held, read once before
     assert headstart_matrix.lacks(UK, old, path) == {"1h": 2, "15m": 2}
