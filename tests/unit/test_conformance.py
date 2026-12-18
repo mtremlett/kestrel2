@@ -705,6 +705,10 @@ def test_a_limit_the_broker_itself_ended_unfilled_is_seen_gone_though_the_desks_
     monkeypatch.setattr(parts, "_send", lambda _side, _order: working)
     with pytest.raises(ValueError, match="its cancel named"):
         parts._limit(side, run)
+    part = ended.replace("0 shares filled and 1", "1 shares filled and 0")
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: part)
+    with pytest.raises(ValueError, match="its cancel named"):
+        parts._limit(side, run)
 
 
 def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(

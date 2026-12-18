@@ -356,7 +356,8 @@ def _limit(side: Side, run: Plan) -> str:
     rest = cast(Order, run.rest)
     sent = _send(side, rest)
     named = tuple(side.broker.cancel())
-    if named != (rest.order_id,) and (named or "withdrawn" not in sent and "Cancel" not in sent):
+    gone = "withdrawn by the desk" in sent or "Cancelled, 0 shares filled" in sent
+    if named != (rest.order_id,) and (named or not gone):
         raise ValueError(  #: the real door withdraws an unfilled order itself (placing.Paper.place)
             f"{rest.order_id}: its cancel named {named}, the limit alone was due: {sent}"
         )
