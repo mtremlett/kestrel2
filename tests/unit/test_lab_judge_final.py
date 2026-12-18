@@ -138,3 +138,28 @@ def test_a_book_only_luck_refuses_at_a_figure_from_two_to_its_mark_is_given_the_
     for seed in range(4):
         got = judge_final.answer_on_one_market(seed, 0.0)
         assert got.verdict is not Verdict.PAPER_TRIAL
+
+
+def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
+    """On 40 fixed seeds of 8-year markets with a crash named mid-market, no edge and a ride on the
+    market each pass in at most 1 and reach the paper trial or better in at most 2, and a true
+    edge of 1.0 passes in at least 2: the rates the door reads, measured 18 Dec (3 of 40 passed)."""
+    better = (Verdict.PASSED, Verdict.PAPER_TRIAL)
+    years, rates = judge_final.SHORT_YEARS, judge_final.SHORT_RATES
+    for kind, (sharpe, ride) in {
+        "none": (0.0, False),
+        "rides": (0.0, True),
+        "edge": (1.0, False),
+    }.items():
+        got = []
+        for seed in judge_final.SHORT_SEEDS:
+            strategy, named = judge_final.crashed(seed, sharpe, years)
+            if ride:
+                strategy = judge_final.riding(seed, years)
+            got.append(judge_final.answer(strategy, named, seed).verdict)
+        passed, trial = got.count(Verdict.PASSED), sum(v in better for v in got)
+        if kind == "edge":
+            assert passed >= rates[kind][0], (kind, passed)
+        else:
+            assert passed <= rates[kind][0], (kind, passed)
+            assert trial <= rates[kind][1], (kind, trial)
