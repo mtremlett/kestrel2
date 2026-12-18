@@ -421,9 +421,7 @@ def test_a_held_line_that_splits_two_for_one_has_its_stop_halved_and_is_not_sold
     broker.sides.return_value = [[("A", 5), ("B", 5)], []]
     flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in DAYS[:22]]
     bars = [*flat, Bar(DAYS[22], *(Decimal(5),) * 4, 2 * 10**7)]
-    adjusted = [
-        Bar(b.day, *(p / 2 for p in (b.open, b.high, b.low, b.close)), b.volume) for b in flat
-    ]
+    adjusted = [Bar(b.day, b.open / 2, b.high / 2, b.low / 2, b.close / 2, b.volume) for b in flat]
     seen = {split: [*adjusted, bars[-1]], other: [*flat, Bar(DAYS[22], *(Decimal(10),) * 4, 10**7)]}
     restop.move(tmp_path, broker, [split, other], seen)
     broker.restop.assert_called_once_with("A", Decimal("4.5"))
