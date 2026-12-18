@@ -190,10 +190,20 @@ def _at_each(book: Verdict) -> dict[Setting, Verdict]:
 def _generic(means: list[float], trials: int = 1680) -> Winner | Refused:
     """A rule's lines, one per mean, pooled at the family's `trials`."""
     by_line = {
-        line.symbol: _at_each(_world(line.symbol, mean, n))
+        line: _at_each(_world(line.symbol, mean, n))
         for n, (line, mean) in enumerate(zip(LINES, means, strict=False))
     }
-    return trawl_board.generic("row", NINE, by_line, trials, lambda v: v)
+    return _pooled(NINE, by_line, trials)
+
+
+def _pooled(
+    grid: Grid, by_line: Mapping[Line, Mapping[Setting, Verdict]], trials: int
+) -> Winner | Refused:
+    """The lines pooled through the board's one pool, each read back as it was judged."""
+    pool = trawl_board.Pool(lambda line, want: {s: by_line[line][s] for s in want})
+    for line, tried in by_line.items():
+        pool.add(line, tried)
+    return trawl_board.generic_pooled("row", grid, pool, trials, lambda v: v)
 
 
 def test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does() -> None:
@@ -206,7 +216,7 @@ def test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does() 
     thin = _generic([0.00022] * 4)
     assert isinstance(thin, Refused) and "'luck': 'DOUBT'" in thin.reason, thin
     isf = {s: _verdict(_strong(s), str(s), "ISF", (0, 7300)) for s in _tried()}
-    day = trawl_board.generic("row", GRID, {"VUSA": _tried(), "ISF": isf}, 49, lambda v: v)
+    day = _pooled(GRID, {line_of("VUSA"): _tried(), line_of("ISF"): isf}, 49)
     assert isinstance(day, Refused) and "'years': 'THIN'" in day.reason, day  # one day's trades
     with pytest.raises(ValueError, match="trials for 9 settings"):
         _generic([0.0005] * 4, 3)
@@ -223,7 +233,9 @@ def test_a_setting_earning_a_little_on_each_line_is_generic_and_one_carried_by_a
 
 def test_a_setting_winning_on_one_line_is_never_generic() -> None:
     one = _generic([0.003] + [0.00005] * 19)  # all on the first
-    assert isinstance(one, Refused) and one.reason.endswith(f"carried by {LINES[0].symbol}"), one
+    assert isinstance(one, Refused) and one.reason.endswith(
+        f"carried by {LINES[0].symbol}.{LINES[0].venue}"
+    ), one
 
 
 def test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line(tmp_path: Path) -> None:
@@ -454,10 +466,8 @@ def test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_
     by_line = {f"{n.symbol}.{n.venue}": again(n, every) for n in lines[:40]}
     slow = {s: basket.pool([by_line[n][s] for n in sorted(by_line)]) for s in every}
     assert {s: replace(v, trades=()) for s, v in slow.items()} == pooled
-    reads = (pool.at, pool.figures)
-    said = trawl_board.generic_pooled("row", NINE, pooled, 40, reads, 1680, lambda v: v)
+    said = trawl_board.generic_pooled("row", NINE, pool, 1680, lambda v: v)
     assert isinstance(said, Refused) and "yearly Sharpe 2.02" in said.reason  # over the flag
-    assert said == trawl_board.generic("row", NINE, by_line, 1680, lambda v: v)
     centre = plateau.choose(NINE, slow)
     whole = deflated.read(luck.correct([slow[centre.setting]], 1679), None)[0]
     figures = pool.figures(centre.setting)
