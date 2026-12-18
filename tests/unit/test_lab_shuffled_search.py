@@ -69,11 +69,13 @@ def test_a_best_rule_that_only_equals_holding_is_refused_and_a_true_edge_over_it
     edge = [h + 0.004 + rng.gauss(0, 0.004) for h in held]
     assert shuffled_search.superior(noise, held, "n") > shuffled_search.SPA_P
     assert shuffled_search.superior([*noise, edge], held, "e") <= shuffled_search.SPA_P
-    # a hundred rules worse than holding must not lower the bar for one barely better
-    rng = random.Random(3)  # noqa: S311 - a repeatable night
-    held = [rng.gauss(0.002, 0.01) for _ in range(250)]
-    poor = [[h - 0.0004 + rng.gauss(0, 0.004) for h in held] for _ in range(100)]
-    close = [h + 0.0005 + rng.gauss(0, 0.004) for h in held]
-    assert shuffled_search.superior([*poor, close], held, "x") > shuffled_search.SPA_P
+    # a hundred rules clearly worse than holding must not raise the bar for one a little better
+    for shift, passes in ((-0.002, True), (0.0, False)):
+        rng = random.Random(3)  # noqa: S311 - a repeatable night
+        held = [rng.gauss(0.002, 0.01) for _ in range(250)]
+        poor = [[h + shift + rng.gauss(0, 0.004) for h in held] for _ in range(100)]
+        close = [h + 0.0005 + rng.gauss(0, 0.004) for h in held]
+        p = shuffled_search.superior([*poor, close], held, "x")
+        assert (p <= shuffled_search.SPA_P) is passes
     with pytest.raises(ValueError, match="at least 3"):
         shuffled_search.superior([[1.0, 2.0]], [0.0, 1.0], "x")

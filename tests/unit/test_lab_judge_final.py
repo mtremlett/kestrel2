@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from desk import bars
+from desk.lines import LINES
 from desk.store import Bar
 from lab import (
     history_bars,
@@ -16,12 +17,14 @@ from lab import (
     judge_costs,
     judge_crash,
     judge_final,
+    judge_rung_survival,
     ladder,
     universe,
 )
 from lab.judge_final import Said, Silent, Verdict, final
-from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
+from lab.judge_planted import PERIOD, PLANTED_CAPITAL, PlantedMarket, planted_market
 from lab.judge_rung import Rung
+from lab.rung import Answer
 from lab.worlds import Plant
 
 NAMES = ("costs", "luck", "years", "survival")
@@ -179,6 +182,30 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
     assert told.figure is not None and told.mark is not None and told.mark >= 3.16
 
 
+def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """At a true 0.7, a book the walk alone refuses in range, and one survival and the walk refuse
+    in range, are each the paper trial; survival's figure reaches its mark exactly when it passes;
+    under 2, or with no figure (no size), it is refused by name; no edge in 200 reaches a trial."""
+    trial = judge_final.Verdict.PAPER_TRIAL
+    assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
+    assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)
+    for seed in range(4):
+        book = judge_final.crashed(seed, 0.7)[0].book
+        read = judge_rung_survival.read(book, seed, 3 * 252 / PERIOD)
+        assert read.figure is not None and read.mark is not None
+        assert read.passes == (read.figure >= read.mark)
+        assert seed != 1 or 2 <= read.figure < read.mark
+    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
+    base = {n: Said(True) for n in names}
+    for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
+        got = final(names, {**base, "survival": weak})
+        assert got.verdict is (trial if weak.figure == 2.5 else Verdict.REFUSED)
+        assert got.refused == ("survival",)
+    assert not any(judge_final.answer_on_one_market(s, 0.0).verdict is trial for s in range(200))
+
+
 def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
     """On 40 fixed seeds of 8-year markets with a crash named mid-market, no edge and a ride on the
     market each pass in at most 1 and reach the paper trial or better in at most 2, and a true
@@ -220,3 +247,41 @@ def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_pat
     assert got and min(b.day for b in got) > days[-1] - history_bars.VAULT
     with pytest.raises(judge_final.VaultSeen, match="rule"):
         vault.read("rule", line)
+
+
+def _one_stretch(seed: int) -> PlantedMarket:
+    """A strategy whose edge lives in the third of six stretches alone: flat everywhere else."""
+    edge, flat = planted_market(seed, 3.0), planted_market(seed, 0.0)
+    n = len(edge.closes)
+    logs = [np.diff(np.log(m.closes[:, 0].astype(np.float64))) for m in (edge, flat)]
+    moves = np.where(np.arange(1, n) * 6 // n == 2, *logs)
+    closes = np.rint(10_000 * np.exp(np.concatenate(([0.0], np.cumsum(moves))))).astype(np.int64)
+    book = judge_book.run(closes[:, None], edge.weights, PLANTED_CAPITAL, judge_book.Costs())
+    return PlantedMarket(closes[:, None], edge.weights, book)
+
+
+def test_the_answer_tells_the_worst_purged_fold_the_capacity_and_each_unseen_line_beside_an_unchanged_answer() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """Beside an unchanged answer: an edge living in one stretch shows the loss of its worst
+    purged fold, a thin line its capacity in pounds, and a strategy earning on its own line alone
+    is told flat on two unseen lines by name; none unseen is said, a figure not made a fault."""
+    line = next(x for x in LINES if x.symbol == "VUSA")
+    flat = {f"FLAT{s}": planted_market(s, 0.0).closes for s in (11, 12)}
+    deep = judge_final.Shown(line, 10**9, flat)
+    steady = planted_market(3, 1.0)
+    answer, told = judge_final.answered(steady, [], 3, deep)
+    assert answer == judge_final.answer(steady, [], 3)
+    assert told.worst_fold is not None and told.worst_fold > 0, told
+    assert [(n, a) for n, a, _ in told.unseen] == [("FLAT11", Answer.FAIL), ("FLAT12", Answer.FAIL)]
+    assert "FLAT11" in told.words and not told.faults, told
+    worst = judge_final.told(_one_stretch(3), deep).worst_fold
+    assert worst is not None and worst < 0, worst
+    thin = judge_final.told(steady, deep._replace(volume=2_000, unseen={}))
+    assert told.capacity is not None and thin.capacity is not None
+    assert thin.capacity < 50_000 < told.capacity, (thin.capacity, told.capacity)
+    assert (
+        f"{thin.capacity:,.0f} pounds" in thin.words and "no line it was never tuned" in thin.words
+    )
+    none = judge_final.told(planted_market(3, 0.0), deep)
+    assert none.capacity is None and any(f.startswith("capacity:") for f in none.faults), none

@@ -4,6 +4,7 @@ R-RUNNER-234; that module imports what is here and is the command)."""
 
 from __future__ import annotations
 
+import csv
 import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -14,7 +15,7 @@ from tempfile import TemporaryDirectory
 from typing import cast
 
 from desk import bars as hot_bars
-from desk import book, day, keeper, paper, venues
+from desk import book, day, keeper, order_times, paper, venues
 from desk.broker import Broker, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
@@ -96,6 +97,23 @@ class Unsettled(Exception):
     """An order of an earlier run's is still working at the broker after its cancel."""
 
 
+def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
+    """The fills of a conformance buy of the line that the run's own saved record (order_times.csv)
+    holds, as fills at an unknown price (0), for a run that died before its book was written."""
+    path = root / order_times.TIMES
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as src:
+        rows = [r for r in csv.DictReader(src) if r["event"] == "fill" and r["shares"]]
+    return [
+        Fill(
+            f"kept-{r['order_id']}-{i}", r["order_id"], symbol, int(r["shares"]), Decimal(0), today
+        )
+        for i, r in enumerate(rows)
+        if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")
+    ]
+
+
 def booked(
     root: Path, account: paper.Account, door: paper.Door, today: date, told: Sequence[Fill] = ()
 ) -> tuple[str, ...]:
@@ -126,7 +144,12 @@ def booked(
         if sum(f.quantity for f in real) != h.shares:
             real = []  #: fills that do not net to the shares held are no word of them: stand in
         if sum(o.left for o in covers) < h.shares and not real:
-            continue  #: no stop and no run's own fills: not ours, left and named by the check
+            kept = _kept_fills(root, x.symbol, today)
+            if sum(f.quantity for f in kept) != h.shares:
+                continue  #: no stop and no run's own fills: not ours, left and named by the check
+            book._record(root, kept)
+            said.append(f"{x.symbol}: {h.shares} held, booked from this run's own kept fills")
+            continue
         name = f"{today:%Y%m%d}-conf0-{x.symbol}-orphan"
         level = covers[0].level or Decimal(0) if covers else Decimal(0)
         stand = Fill(
@@ -351,17 +374,15 @@ def _restop(side: Side, run: Plan) -> str:
 
 
 def _limit(side: Side, run: Plan) -> str:
-    """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, the broker names it; asked again, it
-    is gone. A fill, or an order still working after its cancel, is an error."""
-    rest = cast(Order, run.rest)
-    sent = _send(side, rest)
-    named = tuple(side.broker.cancel())
-    if named != (rest.order_id,) and not (named == () and "withdrawn by the desk" in sent):
-        raise ValueError(  #: the real door withdraws an unfilled order itself (placing.Paper.place)
-            f"{rest.order_id}: its cancel named {named}, the limit alone was due: {sent}"
-        )
-    if rest.order_id in side.broker.cancel():
-        raise ValueError(f"{rest.order_id}: the limit is still working after its cancel")
+    """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, it is gone; else an error."""
+    o = cast(Order, run.rest)
+    sent = _send(side, o)
+    got = tuple(side.broker.cancel())
+    gone = "withdrawn by the desk" in sent or "Cancelled, 0 shares" in sent
+    if got != (o.order_id,) and (got or not gone):
+        raise ValueError(f"{o.order_id}: its cancel named {got}, the limit alone was due: {sent}")
+    if o.order_id in side.broker.cancel():
+        raise ValueError(f"{o.order_id}: the limit is still working after its cancel")
     return f"{sent}; cancelled and seen gone"
 
 

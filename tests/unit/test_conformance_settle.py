@@ -5,6 +5,7 @@ untouched, and one the broker will not end stops the run before anything is sent
 from __future__ import annotations
 
 import csv
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -206,6 +207,28 @@ def test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_ow
     reads["account"] = paper.Account(both[1:], ())  # the stray stays held and is named
     assert any("SMGB" in f for f in clearance.check(root, MON, door).found or ())
     assert not book.positions(root)
+
+
+def test_shares_a_died_run_bought_whose_stop_was_since_cancelled_are_booked_from_its_own_kept_fills(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """15 Dec 20:06 a US run bought 486 NVDA and died before its book was written; the next run
+    cancelled its stop, so no stop and no fill of today speaks for them. The run kept its own
+    trail of the buy and its fills: the shares are booked to the run book from it."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    ref = "20261214-conf3us2005-NVDA"
+    trail = [("order_id", "event", "at", "shares"), (ref, "sent", "2026-12-15T20:06:02+00:00", "")]
+    trail += [(ref, "fill", f"2026-12-15T20:06:0{s}+00:00", n) for s, n in ((3, "100"),) * 3]
+    trail += [(ref, "fill", "2026-12-15T20:06:04+00:00", "186")]
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 18, 15, 5, tzinfo=UTC)
+    held = paper.Account((paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)),), ())
+    quiet = SimpleNamespace(fills=lambda: ())  # the broker tells only the fills of today
+    said = conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"NVDA": 486}
+    assert any("NVDA" in s and "486" in s for s in said)
 
 
 def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account_found_quiet(
