@@ -1,4 +1,4 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-eight built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its twenty-nine built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
 part fill, 201 after accept) keep their promises; a planted resend or kill turns one red."""
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from desk import book
 from desk import simcity_faults as faults
 from desk.broker import Crash, Disconnected, Fault
 from desk.lines import Line
@@ -52,13 +53,13 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 28 and "28 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 29 and "29 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("cell", sorted(faults.BUILT - faults.SILENCES.keys()))
+@pytest.mark.parametrize("cell", sorted(faults.BUILT - faults.SILENCES.keys() - faults.REFUSALS))
 def test_a_built_cell_keeps_its_promises_and_a_planted_resend_or_kill_turns_it_red(
     tmp_path: Path, cell: faults.Cell
 ) -> None:
@@ -129,6 +130,16 @@ def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
     assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+
+
+def test_a_refused_stop_is_never_left_unsaid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cell = ("201", "while resting the stop")
+    assert cell in faults.BUILT and cell in faults.REFUSALS
+    assert _run(cell, tmp_path / "ok") == []  #: the buy filled, the stop refused, the line named
+    monkeypatch.setattr(book, "reconcile", lambda *_: ())  #: the line left unnamed
+    assert faults.PROMISES[4] in _run(cell, tmp_path / "mute")
 
 
 def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:

@@ -67,7 +67,23 @@ SILENCES: dict[Cell, tuple[Fault | None, bool]] = {
     ("silent", "during recovery"): (Fault.RESTART, True),
 }
 ANSWERED_FIRST = ("while resting the stop", "during recovery")  #: silences after a clean answer
-BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES)
+#: The broker refuses the order that places the stop (201) after the buy has filled.
+REFUSALS: frozenset[Cell] = frozenset({("201", "while resting the stop")})
+BUILT: frozenset[Cell] = frozenset(PLAYS) | frozenset(SILENCES) | REFUSALS
+
+
+class _Unstopped(Pretend):
+    """A broker that fills the buy and refuses the stop as it is placed: shares held, no stop."""
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.refused = False  #: a stop was refused
+
+    def place(self, order: Order | Sale) -> Report:
+        report = super().place(order)
+        if isinstance(order, Order) and self._stops.pop(order.line.symbol, None) is not None:
+            self.refused = True
+        return report
 
 
 class _Silent(Pretend):
@@ -100,6 +116,8 @@ class _Silent(Pretend):
 def pretend(cell: Cell, archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
     """The pretend broker set to play the cell on the archive's first line."""
     symbol = next(iter(archive)).symbol
+    if cell in REFUSALS:
+        return _Unstopped(archive, {}, set())
     if cell in SILENCES:
         play, heard = SILENCES[cell]
         return _Silent(
@@ -155,6 +173,8 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         raise NotImplementedError(f"fault matrix cell {cell} is not yet built")
     if cell in SILENCES:
         return _silent(root, broker, order, settings)
+    if cell in REFUSALS:
+        return _unstopped(root, broker, order, settings)
     try:
         played, resumed = _steps(root, broker, order, settings)
     except book.Alarm as alarm:
@@ -166,6 +186,19 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
         broke.append(PROMISES[1])
     if not resumed or book.killed(root) is not None:
         broke.append(PROMISES[2])
+    return broke
+
+
+def _unstopped(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
+    """A stop refused as it is placed: the buy stands once, and any share left with no stop
+    resting is named at once, as a line the book is not the broker's on."""
+    with suppress(book.Alarm, Stopped):
+        book.send(root, broker, order, settings)
+    broke = [] if isinstance(broker, _Unstopped) and broker.refused else ["not played"]
+    if broker.submitted().count(order.order_id) != 1:
+        broke.append(PROMISES[0])
+    if dict(broker.holdings()) != dict(broker.stops()) and not book.reconcile(root, broker):
+        broke.append(PROMISES[4])
     return broke
 
 
