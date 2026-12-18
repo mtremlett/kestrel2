@@ -4,6 +4,7 @@ desk.keeper calls it in each venue's hours; the words it returns are the keeper'
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 import time
@@ -227,6 +228,28 @@ def _answered(
     }
 
 
+OWED_MINUTES = (
+    "owed_minutes.json"  #: beside the hot store: the symbols whose one-minute question failed
+)
+
+
+def _owed(hot: Path) -> list[str]:
+    """The symbols a call's broker refused or left unanswered, to be asked first next call."""
+    path = hot.parent / OWED_MINUTES
+    if not path.is_file():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))  # bounded: the lines asked, a few symbols
+
+
+def _owe(hot: Path, asked: Sequence[Line], refused: Sequence[Line]) -> None:
+    """The owed list: those still owed that were not asked this call, then each line refused."""
+    gone = {line.symbol for line in asked}
+    owed = [s for s in _owed(hot) if s not in gone]
+    owed += [line.symbol for line in refused if line.symbol not in owed]
+    hot.parent.mkdir(parents=True, exist_ok=True)
+    (hot.parent / OWED_MINUTES).write_text(json.dumps(owed), encoding="utf-8")  # one writer
+
+
 def _asked(
     hot: Path,
     mine: Sequence[Line],
@@ -246,6 +269,15 @@ def _asked(
         for line, answer in answers.items():
             if not isinstance(answer, Refused):
                 kept.timed(line, MINUTES, answer)
+    _owe(
+        hot,
+        mine,
+        [
+            ln
+            for ln, a in answers.items()
+            if isinstance(a, Refused) and not a.reason.startswith(NONE)
+        ],
+    )
     stale, none = [], []
     for line, answer in answers.items():
         if isinstance(answer, Refused) and answer.reason.startswith(NONE):
@@ -276,7 +308,9 @@ def minute_round(
 ) -> tuple[str, list[str]]:
     """One run of `--live`: the due lines in session asked for their one-minute bars, kept as
     IBKR's; the words, and each line whose newest bar is later than LATE or was refused."""
-    mine = [line for line in due(lines, now) if venues.open_at(line.venue, now)]
+    owed = [line for s in _owed(hot)[:PER_RUN] for line in lines if line.symbol == s]
+    asked = dict.fromkeys(owed + list(due(lines, now)))  # owed lines first, then the rota's
+    mine = [line for line in asked if venues.open_at(line.venue, now)]
     stale, none = _asked(hot, mine, now, ask, len(live.MINUTE_CLIENTS), MINUTE_ROUND_SECONDS, wait)
     paced = sum("pacing" in words.lower() for words in stale)
     untradeable = f", untradeable: {' '.join(none)}" if none else ""
