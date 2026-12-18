@@ -1,5 +1,4 @@
-"""simcity_incidents: the night of 16 November (a held line with no bar for a session) lived as
-a scenario of its own: green when the desk refuses the day naming the line, red without that."""
+"""simcity_incidents: each incident night is green when the desk names it, red without that."""
 
 from __future__ import annotations
 
@@ -632,7 +631,8 @@ def test_a_line_trading_under_its_stop_is_left_out_of_a_run_and_without_that_is_
     result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.GAPPED_LINE not in str(result.broken)
     assert simcity_incidents.GAPPED_LINE in result.census["day.run"]
-    monkeypatch.setattr(orders, "_above_stop", lambda _order: None)  #: the emergency rule removed
+    for rule in ("_above_stop", "_near_market"):  #: the emergency rule and its sibling removed
+        monkeypatch.setattr(orders, rule, lambda _order: None)
     result = simcity.run(tmp_path / "without", SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert simcity_incidents.GAPPED_LINE in str(result.broken)
 

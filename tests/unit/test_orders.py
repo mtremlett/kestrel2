@@ -104,6 +104,15 @@ def test_a_buy_is_refused_when_the_live_price_is_at_or_under_its_stop() -> None:
             orders.gate(order, TEN_K, {})
 
 
+def test_an_order_sized_on_a_price_far_from_its_lines_latest_is_refused_by_name_and_a_near_one_goes() -> (  # noqa: E501
+    None
+):
+    base = _order(PLAIN, 10, "100")
+    with pytest.raises(orders.Refused, match=r"P sized on 100.*83\.3"):
+        orders.gate(replace(base, market=Decimal("100") / Decimal("1.2")), TEN_K, {})
+    orders.gate(replace(base, market=Decimal("100") / Decimal("1.05")), TEN_K, {})
+
+
 def test_the_first_stop_is_under_the_live_price_and_a_gap_past_the_signals_is_refused() -> None:
     def sized(live: str | None) -> orders.Order:
         market = None if live is None else Decimal(live)
