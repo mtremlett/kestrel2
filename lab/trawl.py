@@ -471,7 +471,9 @@ def generic_stop(
     try:
         _, rerun = pooling(held)
         grid, pooled = tuple(spec.ranges.values()), pool.pooled()
-        return trawl_board.generic_pooled(row, grid, pooled, len(held), pool.at, family, rerun)
+        return trawl_board.generic_pooled(
+            row, grid, pooled, len(held), (pool.at, pool.figures), family, rerun
+        )
     except JUDGING_FAULTS as why:
         said = f"{FAULT}{type(why).__name__}: {why}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)

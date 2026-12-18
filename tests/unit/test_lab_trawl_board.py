@@ -36,6 +36,8 @@ from lab import (
     basket,
     batch,
     cell,
+    deflated,
+    luck,
     plateau,
     presets,
     rulebook,
@@ -419,9 +421,10 @@ def _reading(short: dict[Setting, Verdict]) -> trawl_board.Pool:
     return trawl_board.Pool(lambda _line, _settings: short)
 
 
-def test_a_pools_peak_is_the_same_for_three_times_the_lines_and_it_pools_as_the_slow_way() -> None:
+def test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_one_size() -> None:
     """The pool keeps each setting's figures, never a line's trades: 120 lines peak as 40 do, and
-    each setting's pooled verdict and the generic row are the slow way's (`basket.pool`)."""
+    each setting's pooled verdict and the generic row are the slow way's (`basket.pool`), its chance
+    beyond luck and yearly Sharpe the ones `deflated` reads from every gain."""
     books = [_world("VUSA", 0.0008, seed) for seed in range(3)]
     books = [
         rung.verdict(b.key, (replace(b.trades[0], stopped=Decimal("-0.02")), *b.trades[13::13]))
@@ -451,8 +454,18 @@ def test_a_pools_peak_is_the_same_for_three_times_the_lines_and_it_pools_as_the_
     by_line = {f"{n.symbol}.{n.venue}": again(n, every) for n in lines[:40]}
     slow = {s: basket.pool([by_line[n][s] for n in sorted(by_line)]) for s in every}
     assert {s: replace(v, trades=()) for s, v in slow.items()} == pooled
-    said = trawl_board.generic_pooled("row", NINE, pooled, 40, pool.at, 1680, lambda v: v)
+    reads = (pool.at, pool.figures)
+    said = trawl_board.generic_pooled("row", NINE, pooled, 40, reads, 1680, lambda v: v)
+    assert isinstance(said, Refused) and "yearly Sharpe 2.02" in said.reason  # over the flag
     assert said == trawl_board.generic("row", NINE, by_line, 1680, lambda v: v)
+    centre = plateau.choose(NINE, slow)
+    every = deflated.read(luck.correct([slow[centre.setting]], 1679), None)[0]
+    figures = pool.figures(centre.setting)
+    mine = (
+        trawl_board.chance(centre.verdict, figures, 1680),
+        trawl_board.yearly(centre.verdict, figures),
+    )
+    assert mine == pytest.approx((every.deflated, every.yearly))
     for short in ({}, {s: replace(v, trades=v.trades[1:]) for s, v in by_line["L000.LSE"].items()}):
         other = _reading(short)  # read back other than judged
         other.add(lines[0], by_line["L000.LSE"])

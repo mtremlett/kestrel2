@@ -32,7 +32,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
@@ -46,7 +46,7 @@ from lab import verdict as five
 from lab.cell import Cell, Key, Record
 from lab.folds import Walked
 from lab.plateau import Grid, Setting
-from lab.rung import Answer, Priced, Verdict
+from lab.rung import Answer, Verdict
 from lab.spec import Spec
 
 if TYPE_CHECKING:
@@ -175,7 +175,10 @@ def generic(
     def at(setting: Setting) -> dict[str, Verdict]:
         return {n: v for n in named for s, v in by_line[n].items() if s == setting}
 
-    return generic_pooled(row, grid, pooled, len(by_line), at, trials, rerun)
+    def book(setting: Setting) -> Figures:
+        return Figures.of(list(at(setting).values()))
+
+    return generic_pooled(row, grid, pooled, len(by_line), (at, book), trials, rerun)
 
 
 def generic_pooled(
@@ -183,7 +186,7 @@ def generic_pooled(
     grid: Grid,
     pooled: Mapping[Setting, Verdict],
     lines: int,
-    at: Callable[[Setting], Mapping[str, Verdict]],
+    reads: tuple[Callable[[Setting], Mapping[str, Verdict]], Callable[[Setting], Figures]],
     trials: int,
     rerun: Rerun,
 ) -> Winner | Refused:
@@ -191,13 +194,15 @@ def generic_pooled(
     the pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused
     as ticker-specific unless it passes by itself on LEAST_LINES lines. Only the centre's own
     line by line verdicts are asked for, once (`at`: each line read again from its journal),
-    and pooled whole: the surface may hold its verdicts' figures only (`Pool`)."""
+    and pooled whole: the surface may hold its verdicts' figures only (`Pool`). `reads` is that
+    `at` and the centre's running figures (`Pool.figures`), which the luck and years read."""
+    at, figures = reads
     if lines < LEAST_LINES:
         raise ValueError(f"row {row}: {lines} lines pooled, {LEAST_LINES} or more")
     centre = plateau.choose(grid, pooled)
     each = at(centre.setting)
     whole = replace(centre, verdict=basket.pool(list(each.values())))
-    out = _pooled(row, whole, len(pooled), trials, rerun)
+    out = _pooled(row, whole, figures(centre.setting), len(pooled), trials, rerun)
     if not isinstance(out, Winner):
         return out
     carrier = max(each, key=lambda n: (each[n].t is not None, each[n].t or 0))
@@ -224,6 +229,18 @@ class Figures:
     trades: int = 0
     total: Decimal = Decimal(0)
     stop: Decimal | None = None  #: the one gain planted among them (`rung.planted`)
+    shape: deflated.Totals = deflated.Totals()  #: the gains' running sums, for the luck test
+    sold: dict[date, float] = field(default_factory=dict)  #: the book's pounds on each sale day
+    bought: date | None = None  #: the first buy
+
+    @classmethod
+    def of(cls, verdicts: Sequence[Verdict]) -> Figures:
+        """The figures of these lines' verdicts at one setting, counted one line at a time."""
+        made = verdicts[0].key.cell
+        figures = cls(verdicts[0].key, verdicts[0].reproduced, made.start, made.end)
+        for verdict in verdicts:
+            figures.add(verdict)
+        return figures
 
     def add(self, verdict: Verdict) -> None:
         """A line's verdict at this setting, counted and let go."""
@@ -232,6 +249,10 @@ class Figures:
         with localcontext(ARITHMETIC):
             for trade in verdict.trades:
                 self.trades, self.total = self.trades + 1, self.total + trade.gain
+                self.shape = self.shape.add(float(trade.gain))
+                sale = trade.held[1]
+                self.sold[sale] = self.sold.get(sale, 0.0) + float(trade.gross - trade.costs.total)
+                self.bought = min(trade.held[0], self.bought or trade.held[0])
                 if trade.stopped is not None:
                     self.stop = (
                         trade.stopped if self.stop is None else min(self.stop, trade.stopped)
@@ -243,6 +264,17 @@ class Figures:
             if self.stop is None:
                 return self.trades, self.total / max(self.trades, 1)
             return self.trades + 1, (self.total + self.stop) / (self.trades + 1)
+
+    def days(self) -> list[tuple[date, float]]:
+        """The pooled book's pounds after costs on each weekday, from its first buy to its last
+        sale: the dated gains the five checks read (a day with no sale is a day of nothing)."""
+        if self.bought is None:
+            raise ValueError("a book of no trades has no days")
+        last = max(self.sold)
+        days = (self.bought + timedelta(n) for n in range((last - self.bought).days + 1))
+        return [
+            (day, self.sold.get(day, 0.0)) for day in days if day.weekday() < 5 or day in self.sold
+        ]
 
     def verdict(self, spread: Decimal) -> Verdict:
         """The pooled verdict with its trades let go: its t from the squared gaps to the mean."""
@@ -295,44 +327,58 @@ class Pool:
                     spread[s] += (f.stop - means[s]) ** 2
         return {s: f.verdict(spread[s]) for s, f in self._figures.items()}
 
+    def figures(self, setting: Setting) -> Figures:
+        """One setting's running figures, as the luck and years checks read them."""
+        return self._figures[setting]
+
     def at(self, setting: Setting) -> dict[str, Verdict]:
         """Each pooled line's own verdict at one setting, read back from its journal."""
         return {f"{n.symbol}.{n.venue}": self._again(n, (setting,))[setting] for n in self.lines}
 
 
-def _book(trades: Sequence[Priced]) -> list[tuple[date, float]]:
-    """A pooled book's pounds after costs on each weekday, from its first buy to its last sale:
-    the dated gains the five checks read (a day with no sale is a day of nothing)."""
-    sold: dict[date, float] = {}
-    for trade in trades:
-        sold[trade.held[1]] = sold.get(trade.held[1], 0.0) + float(trade.gross - trade.costs.total)
-    first, last = min(t.held[0] for t in trades), max(sold)
-    days = (first + timedelta(n) for n in range((last - first).days + 1))
-    return [(day, sold.get(day, 0.0)) for day in days if day.weekday() < 5 or day in sold]
-
-
 def _pooled(
-    row: str, centre: plateau.Chosen, settings: int, trials: int, rerun: Rerun
+    row: str, centre: plateau.Chosen, book: Figures, settings: int, trials: int, rerun: Rerun
 ) -> Winner | Refused:
     """The pooled centre of a generic row, asked what the ladder asks of any book: its luck, at
     the whole family's trial count, and its years, never a plateau or a fold of its own."""
     if trials < settings:
         raise ValueError(f"row {row}: {trials} trials for {settings} settings tried")
     verdict = centre.verdict
-    one = deflated.read(luck.correct([verdict], trials - 1), None)[0]
-    if one.yearly is None or one.yearly > five.SHARPE_STOP or not verdict.trades:
-        return Refused(ALL, row, f"yearly Sharpe {one.yearly}, over the flag or none", GENERIC)
-    gains = _book(verdict.trades)
+    flag = yearly(verdict, book)
+    if flag is None or flag > five.SHARPE_STOP or not book.trades:
+        return Refused(ALL, row, f"yearly Sharpe {flag}, over the flag or none", GENERIC)
+    gains = book.days()
     said = {"luck": five.luck_answer(gains, trials), "years": five.years_answer(gains)}
     if any(answer is not Answer.PASS for answer in said.values()):
         return Refused(ALL, row, f"not believed on the five checks: {_named(said)}", GENERIC)
     again = rerun(verdict)
-    if (again.trades, again.t) != (verdict.trades, verdict.t):
+    if (len(again.gains), again.t) != (book.gains()[0], verdict.t):
         return Refused(ALL, row, "the desk's engine, run again, gives other trades", GENERIC)
     return Winner(
         ALL, row, verdict.key.cell.strategy, tuple(map(str, centre.setting)), centre.depth,
-        trials, one.deflated, one.yearly, None, None, GENERIC,
+        trials, chance(verdict, book, trials), flag, None, None, GENERIC,
     )  # fmt: skip
+
+
+def chance(verdict: Verdict, book: Figures, trials: int) -> float:
+    """The deflated Sharpe's chance of a pooled verdict, from its running figures alone: as
+    `deflated.read` takes it from every gain, the planted one among them."""
+    n, _ = book.gains()
+    total = book.shape if book.stop is None else book.shape.add(float(book.stop))
+    sharpe = deflated.per_trade(float(verdict.t or 0), n)
+    bar = deflated.best_by_luck(1 / (n - 1), trials)
+    return deflated.deflate(sharpe, bar, n, *total.shape())
+
+
+def yearly(verdict: Verdict, book: Figures) -> float | None:
+    """The yearly Sharpe of a pooled verdict; nothing when it has no t."""
+    if verdict.t is None:
+        return None
+    n, _ = book.gains()
+    years = (
+        verdict.key.cell.end - verdict.key.cell.start
+    ).days / 365.25  # the deflated rung's year
+    return deflated.per_trade(float(verdict.t), n) * (n / years) ** 0.5
 
 
 def _named(said: Mapping[str, Answer]) -> dict[str, str]:
