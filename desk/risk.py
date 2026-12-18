@@ -9,6 +9,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # broker imports this module; the type is only named
+    from desk.broker import Fill
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,19 @@ def next_send_moment(sent: tuple[datetime, ...], now: datetime) -> datetime:
     if len(recent) < ORDERS_PER_MINUTE:
         return now
     return recent[-ORDERS_PER_MINUTE] + timedelta(minutes=1)
+
+
+BUYS_PER_LINE_PER_DAY = 3
+
+
+def lines_bought_too_often(fills: tuple[Fill, ...]) -> tuple[str, ...]:
+    """The lines one day's filled buys bought more than BUYS_PER_LINE_PER_DAY times, sorted.
+    A sale is no buy and takes none back."""
+    counts: dict[str, int] = {}
+    for f in fills:
+        if f.quantity > 0:
+            counts[f.symbol] = counts.get(f.symbol, 0) + 1
+    return tuple(sorted(s for s, n in counts.items() if n > BUYS_PER_LINE_PER_DAY))
 
 
 def event_limit(events: tuple[str, ...]) -> str | None:
