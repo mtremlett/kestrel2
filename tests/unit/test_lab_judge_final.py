@@ -117,3 +117,24 @@ def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_cras
     assert judge_final.answer_on_one_market(0, 1.0) == (Verdict.PASSED, (), 0.3)
     assert judge_final.answer(strategy, [], 0) == (Verdict.REFUSED, ("crash",), 0.3)
     assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
+
+
+def test_a_book_only_luck_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (
+    None
+):
+    """Luck alone refusing at 2 to its mark is the paper trial; any other rung refusing too (the
+    market or the walk) is named; under 2 is luck's refusal; no edge, no trial."""
+    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
+    base = {n: Said(True) for n in names}
+    base["survival"] = Said(True, size=0.25)
+    for fig in (2.0, 2.9):
+        said = {**base, "luck": Said(False, fig, 3.16)}
+        assert final(names, said) == (Verdict.PAPER_TRIAL, ("luck",), 0.25)
+    for other in judge_final.STRATEGY_RUNGS:
+        said = {**base, "luck": Said(False, 2.5, 3.16), other: Said(False)}
+        assert final(names, said) == (Verdict.REFUSED, ("luck", other), 0.25)
+    under = final(names, {**base, "luck": Said(False, 1.99, 3.16)})
+    assert under.verdict is Verdict.REFUSED and under.refused == ("luck",)
+    for seed in range(4):
+        got = judge_final.answer_on_one_market(seed, 0.0)
+        assert got.verdict is not Verdict.PAPER_TRIAL
