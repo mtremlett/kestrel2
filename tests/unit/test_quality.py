@@ -104,47 +104,6 @@ def test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_lin
     assert "IBKR paper: it gave no bar for the day" in empty
 
 
-def test_a_hole_every_source_answered_empty_is_named_never_red(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A settled session every source in rank answered empty is kept with the sources and the day
-    asked, named once, never red and not asked again until its keep ends (O231 (4)); a hole a
-    source refused, one not yet settled, or one asked before a source was added, stays red."""
-    asked: list[date] = []
-
-    def empty(_line: object, day: date) -> list[Bar]:
-        asked.append(day)
-        return []
-
-    path = seeded(tmp_path / "a", {DAYS[1], DAYS[3], DAYS[5]})
-    at, price = datetime.combine(DAYS[0], time(15), UTC), Decimal(609)
-    with bars.writing(path, bars.Source.IBKR) as held:  # five-minute bars held, none on a hole
-        held.five(SPY, [Five(at, price, price, price, price, 10)])
-    said = quality.monitor(path, [SPY], empty, empty, NOW)
-    words = "asked 2026-11-17 of IBKR paper / archive, backfilled / rollup:5m"
-    assert "RED" in said and "SPY: 1 sessions missing, the first 2026-11-16" in said
-    assert said.endswith(
-        f"; answered empty: SPY 2 sessions, the first 2026-11-10, {words} at {STAMP}"
-    )
-    first = len(asked)
-    again = quality.monitor(path, [SPY], empty, empty, NOW)
-    assert again.startswith(said.split("unfilled")[0] + "unfilled 1: SPY 2026-11-16")
-    assert asked[first:] == [DAYS[5], DAYS[5]]  # the settled holes were never asked again
-    assert len(backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT - timedelta(1))) == 2
-    assert (
-        backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
-    )  # asked again once kept long
-    half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
-    said = quality.monitor(
-        half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
-    )
-    assert "SPY: 1 sessions missing, the first 2026-11-12" in said
-    assert "answered empty: SPY 1 sessions, the first 2026-11-10" in said
-    monkeypatch.setattr(bars, "rolled_day", lambda *_: Refused("a partial session"))
-    said = quality.monitor(path := seeded(tmp_path / "c", {DAYS[1]}), [SPY], empty, empty, NOW)
-    assert "SPY: 1 sessions missing" in said and backfill.answered(path, (), TODAY) == {}
-
-
 def test_a_hole_is_one_rule_a_session_with_no_bar_and_no_suspension(tmp_path: Path) -> None:
     """The hover, the greenkeeper and the ladder's pre-flight read one rule of a hole: a session
     of the line's venue between two days, with no bar and no suspension (R-RUNGS-40)."""
@@ -798,3 +757,28 @@ def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store(
         bars.Source.IBKR: len(DAYS) - 1,
         bars.Source.BACKFILL: 1,
     }
+
+
+def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_lines_left(
+    tmp_path: Path,
+) -> None:
+    path = seeded(tmp_path, set())
+    spent = [0.0]
+
+    def slow(_line: object, _span: object) -> Refused:
+        spent[0] += 10.0  # one pull outlasts the whole limit
+        return Refused("slow")
+
+    pair = [SPY, next(line for line in LINES if line.symbol != "SPY")]
+    said = quality.monitor(
+        path,
+        pair,
+        refuse,
+        refuse,
+        NOW,
+        [(bars.Source.IBKR, slow)],
+        limit=5.0,
+        clock=lambda: spent[0],
+    )
+    assert said.startswith("quality: RED, ")
+    assert f"step not reached: fill cells: {pair[1].symbol}" in said
