@@ -1,4 +1,4 @@
-"""simcity_faults: the matrix names every class and moment; its twenty-seven built cells (the Friday
+"""simcity_faults: the matrix names every class and moment; its twenty-eight built cells (the Friday
 blip, 1100-1102, a hang-up after accept or before the send, link news before the send or after a
 part fill, 201 after accept, a silent broker) keep their promises; a planted resend or kill turns
 one red."""
@@ -55,7 +55,7 @@ def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built() -
         assert name in faults.CLASSES
     assert {"100", "162", "hang-up"} <= set(faults.CLASSES) and len(faults.MOMENTS) == 5
     assert len(faults.CELLS) == len(faults.CLASSES) * 5 and set(faults.BUILT) <= set(faults.CELLS)
-    assert len(faults.BUILT) == 27 and "27 of 330 cells built" in faults.summary()
+    assert len(faults.BUILT) == 28 and "28 of 330 cells built" in faults.summary()
     assert f"{len(faults.BUILT)} of {len(faults.CELLS)} cells built" in faults.summary()
     with pytest.raises(NotImplementedError):
         faults.run(("201", "before transmit"), Path(), None, ORDER, None)  # type: ignore[arg-type]
@@ -121,6 +121,17 @@ def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     broker.stops = lambda: ()  # type: ignore[method-assign]
     bare = faults.run(cell, tmp_path / "bare", broker, ORDER, Settings(Decimal(10_000)))
     assert (faults.PROMISES[4] in bare) == (moment != "before transmit")
+
+
+def test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice(
+    tmp_path: Path,
+) -> None:
+    assert {("silent", m) for m in faults.MOMENTS} <= faults.BUILT
+    broker = faults.pretend(faults.RECOVERY, {A: (BAR,)})
+    broker.open(MON)  #: the restart's silence is played, and the held buy never sent again
+    assert faults.run(faults.RECOVERY, tmp_path, broker, ORDER, Settings(Decimal(10_000))) == []
+    assert broker.silenced and broker.submitted().count(ORDER.order_id) == 1  # type: ignore[attr-defined]
+    assert faults.PROMISES[0] in _run(faults.RECOVERY, tmp_path / "re", "resend")
 
 
 def test_a_broker_silent_while_a_stop_rests_leaves_no_share_bare_and_no_buy_twice(
