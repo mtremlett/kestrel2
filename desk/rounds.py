@@ -161,6 +161,7 @@ def _trade(
         rates,
         tell,
         killed=killed,
+        strangers=True,
         zoo=desk.zoo,
         step=step,
         live=live,
