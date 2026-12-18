@@ -1,9 +1,24 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
+from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from lab import judge, judge_book, judge_costs, judge_crash, judge_final
+from desk import bars
+from desk.store import Bar
+from lab import (
+    history_bars,
+    judge,
+    judge_book,
+    judge_costs,
+    judge_crash,
+    judge_final,
+    ladder,
+    universe,
+)
 from lab.judge_final import Said, Silent, Verdict, final
 from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
 from lab.judge_rung import Rung
@@ -187,3 +202,21 @@ def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() ->
         else:
             assert passed <= rates[kind][0], (kind, passed)
             assert trial <= rates[kind][1], (kind, trial)
+
+
+def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_path: Path) -> None:
+    """A year of vault is planted: a sealed search is refused those days, the final judge reads
+    them once for a rule, and its second read is refused by name."""
+    line, close = universe.UNIVERSE[0], Decimal(10)
+    days = [ladder.END - timedelta(n) for n in range(800, -1, -1)]
+    with bars.writing(tmp_path / bars.LIVE) as opened:
+        opened.days(line, [Bar(d, close, close, close, close, 0) for d in days])
+    search = history_bars.reader(tmp_path, sealed=True)
+    assert max(b.day for b in search(line)) == days[-1] - history_bars.VAULT
+    with pytest.raises(ValueError, match="sealed"):
+        history_bars.reader(tmp_path, bars.FIVE, sealed=True)
+    vault = judge_final.Vault(history_bars.Daily(history_bars.database(tmp_path)))
+    got = vault.read("rule", line)
+    assert got and min(b.day for b in got) > days[-1] - history_bars.VAULT
+    with pytest.raises(judge_final.VaultSeen, match="rule"):
+        vault.read("rule", line)

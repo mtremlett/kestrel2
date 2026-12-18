@@ -24,6 +24,7 @@ from lab.batch import Bars
 FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 T = TypeVar("T")
+VAULT = timedelta(days=365)  #: the last year of a line, sealed from every search and rung
 READS = tuple(n for n, s in SPANS.items() if s.seconds >= SPANS[bars.FIVE].seconds)  #: 5m to 1wk
 
 
@@ -50,8 +51,9 @@ class Daily:
     traded, for an author who counted on them (`reproduce.Figure.traded`). Each up to the
     window's end (`ladder.END`); a line the store lacks is a ValueError naming it."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, sealed: bool = False) -> None:
         self.path = path
+        self.sealed = sealed  #: True: a door for research, which never sees the vault
         self._read = lru_cache(maxsize=4)(partial(self._held, bars.total_return))
 
     def __call__(self, line: Line) -> Sequence[Bar]:
@@ -61,21 +63,35 @@ class Daily:
         """The line's daily bars as traded, dividends never added back."""
         return self._held(bars.daily, line)
 
+    def vault(self, line: Line) -> Sequence[Bar]:
+        """The line's last twelve months, for the final judge alone (`judge_final.Vault`)."""
+        every = _named(lambda: bars.total_return(self.path, line))
+        return [bar for bar in every if every and bar.day > every[-1].day - VAULT]
+
     def _held(self, served: Callable[[Path, Line], Sequence[Bar]], line: Line) -> Sequence[Bar]:
-        return _named(lambda: [bar for bar in served(self.path, line) if bar.day <= ladder.END])
+        def read() -> list[Bar]:
+            every = served(self.path, line)
+            end = min(ladder.END, every[-1].day - VAULT) if self.sealed and every else ladder.END
+            return [bar for bar in every if bar.day <= end]
+
+        return _named(read)
 
 
 @overload
-def reader(home: Path) -> Bars:
+def reader(home: Path, *, sealed: bool = False) -> Bars:
     """Each line's daily bars, the ladder's, typed as a set reads them."""
 
 
 @overload
-def reader(home: Path, span: str) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
+def reader(
+    home: Path, span: str, *, sealed: bool = False
+) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
     """Each line's bars of the span named."""
 
 
-def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
+def reader(
+    home: Path, span: str = bars.DAILY, *, sealed: bool = False
+) -> Callable[[Line], Sequence[Bar | Five | Timed]]:
     """Each line's bars of one span, 5m to 1wk, each span's window as the store holds it, up to
     the window's end point in time (a bar not finished by `ladder.END`'s close is never served),
     daily bars through `Daily`, as a worker makes them for itself; a span or a line the store
@@ -85,8 +101,10 @@ def reader(home: Path, span: str = bars.DAILY) -> Callable[[Line], Sequence[Bar 
     if span not in READS:
         raise ValueError(f"{span!r} is no span the ladder reads: one of {', '.join(READS)}")
     path = database(home)
+    if sealed and span != bars.DAILY:
+        raise ValueError(f"{span!r}: only the daily door can be sealed from the vault")
     if span == bars.DAILY:
-        return Daily(path)
+        return Daily(path, sealed)
     until = datetime.combine(ladder.END + timedelta(1), time(), UTC)
     last = until - timedelta(seconds=SPANS[span].seconds)  #: the last start finished by then
 
