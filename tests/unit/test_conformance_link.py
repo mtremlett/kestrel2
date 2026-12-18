@@ -38,3 +38,28 @@ def test_a_link_lost_after_the_limit_was_sent_cancels_it_when_the_link_is_back_a
     assert f"{rest.order_id} cancelled" in said[parts.UNFILLED_LIMIT]  # the cancel said
     assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
     assert (broker.working(), broker.stops(), broker.holdings()) == ((), (), ())
+
+
+def test_a_retried_cancel_that_names_no_limit_is_a_failed_step_never_called_cancelled(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
+    assert run.rest is not None
+    broker, calls = _market(run, *{VUAG, run.rest.line}), list[int]()
+    cancel = broker.cancel
+
+    def silent() -> tuple[str, ...]:
+        calls.append(1)
+        if len(calls) == 1:
+            raise Disconnected("2157")
+        return ()  # the broker has not resynced: it names nothing
+
+    monkeypatch.setattr(broker, "cancel", silent)
+    said = dict[str, str]()
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    assert parts.UNFILLED_LIMIT in conformance.live(side, run, said.__setitem__)
+    assert said[parts.UNFILLED_LIMIT].startswith(conformance.FAILED)
+    assert "cancelled" not in said[parts.UNFILLED_LIMIT].split("; ")[0]
+    monkeypatch.setattr(broker, "cancel", cancel)
