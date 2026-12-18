@@ -3835,4 +3835,4 @@ His words, Fri 18 Dec 08:24: "elite desk recommendations ? if it means we can bu
 (a) Once a fix to its watched files lands on main, a red deep SimCity run starts again by day: BELOW_NORMAL, 01:30-23:00 UK, never in the London 08:00-08:30 or US 14:30-15:00 opens; one run per fix; a green run ends them; the night run unchanged (runner 5f2bb41, canon A3).
 Check: drive: drive_deepbyday
 (b) The stop gate and pages tell trading stopped (a halt, the kill switch, a failed desk-day or conformance run: DESK DOWN) from a stale control record (pre-flight NOT READY, no halt: paged and its lane's session started, never DESK DOWN).
-Check: drive: drive_deskdown
+Check: drive: drive_stalecontrol
