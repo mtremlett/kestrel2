@@ -8,13 +8,13 @@ import numpy as np
 
 from lab import judge_book, judge_luck, judge_tries, judge_walk
 from lab.judge_rung import BOOK_PENCE, Answer, Sided
-from lab.judge_rung_luck import TOO_GOOD
+from lab.judge_rung_luck import LUCK_MARK, TOO_GOOD, tried_mark
 from lab.worlds import SETTINGS, SettingsMarket
 
 MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and error), bars a year
 OWN_YEARS = 5  #: the first five years are only ever chosen on; the rest are the walk's windows
 SET = tuple(range(1, SETTINGS + 1))  #: setting n holds line n-1 whole
-WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
+WALK_MARKS = (("mark", LUCK_MARK),)  #: the luck rung's 25-year mark, narrowed to the years walked
 
 
 def monthly(market: SettingsMarket) -> judge_walk.Grid:
@@ -46,13 +46,14 @@ def fitted(
     market: SettingsMarket, marks: dict[str, float], settings: tuple[int, ...] = SET
 ) -> bool:
     """The walk-forward rung: the years not chosen on, joined, stand above nothing at the mark
-    (raised by every setting tried, one try each, never under the rung's own); a yearly Sharpe over
+    (the luck mark for the years walked, raised by every
+    setting tried, one try each); a yearly Sharpe over
     `TOO_GOOD` is stopped; nothing chosen (one setting) is no proof, never a second one."""
     got = walked(market, settings)
     if not got.steps[0].picked:
         return False
     tries = [judge_tries.Try("setting", (("n", s),)) for s in settings]
-    mark = max(marks["mark"], judge_tries.mark(judge_tries.count(tries)))
+    mark = tried_mark(len(got.steps), judge_tries.count(tries), marks["mark"])
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     r = got.joined.returns
     wild = float(r.std()) > 0 and float(r.mean() / r.std()) * MONTHS**0.5 > TOO_GOOD

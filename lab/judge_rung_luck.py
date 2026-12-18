@@ -15,6 +15,22 @@ LUCKY = {"luck-none": Plant(None, years=10), "luck-edge": Plant(1.0, years=10)}
 #: no edge, and a yearly Sharpe of 1.0, ten years each: the second is 3.16 standard errors out
 
 
+LUCK_MARK, LUCK_YEARS = 3.16, 25  #: the mark for a book read over this many years of its own
+
+
+def years_mark(years: int, base: float = LUCK_MARK) -> float:
+    """The luck mark for a book read over `years` years: the 25-year mark, narrowed by the root of
+    the years' share of 25 (20 years: 2.83), the one yearly bar every rung of years is held to."""
+    return base * (years / LUCK_YEARS) ** 0.5
+
+
+def tried_mark(years: int, tries: int, base: float = LUCK_MARK) -> float:
+    """`years_mark`, raised only when `tries` rules tried lift the 5% figure over the base mark."""
+    raised = judge_tries.mark(tries)
+    own = years_mark(years, base)
+    return max(own, raised) if raised > judge_tries.FLOOR_MARK else own
+
+
 TOO_GOOD = 2.0  #: a yearly Sharpe over this, read from the book, is stopped as a likely bug
 
 
