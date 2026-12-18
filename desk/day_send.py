@@ -18,6 +18,9 @@ from desk.orders import Order, Refused, Sale, Settings, strategy_of
 from desk.risk import Exposure, Standing
 from desk.store import Bar
 
+MAX_BUYS = 3  #: filled buys of one line in a day, past which the desk parks it
+PARKER = "desk"  #: the parker's name on the desk's own parking
+
 
 def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
     """Each line one side holds (book.side, its own shares), by that side's last buy of it: the
@@ -102,7 +105,22 @@ def _send(
         went = retry_id(root, order.order_id, cut, today) or order.order_id
         filled = sum(abs(f.quantity) for f in book.fills(root) if f.order_id == went)
         sent = book.Sent(went, filled, str(odd), Blocker.BROKER)
+    if isinstance(order, Order) and sent.filled:
+        _park_if_bought_again(root, order.line.symbol)
     return replace(sent, asked=order.quantity)
+
+
+def _park_if_bought_again(root: Path, symbol: str) -> None:
+    """THE PARKER'S OWN PARKING: when a line's filled buys of the day pass MAX_BUYS, park it under
+    the desk's name (handpark), so the next buy is refused by name; its sales and stops go on."""
+    buys = [f for f in book.fills(root) if f.symbol == symbol and f.quantity > 0]
+    if not buys:
+        return
+    today = max(f.day for f in buys)
+    bought = {f.order_id for f in buys if f.day == today}
+    if len(bought) > MAX_BUYS:
+        why = f"{len(bought)} buys filled on {today}, more than {MAX_BUYS}"
+        handpark.park(root, symbol, PARKER, why)
 
 
 def _asked(round_: Sequence[book.Sent]) -> int:
