@@ -567,6 +567,8 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backup-keeps-two; outcome: fl; evidence: his-2026-12-17; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_nightly_copy_leaves_the_two_newest_complete_copies_and_no_older_part_built_one}
 - [ ] **The newest backup is restored each night into a scratch folder and shown whole: its databases open and hold what the live ones held** Must be true: after the night's copy, the newest complete copy is restored into a scratch folder, each database in it opens and counts the same lines and bars per span as the live one did when copied, and a copy that fails to open or differs is named; the scratch folder is then removed. Seen failing: his 17 Dec, keeping only two backups and asking for what top trading firms do; a backup never restored is not known to work, and none had been restored. Done when: the test takes a copy, restores it and sees it shown whole, then plants a copy with a bar removed and sees it named.
       {id: data-backup-restored-each-night; outcome: fl; evidence: his-2026-12-17; after: data-backup-keeps-two; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_named}
+- [ ] **The nightly gap fill asks the broker and then the free archive only, never the old Stooq folder, so the two price databases are the sole source of ticker data (re-cut of set-aside data-databases-the-sole-source)** Must be true: the nightly gap fill of a missing daily bar asks the broker first and the free archive behind it, and no local old store. No running job reads the old Stooq folder, so once the old stores' count is zero it can be deleted with nothing lost. The monitor no longer takes a local source. Seen failing: his 17 Dec: "i need both databases to be the sole source of all ticker data"; that day the nightly gap entry still handed the monitor the old Stooq folder, last downloaded 24 Oct, so a gap could be filled from outside the two databases. The earlier card died twice because it waited on the old-stores card and named a wider claim than its fix. Deletes: the head-start test that fills a broker-missing London day from the local Stooq folder in pounds. Done when: the test runs the nightly fill for a line with a missing day and sees the broker asked, then the archive, and no other source asked or written.
+      {id: data-nightly-fill-broker-then-archive-only; outcome: fl; evidence: his-2026-12-17; files: desk/quality.py, lab/headstart_days.py, tests/unit/test_quality.py, tests/unit/test_lab_headstart_days.py; check: tests/unit/test_quality.py::test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store}
 
 ## Phase 2 — the money path, in simulation
 
@@ -2589,19 +2591,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-size-one-home; files: lab/block_base.py, lab/blocks.py, lab/spec.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_spec.py, manifest/rungs.toml; check: tests/unit/test_lab_spec.py::test_a_row_naming_a_size_is_refused_for_the_desks_one_sizer}
 - [x] **The shuffle's known answer in a minute**
       {id: rungs-shuffle-quick; files: lab/shuffle.py, lab/tape.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_tape.py, tests/unit/test_lab_ladder_known_answer.py; check: tests/unit/test_lab_shuffle.py::test_a_cells_hundred_shuffles_hash_no_history}
-- [x] **Doubled-cost known answers in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
-      pre-flight, 313.5 s loaded against the 200 s ceiling): in the module's run the desk's rates are cached by earlier tests, so the
-      call is the paid and churner cases judged again at twice the rates, each in a fresh home: every cell and every one of the paid
-      edge's 4 x 100 shuffled histories simulated again, though a tape is keyed by the rule's code, the engine's, the bars and the
-      window, never the cost rates (the tape module's key). The doubled run starts from its case's tapes at the desk's rates, so only the
-      pricing runs again; where that is still over a minute, `rung._price` (62 s of 167 profiled, 210,796 calls to the desk's
-      `orders.size`) prices a shuffle's trades without a second sizing home (A4). The same assertions, at both rates; 'the doubled
-      rates never reached the ladder' still holds. Gate, written first: the doubled run simulates no history its desk-rates run did
-      (counted); acceptance, the doubled-rates test's call under 60 s on the loaded PC. Model: opus (the ladder).
-      Widened (coordinator 508, 9 Dec 18:0x): its 18:03 run's ship refused on the same file's
-      `test_every_rung_of_the_map_has_a_known_answer_row_that_passes` (238-461 s loaded, 117 s on GitHub, over the 200 s
-      ceiling): that test is cut too, its every rung still proved by its known-answer row, so the file ships under the
-      ceiling on the loaded PC; the work so far is the branch's local commit 9dcd3ab8.
+- [x] **Doubled-cost known answers in a minute**
       {id: rungs-known-doubled-quick; files: tests/unit/test_lab_rung_known_answer.py, lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung_known_answer.py::test_the_doubled_rates_run_simulates_no_history_again}
 - [x] **The sweep's plateau centre in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       pre-flight, 358 s loaded against the 200 s ceiling): ten donchian variants are judged by two spawned pool workers at
