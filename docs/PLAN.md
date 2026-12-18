@@ -2064,6 +2064,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: 17 Dec, MORNING MEND, NIGHT REBOUND and NIGHT GOLD trade different hours, and nothing judges them as one book.
       Done when: the test plants two weak uncorrelated edges and sees the combined book's out-of-sample Sharpe above either alone.
       {id: grid-passing-strategies-one-book; outcome: ag; evidence: his-2026-12-17; after: grid-search-beats-its-benchmark; files: lab/judge_together.py, tests/unit/test_lab_judge_together.py; check: tests/unit/test_lab_judge_together.py::test_two_weak_uncorrelated_edges_judge_better_as_one_book_than_either}
+- [ ] **The trawl's board is built in memory that does not grow with the lines it has judged, so a whole pass of 601,200 cells ends in a written board, never a MemoryError** (the trawl's red record: job-trawl FAILED 16 Dec 06:36 and 17 Dec 23:45).
+      Must be true: the step that builds the board, judging each line through the first rung, holds at once only the line it is judging and the small pooled figures of the lines before it; a line's verdicts, priced trades and bars are let go before the next line is read, so the board's peak memory is the same for 50 lines as for 500.
+      Seen failing: 17 Dec the pass asked all 601,200 cells by 22:08, then the board judged lines for 1 h 37 min and died at 23:45 with MemoryError (its failure was raised inside the first rung while indexing one line's days, a symptom: the process was already full); 16 Dec 06:36 the same; the winners board on file is still 12 Dec's, so no trawl winner reaches PLUMB.
+      Done when: the test builds the board on a planted store of 40 lines and again of 120, measures each run's peak with tracemalloc, and sees the larger within 10% of the smaller; the board written is the same as the slow way's on the 40 lines.
+      {id: grid-trawl-board-memory-flat; outcome: ag; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_peak_memory_is_the_same_for_three_times_the_lines_and_its_board_unchanged}
 
 ### The rungs lane's book
 
