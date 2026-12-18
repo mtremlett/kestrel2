@@ -2198,7 +2198,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: the first desk judged with one engine and traded with another, and a mended stop changed one of them alone; the canon asks any second engine to match the first or go (B2).
       Done when: one planted strategy with buys, sales, a split and a holiday agrees to the penny over its whole history; a cost left out of either on purpose is named by its day. A6 blind review. Model: opus.
       Past faults PF75 to PF75, each named by a test (the past-faults guard).
-      {id: rungs-judge-same-as-the-desk; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-eight-strategies, grid-judge-parity-read; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny}
+      {id: rungs-judge-same-as-the-desk; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-parity-read; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny}
 - [ ] **PLUMB 12b: strategies held together stay inside the 15% limit, each cut alike until they do** Must be true: before a second strategy is sent on, the book of all of them at their sizes, their days kept paired by GRID's read, is drawn again as in survival; while its fall passes 15% every size is cut by the same part. No size ever rises here.
       Seen failing: the review of 13 Dec: each inside the limit alone says nothing of them together, and four of the eight are one bet.
       Done when: two planted strategies that move together are both cut and their joint fall is inside 15%, 20 of 20; two that move apart are cut less; with their days unpaired on purpose, it is seen to be caught. A6 blind review. Model: opus.
@@ -3045,6 +3045,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 17 Dec: MORNING MEND's trigger touching the 9-minute average did no better than none at all on 3NVD, and nothing in the ladder can take one condition out and judge the rest.
       Done when: the test named in check: drops the filter, the stop and the exit of a three-place row and the entry of a ranged row, and sees only that place changed each time and an unknown place refused.
       {id: rungs-spec-drops-one-place; outcome: ag; evidence: his-2026-12-17; files: lab/spec.py, tests/unit/test_lab_spec.py; check: tests/unit/test_lab_spec.py::test_a_spec_with_one_place_dropped_keeps_every_other_place_and_its_settings}
+- [ ] **A research method whose card has landed is pinned to the module that now holds it, so ticking that card never turns the methods check red** Must be true: the register of published methods names a card only while that card's own test is still missing; each method whose card has landed names its module, the thing it holds and its test file.
+      Seen failing: 18 Dec, the runner's tick of sixteen finished cards was refused because the register still pinned five landed methods to their open cards.
+      Done when: the test named in check: finds no method held by a card whose own test already exists, and the register's own check stays green with the five pointed at their modules.
+      {id: rungs-methods-point-to-landed-homes; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: tests/unit/test_lab_judge_final_methods.py; check: tests/unit/test_lab_judge_final_methods.py::test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card}
 
 ## Phase 5 — the edge
 
