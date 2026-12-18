@@ -393,7 +393,11 @@ def _limit(side: Side, run: Plan) -> str:
     """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, it is gone; else an error."""
     o = cast(Order, run.rest)
     sent = _send(side, o)
-    got = tuple(side.broker.cancel())
+    try:
+        got = tuple(side.broker.cancel())
+    except Disconnected as lost:  #: the limit may rest: cancel it once the broker answers
+        again = tuple(side.broker.cancel())
+        raise Disconnected(f"{lost}; {', '.join(again) or o.order_id} cancelled") from lost
     gone = "withdrawn by the desk" in sent or "Cancelled, 0 shares" in sent
     if got != (o.order_id,) and (got or not gone):
         raise ValueError(f"{o.order_id}: its cancel named {got}, the limit alone was due: {sent}")
