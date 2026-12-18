@@ -115,6 +115,12 @@ def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     _silent_leaves_no_share_bare(tmp_path, moment)
 
 
+#: the box money-simcity-silent-broker names the test so; its older box the name above
+test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice = (
+    test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice
+)
+
+
 def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
     cell = ("silent", moment)
     assert cell in faults.BUILT and _run(cell, tmp_path / "ok") == []
