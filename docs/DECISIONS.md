@@ -3833,3 +3833,4 @@ Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_t
 ## 2026-12-15 - lab/'s ceiling rises for the build-out: 25,200 to 27,000 (#902)
 His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words. Options: raise (chosen, his word).
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
+- His words, Fri 18 Dec 08:4x: "yes to a second RUNGS session for cards 3 and 5". slots_per_lane rungs 2, files apart from cards 1 and 2; back to 1 once both land. Check: test_each_lane_runs_one_session.
