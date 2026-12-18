@@ -93,6 +93,8 @@ def test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_lin
         seeded(tmp_path / "e", {DAYS[2]}), [SPY], lambda _l, _d: [], refuse, NOW
     )
     assert "IBKR paper: it gave no bar for the day" in empty
+    none = quality.monitor(seeded(tmp_path / "n", {DAYS[2]}), [SPY], refuse, refuse, NOW)
+    assert none.startswith("quality: RED, 0 bars backfilled, 0 rolled up, coverage 0.00; SPY: 1 ")
 
 
 def test_a_hole_every_source_answered_empty_is_named_never_red(
@@ -125,6 +127,7 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     assert (
         backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
     )  # asked again once kept long
+    assert backfill.answered(path, (bars.Source.STOOQ_DAILY,), TODAY) == {}  # a source added
     half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
     said = quality.monitor(
         half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
