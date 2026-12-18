@@ -620,3 +620,30 @@ def test_a_buy_waiting_under_a_stop_sized_for_it_passes_the_preflight_and_withou
     monkeypatch.setattr(clearance, "_waiting", lambda *_: {})  #: the waiting buy weighed by no rule
     result = simcity.run(tmp_path / "without", SHORT, ROOM, RATES, NOW, (1, 2, 3))
     assert any(simcity_incidents.SIZED_STOP in broken for broken in result.broken)
+
+
+@pytest.mark.parametrize("fault", [Fault.CRASH, Fault.STRAND])
+def test_a_desk_dying_after_the_broker_has_its_order_restarts_with_the_brokers_book(
+    tmp_path: Path, fault: Fault
+) -> None:
+    symbol = "L04"  #: the clean world's first buy, on its 21st session
+    broker = Pretend(MARKET, {symbol: fault})
+    deaths, records = 0, list[day.Record]()
+    for on in SESSIONS[1:40]:
+        broker.open(on)
+        saved = {x: list(bars[: store_parts.upto(bars, on)]) for x, bars in MARKET.items()}
+        while True:  #: the desk died mid-send: it is started again, and runs the same day
+            try:
+                records.append(day.run(tmp_path, saved, broker, ROOM, on, RATES, True))
+                break
+            except Crash:
+                deaths += 1
+        if deaths and dict(broker.holdings()).get(symbol):
+            break
+    mine = {s: n for s, n in broker.holdings() if s == symbol}
+    held = {s: n for s, n in book.positions(tmp_path).items() if s == symbol}
+    assert deaths == 1 and mine, "the desk never died with the broker holding its buy"
+    assert not records[-1].mismatches, records[-1].mismatches
+    assert held == mine, "the book is not the broker's"
+    assert symbol in dict(broker.stops()), "a share left without a stop"
+    assert len(broker.submitted()) == len(set(broker.submitted())), "a share bought twice"
