@@ -32,6 +32,7 @@ from desk import (
     history_write,
     keeper,
     orders,
+    paper,
     pnl,
     simcity,
     simcity_incidents,
@@ -757,3 +758,30 @@ def test_a_line_halted_for_an_hour_gets_no_order_fill_or_stop_move_until_it_trad
     door.resume(line.symbol)
     assert not door.working(), "acting again: the resting order filled"
     assert [f.order_id for f in door.fills()][1:] == ["o-1-stop", "o-2"], "stops first, as at open"
+
+
+def test_a_day_twice_the_busiest_ends_every_round_in_its_time_and_drops_no_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RTS 6 art. 10 STRESS (his 17 Dec): twice the busiest day's lines. Each day's orders, each
+    waiting its fill and close, end inside the step's time, and every order sent is kept."""
+    twin = {replace(line, symbol=f"{line.symbol}X"): bars for line, bars in MARKET.items()}
+    twin.pop(replace(YARDSTICK, symbol=f"{YARDSTICK.symbol}X"), None)
+    sent, live = list[int](), simcity._Life.live
+
+    def counted(life: simcity._Life, on: date) -> day.Record:
+        before = len(life.pretend.submitted())
+        record = live(life, on)
+        sent.append(len(life.pretend.submitted()) - before)
+        return record
+
+    monkeypatch.setattr(simcity._Life, "live", counted)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    night = simcity.run(tmp_path, {**MARKET, **twin}, ROOM, RATES, NOW, (7,))
+    kept = [b for b in night.broken if not b.startswith("never happened")]  #: no event is drawn
+    assert not kept and not night.withheld, f"a promise broken: {kept}"
+    assert max(sent) > 0 and sum(sent) >= night.trips, f"{sum(sent)} orders for {night.trips}"
+    assert max(sent) <= paper.MAX_ORDERS, f"a day sent {max(sent)}, past {paper.MAX_ORDERS}"
+    worst = max(sent) * (paper.FILL_SECONDS + paper.CLOSE_SECONDS) + paper.OTHER_SECONDS
+    assert worst + paper.STEP_MARGIN <= paper.STEP_SECONDS, f"a round of {worst} s"
