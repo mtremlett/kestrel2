@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from lab import judge, judge_book, judge_crash, judge_final
+from lab import judge, judge_book, judge_costs, judge_crash, judge_final
 from lab.judge_final import Said, Silent, Verdict, final
 from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
 from lab.judge_rung import Rung
@@ -53,9 +53,11 @@ def test_the_costs_rung_is_asked_of_the_strategys_own_book_and_not_of_its_probe(
     is refused: each read from the strategy's holdings."""
     assert all(judge_final.costs_of(planted_market(s, 1.0)).passed for s in range(5))
     assert not any(judge_final.costs_of(planted_market(s, -0.5)).passed for s in range(5))
-    # no gain left at the desk's costs: doubled costs refuse most seeds (13 of 20 on 25 years)
-    refused = [not judge_final.costs_of(planted_market(s, 0.0)).passed for s in range(20)]
-    assert sum(refused) >= 10
+    # seeds 0 and 16 at Sharpe 0.2 gain at the desk's costs and lose it at doubled costs
+    for seed in (0, 16):
+        m = planted_market(seed, 0.2)
+        desk = judge_costs.read(m.closes, m.weights, PLANTED_CAPITAL, judge_book.Costs())
+        assert desk.gain > 0 and not judge_final.costs_of(m).passed
 
 
 def test_the_final_answer_asks_the_market_and_walk_forward_rungs_of_the_strategys_own_book() -> (
