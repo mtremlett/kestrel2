@@ -108,10 +108,17 @@ def _real() -> str:
     return "judged"
 
 
+_V = judge_final.Verdict
+_HELD: judge.Finals = {  #: final answers at the frozen rates: a column case asks no strategy
+    k: (judge_final.Final(_V.PASSED if k == "edge" else _V.REFUSED, (), None),) * 2
+    for k in judge_final.SHORT_RATES
+}
+
+
 def _refused(rung: Rung, column: judge.Column | None, why: str) -> None:
     """The door shuts on a table with this fault, names it, and starts no real set."""
     with pytest.raises(ValueError, match=why):
-        judge.go((rung,), {} if column is None else {rung.name: column}, _real)
+        judge.go((rung,), {} if column is None else {rung.name: column}, _real, lambda: _HELD)
     assert not CALLS
 
 
@@ -132,8 +139,33 @@ def test_no_set_of_real_prices_starts_while_one_planted_world_has_no_right_answe
         _refused(FOLLOW._replace(judge=_yes), stub, "no usable answer for none")
     _refused(FOLLOW._replace(judge=_no), RIGHT, "edge-1.0 must pass")
     with pytest.raises(ValueError, match="no rung"):
-        judge.go((), {}, _real)
-    assert judge.go((FOLLOW,), {"follow": RIGHT}, _real) == "judged" and CALLS == ["started"]
+        judge.go((), {}, _real, lambda: _HELD)
+    assert judge.go((FOLLOW,), {"follow": RIGHT}, _real, lambda: _HELD) == "judged" and CALLS == [
+        "started"
+    ]
+
+
+def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_answers_on_small_markets(  # noqa: E501 the card names it
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The door asks every planted strategy's final answer on the short markets: open on the
+    shipped rungs; shut naming the walk when it is broken to refuse all; shut when a frozen rate
+    is missed or a kind gives no answer; one short run of each, inside the check's time."""
+    CALLS.clear()
+    shipped = judge.short_finals()
+    assert judge.go((FOLLOW,), {"follow": RIGHT}, _real, lambda: shipped) == "judged"
+    stricter = {**judge_final.SHORT_RATES, "edge": (len(judge_final.SHORT_SEEDS), 40)}
+    assert "edge" in judge.missed(shipped, stricter)[0]
+    assert judge.missed(shipped, {}) == [f"no frozen rate for {k}" for k in judge.SHORT_KINDS]
+    monkeypatch.setattr(judge_final, "walk_of", lambda _: judge_final.Said(False))
+    for finals, why in (
+        (judge.short_finals, "edge .* refused most by walk"),
+        (lambda: {**shipped, "rides": ()}, "no final answer for rides"),
+        (lambda: {**shipped, "none": shipped["edge"]}, "none .* passed 3"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            judge.go((FOLLOW,), {"follow": RIGHT}, _real, finals)
+    assert CALLS == ["started"]
 
 
 def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_a_pass_while_one_is_missing(  # noqa: E501 the card names it
