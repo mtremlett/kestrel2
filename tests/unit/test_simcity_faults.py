@@ -108,17 +108,20 @@ def test_an_order_the_broker_rejects_after_accepting_it_is_built_and_keeps_its_p
     _keeps_its_promises_and_a_plant_turns_it_red(("201", "after accept"), tmp_path)
 
 
-@pytest.mark.parametrize("moment", [m for _, m in faults.SILENCES])
+@pytest.mark.parametrize(
+    "moment", [m for _, m in faults.SILENCES if m not in faults.ANSWERED_FIRST]
+)
 def test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice(
     tmp_path: Path, moment: str
 ) -> None:
+    _silent_leaves_no_share_bare(tmp_path, moment)  #: the order's three moments, its own box
+
+
+@pytest.mark.parametrize("moment", [m for _, m in faults.SILENCES])
+def test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice(
+    tmp_path: Path, moment: str
+) -> None:
     _silent_leaves_no_share_bare(tmp_path, moment)
-
-
-#: the box money-simcity-silent-broker names the test so; its older box the name above
-test_a_broker_silent_at_each_moment_leaves_no_share_bare_and_no_buy_twice = (
-    test_a_broker_silent_around_an_order_leaves_no_share_bare_and_no_buy_twice
-)
 
 
 def _silent_leaves_no_share_bare(tmp_path: Path, moment: str) -> None:
