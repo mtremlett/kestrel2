@@ -229,10 +229,14 @@ def more(
             broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
         except (
             ArithmeticError,
+            AssertionError,
+            AttributeError,
             LookupError,
+            NameError,
             OSError,
             RuntimeError,
             TimeoutError,
+            TypeError,
             ValueError,
         ) as died:
             broke = [f"died: {type(died).__name__}: {' '.join(str(died).split())[:300]}"]

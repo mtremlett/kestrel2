@@ -709,7 +709,7 @@ def test_a_seed_that_dies_or_hangs_is_kept_as_failing_and_the_block_goes_on(
         _root: Path, _a: object, _r: object, _ra: object, _at: object, worlds: list[int]
     ) -> object:
         if worlds[0] == 100:
-            raise RuntimeError("planted death")
+            raise TypeError("planted death")
         if worlds[0] == 101:
             threading.Event().wait(5)
         return sound
