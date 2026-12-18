@@ -95,9 +95,11 @@ def _gateway(
     left, sent = list(answers), list[bytes]()
     WAITS.clear()
 
-    def dial(talk: Callable[[BinaryIO, paper.Send], object], wait: float = paper.SECONDS) -> object:
+    def dial(
+        talk: Callable[[BinaryIO, paper.Send], object], seconds: float | None = None
+    ) -> object:
         said: list[bytes] = []
-        WAITS.append(wait)
+        WAITS.append(paper.SECONDS if seconds is None else seconds)
         wire = _wire(HELLO, ACCOUNTS, NEXT, *left.pop(0))
         try:
             return talk(_Silent(wire.getvalue()) if silent else wire, said.append)

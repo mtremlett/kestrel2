@@ -15,7 +15,7 @@ import pytest
 from test_paper import FLAT, WAITS, Said, _account, _but, _gateway, _order, _wire
 from test_reports import AAPL, BOUGHT, BUY, CUT, DONE, END, FEE, IITU, LISTED, SMGB
 
-from desk import book, kill, paper, placing
+from desk import book, kill, paper, placing, reports
 from desk.broker import Broker, Disconnected, Fill, Report
 from desk.listing import Listing
 from desk.orders import Order, Refused, Sale
@@ -566,3 +566,28 @@ def test_the_kill_switch_a_sale_and_a_stops_move_each_read_one_cancel_answer_and
     with pytest.raises(Refused, match="could not be cancelled: still working") as sold:
         _paper(_ready(tmp_path)).place(SALE)
     assert sold.value.__cause__ is None
+
+
+def test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_each_of_the_three_answers(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """18 Dec 10:28 and 12:22 UTC: a VHYG sale that had filled and an IDTL buy were looked up
+    with the 30-second account read, which ran out, and conformance pulled its switch. Each of
+    the three answers is now asked with the wait an order is given to fill."""
+    waits: dict[str, float | None] = {}
+
+    def spy(name: str, answer: object) -> object:
+        def reading(_door: paper.Door, seconds: float | None = None) -> object:
+            waits[name] = seconds
+            return answer
+
+        return reading
+
+    whole = reports.Ended(ID, "Filled", Decimal(26), Decimal(0))
+    monkeypatch.setattr(paper, "read", spy("account", paper.Account((), ())))
+    monkeypatch.setattr(reports, "ended", spy("ended", (whole,)))
+    monkeypatch.setattr(reports, "read", spy("fills", ()))
+    monkeypatch.setattr(reports, "fills", lambda *_: Mock(ours=(FILL,)))
+    assert _paper().report(ID) == Report(ID, (FILL,), None)
+    wait = paper.FILL_SECONDS
+    assert waits == {"account": wait, "ended": wait, "fills": wait}
