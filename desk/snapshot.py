@@ -23,7 +23,7 @@ BACKUP, KEEP = "backup", 2  #: the folder inside the data folder; how many snaps
 DATABASES = ("market_history.db", "market_live.db", "market.db", "bars.db")  #: those present
 DAILY = "daily"  #: the daily store's folder, copied whole when present
 RECORDS = "desk"  #: the desk's folder, whose top-level csv records are copied
-COUNTS = "counts.json"  #: what each database held when copied, beside its copy
+TALLY = "tally.json"  #: what each database held when copied, beside its copy
 STAMP = "%Y%m%dT%H%M%SZ"
 
 
@@ -65,7 +65,7 @@ def snapshot(data: Path, now: datetime, keep: int = KEEP) -> Path:
     shutil.rmtree(building, ignore_errors=True)  # the leftover of a run that was stopped
     building.mkdir()
     counted = {path.name: _copy_database(path, building / path.name) for path in held}
-    (building / COUNTS).write_text(json.dumps(counted), encoding="utf-8")
+    (building / TALLY).write_text(json.dumps(counted), encoding="utf-8")
     for record in sorted((data / RECORDS).glob("*.csv")):
         shutil.copy2(record, building / record.name)
     if (data / DAILY).is_dir():
@@ -83,7 +83,7 @@ def restored_whole(copy: Path) -> list[str]:
     the live one held when copied; name every one that fails to open or differs. The scratch
     folder is removed."""
     named: list[str] = []
-    held = json.loads((copy / COUNTS).read_text(encoding="utf-8"))
+    held = json.loads((copy / TALLY).read_text(encoding="utf-8"))  # bounded: a count a line
     with tempfile.TemporaryDirectory(prefix="restore-") as scratch:
         restored = Path(scratch) / copy.name
         shutil.copytree(copy, restored)

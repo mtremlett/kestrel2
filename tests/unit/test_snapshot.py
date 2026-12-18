@@ -37,7 +37,7 @@ def test_snapshot_copies_each_store_and_the_ledger_and_keeps_the_last_few(tmp_pa
         "20261116T013000Z", "20261117T013000Z", "20261118T013000Z",
     ]  # fmt: skip
     assert sorted(p.name for p in made.iterdir()) == [
-        "bars.db", "counts.json", "daily", "ledger.csv", "market_history.db", "market_live.db",
+        "bars.db", "daily", "ledger.csv", "market_history.db", "market_live.db", "tally.json",
     ]  # fmt: skip
     assert (made / "daily" / "SPY.csv").read_text(encoding="utf-8") == "d,c\n1,2\n"
     with closing(sqlite3.connect(made / "bars.db")) as copy:
