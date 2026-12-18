@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import random
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -97,6 +98,9 @@ class Unsettled(Exception):
     """An order of an earlier run's is still working at the broker after its cancel."""
 
 
+SALE_ID = re.compile(r"conf[89]")  #: the run's settling sale (conf8) and clear-up sale (conf9)
+
+
 def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     """The fills of a conformance buy of the line that the run's own saved record (order_times.csv)
     holds, as fills at an unknown price (0), for a run that died before its book was written."""
@@ -105,13 +109,25 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
         return []
     with path.open(newline="", encoding="utf-8") as src:
         rows = [r for r in csv.DictReader(src) if r["event"] == "fill" and r["shares"]]
-    return [
-        Fill(
-            f"kept-{r['order_id']}-{i}", r["order_id"], symbol, int(r["shares"]), Decimal(0), today
-        )
-        for i, r in enumerate(rows)
-        if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")
-    ]
+    own = [r for r in rows if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")]
+    sold = sum(int(r["shares"]) for r in own if SALE_ID.search(r["order_id"]))
+    kept = list[Fill]()
+    for i, r in enumerate(r for r in own if not SALE_ID.search(r["order_id"])):
+        shares = int(r["shares"])
+        gone = min(sold, shares)  #: an earlier buy is cancelled by the sale told from it
+        sold -= gone
+        if shares > gone:
+            kept.append(
+                Fill(
+                    f"kept-{r['order_id']}-{i}",
+                    r["order_id"],
+                    symbol,
+                    shares - gone,
+                    Decimal(0),
+                    today,
+                )
+            )
+    return kept
 
 
 def booked(
