@@ -7,9 +7,10 @@ import ast
 import random
 import re
 import tomllib
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from test_lab_rung import FREE, line_of
@@ -167,3 +168,19 @@ def test_a_rule_judged_in_a_changed_weather_is_a_new_trial() -> None:
     assert ladder_set_simple.WEATHER[rule] == weather.UP
     assert ladder_set_simple.looks([(rule, None), (rule, None)]) == 1
     assert ladder_set_simple.looks([(rule, None), (rule, "up"), (rule, "down")]) == 3
+
+
+def test_a_trade_is_named_by_the_us_open_phase_on_new_yorks_own_clock_and_a_london_line_never_is() -> (  # noqa: E501
+    None
+):
+    london = ZoneInfo("Europe/London")
+    ordinary = datetime(2024, 1, 10, 14, 35, tzinfo=london)  # both clocks on winter time
+    changed = datetime(2024, 3, 12, 14, 35, tzinfo=london)  # US on summer time, UK not yet
+    early = datetime(2024, 3, 12, 13, 31, tzinfo=london)
+    before = datetime(2024, 3, 12, 9, 0, tzinfo=london)
+    assert weather.us_phase("US", ordinary) == "storm"
+    assert weather.us_phase("US", changed) == "after"
+    assert weather.us_phase("US", early) == "storm"
+    assert weather.us_phase("US", before.astimezone(UTC)) == "london-alone"
+    assert weather.us_phase("US", datetime(2024, 1, 15, 14, 35, tzinfo=london)) is None  # MLK
+    assert weather.us_phase("LSE", ordinary) is None
