@@ -224,7 +224,14 @@ def more(
                     ),
                 )
             broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
-        except Exception as died:  # noqa: BLE001 - a world that dies is the seed's worst promise, kept
+        except (
+            ArithmeticError,
+            LookupError,
+            OSError,
+            RuntimeError,
+            TimeoutError,
+            ValueError,
+        ) as died:
             broke = [f"died: {type(died).__name__}: {' '.join(str(died).split())[:300]}"]
         if broke:
             failed += 1
