@@ -5,14 +5,15 @@ written. No real prices start while an answer is empty or wrong."""
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_inputs, judge_rung
+from lab import judge_final, judge_inputs, judge_rung
 from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
@@ -63,9 +64,48 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
     return out
 
 
-def go(rungs: tuple[Rung, ...], table: dict[str, Column], real: Callable[[], object]) -> object:
-    """Start a set of real prices only with every planted answer right; else name each fault."""
+Finals = Mapping[str, Sequence[judge_final.Final]]  #: planted strategy -> its final answers
+PLANTED_BOOKS = {"none": (0.0, False), "rides": (0.0, True), "edge": (1.0, False)}  #: sharpe, ride
+
+
+def finals() -> dict[str, list[judge_final.Final]]:
+    """The whole ladder's final answer for each planted strategy on each short market's seed."""
+    years, out = judge_final.SHORT_YEARS, {}
+    for kind, (sharpe, ride) in PLANTED_BOOKS.items():
+        out[kind] = []
+        for seed in judge_final.SHORT_SEEDS:
+            strategy, named = judge_final.crashed(seed, sharpe, years)
+            strategy = judge_final.riding(seed, years) if ride else strategy
+            out[kind].append(judge_final.answer(strategy, named, seed))
+    return out
+
+
+def missed(got: Finals) -> list[str]:
+    """Each planted strategy whose final answers miss a frozen rate (a seed unanswered, no edge
+    passing or reaching the trial too often, a true edge passing too seldom), with the rung that
+    refused it most."""
+    out = []
+    for kind, (most, trial) in judge_final.SHORT_RATES.items():
+        said = list(got.get(kind, ()))
+        passed = sum(f.verdict is judge_final.Verdict.PASSED for f in said)
+        better = passed + sum(f.verdict is judge_final.Verdict.PAPER_TRIAL for f in said)
+        held = passed >= most if kind == "edge" else passed <= most and better <= trial
+        if not held or len(said) != len(judge_final.SHORT_SEEDS):
+            top = Counter(n for f in said for n in f.refused).most_common(1)
+            out.append(
+                f"final answers of {kind}: {passed} passed, {better} the trial or better, of"
+                f" {len(said)}; {top[0][0] if top else 'no rung'} refused most"
+            )
+    return out
+
+
+def go(
+    rungs: tuple[Rung, ...], table: dict[str, Column], real: Callable[[], object], got: Finals
+) -> object:
+    """Start a set of real prices only with every planted answer right and every planted
+    strategy's final answers at their frozen rates; else name each fault."""
     found = [f for r in rungs for f in faults(r, table.get(r.name))] + ["no rung"] * (not rungs)
+    found += missed(got)
     if found:
         raise ValueError("door shut: " + "; ".join(found))  #: each fault names rung and market
     return real()
@@ -288,6 +328,7 @@ def main(argv: list[str]) -> int:
         WRITTEN,
         DOOR_COLUMNS,
         lambda: sys.stdout.write(f"door open: {len(WRITTEN)} rungs" + chr(10)),
+        finals(),
     )
     return 0
 

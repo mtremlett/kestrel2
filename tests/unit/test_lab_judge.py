@@ -108,10 +108,15 @@ def _real() -> str:
     return "judged"
 
 
+_NO = judge_final.Final(judge_final.Verdict.REFUSED, ("luck",), None)
+_YES = judge_final.Final(judge_final.Verdict.PASSED, (), None)
+HELD_FINALS = {"none": [_NO] * 40, "rides": [_NO] * 40, "edge": [_YES] * 2 + [_NO] * 38}
+
+
 def _refused(rung: Rung, column: judge.Column | None, why: str) -> None:
     """The door shuts on a table with this fault, names it, and starts no real set."""
     with pytest.raises(ValueError, match=why):
-        judge.go((rung,), {} if column is None else {rung.name: column}, _real)
+        judge.go((rung,), {} if column is None else {rung.name: column}, _real, HELD_FINALS)
     assert not CALLS
 
 
@@ -132,8 +137,27 @@ def test_no_set_of_real_prices_starts_while_one_planted_world_has_no_right_answe
         _refused(FOLLOW._replace(judge=_yes), stub, "no usable answer for none")
     _refused(FOLLOW._replace(judge=_no), RIGHT, "edge-1.0 must pass")
     with pytest.raises(ValueError, match="no rung"):
-        judge.go((), {}, _real)
-    assert judge.go((FOLLOW,), {"follow": RIGHT}, _real) == "judged" and CALLS == ["started"]
+        judge.go((), {}, _real, HELD_FINALS)
+    opened = judge.go((FOLLOW,), {"follow": RIGHT}, _real, HELD_FINALS)
+    assert opened == "judged" and CALLS == ["started"]
+
+
+def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_answers_on_small_markets(  # noqa: E501 the card names it
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The whole ladder's final answers on the short planted markets open the door on the shipped
+    rungs; no edge passing twice misses its frozen rate, and the luck rung broken on purpose so
+    that it refuses every book leaves the true edge no pass: each shuts it, the rung named."""
+    CALLS.clear()
+    shipped = judge.finals()
+    assert judge.go((FOLLOW,), {"follow": RIGHT}, _real, shipped) == "judged"
+    lucky = {**shipped, "none": [_YES] * 2 + shipped["none"][2:]}
+    with pytest.raises(ValueError, match="final answers of none: 2 passed.*luck refused most"):
+        judge.go((FOLLOW,), {"follow": RIGHT}, _real, lucky)
+    monkeypatch.setattr(judge_rung_luck, "too_good", lambda _book: True)
+    with pytest.raises(ValueError, match="final answers of edge: 0 passed.*luck refused most"):
+        judge.go((FOLLOW,), {"follow": RIGHT}, _real, judge.finals())
+    assert CALLS == ["started"]
 
 
 def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_a_pass_while_one_is_missing(  # noqa: E501 the card names it
