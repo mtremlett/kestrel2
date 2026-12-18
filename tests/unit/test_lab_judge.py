@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections import Counter
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -588,6 +589,45 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
     del said["walk"]
     with pytest.raises(judge_final.Silent, match="walk"):
         judge_final.final(judge_final.STRATEGY_RUNGS, said)
+
+
+def _true_edges() -> dict[float, tuple[int, int, str]]:
+    """Per yearly Sharpe over 200 worlds: reached the trial or better, passed, the rung that refused
+    most."""
+    out: dict[float, tuple[int, int, str]] = {}
+    for sharpe in (1.0, 0.7, 0.4):
+        got = [judge_final.answer_on_one_market(s, sharpe) for s in range(200)]
+        refused = Counter(r for g in got for r in g.refused)
+        worst = refused.most_common(1)[0][0] if refused else "none"
+        passed = sum(g.verdict is judge_final.Verdict.PASSED for g in got)
+        better = sum(g.verdict is not judge_final.Verdict.REFUSED for g in got)
+        out[sharpe] = (better, passed, worst)
+    return out
+
+
+def _true_edge_misses(seen: dict[float, tuple[int, int, str]]) -> list[str]:
+    """The frozen bands a count leaves, each naming the rung that refused most."""
+    (b1, p1, w1), (b7, _, w7), (b4, _, w4) = seen[1.0], seen[0.7], seen[0.4]
+    bad = [
+        ("1.0 reaches", b1 >= 180, w1),
+        ("1.0 passes", p1 >= 165, w1),
+        ("0.7 reaches", 110 <= b7 <= 165, w7),
+        ("0.4 reaches", b4 <= 75, w4),
+    ]
+    return [f"{what}: refused most by {rung}" for what, ok, rung in bad if not ok]
+
+
+def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Over 200 seeded worlds each, read from the whole ladder's final answer (a crash named in a
+    held spell): a yearly Sharpe of 1.0 reaches the trial or better in at least 180 and passes in at
+    least 165; 0.7 reaches it in 110 to 165; 0.4 in at most 75. A rung broken on purpose turns it
+    red, and the miss names the rung that refused most."""
+    assert _true_edge_misses(_true_edges()) == []
+    monkeypatch.setattr(judge_final, "walk_of", lambda _: judge_final.Said(False))
+    misses = _true_edge_misses(_true_edges())
+    assert misses and all("walk" in m for m in misses)
 
 
 def test_a_rise_before_a_line_joins_changes_nothing() -> None:
