@@ -2059,6 +2059,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: 17 Dec 23:45 and 16 Dec 06:36 the board died with MemoryError; the winners board on file is still 12 Dec's, so no trawl winner reaches PLUMB.
       Done when: the test builds the board on a planted store of 40 lines and of 120, measures each run's peak, sees the larger within 10% of the smaller, and sees the board written equal to the slow way's on the 40.
       {id: grid-trawl-board-memory-flat; outcome: ag; evidence: job-trawl; after: grid-trawl-pool-running-totals; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_peak_memory_is_the_same_for_three_times_the_lines_and_its_board_unchanged}
+- [ ] **The trawl's whole board step, run over 40 lines and again over 120, peaks at the same memory, so a full pass of 601,200 cells ends in a written board, never a MemoryError** (re-cut of the set-aside grid-trawl-board-memory-flat: its card named a file the RUNGS lane owns, and its two causes have since landed, the pool in #5759 and the luck test's running totals in #5761; this card proves the whole step, in this lane's files alone)
+      Must be true: the step that judges each line and writes the board holds at once only the line it is judging and the small pooled figures of the lines before it, so its peak memory is the same for 120 lines as for 40, and the board it writes is the same as the slow way's.
+      Seen failing: 17 Dec at 23:45 the trawl's board step died with MemoryError after judging lines for 1 h 37 min, and the winners board on file is still 12 Dec's, so no trawl winner reaches the ladder; the pool alone is proved flat, but nothing yet measures the whole step.
+      Done when: the test plants a store of 40 lines and one of 120, runs the whole board step on each under a memory meter, and sees the larger peak within 10% of the smaller and the 40-line board equal to the slow way's.
+      {id: grid-trawl-board-step-peak-flat; outcome: ag; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_whole_board_steps_peak_is_the_same_for_three_times_the_lines_and_its_board_unchanged}
 
 ### The rungs lane's book
 
@@ -2589,19 +2594,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-size-one-home; files: lab/block_base.py, lab/blocks.py, lab/spec.py, tests/unit/test_lab_blocks.py, tests/unit/test_lab_spec.py, manifest/rungs.toml; check: tests/unit/test_lab_spec.py::test_a_row_naming_a_size_is_refused_for_the_desks_one_sizer}
 - [x] **The shuffle's known answer in a minute**
       {id: rungs-shuffle-quick; files: lab/shuffle.py, lab/tape.py, tests/unit/test_lab_shuffle.py, tests/unit/test_lab_tape.py, tests/unit/test_lab_ladder_known_answer.py; check: tests/unit/test_lab_shuffle.py::test_a_cells_hundred_shuffles_hash_no_history}
-- [x] **Doubled-cost known answers in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
-      pre-flight, 313.5 s loaded against the 200 s ceiling): in the module's run the desk's rates are cached by earlier tests, so the
-      call is the paid and churner cases judged again at twice the rates, each in a fresh home: every cell and every one of the paid
-      edge's 4 x 100 shuffled histories simulated again, though a tape is keyed by the rule's code, the engine's, the bars and the
-      window, never the cost rates (the tape module's key). The doubled run starts from its case's tapes at the desk's rates, so only the
-      pricing runs again; where that is still over a minute, `rung._price` (62 s of 167 profiled, 210,796 calls to the desk's
-      `orders.size`) prices a shuffle's trades without a second sizing home (A4). The same assertions, at both rates; 'the doubled
-      rates never reached the ladder' still holds. Gate, written first: the doubled run simulates no history its desk-rates run did
-      (counted); acceptance, the doubled-rates test's call under 60 s on the loaded PC. Model: opus (the ladder).
-      Widened (coordinator 508, 9 Dec 18:0x): its 18:03 run's ship refused on the same file's
-      `test_every_rung_of_the_map_has_a_known_answer_row_that_passes` (238-461 s loaded, 117 s on GitHub, over the 200 s
-      ceiling): that test is cut too, its every rung still proved by its known-answer row, so the file ships under the
-      ceiling on the loaded PC; the work so far is the branch's local commit 9dcd3ab8.
+- [x] **Doubled-cost known answers in a minute**
       {id: rungs-known-doubled-quick; files: tests/unit/test_lab_rung_known_answer.py, lab/rung.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung_known_answer.py::test_the_doubled_rates_run_simulates_no_history_again}
 - [x] **The sweep's plateau centre in a minute** (O410, coordinator's card writer, Wed 9 Dec 16:xx; EPON's
       pre-flight, 358 s loaded against the 200 s ceiling): ten donchian variants are judged by two spawned pool workers at
