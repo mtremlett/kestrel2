@@ -197,7 +197,7 @@ class Paper:
         entry, as cancelled; a fill is still unseen.) The reason is None only for an order
         the broker lists once, ended and filled whole, with fills that come to the shares it
         says were filled; otherwise it is everything the broker says of it."""
-        wait = _wait(self._door)  #: each answer is given as long as the order was to fill
+        wait = paper.FILL_SECONDS  #: each answer, a rehearsal's too, as long as an order to fill
         listed = [o for o in self._orders(wait).unsettled if o.ref == order_id]
         ended = [e for e in reports.ended(self._door, wait) if e.ref == order_id]
         fills = tuple(fill for fill in self.fills(wait) if fill.order_id == order_id)

@@ -588,6 +588,9 @@ def test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_e
     monkeypatch.setattr(reports, "ended", spy("ended", (whole,)))
     monkeypatch.setattr(reports, "read", spy("fills", ()))
     monkeypatch.setattr(reports, "fills", lambda *_: Mock(ours=(FILL,)))
-    assert _paper().report(ID) == Report(ID, (FILL,), None)
-    wait = paper.FILL_SECONDS
-    assert waits == {"account": wait, "ended": wait, "fills": wait}
+    shut = placing.Paper(LISTED, Path("unread"), lambda: AT, placing.Shut(paper.DESK))
+    for desk in (_paper(), shut):  #: a rehearsal's lookup is never given its 3-second fill
+        waits.clear()
+        assert desk.report(ID) == Report(ID, (FILL,), None)
+        wait = paper.FILL_SECONDS
+        assert waits == {"account": wait, "ended": wait, "fills": wait}
