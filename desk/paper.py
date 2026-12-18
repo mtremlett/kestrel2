@@ -481,16 +481,21 @@ def dial(talk: Callable[[BinaryIO, Send], T], seconds: float | None = None) -> T
             raise late from silent
 
 
-def read(door: Door) -> Account:
+def waiting(seconds: float | None) -> dict[str, float]:
+    """The wait a reading was given as dial's keyword, none when it was given none."""
+    return {} if seconds is None else {"seconds": seconds}
+
+
+def read(door: Door, seconds: float | None = None) -> Account:
     """The paper account as the gateway gives it now, as the door's client; less the desk's
     share if the door has put one apart."""
-    account = whole(door)
+    account = whole(door, **waiting(seconds))
     return account if door.apart is None else door.apart.without(account)
 
 
-def whole(door: Door | None = None) -> Account:
+def whole(door: Door | None = None, seconds: float | None = None) -> Account:
     """The paper account as the gateway gives it now, every holding and every order."""
-    return dial(lambda wire, send: converse(wire, send, door))
+    return dial(lambda wire, send: converse(wire, send, door), **waiting(seconds))
 
 
 def _five(fields: list[str]) -> Five:
