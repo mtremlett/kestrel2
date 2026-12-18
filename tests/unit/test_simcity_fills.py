@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, book, day, intraday, venues
+from desk import bars, book, day, intraday, restop, venues
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
 from desk.orders import Settings, zoo_level
@@ -165,3 +165,17 @@ def test_a_zoo_buy_beside_five_desk_holdings_replays_as_it_was_recorded(
     assert replay(STORE, CLEAN, [*desk, buy], {}, ROOM, RATES) == ()
     (more,) = replay(STORE, CLEAN, [*desk, replace(buy, quantity=2)], {}, ROOM, RATES)
     assert (more.fill, more.field) == ("z1", "size")
+
+
+def test_the_newest_code_decides_a_traded_day_again_and_each_order_it_would_send_otherwise_is_named(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """money-shadow-run-every-order: the stops the desk raised are decided again by the newest stop
+    rule; an unchanged rule names none, a planted change (a tighter trail) names each stop moved."""
+    fills, raised = lived
+    assert replay(STORE, CLEAN, fills, raised, ROOM, RATES) == ()
+    monkeypatch.setattr(restop, "TRAIL_ATRS", 1)
+    moved = replay(STORE, CLEAN, fills, raised, ROOM, RATES)
+    assert moved and {m.field for m in moved} == {"stop move"}
+    trailed = {f.execution_id for f in fills if f"{f.order_id}-trail" in raised}
+    assert {m.fill for m in moved} <= trailed
