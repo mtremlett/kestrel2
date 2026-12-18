@@ -65,7 +65,8 @@ def recover(
     newest = {  #: the desk's own newest buys: the zoo's stops are its own side's, never re-made
         f.symbol: f.order_id for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)
     }
-    bought, kept = set(newest.values()), book.levels(root)
+    bought = {f.order_id for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)}
+    kept = book.levels(root)
     adrift = {o.symbol for o in reports.adrift(account.orders, listings, door)}
     owing: dict[
         str, Callable[[Sequence[str]], str]
