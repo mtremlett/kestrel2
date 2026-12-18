@@ -1805,7 +1805,7 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       Seen failing: the same; and the old ladder counted trials four ways in a month, so a family was charged for what it had not tried.
       Done when: each matches its case worked by hand; a ninth raises the count; on 200 markets of no edge each passes the whole ladder in at most 2, and a rule that peeks a day ahead on purpose is caught. Until one passes, any is on paper only as the one-share machinery test. A6 blind review.
       Strategies whose daily returns move together over 0.6 count as one bet. Each says where its author ran it and where we do. Past faults PF73 to PF74, each named by a test (the past-faults guard).
-      {id: grid-judge-eight-strategies; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-trend-strategies, grid-judge-other-four-written, rungs-judge-whole-ladder; files: lab/judge_strategies.py, manifest/grid.toml, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_each_of_the_eight_holds_what_its_published_rule_says_and_a_ninth_raises_the_count}
+      {id: grid-judge-eight-strategies; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-trend-strategies, grid-judge-other-four-written; files: lab/judge_strategies.py, manifest/grid.toml, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_each_of_the_eight_holds_what_its_published_rule_says_and_a_ninth_raises_the_count}
 
 - [x] **The trawl's board step pools each line into every setting's book and lets the line's results go, keeping only where its journal is**
       {id: grid-trawl-board-pools-line-by-line; outcome: ag; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it}
@@ -2090,6 +2090,8 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-judge-eight-closed-list-recut; outcome: ag; evidence: his-2026-12-13, LAD-01; files: lab/judge_strategies.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_the_eight_are_one_closed_list_and_a_ninth_raises_the_count}
 - [ ] **The shadow books grow from twenty strategies to fifty, the twenty first and thirty more daily rules after them, each once** Root-blocker row 198, first step: the list alone, on pretend accounts, no order and no paper money. Must be true: the fifty are the present twenty plus thirty more daily rules of the rule book taken in name order, none a settings variant of another and none a second copy of a rule the twenty already hold, the same fifty on every run. Seen failing: his 18 Dec ruling (50 zoo rules kept as shadow books on live data): the board holds twenty and has no way to name fifty. Done when: the test sees fifty different names, the twenty among them, every other one a daily rule of the book, no variant, no twin of a zoo rule, and the same list on a second call.
       {id: grid-shadow-fifty-books; outcome: ag; evidence: his-2026-12-18; files: lab/shadow.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_the_fifty_are_the_twenty_and_thirty_more_daily_rules_each_once}
+- [ ] **The two Supertrend holdings are kept as pretend accounts on one leveraged line's hour bars, each showing its gain after costs, its trips and its worst fall** Root-blocker row 201, second step: the shadow books on 3ANT, after the rule alone is written; pretend money only, no order, no broker. Must be true: given a line's hour bars, the filtered holding and the plain flip each keep a £5,000 account, buy at the next bar's open after the rule says in and sell at the next open after it says out, with every cost of the one cost model taken on both legs, and each is listed by its own name with its gain, its trips and its worst fall, marked not judged. Seen failing: his 18 Dec "yes to all": the real-bar test showed 3ANT +86% on the flip with 4 trips, yet no shadow book lists either holding, so nothing is marked day by day. Done when: the test feeds a steady rise on 3ANT and sees both books listed, each with one trip, both ahead after costs, and the flip ahead of the filtered one because it came in sooner.
+      {id: grid-shadow-supertrend-books; outcome: ag; evidence: his-2026-12-18; after: grid-shadow-supertrend-two-holdings; files: lab/shadow_supertrend.py, tests/unit/test_lab_shadow_supertrend.py; check: tests/unit/test_lab_shadow_supertrend.py::test_both_supertrend_books_are_listed_and_marked_on_a_steady_rise_of_3ant}
 
 ### The rungs lane's book
 
@@ -2678,20 +2680,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-calibration-band; outcome: ag; files: lab/calibration.py, tests/unit/test_lab_calibration.py; check: tests/unit/test_lab_calibration.py::test_the_line_says_out_of_band_when_the_first_rung_passes_noise_beyond_its_stated_rate}
 - [x] **The A-GATE's count reads only rules a blind review has cleared**
       {id: rungs-agate-count-reviewed; outcome: ag; evidence: R-RUNNER-40; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_feasibility.py::test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded}
-- [x] **A running ladder pass writes its heartbeat and where each of its processes waits** (his Thu 10 Dec 17:1x: "ask all
-      ladder testing, like epon, to send a heartbeat every few minutes ... showing what Strategy x Rung combination is being
-      worked on"; red record: Thu 10 Dec, EPON's pass wrote no cell
-      14:43-16:10 and again from 16:14; its processes run elevated, so no outside tool can read their stacks: the 5 Dec try,
-      `ladder/hang-20261205.txt`, reads "Access is denied" for both pids): `ladder_pool.run` and each worker's `_begin` call
-      `faulthandler.dump_traceback_later(STACK_SECONDS, repeat=True, file=...)` into `<data>/ladder/stacks/<pid>.txt`, every
-      600 seconds (one constant), the parent cancelling its own at the end of the pass; so the runner or a doctor reads where a
-      stalled pass waits without attaching to it. Beside it, every 120 seconds (one constant) the parent writes
-      `<data>/ladder/<tag>.heartbeat.json` in one replace: the moment, the rule, rung and line of the group in hand, cells done
-      and planned, and the workers' last beat (`Yielding.beats`, already kept in memory), so the runner's stall alarm and the
-      hourly read progress, never EPON.jsonl's time. Nothing judged changes. Gate, written first: a pass on the pool with
-      `STACK_SECONDS` set to a fraction of a second over a unit that sleeps leaves a `stacks/<pid>.txt` for the parent and one for
-      a worker, each holding a Python stack ("File"), and a heartbeat file naming the group's rule and its cells done of
-      planned; the pass's rows are the same as without them. Model: sonnet.
+- [x] **A running ladder pass writes its heartbeat and where each of its processes waits**
       {id: rungs-pool-stacks-written; outcome: ag; evidence: ladder-2026-12-10-stall-1443; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_running_pass_writes_its_heartbeat_and_where_each_of_its_processes_waits_to_the_ladder_folder}
 - [x] **A rule that closed no trade on a line is "not enough evidence", never a fault that withholds the whole table**
       {id: rungs-no-trade-is-thin; outcome: ag; evidence: his-2026-12-11; files: lab/rung.py, lab/folds.py, lab/rung_cpcv.py, tests/unit/test_lab_rung.py; check: tests/unit/test_lab_rung.py::test_a_rule_with_no_closed_trade_on_its_line_is_thin_never_a_fault}
