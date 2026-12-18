@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -141,3 +142,10 @@ def test_a_junit_report_becomes_seconds_per_file(tmp_path: Path) -> None:
     out = tmp_path / "seconds.json"
     check.write_seconds(report, out)
     assert json.loads(out.read_text(encoding="utf-8")) == {"test_a.py": 3.5, "test_b.py": 0.25}
+
+
+def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
+    text = (check.ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
+    shares = re.findall(r"- step: unit\n\s+shard: (\d+)/(\d+)\n", text)
+    assert sorted(int(n) for n, _ in shares) == list(range(1, 17)), f"unit shares {shares}"
+    assert {total for _, total in shares} == {"16"}, f"unit shares {shares}"

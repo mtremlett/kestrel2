@@ -584,3 +584,7 @@ The ruling to restart the grid week job on current main and re-date grid-week's 
 ## 18 Dec - grid-shadow-fifty-books, its first step (his "always go with recommended")
 
 `shadow.fifty()` names the twenty then thirty more daily rules of the book in name order, leaving out settings variants (`name[..]`) and any rule the twenty hold as itself or as its `zoo_` copy. Options: (a) take the first thirty of the whole book: rejected, variants and twins; (b) chosen, sorted filter. The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+## 18 Dec - grid-check-sixteen-unit-shards-recut (his "always go with recommended")
+
+The workflow's unit step is cut into sixteen shares (1/16 to 16/16), balanced by `check.shard` on main's measured seconds; a test reads the workflow and sees exactly sixteen. Options: eight (kept, slowest 422 s) or sixteen (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
