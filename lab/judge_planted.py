@@ -19,7 +19,6 @@ from lab.worlds import SWING, YEAR
 
 PERIOD, HELD = YEAR // 3, YEAR // 6  #: a round trip every 84 sessions, 42 of them held
 PLANTED_YEARS = 25  #: the length the 12 Dec frozen rates were measured on
-PLANTED_SESSIONS = PLANTED_YEARS * YEAR  #: the one home of a planted market's length
 PLANTED_CAPITAL = 10_000_000  #: pence at the start: a hundred thousand pounds
 GIVE_BACK = math.sqrt(2) - 1  #: of a held day's rise the unheld days give back, so the line's own
 #: share leaves the planted Sharpe: a full give-back leaves root two times it (18 Dec blind review)
@@ -48,12 +47,13 @@ def _drift(sharpe: float) -> float:
     )  #: moves are logs: a day's simple return is its move plus half its square
 
 
-def planted_market(seed: int, sharpe: float) -> PlantedMarket:
+def planted_market(seed: int, sharpe: float, years: int = PLANTED_YEARS) -> PlantedMarket:
     """The market and book of `seed` whose strategy's yearly Sharpe after costs is `sharpe`."""
-    held = np.arange(PLANTED_SESSIONS) % PERIOD < HELD
+    sessions = years * YEAR
+    held = np.arange(sessions) % PERIOD < HELD
     weights = np.where(held, judge_book.TAKEN, 0).astype(np.int64)[:, None]
     yesterday = np.concatenate(([False], held[:-1]))
-    moves = SWING * np.random.default_rng(seed).standard_normal(PLANTED_SESSIONS)
+    moves = SWING * np.random.default_rng(seed).standard_normal(sessions)
     rise = _drift(sharpe)
     moves += np.where(yesterday, rise, -GIVE_BACK * rise)  #: the unheld days give a part back
     closes = np.rint(FIRST_CLOSE * np.exp(np.cumsum(moves))).astype(np.int64)[:, None]

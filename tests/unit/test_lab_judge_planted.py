@@ -26,6 +26,13 @@ def test_a_planted_market_is_twenty_five_years_as_the_frozen_rates_were_measured
     assert abs(np.mean([_sharpe(s, 0.7) for s in range(60)]) - 0.7) < 0.1
 
 
+def test_a_planted_market_of_five_years_is_five_years_and_the_default_is_the_twenty_five_year_one() -> (  # noqa: E501 - the box names this test
+    None
+):
+    assert planted_market(3, 1.0, years=5).closes.shape == (5 * YEAR, 1)
+    assert np.array_equal(planted_market(3, 1.0, years=25).closes, planted_market(3, 1.0).closes)
+
+
 def test_one_seed_gives_one_market_whose_book_is_the_desks_own_and_pays_its_costs() -> None:
     one, again = planted_market(7, 1.0), planted_market(7, 1.0)
     assert (one.closes == again.closes).all() and one.book.equity == again.book.equity
