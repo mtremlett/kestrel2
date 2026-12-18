@@ -327,14 +327,15 @@ class Spec:
             "stop": "no_stop",
             "filter": "no_filter",
         }
+        ranges = MappingProxyType(
+            {k: v for k, v in self.ranges.items() if place not in k[0].split("+")}
+        )
         return replace(
             self,
             name=f"{self.name}-without-{place}",
             params=MappingProxyType({**self.params, place: {}}),
-            ranges=MappingProxyType(
-                {k: v for k, v in self.ranges.items() if place not in k[0].split("+")}
-            ),
-            order=(),
+            ranges=ranges,
+            order=tuple(r for r in self.order if set(r) <= set(ranges)),
             cases=(),
             filters=() if place == "filter" else self.filters,
             **{place: inert[place]},
