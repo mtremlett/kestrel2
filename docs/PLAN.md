@@ -1264,6 +1264,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-pretend-broker-rests-a-limit; outcome: fl; evidence: his-2026-12-14; after: money-order-carries-a-limit-price; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_limit_order_fills_at_its_price_rests_short_of_it_and_is_cancelled}
 - [ ] **The risk rules can tell a line bought more than three times in a day** Must be true: given one day's filled buys, the risk rules name each line whose buys filled more than three times. Seen failing: on 17 Dec the desk had no limit on buying one line again and again. Done when: the test hands four filled buys of one line and three of another and sees only the first named.
   {id: money-risk-names-a-line-bought-four-times; outcome: fl; files: desk/risk.py, tests/unit/test_risk.py; evidence: his-2026-12-17; check: tests/unit/test_risk.py::test_a_line_whose_buys_filled_four_times_in_a_day_is_named}
+- [ ] **A stop the broker keeps going silent on no longer takes every step's turn from the lines behind it** (root-blocker row 158, part b: the stops of later lines starved all day)
+      Must be true: when the broker stays silent on one line's stop move, that line is asked after the lines not yet asked that day, so each of the other lines' stops is asked in its turn; a line left unasked by a silent broker still goes before one asked and answered.
+      Seen failing: his 11 Dec put root blockers first; the review of 13 Dec found the silent line is always asked first and a silent broker ends the pass at it, so every later line's stop could wait all day.
+      Done when: the test holds three lines' stops with the broker silent on the first, and sees the second and third asked and moved on the next step, the first asked after them.
+      {id: money-restop-silent-line-goes-last; outcome: fl; evidence: his-2026-12-11; files: desk/restop.py, tests/unit/test_restop_order.py; check: tests/unit/test_restop_order.py::test_a_line_the_broker_stays_silent_on_is_asked_after_the_lines_not_yet_asked}
 
 ## Phase 3 — the money path, on paper
 
