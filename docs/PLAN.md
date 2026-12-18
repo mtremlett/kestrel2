@@ -601,7 +601,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       Must be true: one command draws further worlds on seeds not drawn before, and writes every seed that breaks a promise, with its promise and the commit, to a file of its own. It never writes the record that the morning's readiness check reads, so a failed or dead run of it cannot halt buying.
       Seen failing: 14 Dec, the only way to draw more worlds wrote the record the readiness check reads, and a red run of it would have halted the next day's buying.
       Done when: a planted broken promise is kept with its seed, a second run draws new seeds, and the readiness record is byte for byte unchanged. Model: sonnet.
-      {id: money-simcity-more-worlds; outcome: fl; evidence: his-2026-12-14; after: money-simcity-two-faults-one-day-recut; files: desk/simcity.py, desk/simcitycmd.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record}
+      {id: money-simcity-more-worlds; outcome: fl; evidence: his-2026-12-14; files: desk/simcity.py, desk/simcitycmd.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity.py::test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record}
 - [x] **SimCity runs the conformance job's runs back to back against its pretend broker, a fault drawn into some, and after every run the account is quiet and the kill switch off or on with its cause named**
       {id: money-simcity-conformance-back-to-back; outcome: fl; evidence: his-2026-12-17; after: money-silent-place-read-back-recut; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_order_breaks_the_promise}
 - [x] **The pre-trade gate refuses an order whose price is far from its line's latest broker price**
@@ -1270,6 +1270,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 18 Dec, a soak lived 100 worlds, a tenth of the volume he asked for.
       Done when: the block a soak logs and returns holds a thousand seeds, and the next soak starts after them. Model: sonnet.
       {id: money-simcity-soak-ten-times-recut; outcome: fl; evidence: his-2026-12-18; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_soak_lives_a_thousand_fresh_worlds_ten_times_the_hundred_of_before_recut}
+- [ ] **The pretend broker can answer a line's order late, so SimCity can be drilled with a slow broker** (his Fri 18 Dec, via #927: SimCity must take a load drill at 50 strategies on all lines with broker lag; the lag itself comes first).
+      Must be true: a line named as lagging has its first order answered at once as working with nothing filled, without the desk dying, and the order fills at that line's next market; every other line fills as before.
+      Seen failing: 18 Dec, the pretend broker had no way to answer late; the nearest fault also killed the desk, so no drill with a slow broker could be played.
+      Done when: the test sends a buy to a lagging line and one to another line, sees the first working and the second filled, then sees the first filled on the next market day.
+      {id: money-simcity-lagging-broker; outcome: fl; evidence: his-2026-12-18; files: desk/broker.py, tests/unit/test_broker.py; check: tests/unit/test_broker.py::test_a_lagging_line_answers_working_at_once_and_fills_at_its_next_market_and_no_other_line_lags; goal: enabler}
 
 ## Phase 3 — the money path, on paper
 
