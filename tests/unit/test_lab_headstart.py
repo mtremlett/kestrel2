@@ -450,7 +450,7 @@ def _gone() -> list[Five]:
     return [_at(0), _at(5)]
 
 
-def test_the_old_stores_missing_days_of_a_desk_line_enter_the_history_and_the_count_of_what_they_lack_falls_to_the_refused(
+def test_the_old_stores_missing_days_of_a_desk_line_enter_the_history_and_the_count_of_what_they_lack_falls_to_the_refused(  # noqa: E501 (the card names this test)
     tmp_path: Path,
 ) -> None:
     old, path = tmp_path / "old.db", tmp_path / "market_live.db"

@@ -13,7 +13,6 @@ import numpy as np
 from desk import bars
 from desk.bars import Source
 from desk.lines import Line
-from desk.spans import Timed
 from desk.store import Bar
 from lab import headstart_days, headstart_matrix
 
