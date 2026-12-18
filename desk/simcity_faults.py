@@ -71,11 +71,13 @@ class _Silent(Pretend):
     def __init__(self, *args: Any, heard: bool) -> None:
         super().__init__(*args)
         self._heard = heard
+        self.silenced = False  #: the place met its silence
 
     def place(self, order: Order | Sale) -> Report:
         if self._heard:  #: it has the order (and fills what it fills) before it falls silent
             with suppress(Disconnected):
                 super().place(order)
+        self.silenced = True
         raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
 
 
@@ -146,16 +148,22 @@ def run(cell: Cell, root: Path, broker: Pretend, order: Order, settings: Setting
 
 
 def _silent(root: Path, broker: Pretend, order: Order, settings: Settings) -> list[str]:
-    """A broker silent around the buy is a true unknown: the kill switch goes on, the order is not
-    sent again, and every share the broker holds rests under its stop."""
-    try:
+    """A broker silent around the buy: one that holds the order is found by its number and leaves
+    the switch off; one that holds nothing is a true unknown, the switch goes on. Either way the
+    order is not sent again, and every share the broker holds rests under its stop."""
+    with suppress(book.Alarm):
         book.send(root, broker, order, settings)
-        return ["the cell's fault was not played"]
-    except book.Alarm:
-        pass
-    with suppress(Stopped):  #: asked again: refused, never sent twice
+    seen = broker.report(order.order_id)
+    held = seen is not None and seen.reason is None  #: the broker filled the order whole
+    with suppress(Stopped):  #: asked again: refused or answered, never sent twice
         book.send(root, broker, order, settings)
-    broke = [] if book.killed(root) is not None else [f"{PROMISES[3]}: left off by a silence"]
+    broke = (
+        []
+        if isinstance(broker, _Silent) and broker.silenced
+        else ["the cell's fault was not played"]
+    )
+    if (book.killed(root) is not None) is held:
+        broke.append(f"{PROMISES[3]}: {'pulled' if held else 'left off'} by a silence")
     if broker.submitted().count(order.order_id) > 1:
         broke.append(PROMISES[0])
     if dict(broker.holdings()) != dict(broker.stops()):
