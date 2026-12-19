@@ -611,3 +611,5 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   write's own processor time, so a quadratic write still fails and other processes do not count.
   Took (c), under his ruling: "please always go with recommended to avoid waiting for me to
   attend".
+
+- 2026-12-19, grid-trawl-board-counts-its-causes: a cause is the reason up to its first colon or comma, less a count or yearly Sharpe figure that differs by line; the causes follow the counts on the same line. The ruling handed with it (his "please always go with recommended to avoid waiting for me to attend": restart the grid week job on current main and re-date grid-week's wait) needs the runner's folder and docs/PLAN.md, outside this claim: left to the runner, as before.
