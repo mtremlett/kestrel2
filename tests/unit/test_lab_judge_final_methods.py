@@ -46,12 +46,11 @@ METHODS: dict[str, tuple[str, ...]] = {
     "unseen lines": ("lab/transfer.py", "def study", "test_lab_transfer"),
     "the vault": ("lab/judge_final.py", "class Vault", "test_lab_judge_final"),
     "the filed grid": ("lab/trials.py", "def file_grid", "test_lab_trials"),
-    "Holm, false discoveries, PBO": (CARD, "rungs-family-luck-told-three-ways"),
-    "Hansen's SPA": (CARD, "grid-search-beats-its-benchmark"),
-    "each condition taken out": (CARD, "rungs-idle-conditions-named"),
-    "edge-decay watch": (CARD, "rungs-edge-decay-watch"),
-    "sizing by chance": (CARD, "rungs-trades-sized-by-their-chance"),
-    "one book": (CARD, "grid-passing-strategies-one-book"),
+    "Holm, false discoveries, PBO": ("lab/search_pbo.py", "def tell", "test_lab_luck"),
+    "Hansen's SPA": ("lab/shuffled_search.py", "def superior", "test_lab_shuffled_search"),
+    "each condition taken out": ("lab/ablation.py", "def idle", "test_lab_ablation"),
+    "edge-decay watch": ("lab/promotion.py", "def fading", "test_lab_promotion"),
+    "one book": ("lab/judge_together.py", "def one_book", "test_lab_judge_together"),
 }
 
 
@@ -85,3 +84,24 @@ def test_every_published_method_has_a_home_that_does_it_and_a_test_or_an_open_ca
         if not tests.is_file() or Path(module).stem not in tests.read_text(encoding="utf-8"):
             lost.append(f"{method}: {test} is gone or no longer tests {module}")
     assert not lost, "methods lost: " + "; ".join(lost)
+
+
+def test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card() -> (
+    None
+):
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8").splitlines()
+    checks: dict[str, str] = {}
+    for line in plan:
+        if "{id: " not in line or "check: " not in line:
+            continue
+        card = line.split("{id: ", 1)[1].split(";", 1)[0].strip()
+        checks[card] = line.split("check: ", 1)[1].split(";", 1)[0].split("}", 1)[0].strip()
+    landed: list[str] = []
+    for method, home in METHODS.items():
+        if home[0] != CARD or home[1] not in checks:
+            continue
+        path, _, name = checks[home[1]].partition("::")
+        test_file = ROOT / path
+        if test_file.is_file() and f"def {name}" in test_file.read_text(encoding="utf-8"):
+            landed.append(f"{method}: card {home[1]} already has its test {name} in {path}")
+    assert not landed, "pin these to their module: " + "; ".join(landed)

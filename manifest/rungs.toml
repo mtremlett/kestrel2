@@ -1,6 +1,7 @@
 # THE RUNGS LANE'S MODULES - each with the one thing it owns. Only rungs lane
 # branches edit this file, and only its module lines (tests/guards/test_lanes.py).
 [modules]
+"lab/ablation.py" = "the ladder's ablation: each condition of a passing rule dropped in turn on the same days, and one whose days kept in earn no more than those it turned away, by two errors, named idle"
 "lab/rung.py" = "the ladder's first rung: a cell's trades priced at the desk's fills and the broker's costs, and judged against chance"
 "lab/ladder_map.py" = "the ladder's rung map: every rung numbered to its module and its test, and the count of those the ladder judges by, so a new rung adds a row here and never edits lab/ladder.py"
 "lab/rung_costs.py" = "the ladder's costs rung: the first rung's priced trades read for how much of the edge the broker's costs took, and passed only if it survives them doubled"
@@ -10,6 +11,7 @@
 "lab/rung_late.py" = "the ladder's one-bar-late rung: every judged trade of a passed rule made one bar later, priced by the first rung's own pricing and judged by its own rule, so an edge paid only on the next open fails"
 "lab/hand_signals.py" = "his hand signals, read only: each WATCHLIST line's newest finished daily and hourly bars by its chosen rule, and its daily bars by the zoo's daily rules, BUY with its ATR stop and three R targets, TP1-3, STOP on a chandelier trail that never moves down, SELL on the rule's exit, each said once through messenger.send; it places nothing"
 "lab/luck.py" = "the ladder's luck rung: every trial counted, and each verdict's chance corrected for the number of trials it was picked from"
+"lab/search_pbo.py" = "how much of a family's best is luck, told three ways beside the luck bound: Holm's step-down, the Benjamini-Yekutieli false-pass share, and the probability of backtest overfitting by combinatorially symmetric cross-validation, never per rule"
 "lab/calibration.py" = "the deep run's Calibration line: each rung's pass rate on seeded worlds of noise, a command the desk may not compute (R-MONEY-43)"
 "lab/folds.py" = "the ladder's folds rung: a history cut into folds, each judged after costs beside the history before it, and the verdict given on the worst"
 "lab/book_fall.py" = "a rule's book drawn again: its trades kept a trade at a time, resampled in blocks to ten years, and the 95th-percentile worst fall judged against the account's limit"
@@ -87,5 +89,6 @@
 "lab/hand_choice.py" = "his hand rule for each watchlist line, measured: each hand rule walked forward through the ladder's cell, first rung and folds after the desk's costs, each fold's in-sample winner judged on the fold it never saw, the newest choice kept only where the choices earned out of sample in every fold that traded, written weekly with its versions; it trades nothing"
 
 "lab/leveraged.py" = "a leveraged fund's daily history made from its index fund: the multiple of each day's move less its fee and the cost of borrowing at the short rate, named as modelled, kept only within one point a year of the real fund over the days both have; never a line the desk can buy"
-"lab/judge_final.py" = "the new ladder's one answer for one strategy: passed when every rung passes, the paper trial when only luck refuses at a figure from 2 to its mark, else refused with each refusing rung named, and the survival rung's size; a rung with no answer is a named fault"
+"lab/judge_rates.py" = "the whole ladder's frozen bands, `python -m lab.judge_rates`: how often the one final answer passes and reaches the paper trial on 200 planted 25-year markets of each kind, measured on seeds 0-199, frozen two binomial spreads either side, and counted nightly on seeds 200-399, a miss naming the rung that refused most"
+"lab/judge_final.py" = "the new ladder's one answer for one strategy: passed when every rung passes, the paper trial when only luck refuses at a figure from 2 to its mark, else refused with each refusing rung named, and the survival rung's size; a rung with no answer is a named fault; beside it, told and never a gate, the cpcv rung's worst purged fold, the liquidity rung's capacity and the first rung's answer on each unseen line"
 "lab/judge_planted.py" = "the planted strategy (PLUMB 10b-a): one seed makes a twenty-year market of one line and the holdings of a strategy that trades three times a year, its book from the desk's one book with every cost paid, its yearly Sharpe planted as the one left after those costs"

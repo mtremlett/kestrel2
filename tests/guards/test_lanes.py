@@ -19,7 +19,9 @@ these refuse it in the check, on GitHub, before anything merges:
   parses, its id is unique, each `after` names a box that exists, and each `waits` is a
   request number, a date or `operator` beside the hard line it waits for (his Thu 10 Dec:
   "you must run unattended"), so the runner can hand boxes out and hold back the rest;
-  every open box of a lane's book names its `check:`, the test that proves it.
+  every open box of a lane's book names its `check:`, the test that proves it;
+- every new box names `goal: FL`, `goal: AG` or `goal: enabler`, and enablers are never over
+  half of a lane's open boxes once it has two (O492 c).
 
 Ruled 13 November 2026; the one-card setup, his go, 8 December 2026 (docs/DECISIONS.md).
 """
@@ -44,8 +46,10 @@ LEDGERS = ("docs/PLAN.md", "docs/STATUS.md", "docs/SCOREBOARD.md")
 #: Whose a ledger is, is not the lane wall's question; every lane writes its decisions here.
 SHARED = (*LEDGERS, "docs/DECISIONS.md")
 MAX_NET_PRODUCT_LINES = 300
-NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence):[^{}]*)\}")
-KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence")
+NOTE = re.compile(r"\{((?:id|outcome|files|after|waits|check|evidence|goal):[^{}]*)\}")
+KEYS = ("id", "outcome", "files", "after", "waits", "check", "evidence", "goal")
+#: the goal a box serves, its value exactly one of these: a number's own work, or work enabling it
+GOALS = ("FL", "AG", "enabler")
 #: the two numbers a box may serve (his ruling, Thu 10 Dec): FIRST-LIGHT or the A-GATE
 OUTCOMES = ("fl", "ag")
 #: why a new card exists: his spec's requirement, a request, his words by date, or a red record
@@ -218,6 +222,8 @@ def _notes(plan: str) -> list[dict[str, list[str]]]:
         assert not bad, f"a box waits on a request, a date or operator, not {bad}: {{{note}}}"
         odd = [c for c in fields.get("check", []) if not CHECK.fullmatch(c)]
         assert not odd, f"a check is a test id, tests/<file>.py::test_<name>, not {odd}: {{{note}}}"
+        goal = fields.get("goal")
+        assert goal is None or goal in [[g] for g in GOALS], f"a goal is one of {GOALS}: {{{note}}}"
         notes.append(fields)
     return notes
 
@@ -511,3 +517,61 @@ def test_a_new_card_says_what_must_be_true_its_failure_and_its_test_and_quotes_n
         f"new cards lacking a part, or quoting code that will go stale: {poor}. Write "
         f"{', '.join(CARD_PARTS)} in plain words; the session finds the code when it starts."
     )
+
+
+def _goal_faults(plan: str, was: str) -> list[str]:
+    """What `plan` breaks of the goal rule against main's plan `was`: a new box (an id main does
+    not have, as the card guard reads new) with no `goal:`, any open box whose goal is not exactly
+    one of GOALS, and a lane whose enablers are over half its open boxes (two or more) when this
+    change adds an enabler to it. A lane over half on main alone is not this change's doing."""
+    old = set(re.findall(r"\{id: ([a-z0-9-]+)", was))
+    faults, before = [], _open_work(was)
+    for lane, boxes in _open_work(plan).items():
+        fields = [_box_fields(text) for text in boxes]
+        names = [(f.get("id") or [text[:60]])[0] for f, text in zip(fields, boxes, strict=True)]
+        for name, f in zip(names, fields, strict=True):
+            if f.get("goal", []) not in [[g] for g in GOALS] and ("goal" in f or name not in old):
+                faults.append(f"{lane}: {name} goal: {f.get('goal', 'none')}")
+        enablers = {n for n, f in zip(names, fields, strict=True) if f.get("goal") == ["enabler"]}
+        was_enablers = {
+            n
+            for t in before.get(lane, [])
+            if (f := _box_fields(t)).get("goal") == ["enabler"]
+            for n in f.get("id", [])
+        }
+        if len(boxes) >= 2 and 2 * len(enablers) > len(boxes) and enablers - was_enablers:
+            faults.append(f"{lane}: {len(enablers)} enablers of {len(boxes)} open boxes")
+    return faults
+
+
+def test_a_planted_box_without_its_goal_or_past_the_enabler_half_is_refused() -> None:
+    """The goal rule's own proof, on planted books: an old box with no goal passes, a new one
+    without it, a bogus goal and a lane pushed over half enablers are refused."""
+    book = "### The paper lane's book\n\n"
+
+    def box(name: str, goal: str = "") -> str:
+        return f"- [ ] Card. {{id: paper-{name}; files: desk/x.py" + (
+            f"; goal: {goal}}}\n" if goal else "}\n"
+        )
+
+    old = book + box("old")
+    assert not _goal_faults(old, old)  # an old open box with no goal passes
+    assert not _goal_faults(old + box("fl", "FL") + box("ag", "AG"), old)
+    assert not _goal_faults(old + box("en", "enabler"), old)  # one of two is half, not over
+    assert _goal_faults(old + box("new"), old)  # a new box without goal:
+    for bogus in ("bogus", "fl", "FL, AG", "Enabler"):
+        assert _goal_faults(old + box("odd", bogus), old), bogus
+    assert _goal_faults(old + box("e1", "enabler") + box("e2", "enabler"), old)  # two of three
+    alone = book + box("e1", "enabler")
+    assert not _goal_faults(alone, alone)  # one open box: the half rule waits for two
+
+
+def test_every_new_box_names_its_goal_and_enablers_are_at_most_half_a_lane() -> None:
+    """WE ARE ADDING MORE AND MORE CARDS AND LOSING SIGHT OF THE GOALS (his Fri 18 Dec, O492 c).
+    Every box new in this change names the goal it serves, `goal: FL` or `goal: AG` for the two
+    numbers' own work, or `goal: enabler` for work that enables them; and a change may not leave a
+    lane with more enablers than half its open boxes, once it has two. Old boxes are not asked."""
+    base = _git("merge-base", "HEAD", "origin/main").strip()
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    faults = _goal_faults(plan, _git("show", f"{base}:docs/PLAN.md"))
+    assert not faults, f"boxes with no goal or a wrong one, or too many enablers: {faults}"

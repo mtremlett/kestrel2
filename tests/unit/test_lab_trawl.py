@@ -1,12 +1,15 @@
 """The trawl's pass: every setting is counted as a trial before the first cell is run."""
 
+import gc
 import json
 import os
 import sqlite3
+import tracemalloc
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -497,3 +500,78 @@ def test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_mov
         assert [{k: v for k, v in w.items() if k not in drop} for w in one["winners"]] == [
             {k: v for k, v in w.items() if k not in drop} for w in bare["winners"]
         ]
+
+
+def test_the_boards_peak_memory_is_the_same_for_twelve_lines_as_for_eighteen(
+    tmp_path: Path,
+) -> None:
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    earns = _walk(7, 0.012)
+    window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
+    world = cache(partial(_world, "VUSA", 0.0008, 0))  #: one book a setting, its line set apart
+
+    def peak(n: int) -> int:
+        root = tmp_path / str(n)
+        root.mkdir()
+        lines = tuple(replace(line_of("VUSA"), symbol=f"L{k:03}") for k in range(n))
+        planned = trawl.plan(book, Preset.QUICK, lines, *window)
+        register, kept = root / TRIALS, root / "quick"
+        trials.start(register)
+        done: tune.Report[Any] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+        trawl.run(planned, Preset.QUICK, register, root, root, lambda *_: done)
+        for line, cells in planned.cells.items():
+            sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+            batch.run(cells, read, sweep.journal(kept, line))
+
+        def passes(record: Any) -> Any:  # every setting passes, on every line
+            made = world(record.key.cell.strategy)
+            return replace(
+                made, key=replace(made.key, cell=replace(made.key.cell, line=record.key.cell.line))
+            )
+
+        crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
+        taken = {f"{line.symbol}.{line.venue}" for line in lines}
+        _ = [world(c.strategy) for cells in planned.cells.values() for c in cells]
+        gc.collect()
+        tracemalloc.start()
+        trawl.board(book, planned.cells, register, kept, crowned, (), taken)
+        top = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        return top
+
+    assert peak(18) < peak(12) * 1.1
+
+
+def test_the_board_judges_each_kept_cell_once_and_pools_its_spread_from_running_totals(
+    tmp_path: Path,
+) -> None:
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    earns = _walk(7, 0.012)
+    window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
+    world = cache(partial(_world, "VUSA", 0.0008, 0))  #: one book a setting, its line set apart
+    lines = tuple(replace(line_of("VUSA"), symbol=f"L{k:03}") for k in range(6))
+    planned = trawl.plan(book, presets.Preset.QUICK, lines, *window)
+    register, kept = tmp_path / ladder_set_trawl.TRIALS, tmp_path / "quick"
+    trials.start(register)
+    done: tune.Report[Any] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+    trawl.run(planned, presets.Preset.QUICK, register, tmp_path, tmp_path, lambda *_: done)
+    for line, cells in planned.cells.items():
+        sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+        batch.run(cells, read, sweep.journal(kept, line))
+    judged: list[tuple[str, str]] = []
+
+    def passes(record: Any) -> Any:  # every setting passes, on every line; each judging counted
+        judged.append((record.key.cell.strategy, record.key.cell.line.symbol))
+        made = world(record.key.cell.strategy)
+        return replace(
+            made, key=replace(made.key, cell=replace(made.key.cell, line=record.key.cell.line))
+        )
+
+    crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
+    taken = {f"{line.symbol}.{line.venue}" for line in lines}
+    said = trawl.board(book, planned.cells, register, kept, crowned, (), taken)
+    kept_cells = sum(len(cells) for cells in planned.cells.values())
+    assert said == "trawl board: 6 winners, 1 refused, 0 faulted, 0 cells failed", "as today"
+    assert (
+        len(judged) == kept_cells == len(set(judged))
+    ), f"{len(judged)} first-rung judgements for {kept_cells} kept cells: each once"

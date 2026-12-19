@@ -45,7 +45,7 @@ jobs:
   step:
     needs: weights
     # THE ONE CHECK, ITS STEPS SIDE BY SIDE: each runs `python check.py --only <step>`, the
-    # unit tests in eight shares. tests/guards/test_workflow.py holds this list to check.py's.
+    # unit tests in sixteen shares. tests/guards/test_workflow.py holds this list to check.py's.
     name: step (${{ matrix.step }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -58,21 +58,37 @@ jobs:
           - step: guards
           - step: types
           - step: unit
-            shard: 1/8
+            shard: 1/16
           - step: unit
-            shard: 2/8
+            shard: 2/16
           - step: unit
-            shard: 3/8
+            shard: 3/16
           - step: unit
-            shard: 4/8
+            shard: 4/16
           - step: unit
-            shard: 5/8
+            shard: 5/16
           - step: unit
-            shard: 6/8
+            shard: 6/16
           - step: unit
-            shard: 7/8
+            shard: 7/16
           - step: unit
-            shard: 8/8
+            shard: 8/16
+          - step: unit
+            shard: 9/16
+          - step: unit
+            shard: 10/16
+          - step: unit
+            shard: 11/16
+          - step: unit
+            shard: 12/16
+          - step: unit
+            shard: 13/16
+          - step: unit
+            shard: 14/16
+          - step: unit
+            shard: 15/16
+          - step: unit
+            shard: 16/16
           - step: scenes
     steps:
       - uses: actions/checkout@v4
@@ -88,7 +104,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: the seconds main's own unit shards measured
-        # Every shard reads the ONE map the weights job fetched, so all eight cut the same
+        # Every shard reads the ONE map the weights job fetched, so all sixteen cut the same
         # shares: no file in two shares, none in none.
         if: matrix.step == 'unit'
         env:

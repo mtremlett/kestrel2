@@ -165,8 +165,27 @@ def test_an_order_with_a_limit_goes_to_the_broker_as_a_limit_order_at_its_price_
     market, buy, sale = kinds
     assert b"MKT" in market and b"LMT" not in market
     assert (
-        buy[buy.index(b"LMT") + 1 : buy.index(b"LMT") + 4] == [b"36.5", b"", b"DAY"]
+        buy[buy.index(b"LMT") + 1 : buy.index(b"LMT") + 4] == [b"3650", b"", b"DAY"]
         and b"MKT" not in buy
         and b"STP" in buy
     )
-    assert sale[sale.index(b"LMT") + 1] == b"41.25"
+    assert sale[sale.index(b"LMT") + 1] == b"4125"
+
+
+def test_a_limit_goes_to_the_broker_on_its_lines_price_step_and_in_its_unit_as_its_stop_does(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # 18 Dec 11:51-16:03: five London limits refused, 110 "does not conform to the minimum price
+    # variation" (SGLN, IITU, EQQQ): the limit went raw, in pounds and off its step
+    prices = []
+    for order in (
+        replace(tp.BUY_IT, limit=Decimal("36.507")),
+        replace(tp.SALE, limit=Decimal("41.25")),
+    ):
+        sent = _gateway(monkeypatch, *PAPER_TAPE["place"])
+        broker = tp._paper(tp._ready(tmp_path))
+        with contextlib.suppress(IndexError):  # the tape ends before the order's last read
+            broker.place(order)
+        words = b"\0".join(sent).split(b"\0")
+        prices.append(Decimal(words[words.index(b"LMT") + 1].decode()))
+    assert prices == [Decimal(3650), Decimal(4125)]  # IITU is priced in pence, on a penny step

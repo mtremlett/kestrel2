@@ -11,7 +11,7 @@ import pytest
 from test_lab_rung import FREE
 
 from desk.lines import LINES
-from lab import luck, rung
+from lab import luck, rung, search_pbo
 from lab.cell import Cell, Key, Trade
 from lab.rung import Priced, Verdict
 
@@ -76,3 +76,24 @@ def test_among_noise_chance_winners_do_not_survive_and_a_real_edge_does() -> Non
     real = _verdict(7, 0.015)
     found = [luck.correct([*family, real], 0)[-1] for family in families]
     assert all(j.passed and j.trials == 41 for j in found), "a real edge is not thrown out"
+
+
+def test_a_family_names_its_false_share_and_overfitting_chance_and_the_step_down_keeps_a_planted_edge() -> (  # noqa: E501
+    None
+):
+    rng = random.Random(5)  # noqa: S311 - a repeatable test draw, not a secret
+    noise = [[rng.gauss(0, 0.01) for _ in range(320)] for _ in range(30)]
+    edge = [rng.gauss(0.006, 0.01) for _ in range(320)]
+    chances = [
+        luck.tail(sum(d) / len(d) / (0.01 / len(d) ** 0.5), len(d) - 1) for d in [*noise, edge]
+    ]
+    told = search_pbo.tell(chances, [*noise, edge])
+    assert told.kept[-1] and not any(told.kept[:-1]), "the step-down keeps the one true edge"
+    assert search_pbo.false_share([0.9] * 20) == 0.0, "no pass, no luck to name"
+    assert search_pbo.false_share([0.04] + [0.9] * 19) == 1.0, "a lone pass in twenty is luck's"
+    assert search_pbo.false_share([0.0001] * 10 + [0.9] * 10) < 0.4, "ten strong passes are not"
+    assert 0.3 < search_pbo.overfitting(noise) <= 1.0, "no edge: the best in sample is no better"
+    assert search_pbo.overfitting([*noise, edge]) < 0.1, "a real edge stays best unseen"
+    assert search_pbo.overfitting(noise) == search_pbo.overfitting(
+        noise
+    ), "same family, same chance"

@@ -580,3 +580,23 @@ The ruling to restart the grid week job on current main and re-date grid-week's 
 ## 18 Dec - grid-search-beats-its-benchmark: the test, its first step (his "please always go with recommended to avoid waiting for me to attend")
 
 `shuffled_search.superior` gives Hansen's superior predictive ability p-value of a family's best rule over holding (studentised, block bootstrap over the whole family, poor rules recentred as Hansen 2005); a planted family equal to holding is refused, one with a true edge passes. Options: (a) a plain max-t over zero: rejected, the very flaw named; (b) SPA, chosen. The table's naming of the benchmark and the trawl's use of it are left for a next box (found, not fixed). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as on 18 Dec 06:40.
+
+## 18 Dec - grid-shadow-fifty-books, its first step (his "always go with recommended")
+
+`shadow.fifty()` names the twenty then thirty more daily rules of the book in name order, leaving out settings variants (`name[..]`) and any rule the twenty hold as itself or as its `zoo_` copy. Options: (a) take the first thirty of the whole book: rejected, variants and twins; (b) chosen, sorted filter. The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+## 18 Dec - grid-check-sixteen-unit-shards-recut (his "always go with recommended")
+
+The workflow's unit step is cut into sixteen shares (1/16 to 16/16), balanced by `check.shard` on main's measured seconds; a test reads the workflow and sees exactly sixteen. Options: eight (kept, slowest 422 s) or sixteen (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+## 19 Dec - grid-judge-eight-one-bet (his "always go with recommended")
+
+`judge_strategies.bets` counts strategies whose daily gains move together by more than 0.6, directly or through a third, as one bet; a strategy that never moves is its own. Options: pairwise only (rejected: the card's chain case), joined through links (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+19 Dec: `judge_strategies.SOURCES` names, for each of the eight, its author, work, year, the market and timing its author ran it on, and ours (the ten broad kinds, decided at every close, held from the next session). Options: prose only (rejected, nothing a reader can check), one typed record each (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+## 19 Dec - grid-trawl-board-flat-past-ten-lines (his "please always go with recommended to avoid waiting for me to attend")
+
+The generic row no longer holds every line's trades at its centre: `Pool.carried` reads each line back one at a time for its t and pools the rest through `Pool`, and the pooled engine rerun (`trawl.judging`'s `pooled_rerun`) pools as `Pool` does, so the rerun is checked on its t and answer, its trades let go. Options: (a) a rerun returning only the count and t, every stub changed (the last run's cut, too wide); (b) chosen: the same `Verdict` contract, the trades-free pooled verdict compared on t (to the last digit) and answer. The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+- 19 Dec, ruling "always go with recommended": the grid-week restart (runner ops plus a re-date in docs/PLAN.md) lies outside the lane's claim; left to the runner. The Supertrend accounts box is built: each holding keeps its own £5,000 shadow row, filled at the next open.

@@ -6,12 +6,13 @@ It names a size only, the limit is not loosened. Its column is frozen in `sided(
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_rung, judge_survival
-from lab.judge_rung import Answer, Sided
+from lab import judge_book, judge_luck, judge_rung, judge_survival, judge_together
+from lab.judge_rung import Answer, Rung, Sided
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World
 
@@ -34,12 +35,44 @@ class Named(NamedTuple):
     gain: float
 
 
-def named(book: judge_book.Book, seed: int) -> Named:
+def named(book: judge_book.Book, seed: int, limit: float = FALL_LIMIT) -> Named:
     """The largest size inside the limit in the kept share of histories, and the halved gain a year
     at that size (the size scales the returns, so costs are read at the size passed)."""
-    size = judge_survival.size(book, FALL_LIMIT, KEPT_SHARE, YEARS_LIVED, seed, LARGEST_SIZE)
+    size = judge_survival.size(book, limit, KEPT_SHARE, YEARS_LIVED, seed, LARGEST_SIZE)
     halved = float(judge_survival.calm(book.returns).mean())
     return Named(size, 0.0 if size is None else halved * size * judge_survival.YEAR)
+
+
+class Held(NamedTuple):
+    """Each held strategy's size by its name after the one cut, the part of its own survival size
+    it kept, and why the set was refused ("" when it was not; then no strategy has a size)."""
+
+    sizes: dict[str, float]
+    part: float
+    refused: str = ""
+
+
+def held(books: Mapping[str, judge_book.Book], seed: int) -> Held:
+    """Before another strategy is sent on: each held one at its own survival size, the book of all
+    of them at those sizes drawn again together and every size cut by the same part until it keeps
+    inside the limit; no size rises. Days that do not line up, or a strategy no size keeps inside,
+    are refused by name, and then nothing is given a size."""
+    if not books:
+        raise ValueError("no strategy is held, so there is nothing to size together")
+    if len({book.returns.size for book in books.values()}) > 1:
+        counts = ", ".join(f"{name} {book.returns.size}" for name, book in books.items())
+        return Held({}, 0.0, f"days do not line up, each strategy's days: {counts}")
+    alone = {name: named(book, seed).size for name, book in books.items()}
+    unsized = [name for name, size in alone.items() if size is None]
+    if unsized:
+        return Held({}, 0.0, f"no size keeps it inside the limit: {', '.join(unsized)}")
+    sizes = [size for size in alone.values() if size is not None]
+    cut = judge_together.together(
+        list(books.values()), sizes, FALL_LIMIT, KEPT_SHARE, YEARS_LIVED, seed
+    )
+    if cut is None:
+        return Held({}, 0.0, f"no cut keeps them inside the limit together: {', '.join(books)}")
+    return Held(dict(zip(books, cut.sizes, strict=True)), cut.part)
 
 
 def floor_cost(size: float, trades: float, account: int) -> float:
@@ -65,11 +98,15 @@ class Read(NamedTuple):
 
 
 def read(
-    book: judge_book.Book, seed: int, trades: float = 0, account: int = judge_rung.BOOK_PENCE
+    book: judge_book.Book,
+    seed: int,
+    trades: float = 0,
+    account: int = judge_rung.BOOK_PENCE,
+    limit: float = FALL_LIMIT,
 ) -> Read:
     """A size is named and, at that size and with the floor of its costs paid, the halved gain
     earns at least `MIN_GAIN` a year of the account of `account` pence; figure and mark beside."""
-    got = named(book, seed)
+    got = named(book, seed, limit)
     if got.size is None:
         return Read(False, None)
     floor = floor_cost(got.size, trades, account)
@@ -83,20 +120,41 @@ def read(
 
 
 def passes(
-    book: judge_book.Book, seed: int, trades: float = 0, account: int = judge_rung.BOOK_PENCE
+    book: judge_book.Book,
+    seed: int,
+    trades: float = 0,
+    account: int = judge_rung.BOOK_PENCE,
+    limit: float = FALL_LIMIT,
 ) -> bool:
     """The rung's pass or refusal of `read`."""
-    return read(book, seed, trades, account).passes
+    return read(book, seed, trades, account, limit).passes
 
 
-def survives(world: World, seed: int) -> bool:
+def per_year(trades: int, book: judge_book.Book) -> float:
+    """A book's trades as trades a year over its days."""
+    return trades * judge_survival.YEAR / book.returns.size
+
+
+def survives(world: World, seed: int, limit: float = FALL_LIMIT) -> bool:
     """The rung's answer for a market: its sign book passes, its trades paying the floor."""
     book, trades = sign_book(world)
-    return passes(book, seed, trades * judge_survival.YEAR / book.returns.size)
+    return passes(book, seed, per_year(trades, book), limit=limit)
+
+
+SURVIVAL_SEED = 0  #: the draws the board's survival answer is made from, for every market
+
+
+def surviving(world: World, marks: dict[str, float]) -> bool:
+    """The rung's answer for a market as the board asks it: at its own limit, on the one seed."""
+    return survives(world, SURVIVAL_SEED, marks["limit"])
+
+
+SURVIVAL_RUNG = Rung("survival", (("limit", FALL_LIMIT),), surviving, SURVIVAL)
 
 
 def sided() -> Sided:
     """This rung's column, fixed beforehand: a true yearly Sharpe of 1.0 gets a size and passes in
     at least 80 of 100 markets; no edge never does."""
     answers = {"survival-edge": Answer(True, 0.8, 100), "survival-none": Answer(False, 0.9, 100)}
-    return Sided("survival", ((("limit", FALL_LIMIT),), answers), {"rare": "survival"})
+    owns = {"rare": "survival", "survival-none": "survival"}  #: no edge: survival alone refuses it
+    return Sided("survival", (SURVIVAL_RUNG.marks, answers), owns)

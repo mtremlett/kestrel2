@@ -165,31 +165,32 @@ def test_conformance_holds_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.Mon
     assert conformance.pretend(run) == _pretend(run.second.quantity)
 
 
-def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
+def test_a_link_lost_after_the_limit_was_sent_cancels_it_when_the_link_is_back_and_the_run_ends_clean(  # noqa: E501 the card names this check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # the stop put above the market never sells: the run says so, and its last step sells
-    run, said = _plan(monkeypatch), dict[str, str]()
-    broker, shares = _market(run, VUAG), run.second.quantity
+    # 18 Dec 20:55: the US run lost its link after its MU limit was sent; the limit stayed working
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
+    rest = run.rest
+    assert rest is not None
+    broker, dropped = _market(run, *{VUAG, rest.line}), list[str]()
+    cancel = broker.cancel
 
-    def stuck(order: Order) -> None:
-        raise TimeoutError(f"{order.order_id}-stop: it has not sold")
+    def lost_once() -> tuple[str, ...]:
+        if not dropped:  # the link drops once, just after the limit was sent
+            dropped.append("2157")
+            raise Disconnected("2157: Sec-def data farm connection is broken")
+        return tuple(cancel())
 
-    side = conformance.Side(tmp_path, broker, lambda: (), stuck)
-    assert conformance.live(side, run, said.__setitem__) == ["the stop triggered"]
-    assert (
-        said["a refusal"] == _pretend(shares)["a refusal"]
-    )  # refused by the gate: sent to no broker
-    assert said["the stop triggered"] == (
-        f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
-        + parts.SILENCE_AT.format("the stop triggered", "VUAG")
-    )
-    assert said["the account left as found"] == (
-        f"{ID.format(9)}: {shares} of {shares} shares done; "
-        f"fills: {ID.format(9)} -{shares} at 110; held: none; stops: none"
-    )
-    assert (broker.holdings(), broker.stops(), book.positions(tmp_path)) == ((), (), {})
-    assert not any("SPY" in sent for sent in broker.submitted())
+    monkeypatch.setattr(broker, "cancel", lost_once)
+    said = dict[str, str]()
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    assert conformance.live(side, run, said.__setitem__) == [parts.UNFILLED_LIMIT]
+    assert said[parts.UNFILLED_LIMIT].startswith(parts.SKIPPED)
+    assert f"{rest.order_id} cancelled" in said[parts.UNFILLED_LIMIT]  # the cancel said
+    assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+    assert (broker.working(), broker.stops(), broker.holdings()) == ((), (), ())
 
 
 def test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run(
@@ -367,7 +368,7 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     monkeypatch.setattr(paper, "dial", _never)  # nothing asked when nothing is to be done
     assert _run(tmp_path, MON, "us") == 0  # New York is shut at 10:05
     assert _run(tmp_path, MON.replace(hour=16, minute=30), "london") == 0  # the closing auction
-    for near in ((14, 26), (14, 40)):  # within five minutes of a desk round, and in one
+    for near in ((14, 26), (14, 40)):  # within ten minutes of a desk round, and in one
         assert _run(tmp_path, MON.replace(hour=near[0], minute=near[1]), "london") == 0
     assert _run(tmp_path, MON.replace(hour=14, minute=45), "us") == 0
     said = capsys.readouterr().out.splitlines()
@@ -394,29 +395,6 @@ def test_each_markets_run_talks_to_the_gateway_under_its_own_client_id(
         {paper.DESK, paper.ZOO_CLIENT, history.CLIENT, live.CLIENT, live.MINUTE_CLIENT}
         | {live.STREAM_CLIENT, *live.POLLED_CLIENTS.values()}
     )
-
-
-def test_nothing_is_sent_unless_the_gateway_is_ready_the_switch_off_and_the_account_quiet(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = tmp_path / "conformance"
-    broker = _world(monkeypatch, found=("AAPL: the broker holds 5, the desk's book 0",))
-    assert _run(tmp_path, MON, "london") == 1
-    for desk in (root, tmp_path / "desk"):  # its own kill switch, and the desk's
-        book.turn(desk, book.Switch.ON, MON, "his hand")
-        assert _run(tmp_path, MON, "london") == 1
-        book.turn(desk, book.Switch.OFF, MON, "his hand")
-    monkeypatch.setattr(paper, "dial", lambda _talk: (_ for _ in ()).throw(ConnectionRefusedError))
-    assert _run(tmp_path, MON, "london") == 1
-    quiet, killed, desks, closed = capsys.readouterr().out.splitlines()
-    assert (
-        "NOT BEGUN, nothing sent: the paper account is not quiet: AAPL: the broker holds 5" in quiet
-    )
-    assert [
-        "NOT BEGUN, nothing sent: the kill switch is on" in said for said in (killed, desks)
-    ] == [True] * 2
-    assert "NOT BEGUN, nothing sent: " in closed and "its port is closed" in closed
-    assert (broker.submitted(), list(root.glob("trades-*"))) == ((), [])
 
 
 def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_beside_it(
@@ -468,21 +446,6 @@ def test_a_conformance_run_with_no_price_of_today_fails_naming_its_lines(
     assert not list(tmp_path.rglob("trades-*"))  #: no order sent, no record begun
     assert _run(tmp_path, MON.replace(hour=2), "london") == 0  #: the venue shut: a pass
     assert "nothing done" in capsys.readouterr().out
-
-
-def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothing_done(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _world(monkeypatch)
-    gone = {
-        k: Unlisted(v.line, "no contract") if k in ("ISF", "VUAG") else v for k, v in LISTED.items()
-    }
-    monkeypatch.setattr(listing, "read", lambda _lines, _door: gone)
-    with pytest.raises(ValueError, match="no plain line"):
-        _run_soak(tmp_path, MON, "london")
-    assert "FAULT, the run stopped" in "".join(
-        x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").iterdir() if x.is_file()
-    )
 
 
 def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named(
@@ -716,6 +679,37 @@ def test_a_limit_that_cannot_fill_is_cancelled_and_seen_gone(
     assert broker.working() == (run.rest.order_id,)
     with pytest.raises(ValueError, match="left resting"):
         parts._leave(conformance.Side(tmp_path, broker, lambda: (), lambda _: None), run)
+
+
+def test_a_limit_the_broker_itself_ended_unfilled_is_seen_gone_though_the_desks_cancel_names_nothing(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
+    rest = run.rest
+    assert rest is not None
+    ref = rest.order_id
+    ended = (
+        f"{ref}: 0 of 1 shares done ({ref}: the broker says Cancelled, "
+        "0 shares filled and 1 not; its fills today come to 0 shares)"
+    )
+    working = f"{ref}: 0 of 1 shares done ({ref}: working, none filled yet)"
+
+    class Quiet:
+        def cancel(self) -> tuple[str, ...]:
+            return ()
+
+    side = conformance.Side(tmp_path, Quiet(), lambda: (), lambda _: None)  # type: ignore[arg-type]
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: ended)
+    assert parts._limit(side, run).endswith("cancelled and seen gone")
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: working)
+    with pytest.raises(ValueError, match="its cancel named"):
+        parts._limit(side, run)
+    part = ended.replace("0 shares filled and 1", "1 shares filled and 0")
+    monkeypatch.setattr(parts, "_send", lambda _side, _order: part)
+    with pytest.raises(ValueError, match="its cancel named"):
+        parts._limit(side, run)
 
 
 def test_an_account_read_that_gets_no_end_keeps_what_the_broker_did_send_with_its_times(

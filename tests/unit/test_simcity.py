@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import cProfile
 import csv
+import json
 import random
 import sys
+import threading
 from collections import Counter
 from collections.abc import Callable
 from contextlib import suppress
@@ -28,7 +30,9 @@ from desk import (
     clearance,
     day,
     history_write,
+    keeper,
     orders,
+    paper,
     pnl,
     simcity,
     simcity_incidents,
@@ -36,6 +40,7 @@ from desk import (
     simcity_world,
     store_parts,
     strategy,
+    supervisor,
     venues,
 )
 from desk.broker import RANDOM_FAULTS, Crash, Disconnected, Fault, Pretend, _Stop
@@ -647,3 +652,136 @@ def test_a_desk_dying_after_the_broker_has_its_order_restarts_with_the_brokers_b
     assert held == mine, "the book is not the broker's"
     assert symbol in dict(broker.stops()), "a share left without a stop"
     assert len(broker.submitted()) == len(set(broker.submitted())), "a share bought twice"
+
+
+def test_more_worlds_keep_each_failing_seed_and_never_touch_the_readiness_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sound: simcity.Night
+) -> None:
+    """A planted broken promise in one seed is kept with its seed, promise and commit; a second
+    run draws new seeds; the deep record the pre-flight reads is byte for byte unchanged."""
+    from desk import command, simcitycmd
+
+    monkeypatch.setattr(simcitycmd, "BLOCK", 2)
+    monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
+    monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
+    monkeypatch.setattr(
+        keeper,
+        "saved",
+        lambda _h, _d, lines: ({x: SHORT[x] for x in lines}, frozenset()),
+    )
+    monkeypatch.setattr(command, "rates", lambda *_: RATES)
+    monkeypatch.setattr(
+        simcity,
+        "run",
+        lambda _root, _a, _r, _ra, _at, worlds, **_k: replace(
+            sound, broken=("a planted promise",) * (worlds[0] == 101)
+        ),
+    )
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    record = tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
+    record.parent.mkdir(parents=True)
+    record.write_bytes(b"the last deep line\n")
+    for _ in range(2):
+        simcitycmd.main(["--more"], env, lambda: NOW)
+    kept = [json.loads(x) for x in (tmp_path / simcitycmd.FAILING).read_text("utf-8").splitlines()]
+    assert [(k["seed"], k["promises"]) for k in kept] == [(101, ["a planted promise"])]
+    assert kept[0]["commit"]
+    logged = (tmp_path / simcitycmd.SOAKED).read_text("utf-8").splitlines()
+    firsts = [json.loads(x)["first"] for x in logged]
+    assert firsts == [100, 102]
+    assert record.read_bytes() == b"the last deep line\n"
+
+
+def test_a_seed_that_dies_or_hangs_is_kept_as_failing_and_the_block_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sound: simcity.Night
+) -> None:
+    from desk import command, simcitycmd
+
+    monkeypatch.setattr(simcitycmd, "BLOCK", 3)
+    monkeypatch.setattr(simcitycmd, "PER_WORLD", 0.3)
+    monkeypatch.setattr(simcitycmd, "TRADED", tuple(SHORT))
+    monkeypatch.setattr(simcitycmd, "YARDSTICK", next(iter(SHORT)))
+    monkeypatch.setattr(
+        keeper,
+        "saved",
+        lambda _h, _d, lines: ({x: SHORT[x] for x in lines}, frozenset()),
+    )
+    monkeypatch.setattr(command, "rates", lambda *_: RATES)
+
+    def lives(
+        _root: Path, _a: object, _r: object, _ra: object, _at: object, worlds: list[int]
+    ) -> object:
+        if worlds[0] == 100:
+            raise TypeError("planted death")
+        if worlds[0] == 101:
+            threading.Event().wait(5)
+        return sound
+
+    monkeypatch.setattr(simcity, "run", lives)
+    assert simcitycmd.main(["--more"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
+    kept = [json.loads(x) for x in (tmp_path / simcitycmd.FAILING).read_text("utf-8").splitlines()]
+    assert [k["seed"] for k in kept] == [100, 101]
+    assert "planted death" in kept[0]["promises"][0] and "stuck" in kept[1]["promises"][0]
+
+
+def test_more_refuses_before_drawing_a_block_when_the_commit_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from desk import simcitycmd
+
+    refused = subprocess.CompletedProcess(["git"], 128, stdout="", stderr="no repo")
+    monkeypatch.setattr(supervisor, "git", lambda *_a, **_k: refused)
+    with pytest.raises(ValueError, match="commit"):
+        simcitycmd.more(tmp_path, SHORT, ROOM, RATES, NOW)
+    assert not (tmp_path / simcitycmd.SOAKED).exists()
+
+
+def test_a_line_halted_for_an_hour_gets_no_order_fill_or_stop_move_until_it_trades_again() -> None:
+    """FIA 2.3: a halted line fills no order, tests no stop and has none moved on a price it
+    lacks; the orders it was sent rest, and its stop and orders act again when it resumes."""
+    door, line = Pretend(MARKET, {}), LINES[0]
+    day_a, day_b = SESSIONS[80], SESSIONS[81]
+    door.open(day_a)
+    door.place(orders.Order("o-1", line, 4, Decimal(10**6), Decimal(1), Decimal(1)))
+    held = door.fills()
+    assert len(held) == 1 and door.resting_stops(), "the buy filled with its stop resting"
+    door.halt(line.symbol)
+    door._stops[line.symbol] = replace(door._stops[line.symbol], level=Decimal(10**6))
+    door.open(day_b)
+    report = door.place(orders.Order("o-2", line, 4, Decimal(10**6), Decimal(1), Decimal(1)))
+    with pytest.raises(ValueError, match="halted"):
+        door.restop(line.symbol, Decimal(10**5))
+    assert report.fills == () and door.working() == ("o-2",), "the order rests unfilled"
+    assert door.fills() == held and door.resting_stops()[line.symbol][1] == Decimal(10**6)
+    door.resume(line.symbol)
+    assert not door.working(), "acting again: the resting order filled"
+    assert [f.order_id for f in door.fills()][1:] == ["o-1-stop", "o-2"], "stops first, as at open"
+
+
+def test_a_day_twice_the_busiest_ends_every_round_in_its_time_and_drops_no_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RTS 6 art. 10 STRESS (his 17 Dec): twice the busiest day's lines. Each day's orders, each
+    waiting its fill and close, end inside the step's time, and every order sent is kept."""
+    twin = {replace(line, symbol=f"{line.symbol}X"): bars for line, bars in MARKET.items()}
+    twin.pop(replace(YARDSTICK, symbol=f"{YARDSTICK.symbol}X"), None)
+    sent, live = list[int](), simcity._Life.live
+
+    def counted(life: simcity._Life, on: date) -> day.Record:
+        before = len(life.pretend.submitted())
+        record = live(life, on)
+        sent.append(len(life.pretend.submitted()) - before)
+        return record
+
+    monkeypatch.setattr(simcity._Life, "live", counted)
+    monkeypatch.setattr(simcity, "EVENTFUL", 10**9)
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    night = simcity.run(tmp_path, {**MARKET, **twin}, ROOM, RATES, NOW, (7,))
+    kept = [b for b in night.broken if not b.startswith("never happened")]  #: no event is drawn
+    assert not kept and not night.withheld, f"a promise broken: {kept}"
+    assert max(sent) > 0 and sum(sent) >= night.trips, f"{sum(sent)} orders for {night.trips}"
+    assert max(sent) <= paper.MAX_ORDERS, f"a day sent {max(sent)}, past {paper.MAX_ORDERS}"
+    worst = max(sent) * (paper.FILL_SECONDS + paper.CLOSE_SECONDS) + paper.OTHER_SECONDS
+    assert worst + paper.STEP_MARGIN <= paper.STEP_SECONDS, f"a round of {worst} s"

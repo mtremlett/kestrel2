@@ -15,7 +15,7 @@ import pytest
 from test_paper import FLAT, WAITS, Said, _account, _but, _gateway, _order, _wire
 from test_reports import AAPL, BOUGHT, BUY, CUT, DONE, END, FEE, IITU, LISTED, SMGB
 
-from desk import book, kill, paper, placing
+from desk import book, kill, paper, placing, reports
 from desk.broker import Broker, Disconnected, Fill, Report
 from desk.listing import Listing
 from desk.orders import Order, Refused, Sale
@@ -282,7 +282,7 @@ def test_a_buy_goes_with_its_stop_and_the_line_is_left_under_one_stop_for_all_it
     did, under = [[DONE, ("102",)], [BOUGHT, END]], _account([HELD], *CHILD)
     sent = _gateway(monkeypatch, [], EMPTY, FILLING, under, *did, under)
     assert broker.place(BUY_IT) == Report(ID, (FILL,), None)
-    assert WAITS[:3] == [30, 30, paper.FILL_SECONDS]
+    assert WAITS[:3] == [30, paper.FILL_SECONDS, paper.FILL_SECONDS]
     # the buy is held back until its stop is sent behind it, to wait on it: the stop put down
     # onto the broker's step, in pence. Filled whole, the stop is for the shares held: no more
     both = _msg({16: "BUY", 27: "0"}) + _msg(AT_STOP | {1: "42", 28: "41"})
@@ -566,3 +566,54 @@ def test_the_kill_switch_a_sale_and_a_stops_move_each_read_one_cancel_answer_and
     with pytest.raises(Refused, match="could not be cancelled: still working") as sold:
         _paper(_ready(tmp_path)).place(SALE)
     assert sold.value.__cause__ is None
+
+
+def test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_each_of_the_three_answers(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """18 Dec 10:28 and 12:22 UTC: a VHYG sale that had filled and an IDTL buy were looked up
+    with the 30-second account read, which ran out, and conformance pulled its switch. Each of
+    the three answers is now asked with the wait an order is given to fill."""
+    waits: dict[str, float | None] = {}
+
+    def spy(name: str, answer: object) -> object:
+        def reading(_door: paper.Door, seconds: float | None = None) -> object:
+            waits[name] = seconds
+            return answer
+
+        return reading
+
+    whole = reports.Ended(ID, "Filled", Decimal(26), Decimal(0))
+    monkeypatch.setattr(paper, "read", spy("account", paper.Account((), ())))
+    monkeypatch.setattr(reports, "ended", spy("ended", (whole,)))
+    monkeypatch.setattr(reports, "read", spy("fills", ()))
+    monkeypatch.setattr(reports, "fills", lambda *_: Mock(ours=(FILL,)))
+    shut = placing.Paper(LISTED, Path("unread"), lambda: AT, placing.Shut(paper.DESK))
+    for desk in (_paper(), shut):  #: a rehearsal's lookup is never given its 3-second fill
+        waits.clear()
+        assert desk.report(ID) == Report(ID, (FILL,), None)
+        wait = paper.FILL_SECONDS
+        assert waits == {"account": wait, "ended": wait, "fills": wait}
+
+
+def test_every_account_read_a_sale_makes_is_given_the_orders_own_fill_wait(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """18 Dec 16:46 to 20:02 UTC: US sales (MU, TSLA) read the account with the 30-second wait
+    as they went, before and after the sale, and failed on a slow gateway though the look-up of
+    the order itself had its own fill wait. Every account read a sale makes is given that wait."""
+    waits: list[float | None] = []
+    real = paper.read
+
+    def spy(door: paper.Door, seconds: float | None = None) -> paper.Account:
+        waits.append(seconds)
+        return real(door, seconds)
+
+    filling = [*MINE, _but(SOLD, 1, "-1"), FEE, ("4", "2", "41", "2109", "hours ignored", "")]
+    filled = _order("41", "SELL MKT", ID, "Filled", 0)[1]
+    did = [_account([FLAT], FEE), [DONE, ("102",)], [SOLD, END]]
+    after = _account([FLAT], *AROUND[2:-1])
+    _gateway(monkeypatch, [], AROUND, [*filling, filled], *did, after)
+    monkeypatch.setattr(paper, "read", spy)
+    assert _paper(_ready(tmp_path)).place(SALE) == Report(ID, (OUT,), None)
+    assert len(waits) >= 3 and set(waits) == {paper.FILL_SECONDS}, waits

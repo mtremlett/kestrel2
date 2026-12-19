@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import enum
 from collections.abc import Mapping
-from dataclasses import dataclass
-from datetime import date, timedelta
+from dataclasses import dataclass, replace
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation, localcontext
 from itertools import product
 from types import MappingProxyType
@@ -105,6 +105,7 @@ class Case:
 
     bars: tuple[tuple[Decimal, Decimal, Decimal], ...]
     wants: tuple[bool, ...]
+    times: tuple[time, ...] = ()
 
 
 def _number(where: str, param: Param, value: Any) -> int | Decimal:
@@ -160,12 +161,19 @@ def _filters(row: Mapping[str, Any]) -> tuple[Mapping[str, Any], tuple[Placed, .
 
 
 def _case(n: int, raw: Any) -> Case:
-    if not isinstance(raw, Mapping) or set(raw) != {"bars", "wants"}:
-        raise ValueError(f"case {n}: needs exactly bars and wants, got {raw!r}")
+    if not isinstance(raw, Mapping) or not {"bars", "wants"} <= set(raw) <= {
+        "bars",
+        "wants",
+        "times",
+    }:
+        raise ValueError(f"case {n}: needs bars and wants, and may name times, got {raw!r}")
     if len(raw["bars"]) != len(raw["wants"]) or any(len(bar) != 3 for bar in raw["bars"]):
         raise ValueError(f"case {n}: bars are [high, low, close], one wish for each")
+    times = tuple(time.fromisoformat(t) for t in raw.get("times", ()))
+    if times and len(times) != len(raw["bars"]):
+        raise ValueError(f"case {n}: times are one clock time for each bar, got {len(times)}")
     bars = tuple(tuple(Decimal(str(x)) for x in bar) for bar in raw["bars"])
-    return Case(bars, tuple(bool(w) for w in raw["wants"]))  # type: ignore[arg-type]
+    return Case(bars, tuple(bool(w) for w in raw["wants"]), times)  # type: ignore[arg-type]
 
 
 def _span(where: str, values: Any) -> Any:
@@ -306,6 +314,37 @@ class Spec:
         )
         spec.hold_cases()
         return spec
+
+    def without(self, place: str) -> Spec:
+        """The row again with one place made inert (every close buys, no exit, no stop, no
+        filter), the rest and their settings as they were, its ranges for that place and its
+        known answers gone; a name that is no place is refused."""
+        if place not in PLACES:
+            raise ValueError(f"spec {self.name}: {place!r} is no place of {PLACES}")
+        inert: dict[str, Any] = {
+            "entry": "every_close",
+            "exit": "no_exit",
+            "stop": "no_stop",
+            "filter": "no_filter",
+        }
+
+        def rekey(
+            key: tuple[str, str],
+        ) -> tuple[str, str]:  # a shared range stays on its kept places
+            return "+".join(s for s in key[0].split("+") if s != place), key[1]
+
+        ranges = MappingProxyType({rekey(k): v for k, v in self.ranges.items() if rekey(k)[0]})
+        order = tuple((rekey(a), rekey(b)) for a, b in self.order)
+        return replace(
+            self,
+            name=f"{self.name}-without-{place}",
+            params=MappingProxyType({**self.params, place: {}}),
+            ranges=ranges,
+            order=tuple(r for r in order if set(r) <= set(ranges)),
+            cases=(),
+            filters=() if place == "filter" else self.filters,
+            **{place: inert[place]},
+        )
 
     def ordered(self, setting: tuple[int | Decimal, ...]) -> bool:
         """Whether a setting of the ranges, in their order, keeps the row's order rules."""

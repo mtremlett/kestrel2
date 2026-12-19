@@ -16,8 +16,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab.judge_book import FULL
+from lab.judge_sources import SOURCE_OF as SOURCES
 from lab.universe_parts import BROAD
 
+__all__ = ["SOURCES"]  #: the eight's records, kept in `judge_sources`, their one home
 Grid = NDArray[np.int64]
 Dates = NDArray[np.datetime64]
 KINDS = len(BROAD)
@@ -164,6 +166,14 @@ OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
 }
 
 
+EIGHT: tuple[str, ...] = (*THE_FOUR, *OTHER_FOUR)  #: the one closed list
+
+
+def trials(extra: tuple[str, ...] = ()) -> int:
+    """Trials a run is picked from: the eight, plus each other one named, once."""
+    return len(EIGHT) + len(set(extra) - set(EIGHT))
+
+
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision, the first day nothing. Refused unless
     `closes` are whole pence of at least one session for each of the ten kinds, and, for the other
@@ -189,3 +199,29 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     else:
         decided = OTHER_FOUR[name](closes, dates)
     return np.vstack([np.zeros((1, KINDS), dtype=np.int64), decided[:-1]])
+
+
+ONE_BET_OVER = 0.6  #: days moving together by more than this are one bet
+
+
+def bets(gains: dict[str, NDArray[np.float64]]) -> int:
+    """How many separate bets the strategies are: any two whose daily gains move together by more
+    than `ONE_BET_OVER`, and any joined through a third, are one; one that never moves is its own.
+    Refused, naming the strategy, when its days are not as many as the first's."""
+    names = list(gains)
+    for name in names:
+        if gains[name].shape != gains[names[0]].shape:
+            raise ValueError(f"{name}: {gains[name].shape} days, not {gains[names[0]].shape}")
+    root = {name: name for name in names}
+
+    def find(name: str) -> str:
+        while root[name] != name:
+            name = root[name]
+        return name
+
+    moving = [n for n in names if np.ptp(gains[n]) > 0]
+    for i, one in enumerate(moving):
+        for other in moving[i + 1 :]:
+            if np.corrcoef(gains[one], gains[other])[0, 1] > ONE_BET_OVER:
+                root[find(one)] = find(other)
+    return len({find(name) for name in names})

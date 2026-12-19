@@ -164,11 +164,14 @@ class Pretend:
         faults: Mapping[str, Fault],
         link_breaks: Collection[str] = (),
         stop_refused: Collection[str] = (),
+        lagging: Collection[str] = (),
     ) -> None:
         """Fills at the archive's prices; a fault applies to a symbol's first order that
         meets a market. A symbol in link_breaks has its first order filled, then the link
         breaks: the desk hears Disconnected (the fault matrix, not a random fault). A symbol in
-        stop_refused has its next buy filled and answered as usual, but no stop rests for it."""
+        stop_refused has its next buy filled and answered as usual, but no stop rests for it.
+        A symbol in lagging has its first order answered working, nothing filled, at once; it
+        fills at the open of that line's next market."""
         self._bars = {(line.symbol, bar.day): bar for line, bars in archive.items() for bar in bars}
         unknown = set(faults) - {symbol for symbol, _ in self._bars}
         if unknown:
@@ -176,6 +179,7 @@ class Pretend:
         self._faults = dict(faults)
         self._breaks = set(link_breaks)
         self._refused = set(stop_refused)
+        self._lagging = set(lagging)  #: first order answered working at once, filled next market
         self._day: date | None = None
         self._received: list[str] = []
         self._reports: dict[str, Report] = {}
@@ -185,6 +189,7 @@ class Pretend:
         self._stops: dict[str, _Stop] = {}  #: the desk's stops, by ticker
         self._zoo_stops: dict[str, _Stop] = {}  #: the zoo's, by ticker: apart from the desk's
         self._working: dict[str, Order | Sale] = {}
+        self._halted = set[str]()  #: tickers whose trading is halted: nothing fills or is tested
         self._down = False  #: the link breaks at the first call after a RESTART's crash
 
     def _link(self) -> None:
@@ -204,7 +209,7 @@ class Pretend:
                 self._test(symbol, self._bars.get((symbol, day)), zoo)
         for order_id, order in tuple(self._working.items()):
             bar = self._bars.get((order.line.symbol, day))
-            if bar is not None:
+            if bar is not None and order.line.symbol not in self._halted:
                 del self._working[order_id]
                 self._reports[order_id] = self._execute(order, None, bar)
 
@@ -220,7 +225,9 @@ class Pretend:
         if fault is Fault.DISCONNECT:
             raise Disconnected(f"{order.order_id}: the connection dropped before it was received")
         self._received.append(order.order_id)
-        if fault is Fault.STRAND:
+        late = bar is not None and order.line.symbol in self._lagging
+        self._lagging.discard(order.line.symbol)
+        if fault is Fault.STRAND or late:
             self._working[order.order_id] = order
             report = Report(order.order_id, (), f"{order.order_id}: working, none filled yet")
         else:
@@ -233,6 +240,23 @@ class Pretend:
             self._breaks.discard(order.line.symbol)
             raise Disconnected(f"{order.order_id}: the link broke after the broker had it")
         return report
+
+    def halt(self, symbol: str) -> None:
+        """Trading in the line stops: an order for it rests unfilled, its stops are not tested."""
+        self._halted.add(symbol)
+
+    def resume(self, symbol: str) -> None:
+        """Trading in the line resumes: stops are tested, then its resting
+        orders fill, as at an open: on the day's whole bar, its open priced before the halt."""
+        self._halted.discard(symbol)
+        bar = None if self._day is None else self._bars.get((symbol, self._day))
+        for zoo in (False, True):  #: as open does: stops first, then the resting orders
+            if symbol in self._side(zoo):
+                self._test(symbol, bar, zoo)
+        for order_id, order in tuple(self._working.items()):
+            if order.line.symbol == symbol and bar is not None:
+                del self._working[order_id]
+                self._reports[order_id] = self._execute(order, None, bar)
 
     def working(self) -> tuple[str, ...]:
         """Every order a dead desk left working here, unfilled, by the desk's order id."""
@@ -292,6 +316,8 @@ class Pretend:
         stops = self._side(zoo)
         if symbol not in stops:
             raise ValueError(f"{symbol}: no stop rests to be moved")
+        if symbol in self._halted:
+            raise ValueError(f"{symbol}: trading is halted; no price to move its stop on")
         stops[symbol] = replace(stops[symbol], level=level)
         self._test(symbol, self._bars.get((symbol, self._day)) if self._day else None, zoo)
 
@@ -327,7 +353,7 @@ class Pretend:
         if bar is None:
             return Report(order.order_id, (), f"{order.order_id}: no market in {symbol} now")
         price = _limit_price(order, bar)
-        if price is None:
+        if price is None or symbol in self._halted:
             self._working[order.order_id] = order  #: the day did not reach it: it rests
             return Report(order.order_id, (), f"{order.order_id}: working, none filled yet")
         filled = wanted // 2 if fault is Fault.PARTIAL else wanted
@@ -366,7 +392,7 @@ class Pretend:
         when the day opened below it."""
         stops = self._side(zoo)
         stop = stops[symbol]
-        if bar is not None and bar.low <= stop.level:
+        if symbol not in self._halted and bar is not None and bar.low <= stop.level:
             del stops[symbol]
             self._fill(stop.order_id, symbol, -stop.shares, min(bar.open, stop.level), bar.day)
 

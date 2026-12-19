@@ -42,7 +42,7 @@ FIRST_DAY = date(2026, 12, 14)  #: his first Monday: no account holds a day befo
 TOLD_FROM = time(22)  #: UK: New York has closed and the keeper has stored its bars
 SEND = "SEND: "  #: opens the words the runner posts to his phone, as the data monitor's do
 TOLD = "shadow_told_"  #: in the records, followed by a day: its board was marked to send
-NO_ORDER = "None of the twenty is judged and no order was placed."
+NO_ORDER = "None of the fifty is judged and no order was placed."
 _ROOM = Decimal("1.005")  #: the first guess at shares, over the price: the costs come to less
 
 
@@ -52,6 +52,22 @@ def twenty() -> dict[str, Callable[[], Rule]]:
         **{n: intraday.ZOO_DAILY[n] for n in SIXTEEN},
         **{n: rulebook.rule(n) for n in FOUR},
     }
+
+
+def fifty() -> tuple[str, ...]:
+    """The twenty, then thirty more daily rules of the book in name order: no variant, and none
+    the twenty already hold (itself or as its `zoo_` copy). The same list on every call."""
+    held = set(twenty())
+    more = sorted(
+        n for n in rulebook.daily() if "[" not in n and n not in held and f"zoo_{n}" not in held
+    )
+    return (*twenty(), *more[:30])
+
+
+def fifty_rules() -> dict[str, Callable[[], Rule]]:
+    """The fifty, by name, each a maker of a fresh rule."""
+    made = twenty()
+    return {n: made[n] if n in made else rulebook.rule(n) for n in fifty()}
 
 
 @dataclass(frozen=True)
@@ -200,7 +216,7 @@ def _held(
 
 
 def run(records: Path, home: Path, now: datetime) -> str:
-    """Today's board of the twenty accounts from `FIRST_DAY`, printed marked `SEND: ` the first time
+    """Today's board of the fifty accounts from `FIRST_DAY`, printed marked `SEND: ` the first time
     it is asked for that day, for the runner to send; a second asking gives it unmarked. Before
     `TOLD_FROM`, before the first day or on a day no venue trades, a plain line with no mark. A line
     without its bar is named. Reads the store only: no order, book, broker or phone line."""
@@ -211,7 +227,7 @@ def run(records: Path, home: Path, now: datetime) -> str:
     if day < FIRST_DAY or not any(venues.sessions(ln.venue, day, day) for ln in LINES):
         return f"shadow: no accounts are kept for {day}"
     held, rates, named = _held(home, day)
-    said = [f"The twenty accounts, {day}:", render(board(held, FIRST_DAY, rates))]
+    said = [f"The fifty accounts, {day}:", render(board(held, FIRST_DAY, rates, fifty_rules()))]
     said += [f"Left out, {n}" for n in named] + [NO_ORDER]
     words, told = chr(10).join(said), records / f"{TOLD}{day}"
     if told.exists():

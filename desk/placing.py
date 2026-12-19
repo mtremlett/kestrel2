@@ -93,7 +93,11 @@ def _place(
     first, ref, shares = paper.start(wire, send, door), order.order_id, order.quantity
     number, numbers = str(first), [str(first)]
     times.sent(number)
-    kind = MARKET if order.limit is None else ("LMT", f"{order.limit:f}", "", "DAY")
+    kind = (
+        MARKET
+        if order.limit is None
+        else ("LMT", f"{listed.floor(order.limit).normalize():f}", "", "DAY")
+    )
     if alone or not isinstance(order, Order):
         action = "SELL" if isinstance(order, Sale) else "BUY"
         send(parts.message(number, listed, (action, *kind), shares, ref))
@@ -183,9 +187,10 @@ class Paper:
         self._listings, self._root, self._clock = dict(listings), root, clock
         self._stamp, self._door, self._within = stamp, door, within
 
-    def _orders(self) -> reports.Orders:
+    def _orders(self, seconds: float | None = None) -> reports.Orders:
         """The orders open at the broker, the zoo's too, told apart (reports.orders)."""
-        return reports.orders(paper.read(self._door).orders, self._listings, self._door, True)
+        account = paper.read(self._door, seconds)
+        return reports.orders(account.orders, self._listings, self._door, True)
 
     def report(self, order_id: str) -> Report | None:
         """What the broker did today with an order id, or None if it tells nothing of it. Its
@@ -196,9 +201,10 @@ class Paper:
         entry, as cancelled; a fill is still unseen.) The reason is None only for an order
         the broker lists once, ended and filled whole, with fills that come to the shares it
         says were filled; otherwise it is everything the broker says of it."""
-        listed = [o for o in self._orders().unsettled if o.ref == order_id]
-        ended = [e for e in reports.ended(self._door) if e.ref == order_id]
-        fills = tuple(fill for fill in self.fills() if fill.order_id == order_id)
+        wait = paper.FILL_SECONDS  #: each answer, a rehearsal's too, as long as an order to fill
+        listed = [o for o in self._orders(wait).unsettled if o.ref == order_id]
+        ended = [e for e in reports.ended(self._door, wait) if e.ref == order_id]
+        fills = tuple(fill for fill in self.fills(wait) if fill.order_id == order_id)
         if not (listed or ended or fills):
             return None
         done = sum(abs(fill.quantity) for fill in fills)
@@ -244,7 +250,7 @@ class Paper:
             ):  #: the broker found it working, and cancelled it for the desk
                 report = _withdrawn(report, _wait(self._door), order)
             moved = sum(fill.quantity for fill in report.fills)
-            held, stops = on(paper.read(self._door), listed, self._door)
+            held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
             if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):
                 raise Unprotected(
                     f"{ref}: the broker's last word of it was {last}, its fills come to {moved} "
@@ -324,7 +330,7 @@ class Paper:
         A SALE GOES ONLY WHEN NO STOP RESTS UNDER THE SAME SHARES (R-MONEY-17): the line's stop
         is cancelled first (not tied at the broker, both could sell); if it ended another way
         meanwhile, the stop is put back for the shares held, Refused; if it sold, Unprotected."""
-        order_id, account = order.order_id, paper.read(self._door)
+        order_id, account = order.order_id, paper.read(self._door, paper.FILL_SECONDS)
         (held, stops), told = (
             on(account, listed, self._door),
             reports.orders(account.orders, self._listings, self._door),
@@ -392,7 +398,7 @@ class Paper:
                 if stops and not (answers and answers[-1].why):
                     answers.append(side._ended({o.number: o.ref for o in stops}))
             refused = next((a.why for a in answers if a.why), "")
-            now = held if refused else on(paper.read(self._door), listed, self._door)[0]
+            now = held if refused else self._held(listed)
         except Exception:  #: silent, hung up or unread: the stop may be gone
             self._putback(listed, ours)
             raise
@@ -407,9 +413,13 @@ class Paper:
             raise Refused(f"{order_id}: not sent, its stop ended: {ends}, {now} held")
         return ours
 
+    def _held(self, listed: Listing) -> Decimal:
+        """The shares the account holds of a line now, the read given an order's own fill wait."""
+        return on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)[0]
+
     def _putback(self, listed: Listing, stop: Stop) -> None:
         """Put a line under its stop again, for the shares the account now holds."""
-        held, stops = on(paper.read(self._door), listed, self._door)
+        held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
         self.settle(listed, held, stops, parts.due(stop, held, 0, None))
 
     def settle(
@@ -427,9 +437,7 @@ class Paper:
         spare = {o.number: o.ref for o in stops if o is not kept}
         said = self._ended(spare).require() if spare else {}
         odd = {spare[number]: word for number, word in said.items() if word not in GONE}
-        if odd and (
-            "Filled" in odd.values() or on(paper.read(self._door), listed, self._door)[0] != held
-        ):
+        if odd and ("Filled" in odd.values() or self._held(listed) != held):
             raise Unprotected(
                 f"a stop of the desk's own on {listed.line.symbol} ended another way as it was "
                 f"being cancelled, sold perhaps: {odd}"
@@ -474,9 +482,10 @@ class Paper:
             raise ValueError(f"{symbol}: the broker does not list it, no stop is {what}")
         return listed
 
-    def fills(self) -> tuple[Fill, ...]:
+    def fills(self, seconds: float | None = None) -> tuple[Fill, ...]:
         """The desk's own fills of today and the zoo's, as its ledger keeps them (reports.fills)."""
-        return reports.fills(reports.read(self._door), self._listings, self._door, True).ours
+        executions = reports.read(self._door, seconds)
+        return reports.fills(executions, self._listings, self._door, True).ours
 
     def holdings(self) -> tuple[tuple[str, Decimal], ...]:
         """Every holding of the account, entry by entry: one of a line of the desk's under

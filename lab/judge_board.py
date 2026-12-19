@@ -17,7 +17,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import date
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -33,6 +33,7 @@ from lab import (
     judge_costs,
     judge_luck,
     judge_rung_luck,
+    judge_rung_survival,
     judge_rung_years,
     judge_strategies,
     judge_tries,
@@ -117,6 +118,7 @@ def extend(
     ask: Callable[[str, judge.Rung], bool],
     judged: date,
     limit: float = HUNG_AFTER,
+    names: Iterable[str] | None = None,
 ) -> Kept:
     """The kept board with a column for each standing rung it lacks, asked now and dated `judged`;
     a column already kept is never asked again, its answer and day unchanged. A strategy that
@@ -127,7 +129,7 @@ def extend(
     def column(name: str) -> dict[str, Cell]:
         return {r.name: kept.get(name, {}).get(r.name) or Cell(ask(name, r), judged) for r in up}
 
-    for name in THE_FOUR:
+    for name in THE_FOUR if names is None else names:
         try:
             board[name] = _within(partial(column, name), limit)
         except Hung:
@@ -152,8 +154,10 @@ def rows(
     tries: Iterable[judge_tries.Try] = (),
     store: Store | None = None,
     limit: float = HUNG_AFTER,
+    only: str | None = None,
 ) -> tuple[str, ...]:
     """Each strategy's row on the real prices: every rung that stands, its answer, and the day.
+    With `only`, that one strategy's row alone (no other's holdings read), then the holding row.
     With a `store`, an answer already kept under all that made it is not asked again.
 
     `lines` are the ten kinds' lines, cash last; a line the readers leave out, or a session any
@@ -164,14 +168,12 @@ def rows(
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
     closes = np.round(world.prices.T * 100).astype(np.int64)
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
-    up = tuple(
-        r._replace(marks=(("mark", mark),)) if r.name == "luck" else r
-        for r in judge.standing((*judge.WRITTEN, judge_rung_years.YEARS_RUNG), judge.DOOR_COLUMNS)
-    )
+    up = tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in _up())
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     ask = partial(_asked, closes=closes, days=days)
+    names = tuple(THE_FOUR) if only is None else (only,)
     kept = extend(
-        {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit
+        {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
     return (
         *(
@@ -184,10 +186,20 @@ def rows(
             )
             + _luck_figure(name, closes, mark)
             + f"; judged {judged}"
-            for name in THE_FOUR
+            for name in names
         ),
         _holding(closes) + f"; judged {judged}",
     )
+
+
+BOARD_RUNGS = (*judge.WRITTEN, judge_rung_years.YEARS_RUNG, judge_rung_survival.SURVIVAL_RUNG)
+
+
+@cache
+def _up() -> tuple[judge.Rung, ...]:
+    """The rungs the board asks whose planted answers are all right, found once a process: their
+    columns are frozen, so a second command judges the same rungs without asking them again."""
+    return judge.standing(BOARD_RUNGS, judge.DOOR_COLUMNS)
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
@@ -299,11 +311,15 @@ def command(
     lines: Sequence[Line] | None = None,
     tries: Iterable[judge_tries.Try] = (),
     store: Store | None = None,
+    only: str | None = None,
 ) -> tuple[str, ...]:
-    """The four strategies' rows, then simply holding US shares, on the funds' prices with their
+    """With `only`, that strategy's row alone (a name the list lacks is refused by name), else the
+    four strategies' rows, then simply holding US shares, on the funds' prices with their
     dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has."""
+    if only is not None and only not in THE_FOUR:
+        raise Refused(f"{only}: no such strategy, the list has {', '.join(THE_FOUR)}")
     agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
@@ -324,7 +340,7 @@ def command(
         if lacks:
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     try:
-        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store)
+        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only)
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
@@ -353,6 +369,7 @@ RUNG_CODE = {
     "costs": ("lab.judge_costs",),
     "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
     "years": ("lab.judge_rung_years",),
+    "survival": ("lab.judge_rung_survival",),
 }
 HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
 
@@ -439,6 +456,11 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     if rung.name == "years":
         book, _ = _own_book(name, closes)
         return judge_rung_years.stands_years(book, days, dict(rung.marks))
+    if rung.name == "survival":
+        book, trades = _own_book(name, closes)
+        per_year = judge_rung_survival.per_year(trades, book)
+        seed, limit = judge_rung_survival.SURVIVAL_SEED, dict(rung.marks)["limit"]
+        return judge_rung_survival.passes(book, seed, per_year, limit=limit)
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
@@ -447,7 +469,11 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
 
 if __name__ == "__main__":  #: the command: `python -m lab.judge_board`
     try:
-        got = command(history_bars.reader(Path(os.environ["KESTREL2_DATA"])), date.today())
+        got = command(
+            history_bars.reader(Path(os.environ["KESTREL2_DATA"])),
+            date.today(),
+            only=sys.argv[1] if len(sys.argv) > 1 else None,
+        )
     except Refused as why:
         sys.exit(f"refused: {why}")
     sys.stdout.write(chr(10).join(got) + chr(10))

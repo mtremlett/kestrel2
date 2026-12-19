@@ -179,3 +179,44 @@ def test_the_newest_code_decides_a_traded_day_again_and_each_order_it_would_send
     assert moved and {m.field for m in moved} == {"stop move"}
     trailed = {f.execution_id for f in fills if f"{f.order_id}-trail" in raised}
     assert {m.fill for m in moved} <= trailed
+
+
+def test_a_zoo_daily_buy_whose_bar_was_rewritten_since_names_the_bar_never_a_changed_signal(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """money-zoo-daily-replay-names-a-rewritten-bar: the close the desk read is kept in its story;
+    a store whose last bar before the buy was rewritten since names that bar, not a signal."""
+    base, line = lived[0][0], LINES[0]
+    on = CLEAN[line][60].day
+    oid = f"{on:%Y%m%d}-zoo_breakout_20_10-{line.symbol}"
+    buy = replace(base, order_id=oid, symbol=line.symbol, quantity=1, day=on, execution_id="z1")
+    kept = CLEAN[line][59].close
+    assert replay(STORE, CLEAN, [buy], {}, ROOM, RATES, read={oid: kept}) == ()
+    rewritten = [*CLEAN[line][:59], replace(CLEAN[line][59], close=kept + 3)]
+    (named,) = replay(STORE, {**CLEAN, line: rewritten}, [buy], {}, ROOM, RATES, read={oid: kept})
+    assert (named.fill, named.field) == ("z1", "bar")
+    assert named.recorded == f"{kept} read"
+
+
+def test_a_zoo_buy_the_story_kept_no_bar_for_is_counted_unjudged_never_told_as_a_changed_signal(
+    tmp_path: Path,
+) -> None:
+    line, on, store = intraday.zoo_lines()[0], date(2026, 11, 17), tmp_path / "bars.db"
+    start, n = venues.hours("LSE", on).open, [Decimal(100) + Decimal(k) / 5 for k in range(30)]
+    fives = [
+        bars.Five(start + timedelta(minutes=5 * k), c, c, c - 1, c, 1) for k, c in enumerate(n)
+    ]
+    with bars.writing(store) as round_:
+        round_.five(line, fives)
+    five = partial(intraday.session, store)
+    oid = f"20261117-zoo_micro_pullback_5m-{line.symbol}-0935B"  #: the rule holds on this bar
+    buy = Fill("e1", oid, line.symbol, 1, n[20], on)
+    other = {"20261117-zoo_micro_pullback_5m-OTHER-0940B": n[20]}  #: the story kept other bars
+    unjudged: list[str] = []
+    assert replay(five, {}, [buy], {}, ROOM, RATES, read=other) == ()
+    assert replay(five, {}, [buy], {}, ROOM, RATES, read=other, unjudged=unjudged) == ()
+    assert unjudged == ["e1"]
+    (signal,) = replay(five, {}, [buy], {}, ROOM, RATES, read={oid: n[19]})
+    assert signal.field == "signal"
+    (named,) = replay(five, {}, [buy], {}, ROOM, RATES, read={oid: n[19] + 3})
+    assert named.field == "bar"

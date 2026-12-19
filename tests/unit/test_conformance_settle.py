@@ -5,6 +5,7 @@ untouched, and one the broker will not end stops the run before anything is sent
 from __future__ import annotations
 
 import csv
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -208,6 +209,28 @@ def test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_ow
     assert not book.positions(root)
 
 
+def test_shares_a_died_run_bought_whose_stop_was_since_cancelled_are_booked_from_its_own_kept_fills(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """15 Dec 20:06 a US run bought 486 NVDA and died before its book was written; the next run
+    cancelled its stop, so no stop and no fill of today speaks for them. The run kept its own
+    trail of the buy and its fills: the shares are booked to the run book from it."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    ref = "20261214-conf3us2005-NVDA"
+    trail = [("order_id", "event", "at", "shares"), (ref, "sent", "2026-12-15T20:06:02+00:00", "")]
+    trail += [(ref, "fill", f"2026-12-15T20:06:0{s}+00:00", n) for s, n in ((3, "100"),) * 3]
+    trail += [(ref, "fill", "2026-12-15T20:06:04+00:00", "186")]
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 18, 15, 5, tzinfo=UTC)
+    held = paper.Account((paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)),), ())
+    quiet = SimpleNamespace(fills=lambda: ())  # the broker tells only the fills of today
+    said = conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"NVDA": 486}
+    assert any("NVDA" in s and "486" in s for s in said)
+
+
 def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account_found_quiet(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -236,3 +259,107 @@ def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account
     said = conformance._settled(root, None, door, smgb, MON)  # type: ignore[arg-type]
     assert said == ("20261113-conf8lse1005-SMGB: sold 1372 of 1372 SMGB",)
     assert clearance.check(root, MON, door).found == ()
+
+
+def test_every_way_a_conformance_run_can_end_leaves_the_shares_booked_once_from_its_own_trail(
+    tmp_path: Path,
+) -> None:
+    """18 Dec: an earlier run bought 50 NVDA and sold them out, today's run bought 50 more and
+    died before its book was written; the broker holds 50. The earlier round trip must not hide
+    them: the buy and its sale are told apart, and the 50 are booked once, never twice."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    trail = [("order_id", "event", "at", "shares")]
+    trail += [("20261215-conf3us2005-NVDA", "fill", "2026-12-15T20:06:03+00:00", "50")]
+    trail += [("20261215-conf9us2006-NVDA", "fill", "2026-12-15T20:07:03+00:00", "50")]
+    trail += [("20261218-conf3us2053-NVDA", "fill", "2026-12-18T20:54:03+00:00", "50")]
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 18, 20, 56, tzinfo=UTC)
+    held = paper.Account((paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(50)),), ())
+    quiet = SimpleNamespace(fills=lambda: ())
+    for _ in range(2):
+        conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"NVDA": 50}
+
+
+def test_the_486_nvda_a_died_run_left_are_booked_from_its_own_run_never_from_the_runs_its_stop_sold(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """18 Dec 21:40: the broker holds 486 NVDA, no book, no stop. Each run of the line bought one
+    share and sold it, bought the zoo's share and sold it, and bought the desk's size, which its
+    stop sold (a stop's sale is never in the trail). The last, 14 Dec 20:05, died after its 486
+    filled: they are booked from that run's own fills, never the earlier runs' summed."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    at = "2026-12-14T20:05:00+00:00"
+    trail: list[tuple[str, ...]] = [("order_id", "event", "at", "shares")]
+    for run in ("us1733", "us1800", "us2005"):
+        for step in ("conf1", "conf2", "zoo_conf4", "zoo_conf5"):
+            trail.append((f"20261214-{step}{run}-NVDA", "fill", at, "1"))
+        for n in ("100", "100", "100", "186"):
+            trail.append((f"20261214-conf3{run}-NVDA", "fill", at, n))
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 21, 14, 35, tzinfo=UTC)
+    held = paper.Account((paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)),), ())
+    quiet = SimpleNamespace(fills=lambda: ())
+    said = conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"NVDA": 486}
+    assert any("NVDA" in s and "486" in s for s in said)
+
+
+def test_two_runs_of_one_line_at_the_same_minute_on_different_days_are_two_runs_and_only_the_latest_is_booked(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """A run of NVDA at 20:05 on 11 Dec ended clean (its 486 sold by its stop); one at 20:05 on
+    14 Dec died after its 486 filled. The broker holds 486, no book, no stop: only the latest's."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    trail: list[tuple[str, ...]] = [("order_id", "event", "at", "shares")]
+    for day in ("20261211", "20261214"):
+        for step in ("conf1", "conf2", "zoo_conf4", "zoo_conf5"):
+            trail.append((f"{day}-{step}us2005-NVDA", "fill", "2026-12-15T20:05:00+00:00", "1"))
+        for n in ("100", "100", "100", "186"):
+            trail.append((f"{day}-conf3us2005-NVDA", "fill", "2026-12-15T20:05:00+00:00", n))
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 21, 14, 35, tzinfo=UTC)
+    held = paper.Account((paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)),), ())
+    quiet = SimpleNamespace(fills=lambda: ())
+    said = conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"NVDA": 486}
+    assert any("NVDA" in s and "486" in s for s in said)
+
+
+def test_the_one_vusa_a_run_died_buying_is_booked_from_its_accepted_buy_and_a_clean_line_is_not(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """15 Dec 08:57: a London run sent its zoo's one-share VUSA buy, the broker accepted it, and
+    the run died before any fill was kept; the next run cancelled its stop, so the broker holds
+    1 VUSA on no book under no stop. The run's own trail is the proof: that share is booked.
+    VUAG, whose last run ended clean, is left for the day's check to name."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    at = "2026-12-14T14:19:00+00:00"
+    trail: list[tuple[str, ...]] = [("order_id", "event", "at", "shares")]
+    for symbol, run, big in (("VUSA", "lse1418", ("348", "99")), ("VUAG", "lse1420", ("40",))):
+        for step in ("conf1", "conf2", "zoo_conf4", "zoo_conf5"):
+            trail.append((f"20261211-{step}{run}-{symbol}", "fill", at, "1"))
+        for n in big:
+            trail.append((f"20261211-conf3{run}-{symbol}", "fill", at, n))
+        whole = str(sum(int(n) for n in big))
+        trail.append((f"20261211-conf9{run}-{symbol}", "fill", at, whole))
+    died, then = "20261214-zoo_conf4lse0857-VUSA", "2026-12-15T08:57:52+00:00"
+    trail += [(died, "sent", then, ""), (died, "accepted", then, "")]
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 21, 9, 5, tzinfo=UTC)
+    both = (
+        paper.Holding("DU1", "VUSA", "STK", "GBP", Decimal(1)),
+        paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(1)),
+    )
+    account, quiet = paper.Account(both, ()), SimpleNamespace(fills=lambda: ())
+    said = conformance._caught_up(root, quiet, account, paper.Door(223), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"VUSA": 1}
+    assert any("VUSA" in s for s in said)

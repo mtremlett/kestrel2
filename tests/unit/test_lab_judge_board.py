@@ -124,6 +124,28 @@ def built() -> Iterator[Built]:
     yield board
 
 
+def test_one_strategy_judged_alone_reads_no_other_and_gives_the_answer_it_gives_in_the_list(
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One strategy asked by name gets the very row it has in the whole list, then the holding row,
+    and no other strategy's holdings are ever read; a name the list lacks is refused by name."""
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
+    monkeypatch.setattr(jb, "THE_FOUR", FOUR)
+    asked: list[str] = []
+    real = judge_strategies.held
+
+    def spied(name: str, closes: NDArray[np.int64], *rest: Any) -> Any:
+        asked.append(name)
+        return real(name, closes, *rest)
+
+    monkeypatch.setattr(jb, "held", spied)
+    got = jb.command(built.door, RUN, only="strong")
+    assert got == (built.rows["strong"], built.holding)
+    assert set(asked) == {"strong"}
+    with pytest.raises(jb.Refused, match="no-such"):
+        jb.command(built.door, RUN, only="no-such")
+
+
 def test_the_board_built_once_for_the_file_answers_each_rung_as_it_did_built_per_test(
     built: Built,
 ) -> None:
@@ -317,3 +339,15 @@ def test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ag
     """Through the command, on the funds' own session dates: a strategy whose gain turned to a
     steady loss five years ago fails its years, one whose gain lasts passes them."""
     assert "years yes (floor" in built.rows["strong"] and "years no (floor" in built.rows["died"]
+
+
+def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_account_inside_its_fall_limit(  # noqa: E501 - the card names this check
+    built: Built,
+) -> None:
+    """The survival rung stands on the board: the strong strategy keeps the account inside the
+    fall limit at a size and is told yes, the chance and idle ones are told no, and the rung is
+    no longer counted among those still to come."""
+    assert "survival yes (limit 0.15)" in built.rows["strong"]
+    assert "survival no (limit 0.15)" in built.rows["chance"]
+    assert "survival no (limit 0.15)" in built.rows["idle"]
+    assert "7 rungs still to come" in built.rows["strong"]

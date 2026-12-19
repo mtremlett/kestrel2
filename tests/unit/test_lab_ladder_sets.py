@@ -688,12 +688,13 @@ def test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives() -> Non
         "zweig_breadth_thrust",
         "vwap_mean_revert",
         "triple_ema_stack",
+        *ladder_set_tens.VIDEO,
     }
     assert "ratio" in named["mansfield_rs_momentum"] and "breadth" in named["zweig_breadth_thrust"]
     assert "daily set" in named["vwap_mean_revert"] and "SIMPLE" in named["triple_ema_stack"]
-    assert len(placed) == 22 and not set(placed) & set(named)
+    assert len(placed) == 20 and not set(placed) & set(named)
     assert not set(placed) & {"overnight_baseline", "same_day_baseline", "faber_tactical"}
-    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10, 2]
+    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10]
     assert sum(ladder_set_tens.tens(), ()) == placed
 
 
@@ -704,7 +705,7 @@ def test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
 
     words = list(ladder_sets.SETS)
     assert words[words.index("") + 1 :].index("ten1") < words[words.index("") + 1 :].index("ten2")
-    assert words.index("ten3") == words.index("ten2") + 1 and words.index("ten1") > 0
+    assert "ten3" not in words and words.index("ten1") > 0
     seen = list[tuple[object, ladder.Plan]]()
 
     def fake(*_: object, rules: object, plan: ladder.Plan, **__: object) -> str:
@@ -714,12 +715,12 @@ def test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
     monkeypatch.setattr(ladder_set_tens, "epon", fake)
     monkeypatch.setattr(history_bars, "pounds", lambda _: {})
     monkeypatch.setattr(history_bars, "lines", lambda _: ())
-    for word, n in (("ten1", 1), ("ten2", 2), ("ten3", 3)):
+    for word, n in (("ten1", 1), ("ten2", 2)):
         one = ladder_sets.SETS[word]
         assert one.told and one.plan is not None and one.plan.pooled
         assert one.judge(tmp_path) == f"SET TEN{n}: stub"
     assert [s[0] for s in seen] == list(ladder_set_tens.tens())
-    assert [s[1].tag for s in seen] == ["TEN1", "TEN2", "TEN3"]
+    assert [s[1].tag for s in seen] == ["TEN1", "TEN2"]
 
 
 def test_the_door_given_simple_judges_only_the_rules_weather_names_under_its_own_plan(
@@ -769,3 +770,13 @@ def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
     assert "power" not in ladder_sets.SETS
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("lab.power")
+
+
+def test_a_video_rule_is_in_no_numbered_ten_and_is_named_for_a_set_of_its_own() -> None:
+    from lab import ladder_set_tens
+
+    placed, named = ladder_set_tens.placeable()
+    assert set(ladder_set_tens.VIDEO) == {"video_donchian_20", "video_ema_cross_9_21"}
+    for rule in ladder_set_tens.VIDEO:
+        assert rule not in sum(ladder_set_tens.tens(), ()) and "set of its own" in named[rule]
+    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10] and "ten3" not in ladder_sets.SETS

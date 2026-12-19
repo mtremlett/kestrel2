@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import copy
 import sys
-from datetime import date, timedelta
+import tomllib
+from datetime import date, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import FrameType
 from typing import Any
 
@@ -215,3 +217,44 @@ def test_a_row_naming_five_minute_bars_makes_a_rule_declaring_them() -> None:
     assert daily().step(Bar(date(2020, 1, 1), one, one, one, one, 1), False) is False
     with pytest.raises(ValueError, match="span '4h' is none of"):
         Spec.parse(_row(span="4h"))
+
+
+def test_a_case_names_each_bars_clock_time_and_one_without_times_or_short_of_them_is_told() -> None:
+    book = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
+    row = dict(book["vwap_mean_revert"])
+    timed = {"bars": [[12, 8, 9], [12, 10, 11]], "wants": [1, 0], "times": ["14:35", "14:40"]}
+    spec = Spec.parse({"name": "vwap_mean_revert", **row, "cases": [timed]})
+    assert spec.cases[0].times == (time(14, 35), time(14, 40))
+    plain = Spec.parse({"name": "vwap_mean_revert", **row})
+    assert all(case.times == () for case in plain.cases)
+    short = {**timed, "times": ["14:35"]}
+    with pytest.raises(ValueError, match="times"):
+        Spec.parse({"name": "vwap_mean_revert", **row, "cases": [short]})
+
+
+def test_a_spec_with_one_place_dropped_keeps_every_other_place_and_its_settings() -> None:
+    book = tomllib.loads((Path(__file__).parents[2] / "lab" / "catalogue.toml").read_text("utf-8"))
+    spec = Spec.parse({"name": "video_donchian_20", **book["video_donchian_20"]})
+    for place, dull in (("filter", "no_filter"), ("stop", "no_stop"), ("exit", "no_exit")):
+        dropped = spec.without(place)
+        assert getattr(dropped, place) == dull and dropped.params[place] == {}
+        for other in {"entry", "exit", "stop", "filter"} - {place}:
+            assert getattr(dropped, other) == getattr(spec, other)
+            assert dict(dropped.params[other]) == dict(spec.params[other])
+        assert dropped.cases == () and "[" not in dropped.name and dropped.name != spec.name
+    ranged = Spec.parse({"name": "donchian_fade_chop", **book["donchian_fade_chop"]})
+    assert ("entry", "n") in ranged.ranges
+    entry_dropped = ranged.without("entry")
+    assert entry_dropped.entry == "every_close"
+    assert not any(place == "entry" for place, _ in entry_dropped.ranges)
+    assert ("exit", "n") in entry_dropped.ranges
+    with pytest.raises(ValueError, match="no place"):
+        spec.without("holding")
+    stack = Spec.parse({"name": "triple_ema_stack", **book["triple_ema_stack"]})
+    kept = stack.without("stop")
+    assert kept.order == stack.order and not kept.ordered((20, 10, 30))
+    assert kept.ordered((10, 20, 30)) and stack.without("filter").order == (
+        (("exit", "a"), ("exit", "b")),
+        (("exit", "b"), ("exit", "c")),
+    )
+    assert set(stack.without("filter").ranges) == {("exit", x) for x in "abc"}

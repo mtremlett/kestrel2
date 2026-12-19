@@ -57,24 +57,26 @@ def replay(
     rates: Mapping[str, Decimal],
     *,
     read: Mapping[str, Decimal] | None = None,
+    unjudged: list[str] | None = None,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its recorded levels, "<buy>-stop"),
     decided again from the bars before its day with the book as the fills before it left it; a
     zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on; a
     buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further. `read` is
     each zoo order's decision bar close as the story kept it (book.chains): a bar rewritten since
-    is named, never replayed as another answer."""
+    is named, never replayed; a five-minute buy it kept none for is left out, in `unjudged`."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
         name = orders.strategy_of(f.order_id)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _zoo_daily(f, name, before, stops, zoo, rates)
+            found += _zoo_daily(f, name, before, stops, zoo, rates, read or {})
             holders.setdefault(f.symbol, name)
         elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
-            found += _intraday(f, name, sessions, stops, mine, read or {})
+            if _kept(f, read, unjudged):
+                found += _intraday(f, name, sessions, stops, mine, read or {})
             holders.setdefault(f.symbol, name)
         elif (
             f.quantity > 0
@@ -144,6 +146,7 @@ def _zoo_daily(
     stops: Mapping[str, Decimal],
     zoo: Mapping[str, int],
     rates: Mapping[str, Decimal],
+    read: Mapping[str, Decimal],
 ) -> list[Mismatch]:
     """One zoo daily buy decided again as day_zoo._zoo_buy did: the rule's own run over its line,
     one share on the zoo's own allowance (ZOO_DAY), counted against the zoo's own holdings and
@@ -153,6 +156,9 @@ def _zoo_daily(
         return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
 
     line = next(x for x in before if x.symbol == f.symbol)
+    kept, last = read.get(_RESENT.sub("", f.order_id)), before[line][-1]
+    if kept is not None and kept != last.close:  #: the bar before the buy was rewritten since
+        return differs("bar", f"{kept} read", f"{last.close} now stored for {last.day}")
     with localcontext(strategy.ARITHMETIC):
         *_, d = strategy._run(name, intraday.ZOO_DAILY[name](), f.symbol, before[line], False, None)
     if d.action is not Action.BUY:
@@ -170,6 +176,15 @@ def _zoo_daily(
         return differs("size", f.quantity, 1)
     first = _first(f, stops)
     return differs("stop", first, level) if first is not None and first != level else []
+
+
+def _kept(f: Fill, read: Mapping[str, Decimal] | None, unjudged: list[str] | None) -> bool:
+    """False, the buy's id told to `unjudged`, when `read` has bars but none kept for this order."""
+    if not read or _RESENT.sub("", f.order_id) in read:
+        return True
+    if unjudged is not None:
+        unjudged.append(f.execution_id)
+    return False
 
 
 def _intraday(
@@ -254,6 +269,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
     now, data = datetime.now(UTC), Path(env["KESTREL2_DATA"])
     root = data / command.ROOT
     saved, _parked = keeper.saved(data, now.date(), TRADED)
+    unjudged: list[str] = []
     found = replay(
         partial(intraday.session, data / keeper.HOT),
         saved,
@@ -262,8 +278,12 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         Settings(command.CAPITAL),
         command.rates(data, now.date()),
         read={c.order_id: c.bar_close for c in book.chains(root)},
+        unjudged=unjudged,
     )
-    print(*(m.words() for m in found) or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
+    lines = [m.words() for m in found] + [
+        f"fill {i}: not judged, no decision bar kept" for i in unjudged
+    ]
+    print(*lines or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
     return int(bool(found))
 
 

@@ -1,5 +1,5 @@
 """ladder_set_tens - WHICH catalogue rules a set can pool, and in which set of ten (his 12 Dec:
-"create sets of 10 and then chain them all"). Reads the catalogue; `ten1` to `ten3` judge the
+"create sets of 10 and then chain them all"). Reads the catalogue; `ten1` and `ten2` judge the
 tens. A rule that decides on its own daily prices, stands in no other set and is no
 measuring baseline is placed, in catalogue order; a rule no set can pool is named with the
 reason the code gives, never forced in."""
@@ -18,9 +18,13 @@ from lab.ladder_set_simple import WEATHER
 from lab.spec import Reads, Spec
 
 SIZE = 10  #: most rules in one set
+VIDEO = (
+    "video_donchian_20",
+    "video_ema_cross_9_21",
+)  #: his video rules: a set of their own judges them
 
 
-#: Sets TEN1 to TEN3: each the next ten rules `tens` places, on EPON's lines, judged on the pool.
+#: Sets TEN1 and TEN2: each the next ten rules `tens` places, on EPON's lines, judged on the pool.
 PLANS = tuple(
     Plan(
         f"TEN{n}",
@@ -28,12 +32,12 @@ PLANS = tuple(
         f"TEN{n}",
         pooled=True,
     )
-    for n in (1, 2, 3)
+    for n in (1, 2)
 )
 
 
 def judge(home: Path, n: int) -> str:
-    """Set TEN`n` (1 to 3) on the store's lines, on the pool, under its own register."""
+    """Set TEN`n` (1 or 2) on the store's lines, on the pool, under its own register."""
     make, pounds, held = store(home)
     rules = tens()[n - 1]
     return epon(home, make(), pounds, held, rules=rules, go=pooled(make), plan=PLANS[n - 1])
@@ -45,6 +49,8 @@ def refusal(spec: Spec) -> str | None:
         return f"it reads {spec.reads.value} bars; the cell the pool feeds refuses all but its own"
     if spec.span is not Span.DAILY:
         return f"it reads {spec.span.value} bars, and no daily set judges it"
+    if spec.name in VIDEO:
+        return "a set of its own judges his video rules"
     if spec.name in WEATHER:
         return "set SIMPLE already judges it, in its weather"
     return None
