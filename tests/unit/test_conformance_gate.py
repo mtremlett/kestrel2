@@ -67,3 +67,30 @@ def test_no_run_begins_within_ten_minutes_of_a_desk_round_nor_after_three_runs_o
     fourth = conformance._barred(root, "london", near.replace(hour=12), door)
     assert fourth is not None and fourth[0]  # all well: the day's three are done, nothing sent
     assert conformance._barred(root, "us", near.replace(hour=16), door) is None  # its own count
+
+
+def test_a_died_runs_shares_are_booked_even_when_the_switch_is_on_or_the_days_runs_are_used(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "conformance"
+    broker = _world(monkeypatch)
+    asked: list[object] = []
+
+    def spy(*args: object) -> tuple[str, ...]:
+        asked.append(args)
+        return ("NVDA booked from its own run: 486 shares",)
+
+    monkeypatch.setattr(conformance, "booked", spy)
+    book.turn(root, book.Switch.ON, MON, "his hand")
+    assert _run(tmp_path, MON, "london") == 1
+    switched = capsys.readouterr().out
+    book.turn(root, book.Switch.OFF, MON, "his hand")
+    root.mkdir(parents=True, exist_ok=True)
+    for minute in ("0901", "0931", "1001"):
+        (root / f"trades-london-{MON:%Y%m%d}-{minute}.csv").write_text("at\n")
+    _run(tmp_path, MON, "london")
+    used = capsys.readouterr().out
+    assert len(asked) == 2, asked
+    for answer in (switched, used):
+        assert "NVDA booked from its own run: 486 shares" in answer, answer
+    assert broker.submitted() == ()

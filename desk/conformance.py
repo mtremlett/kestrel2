@@ -196,22 +196,45 @@ def why(now: datetime) -> tuple[bool, str]:
     return True, "\n".join(said) or "CONFORMANCE WHY: no order was cancelled today"
 
 
-def _barred(root: Path, market: str, now: datetime, door: paper.Door) -> tuple[bool, str] | None:
-    """Why no run is begun now, and whether that is all well; None when one may begin."""
+def _barred(
+    root: Path,
+    market: str,
+    now: datetime,
+    door: paper.Door,
+    book_died: Callable[[], tuple[str, ...]] = tuple,
+) -> tuple[bool, str] | None:
+    """Why no run is begun now, and whether that is all well; None when one may begin. A run
+    held back by its switch or its day's runs first books a died run's shares, sending nothing."""
     venue, hours = MARKETS[market], venues.open_at(MARKETS[market], now)
     if hours is None or now >= hours.close:  #: the refusal sends nothing: no calendar gates it
         return True, NOTHING.format(market, f"{VENUES[venue]} is shut")
     if tape.round_at(now, tape.LEAD):
         return True, NOTHING.format(market, "a desk round runs 08:00-08:30 and 14:30-15:00")
     if len(list(root.glob(f"trades-{market}-{now:%Y%m%d}-*.csv"))) >= tape.RUNS_A_DAY:
-        return True, NOTHING.format(market, f"{tape.RUNS_A_DAY} runs are made today")
+        return True, NOTHING.format(market, f"{tape.RUNS_A_DAY} runs are made today") + _said(
+            book_died()
+        )
     known, killed = (
         gateway.known(now, door=door),
         book.killed(root) or book.killed(root.parent / command.ROOT),
     )
     if not known or killed:
-        return False, BARRED.format(market) + (killed or known.words)
+        return False, BARRED.format(market) + (killed or known.words) + (
+            _said(book_died()) if killed else ""
+        )
     return None
+
+
+def _book_died(root: Path, clock: Callable[[], datetime], door: paper.Door) -> tuple[str, ...]:
+    """The died runs' shares booked from the broker's word, nothing sent."""
+    now = clock()
+    told = placing.Paper(listing.read(known(), door), root, clock, door).fills()
+    return booked(root, paper.whole(door), door, now.date(), told)
+
+
+def _said(booked_words: Sequence[str]) -> str:
+    """What a held-back run booked, for its one line."""
+    return f" Booked: {'; '.join(booked_words)}." * bool(booked_words)
 
 
 def _noted(
@@ -476,7 +499,8 @@ def trade(
     now, refused = clock(), next(x for x in REFERENCE if x.retail is False)
     seed, home = (int(now.timestamp()) if seeded else None), root.parent
     door = paper.Door(CLIENTS[market])  #: this market's own client; its apart set later
-    if barred := _barred(root, market, now, door):
+
+    if barred := _barred(root, market, now, door, partial(_book_died, root, clock, door)):
         return barred
     today, fits = now.date(), (MARKETS[market], 1, True)  #: the venue's own, plain, open to retail
     kill.drill(root, now)  #: no order on a day the switch was not seen to work: raised if broken
