@@ -761,3 +761,20 @@ def test_a_lower_ranked_feed_never_takes_the_place_of_the_brokers_bar(tmp_path: 
     bars.keep(store, {line: [bar(later, "605")]}, Source.IBKR)
     assert closes() == [Decimal("600"), Decimal("605")]
     assert bars_schema.RANKED[:2] == (Source.IBKR, Source.ARCHIVE)
+
+
+def test_a_store_whose_bar_table_has_drifted_is_refused_by_name_before_a_round_begins(
+    tmp_path: Path,
+) -> None:
+    store = tmp_path / "bars.db"
+    with bars.writing(store) as round_:
+        round_.daily(LINES[0], _days(3))
+    history = bars.files(store)[bars.DAILY]
+    with closing(sqlite3.connect(history)) as one, one:
+        one.execute("ALTER TABLE bar DROP COLUMN source")  # an old store: brought up to date
+    with bars.writing(store) as round_:
+        round_.daily(LINES[0], _days(4))
+    with closing(sqlite3.connect(history)) as one, one:
+        one.execute("ALTER TABLE bar DROP COLUMN volume")
+    with pytest.raises(ValueError, match=rf"{history.name}.*volume"), bars.writing(store):
+        pass
