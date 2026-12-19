@@ -571,7 +571,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backup-restored-each-night; outcome: fl; evidence: his-2026-12-17; after: data-backup-keeps-two; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_named}
 - [x] **The store fill brings missing daily bars first**
       {id: data-store-fill-brings-the-daily-first; outcome: fl; goal: enabler; evidence: job-store-hot-red2-1103810719; files: desk/store_fill.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_same_pass}
-- [ ] **A lower-ranked price feed never takes the place of the broker's own bar, at any bar size (root-blocker row 253)** Must be true: the price feeds are ranked in one recorded place, the broker first, and the one writer keeps the broker's bar when the free archive offers another for the same moment, short bars as well as daily ones. The archive still fills a moment that holds nothing, and the broker still replaces an archive bar. Seen failing: 19 Dec, on main: a five-minute bar held from the broker at a close of 600 was replaced by the archive's 603 for the same moment. Done when: the test named shows the broker's bar kept against the archive, the empty moment beside it filled, the broker replacing an archive bar, and the recorded ranking naming the broker first.
+- [x] **A lower-ranked price feed never takes the place of the broker's own bar, at any bar size (root-blocker row 253)** Must be true: the price feeds are ranked in one recorded place, the broker first, and the one writer keeps the broker's bar when the free archive offers another for the same moment, short bars as well as daily ones. The archive still fills a moment that holds nothing, and the broker still replaces an archive bar. Seen failing: 19 Dec, on main: a five-minute bar held from the broker at a close of 600 was replaced by the archive's 603 for the same moment. Done when: the test named shows the broker's bar kept against the archive, the empty moment beside it filled, the broker replacing an archive bar, and the recorded ranking naming the broker first.
       goal: FL
       {id: data-feeds-ranked-broker-first; outcome: fl; goal: FL; evidence: his-2026-12-19; files: desk/bars.py, desk/bars_form.py, desk/bars_schema.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_lower_ranked_feed_never_takes_the_place_of_the_brokers_bar}
 
@@ -1278,10 +1278,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-order-whole-shares-only; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name}
 - [x] **The weekend run breaks every gap promise on purpose, and counts each one caught**
       {id: money-weekend-breaks-every-gap-promise; outcome: fl; goal: FL; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-19; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_each_caught}
-- [x] **A buy priced a hundred times away from the line's last days is refused by name as a unit fault** Root-blocker row 251.
-      Must be true: before any buy is sized, a newest price fifty times or more above or below the one before it is refused, naming the line and saying its unit looks wrong, so pence are never traded as pounds; an ordinary move is judged as before.
-      Seen failing: on 19 December a line whose newest price was a hundred times the days before was not refused.
-      Done when: the test shows a price a hundred times too high and one a hundred times too low each refused by name, and a rise of a tenth not refused.
+- [x] **A buy priced a hundred times away from the line's last days is refused by name as a unit fault**
       {id: money-buy-refused-on-a-hundredfold-price; outcome: fl; goal: FL; files: desk/day_send.py, tests/unit/test_day_send.py; evidence: his-2026-12-19; check: tests/unit/test_day_send.py::test_a_buy_on_a_price_a_hundred_times_the_days_before_is_refused_by_name_as_a_unit_fault}
 - [x] **Refused signals are counted by the rule that refused them, with how those lines then did**
       {id: money-refused-signals-tallied-by-rule; outcome: ag; goal: AG; files: desk/missed.py, tests/unit/test_missed.py; evidence: his-2026-12-19; check: tests/unit/test_missed.py::test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did}
@@ -1296,6 +1293,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: on 19 December the standing-checks read found the size requirement only part proven: a size is worked out and its breakdown is kept nowhere.
       Done when: the test shows an order sent and asked for again leaving exactly one record of its size, in a file of sizes beside the ledger, each figure the one the order was sized and costed on.
       {id: money-order-size-breakdown-kept; outcome: fl; goal: FL; files: desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; evidence: his-2026-12-19; check: tests/unit/test_book.py::test_each_order_sent_keeps_once_how_its_size_came_to_be}
+- [ ] **A buy still resting unfilled counts toward the five lines the desk may hold** Found while proving root-blocker row 237.
+      Must be true: a line with a buy sent and not yet filled counts as taken, so the lines held and the lines resting together never pass five, however late the broker fills.
+      Seen failing: on 19 December, with every line's first buy filled late on planted prices, the desk ended with six lines held or resting. Measured on main: 6 lines against a limit of 5 at 06067d35.
+      Done when: the test shows fifty sessions with late fills in which held and resting lines never pass five.
+      {id: money-resting-buys-count-to-five-lines; outcome: fl; goal: FL; files: desk/day.py, desk/day_send.py, desk/orders.py, tests/unit/test_day_send.py; evidence: his-2026-12-19; check: tests/unit/test_day_send.py::test_a_buy_still_resting_unfilled_counts_toward_the_five_lines}
+- [ ] **A load drill runs every daily zoo rule over every line through a broker that fills late, and names each promise broken** Root-blocker row 237.
+      Must be true: one drill lives a world in which every line's first order is answered late, with every daily zoo rule asked of every line, and every promise of the desk's day is held or named. An order waiting for its line's next market is expected; one still resting after that market is named.
+      Seen failing: on 19 December the desk had no load drill, and a trial world with late fills broke the five-line promise.
+      Done when: the test shows the drill asking every daily zoo rule of every line, meeting late answers with no promise broken, and naming a planted order that never fills.
+      {id: money-simcity-load-drill-lagging; outcome: fl; goal: FL; after: money-resting-buys-count-to-five-lines; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_night.py::test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills}
 
 ## Phase 3 — the money path, on paper
 
@@ -2169,7 +2176,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: the run of 18 Dec asked all its 601,500 cells by about 16:30, then spent 14 hours in the board step on one core, saying nothing, until a landing ended it on 19 Dec at 06:36; nobody can say where the hours went.
       Done when: the test builds the board on two planted lines with a planted clock where each shuffled ask takes a hundred seconds, and reads one message for each line naming those hundred seconds under shuffling and none under the other parts, then one for the pooled rows.
       {id: grid-trawl-board-says-its-time; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_step_says_each_lines_seconds_of_judging_pooling_and_shuffling}
-- [ ] **The wide search says when its planning begins and ends, so hours spent before the first cell are seen and not mistaken for a dead run** Root-blocker row 240, the messages; the faster entry of trials is the register's own lane's.
+- [x] **The wide search says when its planning begins and ends, so hours spent before the first cell are seen and not mistaken for a dead run** Root-blocker row 240, the messages; the faster entry of trials is the register's own lane's.
       Must be true: a pass says, before it makes its plan, how many lines it is planning, and says once the plan is made that it is now entering its trials, both before any worker starts and both sent at once.
       Seen failing: the run of 18 Dec started at 06:54 and asked its first cell at 13:40, 6 hours 46 minutes with nothing said.
       Done when: the test starts a pass on two planted lines, stops it where the trials would be entered, and finds the first message already said when the plan is begun and the second said before the trials.
