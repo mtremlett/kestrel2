@@ -1,14 +1,20 @@
 """The Supertrend rule for the leveraged lines, written as two plain holdings (root-blocker 201,
-first step: the rule alone, no book and no broker). Each bar's answer is made from that bar and
+first step: the rule alone, no book and no broker; second step: each holding's own pretend
+account, in pounds). Each bar's answer is made from that bar and
 the bars before it, so no later bar can change it."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date
+from decimal import Decimal, localcontext
 
+from desk.lines import Line
+from desk.orders import Leg, charges
 from desk.store import Bar
+from desk.strategy import ARITHMETIC
+from lab import shadow
 
 ST_WINDOW, ST_MULT = 10, Decimal(3)
 EMA_WINDOW, CHANDELIER_WINDOW, CHANDELIER_MULT = 200, 22, Decimal(3)
@@ -82,3 +88,35 @@ def held(bars: Sequence[Bar]) -> Held:
             inside, highest = True, bar.high
         filtered.append(inside)
     return Held(tuple(filtered), tuple(flips))
+
+
+def _account(name: str, line: Line, bars: Sequence[Bar], inside: Sequence[bool]) -> shadow.Row:
+    """One holding's £5,000: bought and sold at the open after the bar that turned it in or out."""
+    one, cash, shares, trades = Decimal(1), shadow.ACCOUNT, 0, 0
+    equity: list[tuple[date, Decimal]] = []
+    for n, bar in enumerate(bars):
+        if n and inside[n - 1] and not shares:
+            shares = shadow._shares(line, bar.open, one, cash)
+            cash -= shadow._paid(line, shares, bar.open, one) if shares else 0
+            trades += bool(shares)
+        elif n and not inside[n - 1] and shares:
+            cash += shares * bar.open - charges(line, Leg.SALE, shares, bar.open, one).total
+            shares = 0
+        sale = charges(line, Leg.SALE, shares, bar.close, one).total if shares else 0
+        equity.append((bar.day, cash + shares * bar.close - sale))
+    return shadow.Row(name, equity[-1][1] - shadow.ACCOUNT, trades, shadow._fall(equity),
+                      bars[0].day, tuple(equity))  # fmt: skip
+
+
+def accounts(line: Line, bars: Sequence[Bar]) -> tuple[shadow.Row, ...]:
+    """The two holdings' rows of the shadow board on a leveraged pounds line; never judged."""
+    if line.currency != "GBP" or line.leverage <= 1 or not bars:
+        raise ValueError(
+            f"{line.symbol}: the Supertrend accounts need a leveraged pounds line and bars"
+        )
+    both = held(bars)
+    with localcontext(ARITHMETIC):
+        return (
+            _account("supertrend filtered", line, bars, both.filtered),
+            _account("supertrend plain", line, bars, both.plain),
+        )
