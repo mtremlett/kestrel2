@@ -20,6 +20,7 @@ from desk.store import Bar
 
 MAX_BUYS = 3  #: filled buys of one line in a day, past which the desk parks it
 PARKER = "desk"  #: the parker's name on the desk's own parking
+WRONG_UNIT_TIMES = 50  #: a newest close this many times from the one before: a wrong unit
 
 
 def _holders(root: Path, side: book.Side) -> dict[str, tuple[str, date]]:
@@ -57,7 +58,8 @@ def refusal(
 ) -> tuple[str, Blocker] | None:
     """THE ONE HOME of a buy's refusals before sizing, daily or intraday (R-RUNNER-436): a line
     no ISA can hold (line.isa no) or no retail customer may buy (line.retail no), one parked by
-    hand, or one held already, then his 26 Nov trend and market filters
+    hand, one held already, or one whose newest close is WRONG_UNIT_TIMES times or more from the one
+    before (pence read as pounds), then his 26 Nov trend and market filters
     (trend.refusal) on the line's bars (by_symbol: bars by symbol); each said with its blocker.
     None: the buy may be sized."""
     if line.isa is False or line.retail is False:
@@ -71,6 +73,10 @@ def refusal(
         return f"{name}: not sent, parked by hand: {line.symbol} ({hand})", Blocker.GATE
     if held.get(line.symbol):
         return f"{name}: not sent, {line.symbol} is held already", Blocker.HELD
+    last = [bar.close for bar in bars[-2:]]
+    if last and max(last) >= WRONG_UNIT_TIMES * min(last):
+        why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
+        return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
     return trend.refusal(name, line, bars, by_symbol)
 
 
