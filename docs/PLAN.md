@@ -1267,6 +1267,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
 - [ ] **A buy the desk's story kept no decision bar for is counted as not judged, never told as a changed signal**
       Must be true: a five-minute zoo buy with no kept decision bar is left out of the replay's mismatches and counted by name, while one with a kept bar is still judged and a rewritten bar is still named. Seen failing: 18 Dec, the fills replay was red with BUY replayed as HOLD on the 9 Dec MU zoo buy, and 101 of its 120 mismatches are such buys; this re-cuts the set-aside box job-fills-replay-red2-4180297603. Done when: the test shows the unkept buy returns no mismatch and is listed as not judged, and the rewritten-bar case still reads as a bar.
       {id: money-fills-replay-unkept-bar-counted-unjudged; outcome: fl; evidence: job-fills-replay; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; check: tests/unit/test_simcity_fills.py::test_a_zoo_buy_the_story_kept_no_bar_for_is_counted_unjudged_never_told_as_a_changed_signal; goal: enabler}
+- [ ] **A buy the desk's story kept no decision bar for is counted as not judged, never told as a changed signal** Root-blocker row 218: the fill 0000dc8f.6c2bbe4e.01.01 replays as BUY read as HOLD on 17 and 18 Dec, as on 9 to 11 Dec; this re-cuts the set-aside box money-fills-replay-unkept-bar-counted-unjudged, whose check failed on a test-file syntax error (imports out of place), not on the card.
+      Must be true: a five-minute zoo buy that the story kept no decision bar for is left out of the replay's mismatches and listed by name as not judged, while a buy with a kept bar is still judged and a bar rewritten since is still named as a bar.
+      Seen failing: 17 and 18 Dec, the fills replay was red on the same fill, a buy replayed as a hold; on 9 Dec 101 of its 120 mismatches were such buys, and the desk could not tell a changed signal from a bar never kept.
+      Done when: the test shows an unkept buy returns no mismatch and is listed as not judged, a kept bar still reads as a signal difference, and a rewritten bar still reads as a bar.
+      {id: money-fills-replay-unkept-bar-counted-unjudged-recut; outcome: fl; evidence: job-fills-replay; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; check: tests/unit/test_simcity_fills.py::test_a_zoo_buy_the_story_kept_no_bar_for_is_counted_unjudged_never_told_as_a_changed_signal; goal: enabler}
 
 ## Phase 3 — the money path, on paper
 
@@ -2760,14 +2765,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-empty-pass-never-published; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_parts.py, lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_folds.py::test_a_pass_with_no_judged_cell_or_only_errors_is_never_published}
 - [x] **Two of his ten video strategies, Donchian 20 and the 9/21 average cross, are in the spec book**
       {id: rungs-ten-donchian-ema; outcome: ag; evidence: his-2026-12-12; files: lab/catalogue.toml, tests/unit/test_lab_catalogue.py; check: tests/unit/test_lab_catalogue.py::test_the_videos_donchian_and_ema_rows_buy_stop_and_sell_and_epon_does_not_move}
-- [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer** (cut 12 Dec from rungs-five-checks, whose premise read at 12:26 found that
-      nothing in lab/ calls `montecarlo.judge_book` and nothing makes a pool's `Held` trades; his Sat 12 Dec "focus on the 5 rung ladder build out"): Root: the pool's
-      priced trades already give each trade's pounds on each close (`basket.marked` adds them up by day); the same walk, kept a trade at a time, is each trade's `Held`:
-      its first session's index on the market's sessions and each day's gain as a part of one place of the book. `basket.survival` hands them to `judge_book` at the
-      desk's HOLDINGS places and answers the lesser of that and the pool's stress, both reasons said, the places named. One walk for both, never a second way
-      to mark a trade. It is shown on the pool's row as information; no answer of a row moves in this box. Gate, written first: one planted trade in one place falls by
-      hand what its book falls; the trades' days add to `marked`'s; a pool whose stress passes and whose resampled fall is over the limit FAILs; a
-      record too short is THIN, never a PASS. A6 blind review. Model: opus.
+- [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer**
       {id: rungs-pool-survival; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-03; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/basket.py, lab/montecarlo.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_montecarlo.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book}
 - [x] **EPON's pooled rules are judged by the five checks and no other rung holds one back, so a pass started after this is the new ladder** (second third;
       his Sat 12 Dec "Yes, five checks", "when will the new 5 rung ladder test be ready to start with epon?"): `basket.row` answers by `verdict.basket_answer`
