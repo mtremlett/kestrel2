@@ -537,9 +537,7 @@ def move(
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
     _owing(root, kept, held, _parked(named, bars or {}, venue), lost)
     #: a sale not asked is carried to the next session, no order of the round's (day_send._asked)
-    kind = {
-        name: Blocker.BROKER if name.endswith("-stop") else Blocker.CARRIED for name in lost.words
-    }
+    kind = {n: Blocker.BROKER if n.endswith("-stop") else Blocker.CARRIED for n in lost.words}
     _named(round_, {name: (words, kind[name]) for name, words in lost.words.items()})
     return moved
 
