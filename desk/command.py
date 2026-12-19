@@ -16,7 +16,8 @@ is on the desk's record that one is given, so it is the same at every asking.
 
 THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
 one named message delivered, the Gateway, the kill switch and today's drill, the paper account
-against the book, the bars of the session before, the pound, any halt. Its one line names each.
+against the book, the bars of the session before, the pound, any halt. Its one line names each,
+and is added to PREFLIGHTS, the newest last.
 
 THE REHEARSAL (`rehearse`) lives the last session again, every five minutes of its day, on a
 record of its own and at the real paper Gateway. It begins only on a day no market trades,
@@ -255,6 +256,7 @@ PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step as
 UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
+PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
 def _record(root: Path, file: str) -> str:
@@ -327,8 +329,13 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     if wrong:
         fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
-        return False, f"{head}{said}. {'; '.join(wrong)}. Ready: {fine}."
-    return True, f"{head}READY{halted}. {'; '.join(ready)}."
+        line = f"{head}{said}. {'; '.join(wrong)}. Ready: {fine}."
+    else:
+        line = f"{head}READY{halted}. {'; '.join(ready)}."
+    line = " ".join(line.splitlines())  #: an error's own line breaks never split the row
+    with (root / PREFLIGHTS).open("a", encoding="utf-8") as kept:
+        kept.write(f"{line}\n")
+    return not wrong, line
 
 
 def _moments(on: date) -> list[datetime]:
