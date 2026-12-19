@@ -111,16 +111,16 @@ def _account(name: str, line: Line, bars: Sequence[Bar], inside: Sequence[bool])
                       bars[0].day, tuple(equity))  # fmt: skip
 
 
-def stored(home: Path, now: datetime) -> tuple[list[shadow.Row], list[str]]:
+def stored(home: Path, now: datetime, day: date) -> tuple[list[shadow.Row], list[str]]:
     """Both Supertrend rows of each studied leveraged line, on its stored hour bars up to `now`,
-    each row named for its line; a line with no hour bar is named. Reads the store only."""
+    each row named for its line; a line with no hour bar on `day` is named. Reads the store only."""
     rows, named = list[shadow.Row](), list[str]()
     for line in STUDIED:
         if line.leverage <= 1:
             continue
         got = store.timed(home / store.LIVE, line, "1h", EARLIEST, now)
-        if not got:
-            named.append(f"{line.symbol}: no hour bars stored")
+        if not got or got[-1].start.date() < day:
+            named.append(f"{line.symbol}: hour bars missing on {day}")
             continue
         bars = [Bar(t.start.date(), t.open, t.high, t.low, t.close, t.volume) for t in got]
         rows += [replace(r, name=f"{line.symbol} {r.name}") for r in accounts(line, bars)]
