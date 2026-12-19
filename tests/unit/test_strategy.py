@@ -5,6 +5,7 @@ Each declares what it is before it is tested, and none can sell a line it does n
 from __future__ import annotations
 
 import ast
+import copy
 import random
 from collections.abc import Sequence
 from dataclasses import fields, replace
@@ -303,6 +304,23 @@ def test_keeping_a_rule_for_tomorrow_costs_the_same_whatever_the_days_behind() -
             strategy.today({"A": shown}, {})
         work.append(shown.touched)
     assert work[1] == work[0], f"bars touched on day 10 and day 1,000: {work}"
+
+
+def test_keeping_a_rule_for_tomorrow_copies_none_of_the_prices_it_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bars = _walk(7, 400)
+    strategy.today({"A": bars[:398]}, {})
+
+    def refused(*_: object) -> None:
+        raise AssertionError("one more day of one line deep-copied a rule")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(copy, "deepcopy", refused)
+        kept = strategy.today({"A": bars[:399]}, {})
+    again = strategy.today({"A": bars[:399]}, {})
+    afresh = strategy.today({"A": [replace(bar) for bar in bars[:399]]}, {})
+    assert kept == again == afresh, "a rule picked up from yesterday answers another way"
 
 
 def test_the_callers_arithmetic_cannot_move_a_decision() -> None:

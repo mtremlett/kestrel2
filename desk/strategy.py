@@ -18,7 +18,6 @@ sell that any other hand writes is the gate's to refuse (`orders.gate`).
 
 from __future__ import annotations
 
-import copy
 import inspect
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -34,6 +33,7 @@ from desk.strategy_parts import ZERO as ZERO  # re-exported: callers import from
 from desk.strategy_parts import _Exponential as _Exponential
 from desk.strategy_parts import _Wilder as _Wilder
 from desk.strategy_parts import _Window as _Window
+from desk.strategy_parts import forked
 from desk.strategy_parts import lower_band as lower_band
 from desk.strategy_parts import rsi as rsi
 
@@ -407,7 +407,7 @@ def _resumed(
         start, rule, holding, since = seen[1], *seen[2:]
     for bar in bars[start:upto]:
         holding, since = _step(rule, bar, holding, since, limit)
-    _REPLAYS[key] = (bars[upto - 1] if upto else None, upto, copy.deepcopy(rule), holding, since)
+    _REPLAYS[key] = (bars[upto - 1] if upto else None, upto, forked(rule), holding, since)
     return rule, (upto, holding, since)
 
 
