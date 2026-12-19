@@ -604,3 +604,10 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
 - 19 Dec, grid-shadow-supertrend-stale-line-named: a leveraged line whose last stored hour bar is dated before the board's UK day is named "Left out, <SYM>: hour bars missing on <day>" and gets no Supertrend row; others go on. Standing ruling "always go with recommended". The runner op to restart the grid week job and re-date its wait is outside this claim (runner folder, docs/PLAN.md): left for runner ops.
 
 - 19 Dec, grid-judge-one-bet-refuses-a-blank-day: `bets` refuses a strategy with a day of no figure (not a number or endless), naming it and the day. Options: drop the day (rejected: hides missing data), refuse (chosen). The grid-week restart ruling (his "always go with recommended") needs the runner folder and docs/PLAN.md, outside this claim: left to the runner, as before.
+
+- 2026-12-19, grid-trawl-board-says-its-time: the 100,000-row board write test failed on a busy
+  PC (clock time over 5 s; alone 2.6 s clock, 1.25 s processor). Options: (a) raise the limit,
+  refused: a loosened test; (b) rerun until green, refused by A3; (c) keep 5 s and time the
+  write's own processor time, so a quadratic write still fails and other processes do not count.
+  Took (c), under his ruling: "please always go with recommended to avoid waiting for me to
+  attend".

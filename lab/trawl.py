@@ -269,6 +269,29 @@ def luck_asked(
     return replace(one, shuffled=str(searched(one.row, tuple(spec.ranges.values()), stops)))
 
 
+def lapped(spent: dict[str, float], part: str, since: float) -> float:
+    """Add the seconds since `since` to a part of the board step; the moment now."""
+    now = time.monotonic()
+    spent[part] += now - since
+    return now
+
+
+def say(text: str) -> None:
+    """One line of the board step's progress, said at once: a run that is ended keeps it."""
+    sys.stderr.write(f"trawl board: {text}\n")
+    sys.stderr.flush()
+
+
+def counts(made: Sequence[trawl_board.Winner | trawl_board.Refused], failed: int) -> str:
+    """The board's one line of counts."""
+    won = sum(isinstance(one, trawl_board.Winner) for one in made)
+    faults = sum(isinstance(o, trawl_board.Refused) and o.reason.startswith(FAULT) for o in made)
+    return (
+        f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
+        f"{failed} cells failed"
+    )
+
+
 def board(
     book: Mapping[str, Spec],
     cells: Mapping[Line, Sequence[Cell]],
@@ -290,34 +313,35 @@ def board(
     failed, journal = 0, partial(sweep.journal, kept)
     rows = families(book, register)
     refusals = unjudgeable(book)  # one proof a row
-    for line, planned in cells.items():  # a line's rows together: its bars and journal read once
+    for number, (line, planned) in enumerate(cells.items(), 1):  # a line's rows together
+        on = f"{line.symbol}.{line.venue}"
         if line in died:  # its journal is partial: each row its FAULT, the other lines judged
-            on = f"{line.symbol}.{line.venue}"
             made += [trawl_board.Refused(on, row, f"{FAULT}{DIED}") for row in rows]
             continue
-        # its journal read at its first row; a refused read is each row's own FAULT
-        read = cache(partial(trawl_board.outcomes, journal(line)))
+        read = cache(partial(trawl_board.outcomes, journal(line)))  # read at its first row
+        spent, since = dict.fromkeys(("judged", "pooled", "shuffled"), 0.0), time.monotonic()
         for row, (family, names) in rows.items():
             todo = [c for c in planned if c.strategy.partition("|")[0] in names]
             one, short, tried = judged(
                 row, book[row], line, todo, read, family, judging, refusals.get(row)
             )
+            since = lapped(spent, "judged", since)
             again = partial(reread, row, book[row], cells, journal, judging[0])
             keep(whole.setdefault(row, {}), line, tried, again)
+            since = lapped(spent, "pooled", since)
             if isinstance(one, trawl_board.Winner) and one.line not in taken:
                 one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
-            one = luck_asked(one, book[row], tried, searched)
-            made.append(one)
+            made.append(luck_asked(one, book[row], tried, searched))
+            since = lapped(spent, "shuffled", since)
             failed += short
             del tried
+        parts = ", ".join(f"{part} {seconds:.0f}s" for part, seconds in spent.items())
+        say(f"line {number} of {len(cells)}, {on}: {parts}")
+    since = time.monotonic()
     made += pooled(book, whole, rows, refusals, judging, searched)
+    say(f"pooled rows judged in {time.monotonic() - since:.0f}s")
     trawl_board.write(register.parent / BOARD, made)
-    won = sum(isinstance(one, trawl_board.Winner) for one in made)
-    faults = sum(isinstance(o, trawl_board.Refused) and o.reason.startswith(FAULT) for o in made)
-    return (
-        f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
-        f"{failed} cells failed"
-    )
+    return counts(made, failed)
 
 
 def pooled(
