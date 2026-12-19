@@ -98,7 +98,10 @@ class Unsettled(Exception):
     """An order of an earlier run's is still working at the broker after its cancel."""
 
 
-SALE_ID = re.compile(r"conf[89]")  #: the run's settling sale (conf8) and clear-up sale (conf9)
+SALE_ID = re.compile(
+    r"conf[2589]"
+)  #: the one-share sale (2), the zoo's (5), settling (8), clear-up (9)
+RUN_OF = re.compile(r"conf\d([a-z]+\d+)-")  #: a run's own stamp inside an order id
 
 
 def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
@@ -110,6 +113,9 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     with path.open(newline="", encoding="utf-8") as src:
         rows = [r for r in csv.DictReader(src) if r["event"] == "fill" and r["shares"]]
     own = [r for r in rows if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")]
+    runs = [m.group(1) for r in own if (m := RUN_OF.search(r["order_id"]))]
+    if runs:  #: only the latest run: an earlier run's big buy was sold by its stop, unseen here
+        own = [r for r in own if (m := RUN_OF.search(r["order_id"])) and m.group(1) == runs[-1]]
     sold = sum(int(r["shares"]) for r in own if SALE_ID.search(r["order_id"]))
     kept = list[Fill]()
     for i, r in enumerate(r for r in own if not SALE_ID.search(r["order_id"])):
