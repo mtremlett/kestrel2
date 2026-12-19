@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, kill, paper, placing, reports
+from desk import book, clearance, kill, paper, placing, reports
+from desk import conformance_tape as tape
 from desk.clearance import Check
 from desk.listing import Listing, Unlisted
 from desk.orders import is_zoo
@@ -33,6 +34,32 @@ def _silent_kinds(kind: type[TimeoutError] = TimeoutError) -> Iterator[type[Time
     for sub in kind.__subclasses__():
         if sub is not NotAsked:
             yield from _silent_kinds(sub)
+
+
+def order_test_leftovers(root: Path, now: datetime) -> list[str]:
+    """What an order test (conformance) left resting at the broker on a line its own book does
+    not hold is cancelled, each market's through the client that placed it, and said; nothing
+    is bought or sold, and no other client's order is touched. Nothing is asked where no order
+    test has run, or while one may still be going."""
+    from desk import conformance_parts  # imports the command, which imports the desk's step
+
+    beside = root.parent / clearance.BESIDE
+    going = any(
+        now - datetime.strptime("".join(t.stem.split("-")[2:]), "%Y%m%d%H%M").replace(tzinfo=UTC)
+        <= tape.RUN_LONGEST
+        and not tape.tape_end(t).exists()
+        for t in beside.glob("trades-*-*-*.csv")
+    )
+    if going or not beside.exists():
+        return []
+    account, held = paper.whole(), set(book.positions(beside))
+    said = list[str]()
+    for client in clearance.CONFORMANCE:
+        try:
+            said += conformance_parts.cancel_leftovers(paper.Door(int(client)), account, held)
+        except conformance_parts.Unsettled as stuck:  # told; the day's check names it too
+            said.append(str(stuck))
+    return said
 
 
 def recover(
