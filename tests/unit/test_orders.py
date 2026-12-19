@@ -100,6 +100,15 @@ def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls()
             orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, full)
 
 
+def test_a_sized_order_keeps_each_limit_it_was_sized_by() -> None:
+    held = {"V": 10, "W": 10, "X": 10, "P": 998}
+    bought = orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, held)
+    sized = bought.sized
+    assert sized is not None
+    assert (sized.room, sized.fits, sized.held, bought.quantity) == (Decimal(2000), 1998, 998, 1000)
+    assert (sized.at_risk, sized.liquid) == (None, None)
+
+
 def test_a_buy_is_refused_when_the_live_price_is_at_or_under_its_stop() -> None:
     nvda = orders.size(_buy(DOLLAR), DOLLAR, Decimal("145.98"), Decimal("0.79"), TEN_K, {})
     for live, gone in ((Decimal("130"), True), (nvda.stop, True), (Decimal("131.39"), False)):

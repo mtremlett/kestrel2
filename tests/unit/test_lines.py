@@ -231,3 +231,20 @@ def test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_w
     assert {ln.symbol: ln.leverage for ln in NAMED_14_DEC if ln.leverage > 1} == {
         "3LSI": 3, "5SPY": 5, "MAG5": 5, "3CON": 3, "3TSL": 3, "LPLA": 2,
     }  # fmt: skip
+
+
+def test_one_ticker_listed_twice_with_different_facts_is_refused_by_name() -> None:
+    import pytest
+
+    from desk import lines
+    from lab import universe
+
+    untaxed = lines.Line("ZZZ", "LSE", "GBP", 1, lines.NO_TAX)
+    taxed = lines.Line("ZZZ", "LSE", "GBP", 1, lines.STAMP_DUTY)
+    elsewhere = lines.Line("ZZZ", "US", "USD", 1, lines.NO_TAX)
+
+    assert lines.one_each((untaxed,), (untaxed, elsewhere)) == (untaxed, elsewhere)
+    with pytest.raises(ValueError, match="ZZZ"):
+        lines.one_each((untaxed,), (taxed,))
+    held = lines.one_each(lines.POLLED_LINES, universe.UNIVERSE)
+    assert len(held) == len({(line.symbol, line.venue) for line in held})

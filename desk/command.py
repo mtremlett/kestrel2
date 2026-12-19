@@ -256,6 +256,7 @@ PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step as
 UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
+ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
 PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
@@ -306,13 +307,13 @@ def _tested(root: Path, today: date) -> str:
 
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
-    thing a morning step leans on is asked in turn and named, ready or not; none stops the
-    next. The drill and the day's check go on the desk's record, as a step's would. No order
-    is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
-    own checks, which no step asks again, or his phone's message not taken) halts buying under
-    the pre-flight's name; the next one whose phone and records probes each pass lifts that halt,
-    and no other, though another probe is NOT READY (O365); a probe that cannot ask (no key) has
-    not cleared it. NOT READY halts nothing: each step asks again."""
+    thing a morning step leans on is asked in turn and named, ready or not; none stops the next.
+    The drill and the day's check go on the desk's record, as a step's would. No order is sent,
+    and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
+    own checks, which no step asks again, his phone's message not taken, or no order test since
+    the last trading day) halts buying under the pre-flight's name; the next one whose phone,
+    records and order test probes each pass lifts that halt and no other, though another probe is
+    NOT READY (O365; no key, not cleared). NOT READY halts nothing: each step asks again."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         (PHONE, lambda: _phone(root, env, now)),
@@ -322,7 +323,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("the paper account", lambda: _account(root, now, desk.door)),
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
-        ("the order test", lambda: _tested(root, today)),
+        (ORDER_TEST, lambda: _tested(root, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
@@ -336,11 +337,11 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
             late += [wrong[-1]] * isinstance(why, Stale)
     head = f"PREFLIGHT {today:%a %d %b}: "
-    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE)
+    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE, ORDER_TEST)
     red = any(w.startswith(name) for w in wrong if w not in late for name in reds)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if {said.partition(":")[0] for said in ready} >= {PHONE, *dict(JOB_RECORDS)}:  # each passed
+    if {said.partition(":")[0] for said in ready} >= {PHONE, ORDER_TEST, *dict(JOB_RECORDS)}:
         for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")

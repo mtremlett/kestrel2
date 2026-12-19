@@ -1,7 +1,8 @@
 """goflat - GO FLAT (R-RUNNER-162), a second kill level: a flag file in the desk's folder
 halts all buying and cancels the buys working (halt.stop, by "go flat", the operator's alone
 to lift), and each step then
-sells every line held, on a venue that is open, through the one send path and its gate. Taking
+sells every line held, on a venue that is open, through the one send path and its gate, each
+side's shares under its own side's name so its own stop ends with them. Taking
 the flag away resumes nothing: only the operator's lift of that halt does. Paper only."""
 
 from __future__ import annotations
@@ -44,8 +45,7 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]
         return []
     lines, said = {line.symbol: line for line in TRADED}, []
     for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
-        if words := _held(root, broker, room, now, lines.get(symbol), symbol, shares):
-            said.append(words)
+        said += _held(root, broker, room, now, lines.get(symbol), symbol, shares)
     return said
 
 
@@ -57,24 +57,36 @@ def _held(
     line: Line | None,
     symbol: str,
     shares: int,
-) -> str | None:
-    """What is said of one held line: sold, or why it was not (None when nothing is held)."""
+) -> list[str]:
+    """What is said of one held line: sold, or why it was not (nothing when nothing is held)."""
     if shares < 0:
-        return f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"
+        return [f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"]
     if shares == 0:
-        return None
+        return []
     if line is None:
-        return f"{symbol}: {shares} shares held, not a traded line: not sold"
+        return [f"{symbol}: {shares} shares held, not a traded line: not sold"]
     if not venues.open_at(line.venue, now):
-        return (
+        return [
             f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, "
             "a market that is shut: sold at its next open, no order sent"
-        )
+        ]
     before = _before(line.venue, now.date())
-    sale = Sale(f"{before:%Y%m%d}-goflat-{symbol}", line, shares, session=before)
+    desk = f"{before:%Y%m%d}-goflat-{symbol}"
+    held = {side: book.own(root, {symbol: shares}, side).get(symbol, 0) for side in book.Side}
+    sales = [(desk, shares)]
+    #: two sides hold it, or the desk's order went and left shares: its id may be spent
+    if sum(n > 0 for n in held.values()) > 1 or any(f.order_id == desk for f in book.fills(root)):
+        sales = [
+            (desk if side is book.Side.DESK else f"{before:%Y%m%d}-{side.value}_goflat-{symbol}", n)
+            for side, n in held.items()
+        ]
+    return [_sold(root, broker, room, Sale(oid, line, n, session=before)) for oid, n in sales if n]
+
+
+def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
+    """What became of one sale."""
     try:
-        return (
-            f"{sale.order_id}: {book.send(root, broker, sale, room).filled} of {shares} shares sold"
-        )
+        filled = book.send(root, broker, sale, room).filled
     except (Stopped, Refused, placing.Unprotected) as refused:
         return str(refused)
+    return f"{sale.order_id}: {filled} of {sale.quantity} shares sold"
