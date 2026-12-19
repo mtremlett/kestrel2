@@ -690,3 +690,5 @@ Decided as the desk's mentor. `desk/store_fill.py` gives each held line's ended 
 
 ## 19 Dec: data-quality-broker-silence, what a lane can and cannot do
 His standing ruling: "always go with recommended". The ruling taken: runner ops. The claim lacks `docs/FAILURE_PATTERNS.md`, which no lane may change; the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become `desk/backfill.py` and `tests/unit/test_backfill.py` and the fix is reopened from 1b68873b. This session changes nothing for it.
+
+After the blind review of #6077: a day no source gives is kept by line in the store-fill notes and asked again once a day, even when a later day has landed. A walk cut short by the batch's time is named, goes on from where it stopped, and goes behind the lines not walked that day.

@@ -278,6 +278,47 @@ def test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_sam
     assert rig.rows[-1]["bars"] > 0
 
 
+def test_a_day_no_source_gave_is_asked_again_though_a_later_day_landed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, late, hole = Rig(tmp_path), line("ZZZ"), NIGHT.date() - timedelta(days=1)
+    rig.lines, rig.tiers, gone = {("US", "ZZZ"): late}, [set()], {hole}
+    rig.put(rig.long, "daily", late, hole - timedelta(days=1))
+
+    def given_day(_line: object, day: date) -> list[Bar]:
+        price = Decimal(100)
+        return [] if day in gone else [Bar(day, price, price, price, price, 100)]
+
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: given_day)
+    monkeypatch.setattr(backfill, "_archive", given_day)
+    rig.run()
+    assert hole not in {bar.day for bar in bars.daily(rig.hot, late)}
+    gone.clear()
+    rig.run(NIGHT + timedelta(days=1))
+    assert hole in {bar.day for bar in bars.daily(rig.hot, late)}
+
+
+def test_a_line_cut_short_by_the_time_is_named_and_the_next_batch_takes_the_others_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, asked = Rig(tmp_path), list[str]()
+    rig.lines, rig.tiers = {("US", s): line(s) for s in ("AAA", "ZZZ")}, [set()]
+    for one in rig.lines.values():
+        rig.put(rig.long, "daily", one, NIGHT.date() - timedelta(days=2))
+
+    def slow(one: Line, _day: date) -> list[Bar]:
+        asked.append(one.symbol)
+        rig.clock[0] += 1300
+        return []
+
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: slow)
+    monkeypatch.setattr(backfill, "_archive", lambda _line, _day: [])
+    rig.run()
+    assert asked == ["AAA"] and "cut short" in rig.notes()["refused"]["US/AAA/daily"]["why"]
+    rig.run()
+    assert asked == ["AAA", "ZZZ"]
+
+
 def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines(rig: Rig) -> None:
     """The first real batch, 14 Dec, spent its 25 pages on one line two years behind."""
     far, near = line("AAA"), line("ZZZ")

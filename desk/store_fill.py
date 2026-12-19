@@ -133,21 +133,21 @@ def dailies(
     now: datetime,
     until: float,
 ) -> int:
-    """Each held line's missing daily bars to its venue's last ended session, traded lines first,
-    by the one filler, asked once a day; a day no source gives is kept by name."""
-    owed_: list[tuple[Line, list[date]]] = []
-    stamp, landed = f" on {now.date()}", 0
-    for key in sorted(seen, key=lambda k: not any(k in t for t in given.tiers[:1])):
-        if key in given.known and DAILY in seen[key]:
-            last, to = seen[key][DAILY][0], f"to {due[key[0]]}{stamp}"
-            missing = venues.sessions(key[0], last + timedelta(1), due[key[0]])
-            if missing and notes["asked"].get("/".join((*key, DAILY))) != to:
-                owed_.append((given.known[key], list(missing)))
-    for line, wrote, named in backfill.bring(home, owed_, now, lambda: given.tick() > until):
-        name, landed = f"{line.venue}/{line.symbol}/{DAILY}", landed + wrote
-        notes["asked"][name] = f"to {due[line.venue]}{stamp}"
-        if named:
-            _note(notes, "refused", name, named, now)
+    """Missing daily bars, by the one filler: traded lines first, then those not walked today."""
+    kept, today = notes["daily"], now.date().isoformat()
+
+    def turn(key: Key) -> tuple[bool, bool]:
+        walked = kept.get("/".join((*key, DAILY)), {}).get("on") == today
+        return not any(key in t for t in given.tiers[:1]), walked
+
+    behind = [
+        (given.known[k], seen[k][DAILY][0], due[k[0]])
+        for k in sorted(seen, key=turn)
+        if k in given.known and DAILY in seen[k]
+    ]
+    landed, said = backfill.bring(home, behind, kept, now, lambda: given.tick() > until)
+    for name, why in said.items():
+        _note(notes, "refused", name, why, now)
     return landed
 
 
@@ -353,7 +353,7 @@ class Batch:
 def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) -> str:
     """One store batch, its words said after the pass's own: what the store owes in order, as many
     pages as its time holds, asked, written, rolled. `simcity`: it is on; `room`: seconds left."""
-    notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}}
+    notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
     with suppress(FileNotFoundError, ValueError):  # none yet, or cut short by a kill: ask anew
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
     venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
