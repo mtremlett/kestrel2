@@ -1281,16 +1281,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-buy-refused-on-a-hundredfold-price; outcome: fl; goal: FL; files: desk/day_send.py, tests/unit/test_day_send.py; evidence: his-2026-12-19; check: tests/unit/test_day_send.py::test_a_buy_on_a_price_a_hundred_times_the_days_before_is_refused_by_name_as_a_unit_fault}
 - [x] **Refused signals are counted by the rule that refused them, with how those lines then did**
       {id: money-refused-signals-tallied-by-rule; outcome: ag; goal: AG; files: desk/missed.py, tests/unit/test_missed.py; evidence: his-2026-12-19; check: tests/unit/test_missed.py::test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did}
-- [x] **A strategy is kept for the next day without deep-copying its memory, so every simulated day, night run and builder's test run is quicker, and a day's work still does not grow** Root-blocker row 227.
-      Replaces money-rules-kept-without-deep-copy.
-      Must be true: keeping each strategy's memory from one day to the next takes no deep copy of it, every strategy gives the same decision as one worked out afresh from the first day, and reading whose an order is costs no more each time the same order is read again.
-      Seen failing: on 19 December the copying took 14 to 18 seconds of each 79 to 91 second simulated world, 32,660 copies a world; the weekend's whole run stopped at its six-hour limit inside the same copying; the last two money cards spent 63 and 93 minutes being built. The first try removed the copy and failed the check that a day's work stays flat, 16,192 calls growing to 18,415: the copying had been hiding the repeated reading of old orders.
-      Done when: the test shows one more day of one line takes no deep copy and its decisions are the same when asked twice and when worked out afresh; the check that keeping a strategy costs the same however many days lie behind it still passes, and so does the check that a day's work does not grow with the days the desk has lived. Measured on main: 14 to 18 s of copying in a 79 to 91 s world at 2a2ecdf6. Tried on 93aea908 with the first try's kept work and each order's owner read once: 14,322 calls against 15,697, inside the tenth.
+- [x] **A strategy is kept for the next day without deep-copying its memory, so every simulated day, night run and builder's test run is quicker, and a day's work still does not grow**
       {id: money-rules-kept-without-deep-copy-recut; outcome: fl; goal: FL; files: desk/strategy.py, desk/strategy_parts.py, desk/orders.py, desk/book_fills.py, desk/day_parts.py, tests/unit/test_strategy.py; evidence: job-deep; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_deep_copies_nothing_and_answers_as_one_worked_afresh}
-- [x] **Every order sent keeps how its size was worked out** Root-blocker row 246, its size part.
-      Must be true: beside each order sent, the desk keeps once its shares, price, exchange rate, stop, cost in pounds and pounds at risk at the stop, so any day's size can be read back and checked.
-      Seen failing: on 19 December the standing-checks read found the size requirement only part proven: a size is worked out and its breakdown is kept nowhere.
-      Done when: the test shows an order sent and asked for again leaving exactly one record of its size, in a file of sizes beside the ledger, each figure the one the order was sized and costed on.
+- [x] **Every order sent keeps how its size was worked out**
       {id: money-order-size-breakdown-kept; outcome: fl; goal: FL; files: desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; evidence: his-2026-12-19; check: tests/unit/test_book.py::test_each_order_sent_keeps_once_how_its_size_came_to_be}
 - [ ] **A buy still resting unfilled counts toward the five lines the desk may hold** Found while proving root-blocker row 237.
       Must be true: a line with a buy sent and not yet filled counts as taken, so the lines held and the lines resting together never pass five, however late the broker fills.
@@ -2187,6 +2180,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: on 19 Dec the requirements register read found nothing that would notice a strategy written inside some other part of the desk, where the rule book and the nightly check would never see it.
       Done when: the test sees the real code pass with nothing named, then plants the same rule in two places that are not homes and three that are, and sees exactly the two named.
       {id: grid-no-rule-outside-its-home; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_no_trading_rule_is_written_outside_the_places_strategies_live}
+- [ ] **The wide search's board says why the first rung cannot judge a rule, so hundreds of refusals show their cause** Root-blocker row 236.
+      Must be true: the board's line of counts names the reason beside each refusal of this kind, counting rules refused for the same reason together, and no rule is judged any more loosely.
+      Seen failing: the board of 12 Dec refused 648 lines as ones the first rung cannot judge, and its counts did not say that each had no published rule on file.
+      Done when: the test hands the counts two rules with no published rule and one whose code differs from its rule, and reads each reason with its own count and no rule's name.
+      {id: grid-trawl-board-names-why-unjudged; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_name_why_the_first_rung_cannot_judge}
 
 ### The rungs lane's book
 
