@@ -102,7 +102,7 @@ def built() -> Iterator[Built]:
     rng = np.random.default_rng(7)
     cut = sum(d.year < 2015 for d in DAYS)
     drift = [0.0] * 10
-    drift[2], drift[9] = 0.0012, 0.0001
+    drift[2], drift[9] = 0.0016, 0.0001  # fund 2 clearly beats the market, fund 0
     sd = [0.01] * 9 + [0.001]
     sd[0] = 0.0
     prices = {}
@@ -350,4 +350,4 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "survival yes (limit 0.15)" in built.rows["strong"]
     assert "survival no (limit 0.15)" in built.rows["chance"]
     assert "survival no (limit 0.15)" in built.rows["idle"]
-    assert "7 rungs still to come" in built.rows["strong"]
+    assert "6 rungs still to come" in built.rows["strong"]
