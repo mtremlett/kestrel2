@@ -387,9 +387,21 @@ WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED)
 #: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
 #: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
 TRADED: tuple[Line, ...] = LINES
+
+
+def one_each(*lists: tuple[Line, ...]) -> tuple[Line, ...]:
+    """The lists joined, each ticker once on each market: entries alike in every fact become
+    one, and two that disagree are refused by the ticker's name, never one silently chosen."""
+    held: dict[tuple[str, str], Line] = {}
+    for line in (line for each in lists for line in each):
+        if held.setdefault((line.symbol, line.venue), line) != line:
+            raise ValueError(f"{line.symbol}: listed twice on {line.venue} with different facts")
+    return tuple(held.values())
+
+
 #: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
-POLLED_LINES = tuple(dict.fromkeys((*TRADED, *WATCHED, *STUDIED)))
+POLLED_LINES = one_each(TRADED, WATCHED, STUDIED)
 
 _BY_SYMBOL = {line.symbol: line for line in POLLED_LINES}
 #: The seven easily traded lines whose years of five- and one-minute bars are pulled (`python -m
