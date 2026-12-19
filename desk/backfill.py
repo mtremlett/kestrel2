@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -100,6 +100,26 @@ def fill(
             if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered
                 _keep_empty(path, line, day, asks, today)
     return wrote, named
+
+
+def bring(
+    home: Path,
+    owed: Sequence[tuple[Line, Sequence[date]]],
+    now: datetime,
+    late: Callable[[], bool],
+) -> Iterator[tuple[Line, int, str]]:
+    """Each line's ended sessions filled in turn while there is time: the line, the days written,
+    and the first day no source gave, in the sources' words. A line cut short is not told."""
+    asks = ordered(_broker(home, now), _archive)
+    for line, days in owed:
+        wrote, named = 0, list[str]()
+        for day in days:
+            if late():
+                return
+            today = max(now.date(), day + timedelta(1))  # an ended session is judged as closed
+            got, lost = fill(home / keeper.HOT, [(line, day)], asks, today)
+            wrote, named = wrote + len(got), named + lost
+        yield line, wrote, named[0] if named else ""
 
 
 def reset(

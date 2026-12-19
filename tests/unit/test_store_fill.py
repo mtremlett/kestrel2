@@ -15,11 +15,11 @@ from typing import Any
 
 import pytest
 
-from desk import archive, bars, history_write, listing, store_fill
+from desk import archive, backfill, bars, history_write, listing, store_fill
 from desk.lines import NO_TAX, Line
 from desk.rollup import Candle
 from desk.spans import Timed
-from desk.store import Refused
+from desk.store import Bar, Refused
 
 NIGHT = datetime(2026, 11, 25, 22, 0, tzinfo=UTC)  # a Wednesday, both sessions ended: due the 25th
 OLD = datetime(2026, 11, 2, 14, 30, tzinfo=UTC)
@@ -198,6 +198,14 @@ class Rig:
             return db.execute(sql, (ln.venue, ln.symbol, span)).fetchone()  # type: ignore[no-any-return]
 
 
+@pytest.fixture(autouse=True)
+def no_daily_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither source of a missing daily bar is reached unless a test says what it gives."""
+    gives_none = lambda _line, _day: Refused("not reached")  # noqa: E731
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: gives_none)
+    monkeypatch.setattr(backfill, "_archive", gives_none)
+
+
 @pytest.fixture
 def rig(tmp_path: Path) -> Rig:
     made = Rig(tmp_path)
@@ -247,6 +255,27 @@ def test_a_session_is_asked_for_only_once_its_daily_bar_is_held_and_then_it_land
     assert [f for _, f in rig.asked] == ["30m"] and rig.rows[-1]["bars"] > 0
     rig.run(NIGHT + timedelta(hours=9))
     assert rig.asked == []
+
+
+def test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_same_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path)
+    late, before = line("ZZZ"), NIGHT.date() - timedelta(days=1)
+    rig.lines, rig.tiers = {("US", "ZZZ"): late}, [set()]
+    rig.put(rig.long, "daily", late, before)
+    rig.put(rig.long, "30m", late, datetime.combine(before, time(20, 30), UTC))
+
+    def given_day(_line: object, day: date) -> list[Bar]:
+        price = Decimal(100)
+        return [Bar(day, price, Decimal(130), price, price, 100)]
+
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: given_day)
+    monkeypatch.setattr(backfill, "_archive", given_day)
+    rig.run()
+    assert NIGHT.date() in {bar.day for bar in bars.daily(rig.hot, late)}
+    assert [frame for _, frame in rig.asked] == ["30m"]
+    assert rig.rows[-1]["bars"] > 0
 
 
 def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines(rig: Rig) -> None:

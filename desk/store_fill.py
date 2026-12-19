@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from desk import archive, bars, history_write, listing, quality, venues
+from desk import archive, backfill, bars, history_write, listing, quality, venues
 from desk.history import Got
 from desk.lines import Line
 from desk.spans import DAILY, EPOCH, SPANS, Timed
@@ -122,6 +122,33 @@ def owed(
                     ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
                 )
     return [want for _, want in sorted(out, key=lambda x: x[0])]
+
+
+def dailies(
+    home: Path,
+    seen: Seen,
+    due: Mapping[str, date],
+    given: Given,
+    notes: dict[str, Any],
+    now: datetime,
+    until: float,
+) -> int:
+    """Each held line's missing daily bars to its venue's last ended session, traded lines first,
+    by the one filler, asked once a day; a day no source gives is kept by name."""
+    owed_: list[tuple[Line, list[date]]] = []
+    stamp, landed = f" on {now.date()}", 0
+    for key in sorted(seen, key=lambda k: not any(k in t for t in given.tiers[:1])):
+        if key in given.known and DAILY in seen[key]:
+            last, to = seen[key][DAILY][0], f"to {due[key[0]]}{stamp}"
+            missing = venues.sessions(key[0], last + timedelta(1), due[key[0]])
+            if missing and notes["asked"].get("/".join((*key, DAILY))) != to:
+                owed_.append((given.known[key], list(missing)))
+    for line, wrote, named in backfill.bring(home, owed_, now, lambda: given.tick() > until):
+        name, landed = f"{line.venue}/{line.symbol}/{DAILY}", landed + wrote
+        notes["asked"][name] = f"to {due[line.venue]}{stamp}"
+        if named:
+            _note(notes, "refused", name, named, now)
+    return landed
 
 
 def gentle(now: datetime, simcity: bool) -> str | None:
@@ -255,10 +282,8 @@ class Batch:
         """What the broker refused or left empty, asked once of the archive for the line and span:
         its bars go in under their own source; a span it cannot reach, or refuses, is kept."""
         line, frame = page.cell.line, page.frame
-        name, first = (
-            f"{line.venue}/{line.symbol}/{frame}",
-            (self.now - archive.SHORT_REACH[frame]).date(),
-        )
+        name = f"{line.venue}/{line.symbol}/{frame}"
+        first = (self.now - archive.SHORT_REACH[frame]).date()
         if (line, frame) in self.archived or self.spared or self.late():
             return
         self.archived.add((line, frame))
@@ -272,21 +297,14 @@ class Batch:
                 archive.Refusing.__name__
             )  # no more asks this batch
             return
-        home = self.home / bars.LIVE
 
         def keep(one: Line, span: str, bits: Sequence[Timed]) -> int:
-            with bars.writing(home, bars.Source.BACKFILL) as round_:
+            with bars.writing(self.home / bars.LIVE, bars.Source.BACKFILL) as round_:
                 return round_.timed(one, span, bits)
 
         today = (self.now + timedelta(1)).date()
-        self.put(
-            page,
-            [b for b in got if b.start.date() >= page.since],
-            1,
-            keep,
-            (page.since, today),
-            "archived",
-        )
+        new = [b for b in got if b.start.date() >= page.since]
+        self.put(page, new, 1, keep, (page.since, today), "archived")
 
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
@@ -341,20 +359,25 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
     due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
     seen, small = scan(home, due), gentle(now, simcity)
-    todo = owed(seen, due, given, notes, now.date())
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
+    until, brought = given.tick() + budget, 0
+    if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
+        seen = scan(home, due)
+    todo = owed(seen, due, given, notes, now.date())
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
     wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
+    daily = f"; {brought} daily bars brought" if brought else ""
     if budget < 60 or not wants:
-        return say(seen, given, len(todo)) + ("; the pass left no time" if wants else "")
+        given.notes.write_text(json.dumps(notes), "utf-8")
+        return say(seen, given, len(todo)) + daily + ("; the pass left no time" if wants else "")
     asked = [w for w in wants if w.frame != "roll"]  # a roll asks the broker nothing
     units = _said(given, home, now, asked, notes)
     asks = given.plan([w for w in asked if w.line.symbol in units], now)
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
     last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
-    b = Batch(given, home, now, notes, row, units, last, given.tick() + budget)
+    b = Batch(given, home, now, notes, row, units, last, until)
     b.sent.update(a.cell for a in asks)
     try:
         given.fetch(asks, b.answer, open_, b.late)
@@ -365,9 +388,13 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
     given.record(row)
     more = f"; ENDED: {row['ended']}" if b.ended else ""
-    return say(after, given, row["left"]) + (
-        f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
-        f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
-        f"{row['bars']} bars landed, {row['archived']} from the archive, "
-        f"{row['unvouched']} unvouched, {row['rolled']} rolled{more}"
+    return (
+        say(after, given, row["left"])
+        + daily
+        + (
+            f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
+            f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
+            f"{row['bars']} bars landed, {row['archived']} from the archive, "
+            f"{row['unvouched']} unvouched, {row['rolled']} rolled{more}"
+        )
     )
