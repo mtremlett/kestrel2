@@ -2147,6 +2147,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: the run of 18 Dec started at 06:54 and asked its first cell at 13:40, 6 hours 46 minutes with nothing said.
       Done when: the test starts a pass on two planted lines, stops it where the trials would be entered, and finds the first message already said when the plan is begun and the second said before the trials.
       {id: grid-trawl-planning-says-where-it-is; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_says_on_stderr_when_planning_begins_and_ends_before_any_worker_starts}
+- [ ] **Each night every strategy is asked for its signals, and one that fires nothing or crashes three nights running is red by name** Root-blocker row 248, its nightly smoke test: the list and the count of nights; feeding it real prices each night is a later step.
+      Must be true: a night's check asks every strategy in the rule book, lists by name those that gave no signal and those that crashed with what they said, keeps that night on record, and marks red any that has been on either list three nights running. A night run twice counts once, and a strategy that fires again is no longer red.
+      Seen failing: on 19 Dec the requirements register read found no nightly list of strategies that fire nothing or crash, so a strategy could be dead for weeks and read the same as one with nothing to buy.
+      Done when: the test plants one silent and one crashing strategy among all the rule book's and sees both listed on the first night, neither red until the third night, no red from one night run three times, and both cleared on the night they fire again.
+      {id: grid-nightly-emission-smoke; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, manifest/grid.toml, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_a_strategy_silent_or_crashing_three_nights_running_is_red_by_name}
 
 ### The rungs lane's book
 
