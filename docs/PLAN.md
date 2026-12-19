@@ -2781,39 +2781,21 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-verdict-for-a-pooled-line; outcome: ag; evidence: his-2026-12-12; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_pooled_line_is_asked_no_folds_weather_shuffle_or_plateau}
 - [x] **A set says its rules are judged on the pool, and its cells are judged so**
       {id: rungs-plan-says-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder.py, lab/ladder_pool.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read}
-- [x] **Sets EPON and LEV are judged on the pool** Root: their plans (`ladder_set_epon.EPON`, `ladder_set_lev.LEV`) do not say so. They do. Gate: a planted set's pooled
-      rows equal the ones before, byte for byte. A pass begun after it lands is the quick one. A6 blind review.
+- [x] **Sets EPON and LEV are judged on the pool**
       {id: rungs-epon-lev-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-plan-says-pooled; files: lab/ladder_set_epon.py, lab/ladder_set_lev.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less}
-- [x] **A worker builds a rule's pool once, however many slices of it come** (with the next two replaces rungs-pass-share-by-share, whose own files could not hold it; red
-      record: EPON idle on weekly_reversal_jegadeesh, 1,938 lines, over an hour.) Root: `ladder_pool._group` (`lab/ladder_pool.py:426`) makes a fresh `ladder.Shared` a
-      slice, so each reads, judges and hashes every line of the rule again. The worker keeps the last rule's and drops it at the next rule. Rows equal, byte for byte. A6
-      blind review.
+- [x] **A worker builds a rule's pool once, however many slices of it come**
       {id: rungs-worker-keeps-its-rules-pool; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_two_slices_of_one_rule_on_one_worker_build_its_pool_once}
-- [x] **A long rule is cut fine, so no worker idles while its lines wait** Root: `_read` cuts a rule into exactly as many slices as workers (`_slices(task, pool.size)`,
-      `lab/ladder_pool.py:521`) and waits for the slowest, the others idle. Four slices a worker, taken as each comes free; rows in the same order. A6 blind review.
+- [x] **A long rule is cut fine, so no worker idles while its lines wait**
       {id: rungs-long-rule-in-small-slices; outcome: ag; evidence: his-2026-12-12; after: rungs-worker-keeps-its-rules-pool; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_rule_with_one_slow_line_leaves_no_worker_idle_while_lines_wait}
-- [x] **A slow pass says so** (his "in gates, in goals, in loops, so we do not forget"; root-blocker row 97.) Root: the heartbeat (`ladder_pool.Heart`) gives no speed, so
-      a slow pass is seen only by hand. It says cells an hour; a pass under 59,000 (39,674 measured beside a pass on 4 workers) says SLOW in its counts line, which its
-      table prints.
+- [x] **A slow pass says so**
       {id: rungs-slow-pass-says-so; outcome: ag; evidence: his-2026-12-12; after: rungs-long-rule-in-small-slices; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_pass_under_its_floor_says_slow_and_one_over_it_does_not}
-- [x] **A rule that names its weather is pooled on that weather's trades alone, and its market over the same days** the ladder's pool ignores the filter that landed in #5035 (no caller of `basket.weathered`)
+- [x] **A rule that names its weather is pooled on that weather's trades alone, and its market over the same days**
       {id: rungs-pool-keeps-its-weather; outcome: ag; files: lab/ladder_table.py, lab/ladder_set_simple.py, tests/unit/test_lab_ladder_table.py; evidence: his-2026-12-12, REG-01; check: tests/unit/test_lab_ladder_table.py::test_a_basket_whose_rule_names_a_weather_pools_only_that_weathers_trades}
-- [x] **Set SIMPLE runs on EPON's lines on its own register, the triple EMA stack judged only in up days, a changed weather counted as a new trial** nothing can run SIMPLE today (`lab/ladder_sets.py:62-74` has no entry for it) Met on main: the door by #5188, the up days by #5176, a changed weather a new trial by `looks` (`tests/unit/test_lab_weather.py:168`).
+- [x] **Set SIMPLE runs on EPON's lines on its own register, the triple EMA stack judged only in up days, a changed weather counted as a new trial**
       {id: rungs-rule-judged-in-its-weather; outcome: ag; files: lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_basket.py; evidence: his-2026-12-12, REG-01; after: rungs-pool-keeps-its-weather; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}
-- [x] **The grid's 18 ranged strategies with no worked answers on file are proven, so one that wins can go to the ladder** (RUNGS; his Sat 12 Dec "All found strategies should
-      automatically go on to be ladder tested fully"; STR-12; red record: the first hand run of `lab.trawl`, 12 Dec, refused 18 of 42 rows with "no published rule on file", near
-      three quarters of its cells). Root: `published.proven` looks a rule up in two books, and his own list of 29 Nov is in neither, though each row of `lab/catalogue.toml` carries
-      its worked cases. A third book, `lab/published_spec.py`, gives each of them its source in words (his list, or the author where one is known) and its known trades worked by
-      hand from the rule's own words, never read off the engine. The gate itself does not move: the desk's engine and the cell must both give those trades. `lab/cell.py` and
-      the blocks are not touched. Gate, written first: every ranged daily row of the spec book is proven; a planted row whose worked trade is one bar out is refused by name.
-      A6 blind review. Model: opus.
+- [x] **The grid's 18 ranged strategies with no worked answers on file are proven, so one that wins can go to the ladder**
       {id: rungs-grid-rows-proven; outcome: ag; evidence: his-2026-12-12, STR-12; files: lab/published.py, lab/published_spec.py, manifest/rungs.toml, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_every_ranged_row_of_the_grid_is_proven_on_its_worked_trades}
-- [x] **A leveraged fund has a daily history through 2000 and 2008, made once from its index fund and checked against the real one** (his Sat 12 Dec "make use of leveraged ETFs to help
-      us get to this goal"; STR-18; the first half of the card set aside at 12:51 as two sessions' work). Root: the real funds start in 2010, so no test of one has met a crash that
-      halves an index twice. `lab/leveraged.py`, data in and data out: the fund's multiple of each day's move, less its yearly fee and the cost of borrowing (multiple less one, at
-      `lab/bills.py`'s short rate and a spread), for 3x and 2x QQQ and SPY from the index fund's first bar. It is named as modelled and is never a line the desk can buy.
-      Measured 12 Dec outside the repository: 37.3% a year beside TQQQ's real 37.5% since 2010, 29.9% beside UPRO's 29.5% since 2009. Gate, written first: the modelled
-      fund is within one point a year of the real one over the days both have, or it is refused; no day reads a later close. Nothing the ladder runs is touched. A6 blind review.
+- [x] **A leveraged fund has a daily history through 2000 and 2008, made once from its index fund and checked against the real one**
       {id: rungs-leveraged-history; outcome: ag; evidence: his-2026-12-12, STR-18; files: lab/leveraged.py, manifest/rungs.toml, tests/unit/test_lab_leveraged.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused}
 - [x] **Set LEV tries each of its six rules under its own exit and under each of his three stops, 24 rules in all, each a counted trial**
       {id: rungs-lev-stops-by-name; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_set_lev.py; check: tests/unit/test_lab_ladder_set_lev.py::test_each_lev_rule_is_named_under_its_own_exit_and_each_of_his_three_stops}
@@ -3040,6 +3022,21 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Done when: the test named in check: plants one such row beside the usual ladder and grid cells and sees two resampled, one that could not be, and 3AMD named.
       goal: AG
       {id: rungs-montecarlo-unlisted-line-named; outcome: ag; goal: AG; evidence: job-montecarlo; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_cell_on_a_line_no_list_holds_is_a_named_fault_and_the_other_cells_go_on}
+- [ ] **The judge's promised pass rates are again proven on as many markets as they were fixed on** Root-blocker row 230. The rungs lane is halted by the daily audit on this.
+      Must be true: the size, survival and walk-forward rates are each judged on the full number of planted markets they were fixed on, with the same rates and no mark moved. Time on the check is won some other way, never with fewer markets.
+      Seen failing: 19 Dec, the audit halted the lane: a speed change of 18 Dec cut the sizing markets from 200 to 60, the survival markets from 20 to 10 and the walk-forward markets to half.
+      Done when: the test named in check: finds all three rates judged on their full counts again, and those three slow cases pass on them.
+      {id: rungs-judge-rates-on-their-full-samples; outcome: ag; goal: AG; evidence: his-2026-12-18; files: tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_samples.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_samples.py::test_the_frozen_rates_are_judged_on_every_market_they_were_fixed_on}
+- [ ] **Each winner of the wide search is put to the new ladder, at a luck bar set by how many settings the search tried** Root-blocker row 235. This box is the route and the bar; reading a winner's real prices from the store is the box after it, and none reaches the desk by this one.
+      Must be true: every single-line winner on the search's board gets the new ladder's answer, its luck bar raised by that winner's own count of tries, and the old ladder is not asked.
+      Seen failing: 19 Dec, the winners board is read only by the old ladder, stopped by his order of 13 Dec, so no winner reaches any judge.
+      Done when: the test named in check: plants a winner with a hundred thousand tries and no edge, sees it judged at that higher bar and refused.
+      {id: rungs-judge-takes-the-trawl-winners; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/judge_trawl.py, lab/judge_final.py, tests/unit/test_lab_judge_trawl.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_trawl.py::test_each_trawl_winner_is_judged_by_the_new_ladder_at_the_mark_its_own_tries_set}
+- [ ] **A second, simple judge sizes each trade by the chance its signal works, learnt from past trades and judged on unseen ones** Re-cuts the set-aside rungs-trades-sized-by-their-chance-recut, whose check could not be run because the second judge did not yet exist. The first build, in a closed pull request, was approved by its blind review and was blocked only by a cost check since mended.
+      Must be true: the second judge reads only what was known at each trade's moment and is fitted on the earlier trades alone. Its sizing is shown beside the rule's own and never reaches the desk until it passes the ladder.
+      Seen failing: 17 Dec, a rule won 52% to 60% of its trades, each the same size; 19 Dec, the re-cut was set aside with no second judge on main.
+      Done when: the test named in check: plants a rule whose wins come mostly on one kind of morning and sees the sized book beat the flat one on unseen trades.
+      {id: rungs-second-judge-sizes-by-chance; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/meta_label.py, tests/unit/test_lab_meta_label.py, manifest/rungs.toml; check: tests/unit/test_lab_meta_label.py::test_a_rule_whose_wins_come_on_one_kind_of_morning_is_better_sized_out_of_sample}
 
 ## Phase 5 — the edge
 
