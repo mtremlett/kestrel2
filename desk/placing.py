@@ -137,6 +137,15 @@ def _withdrawn(report: Report, wait: int, order: Order | Sale) -> Report:
     return replace(report, reason=why)
 
 
+def _unanswered(report: Report, last: str | None, wait: int, order: Order | Sale) -> Report:
+    """An order met with silence, as it is told: one the broker found working and cancelled
+    for the desk is withdrawn (_withdrawn); a sale over as "Filled" has no reason, for it is
+    kept only if the account agrees it filled whole."""
+    if last == "Filled" and isinstance(order, Sale):
+        return replace(report, reason=None)
+    return _withdrawn(report, wait, order) if last in GONE else report
+
+
 def _rest(wire: BinaryIO, send: paper.Send, listed: Listing, stop: Stop, door: paper.Door) -> None:
     """Send a stop to sell over an open connection, alone, and read until the broker says it
     holds it. One it ends instead is an error with its notices; so are silence and a hang-up."""
@@ -242,13 +251,11 @@ class Paper:
             )
             silent = last is None
             if silent:
-                last = self._cancelled_in_silence(number, ref, isinstance(order, Sale))
+                last = self._cancelled_in_silence(number, order)
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
-            if (
-                silent and last in GONE
-            ):  #: the broker found it working, and cancelled it for the desk
-                report = _withdrawn(report, _wait(self._door), order)
+            if silent:
+                report = _unanswered(report, last, _wait(self._door), order)
             moved = sum(fill.quantity for fill in report.fills)
             held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
             if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):
@@ -268,21 +275,23 @@ class Paper:
             return report
         return replace(report, reason=f"{report.reason}; it said: {'; '.join(notices)}")
 
-    def _cancelled_in_silence(self, number: str, ref: str, sale: bool) -> str:
+    def _cancelled_in_silence(self, number: str, order: Order | Sale) -> str:
         """The broker's last word of an order the desk cancelled after its wait; the cancel met
         with no answer is settled by the account (_settled_by_account)."""
         try:
-            return self._ended({number: ref}).require()[number]
+            return self._ended({number: order.order_id}).require()[number]
         except TimeoutError as unanswered:
-            return self._settled_by_account(ref, unanswered, sale)
+            return self._settled_by_account(order, unanswered)
 
-    def _settled_by_account(self, ref: str, silence: TimeoutError, sale: bool) -> str:
+    def _settled_by_account(self, order: Order | Sale, silence: TimeoutError) -> str:
         """A cancel the broker gave no answer to, settled by reading the account again: the
         order among the day's ended ones is gone (its state is given); one still working is
-        Disconnected, its note kept so the next step cancels it, the kill switch left off; one
-        the broker cannot account for is the silence raised, a true unknown. A SALE still working
+        Disconnected, its note kept so the next step cancels it, the kill switch left off; a
+        sale the day's fills come to in full is "Filled"; any other the broker cannot account
+        for is the silence raised, a true unknown. A SALE still working
         is the silence raised too: its stop was cancelled and is put back for all the shares, so
         it is cancelled at once (the switch), never left beside that stop."""
+        ref, sale = order.order_id, isinstance(order, Sale)
         if any(o.ref == ref and o.state not in OVER for o in self._orders().unsettled):
             if sale:
                 raise silence
@@ -293,6 +302,9 @@ class Paper:
         for ended in reports.ended(self._door):
             if ended.ref == ref:
                 return ended.state
+        told = self.report(ref) if sale else None
+        if told and -sum(f.quantity for f in told.fills) == order.quantity:
+            return "Filled"
         raise silence
 
     def _cleared(self, order: Order | Sale) -> tuple[Listing, Stop | None]:
