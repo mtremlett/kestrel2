@@ -269,3 +269,15 @@ def test_a_studied_line_whose_hour_bars_stop_before_the_day_is_named_left_out_an
     for line in LEVERED:
         if line != gone:
             assert sum(line.symbol in w and "supertrend" in w for w in lines) == 2
+
+
+def test_five_of_the_fifty_take_one_share_paper_orders_each_week_and_ten_weeks_take_every_one_once() -> (  # noqa: E501 the named check
+    None
+):
+    monday = date(2026, 12, 14)
+    weeks = [shadow.five(monday + timedelta(weeks=n)) for n in range(10)]
+    assert all(len(week) == 5 for week in weeks)
+    assert sorted(name for week in weeks for name in week) == sorted(shadow.fifty())
+    assert all(shadow.five(monday + timedelta(days=d)) == weeks[0] for d in (4, 6, 70))
+    with pytest.raises(ValueError, match="2026-12-13"):
+        shadow.five(date(2026, 12, 13))

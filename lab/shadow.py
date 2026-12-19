@@ -64,6 +64,15 @@ def fifty() -> tuple[str, ...]:
     return (*twenty(), *more[:30])
 
 
+def five(day: date) -> tuple[str, ...]:
+    """The five of the fifty on one-share paper orders in `day`'s week, ten weeks a turn. A
+    machinery test only, never evidence for the ladder. A day before `FIRST_DAY` is refused."""
+    if day < FIRST_DAY:
+        raise ValueError(f"no five on {day}: the first week starts {FIRST_DAY}")
+    start = (day - FIRST_DAY).days // 7 % 10 * 5
+    return fifty()[start : start + 5]
+
+
 def fifty_rules() -> dict[str, Callable[[], Rule]]:
     """The fifty, by name, each a maker of a fresh rule."""
     made = twenty()
