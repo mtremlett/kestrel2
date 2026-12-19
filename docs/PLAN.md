@@ -2185,6 +2185,16 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-nightly-emission-smoke; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, manifest/grid.toml, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_a_strategy_silent_or_crashing_three_nights_running_is_red_by_name}
 - [x] **The wide search's board says how many it refused for each cause, so hundreds refused for one reason are seen at once**
       {id: grid-trawl-board-counts-its-causes; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_say_how_many_were_refused_by_each_cause}
+- [ ] **The nightly strategy check is run by one command on the stored daily prices, and names the silent, the crashed and the red** Root-blocker row 248, the nightly smoke test's next step; setting it on the night's timetable is a later step.
+      Must be true: one command asks every strategy decided on daily bars for its changes of position over the desk's stored daily prices, keeps the night on record under its date, prints the silent, the crashed and the red by name, and ends in failure when any is red. A strategy decided on shorter bars is named as not asked, never silent or red.
+      Seen failing: on 19 Dec the check had landed but nothing gives it a price or runs it, so no strategy has ever been asked and a dead one would still read like one with nothing to buy.
+      Done when: the test plants stored prices and four strategies (one that trades, one silent, one crashing, one on five-minute bars), runs the command for three nights, sees the silent and crashed listed each night, the five-minute one named as not asked, no red until the third night, and then a failing end naming both.
+      {id: grid-nightly-emission-on-stored-prices; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_the_nights_command_asks_every_daily_rule_on_stored_prices_and_names_the_red}
+- [ ] **A trading rule written outside the places strategies live is found and named** Root-blocker row 248, the one-strategy-home requirement: the scan only; no strategy moves.
+      Must be true: a scan of the desk's and the lab's code names every trading rule written anywhere but the places strategies live today, and on the code as it stands it names none.
+      Seen failing: on 19 Dec the requirements register read found nothing that would notice a strategy written inside some other part of the desk, where the rule book and the nightly check would never see it.
+      Done when: the test sees the real code pass with nothing named, then plants the same rule in two places that are not homes and three that are, and sees exactly the two named.
+      {id: grid-no-rule-outside-its-home; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_no_trading_rule_is_written_outside_the_places_strategies_live}
 
 ### The rungs lane's book
 
