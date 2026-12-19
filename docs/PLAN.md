@@ -2185,6 +2185,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: on 19 Dec the requirements register read found nothing that would notice a strategy written inside some other part of the desk, where the rule book and the nightly check would never see it.
       Done when: the test sees the real code pass with nothing named, then plants the same rule in two places that are not homes and three that are, and sees exactly the two named.
       {id: grid-no-rule-outside-its-home; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_no_trading_rule_is_written_outside_the_places_strategies_live}
+- [ ] **The wide search's board says why the first rung cannot judge a rule, so hundreds of refusals show their cause** Root-blocker row 236.
+      Must be true: the board's line of counts names the reason beside each refusal of this kind, counting rules refused for the same reason together, and no rule is judged any more loosely.
+      Seen failing: the board of 12 Dec refused 648 lines as ones the first rung cannot judge, and its counts did not say that each had no published rule on file.
+      Done when: the test hands the counts two rules with no published rule and one whose code differs from its rule, and reads each reason with its own count and no rule's name.
+      {id: grid-trawl-board-names-why-unjudged; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_name_why_the_first_rung_cannot_judge}
 
 ### The rungs lane's book
 
