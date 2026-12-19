@@ -571,6 +571,9 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backup-restored-each-night; outcome: fl; evidence: his-2026-12-17; after: data-backup-keeps-two; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_named}
 - [x] **The store fill brings missing daily bars first**
       {id: data-store-fill-brings-the-daily-first; outcome: fl; goal: enabler; evidence: job-store-hot-red2-1103810719; files: desk/store_fill.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_same_pass}
+- [ ] **A lower-ranked price feed never takes the place of the broker's own bar, at any bar size (root-blocker row 253)** Must be true: the price feeds are ranked in one recorded place, the broker first, and the one writer keeps the broker's bar when the free archive offers another for the same moment, short bars as well as daily ones. The archive still fills a moment that holds nothing, and the broker still replaces an archive bar. Seen failing: 19 Dec, on main: a five-minute bar held from the broker at a close of 600 was replaced by the archive's 603 for the same moment. Done when: the test named shows the broker's bar kept against the archive, the empty moment beside it filled, the broker replacing an archive bar, and the recorded ranking naming the broker first.
+      goal: FL
+      {id: data-feeds-ranked-broker-first; outcome: fl; goal: FL; evidence: his-2026-12-19; files: desk/bars.py, desk/bars_form.py, desk/bars_schema.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_lower_ranked_feed_never_takes_the_place_of_the_brokers_bar}
 
 ## Phase 2 — the money path, in simulation
 
