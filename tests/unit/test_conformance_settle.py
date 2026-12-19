@@ -307,3 +307,36 @@ def test_the_486_nvda_a_died_run_left_are_booked_from_its_own_run_never_from_the
     said = conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
     assert book.positions(root) == {"NVDA": 486}
     assert any("NVDA" in s and "486" in s for s in said)
+
+
+def test_the_one_vusa_a_run_died_buying_is_booked_from_its_accepted_buy_and_a_clean_line_is_not(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """15 Dec 08:57: a London run sent its zoo's one-share VUSA buy, the broker accepted it, and
+    the run died before any fill was kept; the next run cancelled its stop, so the broker holds
+    1 VUSA on no book under no stop. The run's own trail is the proof: that share is booked.
+    VUAG, whose last run ended clean, is left for the day's check to name."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    at = "2026-12-14T14:19:00+00:00"
+    trail: list[tuple[str, ...]] = [("order_id", "event", "at", "shares")]
+    for symbol, run, big in (("VUSA", "lse1418", ("348", "99")), ("VUAG", "lse1420", ("40",))):
+        for step in ("conf1", "conf2", "zoo_conf4", "zoo_conf5"):
+            trail.append((f"20261211-{step}{run}-{symbol}", "fill", at, "1"))
+        for n in big:
+            trail.append((f"20261211-conf3{run}-{symbol}", "fill", at, n))
+        whole = str(sum(int(n) for n in big))
+        trail.append((f"20261211-conf9{run}-{symbol}", "fill", at, whole))
+    died, then = "20261214-zoo_conf4lse0857-VUSA", "2026-12-15T08:57:52+00:00"
+    trail += [(died, "sent", then, ""), (died, "accepted", then, "")]
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 21, 9, 5, tzinfo=UTC)
+    both = (
+        paper.Holding("DU1", "VUSA", "STK", "GBP", Decimal(1)),
+        paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(1)),
+    )
+    account, quiet = paper.Account(both, ()), SimpleNamespace(fills=lambda: ())
+    said = conformance._caught_up(root, quiet, account, paper.Door(223), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"VUSA": 1}
+    assert any("VUSA" in s for s in said)
