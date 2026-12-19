@@ -13,6 +13,7 @@ from enum import Enum
 from pathlib import Path
 
 from desk import book, day_money, halt, venues
+from desk.book_fills import carried_on
 from desk.book_parts import Rows, read_once
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
@@ -279,7 +280,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
     counts them alone, so neither spends the other's."""
     fills = book.fills(root)
     kept = records(root)
-    old = any(r.own is None and r.zoo is None for r in kept)  #: only these need the trips
+    old = any(True for r in kept if r.own is None and r.zoo is None)  #: only these need the trips
     made = _zoo_made(root) if old and any(is_zoo(f.order_id) for f in fills) else {}
     iso, this = day.isocalendar()[:2], list[Loss]()
     for r in reversed(kept):  #: in day order: the week's are read back from the last
@@ -320,11 +321,24 @@ def _fall(
     text = file.read_text("utf-8").strip() if file.exists() else ""  # bounded: one date, his hand
     since = _release(text) if text else date.min
     since = since if since <= day else date.min  # a release not yet given lifts nothing
-    total = peak = Decimal(0)
-    for r in kept if not zoo else ():
-        if r.day >= since:
-            total += _part(r, False, made)
-            peak = max(peak, total)
+    if zoo:
+        return Decimal(0)
+
+    def more(run: tuple[Decimal, Decimal], new: Sequence[Record]) -> tuple[Decimal, Decimal]:
+        total, peak = run
+        for r in new:
+            if r.day >= since:
+                total += _part(r, False, made)
+                peak = max(peak, total)
+        return total, peak
+
+    def fresh(all_kept: Sequence[Record]) -> tuple[Decimal, Decimal]:
+        return more((Decimal(0), Decimal(0)), all_kept)
+
+    #: carried on from yesterday's records; old ones are split by the trips, so summed afresh
+    total, peak = (
+        fresh(kept) if made else carried_on(("fall", root, since), tuple(kept), fresh, more)
+    )
     return peak - total
 
 

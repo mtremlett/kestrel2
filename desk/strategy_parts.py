@@ -4,13 +4,28 @@ and gives them to its callers; a pure move, with no change of behaviour."""
 
 from __future__ import annotations
 
+import copy
 from collections import deque
 from decimal import Decimal
+from typing import TypeVar
 
 ZERO = Decimal(0)
+_Thing = TypeVar("_Thing")
 
 
-class _Window:
+def forked(thing: _Thing) -> _Thing:
+    """A twin that steps on alone: each thing it holds copied one deep, an indicator in the same
+    way, the prices themselves shared, as a price never changes."""
+    twin = object.__new__(type(thing))
+    twin.__dict__.update({name: copy.copy(value) for name, value in vars(thing).items()})
+    return twin
+
+
+class _Part:
+    __copy__ = forked
+
+
+class _Window(_Part):
     """The last `size` values and their sum."""
 
     def __init__(self, size: int) -> None:
@@ -44,7 +59,7 @@ class _Window:
         return min(self._values)
 
 
-class _Wilder:
+class _Wilder(_Part):
     """Wilder's smoothing: the plain average of the first `size` values, then each new value
     weighted 1/`size`. None until it has `size` values."""
 
