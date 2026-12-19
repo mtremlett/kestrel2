@@ -69,18 +69,67 @@ Finals = dict[str, tuple[judge_final.Final, ...]]  #: a kind of planted strategy
 SHORT_KINDS = {"none": (0.0, False), "rides": (0.0, True), "edge": (1.0, False)}  #: sharpe, a ride
 
 
-def short_finals() -> Finals:
-    """The whole ladder's final answer for each kind's planted strategy on each short market of
-    the seeds its frozen rates were measured on, a crash named in each."""
-    years, out = judge_final.SHORT_YEARS, {}
-    for kind, (sharpe, ride) in SHORT_KINDS.items():
-        got = []
-        for seed in judge_final.SHORT_SEEDS:
-            strategy, named = judge_final.crashed(seed, sharpe, years)
-            strategy = judge_final.riding(seed, years) if ride else strategy
-            got.append(judge_final.answer(strategy, named, seed))
-        out[kind] = tuple(got)
-    return out
+Ask = Callable[[str, int], judge_final.Final]  #: a kind of planted strategy, a seed -> its answer
+
+
+class Run(NamedTuple):
+    """The whole ladder's answers for every kind of planted strategy, and each fault said aloud."""
+
+    finals: Finals
+    faults: tuple[str, ...]
+
+
+def short_answer(kind: str, seed: int) -> judge_final.Final:
+    """The whole ladder's final answer for one kind's planted strategy on one seed's short market,
+    a crash named in it."""
+    sharpe, ride = SHORT_KINDS[kind]
+    years = judge_final.SHORT_YEARS
+    strategy, named = judge_final.crashed(seed, sharpe, years)
+    strategy = judge_final.riding(seed, years) if ride else strategy
+    return judge_final.answer(strategy, named, seed)
+
+
+def whole(
+    seeds: range = judge_final.SHORT_SEEDS, ask: Ask = short_answer, kinds: tuple[str, ...] = ()
+) -> Run:
+    """Every kind (`SHORT_KINDS` when none given) asked on every seed. A kind whose answer fails is
+    named with why, and the others are answered still (PF65); a run that judged nothing (PF63), or
+    whose every kind gave one same figure (PF66), is a fault said aloud, never ok."""
+    finals: dict[str, tuple[judge_final.Final, ...]] = {}
+    faults = []
+    for kind in kinds or tuple(SHORT_KINDS):
+        try:
+            finals[kind] = tuple(ask(kind, seed) for seed in seeds)
+        except (ValueError, ArithmeticError) as why:  #: named, and the next kind is asked
+            faults.append(f"{kind} not answered: {type(why).__name__}: {why}")
+    rows = {kind: counts(got) for kind, got in finals.items() if got}
+    if not rows:
+        faults.append("the run judged nothing")
+    elif len(finals) > 1 and len(set(rows.values())) == 1:
+        faults.append(f"one figure in every row: {next(iter(rows.values()))} for {sorted(rows)}")
+    return Run(finals, tuple(faults))
+
+
+def counts(got: tuple[judge_final.Final, ...]) -> tuple[int, int, int]:
+    """Passed, the paper trial or better, and how many were asked: every figure told is these."""
+    passed = sum(f.verdict is judge_final.Verdict.PASSED for f in got)
+    return passed, sum(f.verdict is not judge_final.Verdict.REFUSED for f in got), len(got)
+
+
+def told(run: Run) -> list[str]:
+    """Each kind's figures, counted from its answers (PF69), and beside its refusals the chance a
+    true 0.7 had of passing, so no refusal reads as no edge (PF67); then each fault."""
+    from lab import judge_rates  #: it reads this door, so it is read when told, never at import
+
+    (passed, better), of = judge_rates.MEASURED["edge-0.7"], judge_rates.PER_KIND
+    power = f"a true 0.7 passes {passed} of {of} and reaches the trial {better} of {of}"
+    power += " on 25-year markets"
+    lines = []
+    for kind, got in run.finals.items():
+        p, b, n = counts(got)
+        lines.append(f"{kind}: passed {p}, trial or better {b}, refused {n - b} of {n}")
+        lines[-1] += f" ({power})" * (n > b)
+    return lines + [f"FAULT {f}" for f in run.faults]
 
 
 def missed(
@@ -92,8 +141,7 @@ def missed(
     out = [f"no frozen rate for {kind}" for kind in SHORT_KINDS if kind not in rates]
     for kind, (most, trial) in rates.items():
         got = finals.get(kind, ())
-        passed = sum(f.verdict is judge_final.Verdict.PASSED for f in got)
-        better = sum(f.verdict is not judge_final.Verdict.REFUSED for f in got)
+        passed, better, _ = counts(got)
         edge = SHORT_KINDS.get(kind, (0.0, False))[0] > 0  #: no strategy: no answer
         if not got or (passed < most if edge else passed > most or better > trial):
             out.append(
@@ -116,12 +164,13 @@ def go(
     rungs: tuple[Rung, ...],
     table: dict[str, Column],
     real: Callable[[], object],
-    finals: Callable[[], Finals] = short_finals,
+    run: Callable[[], Run] = whole,
 ) -> object:
     """Start a set of real prices only with every planted answer right and the planted strategies'
-    final answers holding their frozen rates; else name each fault."""
+    final answers holding their frozen rates, the run faultless; else name each fault."""
     found = [f for r in rungs for f in faults(r, table.get(r.name))] + ["no rung"] * (not rungs)
-    found += missed(finals())
+    got = run()
+    found += [*got.faults, *missed(got.finals)]
     if found:
         raise ValueError("door shut: " + "; ".join(found))  #: each fault names rung and market
     return real()
@@ -369,10 +418,13 @@ def main(argv: list[str]) -> int:
     sys.stdout.write(render(board(WRITTEN)) + chr(10))
     for name, plant in PROBES.items():
         sys.stdout.write(show(name, WRITTEN, DOOR_COLUMNS, probed(plant)) + chr(10))
+    got = whole()
+    sys.stdout.write(chr(10).join(told(got)) + chr(10))
     go(
         WRITTEN,
         DOOR_COLUMNS,
         lambda: sys.stdout.write(f"door open: {len(WRITTEN)} rungs" + chr(10)),
+        lambda: got,
     )
     return 0
 
