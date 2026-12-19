@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 
 from desk import (
@@ -41,6 +41,8 @@ from desk.day_send import _answer as _answer
 from desk.day_send import _holders as _holders
 from desk.day_send import _send as _send
 from desk.day_send import refusal as refusal
+from desk.day_send import resting as resting
+from desk.day_send import resting_since as resting_since
 from desk.day_send import sold_refusal as sold_refusal
 from desk.day_told import RISK_FREE as RISK_FREE
 from desk.day_told import _currency as _currency
@@ -496,13 +498,14 @@ def _orders(
     _interest(root, archive, day, settings, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
     by_symbol = trend.by_symbol(archive, market)
+    waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy
     for d in (d for d in decided if d.action is Action.BUY):
         line = due[d.symbol]
         price = archive[line][-1].close, rates[line.currency]
         args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
         now = (live or {}).get(d.symbol)
         made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, by_symbol)
+        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, by_symbol, waiting)
         answer = _answer(root, day, buy)
         book.chain(root, made, answer)
         sent.append(answer)
@@ -568,6 +571,7 @@ def _buy(
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,
     by_symbol: Mapping[str, Sequence[Bar]] | None = None,
+    waiting: Callable[[], Mapping[str, int]] | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
     line's last close and the day's rate, and its live price (market). Not bought, and said so: a
@@ -579,10 +583,13 @@ def _buy(
     if no := sold_refusal(root, name, d.symbol, day, ("desk",)):
         return book.Sent(name, 0, *no)
     try:
-        mine = book.side(root, now, name)
+        late = {**waiting(), **resting_since(round_)} if waiting else {}
+        mine = {**late, **book.side(root, now, name)}
         order = size(d, line, *price, settings, mine, market, traded_value(bars, price[1]))
     except Refused as refused:  #: the gate's answer, kept with the day's others
         return book.Sent(name, 0, str(refused), Blocker.GATE)
+    except Disconnected as lost:  #: a resting buy not read: nothing is bought past it
+        return book.Sent(name, 0, str(lost), Blocker.BROKER)
     if tell and thin(order, expected_gain(bars, order)):  #: TRD-10: flagged, never skipped
         tell(f"thin {name}", f"THIN: {name} expects under twice its round-trip cost; sent anyway.")
     looked = watch and watch(d.symbol)
