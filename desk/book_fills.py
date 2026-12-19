@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import Enum
+from functools import cache
 from itertools import pairwise
 from pathlib import Path
 from typing import TypeVar, cast
@@ -24,6 +25,7 @@ from desk.orders import QUOTED, Charges, charges, is_intraday, is_zoo, leg_of, s
 from desk.store import Bar
 
 T = TypeVar("T")
+Row = TypeVar("Row")
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,11 @@ INC = "inc_"  #: the front of every incubating rule's strategy name: its own sid
 def kind(order_id: str) -> str:
     """The side of the book an order, or the stop it left, belongs to: the zoo's (orders.is_zoo),
     the incubation's (its strategy part begins INC) or the desk's own."""
+    return _kind(order_id)
+
+
+@cache  #: read once: an old order is asked whose it is day after day (there are no more than fills)
+def _kind(order_id: str) -> str:
     if is_zoo(order_id):
         return "zoo"
     return "inc" if order_id.split("-")[1:2] and order_id.split("-")[1].startswith(INC) else "desk"
@@ -57,6 +64,11 @@ class Side(Enum):
 
 def side_of(order_id: str) -> Side:
     """The side an order, a fill or the stop it left falls on."""
+    return _side(order_id)
+
+
+@cache
+def _side(order_id: str) -> Side:
     return Side(kind(order_id))
 
 
@@ -229,14 +241,14 @@ def _rate_owed(root: Path, lines: Iterable[Line]) -> tuple[str, ...]:
 #: (27 Nov: a SimCity day priced every fill again for the round trips and the interest, so its
 #: work grew with the fills behind it). A ledger that begins with the very fills of the last
 #: (read_once grows it by its new fills alone) is summed on from there; any other afresh.
-_SUMS: dict[tuple[object, ...], tuple[tuple[Fill, ...], object]] = {}
+_SUMS: dict[tuple[object, ...], tuple[tuple[object, ...], object]] = {}
 
 
 def _summed(
     key: tuple[object, ...],
-    ledger: tuple[Fill, ...],
-    fresh: Callable[[tuple[Fill, ...]], T],
-    more: Callable[[T, Sequence[Fill]], T | None],
+    ledger: tuple[Row, ...],
+    fresh: Callable[[tuple[Row, ...]], T],
+    more: Callable[[T, Sequence[Row]], T | None],
 ) -> T:
     """The sum under key (its kind, the desk, its terms) carried on over the fills since its last
     asking by more, or afresh where more cannot (None) or the ledger is not the last one grown.
@@ -249,6 +261,16 @@ def _summed(
     total = fresh(ledger) if total is None else total
     _SUMS[key] = (ledger, total)
     return total
+
+
+def carried_on(
+    key: tuple[object, ...],
+    rows: tuple[Row, ...],
+    fresh: Callable[[tuple[Row, ...]], T],
+    more: Callable[[T, Sequence[Row]], T | None],
+) -> T:
+    """_summed, for another module's sum over a record that only grows."""
+    return _summed(key, rows, fresh, more)
 
 
 def conformance_cost(root: Path, lines: Iterable[Line]) -> Decimal:
