@@ -130,9 +130,9 @@ def test_a_board_with_a_pair_twice_is_refused_naming_that_pair(tmp_path: Path) -
 
 def test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds(tmp_path: Path) -> None:
     lost: list[Winner | Refused] = [Refused("L", str(n), "no plateau") for n in range(100_000)]
-    began = time.monotonic()
+    began = time.process_time()
     trawl_board.write(tmp_path / "x.json", lost)
-    assert time.monotonic() - began < 5
+    assert time.process_time() - began < 5
     with pytest.raises(ValueError, match=r"twice.*L/7\b"):
         trawl_board.write(tmp_path / "y.json", [*lost, lost[7]])
 

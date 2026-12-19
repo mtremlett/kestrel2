@@ -57,3 +57,32 @@ def test_a_refused_signal_whose_line_has_no_bar_after_its_session_is_left_out(
     }
     named = missed.missed(tmp_path, TUE, archive, FRI)
     assert [(m.symbol, m.move) for m in named] == [("C", Decimal(10))]
+
+
+def test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did(
+    tmp_path: Path,
+) -> None:
+    """Two buys the gate refused (+10% and +30%) and one refused for no bar (-10%): each rule
+    has its count and average move, and the one that is a data fault is named as that. A signal
+    with no later bar is still counted, and said to be outside its rule's average."""
+    for oid, symbol, blocker in (
+        ("a", "A", Blocker.GATE),
+        ("b", "B", Blocker.GATE),
+        ("c", "C", Blocker.UNREAD),
+    ):
+        _signal(tmp_path, oid, symbol, TUE, "10", Sent(oid, 0, "no", blocker, 5))
+    archive = {
+        Line(s, "LSE", "GBP", 1): [_bar(MON, "10"), _bar(FRI, c)]
+        for s, c in (("A", "11"), ("B", "13"), ("C", "9"))
+    }
+    told = missed.by_rule(tmp_path, (TUE,), archive, FRI)
+    assert told == (
+        "UNREAD (a data fault): 1 refused, their lines then moved -10.0%",
+        "GATE: 2 refused, their lines then moved +20.0%",
+    )
+    _signal(tmp_path, "d", "GONE", TUE, "10", Sent("d", 0, "no", Blocker.GATE, 5))
+    _signal(tmp_path, "e", "GONE", TUE, "10", Sent("e", 0, "no", Blocker.HALT))
+    assert missed.by_rule(tmp_path, (TUE,), archive, FRI)[1:] == (
+        "HALT: 1 refused, no later bar to measure",
+        "GATE: 3 refused, their lines then moved +20.0% (2 of 3 measured)",
+    )

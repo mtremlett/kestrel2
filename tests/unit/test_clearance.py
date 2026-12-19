@@ -10,7 +10,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from test_paper import AAPL_STOP
+from test_paper import AAPL_STOP, ACCOUNTS, ENDS, FLAT, READY, STATUS, _but, _read
+from test_paper import STOP as STOP_ROW
 from test_reports import AAPL, IITU, LISTED, OURS
 
 from desk import book, clearance, listing, paper
@@ -395,3 +396,13 @@ def test_a_conformance_runs_resting_orders_mid_run_never_refuse_the_desks_step(
     (runs / "ended-london-20261210-1525.csv").unlink()  # no mark: only for its 30 minutes
     assert check(MID + timedelta(minutes=29)) == ()
     assert len(check(MID + timedelta(minutes=31))) == 2
+
+
+def test_a_stop_for_the_day_only_is_named_and_protects_nothing() -> None:
+    def found(lasts: str) -> tuple[str, ...]:
+        held, stop = _but(FLAT, 14, "10"), _but(_but(STOP_ROW, 18, lasts), 24, "222")
+        account, _ = _read(ACCOUNTS, READY, held, ENDS[0], stop, STATUS, ENDS[1])
+        return clearance.differences(account, LISTED, {"AAPL": 10}, (AAPL, IITU), DOOR)
+
+    assert found("GTC") == ()
+    assert any("AAPL" in said and "STP DAY" in said for said in found("DAY"))
