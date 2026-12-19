@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 
 from desk import archive, backfill_dollars, bars, history, keeper, paper, store, venues
@@ -100,6 +101,41 @@ def fill(
             if empty and day + EMPTY_SETTLED <= today:  # settled, every source answered
                 _keep_empty(path, line, day, asks, today)
     return wrote, named
+
+
+def bring(
+    home: Path,
+    behind: Sequence[tuple[Line, date, date]],
+    kept: dict[str, dict[str, Any]],
+    now: datetime,
+    late: Callable[[], bool],
+) -> tuple[int, dict[str, str]]:
+    """Each (line, last daily held, last ended session) filled while there is time: how many days
+    were written, and by name what was left. `kept` holds how far each line was walked, so a walk
+    cut short goes on from there, and the days no source gave, asked again once a day."""
+    asks, today = ordered(_broker(home, now), _archive), str(now.date())
+    landed, said = 0, dict[str, str]()
+    for line, last, due in behind:
+        name = f"{line.venue}/{line.symbol}/daily"
+        state = kept.get(name, {"upto": str(last), "holes": [], "on": ""})
+        after = max(last, date.fromisoformat(state["upto"]))
+        again = state["holes"] if state["on"] != today else []
+        days = list(venues.sessions(line.venue, after + timedelta(1), due))
+        days += map(date.fromisoformat, again)
+        holes, why = dict.fromkeys(state["holes"]), ""
+        for day in days:
+            if late():
+                said[name] = f"cut short by the batch's time before {day}"
+                return landed, said
+            judged = max(now.date(), day + timedelta(1))  # an ended session is judged as closed
+            got, lost = fill(home / keeper.HOT, [(line, day)], asks, judged)
+            landed, after, why = landed + len(got), max(after, day), "".join(lost) or why
+            holes.pop(str(day), None)
+            holes |= {str(day): None} if lost else {}
+            kept[name] = {"upto": str(after), "holes": list(holes), "on": today}
+        if why:
+            said[name] = why
+    return landed, said
 
 
 def reset(
