@@ -2720,19 +2720,10 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The ladder command stops re-telling the grid's transfer study, freeing room in lab/ for the EPON pass to finish publishing**
       {id: rungs-delete-set-two-transfer; outcome: ag; evidence: ladder-epon-2026-12-11-ended-publishing; files: lab/ladder_set_transfer.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_ladder_set_transfer.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study}
 - [x] **The ladder drops set SCALP, which has never run, so lab/ has room for the three EPON speed-ups waiting on its ceiling**
-      Built whole on `lane/rungs-1212-040918-s1` (the run of Sat 12 Dec 04:09; lab/ at 20,317 there), refused only by the ticked box whose test it deletes, now gone from this plan: start from that branch.
       {id: rungs-delete-set-scalp; outcome: ag; evidence: ladder-epon-2026-12-11-memory-bound; files: lab/scalping.py, lab/ladder_sets.py, manifest/rungs.toml, tests/unit/test_lab_scalping.py, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_ladder_sets.py::test_the_ladder_door_has_no_scalping_set_that_never_ran}
 - [x] **The basket table is made from the cells the pass judged, landed from its approved build with every file it needs claimed, so EPON publishes in minutes, not three hours**
       {id: rungs-baskets-handed-from-the-pass; outcome: ag; evidence: ladder-epon-2026-12-11-publish-198-min; files: lab/ladder_table.py, lab/ladder_pool.py, lab/ladder.py, lab/ladder_parts.py, lab/verdict.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_table.py::test_publishing_a_judged_set_judges_no_line_again}
-- [x] **A pooled rule's day is what its book was worth that day, marked to each close, never its whole gain on the day it sold** (found by
-      #4930's blind review, BLOCK, 12 Dec 09:01; pattern 10): `basket.days` books a trade's whole gain on its sale day and 0 on every day
-      it was held, while the market's series is close over close. So the retail rung's worst fall and Sharpe miss every loss a holding sat
-      through, and a fit against the market reads a low beta and calls the market's own drift skill. Root: each line's days are marked
-      where its bars are: the worker that judges it sums its trades' daily change in pounds (first day from the buy, last day to the sale,
-      every cost on its own day), and `ladder_parts.leave` hands those days beside the first rung; `days` adds them up by day as parts of
-      the one capital. The days of a trade still add to its gain, to the penny. No threshold moves; a verdict may, and the pull request
-      names each rule's retail answer before and after. Gate, written first: a planted basket that holds its market through a fall and back
-      shows that fall and a beta near one; today it shows neither. A6 blind review (the ladder's judgement). Model: opus.
+- [x] **A pooled rule's day is what its book was worth that day, marked to each close, never its whole gain on the day it sold**
       {id: rungs-basket-days-marked; outcome: ag; evidence: ladder-epon-2026-12-12-basket-days, LAD-01; files: lab/basket.py, lab/power.py, tests/unit/test_lab_power.py, tests/unit/test_lab_promotion.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_basket.py::test_a_baskets_days_are_marked_to_each_close_and_a_holding_shows_the_fall_it_sat_through}
 - [x] **A rule's basket is judged against its market like a single line is, so a pooled rule is no longer held back by a "market: not judged" gap**
       {id: rungs-basket-market-rung; outcome: ag; evidence: ladder-epon-2026-12-11-baskets-unrun; after: rungs-basket-days-marked; files: lab/basket.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_basket.py::test_a_baskets_market_rung_is_read_from_its_pooled_days_beside_its_market}
@@ -3058,6 +3049,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Done when: the test named in check: shows two twin strategies, each at its own survival size, both cut by one part with their joint book then inside the limit and nothing more to cut; two that move opposite each other kept at their own sizes; a strategy one day short refused by its name; and a steadily losing one refused by its name. A6 blind review. Model: opus.
       goal: AG
       {id: rungs-judge-held-together-own-file; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; files: lab/judge_rung_survival.py, tests/unit/test_lab_judge_rung_survival.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_rung_survival.py::test_strategies_held_together_are_cut_alike_inside_the_desks_limit_and_unpaired_days_are_refused}
+- [ ] **PLUMB 13a: each real strategy on the board is asked whether its own holdings keep the account inside the desk's fall limit, so the survival rung counts toward its verdict** Must be true: the board that judges the real strategies asks the survival rung of each strategy's own holdings, beside costs, luck and years, and shows its answer and its limit in the strategy's row; the rung is no longer counted among those still to come, so a strategy is one rung nearer a verdict.
+      Seen failing: on 19 Dec the board asked each real strategy only three rungs and every row read "8 rungs still to come; no verdict yet", so no strategy could pass the ladder and the A-GATE could not move; the survival rung answered planted markets only.
+      Done when: the test named in check: shows the strong planted strategy on the board told yes by the survival rung at the desk's fall limit, the chance and idle ones told no, and seven rungs left to come. Measured on main: 3 rungs asked of each real strategy at 2206e2c1. A6 blind review.
+      goal: AG
+      {id: rungs-board-asks-survival; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; files: lab/judge_board.py, lab/judge_rung_survival.py, tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_account_inside_its_fall_limit}
 
 ## Phase 5 — the edge
 
