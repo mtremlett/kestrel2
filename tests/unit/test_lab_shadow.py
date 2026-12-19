@@ -207,3 +207,11 @@ def test_the_days_board_keeps_all_fifty_accounts_and_says_fifty(
     assert len(handed) == 1 and handed[0] is not None, "the board was left to its default twenty"
     assert sorted(handed[0]) == sorted(shadow.fifty())
     assert "The fifty accounts, 2026-12-14:" in words and shadow.NO_ORDER in words
+
+
+def test_every_one_of_the_fifty_makers_gives_a_fresh_rule_each_call() -> None:
+    made = shadow.fifty_rules()
+    assert list(made) == list(shadow.fifty())
+    for name, make in made.items():
+        first, second = make(), make()
+        assert callable(getattr(first, "step", None)) and first is not second, name
