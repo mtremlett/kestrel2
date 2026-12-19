@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import book, orders, simcity, simcity_night, simcity_world
+from desk import book, intraday, orders, simcity, simcity_night, simcity_world
 from desk.broker import Fill
 from desk.day_parts import Clause, Record
 from desk.lines import YARDSTICK
@@ -158,3 +158,16 @@ def test_a_silent_place_the_desk_never_hears_is_a_broken_promise(
     monkeypatch.setattr(book, "send", deaf)
     broke = simcity_night.back_to_back(tmp_path, day, archive, 2)
     assert broke and broke[0].startswith("run 2's answer was never heard")
+
+
+def test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills(
+    tmp_path: Path,
+) -> None:
+    """Every line's first order is answered late; a planted order that never fills is named."""
+    drill = simcity.load_drill(tmp_path / "kept", SHORT, ROOM, RATES)
+    assert set(drill.rules) >= set(intraday.ZOO_DAILY)
+    assert set(drill.lines) == {line.symbol for line in SHORT}
+    assert drill.late > 0, "no order was ever answered late"
+    assert drill.broken == (), drill.broken
+    planted = simcity.load_drill(tmp_path / "planted", SHORT, ROOM, RATES, planted=True)
+    assert planted.broken, "an order that never fills was not named"
