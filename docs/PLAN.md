@@ -1269,10 +1269,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: Thursday 17 Dec's record row had a blank profit, so the money line read "desk ledger net unread: desk profit not written for 17 Dec" (18 Dec).
       Done when: the test shows a day with a stray line writing the own-side profit its agreeing lines earned, equal to the same orders on a day with no stray line. Measured on main: own profit None against -256.84 on the same orders without the stray line, at 35860666.
       {id: money-withheld-day-writes-its-closed-trips; outcome: fl; evidence: records-2026-12-17-profit-blank; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; goal: FL; check: tests/unit/test_day.py::test_a_day_withheld_for_a_stray_line_still_writes_the_profit_of_the_trips_its_own_lines_closed}
-- [x] **A day with one stray line still writes each side's own profit** (root-blocker row 203; re-cut of the set-aside money-withheld-day-writes-its-closed-trips, whose check sat in a test file with no room left)
-      Must be true: when a day's whole profit is withheld because of a line only the broker holds, each side whose own lines agree with the broker still writes its profit into the day's record; a side with a differing line stays blank and the stray line stays named.
-      Seen failing: Thursday 17 Dec's record had a blank profit, so the money line said the desk's profit was not written (18 Dec).
-      Done when: a day with a stray line writes the same own-side profit as the same day with no stray line, and a difference on one of the desk's own lines still leaves that side blank.
+- [x] **A day with one stray line still writes each side's own profit**
       {id: money-withheld-day-own-lines-profit; outcome: fl; goal: FL; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py, tests/unit/test_day_short.py; evidence: records-2026-12-17-profit-blank; check: tests/unit/test_day_short.py::test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides}
 - [x] **An order or a sale for part of a share is refused by name**
       Must be true: no buy or sale can be made for anything but a whole number of shares; a fraction is refused, naming the order.
@@ -2157,6 +2154,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: on 19 Dec the requirements register read found no nightly list of strategies that fire nothing or crash, so a strategy could be dead for weeks and read the same as one with nothing to buy.
       Done when: the test plants one silent and one crashing strategy among all the rule book's and sees both listed on the first night, neither red until the third night, no red from one night run three times, and both cleared on the night they fire again.
       {id: grid-nightly-emission-smoke; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, manifest/grid.toml, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_a_strategy_silent_or_crashing_three_nights_running_is_red_by_name}
+- [ ] **The wide search's board says how many it refused for each cause, so hundreds refused for one reason are seen at once** Root-blocker row 236: the refusals counted by cause; no check of the board changes and no line's answer moves.
+      Must be true: the board's one closing line of counts also says, for each cause of refusal, how many rows were refused for it, the counts adding up to the refused total; a cause is the reason without the figures or settings that differ from line to line, so two lines refused for the same thing count together. Faults stay counted apart, as now.
+      Seen failing: the board of 12 Dec refused 648 of 1,508 because the first rung could not judge them, and this was found only on 19 Dec by reading the board itself, since its closing line gives one total and no cause.
+      Done when: the test plants one rule the first rung cannot judge on two planted lines and reads, in the closing line of counts, that cause with three against it, one for each line and one for the pooled row.
+      {id: grid-trawl-board-counts-its-causes; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_say_how_many_were_refused_by_each_cause}
 
 ### The rungs lane's book
 
