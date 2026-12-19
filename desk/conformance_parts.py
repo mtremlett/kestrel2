@@ -7,7 +7,7 @@ from __future__ import annotations
 import csv
 import random
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -204,6 +204,26 @@ def booked(
     return tuple(said)
 
 
+def cancel_leftovers(door: paper.Door, account: paper.Account, held: Collection[str]) -> list[str]:
+    """Each order of the door's own client still working on a line not `held` is cancelled and
+    said; nothing is sold. One the broker will not end is raised, named."""
+    mine = [o for o in account.orders if o.client == str(door.client) and o.ref.strip()]
+    resting = [o for o in mine if o.state not in OVER and o.symbol not in held]
+    if resting:
+        said = paper.dial(lambda wire, send: cancel(wire, send, [o.number for o in resting], door))
+        stuck = [
+            f"{o.ref} ({said.get(o.number, 'no word')})"
+            for o in resting
+            if said.get(o.number) not in OVER
+        ]
+        if stuck:
+            raise Unsettled(f"an earlier order is still working at the broker: {'; '.join(stuck)}")
+        return [
+            f"{o.ref}: {o.action} {o.shares} {o.kind} {o.state}, {said[o.number]}" for o in resting
+        ]
+    return []
+
+
 def settle(
     root: Path, broker: Broker, door: paper.Door, account: paper.Account, today: date, stamp: str
 ) -> list[str]:
@@ -227,20 +247,7 @@ def settle(
             Refused,
         ) as refused:  #: said, never hidden: the line stays held and stopped
             done.append(f"{order.order_id}: not sold, {refused}")
-    mine = [o for o in account.orders if o.client == str(door.client) and o.ref.strip()]
-    resting = [o for o in mine if o.state not in OVER and o.symbol not in held]
-    if resting:
-        said = paper.dial(lambda wire, send: cancel(wire, send, [o.number for o in resting], door))
-        stuck = [
-            f"{o.ref} ({said.get(o.number, 'no word')})"
-            for o in resting
-            if said.get(o.number) not in OVER
-        ]
-        if stuck:
-            raise Unsettled(f"an earlier order is still working at the broker: {'; '.join(stuck)}")
-        done += [
-            f"{o.ref}: {o.action} {o.shares} {o.kind} {o.state}, {said[o.number]}" for o in resting
-        ]
+    done += cancel_leftovers(door, account, set(held))
     book.collect(root, broker)
     return done
 
