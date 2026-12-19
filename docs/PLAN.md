@@ -1277,6 +1277,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: Thursday 17 Dec's record row had a blank profit, so the money line read "desk ledger net unread: desk profit not written for 17 Dec" (18 Dec).
       Done when: the test shows a day with a stray line writing the own-side profit its agreeing lines earned, equal to the same orders on a day with no stray line. Measured on main: own profit None against -256.84 on the same orders without the stray line, at 35860666.
       {id: money-withheld-day-writes-its-closed-trips; outcome: fl; evidence: records-2026-12-17-profit-blank; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; goal: FL; check: tests/unit/test_day.py::test_a_day_withheld_for_a_stray_line_still_writes_the_profit_of_the_trips_its_own_lines_closed}
+- [ ] **A day with one stray line still writes each side's own profit** (root-blocker row 203; re-cut of the set-aside money-withheld-day-writes-its-closed-trips, whose check sat in a test file with no room left)
+      Must be true: when a day's whole profit is withheld because of a line only the broker holds, each side whose own lines agree with the broker still writes its profit into the day's record; a side with a differing line stays blank and the stray line stays named.
+      Seen failing: Thursday 17 Dec's record had a blank profit, so the money line said the desk's profit was not written (18 Dec).
+      Done when: a day with a stray line writes the same own-side profit as the same day with no stray line, and a difference on one of the desk's own lines still leaves that side blank.
+      {id: money-withheld-day-own-lines-profit; outcome: fl; goal: FL; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py, tests/unit/test_day_short.py; evidence: records-2026-12-17-profit-blank; check: tests/unit/test_day_short.py::test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides}
+- [ ] **An order or a sale for part of a share is refused by name**
+      Must be true: no buy or sale can be made for anything but a whole number of shares; a fraction is refused, naming the order.
+      Seen failing: on 19 Dec an order and a sale for two and a half shares were both accepted.
+      Done when: a fractional buy and a fractional sale are each refused, naming the order and saying whole shares.
+      {id: money-order-whole-shares-only; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name}
 
 ## Phase 3 — the money path, on paper
 
@@ -2133,7 +2143,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       {id: grid-shadow-board-lists-supertrend-books; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/shadow.py, lab/shadow_supertrend.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_the_days_board_lists_both_supertrend_books_on_each_studied_leveraged_line_from_its_hour_bars}
 - [x] **A studied line whose hour bars stop before the day is named as left out, and every other line's Supertrend books still show**
       {id: grid-shadow-supertrend-stale-line-named; outcome: ag; goal: AG; evidence: his-2026-12-18; after: grid-shadow-board-lists-supertrend-books; files: lab/shadow.py, lab/shadow_supertrend.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_a_studied_line_whose_hour_bars_stop_before_the_day_is_named_left_out_and_the_rest_are_listed}
-- [ ] **Two strategies that are one bet are never counted as two because one of them has a day with no figure**
+- [x] **Two strategies that are one bet are never counted as two because one of them has a day with no figure**
       Must be true: when the separate bets among the strategies are counted, a strategy whose daily gains include a day that is not a number (missing or endless) is refused, naming the strategy and the day, never silently counted as a bet of its own. This is the first step of root-blocker row 232 and re-cuts the set-aside grid-judge-eight-strategies by fixing the cause of its first past fault (PF73, strategies that are one bet counted as many). Its second fault (PF74) is caught on the board's row, which another lane owns.
       Seen failing: 19 Dec on main, a twin that moves with its pair at 0.98 but has one blank day was counted as a second bet, two where there is one, with no error.
       Done when: the new test shows the twin, whole, counted with its pair as one bet, and, with one day blank or endless, refused by the strategy's name and the day's number; its docstring names PF73.
