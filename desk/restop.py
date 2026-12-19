@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -167,21 +167,24 @@ def _due(
 
 def _sound(
     root: Path,
+    kept: Mapping[str, Decimal],
     held: Mapping[str, tuple[str, int, Decimal, date]],
     named: Mapping[str, Line],
     bars: Mapping[Line, Sequence[Bar]],
     round_: list[book.Sent] | None,
     day: date | None,
 ) -> dict[str, tuple[str, int, Decimal, date]]:
-    """The buys whose price is in the line's unit. One a hundred times or more from the last
-    close (store_parts.astray) sets no stop, trail or sale: the stop stays as sent, and the
-    line is named on the round's answers, or else on the day's list."""
+    """The buys whose price is in the line's unit. One far out of it (store_parts.astray) from
+    the last close, or on a pass with no bars for the line from the stop it was sent with,
+    sets no stop, trail or sale: the stop stays, and the line is named on the round's answers,
+    or else on the day's list."""
     odd: dict[str, tuple[str, Blocker]] = {}
     sound = dict(held)
     for order_id, (symbol, _, at, _) in held.items():
         seen = bars.get(named[symbol])
-        if seen and astray(replace(seen[-1], close=at), seen[-1].close):
-            words = f"{symbol}: bought at {at}, its last close {seen[-1].close}: a unit fault"
+        near = seen[-1].close if seen else kept.get(f"{order_id}-stop")
+        if near is not None and astray(Bar(held[order_id][3], at, at, at, at, 0), near):
+            words = f"{symbol}: bought at {at}, its price near {near}: a unit fault"
             odd[f"{order_id}-stop"] = words, Blocker.UNREAD
             del sound[order_id]
     if round_ is None and day is not None:
@@ -522,7 +525,7 @@ def move(
     named, newest = {line.symbol: line for line in lines}, _newest(root)
     lost = Lost(clock=clock, until=clock() + ASKING_SECONDS)
     held = _split_held(root, broker, kept, newest, named, bars or {}, lost)
-    held = _sound(root, held, named, bars or {}, round_, day)
+    held = _sound(root, kept, held, named, bars or {}, round_, day)
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {o: h for o, h in held.items() if o not in due or due[o][3]})

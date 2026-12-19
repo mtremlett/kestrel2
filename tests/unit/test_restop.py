@@ -65,6 +65,7 @@ def test_a_fill_a_hundred_times_the_last_close_never_sets_its_stop(tmp_path: Pat
     before = {LINE: bars[:21]}
     day.trade(tmp_path, before, broker, ROOM, DAYS[21], POUNDS)
     assert broker.fills()[-1].price >= 900, "the planted pence-as-pounds fill"
+    restop.move(tmp_path, broker, before, day=DAYS[21])  #: a pass with no bars for it
     restop.move(tmp_path, broker, before, before, day=DAYS[21])
     level = broker.resting_stops()["A"][1]
     assert level == Decimal("8.1"), "the stop followed a price in the wrong unit"
