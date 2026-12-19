@@ -274,6 +274,19 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert "the quality record: not run" in line
 
 
+def test_each_preflight_line_is_kept_on_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    said = []
+    for _ in range(2):
+        _run(tmp_path, MON, "--preflight", **KEYS)
+        said.append(capsys.readouterr().out.strip())
+    record = tmp_path / "desk" / "preflight.record"
+    assert record.exists(), "the pre-flight left no record of its line"
+    assert record.read_text(encoding="utf-8").splitlines() == said
+
+
 def test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_age_and_a_fresh_one_passes(  # noqa: E501 - the box's named check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
