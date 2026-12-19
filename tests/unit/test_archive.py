@@ -15,10 +15,11 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from desk import archive, venues
+from desk import archive, lines, venues
 from desk.bars import Five
 from desk.lines import TAG, Line
 from desk.store import Bar, Refused
+from lab import universe
 
 US, UK = Line("AAA", "US", "USD", 1), Line("BBB", "LSE", "GBP", 1)
 Row = tuple[str, str | None, str, str, str, int]
@@ -230,7 +231,7 @@ def test_a_kept_answer_is_read_instead_of_asked_again_and_a_refused_one_is_not_k
 
 
 def test_an_adjusted_twin_is_asked_by_its_series_name_and_read_with_adjusted_prices() -> None:
-    twin = replace(US, symbol=US.symbol + TAG)
+    twin = replace(US, symbol=US.symbol + TAG, adjusted=True)
     assert archive.address(twin, date(2025, 11, 15)) == archive.address(US, date(2025, 11, 15))
     answer = json.loads(_payload(symbol="AAA"))
     quote = answer["chart"]["result"][0]["indicators"]
@@ -397,3 +398,15 @@ def test_the_archive_pull_answers_intraday_cells_of_five_minutes_to_an_hour_only
     askew = pull(US, "1h")
     assert isinstance(askew, Refused) and "not a 1h mark" in askew.reason
     assert isinstance(pull(US, "4h"), Refused)
+
+
+def test_whether_a_lines_prices_take_in_dividends_is_recorded_on_it_never_read_from_its_name() -> (
+    None
+):
+    answer = json.loads(_payload(symbol="AAA"))
+    answer["chart"]["result"][0]["indicators"]["adjclose"] = [{"adjclose": [94.125, 95.25]}]
+    payload = json.dumps(answer).encode()
+    named = replace(US, symbol=US.symbol + TAG)  # only its name says dividends are in
+    assert archive.parse(named, payload)[1].close == Decimal("190.5")
+    assert archive.parse(replace(named, adjusted=True), payload)[1].close == Decimal("95.25")
+    assert all(line.adjusted for line in (*lines.ADJUSTED, *universe.FUNDS_ADJUSTED))
