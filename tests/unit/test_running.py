@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import partial
@@ -21,6 +22,7 @@ from test_reports import AAPL, BOUGHT, DONE, END, IITU, LISTED, SMGB
 from desk import (
     book,
     clearance,
+    conformance,
     day,
     gateway,
     halt,
@@ -34,6 +36,7 @@ from desk import (
     placing,
     running,
     running_notes,
+    running_parts,
     trend,
     venues,
     watch,
@@ -715,3 +718,57 @@ def test_each_rsi_alarm_is_told_once_in_market_hours_and_never_stops_a_trade(
     ):  # the step's other messages meet the same shut door, as ever
         running._say(refused, now, running.UNASKED)
     assert any("RSI alarms were not told" in n.words for n in running_notes.notes(refused.root))
+
+
+def test_an_order_test_leftover_is_cancelled_by_the_days_first_step_before_any_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """An order test's own stop left resting on a line nobody holds: the desk's first step
+    cancels it, through the client that placed it, before the day's check, and says so."""
+    from desk import conformance_parts
+
+    desk, _ = _desk(tmp_path / "desk", IITU=FLAT_)
+    (tmp_path / clearance.BESIDE).mkdir()  # an order test has run here
+    left = paper.Resting(
+        "9", "7", "223", "DU0000001", "MU", "SELL", Decimal(1), "STP", "1",
+        "20261113-conf6us-MU-stop", "PreSubmitted", Decimal(1), Decimal(90),
+    )  # fmt: skip
+    theirs = replace(left, number="8", client=str(paper.DESK))  # the desk's own: never touched
+    account, events = [paper.Account((), (left, theirs))], list[str]()
+
+    def cancel(
+        _wire: object, _send: object, numbers: list[str], door: paper.Door
+    ) -> dict[str, str]:
+        events.append(f"cancel {door.client} {list(numbers)}")
+        account[0] = paper.Account((), ())
+        return dict.fromkeys(numbers, "Cancelled")
+
+    def check(*_: object, **__: object) -> Check:
+        events.append("check")
+        raise RuntimeError("the step has reached its check: enough")
+
+    monkeypatch.setattr(paper, "whole", lambda *_, **__: account[0])
+    monkeypatch.setattr(conformance_parts, "cancel", cancel)
+    monkeypatch.setattr(clearance, "check", check)
+    kill.drill(desk.root, MON)
+    with pytest.raises(RuntimeError, match="reached its check"):
+        _step(monkeypatch, desk, MON, *[[END]] * 12)
+
+    assert events == ["cancel 223 ['7']", "check"]
+    assert "20261113-conf6us-MU-stop" in running_notes.notes(desk.root)[0].words
+
+
+def test_a_begun_order_test_is_left_alone_and_a_failed_connection_stops_no_round(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A run's record stands before its first order, so its orders are not cancelled; once it
+    has ended, a broker that will not answer is said, never raised."""
+    desk_root, beside = tmp_path / "desk", tmp_path / clearance.BESIDE
+    beside.mkdir()
+    record = beside / f"trades-us-{MON:%Y%m%d-%H%M}.csv"
+    conformance._noted(beside, record, Mock(), {}, lambda: MON, paper.Door(232))
+    asked = Mock(side_effect=ConnectionError("326: client id in use"))
+    monkeypatch.setattr(paper, "whole", asked)
+    assert running_parts.order_test_leftovers(desk_root, MON) == [] and not asked.called
+    said = running_parts.order_test_leftovers(desk_root, MON + DAY)
+    assert said == ["the order tests' orders were not read: 326: client id in use"]
