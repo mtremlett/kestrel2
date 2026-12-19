@@ -368,7 +368,7 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     monkeypatch.setattr(paper, "dial", _never)  # nothing asked when nothing is to be done
     assert _run(tmp_path, MON, "us") == 0  # New York is shut at 10:05
     assert _run(tmp_path, MON.replace(hour=16, minute=30), "london") == 0  # the closing auction
-    for near in ((14, 26), (14, 40)):  # within five minutes of a desk round, and in one
+    for near in ((14, 26), (14, 40)):  # within ten minutes of a desk round, and in one
         assert _run(tmp_path, MON.replace(hour=near[0], minute=near[1]), "london") == 0
     assert _run(tmp_path, MON.replace(hour=14, minute=45), "us") == 0
     said = capsys.readouterr().out.splitlines()
