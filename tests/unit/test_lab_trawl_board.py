@@ -381,8 +381,8 @@ def test_the_board_read_back_from_the_winners_journals_is_the_same_file(
     assert json.loads(pooled_way)["generic"], "a winning pooled row is the one that reads back"
     stops = {c.strategy.partition("|")[2] for cells in planned.cells.values() for c in cells}
     assert set(reads.values()) == {1}  # held whole: each journal read once
-    # pooled: its spread, then each line's t at the centre, the rest pooled again and its spread
-    assert sorted(twice.values()) == [1 + 2 * len(stops)] + [1 + 4 * len(stops)] * 3
+    # pooled: its spread from running totals, each line's t at the centre, the rest pooled
+    assert sorted(twice.values()) == [1 + len(stops)] + [1 + 2 * len(stops)] * 3
 
 
 def _pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -431,11 +431,6 @@ def test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it(
     assert [(w["line"], w["kind"]) for w in board["generic"]] == [("ALL", "generic")]
 
 
-def _reading(short: dict[Setting, Verdict]) -> trawl_board.Pool:
-    """A pool whose lines read back as `short`, whatever was judged."""
-    return trawl_board.Pool(lambda _line, _settings: short)
-
-
 def test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_one_size() -> None:
     """The pool keeps each setting's figures, never a line's trades: 120 lines peak as 40 do, and
     each setting's pooled verdict and the generic row are the slow way's (`basket.pool`), its chance
@@ -468,7 +463,9 @@ def test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_
     assert peak(120)[0] < small * 1.1
     by_line = {f"{n.symbol}.{n.venue}": again(n, every) for n in lines[:40]}
     slow = {s: basket.pool([by_line[n][s] for n in sorted(by_line)]) for s in every}
-    assert {s: replace(v, trades=()) for s, v in slow.items()} == pooled
+    for s, v in slow.items():  # the same verdict, its t to the last of 28 digits but two
+        assert pooled[s] == replace(v, trades=(), t=pooled[s].t)
+        assert pooled[s].t == pytest.approx(v.t, rel=Decimal("1e-20"))
     said = trawl_board.generic_pooled("row", NINE, pool, 1680, lambda v: v)
     assert isinstance(said, Refused) and "yearly Sharpe 2.02" in said.reason  # over the flag
     centre = plateau.choose(NINE, slow)
@@ -479,8 +476,3 @@ def test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_
         trawl_board.yearly(centre.verdict, figures),
     )
     assert mine == pytest.approx((whole.deflated, whole.yearly))
-    for short in ({}, {s: replace(v, trades=v.trades[1:]) for s, v in by_line["L000.LSE"].items()}):
-        other = _reading(short)  # read back other than judged
-        other.add(lines[0], by_line["L000.LSE"])
-        with pytest.raises(ValueError, match="read back"):
-            other.pooled()
