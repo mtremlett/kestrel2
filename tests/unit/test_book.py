@@ -66,6 +66,21 @@ def test_an_order_is_sent_once_its_fault_stated_and_only_a_lost_one_sent_again(
     assert book.fills(tmp_path) == broker.fills() and again[1].filled == 10
 
 
+def test_each_order_sent_keeps_once_how_its_size_came_to_be(tmp_path: Path) -> None:
+    """SIZ-01: the breakdown of a size is kept beside the order, once however often it is asked."""
+    broker = Pretend(WEEK, {})
+    broker.open(MON)
+    _send(tmp_path, broker)
+    _send(tmp_path, broker)
+    with (tmp_path / "sizes.csv").open(newline="", encoding="utf-8") as rows:
+        (row,) = csv.DictReader(rows)
+    order = Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))
+    assert (row["order_id"], row["shares"]) == ("o-1", "10")
+    assert [Decimal(row[n]) for n in ("price", "rate", "stop")] == [50, 1, 45]
+    assert Decimal(row["cost"]) == orders.pennies(orders.cost(order))
+    assert Decimal(row["at_risk"]) == 50
+
+
 def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: Path) -> None:
     broker = Pretend(WEEK, {"E": Fault.CRASH})  #: E's fill is the broker's, not yet the desk's
     broker.open(MON)
@@ -227,6 +242,7 @@ def test_a_desk_that_died_mid_send_has_what_it_left_working_cancelled_before_it_
         book.LEDGER,
         book.STOPS,
         book.CANCELS,
+        book_parts2.SIZE_FILE,
     }, "a note left"
 
 
