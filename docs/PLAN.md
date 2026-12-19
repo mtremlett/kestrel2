@@ -569,7 +569,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backup-keeps-two; outcome: fl; evidence: his-2026-12-17; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_nightly_copy_leaves_the_two_newest_complete_copies_and_no_older_part_built_one}
 - [x] **The newest backup is restored each night into a scratch folder and shown whole: its databases open and hold what the live ones held**
       {id: data-backup-restored-each-night; outcome: fl; evidence: his-2026-12-17; after: data-backup-keeps-two; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_named}
-- [ ] **The store fill brings missing daily bars first** Root-blocker row 67: the store-hot job's red record.
+- [x] **The store fill brings missing daily bars first** Root-blocker row 67: the store-hot job's red record.
       Must be true: a held line whose daily bar stops short of its venue's last ended session is given that bar by the desk's one filler of a missing daily bar, the broker first and the free archive behind it, within the batch's time and traded lines first, and its short bars are then asked for in the same pass; a day neither source gives stays empty and named.
       Seen failing: 19 Dec: the store-hot job was red two runs running with 3,584 of 32,481 held cells short, 500 of them daily; short bars were refused as having no daily bar to vouch for them, and others were never asked for past the last daily bar held.
       Done when: the check named below shows a line one session behind getting its daily bar and then its thirty-minute bars in one pass of the store fill.
