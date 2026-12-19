@@ -4,6 +4,7 @@ died part-way through an order (`recover`) and the one stop a line is left under
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from functools import partial
@@ -52,37 +53,85 @@ def recover(
     for the day's check to name; so is one held under no stop at all and no level
     kept in the book; one with a level kept is given its newest buy's stop back. The zoo's
     shares, under stops of its own (paper.ZOO_CLIENT), are no part of the desk's: never given a
-    second stop, and the desk's is for the shares those stops do not cover. A line whose stop the
-    broker would not rest or cancel is said so (_each) and every other line is put right. A line
-    with an order of the desk's adrift under its name is left as it is: a second stop beside one
-    not read could sell twice. Nothing is done while the kill switch is on, or undrilled."""
+    second stop, and the desk's is for the shares those stops do not cover. Zoo shares held
+    with no stop are given the zoo's newest buy's stop back, for those shares only (_zoo). A line
+    whose stop the broker would not rest or cancel is said so (_each) and every other line is put
+    right; one with an order adrift is left, lest two stops sell twice. Nothing is done while the
+    kill switch is on, or undrilled."""
     if book.killed(root) or not kill.drilled(root, today):
         return ()
     before = paper.read(door)
     did = [f"cancelled {name}, left working" for name in book.cancel_all(root, broker, today)]
     collect()
     held, account = book.positions(root), paper.read(door)
-    newest = {  #: the desk's own newest buys: the zoo's stops are its own side's, never re-made
-        f.symbol: f.order_id for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)
-    }
-    bought = {f.order_id for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)}
+    #: the desk's own buys, newest last: the zoo's stops are its own side's, never re-made here
+    buys = [f for f in book.fills(root) if f.quantity > 0 and not is_zoo(f.order_id)]
+    newest, bought = {f.symbol: f.order_id for f in buys}, {f.order_id for f in buys}
     kept = book.levels(root)
     adrift = {o.symbol for o in reports.adrift(account.orders, listings, door)}
-    owing: dict[
-        str, Callable[[Sequence[str]], str]
-    ] = {}  #: by line, what leaves it under its one stop
+    owing = dict[str, Callable[[Sequence[str]], str]]()  #: by line, its one stop to be
     for listed in listings.values():
         if isinstance(listed, Listing) and (symbol := listed.line.symbol) not in adrift:
             shares, stops = placing.on(account, listed, door)
             was = placing.on(before, listed, door)[1]
             if shares != held.get(symbol, 0):  #: the broker's whole line is not the book's
                 continue
+            zoo, bare = _zoo(root, broker, account, listed, door, kept)
             shares = paper.uncovered(account, listed.contract, shares, paper.ZOO_CLIENT, HELD)
+            shares = max(shares - bare, Decimal(0))
             #: the stop the book kept a level for (R-MONEY-30); none: no buy of the desk's
             lost = f"{newest[symbol]}-stop" if symbol in newest else ""
             back = (lost, kept[lost]) if lost in kept else None
-            owing[symbol] = partial(_one, broker, listed, shares, stops, was, bought, back)
+            desk = partial(_one, broker, listed, shares, stops, was, bought, back)
+            owing[symbol] = partial(_both, desk, zoo, sum(o.left for o in stops) <= shares)
     return (*did, *_told_once(root, today, owing))
+
+
+def _zoo(
+    root: Path,
+    broker: placing.Paper,
+    account: paper.Account,
+    listed: Listing,
+    door: paper.Door,
+    kept: Mapping[str, Decimal],
+) -> tuple[Callable[[], str] | None, Decimal]:
+    """The zoo's lost stop on a line, ready to be put back, and the shares it is for: the zoo's
+    own of those held (book.own, so a sale under any id is counted), where no zoo stop is held and
+    a level was kept for the newest zoo buy."""
+    symbol = listed.line.symbol
+    shares = Decimal(book.own(root, book.positions(root), book.Side.ZOO).get(symbol, 0))
+    bought = [f for f in book.fills(root) if f.symbol == symbol and f.quantity > 0]
+    lost = next((f"{f.order_id}-stop" for f in reversed(bought) if is_zoo(f.order_id)), "")
+    level = kept.get(lost)
+    line, stops = placing.on(account, listed, replace(door, client=paper.ZOO_CLIENT))
+    under = any(o.state in HELD for o in stops) or any(
+        is_zoo(o.ref) for o in placing.on(account, listed, door)[1]
+    )  #: a zoo stop resting under either client: a second one could sell twice
+    if level is None or shares <= 0 or under:
+        return None, Decimal(0)
+    due = placing.Stop(shares, listed.floor(level), lost)
+
+    def put_back() -> str:
+        broker._side(True)[0].settle(listed, line, stops, due)
+        return f"left with the zoo's stop for {shares} shares put back"
+
+    return put_back, shares
+
+
+def _both(
+    desk: Callable[[Sequence[str]], str],
+    zoo: Callable[[], str] | None,
+    fits: bool,
+    silent: Sequence[str],
+) -> str:
+    """The desk's side of a line settled, then the zoo's lost stop put back: never beside a desk
+    stop left for more than the desk's shares (not fits), which could sell the zoo's twice."""
+    done = desk(silent)
+    if zoo is None or not (done or fits):
+        return done
+    if len(silent) > 1:
+        raise NotAsked(f"not asked, the broker fell silent on {silent}")
+    return " and ".join(filter(None, (done, zoo())))
 
 
 def _told_once(

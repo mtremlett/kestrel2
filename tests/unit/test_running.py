@@ -374,6 +374,38 @@ def test_a_line_only_the_zoo_holds_under_its_own_stop_is_left_as_it_is_after_a_r
             assert did == () and sent[1:] == [ACCOUNT, FILLS, ACCOUNT]
 
 
+def test_a_held_zoo_line_whose_stop_is_gone_is_given_its_stop_back(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    zoo = "20261113-zoo_rsi2-IITU"
+    kill.drill(tmp_path, MON)
+    book._record(tmp_path, [Fill("e1", zoo, "IITU", 1, Decimal(36), MON.date())])
+    keep(tmp_path / book.STOPS, [book.LEVELS, (f"{zoo}-stop", Decimal("324"))])
+    bare = _account([_but(tp.HELD, 14, "1")])
+    rests = [_but(tp.RESTS[0], 9, str(paper.ZOO_CLIENT))]  # the zoo's own client is told it rests
+    sent = _gateway(monkeypatch, bare, bare, [END], bare, rests)
+    broker = tp._paper(tmp_path)
+
+    running.recover(
+        tmp_path,
+        broker,
+        LISTED,
+        MON.date(),
+        paper.Door(paper.DESK),
+        partial(book.collect, tmp_path, broker),
+    )
+
+    want = tp._msg(tp.AT_STOP | {17: "1", 20: "32400.00", 26: f"{zoo}-stop"})
+    assert want in sent
+    # the zoo's share since sold under another id (go flat) and one bought by the desk: none is
+    # the zoo's, and no stop of its own is rested for it
+    sold = Fill("e2", "20261113-goflat-IITU", "IITU", -1, Decimal(36), MON.date())
+    book._record(tmp_path, [sold, Fill("e3", ID, "IITU", 1, Decimal(36), MON.date())])
+    sent = _gateway(monkeypatch, bare, bare, bare)
+    running.recover(tmp_path, broker, LISTED, MON.date(), paper.Door(paper.DESK), lambda: None)
+    assert sent[1:] == [ACCOUNT, ACCOUNT]
+
+
 def test_a_check_that_names_what_a_dead_desk_left_is_run_again_once_it_is_put_right(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
