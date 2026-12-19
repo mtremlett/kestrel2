@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, day, restop, venues
+from desk import book, book_parts, day, halt, restop, venues
 from desk.broker import Disconnected, Fill, Pretend
 from desk.halt import Blocker
 from desk.lines import Line
@@ -56,6 +56,20 @@ def test_a_fills_stop_rests_ten_percent_under_the_fill_and_is_moved_once(
     broker.restop = lambda *a: sends.append(a)  # type: ignore[method-assign]
     restop.move(tmp_path, broker, before)  #: the step run again
     assert sends == [], "a stop already under its fill is not moved again"
+
+
+def test_a_fill_a_hundred_times_the_last_close_never_sets_its_stop(tmp_path: Path) -> None:
+    bars = _bars("900")
+    broker = Pretend({LINE: bars}, {})
+    broker.open(DAYS[21])
+    before = {LINE: bars[:21]}
+    day.trade(tmp_path, before, broker, ROOM, DAYS[21], POUNDS)
+    assert broker.fills()[-1].price >= 900, "the planted pence-as-pounds fill"
+    restop.move(tmp_path, broker, before, before, day=DAYS[21])
+    level = broker.resting_stops()["A"][1]
+    assert level == Decimal("8.1"), "the stop followed a price in the wrong unit"
+    said = [b.reason for row in halt.morning(tmp_path, DAYS[21]).values() for b in row]
+    assert any("A" in words and "unit" in words for words in said), "the line was not named"
 
 
 def test_a_thin_line_is_bought_to_one_percent_of_its_traded_pounds(tmp_path: Path) -> None:
