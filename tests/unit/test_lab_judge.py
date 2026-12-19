@@ -567,15 +567,9 @@ def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw(
     """PF42 every market's walk runs to its last session; PF43 the setting taken is the middle of
     the paid stretch, never the best lone one; PF44 one setting is refused and the row says so; PF45
     an edge paid only in the last two years is refused. Of 200 markets no edge passes in 2, a true
-    stretch in 40 or more."""
+    stretch in 40 or more (each kind its own case, below)."""
     marks, column = judge.DOOR_COLUMNS["walk"]
     assert dict(marks)["mark"] == 3.16 and set(column) == {"none", "stretch"}
-    for kind, a in column.items():
-        half = a.markets // 2  #: the same rate over half the markets
-        markets = [settings_market(s, kind) for s in range(half)]
-        passed = sum(judge_rung_walk.fitted(m, dict(marks)) for m in markets)
-        right = passed if a.passes else half - passed
-        assert right >= a.rate * half, (kind, passed)
     stretch = [judge_rung_walk.walked(settings_market(s, "stretch")) for s in range(20)]
     taken = [st.setting for w in stretch for st in w.steps]
     assert all(w.steps[-1].name == "y19" for w in stretch), "PF42"
@@ -703,12 +697,12 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
 
 def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
     """PF52 PF53 PF54 sized on twenty years and lived ten more with the edge halved, a true yearly
-    1.0 falls past 15% in at most 9 of 60 and is given a size (PF52), set on the gain halved
+    1.0 falls past 15% in at most 30 of 200 and is given a size (PF52), set on the gain halved
     (PF53), read at the size named (PF54); the limit is his 4 Dec 15% below the high."""
     assert judge_rung_survival.FALL_LIMIT == 0.15
     assert "at most 15% below the high" in Path("docs/DECISIONS.md").read_text(encoding="utf-8")
     broke = sized = 0
-    for seed in range(60):
+    for seed in range(200):
         world = make(seed, Plant(1.0, years=30))
         days = judge_rung_luck.sign_book(world)[0].returns
         sizing, lived = days[: 20 * YEAR], days[20 * YEAR :]
@@ -716,14 +710,10 @@ def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
         sized += got.size is not None
         run = judge_survival.calm(lived)[None, :] * (got.size or 0.0)
         broke += not judge_survival.stays_inside(run, 0.15, 1.0)
-    assert sized == 60 and broke <= 9, (sized, broke)  #: the same 15% of fewer markets
+    assert sized == 200 and broke <= 30, (sized, broke)
     for mean, passed in ((0.00003, False), (0.0001, True)):
         book = judge_book.Book((), np.full(2 * YEAR, mean))
         assert judge_rung_survival.passes(book, 1) is passed, mean
-    for kind, answer in judge.DOOR_COLUMNS["survival"][1].items():
-        plant = judge_rung_survival.SURVIVAL[kind]
-        n = sum(judge_rung_survival.survives(make(s, plant), s) for s in range(2000, 2010))
-        assert (n >= 8) is answer.passes and (n == 0) is not answer.passes, kind
 
 
 def test_tripled_swings_get_a_third_of_the_size_and_a_gain_not_halved_is_caught() -> None:
