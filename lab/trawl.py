@@ -29,10 +29,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sqlite3
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -282,14 +284,24 @@ def say(text: str) -> None:
     sys.stderr.flush()
 
 
+def cause(reason: str) -> str:
+    """A refusal's reason without the figures and settings that differ from line to line."""
+    if reason.endswith(UNTAKEN):
+        return f"won, {UNTAKEN}"
+    return re.sub(r"^\d+ of \d+ |(?<=yearly Sharpe) \S+", "", re.split("[:,]", reason)[0])
+
+
 def counts(made: Sequence[trawl_board.Winner | trawl_board.Refused], failed: int) -> str:
-    """The board's one line of counts."""
-    won = sum(isinstance(one, trawl_board.Winner) for one in made)
-    faults = sum(isinstance(o, trawl_board.Refused) and o.reason.startswith(FAULT) for o in made)
-    return (
-        f"trawl board: {won} winners, {len(made) - won - faults} refused, {faults} faulted, "
-        f"{failed} cells failed"
+    """The board's one line of counts, its refusals by cause; faults counted apart."""
+    reasons = [one.reason for one in made if isinstance(one, trawl_board.Refused)]
+    causes = Counter(cause(why) for why in reasons if not why.startswith(FAULT))
+    refused = sum(causes.values())
+    said = (
+        f"trawl board: {len(made) - len(reasons)} winners, {refused} refused, "
+        f"{len(reasons) - refused} faulted, {failed} cells failed"
     )
+    by = "; ".join(f"{why} {n}" for why, n in causes.most_common())
+    return f"{said}; refused by cause: {by}" if by else said
 
 
 def board(

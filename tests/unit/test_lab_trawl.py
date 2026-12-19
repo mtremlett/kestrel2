@@ -150,13 +150,13 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
         ("VUSA.LSE", "worst fold THIN,"), ("VUSA.LSE", "the first rung c"),
         ("ISF.LSE", "1 of 9 settings "), ("ISF.LSE", "the first rung c"),
         ("ALL", "the first rung c")]  # fmt: skip
-    assert said == "trawl board: 1 winners, 5 refused, 0 faulted, 1 cells failed"
+    assert said.startswith("trawl board: 1 winners, 5 refused, 0 faulted, 1 cells failed;")
 
     for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
         broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
         said = trawl.board(book, made, register, kept, (first, broke, rerun, judging[3]), (), taken)
-        assert (
-            said == "trawl board: 0 winners, 4 refused, 2 faulted, 1 cells failed"
+        assert said.startswith(
+            "trawl board: 0 winners, 4 refused, 2 faulted, 1 cells failed;"
         )  # ISF's stop surfaces reach the walk too
     once = first(cell.run(made[lines[0]][4], earns))
     again = rerun(once)
@@ -230,7 +230,7 @@ def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
     assert len(read) == len(lines) and said.startswith("trawl board: 0 winners, 6 refused")
     monkeypatch.setattr(batch, "rows", partial(_raise, OSError("locked")))  # each row its FAULT
     said = trawl.board(book, made, register, tmp_path, judging, (), ())
-    assert said == "trawl board: 0 winners, 2 refused, 4 faulted, 0 cells failed"
+    assert said.startswith("trawl board: 0 winners, 2 refused, 4 faulted, 0 cells failed;")
 
 
 def test_the_board_asks_each_rows_proof_once_whatever_its_lines(
@@ -411,7 +411,7 @@ def test_a_line_with_a_kept_journal_is_judged_whether_or_not_this_pass_took_it(
     assert short == {f"{partial_.symbol}.{partial_.venue}"}, "named for the settings never run"
 
 
-def test_a_rule_the_first_rung_cannot_judge_is_named_and_never_run(
+def test_the_boards_counts_say_how_many_were_refused_by_each_cause(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     book = {name: rulebook.specs()[name] for name in ROWS}
@@ -429,7 +429,8 @@ def test_a_rule_the_first_rung_cannot_judge_is_named_and_never_run(
     register = tmp_path / TRIALS
     trials.start(register)
     judging = trawl.judging(lambda _line: (), POUND)
-    trawl.board(book, made.cells, register, tmp_path, judging, (), ())
+    said = trawl.board(book, made.cells, register, tmp_path, judging, (), ())
+    assert "the first rung cannot judge it 3" in said, f"the counts name no cause: {said}"
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     why = "the first rung cannot judge it: no rule on file"
     assert {r["line"] for r in refused if r["reason"] == why and r["row"] == unjudged} == {
@@ -577,7 +578,7 @@ def test_the_board_judges_each_kept_cell_once_and_pools_its_spread_from_running_
     taken = {f"{line.symbol}.{line.venue}" for line in lines}
     said = trawl.board(book, planned.cells, register, kept, crowned, (), taken)
     kept_cells = sum(len(cells) for cells in planned.cells.values())
-    assert said == "trawl board: 6 winners, 1 refused, 0 faulted, 0 cells failed", "as today"
+    assert said.startswith("trawl board: 6 winners, 1 refused, 0 faulted, 0 cells failed;")
     assert (
         len(judged) == kept_cells == len(set(judged))
     ), f"{len(judged)} first-rung judgements for {kept_cells} kept cells: each once"
