@@ -5,6 +5,7 @@ cap on the pounds a line traded. desk.orders gives them to its callers."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -24,6 +25,17 @@ RISK = Decimal("0.005")
 #: traded value over the last TRADED_DAYS sessions, so the desk never is the market.
 LIQUIDITY = Decimal("0.01")
 TRADED_DAYS = 20
+
+
+@dataclass(frozen=True)
+class Sizing:
+    """Each limit a buy was sized by; None is a limit that did not apply to it."""
+
+    room: Decimal  #: pounds the holding may cost
+    fits: int  #: the most whole shares that room allows
+    at_risk: int | None  #: the most the risk limit allows, where the bars were given
+    liquid: int | None  #: the most the liquidity limit allows, where the traded pounds were
+    held: int  #: shares of the line already held
 
 
 def most(room: Decimal, one: Decimal, paid: Callable[[int], Decimal]) -> int:
