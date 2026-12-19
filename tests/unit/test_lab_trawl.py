@@ -625,3 +625,35 @@ def test_the_board_step_says_each_lines_seconds_of_judging_pooling_and_shuffling
         "trawl board: line 2 of 2, L001.LSE: judged 0s, pooled 0s, shuffled 100s",
         "trawl board: pooled rows judged in 0s",
     ]
+
+
+def test_a_pass_says_on_stderr_when_planning_begins_and_ends_before_any_worker_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class Reached(Exception):
+        pass
+
+    row = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    seen: list[str] = []
+    real = trawl.plan
+
+    def planned(*given: Any) -> Any:
+        seen.append(capsys.readouterr().err)
+        return real(*given)
+
+    def stopped(*_given: Any) -> Any:
+        seen.append(capsys.readouterr().err)
+        raise Reached
+
+    monkeypatch.setattr(trawl, "lines", lambda _data: UNIVERSE[:2])
+    monkeypatch.setattr(trawl, "daily_rows", lambda _book: row)
+    monkeypatch.setattr(trawl, "unjudgeable", lambda _book: {})
+    monkeypatch.setattr(tune, "windows", lambda: None)
+    monkeypatch.setattr(sweep, "workers", lambda _now: 1)
+    monkeypatch.setattr(trawl, "plan", planned)
+    monkeypatch.setattr(trawl, "run", stopped)
+    (tmp_path / "data").mkdir()
+    with pytest.raises(Reached):
+        trawl.main(["quick", *(str(tmp_path / n) for n in ("store", "kept", "data"))])
+    assert "trawl quick: planning 2 lines\n" in seen[0], "said before the plan is made"
+    assert "trawl quick: planned, entering trials\n" in seen[1], "said before the trials"

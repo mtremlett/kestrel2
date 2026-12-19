@@ -613,3 +613,5 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   attend".
 
 - 2026-12-19, grid-trawl-board-counts-its-causes: a cause is the reason up to its first colon or comma, less a count or yearly Sharpe figure that differs by line; the causes follow the counts on the same line. The ruling handed with it (his "please always go with recommended to avoid waiting for me to attend": restart the grid week job on current main and re-date grid-week's wait) needs the runner's folder and docs/PLAN.md, outside this claim: left to the runner, as before.
+
+- 2026-12-19, grid-trawl-planning-says-where-it-is: a pass says on stderr, flushed, how many lines it is planning and then that it is entering its trials. The ruling handed with it (his "please always go with recommended to avoid waiting for me to attend": restart the grid week job on current main and re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: left to runner ops.
