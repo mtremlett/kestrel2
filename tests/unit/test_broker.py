@@ -206,3 +206,25 @@ def test_a_refused_stop_leaves_the_shares_held_with_no_stop_resting_and_other_bu
     assert (
         broker.place(_order("r-3", A, 1)).fills and broker.resting_stops()["A"][0] == 1
     ), "only the next buy's stop was refused"
+
+
+def test_a_lagging_line_answers_working_at_once_and_fills_at_its_next_market_and_no_other_line_lags() -> None:  # fmt: skip # noqa: E501 - the card's fixed check name
+    a, b = Line("A", "LSE", "GBP", 1), Line("B", "US", "USD", 1)
+    mon, tue = date(2025, 11, 10), date(2025, 11, 11)
+    days = {
+        line: tuple(
+            Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(51), 1) for d in (mon, tue)
+        )
+        for line in (a, b)
+    }
+    broker = Pretend(days, {}, lagging={"A"})
+    broker.open(mon)
+    late = broker.place(Order("o-1", a, 10, Decimal(50), Decimal(1), Decimal(45)))
+    prompt = broker.place(Order("o-2", b, 3, Decimal(50), Decimal(1), Decimal(45)))
+    assert late.fills == () and "working" in str(late.reason)
+    assert prompt.reason is None and len(prompt.fills) == 1
+    assert broker.working() == ("o-1",) and broker.holdings() == (("B", 3),)
+    broker.open(tue)
+    report = broker.report("o-1")
+    assert report is not None and [f.quantity for f in report.fills] == [10]
+    assert report.fills[0].day == tue
