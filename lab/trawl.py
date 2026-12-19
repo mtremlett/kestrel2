@@ -347,7 +347,7 @@ def board(
     failed, journal, rows = 0, partial(sweep.journal, kept), families(book, register)
     refusals = unjudgeable(book)  # one proof a row
     judge = partial(line_rows, book, rows, refusals, judging, taken, searched)
-    asked = [(row, n, sorted(names)) for row, (n, names) in rows.items()], trawl_resume.code()
+    asked = [(r, n, sorted(v), repr(book[r])) for r, (n, v) in rows.items()], trawl_resume.code()
     for number, (line, planned) in enumerate(cells.items(), 1):  # a line's rows together
         on = f"{line.symbol}.{line.venue}"
         if line in died:  # its journal is partial: each row its FAULT, the other lines judged

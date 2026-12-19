@@ -746,5 +746,9 @@ def test_a_board_stopped_part_way_takes_up_at_the_line_it_reached(
     ], "a line judged at other rates is judged afresh"
 
     stopped_at_the_second_line()
+    book["faber_tactical"] = replace(book["faber_tactical"], underlying="GOLD")
+    assert judged_again() == [*lines], "a line priced by an edited catalogue row is judged afresh"
+
+    stopped_at_the_second_line()
     monkeypatch.setattr(cell, "code_version", lambda *_a, **_k: "other code")
     assert judged_again() == [*lines], "nothing judged by other code is taken up"
