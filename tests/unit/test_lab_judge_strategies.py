@@ -198,3 +198,17 @@ def test_each_of_the_eight_names_its_source_where_its_author_ran_it_and_where_we
         assert source.our_timing == "decided at every close, held from the next session", name
     assert said["dual momentum"].author == "Gary Antonacci"
     assert said["ten-month average"].author == "Mebane Faber"
+
+
+def test_a_twin_with_a_day_of_no_figure_is_refused_by_name_never_counted_as_a_second_bet() -> None:
+    """PF73: strategies that are one bet were counted as many; a twin with one day of no figure
+    (not a number, or endless) is refused by its name and the day, never counted as a second bet."""
+    rng = np.random.default_rng(7)
+    a = rng.normal(0.0, 0.01, 500)
+    twin = a + rng.normal(0.0, 0.002, 500)
+    assert js.bets({"a": a, "twin": twin}) == 1
+    for blank in (np.nan, np.inf):
+        holed = twin.copy()
+        holed[10] = blank
+        with pytest.raises(ValueError, match="twin.*day 10"):
+            js.bets({"a": a, "twin": holed})
