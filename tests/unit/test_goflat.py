@@ -133,3 +133,36 @@ def test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones
     assert sent == [us.symbol]
     assert any(f"{LINE.symbol}: 10 shares held on London" in words for words in said)
     assert not any(LINE.symbol in words and "goflat" in words for words in said)
+
+
+@pytest.mark.parametrize(("refused", "inc"), [(False, 0), (True, 0), (True, 5)])
+def test_go_flat_sells_each_sides_shares_as_that_sides_own_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refused: bool, inc: int
+) -> None:
+    """The desk holds ten and the zoo one of a line: each is sold as its own side's order, the
+    zoo's still under its own name a step later when its first sale was refused."""
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (FRI, MON))
+    broker, send = Pretend({LINE: bars}, {}), book.send
+    broker.open(FRI)
+    for rule, shares in (("test", 10), ("zoo_flip", 1), ("inc_flip", inc))[: 3 if inc else 2]:
+        oid = f"{FRI:%Y%m%d}-{rule}-{LINE.symbol}"
+        send(tmp_path, broker, Order(oid, LINE, shares, Decimal(50), Decimal(1), Decimal(45)), ROOM)
+    broker.open(MON)
+
+    def once(root: Path, broker: Broker, order: Order | Sale, room: Settings) -> book.Sent:
+        nonlocal refused
+        if refused and "zoo_" in order.order_id:
+            refused = False
+            raise placing.Unprotected(f"{order.order_id}: not sent")
+        return send(root, broker, order, room)
+
+    monkeypatch.setattr(book, "send", once)
+    (tmp_path / goflat.FLAG).touch()
+    goflat.step(tmp_path, broker, ROOM, NOON)
+    goflat.step(tmp_path, broker, ROOM, NOON)
+
+    assert book.positions(tmp_path) == {}
+    sold = {f.order_id: f.quantity for f in book.fills(tmp_path) if f.quantity < 0}
+    theirs = {f"20261113-inc_goflat-{LINE.symbol}": -inc} if inc else {}
+    ours = {f"20261113-goflat-{LINE.symbol}": -10, f"20261113-zoo_goflat-{LINE.symbol}": -1}
+    assert sold == ours | theirs
