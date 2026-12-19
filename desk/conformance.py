@@ -27,7 +27,7 @@ BESIDE THE DESK (R-RUNNER-201): the run is looped every thirty minutes, each run
 It trades only a line the desk neither holds nor has an order working on; the desk's holdings
 and its client's orders are not seen by this run's door (its Door's apart), so its day check and its
 quiet read the account as this desk's own; it ends flat in its own lines, and a desk holding
-found changed at its end is named a FIRST-LIGHT FAULT. It never begins within five minutes of
+found changed at its end is named a FIRST-LIGHT FAULT. It never begins within ten minutes of
 a desk round, or in one (ROUNDS): the desk's round has the account.
 
 NOTHING IS DONE, code 0: the market is not in continuous trading, or a desk round is near.
@@ -203,6 +203,8 @@ def _barred(root: Path, market: str, now: datetime, door: paper.Door) -> tuple[b
         return True, NOTHING.format(market, f"{VENUES[venue]} is shut")
     if tape.round_at(now, tape.LEAD):
         return True, NOTHING.format(market, "a desk round runs 08:00-08:30 and 14:30-15:00")
+    if len(list(root.glob(f"trades-{market}-{now:%Y%m%d}-*.csv"))) >= tape.RUNS_A_DAY:
+        return True, NOTHING.format(market, f"{tape.RUNS_A_DAY} runs are made today")
     known, killed = (
         gateway.known(now, door=door),
         book.killed(root) or book.killed(root.parent / command.ROOT),
