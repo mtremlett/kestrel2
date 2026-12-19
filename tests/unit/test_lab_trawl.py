@@ -710,16 +710,16 @@ def test_a_board_stopped_part_way_takes_up_at_the_line_it_reached(
 
     monkeypatch.setattr(trawl, "judged", counted)
 
-    def stopped_at_the_second_line() -> None:
+    def stopped_at_the_second_line(*given: Any) -> None:
         stop_at.append(lines[1])
         with pytest.raises(Stopped):
-            whole()
+            whole(*given)
         stop_at.clear()
         asked.clear()
 
-    def judged_again() -> list[Line]:
+    def judged_again(*given: Any) -> list[Line]:
         asked.clear()
-        whole()
+        whole(*given)
         return asked
 
     whole()
@@ -736,6 +736,14 @@ def test_a_board_stopped_part_way_takes_up_at_the_line_it_reached(
     with journal.open("ab") as out:
         out.write(journal.read_bytes().splitlines(keepends=True)[-1])
     assert judged_again() == [*lines], "a line whose kept cells changed is judged afresh"
+
+    def at(rate: str) -> Callable[[Line], str]:
+        return trawl.stamped(lambda _: earns, {earns[0].day: Decimal(rate)})
+
+    stopped_at_the_second_line(None, at("0.8"))
+    assert judged_again(None, at("0.7")) == [
+        *lines
+    ], "a line judged at other rates is judged afresh"
 
     stopped_at_the_second_line()
     monkeypatch.setattr(cell, "code_version", lambda *_a, **_k: "other code")

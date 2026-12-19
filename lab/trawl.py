@@ -242,9 +242,11 @@ def run(
         return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 
-def stamped(read: Callable[[Line], Sequence[Bar]]) -> Callable[[Line], str]:
-    """A line's bars as one name, so a row kept on other bars is judged again."""
-    return lambda line: hashlib.sha256(repr(read(line)).encode()).hexdigest()
+def stamped(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Callable[[Line], str]:
+    """A line's bars and the window's pound rates as one name, so a row kept on other bars or
+    rates is judged again; a day past the window's end prices nothing."""
+    priced = repr(sorted((day, rate) for day, rate in rates.items() if day <= PASS_WINDOW[1]))
+    return lambda line: hashlib.sha256((priced + repr(read(line))).encode()).hexdigest()
 
 
 def searching(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Searched:
@@ -338,7 +340,7 @@ def board(
     TRAWL counts it (`trials.family`). A winner on a line set TRAWL does not take (taken: its
     store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
     one. Each line's rows are kept as they are judged (`trawl_resume`), under its journal, the
-    code, its bars (`bars_of`) and what else judged them, so a step stopped part-way takes up
+    code, its bars and rates (`bars_of`) and what else judged them, so a stopped step takes up
     there. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
     whole: dict[str, dict[str, trawl_board.Pool]] = {}  #: by row, stop: the lines pooled so far
@@ -772,7 +774,7 @@ def main(argv: Sequence[str]) -> None:
     judged = judging(sweep.reader(path), store.pounds)
     store_lines = {named(line) for line in store.held}
     asked = searching(sweep.reader(path), store.pounds)
-    of = stamped(sweep.reader(path))
+    of = stamped(sweep.reader(path), store.pounds)
     said = board(book, done, register, mine, judged, report.died, store_lines, asked, of)
     out = {"preset": args.preset, "lines": len(done), "of": len(held), "died": died, "board": said}
     sys.stdout.write(json.dumps(out) + "\n")
