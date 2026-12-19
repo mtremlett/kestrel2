@@ -692,3 +692,6 @@ Decided as the desk's mentor. `desk/store_fill.py` gives each held line's ended 
 His standing ruling: "always go with recommended". The ruling taken: runner ops. The claim lacks `docs/FAILURE_PATTERNS.md`, which no lane may change; the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become `desk/backfill.py` and `tests/unit/test_backfill.py` and the fix is reopened from 1b68873b. This session changes nothing for it.
 
 After the blind review of #6077: a day no source gives is kept by line in the store-fill notes and asked again once a day, even when a later day has landed. A walk cut short by the batch's time is named, goes on from where it stopped, and goes behind the lines not walked that day.
+
+## 19 Dec: the feeds ranked, the broker first (data-feeds-ranked-broker-first)
+Decided as the desk's mentor. `bars_schema.RANKED` is the one recorded ranking. The one write statement refuses the archive over a broker bar at any span, the roll to the long database included. The data-quality-broker-silence ruling ("always go with recommended") is recorded above; no change here.
