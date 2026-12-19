@@ -174,7 +174,8 @@ class Reads:
         """A line's daily history with its dividends kept in (UNI-07): a reference series' adjusted
         twin, as the archive adjusts it; any other line as held."""
         return self.daily(
-            path, replace(line, symbol=line.symbol + TAG) if line in REFERENCE else line
+            path,
+            replace(line, symbol=line.symbol + TAG, adjusted=True) if line in REFERENCE else line,
         )
 
     def five(self, path: Path, line: Line, since: datetime, until: datetime) -> tuple[Five, ...]:
