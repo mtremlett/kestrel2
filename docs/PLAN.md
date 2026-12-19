@@ -1279,6 +1279,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: on 19 Dec an order and a sale for two and a half shares were both accepted.
       Done when: a fractional buy and a fractional sale are each refused, naming the order and saying whole shares.
       {id: money-order-whole-shares-only; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name}
+- [ ] **A strategy is kept for the next day without copying its whole memory, so every simulated day, night run and builder's test run is quicker** Root-blocker row 227.
+      Must be true: keeping each strategy's memory from one day to the next takes no deep copy of it, and every strategy gives the same decision as one worked out afresh from the first day.
+      Seen failing: on 19 December the copying took 14 to 18 seconds of each 79 to 91 second simulated world, 32,660 copies a world; the weekend's whole run stopped at its six-hour limit inside the same copying; and the last two money cards spent 63 and 93 minutes being built.
+      Done when: one more day of one line takes no deep copy, and its decisions are the same when asked twice and when worked out afresh; the check that keeping a strategy costs the same however many days lie behind it still passes. Measured on main: 14 to 18 s of copying in a 79 to 91 s world at 2a2ecdf6.
+      {id: money-rules-kept-without-deep-copy; outcome: fl; goal: FL; files: desk/strategy.py, desk/strategy_parts.py, tests/unit/test_strategy.py; evidence: job-deep; check: tests/unit/test_strategy.py::test_keeping_a_rule_for_tomorrow_copies_none_of_the_prices_it_holds}
 
 ## Phase 3 — the money path, on paper
 
