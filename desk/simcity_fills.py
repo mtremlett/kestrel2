@@ -57,13 +57,14 @@ def replay(
     rates: Mapping[str, Decimal],
     *,
     read: Mapping[str, Decimal] | None = None,
+    unjudged: list[str] | None = None,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its recorded levels, "<buy>-stop"),
     decided again from the bars before its day with the book as the fills before it left it; a
     zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on; a
     buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further. `read` is
     each zoo order's decision bar close as the story kept it (book.chains): a bar rewritten since
-    is named, never replayed as another answer."""
+    is named, never replayed; a five-minute buy it kept none for is left out, id in `unjudged`."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
@@ -74,7 +75,8 @@ def replay(
             holders.setdefault(f.symbol, name)
         elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
-            found += _intraday(f, name, sessions, stops, mine, read or {})
+            if _kept(f, read, unjudged):
+                found += _intraday(f, name, sessions, stops, mine, read or {})
             holders.setdefault(f.symbol, name)
         elif (
             f.quantity > 0
@@ -174,6 +176,15 @@ def _zoo_daily(
         return differs("size", f.quantity, 1)
     first = _first(f, stops)
     return differs("stop", first, level) if first is not None and first != level else []
+
+
+def _kept(f: Fill, read: Mapping[str, Decimal] | None, unjudged: list[str] | None) -> bool:
+    """False, the buy's id told to `unjudged`, when `read` has bars but none kept for this order."""
+    if not read or _RESENT.sub("", f.order_id) in read:
+        return True
+    if unjudged is not None:
+        unjudged.append(f.execution_id)
+    return False
 
 
 def _intraday(
