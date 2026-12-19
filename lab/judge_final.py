@@ -235,13 +235,17 @@ def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:
     return PlantedMarket(closes, weights, book)
 
 
-def answer(strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int) -> Final:
+def answer(
+    strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int, tries: int = 1
+) -> Final:
     """The whole ladder's one answer for a strategy's own book: luck and survival beside every rung
     of `STRATEGY_RUNGS`, the crash read at the size survival names (none named: none traded). A book
     whose luck figure is under `TRIAL_FLOOR` (or stopped), or that the market rung refuses, is
-    refused there alone: no later rung could lift it to a trial."""
+    refused there alone: no later rung could lift it to a trial. The luck mark rises with `tries`,
+    the rules searched to find this one."""
     book, trades = strategy.book, len(strategy.book.returns) // PERIOD * 3
     marks = dict(judge_rung_luck.LUCK.marks)
+    marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
     got = judge_luck.read(book, 0.0, trades, marks["mark"])
     stopped = judge_rung_luck.too_good(book)
     figure = got.figure if isinstance(got, judge_luck.Read) and not stopped else None
