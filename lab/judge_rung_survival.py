@@ -25,6 +25,10 @@ LARGEST_SIZE = (
 MIN_GAIN = 0.01  #: the halved gain, a year, of the account at the size named
 SURVIVAL = {"survival-edge": Plant(1.0), "survival-none": Plant(None)}
 #: a true yearly Sharpe of 1.0 gets a size; no edge earns nothing, so never passes
+NOISE = (2 * KEPT_SHARE * (1 - KEPT_SHARE) / judge_survival.HISTORIES) ** 0.5
+#: the standard error of the difference between the kept shares of two independent draws
+TOGETHER_SHARE = KEPT_SHARE + 2 * NOISE
+#: the share the joint cut is found at, so that a fresh draw still keeps `KEPT_SHARE`
 
 
 class Named(NamedTuple):
@@ -55,7 +59,8 @@ class Held(NamedTuple):
 def held(books: Mapping[str, judge_book.Book], seed: int) -> Held:
     """Before another strategy is sent on: each held one at its own survival size, the book of all
     of them at those sizes drawn again together and every size cut by the same part until it keeps
-    inside the limit; no size rises. Days that do not line up, or a strategy no size keeps inside,
+    inside the limit in `TOGETHER_SHARE` of them, above the desk's share by the draws' own noise;
+    no size rises. Days that do not line up, or a strategy no size keeps inside,
     are refused by name, and then nothing is given a size."""
     if not books:
         raise ValueError("no strategy is held, so there is nothing to size together")
@@ -68,7 +73,7 @@ def held(books: Mapping[str, judge_book.Book], seed: int) -> Held:
         return Held({}, 0.0, f"no size keeps it inside the limit: {', '.join(unsized)}")
     sizes = [size for size in alone.values() if size is not None]
     cut = judge_together.together(
-        list(books.values()), sizes, FALL_LIMIT, KEPT_SHARE, YEARS_LIVED, seed
+        list(books.values()), sizes, FALL_LIMIT, TOGETHER_SHARE, YEARS_LIVED, seed
     )
     if cut is None:
         return Held({}, 0.0, f"no cut keeps them inside the limit together: {', '.join(books)}")
