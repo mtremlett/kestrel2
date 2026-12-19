@@ -1266,7 +1266,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 18 Dec, a soak lived 100 worlds, a tenth of the volume he asked for.
       Done when: the block a soak logs and returns holds a thousand seeds, and the next soak starts after them. Model: sonnet.
       {id: money-simcity-soak-ten-times-recut; outcome: fl; evidence: his-2026-12-18; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_soak_lives_a_thousand_fresh_worlds_ten_times_the_hundred_of_before_recut}
-- [ ] **The pretend broker can answer a line's order late, so SimCity can be drilled with a slow broker** (his Fri 18 Dec, via #927: SimCity must take a load drill at 50 strategies on all lines with broker lag; the lag itself comes first).
+- [x] **The pretend broker can answer a line's order late, so SimCity can be drilled with a slow broker** (his Fri 18 Dec, via #927: SimCity must take a load drill at 50 strategies on all lines with broker lag; the lag itself comes first).
       Must be true: a line named as lagging has its first order answered at once as working with nothing filled, without the desk dying, and the order fills at that line's next market; every other line fills as before.
       Seen failing: 18 Dec, the pretend broker had no way to answer late; the nearest fault also killed the desk, so no drill with a slow broker could be played.
       Done when: the test sends a buy to a lagging line and one to another line, sees the first working and the second filled, then sees the first filled on the next market day.
@@ -3019,7 +3019,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 18 Dec, the runner's tick of sixteen finished cards was refused because the register still pinned five landed methods to their open cards.
       Done when: the test named in check: finds no method held by a card whose own test already exists, and the register's own check stays green with the five pointed at their modules.
       {id: rungs-methods-point-to-landed-homes; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: tests/unit/test_lab_judge_final_methods.py; check: tests/unit/test_lab_judge_final_methods.py::test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card}
-- [ ] **A ladder block's measured cost counts only its own work, so a card's check never goes red because of what another test left behind** Re-cuts the cause behind the set-aside rungs-trades-sized-by-their-chance.
+- [x] **A ladder block's measured cost counts only its own work, so a card's check never goes red because of what another test left behind** Re-cuts the cause behind the set-aside rungs-trades-sized-by-their-chance.
       Must be true: when the ladder measures how much work one bar costs, it counts only the lines that bar runs. Clean-up of things other tests left behind, run by Python's memory collector during the measurement, is never counted, whatever ran before it on the same machine.
       Seen failing: 18 Dec, the sizing card's pull request went red on the cost check of a block it never touched (41 lines for one window, 17 for the others), then passed unchanged on its next run. Planted on purpose, leftovers made one bar's 17 lines read as 4,833.
       Done when: the test named in check: leaves behind objects that need cleaning up, forces the collector to run at each step of a measured bar in turn, and sees one cost every time.
