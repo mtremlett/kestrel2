@@ -33,6 +33,7 @@ from lab import (
     judge_costs,
     judge_luck,
     judge_rung_luck,
+    judge_rung_market,
     judge_rung_survival,
     judge_rung_years,
     judge_strategies,
@@ -193,14 +194,26 @@ def rows(
     )
 
 
-BOARD_RUNGS = (*judge.WRITTEN, judge_rung_years.YEARS_RUNG, judge_rung_survival.SURVIVAL_RUNG)
+BOARD_RUNGS = (
+    *judge.WRITTEN,
+    judge_rung_years.YEARS_RUNG,
+    judge_rung_survival.SURVIVAL_RUNG,
+    judge_rung_market.BOARD_MARKET,
+)
 
 
 @cache
 def _up() -> tuple[judge.Rung, ...]:
     """The rungs the board asks whose planted answers are all right, found once a process: their
     columns are frozen, so a second command judges the same rungs without asking them again."""
-    return judge.standing(BOARD_RUNGS, judge.DOOR_COLUMNS)
+    return tuple(r for r in BOARD_RUNGS if _stands(r))
+
+
+def _stands(rung: judge.Rung) -> bool:
+    """Whether a rung's planted answers are all right; the market rung's markets are its own."""
+    if rung.name == "market":
+        return judge_rung_market.proved(rung.marks)
+    return bool(judge.standing((rung,), judge.DOOR_COLUMNS))
 
 
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
@@ -220,7 +233,7 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
         }
 
         def make() -> bytes:
-            return b"1" if judge.standing((rung,), judge.DOOR_COLUMNS) else b"0"
+            return b"1" if _stands(rung) else b"0"
 
         return store.keep(parts, make).data == b"1"
 
@@ -400,6 +413,7 @@ RUNG_CODE = {
     "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
     "years": ("lab.judge_rung_years",),
     "survival": ("lab.judge_rung_survival",),
+    "market": ("lab.judge_rung_market",),
 }
 HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
 
@@ -496,6 +510,9 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
         per_year = judge_rung_survival.per_year(trades, book)
         seed, limit = judge_rung_survival.SURVIVAL_SEED, dict(rung.marks)["limit"]
         return judge_rung_survival.passes(book, seed, per_year, limit=limit)
+    if rung.name == "market":
+        book, _ = _own_book(name, closes)
+        return judge_rung_market.stands_holdings(book, closes, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
