@@ -206,32 +206,6 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "disk_usage", lambda _p: SimpleNamespace(total=100, free=50))
 
 
-def test_the_nightly_gaps_entry_fills_a_broker_missing_london_day_from_local_stooq_in_pounds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _no_network(monkeypatch)
-    iitu, vhyg = (next(x for x in LINES if x.symbol == s) for s in ("IITU", "VHYG"))
-    days, hole = venues.sessions("LSE", date(2026, 11, 2), date(2026, 11, 16)), date(2026, 11, 12)
-    with bars.writing(tmp_path / bars.LIVE, Source.IBKR) as held:
-        for line in (iitu, vhyg):  # VHYG has no Stooq file: named, and IITU still filled
-            held.days(line, [_fresh(d, "35.44") for d in days if d != hole])
-    file = tmp_path / "stooq/freq=d/market=uk/ticker=IITU.UK/part.parquet"
-    file.parent.mkdir(parents=True)
-    pence = dict.fromkeys(("open", "high", "low", "close"), [3544.0] * len(days))
-    at = {"ts": [datetime(d.year, d.month, d.day) for d in days], "volume": [9] * len(days)}
-    pq.write_table(pa.table({**at, **pence, "row_state": ["OK"] * len(days)}), file)
-    register = tmp_path / "data_register.md"
-    register.write_text(f"| IMPORT | `{tmp_path / 'stooq'}` |\n", encoding="utf-8")
-    code = headstart_days.gaps(tmp_path, register, datetime(2026, 11, 17, tzinfo=UTC))
-    said = capsys.readouterr().out
-    filled = {b.day: b for b in bars.daily(tmp_path / bars.LIVE, iitu)}[hole]
-    assert filled.close == Decimal("35.44")  # Stooq's 3544 pence, in the pounds held
-    assert bars.sources(tmp_path / bars.LIVE, iitu, bars.DAILY)[Source.STOOQ_DAILY] == 1
-    assert said.startswith("quality: RED, 1 bars backfilled,") and said.count("\n") == 1
-    assert "VHYG: 1 sessions missing, the first 2026-11-12" in said and "unfilled 1" in said
-    assert code == 1  # the quality job's own line and exit code: red, VHYG's hole named
-
-
 def test_the_head_starts_ask_held_and_go_line_by_line_through_one_door(tmp_path: Path) -> None:
     path, at = tmp_path / "market.db", datetime(2026, 10, 20, 15, tzinfo=UTC)
     with bars.writing(path) as round_:

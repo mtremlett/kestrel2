@@ -66,10 +66,9 @@ def _land(path: Path, line: Line, source: Source, got: Bar) -> bool:
     return True
 
 
-def ordered(broker: Ask, archived: Ask, local: Ask | None = None) -> Asks:
-    """The sources in their order: the broker, local Stooq (when a folder is given), the archive."""
-    near = ((Source.STOOQ_DAILY, local),) if local else ()
-    return ((Source.IBKR, broker), *near, (Source.BACKFILL, archived))
+def ordered(broker: Ask, archived: Ask) -> Asks:
+    """The sources in their order: the broker, then the archive, nothing else."""
+    return ((Source.IBKR, broker), (Source.BACKFILL, archived))
 
 
 def fill(

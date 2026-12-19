@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import shutil
 import sqlite3
@@ -133,8 +134,6 @@ def test_a_hole_every_source_answered_empty_is_named_never_red(
     assert (
         backfill.answered(path, (), TODAY + backfill.EMPTY_KEPT) == {}
     )  # asked again once kept long
-    added = quality.monitor(path, [SPY], empty, empty, NOW, local=refuse)
-    assert "SPY: 3 sessions missing, the first 2026-11-10" in added
     half = seeded(tmp_path / "b", {DAYS[1], DAYS[3]})
     said = quality.monitor(
         half, [SPY], lambda one, d: [] if d == DAYS[1] else refuse(one, d), empty, NOW
@@ -798,3 +797,10 @@ def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_
     )
     assert said.startswith("quality: RED, ")
     assert f"step not reached: fill cells: {pair[1].symbol}" in said
+
+
+def test_the_daily_fill_asks_the_broker_then_the_archive_and_no_local_old_store() -> None:
+    order = backfill.ordered(lambda *_: [], lambda *_: [])
+    assert [source for source, _ in order] == [bars.Source.IBKR, bars.Source.BACKFILL]
+    for door in (backfill.ordered, quality.monitor, quality.run):
+        assert "local" not in inspect.signature(door).parameters, door.__qualname__
