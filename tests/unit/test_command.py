@@ -320,10 +320,23 @@ def test_a_preflight_with_no_conformance_run_since_the_last_trading_day_is_not_r
     (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1, "a week-old order test read as ready"
     said = capsys.readouterr().out
-    assert "NOT READY" in said and "conformance run" in said and "10 days old" in said
-    assert not halt.in_force(tmp_path / "desk")
+    assert "NO-GO" in said and "conformance run" in said and "10 days old" in said
+    assert [h.by for h in halt.in_force(tmp_path / "desk")] == [command.PREFLIGHT]
+
+
+def test_a_preflight_with_a_stale_order_test_halts_buying_until_one_has_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _world(monkeypatch)
+    runs, desk = tmp_path / "conformance", tmp_path / "desk"
+    runs.mkdir()
+    (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
+    his = halt.call(desk, MON, "his word")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    assert [h.by for h in halt.in_force(desk)] == [his.by, command.PREFLIGHT]
     (runs / "trades-london-20261113-1005.csv").write_text("at,step\n", encoding="utf-8")
-    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0  # Friday's, read on Monday: current
+    assert halt.in_force(desk) == (his,)
 
 
 def test_the_preflight_proves_his_phone_by_a_delivered_message(
