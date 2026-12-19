@@ -1276,15 +1276,9 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-withheld-day-own-lines-profit; outcome: fl; goal: FL; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py, tests/unit/test_day_short.py; evidence: records-2026-12-17-profit-blank; check: tests/unit/test_day_short.py::test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides}
 - [x] **An order or a sale for part of a share is refused by name**
       {id: money-order-whole-shares-only; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name}
-- [x] **The weekend run breaks every gap promise on purpose, and counts each one caught** Root-blocker row 242.
-      Must be true: on a weekend the deep run plants a fault in each of the three promises about a price gapping through a stop (sold at the open, the day recorded, buying halted past the loss limit), and says how many it planted and how many were caught; one not caught turns the night red.
-      Seen failing: on 19 December a planted weekend run reported one break planted and one caught, so two of the three promises were never shown able to fail.
-      Done when: the test shows a weekend run telling three planted and three caught.
+- [x] **The weekend run breaks every gap promise on purpose, and counts each one caught**
       {id: money-weekend-breaks-every-gap-promise; outcome: fl; goal: FL; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-19; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_each_caught}
-- [x] **A buy priced a hundred times away from the line's last days is refused by name as a unit fault** Root-blocker row 251.
-      Must be true: before any buy is sized, a newest price fifty times or more above or below the one before it is refused, naming the line and saying its unit looks wrong, so pence are never traded as pounds; an ordinary move is judged as before.
-      Seen failing: on 19 December a line whose newest price was a hundred times the days before was not refused.
-      Done when: the test shows a price a hundred times too high and one a hundred times too low each refused by name, and a rise of a tenth not refused.
+- [x] **A buy priced a hundred times away from the line's last days is refused by name as a unit fault**
       {id: money-buy-refused-on-a-hundredfold-price; outcome: fl; goal: FL; files: desk/day_send.py, tests/unit/test_day_send.py; evidence: his-2026-12-19; check: tests/unit/test_day_send.py::test_a_buy_on_a_price_a_hundred_times_the_days_before_is_refused_by_name_as_a_unit_fault}
 - [x] **Refused signals are counted by the rule that refused them, with how those lines then did** Root-blocker row 252.
       Must be true: for a set of days, each rule that blocked a signal has one line giving how many it blocked and the average move of those lines afterwards, and a rule that fired on missing data is named as a data fault. It only measures; no limit or filter changes.
@@ -1302,6 +1296,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: on 19 December the standing-checks read found the size requirement only part proven: a size is worked out and its breakdown is kept nowhere.
       Done when: the test shows an order sent and asked for again leaving exactly one record of its size, in a file of sizes beside the ledger, each figure the one the order was sized and costed on.
       {id: money-order-size-breakdown-kept; outcome: fl; goal: FL; files: desk/book.py, desk/book_parts2.py, tests/unit/test_book.py; evidence: his-2026-12-19; check: tests/unit/test_book.py::test_each_order_sent_keeps_once_how_its_size_came_to_be}
+- [ ] **A buy still resting unfilled counts toward the five lines the desk may hold** Found while proving root-blocker row 237.
+      Must be true: a line with a buy sent and not yet filled counts as taken, so the lines held and the lines resting together never pass five, however late the broker fills.
+      Seen failing: on 19 December, with every line's first buy filled late on planted prices, the desk ended with six lines held or resting. Measured on main: 6 lines against a limit of 5 at 06067d35.
+      Done when: the test shows fifty sessions with late fills in which held and resting lines never pass five.
+      {id: money-resting-buys-count-to-five-lines; outcome: fl; goal: FL; files: desk/day.py, desk/day_send.py, desk/orders.py, tests/unit/test_day_send.py; evidence: his-2026-12-19; check: tests/unit/test_day_send.py::test_a_buy_still_resting_unfilled_counts_toward_the_five_lines}
+- [ ] **A load drill runs every daily zoo rule over every line through a broker that fills late, and names each promise broken** Root-blocker row 237.
+      Must be true: one drill lives a world in which every line's first order is answered late, with every daily zoo rule asked of every line, and every promise of the desk's day is held or named. An order waiting for its line's next market is expected; one still resting after that market is named.
+      Seen failing: on 19 December the desk had no load drill, and a trial world with late fills broke the five-line promise.
+      Done when: the test shows the drill asking every daily zoo rule of every line, meeting late answers with no promise broken, and naming a planted order that never fills.
+      {id: money-simcity-load-drill-lagging; outcome: fl; goal: FL; after: money-resting-buys-count-to-five-lines; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_night.py::test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills}
 
 ## Phase 3 — the money path, on paper
 
