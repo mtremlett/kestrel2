@@ -551,7 +551,9 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
             )
 
         def pooled_rerun(verdict: rung.Verdict) -> rung.Verdict:
-            return basket.pool([first(replay(c, read(c.line))) for c in cells(verdict.key.cell)])
+            """Every line run again, pooled one line at a time (`trawl_board.one_by_one`)."""
+            made = {c.line: c for c in cells(verdict.key.cell)}
+            return trawl_board.one_by_one(made, lambda n: first(replay(made[n], read(n))))
 
         return pooled_walk, pooled_rerun
 
