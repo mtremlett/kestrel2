@@ -14,7 +14,7 @@ from desk import book, goflat, halt, placing
 from desk.broker import Broker, Pretend
 from desk.halt import OPERATOR, Stopped
 from desk.lines import LINES, TRADED
-from desk.orders import Order, Sale, Settings
+from desk.orders import Order, Sale, Settings, is_zoo
 from desk.store import Bar
 
 ROOM, FRI, MON = Settings(Decimal(100_000)), date(2026, 11, 13), date(2026, 11, 16)
@@ -133,3 +133,21 @@ def test_go_flat_names_a_line_whose_market_is_shut_and_still_sells_the_open_ones
     assert sent == [us.symbol]
     assert any(f"{LINE.symbol}: 10 shares held on London" in words for words in said)
     assert not any(LINE.symbol in words and "goflat" in words for words in said)
+
+
+def test_go_flat_sells_each_sides_shares_as_that_sides_own_order(tmp_path: Path) -> None:
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (FRI, MON))
+    broker = Pretend({LINE: bars}, {})
+    broker.open(FRI)
+    desk = Order(f"{FRI:%Y%m%d}-test-{LINE.symbol}", LINE, 10, Decimal(50), Decimal(1), Decimal(45))
+    zoo = replace(desk, order_id=f"{FRI:%Y%m%d}-zoo_rsi2-{LINE.symbol}", quantity=1)
+    for buy in (desk, zoo):
+        book.send(tmp_path, broker, buy, ROOM)
+    broker.open(MON)
+    (tmp_path / goflat.FLAG).touch()
+
+    goflat.step(tmp_path, broker, ROOM, NOON)
+
+    assert book.positions(tmp_path) == {}
+    sales = [ref for ref in broker.submitted() if ref not in (desk.order_id, zoo.order_id)]
+    assert sorted(is_zoo(ref) for ref in sales) == [False, True]

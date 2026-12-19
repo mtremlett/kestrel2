@@ -1,7 +1,7 @@
 """goflat - GO FLAT (R-RUNNER-162), a second kill level: a flag file in the desk's folder
 halts all buying and cancels the buys working (halt.stop, by "go flat", the operator's alone
 to lift), and each step then
-sells every line held, on a venue that is open, through the one send path and its gate. Taking
+sells every line held, each side's shares as its own order, on a venue that is open, through the one send path and its gate. Taking
 the flag away resumes nothing: only the operator's lift of that halt does. Paper only."""
 
 from __future__ import annotations
@@ -13,9 +13,10 @@ from desk import book, halt, placing, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
 from desk.lines import TRADED, Line
-from desk.orders import Refused, Sale, Settings
+from desk.orders import ZOO, Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
+SIDES = {book.Side.DESK: "", book.Side.ZOO: ZOO, book.Side.INC: book.INC}  #: a sale id's front
 DAYS = timedelta(days=9)  #: how far back the venue's calendar is asked for its session before
 
 
@@ -70,11 +71,17 @@ def _held(
             f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, "
             "a market that is shut: sold at its next open, no order sent"
         )
-    before = _before(line.venue, now.date())
-    sale = Sale(f"{before:%Y%m%d}-goflat-{symbol}", line, shares, session=before)
+    before, said = _before(line.venue, now.date()), []
+    for side, front in SIDES.items():  # each side's own sale cancels its own stop
+        if mine := book.own(root, {symbol: shares}, side).get(symbol, 0):
+            sale = Sale(f"{before:%Y%m%d}-{front}goflat-{symbol}", line, mine, session=before)
+            said.append(_sold(root, broker, room, sale))
+    return "; ".join(said)
+
+
+def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
+    """What is said of one side's sale: the shares sold, or why it was refused."""
     try:
-        return (
-            f"{sale.order_id}: {book.send(root, broker, sale, room).filled} of {shares} shares sold"
-        )
+        return f"{sale.order_id}: {book.send(root, broker, sale, room).filled} of {sale.quantity} shares sold"
     except (Stopped, Refused, placing.Unprotected) as refused:
         return str(refused)
