@@ -67,7 +67,8 @@ def test_every_line_the_quality_monitor_prints_ends_with_the_runs_own_time_green
     green = quality.monitor(seeded(tmp_path / "g", set()), [SPY], refuse, refuse, NOW)
     red = quality.monitor(seeded(tmp_path / "r", {DAYS[2]}), [SPY], refuse, refuse, NOW)
     assert green.startswith("quality: green, ") and green.endswith(" at " + STAMP)
-    assert red.startswith("quality: RED, ") and red.endswith(" at " + STAMP)
+    assert red.startswith("quality: RED, 0 bars backfilled, 0 rolled up, coverage 0.00; SPY: 1 s")
+    assert red.endswith(" at " + STAMP)
 
 
 def test_a_gap_with_five_minute_bars_is_rolled_up_from_them(tmp_path: Path) -> None:
@@ -79,14 +80,6 @@ def test_a_gap_with_five_minute_bars_is_rolled_up_from_them(tmp_path: Path) -> N
     said = quality.monitor(path, [SPY], refuse, refuse, NOW)
     assert "1 bars backfilled" in said
     assert bars.sources(path, SPY, "daily")[bars.Source.ROLLUP_5M] == 1
-
-
-def test_a_gap_no_source_fills_is_named_red(tmp_path: Path) -> None:
-    path = seeded(tmp_path, {DAYS[2]})
-    said = quality.monitor(path, [SPY], refuse, refuse, NOW)
-    assert said.startswith(
-        "quality: RED, 0 bars backfilled, 0 rolled up, coverage 0.00; SPY: 1 ses"
-    )
 
 
 def test_a_hole_a_source_refused_is_named_with_that_sources_words_in_the_red_line(
