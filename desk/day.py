@@ -45,6 +45,7 @@ from desk.day_send import resting as resting
 from desk.day_send import resting_since as resting_since
 from desk.day_send import sold_refusal as sold_refusal
 from desk.day_told import RISK_FREE as RISK_FREE
+from desk.day_told import _blocked_week as _blocked_week
 from desk.day_told import _currency as _currency
 from desk.day_told import _interest as _interest
 from desk.day_told import _peak_fall as _peak_fall
@@ -496,6 +497,7 @@ def _orders(
     _peak_fall(root, day, settings, tell)
     _currency(root, archive, day, tell)
     _interest(root, archive, day, settings, tell)
+    _blocked_week(root, archive, day, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
     by_symbol = trend.by_symbol(archive, market)
     waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy

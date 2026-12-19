@@ -1,15 +1,15 @@
 """day_told - THE MONEY TOLD TO HIM BESIDE THE DAY'S PROFIT, NEVER IN IT: a fall from the book's
 highest point (BIC-05), what the currency's move made apart from trading (BIC-04), and the
-interest idle cash earned at the risk-free rate (BIC-03)."""
+interest idle cash earned at the risk-free rate (BIC-03); and last week's blocked signals."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import book, day_money
+from desk import book, day_money, halt, venues
 from desk.day_parts import standing
 from desk.lines import Line
 from desk.orders import Settings
@@ -73,3 +73,19 @@ def _interest(
     if earned is not None and earned > 0:
         first = min(f.day for f in book.fills(root))
         tell(f"interest {day}", f"INTEREST: £{earned:.2f} earned on idle cash since {first}.")
+
+
+def _blocked_week(
+    root: Path, archive: Mapping[Line, Sequence[Bar]], day: date, tell: book.Tell | None
+) -> None:
+    """ROW 252: on a week's first trading day, last week's signals each blocker stopped whole, a
+    missing price (UNREAD) apart from a risk limit (GATE). Told only: nothing is loosened."""
+    monday = day - timedelta(days=day.weekday())
+    before = monday, day - timedelta(days=1)
+    if tell is None or any(venues.sessions(v, *before) for v in {x.venue for x in archive}):
+        return
+    days = [monday - timedelta(days=n) for n in range(1, 8)]
+    lists = [halt.morning(root, on) for on in days if halt.stopped(root, on) is not None]
+    counts = {b: sum(x.filled == 0 for found in lists for x in found[b]) for b in halt.Blocker}
+    if words := ", ".join(f"{b.name} {n} ({b.value})" for b, n in counts.items() if n):
+        tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}.")
