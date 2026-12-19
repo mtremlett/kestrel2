@@ -40,7 +40,8 @@ def order_test_leftovers(root: Path, now: datetime) -> list[str]:
     """What an order test (conformance) left resting at the broker on a line its own book does
     not hold is cancelled, each market's through the client that placed it, and said; nothing
     is bought or sold, and no other client's order is touched. Nothing is asked where no order
-    test has run, or while one may still be going."""
+    test has run, or while one may still be going. A connection that fails is said, never
+    raised: it stops no round, and the day's check names what is left."""
     from desk import conformance_parts  # imports the command, which imports the desk's step
 
     beside = root.parent / clearance.BESIDE
@@ -52,13 +53,18 @@ def order_test_leftovers(root: Path, now: datetime) -> list[str]:
     )
     if going or not beside.exists():
         return []
-    account, held = paper.whole(), set(book.positions(beside))
-    said = list[str]()
+    held, said = set(book.positions(beside)), list[str]()
+    try:
+        account = paper.whole()
+    except OSError as down:  # the broker's link or silence
+        return [f"the order tests' orders were not read: {down}"]
     for client in clearance.CONFORMANCE:
         try:
             said += conformance_parts.cancel_leftovers(paper.Door(int(client)), account, held)
         except conformance_parts.Unsettled as stuck:  # told; the day's check names it too
             said.append(str(stuck))
+        except OSError as down:  # its client id taken, or the link lost
+            said.append(f"client {client}'s orders were not cancelled: {down}")
     return said
 
 

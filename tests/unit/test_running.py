@@ -22,6 +22,7 @@ from test_reports import AAPL, BOUGHT, DONE, END, IITU, LISTED, SMGB
 from desk import (
     book,
     clearance,
+    conformance,
     day,
     gateway,
     halt,
@@ -35,6 +36,7 @@ from desk import (
     placing,
     running,
     running_notes,
+    running_parts,
     trend,
     venues,
     watch,
@@ -754,3 +756,19 @@ def test_an_order_test_leftover_is_cancelled_by_the_days_first_step_before_any_o
 
     assert events == ["cancel 223 ['7']", "check"]
     assert "20261113-conf6us-MU-stop" in running_notes.notes(desk.root)[0].words
+
+
+def test_a_begun_order_test_is_left_alone_and_a_failed_connection_stops_no_round(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A run's record stands before its first order, so its orders are not cancelled; once it
+    has ended, a broker that will not answer is said, never raised."""
+    desk_root, beside = tmp_path / "desk", tmp_path / clearance.BESIDE
+    beside.mkdir()
+    record = beside / f"trades-us-{MON:%Y%m%d-%H%M}.csv"
+    conformance._noted(beside, record, Mock(), {}, lambda: MON, paper.Door(232))
+    asked = Mock(side_effect=ConnectionError("326: client id in use"))
+    monkeypatch.setattr(paper, "whole", asked)
+    assert running_parts.order_test_leftovers(desk_root, MON) == [] and not asked.called
+    said = running_parts.order_test_leftovers(desk_root, MON + DAY)
+    assert said == ["the order tests' orders were not read: 326: client id in use"]
