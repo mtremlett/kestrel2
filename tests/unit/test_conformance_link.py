@@ -40,26 +40,28 @@ def test_a_link_lost_after_the_limit_was_sent_cancels_it_when_the_link_is_back_a
     assert (broker.working(), broker.stops(), broker.holdings()) == ((), (), ())
 
 
-def test_a_retried_cancel_that_names_no_limit_is_a_failed_step_never_called_cancelled(
+def test_a_cancel_that_took_effect_before_the_link_broke_is_skipped_never_failed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _store(monkeypatch, _fetch)
     lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
     run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
     assert run.rest is not None
-    broker, calls = _market(run, *{VUAG, run.rest.line}), list[int]()
+    broker, dropped = _market(run, *{VUAG, run.rest.line}), list[int]()
     cancel = broker.cancel
 
-    def silent() -> tuple[str, ...]:
-        calls.append(1)
-        if len(calls) == 1:
+    def after_effect() -> tuple[str, ...]:
+        if not dropped:  # the broker cancelled, then the link broke before its answer
+            dropped.append(1)
+            cancel()
             raise Disconnected("2157")
-        return ()  # the broker has not resynced: it names nothing
+        return tuple(cancel())
 
-    monkeypatch.setattr(broker, "cancel", silent)
+    monkeypatch.setattr(broker, "cancel", after_effect)
     said = dict[str, str]()
     side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
-    assert parts.UNFILLED_LIMIT in conformance.live(side, run, said.__setitem__)
-    assert said[parts.UNFILLED_LIMIT].startswith(conformance.FAILED)
-    assert "cancelled" not in said[parts.UNFILLED_LIMIT].split("; ")[0]
-    monkeypatch.setattr(broker, "cancel", cancel)
+    assert conformance.live(side, run, said.__setitem__) == [parts.UNFILLED_LIMIT]
+    assert said[parts.UNFILLED_LIMIT].startswith(parts.SKIPPED)
+    assert f"{run.rest.order_id} no longer working" in said[parts.UNFILLED_LIMIT]
+    assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+    assert broker.working() == ()
