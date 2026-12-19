@@ -164,11 +164,14 @@ class Pretend:
         faults: Mapping[str, Fault],
         link_breaks: Collection[str] = (),
         stop_refused: Collection[str] = (),
+        lagging: Collection[str] = (),
     ) -> None:
         """Fills at the archive's prices; a fault applies to a symbol's first order that
         meets a market. A symbol in link_breaks has its first order filled, then the link
         breaks: the desk hears Disconnected (the fault matrix, not a random fault). A symbol in
-        stop_refused has its next buy filled and answered as usual, but no stop rests for it."""
+        stop_refused has its next buy filled and answered as usual, but no stop rests for it.
+        A symbol in lagging has its first order answered working, nothing filled, at once; it
+        fills at the open of that line's next market."""
         self._bars = {(line.symbol, bar.day): bar for line, bars in archive.items() for bar in bars}
         unknown = set(faults) - {symbol for symbol, _ in self._bars}
         if unknown:
@@ -176,6 +179,7 @@ class Pretend:
         self._faults = dict(faults)
         self._breaks = set(link_breaks)
         self._refused = set(stop_refused)
+        self._lagging = set(lagging)  #: first order answered working at once, filled next market
         self._day: date | None = None
         self._received: list[str] = []
         self._reports: dict[str, Report] = {}
@@ -221,7 +225,9 @@ class Pretend:
         if fault is Fault.DISCONNECT:
             raise Disconnected(f"{order.order_id}: the connection dropped before it was received")
         self._received.append(order.order_id)
-        if fault is Fault.STRAND:
+        late = bar is not None and order.line.symbol in self._lagging
+        self._lagging.discard(order.line.symbol)
+        if fault is Fault.STRAND or late:
             self._working[order.order_id] = order
             report = Report(order.order_id, (), f"{order.order_id}: working, none filled yet")
         else:
