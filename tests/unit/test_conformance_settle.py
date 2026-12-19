@@ -281,3 +281,29 @@ def test_every_way_a_conformance_run_can_end_leaves_the_shares_booked_once_from_
     for _ in range(2):
         conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
     assert book.positions(root) == {"NVDA": 50}
+
+
+def test_the_486_nvda_a_died_run_left_are_booked_from_its_own_run_never_from_the_runs_its_stop_sold(  # noqa: E501 the card names this check
+    tmp_path: Path,
+) -> None:
+    """18 Dec 21:40: the broker holds 486 NVDA, no book, no stop. Each run of the line bought one
+    share and sold it, bought the zoo's share and sold it, and bought the desk's size, which its
+    stop sold (a stop's sale is never in the trail). The last, 14 Dec 20:05, died after its 486
+    filled: they are booked from that run's own fills, never the earlier runs' summed."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    at = "2026-12-14T20:05:00+00:00"
+    trail: list[tuple[str, ...]] = [("order_id", "event", "at", "shares")]
+    for run in ("us1733", "us1800", "us2005"):
+        for step in ("conf1", "conf2", "zoo_conf4", "zoo_conf5"):
+            trail.append((f"20261214-{step}{run}-NVDA", "fill", at, "1"))
+        for n in ("100", "100", "100", "186"):
+            trail.append((f"20261214-conf3{run}-NVDA", "fill", at, n))
+    with (root / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    now = datetime(2026, 12, 21, 14, 35, tzinfo=UTC)
+    held = paper.Account((paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)),), ())
+    quiet = SimpleNamespace(fills=lambda: ())
+    said = conformance._caught_up(root, quiet, held, paper.Door(232), now)  # type: ignore[arg-type]
+    assert book.positions(root) == {"NVDA": 486}
+    assert any("NVDA" in s and "486" in s for s in said)
