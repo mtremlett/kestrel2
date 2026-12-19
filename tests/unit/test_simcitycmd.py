@@ -8,7 +8,7 @@ import threading
 import time
 from collections.abc import Sequence
 from contextlib import suppress
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import partial
@@ -21,7 +21,7 @@ from desk import command, keeper, simcity, simcitycmd, venues
 from desk.broker import Crash, Fault, Pretend
 from desk.lines import YARDSTICK, Line
 from desk.orders import Order, Settings
-from desk.simcity_checks import SELLS_AT_OPEN
+from desk.simcity_checks import HALTS, RECORDED, SELLS_AT_OPEN
 from desk.store import Bar
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
@@ -85,12 +85,11 @@ def test_the_deep_line_names_stress_calibration_round_trip_and_breaks(
     assert simcitycmd.OFF_DAY in lines
 
 
-def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught(  # noqa: E501 - the name is the promise
+def test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_each_caught(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """On a Saturday the promise that a gap sells at the open is planted a penny wrong in one
-    world: the line says 1 planted, 1 caught. A promise that stays kept under the plant is
-    named BROKEN and makes the deep night red."""
+    """On a Saturday each of the three gap-night promises is planted wrong in turn in one world:
+    the line says 3 planted, 3 caught."""
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     market = {**SHORT, YARDSTICK: next(iter(SHORT.values()))}  #: the yardstick among its lines
     kept = {line: tuple(bars) for line, bars in market.items()}
@@ -102,23 +101,24 @@ def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_de
 
     monkeypatch.setattr(keeper, "saved", held)
     monkeypatch.setattr(simcitycmd, "TRADED", tuple(market))
-    nights, live = list[simcity.Night](), simcity.run
-
-    def recording(*a: Any, **k: Any) -> simcity.Night:
-        nights.append(live(*a, **k))
-        return nights[-1]
-
-    monkeypatch.setattr(simcity, "run", recording)
-    saturday = NOW.replace(day=22)
     env = {"KESTREL2_DATA": str(tmp_path)}
-    simcitycmd.main(["--full"], env, lambda: saturday)
+    simcitycmd.main(["--full"], env, lambda: NOW.replace(day=22))
     told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("Breaks:")]
-    assert told == [f"Breaks: 1 planted ({SELLS_AT_OPEN}), 1 caught."]
-    plain = nights[0]  #: the night's own world, before the plant
-    assert not any(SELLS_AT_OPEN in broken for broken in plain.broken)
-    monkeypatch.setattr(simcity, "run", lambda *_a, **_k: replace(plain, broken=()))
-    assert simcitycmd.breaks_told(market, Settings(command.CAPITAL), RATES, saturday).endswith(
-        "0 caught: BROKEN: the planted break turned nothing red."
+    three = "; ".join((SELLS_AT_OPEN, RECORDED, HALTS))
+    assert told == [f"Breaks: 3 planted ({three}), 3 caught."]
+
+
+def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught(  # noqa: E501 - the name is the promise
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A promise that stays kept under its plant is named BROKEN, which makes the deep night
+    red."""
+    saturday, room = NOW.replace(day=22), Settings(command.CAPITAL)
+    green = simcity.Night(*[None] * len(fields(simcity.Night)))  # type: ignore[arg-type]
+    monkeypatch.setattr(simcity, "run", lambda *_a, **_k: replace(green, broken=()))
+    three = "; ".join((SELLS_AT_OPEN, RECORDED, HALTS))
+    assert simcitycmd.breaks_told(SHORT, room, RATES, saturday).endswith(
+        f"0 caught: BROKEN: turned nothing red: {three}."
     )
 
 
