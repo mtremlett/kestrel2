@@ -5,10 +5,10 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from test_day import DAYS, _short_z
+from test_day import DAYS, MARKET, _run, _short_z
 
 from desk import book, day, halt
-from desk.broker import Fill
+from desk.broker import Fill, Pretend
 from desk.halt import Blocker
 
 
@@ -40,3 +40,22 @@ def test_a_buy_filled_in_parts_is_counted_whole_never_by_its_last_part(tmp_path:
     assert f"{buy}y-stop sold 1 for a buy of 0" in reason, "a stop with no buy not named"
     assert exits[0] not in reason and exits[1] not in reason, "a legitimate exit named"
     assert f"{buy}-stop sold" not in reason
+
+
+def test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides(
+    tmp_path: Path,
+) -> None:
+    """A line only the broker holds is named and the whole book's profit withheld; each side whose
+    own lines agree still writes the profit of the trips it closed (17 Dec's blank row)."""
+    clean, stray, held = (Pretend(MARKET, {}) for _ in range(3))
+    for name, broker in (("clean", clean), ("stray", stray), ("held", held)):
+        _run(tmp_path / name, broker, DAYS[21])
+    stray.inject("Z", 5)  #: nobody's book holds Z
+    held.inject("A", 1)  #: the desk's own line, a share more at the broker than in its book
+    agreed = _run(tmp_path / "clean", clean, DAYS[22])
+    record = _run(tmp_path / "stray", stray, DAYS[22])
+    assert (record.profit, record.mismatches, record.counts) == (None, ("Z",), False)
+    assert agreed.own is not None
+    assert record.own == agreed.own, "the desk's own closed trips were not written"
+    assert day.records(tmp_path / "stray")[-1] == record, "not kept as it was published"
+    assert _run(tmp_path / "held", held, DAYS[22]).own is None, "a side with a differing line"

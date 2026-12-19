@@ -367,14 +367,14 @@ def sides(
     archive: Mapping[Line, Sequence[Bar]],
     day: date,
     kept: Sequence[Record],
-    unlike: bool,
+    unlike: Collection[str],
     owed: Collection[book.Side] = (),
 ) -> tuple[Decimal | None, ...]:
     """The day's profit and worth of the desk's own side, the zoo's and the INCUBATE rules'
-    (side_profit), in PARTS' order; none when the book is not the broker's (unlike): that day's
-    sides are not known; nor for a side with a fill owed its rate (rate_owed): the others' are."""
+    (side_profit), in PARTS' order; none for a side with a line unlike the broker's (side_profit)
+    or a fill owed its rate (rate_owed): the others' are."""
     made = [
-        (None, None) if unlike or s in owed else side_profit(root, archive, day, kept, s)
+        (None, None) if s in owed else side_profit(root, archive, day, kept, s, unlike)
         for s in (book.Side.DESK, book.Side.ZOO, book.Side.INC)
     ]
     return *(m[0] for m in made), *(m[1] for m in made)
@@ -386,6 +386,7 @@ def side_profit(
     day: date,
     kept: Sequence[Record],
     on: book.Side,
+    unlike: Collection[str] = (),
 ) -> tuple[Decimal | None, Decimal | None]:
     """THE DAY'S PROFIT OF ONE SIDE, by the book's one pricing path (book.dealt, worth): its
     holdings' change in worth since its last record that kept it, from the worth that record kept
@@ -395,7 +396,9 @@ def side_profit(
     cannot be priced: its profit is withheld, the next carries it. A side withheld for its close,
     its rate, or a book unlike the broker's withholds the whole profit too (publish), so a record
     with a profit and the side blank was made before it; else its opening there could not be
-    priced, never by a later record either, and the next opens from that record's own closes."""
+    priced, never by a later record either, and the next opens from that record's own closes.
+    A line unlike the broker's is the side's own, and blanks it, if the side holds it or has filled
+    it since its opening; a line only the broker holds is no side's."""
     kept_it = (r for r in reversed(kept) if r.worth_of(on) is not None)
     old = (r for r in reversed(kept) if r.profit is not None)  #: none kept the side: before it
     anchor = next(kept_it, None) or next(old, None)
@@ -403,6 +406,10 @@ def side_profit(
     if anchor is None:
         since = (kept[0].day if kept else day) - timedelta(days=1)
     worth = None if anchor is None else anchor.worth_of(on)  #: None: a record before its side
+    theirs = [f for f, side in book.holders(root) if side is on and f.symbol in unlike]
+    shares = book.own(root, book.positions(root), on)
+    if any(f.day > since or f.symbol in shares for f in theirs):
+        return None, None
     opened, was = (
         day_money.worth(root, archive, since, book.pounds_per(root), on, counted)
         if worth is None
