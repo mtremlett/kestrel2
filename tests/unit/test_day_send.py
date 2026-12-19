@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -18,6 +19,10 @@ from desk.lines import LINES, YARDSTICK
 from desk.orders import Order, Settings, order_id_of
 from desk.store import Bar
 from desk.strategy import Action, Decision
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
+from rehearsal import CLEAN, SESSIONS  # noqa: E402  the path above comes first
+from rehearsal import LINES as rehearsed  # noqa: E402
 
 
 def test_one_order_answered_twice_in_a_round_spends_one_slot_of_the_cap(
@@ -232,3 +237,17 @@ def test_a_buy_on_a_price_a_hundred_times_the_days_before_is_refused_by_name_as_
         assert line.symbol in answer[0] and "unit" in answer[0]
         assert answer[1] is Blocker.GATE
     assert day_send.refusal(tmp_path, "buy-2", line, {}, bars("5", "5", "5.5"), {}) is None
+
+
+def test_a_buy_still_resting_unfilled_counts_toward_the_five_lines(tmp_path: Path) -> None:
+    """Every line's first buy rests until its next market: held and resting never pass five."""
+    rates = {"GBP": Decimal(1), "USD": Decimal("0.79")}
+    whole = {**CLEAN, YARDSTICK: CLEAN[rehearsed[1]]}
+    market = {x: [b for b in v if b.day <= SESSIONS[50]] for x, v in whole.items()}
+    broker = Pretend(market, {}, lagging={x.symbol for x in market})
+    for on in SESSIONS[1:51]:
+        broker.open(on)
+        saved = {x: [b for b in v if b.day <= on] for x, v in market.items() if v[0].day < on}
+        day.run(tmp_path, saved, broker, Settings(Decimal(10_000)), on, rates)
+        taken = {s for s, _ in broker.holdings()} | {i.rsplit("-", 1)[1] for i in broker.working()}
+        assert len(taken) <= 5, f"{on}: {sorted(taken)} held or resting"
