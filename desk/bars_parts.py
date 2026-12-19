@@ -14,7 +14,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
@@ -23,11 +23,25 @@ from statistics import median_low
 from typing import TypeVar
 
 from desk import venues
+from desk.bars_schema import SCHEMA
 from desk.lines import Line
 from desk.spans import Five, Timed
 from desk.store import FAR, JUMP, STRETCH
 
 B = TypeVar("B", bound=Five | Timed)  #: a bar of the five-minute kind or of any other span
+with closing(sqlite3.connect(":memory:")) as _made:
+    _made.execute(SCHEMA[0])
+    #: the columns of `bar` a writer needs a store to hold, read from the one schema; `source`
+    #: is the one an old store lacks and is brought up to date with (bars_schema.SOURCED)
+    WRITTEN = tuple(c[1] for c in _made.execute("PRAGMA table_info(bar)") if c[1] != "source")
+
+
+def drifted(one: sqlite3.Connection, file: Path, reader: bool) -> None:
+    """A writer refuses a store whose bar table lacks a column the desk writes, naming the file
+    and each column, before any round begins; a reader writes no column, so it is let read."""
+    held = {column[1] for column in one.execute("PRAGMA table_info(bar)")}
+    if not reader and (gone := [name for name in WRITTEN if name not in held]):
+        raise ValueError(f"{file}: its bar table lacks {', '.join(gone)}; no round begins")
 
 
 def _entered(line: Line, bar: B) -> B | str:

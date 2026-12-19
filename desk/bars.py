@@ -35,7 +35,7 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import barred, entered, restated
-from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, named
+from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, drifted, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
@@ -72,7 +72,8 @@ READ_SIDE = frozenset({"bar", "held", "correction", "correction_key", "withdrawn
 
 
 def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
-    """The one opener. A writer's: a store already made gains any newer table; a short database
+    """The one opener. A writer's: a store whose bar table lacks a column the desk writes is
+    refused by name (drifted); a store already made gains any newer table; a short database
     made before its days were marked gains each day it holds as marked, at once (the roll copies
     marked days alone: keeper_live.roll). A reader's writes nothing and takes no write lock, so
     it reads at once whoever holds or migrates the store (WAL never makes a reader wait), unless
@@ -83,6 +84,7 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
             names = {name for (name,) in one.execute("SELECT name FROM sqlite_master")}
             lacking = READ_SIDE - names
             if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
+                drifted(one, file, reader)
                 if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
                     try:
                         with holding(file, "migration", lambda: one.execute("BEGIN IMMEDIATE")):
