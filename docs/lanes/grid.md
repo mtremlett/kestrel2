@@ -588,3 +588,7 @@ The ruling to restart the grid week job on current main and re-date grid-week's 
 ## 18 Dec - grid-check-sixteen-unit-shards-recut (his "always go with recommended")
 
 The workflow's unit step is cut into sixteen shares (1/16 to 16/16), balanced by `check.shard` on main's measured seconds; a test reads the workflow and sees exactly sixteen. Options: eight (kept, slowest 422 s) or sixteen (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+## 19 Dec - grid-judge-eight-one-bet (his "always go with recommended")
+
+`judge_strategies.bets` counts strategies whose daily gains move together by more than 0.6, directly or through a third, as one bet; a strategy that never moves is its own. Options: pairwise only (rejected: the card's chain case), joined through links (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
