@@ -3045,6 +3045,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Done when: the test named in check: shows a planted edge passing the mark on a century of month ends and failing it on the same edge's last 21 years, at the board's filed mark and filed look-back, with holding the shares and the years needed shown, and no setting taken from the caller.
       goal: AG
       {id: rungs-judge-long-history; outcome: ag; goal: AG; evidence: his-2026-12-14; files: lab/judge_long.py, manifest/rungs.toml, tests/unit/test_lab_judge_long.py; check: tests/unit/test_lab_judge_long.py::test_an_edge_that_passes_on_the_century_does_not_pass_on_21_years_and_no_setting_is_chosen_from_it}
+- [ ] **The board asks each real strategy what is left of its gains after the market and after simply holding its own funds** A strategy that only rides a rising market must be told no.
+      Must be true: the board asks the market rung of each strategy's own holdings, with US shares as the market and the ten funds held equally as its yardstick, and shows the answer and its mark in the strategy's row. The mark stays at 2 and the rung's proof on its planted markets is unchanged.
+      Seen failing: on 19 Dec the board asked each real strategy only costs, luck, years and survival, so a strategy that merely rode the market was never refused for it and no strategy could finish the ladder.
+      Done when: the test named in check: shows the strong planted strategy told yes by the market rung on the board, and the chance and idle ones told no. Measured on main: 4 rungs asked of each real strategy at 6eb4f99e. A6 blind review.
+      goal: AG
+      {id: rungs-board-asks-market; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; after: rungs-board-start-keeps-rung-proof; files: lab/judge_board.py, lab/judge_rung_market.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_board_market.py; check: tests/unit/test_lab_judge_board_market.py::test_the_board_asks_what_is_left_of_each_strategy_after_the_market}
 
 ## Phase 5 — the edge
 
