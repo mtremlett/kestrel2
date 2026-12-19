@@ -116,6 +116,29 @@ def test_a_cell_the_sizing_refuses_is_recorded_with_its_reason_and_the_rest_go_o
     assert montecarlo.run(home, gains) == "0 resampled now, 2 kept from before"
 
 
+def test_a_cell_on_a_line_no_list_holds_is_a_named_fault_and_the_other_cells_go_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """13 Dec, the montecarlo job stopped whole on KeyError ('3AMD', 'LSE'): a ladder row naming a
+    line that neither the grid's store nor the desk's lines hold is told by its ticker and venue
+    and counted as one cell not resampled, and the other cells are resampled as before."""
+    home = _home(tmp_path)
+    lost = ["rsi2_pullback", "3AMD", "LSE", "2010-01-01", "2026-11-13"]
+    row = {"cell": lost, "key": "k9", "from": "2011-01-03", "trades": 3}
+    results = home / "ladder" / "set1.jsonl"
+    results.write_text(results.read_text() + json.dumps(row) + "\n")
+
+    def gains(_job: montecarlo.Job) -> list[D]:
+        return [D("0.02"), D("-0.01"), D("0.03")]
+
+    assert montecarlo.run(home, gains) == (
+        "2 resampled now, 0 kept from before, 1 could not be resampled"
+    )
+    assert "3AMD" in capsys.readouterr().err
+    rows = (home / "montecarlo" / "results.jsonl").read_text().splitlines()
+    assert [json.loads(r)["id"][0] for r in rows] == ["ladder", "grid"]
+
+
 def test_a_run_without_a_data_folder_stops_and_says_why() -> None:
     with pytest.raises(SystemExit, match="KESTREL2_DATA names no data folder"):
         montecarlo.main({})
