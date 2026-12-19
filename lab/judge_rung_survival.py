@@ -6,11 +6,12 @@ It names a size only, the limit is not loosened. Its column is frozen in `sided(
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import NamedTuple
 
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_rung, judge_survival
+from lab import judge_book, judge_luck, judge_rung, judge_survival, judge_together
 from lab.judge_rung import Answer, Sided
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World
@@ -40,6 +41,38 @@ def named(book: judge_book.Book, seed: int) -> Named:
     size = judge_survival.size(book, FALL_LIMIT, KEPT_SHARE, YEARS_LIVED, seed, LARGEST_SIZE)
     halved = float(judge_survival.calm(book.returns).mean())
     return Named(size, 0.0 if size is None else halved * size * judge_survival.YEAR)
+
+
+class Held(NamedTuple):
+    """Each held strategy's size by its name after the one cut, the part of its own survival size
+    it kept, and why the set was refused ("" when it was not; then no strategy has a size)."""
+
+    sizes: dict[str, float]
+    part: float
+    refused: str = ""
+
+
+def held(books: Mapping[str, judge_book.Book], seed: int) -> Held:
+    """Before another strategy is sent on: each held one at its own survival size, the book of all
+    of them at those sizes drawn again together and every size cut by the same part until it keeps
+    inside the limit; no size rises. Days that do not line up, or a strategy no size keeps inside,
+    are refused by name, and then nothing is given a size."""
+    if not books:
+        raise ValueError("no strategy is held, so there is nothing to size together")
+    if len({book.returns.size for book in books.values()}) > 1:
+        counts = ", ".join(f"{name} {book.returns.size}" for name, book in books.items())
+        return Held({}, 0.0, f"days do not line up, each strategy's days: {counts}")
+    alone = {name: named(book, seed).size for name, book in books.items()}
+    unsized = [name for name, size in alone.items() if size is None]
+    if unsized:
+        return Held({}, 0.0, f"no size keeps it inside the limit: {', '.join(unsized)}")
+    sizes = [size for size in alone.values() if size is not None]
+    cut = judge_together.together(
+        list(books.values()), sizes, FALL_LIMIT, KEPT_SHARE, YEARS_LIVED, seed
+    )
+    if cut is None:
+        return Held({}, 0.0, f"no cut keeps them inside the limit together: {', '.join(books)}")
+    return Held(dict(zip(books, cut.sizes, strict=True)), cut.part)
 
 
 def floor_cost(size: float, trades: float, account: int) -> float:
