@@ -136,19 +136,23 @@ def _whole(path: Path) -> int:
     return 0
 
 
-def _cell(lines: Mapping[tuple[str, str], Line], row: Mapping[str, Any], start: str) -> Cell:
-    """The cell a results line names, over the window from `start` to the line's own end."""
+def _cell(lines: Mapping[tuple[str, str], Line], row: Mapping[str, Any], start: str) -> Cell | str:
+    """The cell a results line names, over the window from `start` to the line's own end; or, as
+    words naming the ticker and venue, that no list holds its line."""
     strategy, symbol, venue, _, end = row["cell"]
-    line = lines[symbol, venue]
+    line = lines.get((symbol, venue))
+    if line is None:
+        return f"neither the grid's store nor the desk's lines hold {symbol} on {venue}"
     return Cell(strategy, line, date.fromisoformat(start), date.fromisoformat(end))
 
 
 def jobs(
     home: Path, kept: Mapping[tuple[str, ...], str] | None = None
-) -> Iterator[tuple[list[Job], int]]:
+) -> Iterator[tuple[list[Job], int, dict[tuple[str, ...], str]]]:
     """Every ladder cell that traded and every grid cell held, the latest line of each, a batch
     per file (the ladder's results, then each grid journal: a cell's lines are all in its line's
-    journal), each with the count of its error rows passed over (a failed cell holds no trades).
+    journal), each with the count of its error rows passed over (a failed cell holds no trades)
+    and, by id, why each cell on a line no list holds makes no job.
     Only one journal's trades are held at a time, never every cell's (rungs-montecarlo-flat).
 
     A grid row whose resampling is in `kept` (same id and key) has its trades left unparsed
@@ -160,36 +164,57 @@ def jobs(
     )  #: the grid's lines; the desk's own take precedence
     lines = {(x.symbol, x.venue): x for x in (*stored, *LINES)}
     found: dict[tuple[str, ...], Job] = {}
+    lost: dict[tuple[str, ...], str] = {}
     for row in _lines(home / ladder.FOLDER / ladder.RESULTS):
         if row.get("trades") and "key" in row:
-            found[("ladder", *row["cell"])] = Job(
-                "ladder", _cell(lines, row, row["from"]), row["key"], None
-            )
-    yield list(found.values()), 0
+            id_, at = ("ladder", *row["cell"]), _cell(lines, row, row["from"])
+            if isinstance(at, str):
+                lost[id_] = at
+            else:
+                found[id_] = Job("ladder", at, row["key"], None)
+    yield list(found.values()), 0, lost
     for path in sorted((home / "grid" / "held").glob("*/*.jsonl")):
-        latest: dict[tuple[str, ...], dict[str, Any]] = {}
-        errors = 0
-        for row in _lines(path):
-            if "error" in row:
-                errors += 1
-                continue
-            latest[tuple(row["cell"])] = row
-        yield [job for row in latest.values() for job in _held(lines, row, kept)], errors
+        yield _journal(lines, path, kept)
+
+
+def _journal(
+    lines: Mapping[tuple[str, str], Line], path: Path, kept: Mapping[tuple[str, ...], str]
+) -> tuple[list[Job], int, dict[tuple[str, ...], str]]:
+    """One grid journal's batch, as `jobs` yields it."""
+    latest: dict[tuple[str, ...], dict[str, Any]] = {}
+    errors = 0
+    for row in _lines(path):
+        if "error" in row:
+            errors += 1
+            continue
+        latest[tuple(row["cell"])] = row
+    found: list[Job] = []
+    lost: dict[tuple[str, ...], str] = {}
+    for id_, row in latest.items():
+        job = _held(lines, row, kept)
+        if isinstance(job, str):
+            lost[("grid", *id_)] = job
+        elif job is not None:
+            found.append(job)
+    return found, errors, lost
 
 
 def _held(
     lines: Mapping[tuple[str, str], Line],
     row: Mapping[str, Any],
     kept: Mapping[tuple[str, ...], str],
-) -> list[Job]:
-    """The job of one grid row, its trades parsed only if not kept; none if it held no trades."""
+) -> Job | str | None:
+    """The job of one grid row, its trades parsed only if not kept; none if it held no trades;
+    or why its line makes no cell."""
     made = row["code"] + row["data"]
     held = None if kept.get(("grid", *row["cell"])) == _key(made) else row["trades"]
     trades = None
     if held is not None:
         trades = tuple(Trade(date.fromisoformat(b), s and date.fromisoformat(s)) for b, s in held)
-    job = Job("grid", _cell(lines, row, row["cell"][3]), made, trades)
-    return [job] if job.trades is None or job.trades else []
+    at = _cell(lines, row, row["cell"][3])
+    if isinstance(at, str):
+        return at
+    return Job("grid", at, made, trades) if trades is None or trades else None
 
 
 def _key(made: str) -> str:
@@ -207,8 +232,11 @@ def run(home: Path, gains: Gains) -> str:
     errors = 0
     with results.open("ab") as out:
         out.truncate(_whole(results) if size else 0)
-        for found, passed in jobs(home, kept):
+        for found, passed, lost in jobs(home, kept):
             errors += passed
+            for id_, why in lost.items():
+                sys.stderr.write(f"montecarlo: {list(id_)}: {why}\n")
+                tally["failed"] += 1
             for job in found:
                 _one(out, job, kept, gains, tally)
     done = f"{tally['now']} resampled now, {tally['before']} kept from before"
