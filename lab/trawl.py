@@ -511,6 +511,15 @@ def reread(
     return again
 
 
+def _one_by_one(lines: Collection[Line], judged: Callable[[Line], rung.Verdict]) -> rung.Verdict:
+    """One cell run again on each line, pooled as `trawl_board.Pool` pools, its trades let go:
+    one line's trades held at a time, never every line's (each line judged twice, its spread)."""
+    pool = trawl_board.Pool(lambda line, _: {(): judged(line)})
+    for line in lines:
+        pool.add(line, {(): judged(line)})
+    return pool.pooled()[()]
+
+
 def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging:
     """The desk's judging of a kept cell on the bars read for its line (the workers' own door,
     `sweep.reader`), at the desk's one capital: the first rung after costs, which refuses a
@@ -551,7 +560,8 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
             )
 
         def pooled_rerun(verdict: rung.Verdict) -> rung.Verdict:
-            return basket.pool([first(replay(c, read(c.line))) for c in cells(verdict.key.cell)])
+            made = {c.line: c for c in cells(verdict.key.cell)}
+            return _one_by_one(made, lambda n: first(replay(made[n], read(n))))
 
         return pooled_walk, pooled_rerun
 

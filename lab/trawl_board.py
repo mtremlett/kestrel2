@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING, Any
 from desk import orders
 from desk.lines import Line
 from desk.strategy import ARITHMETIC
-from lab import basket, batch, cell, deflated, luck, plateau, rung, variants
+from lab import batch, cell, deflated, luck, plateau, rung, variants
 from lab import verdict as five
 from lab.cell import Cell, Key, Record
 from lab.folds import Walked
@@ -155,25 +155,20 @@ def judge(
 
 def generic_pooled(row: str, grid: Grid, pool: Pool, trials: int, rerun: Rerun) -> Winner | Refused:
     """The rule's one generic setting: its lines pooled setting by setting (`Pool`), the centre of
-    the pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused
-    as ticker-specific unless it passes by itself on LEAST_LINES lines. Only the centre's own
-    line by line verdicts are asked for, once (`at`: each line read again from its journal),
-    and pooled whole: the surface may hold its verdicts' figures only (`Pool`), the luck and years
-    from the centre's running figures (`Pool.figures`)."""
+    the pooled surface judged by the ladder's own five-check years and luck (`_pooled`) on its
+    running figures, refused as ticker-specific unless it passes by itself on LEAST_LINES lines
+    without its carrier (`Pool.carried`): no line's trades are ever held beside another's."""
     if len(pool.lines) < LEAST_LINES:
         raise ValueError(f"row {row}: {len(pool.lines)} lines pooled, {LEAST_LINES} or more")
     pooled = pool.pooled()
     centre = plateau.choose(grid, pooled)
-    each = pool.at(centre.setting)
-    whole = replace(centre, verdict=basket.pool(list(each.values())))
-    out = _pooled(row, whole, pool.figures(centre.setting), len(pooled), trials, rerun)
+    out = _pooled(row, centre, pool.figures(centre.setting), len(pooled), trials, rerun)
     if not isinstance(out, Winner):
         return out
-    carrier = max(each, key=lambda n: (each[n].t is not None, each[n].t or 0))
-    rest = [v for n, v in each.items() if n != carrier]
-    if len(each) < LEAST_LINES or not basket.pool(rest).passed:
+    carrier, rest = pool.carried(centre.setting)
+    if not rest.passed:
         return Refused(ALL, row, f"ticker-specific: carried by {carrier}", GENERIC)
-    return replace(out, lines=len(each))
+    return replace(out, lines=len(pool.lines))
 
 
 Again = Callable[
@@ -284,9 +279,14 @@ class Pool:
         """One setting's running figures, as the luck and years checks read them."""
         return self._figures[setting]
 
-    def at(self, setting: Setting) -> dict[str, Verdict]:
-        """Each pooled line's own verdict at one setting, read back from its journal."""
-        return {f"{n.symbol}.{n.venue}": self._again(n, (setting,))[setting] for n in self.lines}
+    def carried(self, setting: Setting) -> tuple[str, Verdict]:
+        """The line of highest t at one setting, the rest pooled, read back a line at a time."""
+        ts = [(self._again(n, (setting,))[setting].t, n) for n in self.lines]
+        top = max(ts, key=lambda p: (p[0] is not None, p[0] or 0))[1]
+        rest = Pool(self._again)
+        for line in (n for n in self.lines if n is not top):
+            rest.add(line, {setting: self._again(line, (setting,))[setting]})
+        return f"{top.symbol}.{top.venue}", rest.pooled()[setting]
 
 
 def _pooled(
@@ -304,8 +304,8 @@ def _pooled(
     said = {"luck": five.luck_answer(gains, trials), "years": five.years_answer(gains)}
     if any(answer is not Answer.PASS for answer in said.values()):
         return Refused(ALL, row, f"not believed on the five checks: {_named(said)}", GENERIC)
-    again = rerun(verdict)
-    if (len(again.gains), again.t) != (book.gains()[0], verdict.t):
+    again = rerun(verdict)  #: pooled as `Pool` pools, its trades let go: its t and answer
+    if (again.answer, again.t) != (verdict.answer, verdict.t):
         return Refused(ALL, row, "the desk's engine, run again, gives other trades", GENERIC)
     return Winner(
         ALL, row, verdict.key.cell.strategy, tuple(map(str, centre.setting)), centre.depth,
