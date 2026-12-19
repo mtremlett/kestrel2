@@ -16,7 +16,7 @@ T = TypeVar("T")
 
 
 @pytest.mark.parametrize(
-    ("argv", "worlds"), [([], len(simcitycmd.QUICK)), (["--full"], len(simcity.WORLDS))]
+    ("argv", "worlds"), [([], len(simcitycmd.QUICK)), (["--full"], simcitycmd.FULL_BLOCK)]
 )
 def test_the_worlds_phase_is_allowed_time_for_each_world_it_was_asked_to_live(
     argv: list[str], worlds: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
