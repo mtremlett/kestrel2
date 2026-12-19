@@ -1277,6 +1277,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: Thursday 17 Dec's record row had a blank profit, so the money line read "desk ledger net unread: desk profit not written for 17 Dec" (18 Dec).
       Done when: the test shows a day with a stray line writing the own-side profit its agreeing lines earned, equal to the same orders on a day with no stray line. Measured on main: own profit None against -256.84 on the same orders without the stray line, at 35860666.
       {id: money-withheld-day-writes-its-closed-trips; outcome: fl; evidence: records-2026-12-17-profit-blank; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; goal: FL; check: tests/unit/test_day.py::test_a_day_withheld_for_a_stray_line_still_writes_the_profit_of_the_trips_its_own_lines_closed}
+- [ ] **A day with one stray line still writes each side's own profit** (root-blocker row 203; re-cut of the set-aside money-withheld-day-writes-its-closed-trips, whose check sat in a test file with no room left)
+      Must be true: when a day's whole profit is withheld because of a line only the broker holds, each side whose own lines agree with the broker still writes its profit into the day's record; a side with a differing line stays blank and the stray line stays named.
+      Seen failing: Thursday 17 Dec's record had a blank profit, so the money line said the desk's profit was not written (18 Dec).
+      Done when: a day with a stray line writes the same own-side profit as the same day with no stray line, and a difference on one of the desk's own lines still leaves that side blank.
+      {id: money-withheld-day-own-lines-profit; outcome: fl; goal: FL; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py, tests/unit/test_day_short.py; evidence: records-2026-12-17-profit-blank; check: tests/unit/test_day_short.py::test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides}
+- [ ] **An order or a sale for part of a share is refused by name**
+      Must be true: no buy or sale can be made for anything but a whole number of shares; a fraction is refused, naming the order.
+      Seen failing: on 19 Dec an order and a sale for two and a half shares were both accepted.
+      Done when: a fractional buy and a fractional sale are each refused, naming the order and saying whole shares.
+      {id: money-order-whole-shares-only; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name}
 
 ## Phase 3 — the money path, on paper
 
