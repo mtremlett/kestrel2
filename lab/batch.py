@@ -27,7 +27,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from desk.lines import Line
 from desk.spans import DAILY
@@ -47,6 +47,15 @@ Outcome = Record | Failed
 Bars = Callable[[Line], Sequence[Bar]]  #: a line's bars, oldest first
 #: the journal's kept rows the loaded code can reuse, by cell, code and data
 Kept = dict[tuple[str, ...], dict[str, Any]]
+T = TypeVar("T")
+
+
+def attempt(call: Callable[[], T]) -> T | Exception:
+    """What `call` gives back, or what it raised, handed to the caller to record."""
+    try:
+        return call()
+    except Exception as error:  # noqa: BLE001 - handed back and recorded; the rest run
+        return error
 
 
 def stored(path: Path) -> Bars:
@@ -81,17 +90,18 @@ def run(cells: Sequence[Cell], bars: Bars, journal: Path) -> tuple[Outcome, ...]
 
 
 def _one(todo: Cell, bars: Bars, kept: Kept) -> Outcome:
-    try:
+    def judged() -> Record:
         line = bars(todo.line)
         key = cell.key(todo, line)
         found = kept.get(_id(key))
         return cell.run(todo, line) if found is None else record(todo, found)
-    except Exception as error:  # noqa: BLE001 - a bad cell is recorded with its error; the rest run
-        at = traceback.extract_tb(error.__traceback__)[-1]
-        where = (
-            f"{Path(at.filename).name}:{at.lineno} in {at.name}"  # the cause, found in the journal
-        )
-        return Failed(todo, cell.LOADED, f"{type(error).__name__}: {error} [{where}]")
+
+    got = attempt(judged)
+    if not isinstance(got, Exception):
+        return got
+    at = traceback.extract_tb(got.__traceback__)[-1]
+    where = f"{Path(at.filename).name}:{at.lineno} in {at.name}"  # the cause, found in the journal
+    return Failed(todo, cell.LOADED, f"{type(got).__name__}: {got} [{where}]")
 
 
 def _lines(journal: Path) -> Iterator[tuple[dict[str, Any], int]]:
