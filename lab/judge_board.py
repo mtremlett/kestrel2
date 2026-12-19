@@ -17,7 +17,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import date
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -33,6 +33,7 @@ from lab import (
     judge_costs,
     judge_luck,
     judge_rung_luck,
+    judge_rung_survival,
     judge_rung_years,
     judge_strategies,
     judge_tries,
@@ -167,10 +168,7 @@ def rows(
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
     closes = np.round(world.prices.T * 100).astype(np.int64)
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
-    up = tuple(
-        r._replace(marks=(("mark", mark),)) if r.name == "luck" else r
-        for r in judge.standing((*judge.WRITTEN, judge_rung_years.YEARS_RUNG), judge.DOOR_COLUMNS)
-    )
+    up = tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in _up())
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     ask = partial(_asked, closes=closes, days=days)
     names = tuple(THE_FOUR) if only is None else (only,)
@@ -192,6 +190,16 @@ def rows(
         ),
         _holding(closes) + f"; judged {judged}",
     )
+
+
+BOARD_RUNGS = (*judge.WRITTEN, judge_rung_years.YEARS_RUNG, judge_rung_survival.SURVIVAL_RUNG)
+
+
+@cache
+def _up() -> tuple[judge.Rung, ...]:
+    """The rungs the board asks whose planted answers are all right, found once a process: their
+    columns are frozen, so a second command judges the same rungs without asking them again."""
+    return judge.standing(BOARD_RUNGS, judge.DOOR_COLUMNS)
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
@@ -361,6 +369,7 @@ RUNG_CODE = {
     "costs": ("lab.judge_costs",),
     "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
     "years": ("lab.judge_rung_years",),
+    "survival": ("lab.judge_rung_survival",),
 }
 HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
 
@@ -447,6 +456,11 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     if rung.name == "years":
         book, _ = _own_book(name, closes)
         return judge_rung_years.stands_years(book, days, dict(rung.marks))
+    if rung.name == "survival":
+        book, trades = _own_book(name, closes)
+        per_year = judge_rung_survival.per_year(trades, book)
+        seed, limit = judge_rung_survival.SURVIVAL_SEED, dict(rung.marks)["limit"]
+        return judge_rung_survival.passes(book, seed, per_year, limit=limit)
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
