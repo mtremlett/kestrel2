@@ -1278,10 +1278,7 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-order-whole-shares-only; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name}
 - [x] **The weekend run breaks every gap promise on purpose, and counts each one caught**
       {id: money-weekend-breaks-every-gap-promise; outcome: fl; goal: FL; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-19; check: tests/unit/test_simcitycmd.py::test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_each_caught}
-- [x] **A buy priced a hundred times away from the line's last days is refused by name as a unit fault** Root-blocker row 251.
-      Must be true: before any buy is sized, a newest price fifty times or more above or below the one before it is refused, naming the line and saying its unit looks wrong, so pence are never traded as pounds; an ordinary move is judged as before.
-      Seen failing: on 19 December a line whose newest price was a hundred times the days before was not refused.
-      Done when: the test shows a price a hundred times too high and one a hundred times too low each refused by name, and a rise of a tenth not refused.
+- [x] **A buy priced a hundred times away from the line's last days is refused by name as a unit fault**
       {id: money-buy-refused-on-a-hundredfold-price; outcome: fl; goal: FL; files: desk/day_send.py, tests/unit/test_day_send.py; evidence: his-2026-12-19; check: tests/unit/test_day_send.py::test_a_buy_on_a_price_a_hundred_times_the_days_before_is_refused_by_name_as_a_unit_fault}
 - [x] **Refused signals are counted by the rule that refused them, with how those lines then did**
       {id: money-refused-signals-tallied-by-rule; outcome: ag; goal: AG; files: desk/missed.py, tests/unit/test_missed.py; evidence: his-2026-12-19; check: tests/unit/test_missed.py::test_the_weeks_refused_signals_are_counted_by_rule_with_how_each_rules_lines_then_did}
@@ -2164,10 +2161,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: his 18 Dec words ask for fifty zoo rules as shadow books with five rotating onto one-share paper orders; on 19 Dec the fifty books and their board have landed, but nothing names which five trade, so none can.
       Done when: the test asks for the five of each of ten weeks, sees five each week and all fifty once across the ten, the same five on a Friday and a Sunday as on that week's Monday, the eleventh week the same as the first, and a refusal for the day before his first Monday.
       {id: grid-shadow-five-rotate-weekly-recut; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: lab/shadow.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_five_of_the_fifty_take_one_share_paper_orders_each_week_and_ten_weeks_take_every_one_once}
-- [x] **The wide search's board step says, line by line, how long it spent judging, pooling and shuffling, so its hours can be found and cut** Root-blocker row 228, first step: the measure. No check of the board changes and no answer moves.
-      Must be true: as the board step finishes each line it says which line of how many, and the seconds spent judging it, adding it to the pooled rows and asking the shuffled history; then it says the seconds the pooled rows took. It is said at once, never held back to the end.
-      Seen failing: the run of 18 Dec asked all its 601,500 cells by about 16:30, then spent 14 hours in the board step on one core, saying nothing, until a landing ended it on 19 Dec at 06:36; nobody can say where the hours went.
-      Done when: the test builds the board on two planted lines with a planted clock where each shuffled ask takes a hundred seconds, and reads one message for each line naming those hundred seconds under shuffling and none under the other parts, then one for the pooled rows.
+- [x] **The wide search's board step says, line by line, how long it spent judging, pooling and shuffling, so its hours can be found and cut**
       {id: grid-trawl-board-says-its-time; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_step_says_each_lines_seconds_of_judging_pooling_and_shuffling}
 - [ ] **The wide search says when its planning begins and ends, so hours spent before the first cell are seen and not mistaken for a dead run** Root-blocker row 240, the messages; the faster entry of trials is the register's own lane's.
       Must be true: a pass says, before it makes its plan, how many lines it is planning, and says once the plan is made that it is now entering its trials, both before any worker starts and both sent at once.
@@ -2179,10 +2173,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: on 19 Dec the requirements register read found no nightly list of strategies that fire nothing or crash, so a strategy could be dead for weeks and read the same as one with nothing to buy.
       Done when: the test plants one silent and one crashing strategy among all the rule book's and sees both listed on the first night, neither red until the third night, no red from one night run three times, and both cleared on the night they fire again.
       {id: grid-nightly-emission-smoke; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, manifest/grid.toml, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_a_strategy_silent_or_crashing_three_nights_running_is_red_by_name}
-- [x] **The wide search's board says how many it refused for each cause, so hundreds refused for one reason are seen at once** Root-blocker row 236: the refusals counted by cause; no check of the board changes and no line's answer moves.
-      Must be true: the board's one closing line of counts also says, for each cause of refusal, how many rows were refused for it, the counts adding up to the refused total; a cause is the reason without the figures or settings that differ from line to line, so two lines refused for the same thing count together. Faults stay counted apart, as now.
-      Seen failing: the board of 12 Dec refused 648 of 1,508 because the first rung could not judge them, and this was found only on 19 Dec by reading the board itself, since its closing line gives one total and no cause.
-      Done when: the test plants one rule the first rung cannot judge on two planted lines and reads, in the closing line of counts, that cause with three against it, one for each line and one for the pooled row.
+- [x] **The wide search's board says how many it refused for each cause, so hundreds refused for one reason are seen at once**
       {id: grid-trawl-board-counts-its-causes; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_say_how_many_were_refused_by_each_cause}
 
 ### The rungs lane's book
@@ -3072,6 +3063,12 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 14 Dec 12:27, the board gave this rule a luck figure of 1.08 on about 21 years against a mark of 3.16; on 19 Dec nothing judges a rule on the century the data lane now holds.
       Done when: the test named in check: shows a planted edge passing the mark on a century of month ends and failing it on the same edge's last 21 years, at the board's filed mark and filed look-back, with holding the shares and the years needed shown, and no setting taken from the caller.
       {id: rungs-judge-long-history-recut; outcome: ag; goal: AG; evidence: his-2026-12-14; files: lab/judge_long.py, manifest/rungs.toml, tests/unit/test_lab_judge_long.py; check: tests/unit/test_lab_judge_long.py::test_an_edge_that_passes_on_the_century_does_not_pass_on_21_years_and_no_setting_is_chosen_from_it}
+- [ ] **The board asks each real strategy what the named crashes would have cost it** A strategy that would have lost more than a fifth of the account in a past crash must be told no.
+      Must be true: the board asks the crash rung of each strategy's own holdings at full size, over the crashes the desk had already named before any result, and shows the answer in the strategy's row. A crash the strategy was not trading through is never counted as survived. The limit stays at a fifth and the rung's proof on its planted accounts is unchanged.
+      Seen failing: on 19 Dec the board asked each real strategy only costs, luck, years and survival, so a strategy that lost heavily in 2020 was never refused for it and no strategy could finish the ladder.
+      Done when: the test named in check: sees the board refuse a planted strategy that fell far in the 2020 crash and pass one that held steady through every named crash. Measured on main: 4 rungs asked of each real strategy at d0ab9ca5. A6 blind review.
+      goal: AG
+      {id: rungs-board-asks-crash; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; after: rungs-board-asks-market; files: lab/judge_board.py, lab/judge_board_crash.py, lab/judge_rung_crash.py, manifest/rungs.toml, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_board_crash.py; check: tests/unit/test_lab_judge_board_crash.py::test_the_board_refuses_a_strategy_that_fell_in_a_named_crash_and_passes_a_steady_one}
 
 ## Phase 5 — the edge
 
