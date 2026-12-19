@@ -145,6 +145,10 @@ def test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_chan
 
 
 def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
+    runs = root / "conformance"  #: today's order test made, unless a test keeps London's own
+    if argv == ("--preflight",) and not [*runs.glob("trades-london-*")]:
+        runs.mkdir(exist_ok=True)
+        (runs / f"trades-us-{now:%Y%m%d}-0000.csv").write_text("at,step\n", encoding="utf-8")
     return command.main(argv, {"KESTREL2_DATA": str(root)} | env, lambda: now)
 
 
@@ -220,7 +224,8 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "the kill switch: off, and drilled today; the paper account: it is the desk's book; "
         "prices: "
         "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
-        "from the price store; halts: "
+        "from the price store; the order test: the newest conformance run is 0 days old, "
+        "of Mon 16 Nov; halts: "
         "none in force; the code: commit abcdef0123 is on main, no file changed; "
         "the last deep run: not run; the quality record: not run; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
@@ -304,6 +309,21 @@ def test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_a
     assert "NOT READY. the last deep run: Stale: 130 hours old, over its 72" in line
     assert "the quality record: Stale: no date on it" in line
     assert not halt.in_force(tmp_path / "desk")
+
+
+def test_a_preflight_with_no_conformance_run_since_the_last_trading_day_is_not_ready(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    runs = tmp_path / "conformance"
+    runs.mkdir()
+    (runs / "trades-london-20261106-1005.csv").write_text("at,step\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1, "a week-old order test read as ready"
+    said = capsys.readouterr().out
+    assert "NOT READY" in said and "conformance run" in said and "10 days old" in said
+    assert not halt.in_force(tmp_path / "desk")
+    (runs / "trades-london-20261113-1005.csv").write_text("at,step\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
 
 
 def test_the_preflight_proves_his_phone_by_a_delivered_message(
