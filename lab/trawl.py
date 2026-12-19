@@ -28,6 +28,7 @@ count (`trawl_board.judge`), and the board written beside the register, where se
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -35,7 +36,7 @@ import sqlite3
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -62,6 +63,7 @@ from lab import (
     shuffled_search,
     sweep,
     trawl_board,
+    trawl_resume,
     trials,
     tune,
     variants,
@@ -240,6 +242,13 @@ def run(
         return go(list(made.cells), partial(work, path, mine, made.cells, progress))
 
 
+def stamped(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Callable[[Line], str]:
+    """A line's bars and the window's pound rates as one name, so a row kept on other bars or
+    rates is judged again; a day past the window's end prices nothing."""
+    priced = repr(sorted((day, rate) for day, rate in rates.items() if day <= PASS_WINDOW[1]))
+    return lambda line: hashlib.sha256((priced + repr(read(line))).encode()).hexdigest()
+
+
 def searching(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Searched:
     """How often the search a winner came from does as well on shuffled history
     (`shuffled_search.share`), each cell judged by the first rung after costs."""
@@ -323,38 +332,37 @@ def board(
     died: Sequence[Line],
     taken: Collection[str],
     searched: Searched | None = None,
+    bars_of: Callable[[Line], str] = lambda _: "",
 ) -> str:
     """The pass's board written beside its register: each died line's rows a FAULT (its journal
     is partial, `DIED`), never the end of the other lines' board (pattern 20): each row on each
     line judged by itself (`judged`), its family the row's every look in the register, as set
     TRAWL counts it (`trials.family`). A winner on a line set TRAWL does not take (taken: its
     store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
-    one. Its one line of counts is returned."""
+    one. Each line's rows are kept as they are judged (`trawl_resume`), under its journal, the
+    code, its bars and rates (`bars_of`) and what else judged them, so a stopped step takes up
+    there. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
     whole: dict[str, dict[str, trawl_board.Pool]] = {}  #: by row, stop: the lines pooled so far
-    failed, journal = 0, partial(sweep.journal, kept)
-    rows = families(book, register)
+    failed, journal, rows = 0, partial(sweep.journal, kept), families(book, register)
     refusals = unjudgeable(book)  # one proof a row
+    judge = partial(line_rows, book, rows, refusals, judging, taken, searched)
+    asked = [(r, n, sorted(v), repr(book[r])) for r, (n, v) in rows.items()], trawl_resume.code()
     for number, (line, planned) in enumerate(cells.items(), 1):  # a line's rows together
         on = f"{line.symbol}.{line.venue}"
         if line in died:  # its journal is partial: each row its FAULT, the other lines judged
             made += [trawl_board.Refused(on, row, f"{FAULT}{DIED}") for row in rows]
             continue
-        read = cache(partial(trawl_board.outcomes, journal(line)))  # read at its first row
-        spent, since = dict.fromkeys(("judged", "pooled", "shuffled"), 0.0), time.monotonic()
-        for row, (family, names) in rows.items():
-            todo = [c for c in planned if c.strategy.partition("|")[0] in names]
-            one, short, tried = judged(
-                row, book[row], line, todo, read, family, judging, refusals.get(row)
-            )
-            since = lapped(spent, "judged", since)
+        spent = dict.fromkeys(("judged", "pooled", "shuffled"), 0.0)
+        fresh = partial(judge, line, planned, journal, spent)
+        read = (sorted(refusals.items()), searched is None, on in taken, planned, asked)
+        found = taken_up(journal(line), partial(bars_of, line), read, fresh)
+        for row, one, short, tried in found:
+            since = time.monotonic()
             again = partial(reread, row, book[row], cells, journal, judging[0])
             keep(whole.setdefault(row, {}), line, tried, again)
-            since = lapped(spent, "pooled", since)
-            if isinstance(one, trawl_board.Winner) and one.line not in taken:
-                one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
-            made.append(luck_asked(one, book[row], tried, searched))
-            since = lapped(spent, "shuffled", since)
+            lapped(spent, "pooled", since)
+            made.append(one)
             failed += short
             del tried
         parts = ", ".join(f"{part} {seconds:.0f}s" for part, seconds in spent.items())
@@ -363,7 +371,56 @@ def board(
     made += pooled(book, whole, rows, refusals, judging, searched)
     say(f"pooled rows judged in {time.monotonic() - since:.0f}s")
     trawl_board.write(register.parent / BOARD, made)
+    trawl_resume.forget(map(journal, cells))
     return counts(made, failed)
+
+
+def line_rows(
+    book: Mapping[str, Spec],
+    rows: Mapping[str, tuple[int, set[str]]],
+    refusals: Mapping[str, str],
+    judging: Judging,
+    taken: Collection[str],
+    searched: Searched | None,
+    line: Line,
+    planned: Sequence[Cell],
+    journal: Callable[[Line], Path],
+    spent: dict[str, float],
+) -> Iterator[trawl_resume.Row]:
+    """Each row of the book judged on one line, the line's journal read at its first row."""
+    read = cache(partial(trawl_board.outcomes, journal(line)))
+    for row, (family, names) in rows.items():
+        since = time.monotonic()
+        todo = [c for c in planned if c.strategy.partition("|")[0] in names]
+        one, short, tried = judged(
+            row, book[row], line, todo, read, family, judging, refusals.get(row)
+        )
+        since = lapped(spent, "judged", since)
+        if isinstance(one, trawl_board.Winner) and one.line not in taken:
+            one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
+        one = luck_asked(one, book[row], tried, searched)
+        lapped(spent, "shuffled", since)
+        yield row, one, short, tried
+
+
+def taken_up(
+    journal: Path,
+    bars_of: Callable[[], str],
+    read: object,
+    fresh: Callable[[], Iterator[trawl_resume.Row]],
+) -> Iterator[trawl_resume.Row]:
+    """A line's rows: those an earlier step kept from the same journal, bars and whatever else
+    was `read`, else judged `fresh` and kept; a line with no journal keeps nothing."""
+    if not journal.is_file():
+        return fresh()
+    under = trawl_resume.key(journal, bars_of(), read)
+    return trawl_resume.rows(journal, under, fresh, unfaulted)
+
+
+def unfaulted(found: trawl_resume.Row) -> bool:
+    """A row whose judging faulted is never kept: the next step asks it again."""
+    one = found[1]
+    return not (isinstance(one, trawl_board.Refused) and one.reason.startswith(FAULT))
 
 
 def pooled(
@@ -710,15 +767,15 @@ def main(argv: Sequence[str]) -> None:
     report = run(made, preset, register, path, args.kept, go)
     remember(file, before, taken, now)
     seen = {**before, **dict.fromkeys(map(named, taken), "")}
-    done = judged_lines(held, seen, whole.cells, home(args.kept, preset))
+    mine = home(args.kept, preset)
+    done = judged_lines(held, seen, whole.cells, mine)
     died = [f"{line.symbol} on {line.venue}" for line in report.died]
     store = ladder_set_epon.store(args.data)  #: set TRAWL's own view: its rates and its lines
     judged = judging(sweep.reader(path), store.pounds)
     store_lines = {named(line) for line in store.held}
     asked = searching(sweep.reader(path), store.pounds)
-    said = board(
-        book, done, register, home(args.kept, preset), judged, report.died, store_lines, asked
-    )
+    of = stamped(sweep.reader(path), store.pounds)
+    said = board(book, done, register, mine, judged, report.died, store_lines, asked, of)
     out = {"preset": args.preset, "lines": len(done), "of": len(held), "died": died, "board": said}
     sys.stdout.write(json.dumps(out) + "\n")
 

@@ -675,3 +675,80 @@ def test_a_pass_says_on_stderr_when_planning_begins_and_ends_before_any_worker_s
         trawl.main(["quick", *(str(tmp_path / n) for n in ("store", "kept", "data"))])
     assert "trawl quick: planning 2 lines\n" in seen[0], "said before the plan is made"
     assert "trawl quick: planned, entering trials\n" in seen[1], "said before the trials"
+
+
+def test_a_board_stopped_part_way_takes_up_at_the_line_it_reached(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Stopped(BaseException):
+        pass
+
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    lines, register = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS
+    kept, earns = tmp_path / "quick", _walk(7, 0.012)
+    planned = trawl.plan(book, presets.Preset.QUICK, lines, earns[0].day, earns[-1].day)
+    trials.start(register)
+    done: tune.Report[Any] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+    trawl.run(planned, presets.Preset.QUICK, register, tmp_path, tmp_path, lambda *_: done)
+    for line, cells in planned.cells.items():
+        sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+        batch.run(cells, lambda _line: earns, sweep.journal(kept, line))
+
+    def passes(record: Any) -> Any:
+        return _world(record.key.cell.line.symbol, 0.0008, 0, record.key.cell.strategy)
+
+    crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
+    taken = {f"{line.symbol}.{line.venue}" for line in lines}
+    whole = partial(trawl.board, book, planned.cells, register, kept, crowned, (), taken)
+    real, asked, stop_at = trawl.judged, list[Line](), list[Line]()
+
+    def counted(*given: Any) -> Any:
+        if given[2] in stop_at:
+            raise Stopped
+        asked.append(given[2])
+        return real(*given)
+
+    monkeypatch.setattr(trawl, "judged", counted)
+
+    def stopped_at_the_second_line(*given: Any) -> None:
+        stop_at.append(lines[1])
+        with pytest.raises(Stopped):
+            whole(*given)
+        stop_at.clear()
+        asked.clear()
+
+    def judged_again(*given: Any) -> list[Line]:
+        asked.clear()
+        whole(*given)
+        return asked
+
+    whole()
+    unbroken = (tmp_path / BOARD).read_text(encoding="utf-8")
+    (tmp_path / BOARD).unlink()
+
+    stopped_at_the_second_line()
+    assert judged_again() == [lines[1]], "the line judged before the stop was judged again"
+    assert json.loads((tmp_path / BOARD).read_text(encoding="utf-8")) == json.loads(unbroken)
+    assert judged_again() == [*lines], "a finished board leaves nothing to take up"
+
+    stopped_at_the_second_line()
+    journal = sweep.journal(kept, lines[0])
+    with journal.open("ab") as out:
+        out.write(journal.read_bytes().splitlines(keepends=True)[-1])
+    assert judged_again() == [*lines], "a line whose kept cells changed is judged afresh"
+
+    def at(rate: str) -> Callable[[Line], str]:
+        return trawl.stamped(lambda _: earns, {earns[0].day: Decimal(rate)})
+
+    stopped_at_the_second_line(None, at("0.8"))
+    assert judged_again(None, at("0.7")) == [
+        *lines
+    ], "a line judged at other rates is judged afresh"
+
+    stopped_at_the_second_line()
+    book["faber_tactical"] = replace(book["faber_tactical"], underlying="GOLD")
+    assert judged_again() == [*lines], "a line priced by an edited catalogue row is judged afresh"
+
+    stopped_at_the_second_line()
+    monkeypatch.setattr(cell, "code_version", lambda *_a, **_k: "other code")
+    assert judged_again() == [*lines], "nothing judged by other code is taken up"
