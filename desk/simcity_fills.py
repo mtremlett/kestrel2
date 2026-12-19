@@ -70,7 +70,7 @@ def replay(
         name = orders.strategy_of(f.order_id)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _zoo_daily(f, name, before, stops, zoo, rates)
+            found += _zoo_daily(f, name, before, stops, zoo, rates, read or {})
             holders.setdefault(f.symbol, name)
         elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
@@ -144,6 +144,7 @@ def _zoo_daily(
     stops: Mapping[str, Decimal],
     zoo: Mapping[str, int],
     rates: Mapping[str, Decimal],
+    read: Mapping[str, Decimal],
 ) -> list[Mismatch]:
     """One zoo daily buy decided again as day_zoo._zoo_buy did: the rule's own run over its line,
     one share on the zoo's own allowance (ZOO_DAY), counted against the zoo's own holdings and
@@ -153,6 +154,9 @@ def _zoo_daily(
         return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
 
     line = next(x for x in before if x.symbol == f.symbol)
+    kept, last = read.get(_RESENT.sub("", f.order_id)), before[line][-1]
+    if kept is not None and kept != last.close:  #: the bar before the buy was rewritten since
+        return differs("bar", f"{kept} read", f"{last.close} now stored for {last.day}")
     with localcontext(strategy.ARITHMETIC):
         *_, d = strategy._run(name, intraday.ZOO_DAILY[name](), f.symbol, before[line], False, None)
     if d.action is not Action.BUY:
