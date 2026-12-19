@@ -78,6 +78,7 @@ from desk.book_parts2 import (
     at_risk,
     fills,
     found,
+    keep_size,
     levels,
     rest,
 )
@@ -326,6 +327,7 @@ def _place(
     going = root / GOING
     if isinstance(order, Order):  #: the broker may lose a buy's stop; its rate prices its risk
         rest(root, order)
+        keep_size(root, order)
     keep(going, [(order.order_id,)])
     try:
         report = broker.place(order)
