@@ -551,9 +551,13 @@ def judging(read: Callable[[Line], Sequence[Bar]], rates: rung.Rates) -> Judging
             )
 
         def pooled_rerun(verdict: rung.Verdict) -> rung.Verdict:
-            """Every line run again, pooled one line at a time (`trawl_board.one_by_one`)."""
+            """Every line run again, pooled as `trawl_board.Pool` pools, one line's trades at a time
+            (each line judged twice, for its spread)."""
             made = {c.line: c for c in cells(verdict.key.cell)}
-            return trawl_board.one_by_one(made, lambda n: first(replay(made[n], read(n))))
+            pool = trawl_board.Pool(lambda n, _: {(): first(replay(made[n], read(n)))})
+            for line in made:
+                pool.add(line, {(): first(replay(made[line], read(line)))})
+            return pool.pooled()[()]
 
         return pooled_walk, pooled_rerun
 

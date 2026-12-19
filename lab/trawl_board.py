@@ -155,12 +155,9 @@ def judge(
 
 def generic_pooled(row: str, grid: Grid, pool: Pool, trials: int, rerun: Rerun) -> Winner | Refused:
     """The rule's one generic setting: its lines pooled setting by setting (`Pool`), the centre of
-    the pooled surface judged by the ladder's own five-check years and luck (`_pooled`), refused
-    as ticker-specific unless it passes by itself on LEAST_LINES lines. No line's trades are held
-    beside another's: the pooled surface holds its verdicts' figures only (`Pool`), the luck and
-    years read the centre's running figures (`Pool.figures`), and the line that carries it is
-    found reading each line back one at a time (`Pool.carried`), so the memory is one size
-    whatever the lines pooled."""
+    the pooled surface judged by the ladder's own five-check years and luck (`_pooled`) on its
+    running figures, refused as ticker-specific unless it passes by itself on LEAST_LINES lines
+    without its carrier (`Pool.carried`): no line's trades are ever held beside another's."""
     if len(pool.lines) < LEAST_LINES:
         raise ValueError(f"row {row}: {len(pool.lines)} lines pooled, {LEAST_LINES} or more")
     pooled = pool.pooled()
@@ -283,24 +280,13 @@ class Pool:
         return self._figures[setting]
 
     def carried(self, setting: Setting) -> tuple[str, Verdict]:
-        """The line that carries one setting (its highest t; a line with none last) and the
-        other lines pooled without it, each line read back from its journal one at a time."""
-        names = {f"{n.symbol}.{n.venue}": n for n in self.lines}
-        ts = {name: self._again(n, (setting,))[setting].t for name, n in names.items()}
-        carrier = max(ts, key=lambda n: (ts[n] is not None, ts[n] or 0))
+        """The line of highest t at one setting, the rest pooled, each read back a line at a time."""
+        ts = [(self._again(n, (setting,))[setting].t, n) for n in self.lines]
+        top = max(ts, key=lambda p: (p[0] is not None, p[0] or 0))[1]
         rest = Pool(self._again)
-        for line in (n for name, n in names.items() if name != carrier):
+        for line in (n for n in self.lines if n is not top):
             rest.add(line, {setting: self._again(line, (setting,))[setting]})
-        return carrier, rest.pooled()[setting]
-
-
-def one_by_one(lines: Collection[Line], judged: Callable[[Line], Verdict]) -> Verdict:
-    """One cell's verdict on each line pooled as `Pool` pools them, its trades let go: one line's
-    trades held at a time, never every line's (each line judged twice, for its spread)."""
-    pool = Pool(lambda line, _: {(): judged(line)})
-    for line in lines:
-        pool.add(line, {(): judged(line)})
-    return pool.pooled()[()]
+        return f"{top.symbol}.{top.venue}", rest.pooled()[setting]
 
 
 def _pooled(
