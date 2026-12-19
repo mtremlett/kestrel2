@@ -93,7 +93,11 @@ def _place(
     first, ref, shares = paper.start(wire, send, door), order.order_id, order.quantity
     number, numbers = str(first), [str(first)]
     times.sent(number)
-    kind = MARKET if order.limit is None else ("LMT", f"{order.limit:f}", "", "DAY")
+    kind = (
+        MARKET
+        if order.limit is None
+        else ("LMT", f"{listed.floor(order.limit).normalize():f}", "", "DAY")
+    )
     if alone or not isinstance(order, Order):
         action = "SELL" if isinstance(order, Sale) else "BUY"
         send(parts.message(number, listed, (action, *kind), shares, ref))
