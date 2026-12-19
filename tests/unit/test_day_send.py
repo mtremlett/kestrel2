@@ -212,3 +212,23 @@ def test_a_line_sold_this_morning_is_refused_in_one_set_of_words_on_the_sides_ea
             counted = symbol in {"D", "Z", "I"} and (sides == every or symbol == "D")
             want = ("n: not sent, " + symbol + " was sold this morning", Blocker.HELD)
             assert got == (want if counted else None), (symbol, sides)
+
+
+def test_a_buy_on_a_price_a_hundred_times_the_days_before_is_refused_by_name_as_a_unit_fault(
+    tmp_path: Path,
+) -> None:
+    """A line whose newest close is in pence among closes in pounds, or the other way, is not
+    bought; a line that only rose a tenth is judged as before."""
+    line = LINES[0]
+
+    def bars(*closes: str) -> list[Bar]:
+        return [
+            Bar(date(2025, 11, 10 + n), *(Decimal(c),) * 4, 10**7) for n, c in enumerate(closes)
+        ]
+
+    for wrong in (bars("5", "5", "500"), bars("500", "500", "5")):
+        answer = day_send.refusal(tmp_path, "buy-1", line, {}, wrong, {})
+        assert answer is not None, "a price a hundred times out was not refused"
+        assert line.symbol in answer[0] and "unit" in answer[0]
+        assert answer[1] is Blocker.GATE
+    assert day_send.refusal(tmp_path, "buy-2", line, {}, bars("5", "5", "5.5"), {}) is None
