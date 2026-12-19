@@ -1294,7 +1294,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Must be true: one drill lives a world in which every line's first order is answered late, with every daily zoo rule asked of every line, and every promise of the desk's day is held or named. An order waiting for its line's next market is expected; one still resting after that market is named.
       Seen failing: on 19 December the desk had no load drill, and a trial world with late fills broke the five-line promise.
       Done when: the test shows the drill asking every daily zoo rule of every line, meeting late answers with no promise broken, and naming a planted order that never fills.
-      {id: money-simcity-load-drill-lagging; outcome: fl; goal: FL; after: money-resting-buys-count-to-five-lines; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_night.py::test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills}
+      {id: money-simcity-load-drill-lagging; outcome: fl; goal: FL; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_night.py::test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills}
+- [ ] **A buy filled at a price in the wrong unit never moves its stop to match, and its line is named** Root-blocker row 251, its fill price part.
+      Must be true: when a fill's price is a hundred times or more away from the line's last close, the stop stays at the level the order was sent with, and the morning's list names the line as a unit fault. An ordinary gap at the open still moves the stop as it does today.
+      Seen failing: 19 Dec, a planted buy filled in pence among pounds moved its stop from 8.1 to 810, far above the market. Measured on main: 810.00 at 9e0b06fe.
+      Done when: the test plants that fill and shows the stop still at 8.1 and the line named for its unit.
+      {id: money-fill-price-unit-never-sets-stop; outcome: fl; goal: FL; files: desk/restop.py, tests/unit/test_restop.py; evidence: his-2026-12-19; check: tests/unit/test_restop.py::test_a_fill_a_hundred_times_the_last_close_never_sets_its_stop}
 
 ## Phase 3 — the money path, on paper
 
@@ -2180,6 +2185,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: on 19 Dec the requirements register read found nothing that would notice a strategy written inside some other part of the desk, where the rule book and the nightly check would never see it.
       Done when: the test sees the real code pass with nothing named, then plants the same rule in two places that are not homes and three that are, and sees exactly the two named.
       {id: grid-no-rule-outside-its-home; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_no_trading_rule_is_written_outside_the_places_strategies_live}
+- [ ] **The wide search's board says why the first rung cannot judge a rule, so hundreds of refusals show their cause** Root-blocker row 236.
+      Must be true: the board's line of counts names the reason beside each refusal of this kind, counting rules refused for the same reason together, and no rule is judged any more loosely.
+      Seen failing: the board of 12 Dec refused 648 lines as ones the first rung cannot judge, and its counts did not say that each had no published rule on file.
+      Done when: the test hands the counts two rules with no published rule and one whose code differs from its rule, and reads each reason with its own count and no rule's name.
+      {id: grid-trawl-board-names-why-unjudged; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_name_why_the_first_rung_cannot_judge}
 
 ### The rungs lane's book
 
