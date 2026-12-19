@@ -411,6 +411,22 @@ def test_a_line_with_a_kept_journal_is_judged_whether_or_not_this_pass_took_it(
     assert short == {f"{partial_.symbol}.{partial_.venue}"}, "named for the settings never run"
 
 
+def test_the_boards_counts_name_why_the_first_rung_cannot_judge() -> None:
+    none = "no published rule on file, so no code can be held to it"
+    differs = "its code differs from the published rule, at one day"
+    rows = (("ISF.LSE", "ema_cross", none), ("VUSA.LSE", "super_trend", none))
+    said = trawl.counts(
+        [
+            trawl_board.Refused(line, row, f"the first rung cannot judge it: {row}: {why}")
+            for line, row, why in (*rows, ("ISF.LSE", "cci_trend", differs))
+        ],
+        0,
+    )
+    assert "the first rung cannot judge it: no published rule on file 2" in said, said
+    assert "cannot judge it: its code differs from the published rule 1" in said, said
+    assert "ema_cross" not in said and "super_trend" not in said
+
+
 def test_the_boards_counts_say_how_many_were_refused_by_each_cause(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -430,7 +446,9 @@ def test_the_boards_counts_say_how_many_were_refused_by_each_cause(
     trials.start(register)
     judging = trawl.judging(lambda _line: (), POUND)
     said = trawl.board(book, made.cells, register, tmp_path, judging, (), ())
-    assert "the first rung cannot judge it 3" in said, f"the counts name no cause: {said}"
+    assert (
+        "the first rung cannot judge it: no rule on file 3" in said
+    ), f"the counts name no cause: {said}"
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     why = "the first rung cannot judge it: no rule on file"
     assert {r["line"] for r in refused if r["reason"] == why and r["row"] == unjudged} == {
