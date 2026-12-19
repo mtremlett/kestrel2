@@ -23,8 +23,8 @@ the book the broker's and no order left working. CALIBRATION: the rungs' pass ra
 night's noise worlds, which is lab/ work the desk may not import: the line says it was not run.
 LIFECYCLE: every order the stress replay sent, counted by where it ended; a stuck one is red.
 ROUND TRIP: each order type sent once on a fresh pretend broker; one ending otherwise is red.
-BREAKS: on a weekend the gap-through-a-stop promise is planted a penny wrong in world 0, and the
-line says one planted and whether it was caught; a weekday says the breaks are not due."""
+BREAKS: on a weekend each of the three gap-night promises is planted wrong in turn in world 0,
+and the line says how many were planted and caught; a weekday says the breaks are not due."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ from desk import command, day, keeper, simcity, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
-from desk.simcity_checks import SELLS_AT_OPEN
+from desk.simcity_checks import HALTS, RECORDED, SELLS_AT_OPEN
 from desk.store import Bar
 
 USAGE = "python -m desk.simcity [--full | --soak | --more]"
@@ -63,6 +63,7 @@ NO_CALIBRATION = (
     "Calibration: NOT RUN - the rungs' pass rate on noise worlds is lab/ work and the desk "
     "may not import lab/; the rungs lane owes it."
 )
+BROKEN_ON_PURPOSE = (SELLS_AT_OPEN, RECORDED, HALTS)  #: each a weekend plants wrong
 OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
 DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
 DEEP_RECORD = dict(command.JOB_RECORDS)["the last deep run"]  #: read by the pre-flight
@@ -176,15 +177,17 @@ def breaks_told(
     rates: Mapping[str, Decimal],
     now: datetime,
 ) -> str:
-    """THE WEEKEND'S BREAK: world 0 lived once more on a scratch folder with the gap-through-a-
-    stop promise planted a penny wrong; the promise must turn red, else it judges nothing."""
-    with TemporaryDirectory() as scratch:
-        night = simcity.run(
-            Path(scratch), archive, room, rates, now, range(1), planted=SELLS_AT_OPEN
-        )
-    caught = any(SELLS_AT_OPEN in broken for broken in night.broken)
-    told = f"Breaks: 1 planted ({SELLS_AT_OPEN}), {int(caught)} caught"
-    return f"{told}." if caught else f"{told}: BROKEN: the planted break turned nothing red."
+    """THE WEEKEND'S BREAKS: world 0 lived once more on a scratch folder for each gap-night
+    promise, that promise planted wrong; each must turn red, else it judges nothing."""
+    missed = []
+    for promise in BROKEN_ON_PURPOSE:
+        with TemporaryDirectory() as scratch:
+            night = simcity.run(Path(scratch), archive, room, rates, now, range(1), planted=promise)
+        if not any(promise in broken for broken in night.broken):
+            missed.append(promise)
+    count = len(BROKEN_ON_PURPOSE)
+    told = f"Breaks: {count} planted ({'; '.join(BROKEN_ON_PURPOSE)}), {count - len(missed)} caught"
+    return f"{told}: BROKEN: turned nothing red: {'; '.join(missed)}." if missed else f"{told}."
 
 
 def soak(data: Path, now: datetime) -> range:
