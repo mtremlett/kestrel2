@@ -3041,7 +3041,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Done when: the test named in check: plants one such row beside the usual ladder and grid cells and sees two resampled, one that could not be, and 3AMD named.
       goal: AG
       {id: rungs-montecarlo-unlisted-line-named; outcome: ag; goal: AG; evidence: job-montecarlo; files: lab/montecarlo.py, tests/unit/test_lab_montecarlo.py; check: tests/unit/test_lab_montecarlo.py::test_a_cell_on_a_line_no_list_holds_is_a_named_fault_and_the_other_cells_go_on}
-- [ ] **The judge's promised pass rates are again proven on as many markets as they were fixed on** Root-blocker row 230. The rungs lane is halted by the daily audit on this.
+- [x] **The judge's promised pass rates are again proven on as many markets as they were fixed on** Root-blocker row 230. The rungs lane is halted by the daily audit on this.
       Must be true: the size, survival and walk-forward rates are each judged on the full number of planted markets they were fixed on, with the same rates and no mark moved. Time on the check is won some other way, never with fewer markets.
       Seen failing: 19 Dec, the audit halted the lane: a speed change of 18 Dec cut the sizing markets from 200 to 60, the survival markets from 20 to 10 and the walk-forward markets to half.
       Done when: the test named in check: finds all three rates judged on their full counts again, and those three slow cases pass on them.
