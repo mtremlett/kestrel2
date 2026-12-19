@@ -1331,6 +1331,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: on 19 December only the three gap-night promises were ever broken on purpose, so nothing showed that a wrong book would be noticed.
       Done when: the test plants that break in one world and sees the agreement promise red, with the same world unplanted not red for it.
       {id: money-weekend-break-book-apart; outcome: fl; goal: FL; after: money-simcity-worlds-across-cores; files: desk/simcity.py, desk/simcity_world.py, desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcity_gaps.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_gaps.py::test_a_weekend_break_of_the_books_agreement_turns_its_promise_red}
+- [ ] **A day after a withheld one says its loss limit cannot be judged** A loss nobody worked out must not read as no loss.
+      Must be true: when the last session's record has no profit figure for the desk, he is told once that the day's loss limit cannot be judged, naming that session. No order, limit or published figure changes.
+      Seen failing: Thursday 17 Dec's record had a blank profit; on 19 December a planted day after a withheld one counted a loss of nothing and told him nothing.
+      Done when: the test keeps one withheld record, opens the next day, and finds one drawdown message saying the limit cannot be judged and naming the withheld session.
+      {id: money-unknown-loss-is-said; outcome: fl; goal: FL; files: desk/day_parts.py, tests/unit/test_day_short.py; evidence: records-2026-12-17-profit-blank; check: tests/unit/test_day_short.py::test_a_day_after_a_withheld_one_tells_him_the_loss_limit_cannot_be_judged}
 
 ## Phase 3 — the money path, on paper
 
