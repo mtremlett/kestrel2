@@ -341,8 +341,10 @@ class _Held(trawl_board.Pool):
         super().add(line, surface)
         self.kept.append((line, surface))
 
-    def at(self, setting: Setting) -> dict[str, Verdict]:
-        return {f"{n.symbol}.{n.venue}": s[setting] for n, s in self.kept}
+    def carried(self, setting: Setting) -> tuple[str, Verdict]:
+        each = {f"{n.symbol}.{n.venue}": s[setting] for n, s in self.kept}
+        carrier = max(each, key=lambda n: (each[n].t is not None, each[n].t or 0))
+        return carrier, basket.pool([v for n, v in each.items() if n != carrier])
 
     def pooled(self) -> dict[Setting, Verdict]:
         return {s: basket.pool([k[s] for _, k in self.kept]) for s in self.kept[0][1]}
@@ -379,7 +381,8 @@ def test_the_board_read_back_from_the_winners_journals_is_the_same_file(
     assert json.loads(pooled_way)["generic"], "a winning pooled row is the one that reads back"
     stops = {c.strategy.partition("|")[2] for cells in planned.cells.values() for c in cells}
     assert set(reads.values()) == {1}  # held whole: each journal read once
-    assert set(twice.values()) == {1 + 2 * len(stops)}  # pooled: its spread, then its centre
+    # pooled: its spread, then each line's t at the centre, the rest pooled again and its spread
+    assert sorted(twice.values()) == [1 + 2 * len(stops)] + [1 + 4 * len(stops)] * 3
 
 
 def _pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
