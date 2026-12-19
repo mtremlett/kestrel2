@@ -602,3 +602,5 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
 - 19 Dec, ruling "always go with recommended": the grid-week restart (runner ops plus a re-date in docs/PLAN.md) lies outside the lane's claim; left to the runner. The Supertrend accounts box is built: each holding keeps its own £5,000 shadow row, filled at the next open.
 
 - 19 Dec, grid-shadow-supertrend-stale-line-named: a leveraged line whose last stored hour bar is dated before the board's UK day is named "Left out, <SYM>: hour bars missing on <day>" and gets no Supertrend row; others go on. Standing ruling "always go with recommended". The runner op to restart the grid week job and re-date its wait is outside this claim (runner folder, docs/PLAN.md): left for runner ops.
+
+- 19 Dec, grid-judge-one-bet-refuses-a-blank-day: `bets` refuses a strategy with a day of no figure (not a number or endless), naming it and the day. Options: drop the day (rejected: hides missing data), refuse (chosen). The grid-week restart ruling (his "always go with recommended") needs the runner folder and docs/PLAN.md, outside this claim: left to the runner, as before.
