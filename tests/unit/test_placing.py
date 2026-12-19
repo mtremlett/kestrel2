@@ -282,7 +282,7 @@ def test_a_buy_goes_with_its_stop_and_the_line_is_left_under_one_stop_for_all_it
     did, under = [[DONE, ("102",)], [BOUGHT, END]], _account([HELD], *CHILD)
     sent = _gateway(monkeypatch, [], EMPTY, FILLING, under, *did, under)
     assert broker.place(BUY_IT) == Report(ID, (FILL,), None)
-    assert WAITS[:3] == [30, 30, paper.FILL_SECONDS]
+    assert WAITS[:3] == [30, paper.FILL_SECONDS, paper.FILL_SECONDS]
     # the buy is held back until its stop is sent behind it, to wait on it: the stop put down
     # onto the broker's step, in pence. Filled whole, the stop is for the shares held: no more
     both = _msg({16: "BUY", 27: "0"}) + _msg(AT_STOP | {1: "42", 28: "41"})
@@ -594,3 +594,26 @@ def test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_e
         assert desk.report(ID) == Report(ID, (FILL,), None)
         wait = paper.FILL_SECONDS
         assert waits == {"account": wait, "ended": wait, "fills": wait}
+
+
+def test_every_account_read_a_sale_makes_is_given_the_orders_own_fill_wait(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """18 Dec 16:46 to 20:02 UTC: US sales (MU, TSLA) read the account with the 30-second wait
+    as they went, before and after the sale, and failed on a slow gateway though the look-up of
+    the order itself had its own fill wait. Every account read a sale makes is given that wait."""
+    waits: list[float | None] = []
+    real = paper.read
+
+    def spy(door: paper.Door, seconds: float | None = None) -> paper.Account:
+        waits.append(seconds)
+        return real(door, seconds)
+
+    filling = [*MINE, _but(SOLD, 1, "-1"), FEE, ("4", "2", "41", "2109", "hours ignored", "")]
+    filled = _order("41", "SELL MKT", ID, "Filled", 0)[1]
+    did = [_account([FLAT], FEE), [DONE, ("102",)], [SOLD, END]]
+    after = _account([FLAT], *AROUND[2:-1])
+    _gateway(monkeypatch, [], AROUND, [*filling, filled], *did, after)
+    monkeypatch.setattr(paper, "read", spy)
+    assert _paper(_ready(tmp_path)).place(SALE) == Report(ID, (OUT,), None)
+    assert len(waits) >= 3 and set(waits) == {paper.FILL_SECONDS}, waits
