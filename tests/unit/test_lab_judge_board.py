@@ -124,6 +124,28 @@ def built() -> Iterator[Built]:
     yield board
 
 
+def test_one_strategy_judged_alone_reads_no_other_and_gives_the_answer_it_gives_in_the_list(
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One strategy asked by name gets the very row it has in the whole list, then the holding row,
+    and no other strategy's holdings are ever read; a name the list lacks is refused by name."""
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
+    monkeypatch.setattr(jb, "THE_FOUR", FOUR)
+    asked: list[str] = []
+    real = judge_strategies.held
+
+    def spied(name: str, closes: NDArray[np.int64], *rest: Any) -> Any:
+        asked.append(name)
+        return real(name, closes, *rest)
+
+    monkeypatch.setattr(jb, "held", spied)
+    got = jb.command(built.door, RUN, only="strong")
+    assert got == (built.rows["strong"], built.holding)
+    assert set(asked) == {"strong"}
+    with pytest.raises(jb.Refused, match="no-such"):
+        jb.command(built.door, RUN, only="no-such")
+
+
 def test_the_board_built_once_for_the_file_answers_each_rung_as_it_did_built_per_test(
     built: Built,
 ) -> None:
