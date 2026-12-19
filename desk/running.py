@@ -13,6 +13,7 @@ What a step owes, in this order, and only of a gateway that says it is ready:
   below to do: no order goes on a day the switch was not seen to work. A drill that broke a
   promise fails the step, and the next drills again.
 - THE DAY'S CHECK (clearance.check), from the hour he wakes, and before each round and record.
+  First, orders an order test left resting are cancelled (order_test_leftovers).
   When it names anything, what a dead desk left at the broker is put right (`recover`) and
   the account checked again. Still not clean, no order goes, he is told.
 - THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades: the money
@@ -72,9 +73,10 @@ from desk.running_notes import (
     _note,
     notes,
 )
-from desk.running_parts import PUT_RIGHT, unrested
+from desk.running_parts import PUT_RIGHT, order_test_leftovers, unrested
 from desk.running_parts import recover as recover
 
+LEFTOVERS = "An order test left orders resting at the paper broker, now seen to: {}."
 NOT_THE_BOOK = "The paper account is not the desk's book, so no order goes. Its check named: {}."
 LINES_PARKED = (
     "The paper account differs from the desk's book on {}: those lines are parked and no order "
@@ -108,7 +110,10 @@ def _clean(
     desk: Desk, broker: placing.Paper, listings: Mapping[str, Listing | Unlisted], now: datetime
 ) -> bool:
     """The day's check, run now: is the paper account the desk's book? What it names is put
-    right (recover) and checked again; what it still names he is told, and no order goes."""
+    right (recover) and checked again; what it still names he is told, and no order goes.
+    Before it, what an order test left resting is cancelled, and said."""
+    if left := order_test_leftovers(desk.root, now):
+        _note(desk.root, now, "order test leftovers", LEFTOVERS.format("; ".join(left)))
     found = clearance.check(desk.root, now, desk.door).found or ()
     if found and (
         did := recover(

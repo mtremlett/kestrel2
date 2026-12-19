@@ -42,7 +42,7 @@ from desk.orders_size import HOLDINGS as HOLDINGS
 from desk.orders_size import LIQUIDITY as LIQUIDITY
 from desk.orders_size import RISK as RISK
 from desk.orders_size import TRADED_DAYS as TRADED_DAYS
-from desk.orders_size import most, risk_cap, room
+from desk.orders_size import Sizing, most, risk_cap, room
 from desk.orders_size import traded_value as traded_value
 from desk.orders_stop import STOP_FALL as STOP_FALL
 from desk.orders_stop import ZOO_ATRS as ZOO_ATRS
@@ -124,6 +124,8 @@ class Order:
     market: Decimal | None = field(default=None, kw_only=True, compare=False)
     #: A limit order's price; None is a market order, as every order is today.
     limit: Decimal | None = field(default=None, kw_only=True)
+    #: The limits size() cut its shares by; None on an order made any other way.
+    sized: Sizing | None = field(default=None, kw_only=True, compare=False)
 
     def __post_init__(self) -> None:
         _whole("order", self.order_id, self.quantity)
@@ -292,14 +294,13 @@ def size(
     fits = most(space, counted * fx, lambda quantity: cost(replace(order(quantity), price=counted)))
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {space} pounds")
-    if bars is not None:
-        fits = min(fits, risk_cap(risk, settings, counted - stop, fx))
-    already = held.get(line.symbol, 0)
-    if traded is not None:
-        fits = min(fits, int(LIQUIDITY * traded / (counted * fx)))
+    at_risk = None if bars is None else risk_cap(risk, settings, counted - stop, fx)
+    liquid = None if traded is None else int(LIQUIDITY * traded / (counted * fx))
+    sized = Sizing(space, fits, at_risk, liquid, already := held.get(line.symbol, 0))
+    fits = min(cap for cap in (fits, at_risk, liquid) if cap is not None)
     if fits <= already:
         raise Refused(f"{order_id}: {already} shares held leave no room for more")
-    bought = order(fits - already)
+    bought = replace(order(fits - already), sized=sized)
     gate(bought, settings, held, traded=traded)
     return bought
 

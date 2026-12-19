@@ -89,6 +89,7 @@ FAULT = "fault: "  #: a board row whose judging raised: counted apart from the r
 #: bar (`universe.read`'s FileNotFoundError); a bug stays loud
 DIED = "its worker died running it alone"  #: a line whose worker died: no row judged
 UNTAKEN = "but set TRAWL's store does not hold the line"  #: a win the ladder cannot take
+CANNOT_JUDGE = "the first rung cannot judge it: "  #: a refusal the counts keep the why of
 JUDGING_FAULTS = (ValueError, LookupError, ArithmeticError, sqlite3.Error, OSError)
 
 
@@ -290,15 +291,19 @@ def say(text: str) -> None:
 
 
 def cause(reason: str) -> str:
-    """A refusal's reason without the figures and settings that differ from line to line."""
+    """A refusal's reason without the figures and settings that differ from line to line; the
+    first rung's (`CANNOT_JUDGE`) keeps why."""
+    if reason.startswith(CANNOT_JUDGE):
+        return CANNOT_JUDGE + cause(reason.removeprefix(CANNOT_JUDGE))
     if reason.endswith(UNTAKEN):
         return f"won, {UNTAKEN}"
-    return re.sub(r"^\d+ of \d+ |(?<=yearly Sharpe) \S+", "", re.split("[:,]", reason)[0])
+    return re.sub(r"^\d+ of \d+ |(?<=yearly Sharpe) \S+", "", re.split(r"[:,]| \(", reason)[0])
 
 
 def counts(made: Sequence[trawl_board.Winner | trawl_board.Refused], failed: int) -> str:
     """The board's one line of counts, its refusals by cause; faults counted apart."""
-    reasons = [one.reason for one in made if isinstance(one, trawl_board.Refused)]
+    refusals = (one for one in made if isinstance(one, trawl_board.Refused))
+    reasons = [one.reason.replace(f"{one.row}: ", "", 1) for one in refusals]
     causes = Counter(cause(why) for why in reasons if not why.startswith(FAULT))
     refused = sum(causes.values())
     said = (
@@ -419,7 +424,7 @@ def judged(
     if not spec.ranges:
         return trawl_board.Refused(on, row, "a row with no ranges has no surface"), 0, {}
     if refusal is not None:  #: the first rung's own refusal of the rule, before any cell
-        return trawl_board.Refused(on, row, f"the first rung cannot judge it: {refusal}"), 0, {}
+        return trawl_board.Refused(on, row, f"{CANNOT_JUDGE}{refusal}"), 0, {}
     by_stop: dict[str, list[Cell]] = {}
     for one in todo:
         by_stop.setdefault(one.strategy.partition("|")[2], []).append(one)
@@ -489,7 +494,7 @@ def generic(
     judge (its `refusal`, the reason no surface was laid), under two lines with a whole surface;
     a fault in the pooled judging is named."""
     if refusal is not None:
-        said = f"the first rung cannot judge it: {refusal}"
+        said = f"{CANNOT_JUDGE}{refusal}"
         return trawl_board.Refused(trawl_board.ALL, row, said, trawl_board.GENERIC)
     return chosen(
         [generic_stop(row, spec, pool, family, pooling) for pool in by_stop.values()]
