@@ -1336,6 +1336,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: Thursday 17 Dec's record had a blank profit; on 19 December a planted day after a withheld one counted a loss of nothing and told him nothing.
       Done when: the test keeps one withheld record, opens the next day, and finds one drawdown message saying the limit cannot be judged and naming the withheld session.
       {id: money-unknown-loss-is-said; outcome: fl; goal: FL; files: desk/day_parts.py, tests/unit/test_day_short.py; evidence: records-2026-12-17-profit-blank; check: tests/unit/test_day_short.py::test_a_day_after_a_withheld_one_tells_him_the_loss_limit_cannot_be_judged}
+- [ ] **A red deep run ends by saying what turned it red** A red run whose last line reads as all well sends the next fix after the wrong fault.
+      Must be true: when the deep run is red, its last line, printed and kept on the deep record, names every cause, such as a broken promise, an earlier night with no verdict or an order stuck working. A green run adds no such line, and nothing that turns a run red is loosened.
+      Seen failing: on 19 December the deep run was red only because the night before it had ended with no verdict, and the fault reported for it was the count of orders, with none stuck.
+      Done when: the test makes a deep run red three ways and finds each cause named on its last line, and finds no such line on a green run.
+      {id: money-red-deep-run-names-its-cause; outcome: fl; goal: enabler; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: job-deep; check: tests/unit/test_simcitycmd.py::test_a_red_deep_run_ends_by_naming_what_turned_it_red}
 
 ## Phase 3 — the money path, on paper
 
