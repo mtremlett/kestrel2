@@ -104,6 +104,23 @@ SALE_ID = re.compile(
 RUN_OF = re.compile(r"conf\d([a-z]+\d+)-")  #: a run's own stamp inside an order id
 
 
+ONE_SHARE_BUY = re.compile(r"(?:zoo_)?conf[14]")  #: the steps that buy one share
+
+
+def _died_buying(rows: list[dict[str, str]], symbol: str, today: date) -> list[Fill]:
+    """The one share of a run whose trail ends, for the line, on a one-share buy the broker
+    accepted and never told filled: booked as that buy's, at an unknown price (0)."""
+    last = [r for r in rows if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")]
+    if not last or last[-1]["event"] not in ("sent", "accepted"):
+        return []
+    order = last[-1]["order_id"]
+    if not ONE_SHARE_BUY.search(order) or any(
+        r["order_id"] == order and r["event"] == "fill" for r in rows
+    ):
+        return []
+    return [Fill(f"kept-{order}-0", order, symbol, 1, Decimal(0), today)]
+
+
 def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     """The fills of a conformance buy of the line that the run's own saved record (order_times.csv)
     holds, as fills at an unknown price (0), for a run that died before its book was written."""
@@ -111,7 +128,10 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as src:
-        rows = [r for r in csv.DictReader(src) if r["event"] == "fill" and r["shares"]]
+        every = list(csv.DictReader(src))
+    if died := _died_buying(every, symbol, today):
+        return died
+    rows = [r for r in every if r["event"] == "fill" and r["shares"]]
     own = [r for r in rows if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")]
     runs = [m.group(1) for r in own if (m := RUN_OF.search(r["order_id"]))]
     if runs:  #: only the latest run: an earlier run's big buy was sold by its stop, unseen here
