@@ -287,6 +287,23 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
     return last
 
 
+def _tested(root: Path, today: date) -> str:
+    """The daily order test (conformance) was run on the last day a venue traded before today,
+    or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
+    saying how old the newest is, or that there is none."""
+    before = today - timedelta(days=1)
+    since = max(venues.sessions(v, today - timedelta(days=14), before)[-1] for v in VENUES)
+    tapes = (root.parent / tape.RUNS_HOME).glob("trades-*-*-*.csv")
+    newest = max((p.stem.split("-")[2] for p in tapes), default="")
+    if not newest:
+        raise ValueError("there is no conformance run on record")
+    day = datetime.strptime(newest, "%Y%m%d").date()
+    said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
+    if day < since:
+        raise ValueError(f"{said}, none since {since:%a %d %b}")
+    return said
+
+
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
     thing a morning step leans on is asked in turn and named, ready or not; none stops the
@@ -305,6 +322,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("the paper account", lambda: _account(root, now, desk.door)),
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
+        ("the order test", lambda: _tested(root, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
