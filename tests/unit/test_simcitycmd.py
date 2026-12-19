@@ -89,7 +89,7 @@ def test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_e
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """On a Saturday each of the three gap-night promises is planted wrong in turn in one world:
-    the line says 3 planted, 3 caught."""
+    the line says 3 planted, 3 caught. The night's own world, unplanted, breaks none of them."""
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     market = {**SHORT, YARDSTICK: next(iter(SHORT.values()))}  #: the yardstick among its lines
     kept = {line: tuple(bars) for line, bars in market.items()}
@@ -101,11 +101,19 @@ def test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_e
 
     monkeypatch.setattr(keeper, "saved", held)
     monkeypatch.setattr(simcitycmd, "TRADED", tuple(market))
+    nights, live = list[simcity.Night](), simcity.run
+
+    def recording(*a: Any, **k: Any) -> simcity.Night:
+        nights.append(live(*a, **k))
+        return nights[-1]
+
+    monkeypatch.setattr(simcity, "run", recording)
     env = {"KESTREL2_DATA": str(tmp_path)}
     simcitycmd.main(["--full"], env, lambda: NOW.replace(day=22))
     told = [x for x in capsys.readouterr().out.splitlines() if x.startswith("Breaks:")]
-    three = "; ".join((SELLS_AT_OPEN, RECORDED, HALTS))
-    assert told == [f"Breaks: 3 planted ({three}), 3 caught."]
+    three = (SELLS_AT_OPEN, RECORDED, HALTS)
+    assert told == [f"Breaks: 3 planted ({'; '.join(three)}), 3 caught."]
+    assert not any(promise in broken for promise in three for broken in nights[0].broken)
 
 
 def test_a_weekend_plants_one_break_in_the_gap_through_a_stop_promise_and_the_deep_line_counts_it_caught(  # noqa: E501 - the name is the promise
