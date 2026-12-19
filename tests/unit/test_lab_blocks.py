@@ -4,6 +4,7 @@ definition fixes, and not before it has seen enough."""
 from __future__ import annotations
 
 import ast
+import gc
 import random
 import sys
 from collections.abc import Callable, Sequence
@@ -169,7 +170,8 @@ def test_every_blocks_days_are_the_one_days_range() -> None:
 
 def _ran(*steps: Callable[[], object]) -> int:
     """How many lines of Python, in any module, ran while `steps` ran one after another."""
-    ran, previous = [0], sys.gettrace()
+    ran, previous, collecting = [0], sys.gettrace(), gc.isenabled()
+    gc.disable()  # a collection inside the bar would run others' finalisers, counted as its lines
 
     def trace(_frame: FrameType, event: str, _arg: Any) -> Any:  # noqa: ANN401 - the tracer's own shape
         ran[0] += event == "line"
@@ -181,7 +183,36 @@ def _ran(*steps: Callable[[], object]) -> int:
             step()
     finally:
         sys.settrace(previous)
+        if collecting:
+            gc.enable()
     return ran[0]
+
+
+class _Left:
+    """A cycle with a finaliser, as another test may leave behind for the collector."""
+
+    def __del__(self) -> None:
+        for _ in range(50):
+            pass
+
+
+def test_a_bars_cost_counts_its_own_work_never_a_collection_of_what_other_tests_left() -> None:
+    """A collection inside the measured bar runs others' finalisers: never the bar's cost."""
+    costs, threshold = set(), gc.get_threshold()
+    with localcontext(ARITHMETIC):
+        slope = LogSlope(10)
+        for c in range(1, 20):
+            slope.add(Decimal(c))
+        try:
+            for after in range(1, 40):  # the collection falls at each allocation in turn
+                left = _Left()
+                left.me = left  # type: ignore[attr-defined]  # a cycle only the collector frees
+                del left
+                gc.set_threshold(after)
+                costs.add(_ran(partial(slope.add, Decimal(20 + after)), slope.score))
+        finally:
+            gc.set_threshold(*threshold)
+    assert len(costs) == 1, costs
 
 
 def test_a_rising_score_bar_costs_the_same_whatever_its_window() -> None:
