@@ -5,8 +5,9 @@ the day's pounds per dollar, with the archive and the Gateway played at their ow
 from __future__ import annotations
 
 import inspect
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -23,9 +24,11 @@ from test_running import MADE, fast_store
 
 from desk import (
     archive,
+    audit,
     bars,
     book,
     clearance,
+    collector,
     command,
     command_parts,
     conformance_tape,
@@ -44,7 +47,7 @@ from desk import (
     venues,
 )
 from desk.clearance import Check
-from desk.lines import TRADED, Line
+from desk.lines import LINES, TRADED, Line
 from desk.listing import Listing, Unlisted
 from desk.messenger_parts import SMTP
 from desk.orders import Settings
@@ -110,6 +113,7 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
 
     patch.setattr(messenger, "telegram", phone)
     patch.setattr(command, "_git", _git_says())
+    patch.setattr(audit, "canary", lambda *_: "canary green")
     return answers
 
 
@@ -173,8 +177,7 @@ def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_witho
 
 
 def test_the_dollar_band_has_one_home_desk_lines() -> None:
-    assert not hasattr(command, "DOLLARS")
-    assert not hasattr(command_parts, "DOLLARS")
+    assert not any(hasattr(home, "DOLLARS") for home in (command, command_parts))
 
 
 def test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask() -> None:
@@ -225,7 +228,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "prices: "
         "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
         "from the price store; the order test: the newest conformance run is 0 days old, "
-        "of Mon 16 Nov; halts: "
+        "of Mon 16 Nov; the canary: canary green; halts: "
         "none in force; the code: commit abcdef0123 is on main, no file changed; "
         "the last deep run: not run; the quality record: not run; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
@@ -277,6 +280,31 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     line = capsys.readouterr().out
     assert "NO-GO. the last deep run: ValueError: RED: BROKEN" in line
     assert "the quality record: not run" in line
+
+
+def test_the_preflight_sets_a_canary_bar_beside_its_second_source_and_a_red_one_halts_buying(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real, desk = audit.canary, tmp_path / "desk"
+    _world(monkeypatch)
+    monkeypatch.setattr(audit, "canary", real)
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
+        held.days(next(x for x in LINES if x.symbol == "SPY"), [_flat(FRI, "600")])
+
+    def second(*prices: str) -> int:  #: the pre-flight with these as the second opinion
+        with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as db, db:
+            for table in (*collector.SCHEMA, "DELETE FROM fact"):
+                db.execute(table)
+            rows = [(collector.PRICE, "tiingo", "SPY", str(FRI), price) for price in prices]
+            db.executemany("INSERT INTO fact VALUES (?, ?, ?, ?, ?)", rows)
+        return _run(tmp_path, MON, "--preflight", **KEYS)
+
+    assert second() == 1 and not halt.in_force(desk)  # no second opinion: not ready only
+    assert "NOT READY. the canary: ValueError" in capsys.readouterr().out
+    assert second("618") == 1
+    assert "NO-GO. the canary: Broken: canary RED: SPY 2026-11-13" in capsys.readouterr().out
+    assert second() == 1 and halt.in_force(desk)  # no second opinion clears nothing
+    assert second("600") == 0 and not halt.in_force(desk)
 
 
 def test_each_preflight_line_is_kept_on_record(

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import os
 import re
+import sqlite3
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -42,6 +43,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from desk import (
+    audit,
     bar_rounds,
     book,
     clearance,
@@ -240,7 +242,6 @@ NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason 
 UNBUILT = (
     "one SimCity world",
     "the rungs' known answers",
-    "a canary bar across two sources",
     "the lines' checksums",
 )
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
@@ -252,6 +253,8 @@ class Stale(ValueError):
     """A job record too old, or undated: NOT READY, never a NO-GO, and never a pass."""
 
 
+CANARY = "the canary"  #: the store's closes beside a second source's
+APART = f"{CANARY}: {audit.Broken.__name__}"  #: a red canary, as the line names it
 PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step asks again
 UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
@@ -304,15 +307,36 @@ def _tested(root: Path, today: date) -> str:
     return said
 
 
+def _canary(data: Path, today: date) -> str:
+    """`audit.canary` of the last US session (the collector prices US lines); no second
+    opinion, or no database to read one from, is a ValueError: NOT READY, never a NO-GO."""
+    last = venues.sessions("US", today - timedelta(days=14), today - timedelta(days=1))[-1]
+    try:
+        return audit.canary(data, last)
+    except (audit.Unknown, sqlite3.Error) as why:
+        raise ValueError(str(why)) from why
+
+
+def _cleared(root: Path, now: datetime, passed: set[str]) -> list[str]:
+    """The pre-flight's own halts lifted, and no other, once its phone and records probes
+    each pass, though another is NOT READY (O365); a probe that cannot ask (no key) has not
+    cleared it. A red canary's halt is lifted only when the closes are found agreeing."""
+    lifted = list[str]()
+    if passed >= {PHONE, *dict(JOB_RECORDS)}:  # each passed
+        for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+            if APART not in own.why or CANARY in passed:
+                halt.lift(root, own, now, CLEARED, PREFLIGHT)
+                lifted.append(f"lifted the halt it {own.since}")
+    return lifted
+
+
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
     thing a morning step leans on is asked in turn and named, ready or not; none stops the
     next. The drill and the day's check go on the desk's record, as a step's would. No order
     is sent, and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
-    own checks, which no step asks again, or his phone's message not taken) halts buying under
-    the pre-flight's name; the next one whose phone and records probes each pass lifts that halt,
-    and no other, though another probe is NOT READY (O365); a probe that cannot ask (no key) has
-    not cleared it. NOT READY halts nothing: each step asks again."""
+    own checks or a red canary, which no step asks again, or his phone's message not taken)
+    halts buying under the pre-flight's name; `_cleared` lifts it. NOT READY halts nothing."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         (PHONE, lambda: _phone(root, env, now)),
@@ -323,6 +347,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         ("the order test", lambda: _tested(root, today)),
+        (CANARY, lambda: _canary(root.parent, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
@@ -336,14 +361,11 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
             late += [wrong[-1]] * isinstance(why, Stale)
     head = f"PREFLIGHT {today:%a %d %b}: "
-    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE)
+    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE, APART)
     red = any(w.startswith(name) for w in wrong if w not in late for name in reds)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if {said.partition(":")[0] for said in ready} >= {PHONE, *dict(JOB_RECORDS)}:  # each passed
-        for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
-            halt.lift(root, own, now, CLEARED, PREFLIGHT)
-            ready.append(f"lifted the halt it {own.since}")
+    ready += _cleared(root, now, {said.partition(":")[0] for said in ready})
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     if wrong:
         fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
