@@ -11,6 +11,7 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -291,3 +292,31 @@ def test_a_soak_lives_a_thousand_fresh_worlds_ten_times_the_hundred_of_before_re
     assert second.start == first.stop and len(second) == 1000
     logged = (tmp_path / simcitycmd.SOAKED).read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["count"] for line in logged] == [1000, 1000]
+
+
+def test_a_full_night_lives_one_block_of_the_worlds_and_three_nights_in_a_row_live_them_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    lived, record = simcity.run, tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    monkeypatch.setattr(simcity, "WORLDS", range(5))
+    monkeypatch.setattr(simcitycmd, "FULL_BLOCK", 2)
+    monkeypatch.setattr(
+        simcitycmd, "stress", lambda *_: ("Stress: all kept.", simcitycmd.Lifecycle(1, 0, 0, 0))
+    )
+    asked: list[list[int]] = []
+
+    def spy(*args: Any) -> Any:
+        asked.append(list(args[5]))
+        return lived(*args)
+
+    monkeypatch.setattr(simcity, "run", spy)
+    for day in (17, 18, 19, 20):
+        simcitycmd.main(["--full"], env, partial(datetime, 2025, 11, day, 22, 0, tzinfo=UTC))
+    capsys.readouterr()
+    assert all(len(worlds) <= 2 for worlds in asked), f"worlds lived each night: {asked}"
+    assert sorted(sum(asked[:3], [])) == [0, 1, 2, 3, 4], f"three nights: {asked}"
+    assert asked[3] == asked[0], f"the fourth night starts the round again: {asked}"
+    told = record.read_text("utf-8").splitlines()
+    for worlds, line in zip(asked, told, strict=True):
+        assert f"Full: seeds {worlds[0]}-{worlds[-1]} of 5." in line, line

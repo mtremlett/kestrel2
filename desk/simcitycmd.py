@@ -247,6 +247,18 @@ def more(
     return seeds, failed
 
 
+FULL_BLOCK = 40  #: worlds a deep night lives, so it ends well inside its six hours
+
+
+def full_block(now: datetime) -> range:
+    """THE DEEP NIGHT'S BLOCK: the date picks one block of at most FULL_BLOCK worlds; the
+    blocks follow each other night by night and the round starts again after the last."""
+    worlds = simcity.WORLDS
+    blocks = -(-len(worlds) // FULL_BLOCK)
+    start = now.toordinal() % blocks * FULL_BLOCK
+    return worlds[start : start + FULL_BLOCK]
+
+
 def every_stack() -> str:
     """THE DUMP: every live thread by name, its whole stack, the outermost frame first."""
     names = {each.ident: each.name for each in threading.enumerate()}
@@ -344,13 +356,16 @@ def _lived(
     room = Settings(command.CAPITAL)
     rates = command.rates(Path(env["KESTREL2_DATA"]), now.date())
     worlds = soak(Path(env["KESTREL2_DATA"]), now) if argv == ["--soak"] else QUICK
-    worlds = simcity.WORLDS if argv == ["--full"] else worlds
+    if argv == ["--full"]:
+        worlds = full_block(now)
     night = within(
         PER_WORLD * len(worlds),
         "the worlds",
         lambda: simcity.run(root, saved, room, rates, now, worlds),
     )
     block = f" Soak: seeds {worlds[0]}-{worlds[-1]}." if argv == ["--soak"] else ""
+    if argv == ["--full"]:
+        block = f" Full: seeds {worlds[0]}-{worlds[-1]} of {len(simcity.WORLDS)}."
     print(night.words() + block)  # noqa: T201 - the command's answer to whoever asked
     if argv == []:
         return not night.green, night.words()
