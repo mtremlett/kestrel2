@@ -176,7 +176,7 @@ class Resting:
     symbol: str
     action: str
     shares: Decimal
-    kind: str  #: the broker's word for the order: "STP" a stop, "MKT" at the market
+    kind: str  #: "STP" a stop, "MKT" at the market; "STP DAY" (and so on) a stop that will lapse
     contract: str  #: the broker's own number for what it would trade
     ref: str  #: the reference it was placed under: on the desk's own, the desk's order id
     state: str  #: the broker's word for where it stands: "PreSubmitted", "Inactive"
@@ -296,9 +296,11 @@ def _order(fields: list[str], states: Mapping[str, tuple[str, Decimal]]) -> Rest
     that id one order is told from another."""
     if len(fields) < 26 or not (fields[25].isascii() and fields[25].isdigit() and int(fields[25])):
         raise ValueError(f"an order of a shape the desk does not read, or under no id: {fields}")
-    its, contract, symbol, action, shares, kind, level, account, ref, client, broker_id = (
-        fields[n] for n in (1, 2, 3, 13, 14, 15, 17, 20, 23, 24, 25)
+    its, contract, symbol, action, shares, kind, level, lasts, account, ref, client, broker_id = (
+        fields[n] for n in (1, 2, 3, 13, 14, 15, 17, 18, 20, 23, 24, 25)
     )
+    if kind == "STP" and lasts != "GTC":  # it will lapse: its own kind, no stop to protect by
+        kind = f"{kind} {lasts}"
     head = (broker_id, its, client, only(account), symbol, action, number(shares, fields), kind)
     if broker_id not in states:
         raise ValueError(f"an order the broker told no state of, by its id for it: {broker_id}")
