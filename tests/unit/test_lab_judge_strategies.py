@@ -162,3 +162,16 @@ def test_the_eight_are_one_closed_list_and_a_ninth_raises_the_count() -> None:
     assert js.trials(("a ninth",)) == 9
     assert js.trials(("a ninth", "a ninth")) == 9
     assert js.trials(("trend blend",)) == 8
+
+
+def test_strategies_whose_days_move_together_over_six_tenths_count_as_one_bet() -> None:
+    rng = np.random.default_rng(7)
+    a = rng.normal(0.0, 0.01, 500)
+    twin = a + rng.normal(0.0, 0.002, 500)  # moves with a at 0.98
+    other = rng.normal(0.0, 0.01, 500)  # moves with a at -0.02
+    assert js.bets({"a": a, "twin": twin, "other": other}) == 2
+    assert js.bets({"a": a, "other": other}) == 2
+    assert js.bets({"a": a, "still": np.zeros(500)}) == 2  # a book that never moves is its own bet
+    assert js.bets({"x": a, "y": a + other, "z": other}) == 1  # x~y 0.65, y~z 0.74: one bet
+    with pytest.raises(ValueError, match="b"):
+        js.bets({"a": a, "b": a[:-1]})
