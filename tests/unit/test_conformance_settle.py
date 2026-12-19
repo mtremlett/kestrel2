@@ -5,6 +5,7 @@ untouched, and one the broker will not end stops the run before anything is sent
 from __future__ import annotations
 
 import csv
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -363,3 +364,25 @@ def test_the_one_vusa_a_run_died_buying_is_booked_from_its_accepted_buy_and_a_cl
     said = conformance._caught_up(root, quiet, account, paper.Door(223), now)  # type: ignore[arg-type]
     assert book.positions(root) == {"VUSA": 1}
     assert any("VUSA" in s for s in said)
+
+
+def test_leftover_orders_are_cancelled_alone_and_nothing_is_sold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    left = _rest("223", "7", "left-over-stop")
+    held = replace(_rest("223", "8", "held-lines-stop"), symbol="IITU")
+    account = paper.Account((), (left, held, _rest("222", "9", "desks-own")))
+    asked = list[str]()
+
+    def ended(_wire: object, _send: object, numbers: list[str], _door: object) -> dict[str, str]:
+        asked.extend(numbers)
+        return {"7": "Cancelled"}
+
+    monkeypatch.setattr(conformance_parts, "cancel", ended)
+    monkeypatch.setattr(
+        conformance_parts, "paper", SimpleNamespace(dial=lambda talk: talk(None, None))
+    )
+    monkeypatch.setattr(book, "send", lambda *_: pytest.fail("a sale was sent"))
+    said = conformance_parts.cancel_leftovers(paper.Door(223), account, {"IITU"})
+    assert asked == ["7"]
+    assert len(said) == 1 and "left-over-stop" in said[0]
