@@ -701,3 +701,6 @@ Decided on his standing ruling ("always go with recommended"). The one opener re
 
 ## 19 Dec: one ticker, one set of facts (data-one-ticker-one-set-of-facts)
 Decided as recommended: `lines.one_each` joins lists by ticker and market; alike entries become one, differing ones are refused by ticker. `POLLED_LINES` and `UNIVERSE` are joined through it. The same ticker on two markets stays two lines. His standing ruling, "always go with recommended": the data-quality-broker-silence runner-ops item is the coordinator's pattern line and the reopened backfill box, recorded above; this card changes nothing for it.
+
+## 19 Dec: a line records whether dividends are in (data-adjusted-twin-is-recorded)
+Decided on his standing ruling ("always go with recommended"). `Line.adjusted` is the one fact the archive reads; the name's tag only names the stored series and what the archive is asked for. Options: (a) a recorded field (taken); (b) look the line up in the standing lists (rejected: a copy made in research would read traded prices). `lab/judge_board.py` (RUNGS's) makes its own tagged copies, which only read the store, so it is left. data-quality-broker-silence: already recorded above; nothing further for a lane to change.

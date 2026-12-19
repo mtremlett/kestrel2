@@ -141,7 +141,7 @@ def _read(line: Line, span: str, payload: bytes) -> tuple[dict[str, Any], list[R
         if not isinstance(volume, int):
             raise ValueError(f"{line.symbol}: the archive gave a volume of {volume} shares")
         prices: tuple[Decimal, ...] = (open_, high, low, close)
-        if line.symbol.endswith(TAG):
+        if line.adjusted:
             prices = _adjust(line, result, n, prices)
         o, h, lo, c = (price * unit for price in prices)
         rows.append((stamp, o, h, lo, c, volume))

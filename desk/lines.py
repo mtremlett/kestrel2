@@ -85,6 +85,8 @@ class Line:
     #: read, never from the name): they must agree. `leverage` is its magnitude; it sizes and stops.
     stated: int | None = None
     cited: int | None = None
+    #: Its prices have dividends and splits added back: recorded, never read from the name.
+    adjusted: bool = False
 
     @property
     def factor(self) -> int:
@@ -439,7 +441,7 @@ POUND, DOLLARS = Line("GBPUSD=X", "US", "USD", 1), (Decimal(1), Decimal(3))
 TAG = "-ADJUSTED"  #: ends the symbol of a reference series' dividend-adjusted twin (R-RUNGS-9)
 #: Each reference series again, its prices adjusted for dividends and splits by the archive, kept
 #: beside the as-traded series under its own name, never in place of it.
-ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG) for line in REFERENCE)
+ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG, adjusted=True) for line in REFERENCE)
 
 
 def require_traded(line: Line) -> Line:

@@ -356,7 +356,7 @@ FUNDS_SCORED = tuple(
     next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (us, "US")) for us, _ in BROAD.values()
 )
 #: Each scored fund again with its dividends in, kept under its own name beside the price as traded.
-FUNDS_ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG) for line in FUNDS_SCORED)
+FUNDS_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in FUNDS_SCORED)
 
 
 def keep_scored_adjusted(
