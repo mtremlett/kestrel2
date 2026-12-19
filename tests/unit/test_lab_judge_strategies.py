@@ -175,3 +175,24 @@ def test_strategies_whose_days_move_together_over_six_tenths_count_as_one_bet() 
     assert js.bets({"x": a, "y": a + other, "z": other}) == 1  # x~y 0.65, y~z 0.74: one bet
     with pytest.raises(ValueError, match="b"):
         js.bets({"a": a, "b": a[:-1]})
+
+
+def test_each_of_the_eight_names_its_source_where_its_author_ran_it_and_where_we_do() -> None:
+    said = js.SOURCES
+    assert tuple(said) == js.EIGHT  # one record a strategy, in the closed list's order, no other
+    for name in js.EIGHT:
+        source = said[name]
+        for part in (
+            source.author,
+            source.work,
+            source.authors_market,
+            source.authors_timing,
+            source.our_market,
+            source.our_timing,
+        ):
+            assert isinstance(part, str) and part.strip(), f"{name}: a part left empty"
+        assert 1900 < source.year <= 2026, f"{name}: {source.year}"
+        assert source.our_market == "the ten broad kinds", name
+        assert source.our_timing == "decided at every close, held from the next session", name
+    assert said["dual momentum"].author == "Gary Antonacci"
+    assert said["ten-month average"].author == "Mebane Faber"

@@ -16,8 +16,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab.judge_book import FULL
+from lab.judge_sources import SOURCE_OF as SOURCES
 from lab.universe_parts import BROAD
 
+__all__ = ["SOURCES"]  #: the eight's records, kept in `judge_sources`, their one home
 Grid = NDArray[np.int64]
 Dates = NDArray[np.datetime64]
 KINDS = len(BROAD)
