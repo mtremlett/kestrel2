@@ -187,6 +187,7 @@ class Figures:
     end: date
     trades: int = 0
     total: Decimal = Decimal(0)
+    squares: Decimal = Decimal(0)  #: the gains' squares summed, for the spread about their mean
     stop: Decimal | None = None  #: the one gain planted among them (`rung.planted`)
     shape: deflated.Totals = deflated.Totals()  #: the gains' running sums, for the luck test
     sold: dict[date, float] = field(default_factory=dict)  #: the book's pounds on each sale day
@@ -199,6 +200,7 @@ class Figures:
         with localcontext(ARITHMETIC):
             for trade in verdict.trades:
                 self.trades, self.total = self.trades + 1, self.total + trade.gain
+                self.squares += trade.gain**2
                 self.shape = self.shape.add(float(trade.gain))
                 sale = trade.held[1]
                 self.sold[sale] = self.sold.get(sale, 0.0) + float(trade.gross - trade.costs.total)
@@ -242,8 +244,7 @@ class Figures:
 class Pool:
     """A row's one stop, its lines pooled setting by setting as each is judged: a line's
     verdicts are counted into each setting's `Figures` and let go, and the line keeps only its
-    place in the journal. The spread about each setting's mean is a second read of the lines,
-    one at a time (`again`), so the pooled t is the sum `basket.pool` makes, in its order."""
+    place in the journal (`again`, read back only for the carrier of a setting)."""
 
     def __init__(self, again: Again) -> None:
         self.lines: list[Line] = []
@@ -259,21 +260,17 @@ class Pool:
             self._figures.setdefault(setting, first).add(verdict)
 
     def pooled(self) -> dict[Setting, Verdict]:
-        """Each setting's lines pooled (`basket.pool`), its trades let go, once, at the end."""
-        means = {s: f.gains()[1] for s, f in self._figures.items()}
-        spread, read = dict.fromkeys(means, Decimal(0)), dict.fromkeys(means, 0)
+        """Each setting's lines pooled (`basket.pool`), its trades let go, once, at the end: the
+        spread about each mean from the running sums of gains and their squares, no line re-read."""
+        out: dict[Setting, Verdict] = {}
         with localcontext(ARITHMETIC):
-            for line in self.lines:
-                for s, verdict in self._again(line, means.keys()).items():
-                    read[s] += len(verdict.trades)
-                    for trade in verdict.trades:
-                        spread[s] += (trade.gain - means[s]) ** 2
-            if odd := {s: n for s, n in read.items() if n != self._figures[s].trades}:
-                raise ValueError(f"trades read back other than judged, by setting: {odd}")
             for s, f in self._figures.items():
+                mean = f.gains()[1]
+                spread = f.squares - 2 * mean * f.total + f.trades * mean**2
                 if f.stop is not None:  #: the planted gain, last, as `rung.planted` puts it
-                    spread[s] += (f.stop - means[s]) ** 2
-        return {s: f.verdict(spread[s]) for s, f in self._figures.items()}
+                    spread += (f.stop - mean) ** 2
+                out[s] = f.verdict(spread)
+        return out
 
     def figures(self, setting: Setting) -> Figures:
         """One setting's running figures, as the luck and years checks read them."""
