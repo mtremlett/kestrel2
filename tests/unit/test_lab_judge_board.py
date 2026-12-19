@@ -339,3 +339,15 @@ def test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ag
     """Through the command, on the funds' own session dates: a strategy whose gain turned to a
     steady loss five years ago fails its years, one whose gain lasts passes them."""
     assert "years yes (floor" in built.rows["strong"] and "years no (floor" in built.rows["died"]
+
+
+def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_account_inside_its_fall_limit(  # noqa: E501 - the card names this check
+    built: Built,
+) -> None:
+    """The survival rung stands on the board: the strong strategy keeps the account inside the
+    fall limit at a size and is told yes, the chance and idle ones are told no, and the rung is
+    no longer counted among those still to come."""
+    assert "survival yes (limit 0.15)" in built.rows["strong"]
+    assert "survival no (limit 0.15)" in built.rows["chance"]
+    assert "survival no (limit 0.15)" in built.rows["idle"]
+    assert "7 rungs still to come" in built.rows["strong"]
