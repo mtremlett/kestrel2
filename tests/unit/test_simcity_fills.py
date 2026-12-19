@@ -179,3 +179,20 @@ def test_the_newest_code_decides_a_traded_day_again_and_each_order_it_would_send
     assert moved and {m.field for m in moved} == {"stop move"}
     trailed = {f.execution_id for f in fills if f"{f.order_id}-trail" in raised}
     assert {m.fill for m in moved} <= trailed
+
+
+def test_a_zoo_daily_buy_whose_bar_was_rewritten_since_names_the_bar_never_a_changed_signal(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """money-zoo-daily-replay-names-a-rewritten-bar: the close the desk read is kept in its story;
+    a store whose last bar before the buy was rewritten since names that bar, not a signal."""
+    base, line = lived[0][0], LINES[0]
+    on = CLEAN[line][60].day
+    oid = f"{on:%Y%m%d}-zoo_breakout_20_10-{line.symbol}"
+    buy = replace(base, order_id=oid, symbol=line.symbol, quantity=1, day=on, execution_id="z1")
+    kept = CLEAN[line][59].close
+    assert replay(STORE, CLEAN, [buy], {}, ROOM, RATES, read={oid: kept}) == ()
+    rewritten = [*CLEAN[line][:59], replace(CLEAN[line][59], close=kept + 3)]
+    (named,) = replay(STORE, {**CLEAN, line: rewritten}, [buy], {}, ROOM, RATES, read={oid: kept})
+    assert (named.fill, named.field) == ("z1", "bar")
+    assert named.recorded == f"{kept} read"
