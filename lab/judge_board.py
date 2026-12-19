@@ -29,6 +29,7 @@ from desk.store import Bar
 from lab import (
     history_bars,
     judge,
+    judge_board_crash,
     judge_book,
     judge_costs,
     judge_luck,
@@ -187,6 +188,7 @@ def rows(
                 len(closes),
             )
             + _luck_figure(name, closes, mark)
+            + judge_board_crash.said(days)
             + f"; judged {judged}"
             for name in names
         ),
@@ -199,6 +201,7 @@ BOARD_RUNGS = (
     judge_rung_years.YEARS_RUNG,
     judge_rung_survival.SURVIVAL_RUNG,
     judge_rung_market.BOARD_MARKET,
+    judge_board_crash.BOARD_CRASH,
 )
 
 
@@ -210,7 +213,9 @@ def _up() -> tuple[judge.Rung, ...]:
 
 
 def _stands(rung: judge.Rung) -> bool:
-    """Whether a rung's planted answers are all right; the market rung's markets are its own."""
+    """Whether a rung's planted answers are all right; the market and crash proofs are their own."""
+    if rung.name == "crash":
+        return judge_board_crash.proved(rung.marks)
     if rung.name == "market":
         return judge_rung_market.proved(rung.marks)
     return bool(judge.standing((rung,), judge.DOOR_COLUMNS))
@@ -414,6 +419,7 @@ RUNG_CODE = {
     "years": ("lab.judge_rung_years",),
     "survival": ("lab.judge_rung_survival",),
     "market": ("lab.judge_rung_market",),
+    "crash": ("lab.judge_board_crash",),
 }
 HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
 
@@ -513,6 +519,8 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     if rung.name == "market":
         book, _ = _own_book(name, closes)
         return judge_rung_market.stands_holdings(book, closes, dict(rung.marks))
+    if rung.name == "crash":
+        return judge_board_crash.stands(held(name, closes), closes, days)
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
