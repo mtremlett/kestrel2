@@ -569,6 +569,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backup-keeps-two; outcome: fl; evidence: his-2026-12-17; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_nightly_copy_leaves_the_two_newest_complete_copies_and_no_older_part_built_one}
 - [x] **The newest backup is restored each night into a scratch folder and shown whole: its databases open and hold what the live ones held**
       {id: data-backup-restored-each-night; outcome: fl; evidence: his-2026-12-17; after: data-backup-keeps-two; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_named}
+- [ ] **The store fill brings missing daily bars first** Root-blocker row 67: the store-hot job's red record.
+      Must be true: a held line whose daily bar stops short of its venue's last ended session is given that bar by the desk's one filler of a missing daily bar, the broker first and the free archive behind it, within the batch's time and traded lines first, and its short bars are then asked for in the same pass; a day neither source gives stays empty and named.
+      Seen failing: 19 Dec: the store-hot job was red two runs running with 3,584 of 32,481 held cells short, 500 of them daily; short bars were refused as having no daily bar to vouch for them, and others were never asked for past the last daily bar held.
+      Done when: the check named below shows a line one session behind getting its daily bar and then its thirty-minute bars in one pass of the store fill.
+      {id: data-store-fill-brings-the-daily-first; outcome: fl; goal: enabler; evidence: job-store-hot-red2-1103810719; files: desk/store_fill.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_same_pass}
 
 ## Phase 2 — the money path, in simulation
 
@@ -2777,14 +2782,9 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-promotion-reads-five-checks; outcome: ag; evidence: his-2026-12-12, LAD-11; after: rungs-five-checks; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_five_check_pass_is_a_candidate_at_its_monte_carlo_size_and_no_larger}
 - [x] **A cell's first rung is judged once and kept, so a pass after any new trial or lab change goes straight to the cells that passed it**
       {id: rungs-first-rung-kept; outcome: ag; evidence: his-2026-12-11; after: rungs-baskets-from-judged-cells; files: lab/tape.py, lab/verdict.py, tests/unit/test_lab_tape.py, lab/ladder.py, lab/ladder_kept.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_a_grown_register_and_a_changed_later_rung_judge_no_first_rung_again}
-- [x] **A line's verdict can leave out what its pool's five checks never read** (with the next two replaces rungs-line-runs-what-the-five-read and
-      rungs-line-skips-folds-shuffle-plateau; his "10x the speed of the ladder testing": 0.16 s a cell against 1.00 s, measured.) Root: `verdict.judge` runs folds,
-      weather, shuffle and plateau itself (`lab/verdict.py:205-215`). Told the line is pooled it asks none, each saying "not asked: the pool is judged"; first rung,
-      stress and a reproduction stay. Untold, nothing moves. A6 blind review.
+- [x] **A line's verdict can leave out what its pool's five checks never read**
       {id: rungs-verdict-for-a-pooled-line; outcome: ag; evidence: his-2026-12-12; files: lab/verdict.py, tests/unit/test_lab_verdict.py; check: tests/unit/test_lab_verdict.py::test_a_pooled_line_is_asked_no_folds_weather_shuffle_or_plateau}
-- [x] **A set says its rules are judged on the pool, and its cells are judged so** Root: `ladder._one` (`lab/ladder.py:234`) asks every line everything, its declared
-      rungs too. `Plan` gains `pooled`, false by default; `_one` and the workers' task (`ladder_pool._tasks`) carry it to `verdict.judge`, ask no declared rung, and put
-      it in the row's key, so no old row is read as a new one. No set turns it on here, so no golden figure moves. A6 blind review.
+- [x] **A set says its rules are judged on the pool, and its cells are judged so**
       {id: rungs-plan-says-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder.py, lab/ladder_pool.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read}
 - [x] **Sets EPON and LEV are judged on the pool** Root: their plans (`ladder_set_epon.EPON`, `ladder_set_lev.LEV`) do not say so. They do. Gate: a planted set's pooled
       rows equal the ones before, byte for byte. A pass begun after it lands is the quick one. A6 blind review.
