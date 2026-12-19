@@ -14,7 +14,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TypeVar
 
-from desk import book, day_send, placing
+from desk import book, day_send, halt, placing
 from desk.bars_form import PLACES
 from desk.book_parts import keep
 from desk.broker import Broker, Restopping
@@ -22,6 +22,7 @@ from desk.halt import Blocker
 from desk.lines import Line
 from desk.orders import Sale, Settings, atr, is_zoo, stop_under
 from desk.store import Bar
+from desk.store_parts import astray
 
 T = TypeVar("T")
 STOPS_FILE = "stops-owed.txt"  #: one line a change: the day, owed or done, the venue
@@ -162,6 +163,35 @@ def _due(
                 trail is not None and level == trail and level > under,
             )
     return due
+
+
+def _sound(
+    root: Path,
+    kept: Mapping[str, Decimal],
+    held: Mapping[str, tuple[str, int, Decimal, date]],
+    named: Mapping[str, Line],
+    bars: Mapping[Line, Sequence[Bar]],
+    round_: list[book.Sent] | None,
+    day: date | None,
+) -> dict[str, tuple[str, int, Decimal, date]]:
+    """The buys whose price is in the line's unit. One far out of it (store_parts.astray) from
+    the last close, or on a pass with no bars for the line from the stop it was sent with,
+    sets no stop, trail or sale: the stop stays, and the line is named on the round's answers,
+    or else on the day's list."""
+    odd: dict[str, tuple[str, Blocker]] = {}
+    sound = dict(held)
+    for order_id, (symbol, _, at, _) in held.items():
+        seen = bars.get(named[symbol])
+        near = seen[-1].close if seen else kept.get(f"{order_id}-stop")
+        if near is not None and astray(Bar(held[order_id][3], at, at, at, at, 0), near):
+            words = f"{symbol}: bought at {at}, its price near {near}: a unit fault"
+            odd[f"{order_id}-stop"] = words, Blocker.UNREAD
+            del sound[order_id]
+    if round_ is None and day is not None:
+        halt.note(root, day, (halt.Blocked(o, b, 0, words) for o, (words, b) in odd.items()))
+    else:
+        _named(round_, odd)
+    return sound
 
 
 def _split_held(
@@ -495,6 +525,7 @@ def move(
     named, newest = {line.symbol: line for line in lines}, _newest(root)
     lost = Lost(clock=clock, until=clock() + ASKING_SECONDS)
     held = _split_held(root, broker, kept, newest, named, bars or {}, lost)
+    held = _sound(root, kept, held, named, bars or {}, round_, day)
     due = _due(kept, named, bars or {}, held)
     if settings is not None:  #: a held buy's R, before its stop rises to the trail
         _risks(root, kept, {o: h for o, h in held.items() if o not in due or due[o][3]})
@@ -509,9 +540,7 @@ def move(
     _unlisted(round_, {buy[0]: o for o, buy in newest.items() if buy[0] not in named})
     _owing(root, kept, held, _parked(named, bars or {}, venue), lost)
     #: a sale not asked is carried to the next session, no order of the round's (day_send._asked)
-    kind = {
-        name: Blocker.BROKER if name.endswith("-stop") else Blocker.CARRIED for name in lost.words
-    }
+    kind = {n: Blocker.BROKER if n.endswith("-stop") else Blocker.CARRIED for n in lost.words}
     _named(round_, {name: (words, kind[name]) for name, words in lost.words.items()})
     return moved
 
