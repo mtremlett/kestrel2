@@ -165,31 +165,32 @@ def test_conformance_holds_with_spy_and_qqq_out_of_lines(monkeypatch: pytest.Mon
     assert conformance.pretend(run) == _pretend(run.second.quantity)
 
 
-def test_a_step_that_fails_is_named_and_the_account_is_still_put_back(
+def test_a_link_lost_after_the_limit_was_sent_cancels_it_when_the_link_is_back_and_the_run_ends_clean(  # noqa: E501 the card names this check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # the stop put above the market never sells: the run says so, and its last step sells
-    run, said = _plan(monkeypatch), dict[str, str]()
-    broker, shares = _market(run, VUAG), run.second.quantity
+    # 18 Dec 20:55: the US run lost its link after its MU limit was sent; the limit stayed working
+    _store(monkeypatch, _fetch)
+    lines = ([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME)
+    run = next(r for r in (conformance.plan(*lines, seed=s) for s in range(12)) if r.rest)
+    rest = run.rest
+    assert rest is not None
+    broker, dropped = _market(run, *{VUAG, rest.line}), list[str]()
+    cancel = broker.cancel
 
-    def stuck(order: Order) -> None:
-        raise TimeoutError(f"{order.order_id}-stop: it has not sold")
+    def lost_once() -> tuple[str, ...]:
+        if not dropped:  # the link drops once, just after the limit was sent
+            dropped.append("2157")
+            raise Disconnected("2157: Sec-def data farm connection is broken")
+        return tuple(cancel())
 
-    side = conformance.Side(tmp_path, broker, lambda: (), stuck)
-    assert conformance.live(side, run, said.__setitem__) == ["the stop triggered"]
-    assert (
-        said["a refusal"] == _pretend(shares)["a refusal"]
-    )  # refused by the gate: sent to no broker
-    assert said["the stop triggered"] == (
-        f"FAILED, TimeoutError: {ID.format(3)}-stop: it has not sold"
-        + parts.SILENCE_AT.format("the stop triggered", "VUAG")
-    )
-    assert said["the account left as found"] == (
-        f"{ID.format(9)}: {shares} of {shares} shares done; "
-        f"fills: {ID.format(9)} -{shares} at 110; held: none; stops: none"
-    )
-    assert (broker.holdings(), broker.stops(), book.positions(tmp_path)) == ((), (), {})
-    assert not any("SPY" in sent for sent in broker.submitted())
+    monkeypatch.setattr(broker, "cancel", lost_once)
+    said = dict[str, str]()
+    side = conformance.Side(tmp_path, broker, lambda: (), lambda _: None)
+    assert conformance.live(side, run, said.__setitem__) == [parts.UNFILLED_LIMIT]
+    assert said[parts.UNFILLED_LIMIT].startswith(parts.SKIPPED)
+    assert f"{rest.order_id} cancelled" in said[parts.UNFILLED_LIMIT]  # the cancel said
+    assert not [n for n, v in said.items() if v.startswith(conformance.FAILED)]
+    assert (broker.working(), broker.stops(), broker.holdings()) == ((), (), ())
 
 
 def test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_run(
