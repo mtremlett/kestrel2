@@ -87,4 +87,13 @@ MARK_ALL = (
 MARK = "REPLACE INTO changed VALUES (?, ?, ?, ?, random())"  #: a new stamp
 HELD = "SELECT 1 FROM held WHERE venue = ? AND symbol = ? AND span = ?"
 ADD = "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-PUT, FILL = (ADD.replace("INSERT", f"INSERT OR {then}") for then in ("REPLACE", "IGNORE"))
+FILL = ADD.replace("INSERT", "INSERT OR IGNORE")
+#: the price feeds by rank, the broker first: a lower one only fills what the first has not
+RANKED = (Source.IBKR, Source.ARCHIVE)
+#: A fresh source's bar takes the place of the one held, never the archive's of the broker's.
+PUT = ADD + (
+    " ON CONFLICT (venue, symbol, span, at) DO UPDATE SET open = excluded.open,"
+    " high = excluded.high, low = excluded.low, close = excluded.close,"
+    " volume = excluded.volume, source = excluded.source"
+    f" WHERE NOT (bar.source = '{RANKED[0].value}' AND excluded.source = '{RANKED[1].value}')"
+)
