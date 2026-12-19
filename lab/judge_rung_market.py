@@ -7,10 +7,11 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from numpy.typing import NDArray
 
 from lab import judge_book, judge_market
-from lab.judge_rung import Answer, Sided
-from lab.worlds import SIDE_SWING, SWING, YEAR, StrategyMarket, strategy_market
+from lab.judge_rung import Answer, Rung, Sided
+from lab.worlds import SIDE_SWING, SWING, YEAR, StrategyMarket, World, strategy_market
 
 MARKET_MARKS = (
     ("left", 2.0),
@@ -83,9 +84,41 @@ def passes(kind: str, seeds: range) -> int:
     return sum(earns(judged(*planted(s, kind)), marks) for s in seeds)
 
 
+def stands_holdings(
+    book: judge_book.Book, closes: NDArray[np.int64], marks: dict[str, float]
+) -> bool:
+    """The rung on a strategy's own daily book, the cash fund's gain already off it, beside the
+    funds' closes: the first fund is the market, all of them held equally the yardstick, each
+    read with the cash fund's (the last column's) gain off too."""
+    moves = closes[1:] / closes[:-1] - 1
+    over = moves - moves[:, -1:]
+    lines = [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
+    own = judge_book.Book((), book.returns[1:])
+    return earns(judge_market.read(own, over[:, 0], lines), marks)
+
+
+def proved(marks: tuple[tuple[str, float], ...]) -> bool:
+    """Whether the marks are the column's and every planted strategy market of the column is given
+    its frozen answer often enough."""
+    frozen, answers = sided().column
+    return marks == frozen and all(
+        (got if a.passes else a.markets - got) / a.markets >= a.rate
+        for kind, a in answers.items()
+        for got in (passes(kind, range(a.markets)),)
+    )
+
+
+def _no_world(world: World, marks: dict[str, float]) -> bool:
+    """The rung is proved on strategy markets (`proved`), never asked of a planted world."""
+    raise NotImplementedError("market: proved on its strategy markets, not on a world")
+
+
+BOARD_MARKET = Rung("market", MARKET_MARKS, _no_world)
+
+
 def sided() -> Sided:
     """This rung's column, fixed beforehand on seeds 0-199 (a ride passed 2, a double and a holder
     0, a true 1.0 with a link of 0.3 passed 154, the same after a line's rise or fall)."""
     answers = {k: Answer(False, 0.95, 200) for k in MARKET_KINDS if not k.startswith("edge")}
     answers |= {k: Answer(True, 0.7, 200) for k in MARKET_KINDS if k.startswith("edge")}
-    return Sided("yardstick", (MARKET_MARKS, answers), {"ride": "yardstick"})
+    return Sided("yardstick", (MARKET_MARKS, answers), {"ride": "market"})
