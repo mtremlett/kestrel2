@@ -280,7 +280,7 @@ class Pool:
         return self._figures[setting]
 
     def carried(self, setting: Setting) -> tuple[str, Verdict]:
-        """The line of highest t at one setting, the rest pooled, each read back a line at a time."""
+        """The line of highest t at one setting, the rest pooled, read back a line at a time."""
         ts = [(self._again(n, (setting,))[setting].t, n) for n in self.lines]
         top = max(ts, key=lambda p: (p[0] is not None, p[0] or 0))[1]
         rest = Pool(self._again)
