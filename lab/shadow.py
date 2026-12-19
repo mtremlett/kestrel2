@@ -230,7 +230,7 @@ def run(records: Path, home: Path, now: datetime) -> str:
     said = [f"The fifty accounts, {day}:", render(board(held, FIRST_DAY, rates, fifty_rules()))]
     from lab import shadow_supertrend  # the module imports this one, so only here
 
-    st_rows, st_named = shadow_supertrend.stored(home, now)
+    st_rows, st_named = shadow_supertrend.stored(home, now, day)
     said += [render(st_rows)] if st_rows else []
     said += [f"Left out, {n}" for n in (*named, *st_named)] + [NO_ORDER]
     words, told = chr(10).join(said), records / f"{TOLD}{day}"

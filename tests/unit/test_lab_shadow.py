@@ -227,10 +227,10 @@ def _no_hours(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _hourly(_p: Path, line: Any, span: str, since: datetime, until: datetime) -> tuple[Timed, ...]:
-    """Each leveraged studied line's stored hour bars: 400 from 20 Nov, rising; none for others."""
+    """Each leveraged studied line's stored hour bars: 400 from 30 Nov, rising; none for others."""
     if span != "1h" or line not in LEVERED:
         return ()
-    first, made = datetime(2026, 11, 20, 8, tzinfo=UTC), []
+    first, made = datetime(2026, 11, 30, 8, tzinfo=UTC), []
     for k in range(400):
         c = Decimal(1000 + 5 * k)
         made.append(Timed("1h", first + timedelta(hours=k), c, c + 3, c - 3, c, 1000))
@@ -250,3 +250,22 @@ def test_the_days_board_lists_both_supertrend_books_on_each_studied_leveraged_li
     plain = [ln for ln in STUDIED if ln.leverage == 1]
     assert not any(ln.symbol in w and "supertrend" in w for ln in plain for w in words.splitlines())
     assert shadow.NO_ORDER in words
+
+
+def test_a_studied_line_whose_hour_bars_stop_before_the_day_is_named_left_out_and_the_rest_are_listed(  # noqa: E501 the named check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    gone = next(ln for ln in LEVERED if ln.symbol == "3ANT")
+
+    def holed(p: Path, line: Any, span: str, since: datetime, until: datetime) -> tuple[Timed, ...]:
+        got = _hourly(p, line, span, since, until)
+        return tuple(b for b in got if b.start.date() < DAYS[3]) if line == gone else got
+
+    monkeypatch.setattr(store, "timed", holed)
+    lines = _at(monkeypatch, tmp_path, DAYS[4]).splitlines()
+    out = [w for w in lines if w.startswith("Left out") and "3ANT" in w]
+    assert len(out) == 1 and "hour" in out[0], f"3ANT's missing hour bars not named: {out}"
+    assert not any("3ANT" in w and "supertrend" in w for w in lines)
+    for line in LEVERED:
+        if line != gone:
+            assert sum(line.symbol in w and "supertrend" in w for w in lines) == 2
