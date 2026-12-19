@@ -194,12 +194,13 @@ def test_each_lane_runs_one_session() -> None:
     path is stood down at 0 and spends no tokens. A second session in a lane is a loosened guard.
     RUNGS ran two until the five checks landed (his Sat 12 Dec "Yes, run two"), and runs two again
     for PLUMB's cards 3 and 5 beside cards 1 and 2, files apart (his Fri 18 Dec "yes to a second
-    RUNGS session for cards 3 and 5"), back to one once both land. RUNGS runs three until the
-    ladder first runs lab.judge (his Sat 19 Dec "give RUNGS a third slot until the ladder runs")."""
+    RUNGS session for cards 3 and 5"), back to one once both land. RUNGS ran three until the
+    ladder first ran lab.judge, Sat 19 Dec 19:13 (his Sat 19 Dec "give RUNGS a third slot until the
+    ladder runs"), and runs two again."""
     slots: dict[str, int] = _budget()["slots_per_lane"]
     lanes = sorted(manifest()["lanes"])
     assert sorted(slots) == lanes, f"BUDGET.json's slots_per_lane names {sorted(slots)}: {lanes}"
-    ruled = {"rungs": 3, "money": 2, "paper": 2}  # his 18 and 19 Dec, in DECISIONS.md
+    ruled = {"rungs": 2, "money": 2, "paper": 2}  # his 18 and 19 Dec, in DECISIONS.md
     many = {lane: n for lane, n in slots.items() if not 0 <= n <= ruled.get(lane, 1)}
     assert not many, f"a lane runs one session at most, none when stood down: {many}"
 
