@@ -133,7 +133,7 @@ def _rate(_home: Path, day: date) -> Decimal:
 def _at(monkeypatch: pytest.MonkeyPatch, root: Path, day: date, hour: int = 22) -> str:
     monkeypatch.setattr(store, "daily", _read(day))
     monkeypatch.setattr(keeper, "pound", _rate)
-    monkeypatch.setattr(shadow, "twenty", lambda: ONCE)
+    monkeypatch.setattr(shadow, "fifty_rules", lambda: ONCE)
     return shadow.run(root, root, datetime(day.year, day.month, day.day, hour, tzinfo=UTC))
 
 
@@ -189,3 +189,21 @@ def test_the_fifty_are_the_twenty_and_thirty_more_daily_rules_each_once() -> Non
     assert not any("[" in n for n in extra)
     assert not any(f"zoo_{n}" in shadow.twenty() for n in extra)
     assert list(shadow.fifty()) == names
+
+
+def test_the_days_board_keeps_all_fifty_accounts_and_says_fifty(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    handed: list[Any] = []
+
+    def spy(_b: Any, _s: date, _f: Any, rules: Any = None) -> tuple[shadow.Row, ...]:
+        handed.append(rules)
+        return ()
+
+    monkeypatch.setattr(store, "daily", _read(DAYS[2]))
+    monkeypatch.setattr(keeper, "pound", _rate)
+    monkeypatch.setattr(shadow, "board", spy)
+    words = shadow.run(tmp_path, tmp_path, datetime(2026, 12, 14, 22, tzinfo=UTC))
+    assert len(handed) == 1 and handed[0] is not None, "the board was left to its default twenty"
+    assert sorted(handed[0]) == sorted(shadow.fifty())
+    assert "The fifty accounts, 2026-12-14:" in words and shadow.NO_ORDER in words
