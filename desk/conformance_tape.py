@@ -30,7 +30,8 @@ RUN_STOPPED = "CONFORMANCE {} FAULT, the run stopped: "  #: a run ended by an er
 PART = " PART, not every step was tried: unfilled buys: {}; steps not tried: {}."
 FAULT_MARKS = (" Its fault: ", "nothing sent: ", "FIRST-LIGHT FAULT: ", "the run stopped: ")
 EVERY = timedelta(minutes=15)  #: the runner's round of each soak (its daily.py: every=900)
-LEAD = 5  #: minutes before a desk round's start from which no run begins
+LEAD = 10  #: minutes before a desk round's start from which no run begins
+RUNS_A_DAY = 3  #: runs of one market begun in a day, no more (his 18 Dec)
 #: A desk round's hours (UK), when the read of the day's cancelled orders is not made.
 ROUNDS = ((hour(8, 0), hour(8, 30)), (hour(14, 30), hour(15, 0)))
 #: When each venue's round of orders may begin (UK): no London market order sent before 09:00 has
