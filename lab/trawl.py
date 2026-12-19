@@ -278,10 +278,15 @@ def lapped(spent: dict[str, float], part: str, since: float) -> float:
     return now
 
 
-def say(text: str) -> None:
-    """One line of the board step's progress, said at once: a run that is ended keeps it."""
-    sys.stderr.write(f"trawl board: {text}\n")
+def tell(text: str) -> None:
+    """One line of a pass's progress, said at once: a run that is ended keeps it."""
+    sys.stderr.write(f"{text}\n")
     sys.stderr.flush()
+
+
+def say(text: str) -> None:
+    """One line of the board step's progress."""
+    tell(f"trawl board: {text}")
 
 
 def cause(reason: str) -> str:
@@ -691,9 +696,9 @@ def main(argv: Sequence[str]) -> None:
     left = unjudgeable(book)  #: named before the first trial, never run, never counted
     for row, why in left.items():
         sys.stdout.write(f"left out, the first rung cannot judge it: {row}: {why}\n")
-    whole = plan(
-        book, preset, held, *PASS_WINDOW, left
-    )  #: every trial of every held line is counted
+    tell(f"trawl {args.preset}: planning {len(held)} lines")
+    whole = plan(book, preset, held, *PASS_WINDOW, left)  #: every held line's trials count
+    tell(f"trawl {args.preset}: planned, entering trials")
     taken = share(held, before)
     made = Plan({line: whole.cells[line] for line in taken}, whole.trials)
     sys.stdout.write(f"cells to ask first: {sum(map(len, made.cells.values()))}\n")
