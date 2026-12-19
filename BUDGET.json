@@ -39,7 +39,7 @@
   "max_open_plan_boxes": 50,
   "max_seconds_per_unit_test": 200,
   "unit_test_lines_per_product_line": 1.5,
-  "slots_per_lane": {"money": 2, "data": 1, "paper": 2, "grid": 1, "rungs": 2, "runner": 0},
+  "slots_per_lane": {"money": 2, "data": 1, "paper": 2, "grid": 1, "rungs": 3, "runner": 0},
   "slots_why": "money and paper at 2 for two disjoint startable cards at once (his Fri 18 Dec 16:18:40 \"can you see ways we can go faster across any part of the desk? think about this thoroughly.\" and 16:21:33, to the list 'Faster across the desk, with tokens at 24%': \"YES TO ALL I trust your recommendations. Be thorough. Do it right. Do it with tests.\"); rungs at 2 for PLUMB cards 3 and 5 beside cards 1 and 2 (his Fri 18 Dec: \"yes to a second RUNGS session for cards 3 and 5\"), back to 1 once both land; his Thu 10 Dec 'Yes, build it' (Theory of Constraints): one session a lane on FIRST-LIGHT (money, paper) and the A-GATE (rungs); runner stood down at 0; grid back to 1 from 17 Dec (his 'GRID back to one session ... for the eight strategies and the trawl fix', then 'can we allow all lanes to be open to work at best speed?'); data back at 1 for FIRST-LIGHT data faults only (his Thu 10 Dec 16:2x 'DATA lane back')",
   "counted": "*.py in desk/ and lab/, blank lines and comments included - the honest number"
 }
