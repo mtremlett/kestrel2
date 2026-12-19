@@ -13,8 +13,9 @@ import pytest
 
 from desk import bars as store
 from desk import keeper
-from desk.lines import LINES
+from desk.lines import LINES, STUDIED
 from desk.orders import Leg, charges
+from desk.spans import Timed
 from desk.store import Bar
 from lab import shadow
 
@@ -215,3 +216,37 @@ def test_every_one_of_the_fifty_makers_gives_a_fresh_rule_each_call() -> None:
     for name, make in made.items():
         first, second = make(), make()
         assert callable(getattr(first, "step", None)) and first is not second, name
+
+
+LEVERED = tuple(ln for ln in STUDIED if ln.leverage > 1)
+
+
+@pytest.fixture(autouse=True)
+def _no_hours(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store, "timed", lambda *_: ())
+
+
+def _hourly(_p: Path, line: Any, span: str, since: datetime, until: datetime) -> tuple[Timed, ...]:
+    """Each leveraged studied line's stored hour bars: 400 from 20 Nov, rising; none for others."""
+    if span != "1h" or line not in LEVERED:
+        return ()
+    first, made = datetime(2026, 11, 20, 8, tzinfo=UTC), []
+    for k in range(400):
+        c = Decimal(1000 + 5 * k)
+        made.append(Timed("1h", first + timedelta(hours=k), c, c + 3, c - 3, c, 1000))
+    return tuple(b for b in made if since <= b.start < until)
+
+
+def test_the_days_board_lists_both_supertrend_books_on_each_studied_leveraged_line_from_its_hour_bars(  # noqa: E501 the named check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(store, "timed", _hourly)
+    words = _at(monkeypatch, tmp_path, DAYS[4])
+    for line in LEVERED:
+        rows = [w for w in words.splitlines() if line.symbol in w and "supertrend" in w]
+        assert len(rows) == 2, f"{line.symbol}: {rows} - both Supertrend books, on its hour bars"
+        assert all(shadow.SAYS in r and "trades" in r for r in rows), rows
+        assert any("filtered" in r for r in rows) and any("plain" in r for r in rows), rows
+    plain = [ln for ln in STUDIED if ln.leverage == 1]
+    assert not any(ln.symbol in w and "supertrend" in w for ln in plain for w in words.splitlines())
+    assert shadow.NO_ORDER in words

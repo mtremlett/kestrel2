@@ -6,16 +6,19 @@ the bars before it, so no later bar can change it."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
 from decimal import Decimal, localcontext
+from pathlib import Path
 
-from desk.lines import Line
+from desk import bars as store
+from desk.lines import STUDIED, Line
 from desk.orders import Leg, charges
 from desk.store import Bar
 from desk.strategy import ARITHMETIC
 from lab import shadow
 
+EARLIEST = datetime(2000, 1, 1, tzinfo=UTC)
 ST_WINDOW, ST_MULT = 10, Decimal(3)
 EMA_WINDOW, CHANDELIER_WINDOW, CHANDELIER_MULT = 200, 22, Decimal(3)
 
@@ -106,6 +109,22 @@ def _account(name: str, line: Line, bars: Sequence[Bar], inside: Sequence[bool])
         equity.append((bar.day, cash + shares * bar.close - sale))
     return shadow.Row(name, equity[-1][1] - shadow.ACCOUNT, trades, shadow._fall(equity),
                       bars[0].day, tuple(equity))  # fmt: skip
+
+
+def stored(home: Path, now: datetime) -> tuple[list[shadow.Row], list[str]]:
+    """Both Supertrend rows of each studied leveraged line, on its stored hour bars up to `now`,
+    each row named for its line; a line with no hour bar is named. Reads the store only."""
+    rows, named = list[shadow.Row](), list[str]()
+    for line in STUDIED:
+        if line.leverage <= 1:
+            continue
+        got = store.timed(home / store.LIVE, line, "1h", EARLIEST, now)
+        if not got:
+            named.append(f"{line.symbol}: no hour bars stored")
+            continue
+        bars = [Bar(t.start.date(), t.open, t.high, t.low, t.close, t.volume) for t in got]
+        rows += [replace(r, name=f"{line.symbol} {r.name}") for r in accounts(line, bars)]
+    return rows, named
 
 
 def accounts(line: Line, bars: Sequence[Bar]) -> tuple[shadow.Row, ...]:
