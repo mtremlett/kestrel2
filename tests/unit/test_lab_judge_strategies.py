@@ -165,6 +165,7 @@ def test_the_eight_are_one_closed_list_and_a_ninth_raises_the_count() -> None:
 
 
 def test_strategies_whose_days_move_together_over_six_tenths_count_as_one_bet() -> None:
+    """PF73: strategies that are one bet are counted as one, not as many."""
     rng = np.random.default_rng(7)
     a = rng.normal(0.0, 0.01, 500)
     twin = a + rng.normal(0.0, 0.002, 500)  # moves with a at 0.98
@@ -178,6 +179,7 @@ def test_strategies_whose_days_move_together_over_six_tenths_count_as_one_bet() 
 
 
 def test_each_of_the_eight_names_its_source_where_its_author_ran_it_and_where_we_do() -> None:
+    """PF74: each says where its author ran it and where we do, so none is judged blind."""
     said = js.SOURCES
     assert tuple(said) == js.EIGHT  # one record a strategy, in the closed list's order, no other
     for name in js.EIGHT:
