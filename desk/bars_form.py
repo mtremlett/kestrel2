@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any
 
 from desk.bars_parts import NOTE
-from desk.bars_schema import Source
+from desk.bars_schema import RANKED
 
 HOLDING = (
     "SELECT at, open, high, low, close, volume, source FROM bar"
@@ -50,9 +50,9 @@ def _holding(
 def _barred(source: str, now: dict[int, tuple[Any, ...]]) -> set[int]:
     """The days a write from `source` may not take: the archive never replaces a day the broker
     holds (B3: IBKR first, the archive fills gaps only), withdrawn or not."""
-    if source != Source.ARCHIVE.value:
+    if source != RANKED[1].value:
         return set()
-    return {at for at, r in now.items() if r[6] == Source.IBKR.value}
+    return {at for at, r in now.items() if r[6] == RANKED[0].value}
 
 
 def barred(

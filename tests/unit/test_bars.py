@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, bars_read
+from desk import audit, bars, bars_read, bars_schema
 from desk.bars import Five, Source
 from desk.bars_form import form
 from desk.bars_schema import MARK_ALL
@@ -739,3 +739,25 @@ def test_the_prices_reads_have_a_home_of_their_own_and_the_writer_only_writes() 
     assert not own & reads and "_read" in vars(bars_read.Reads)  # no read left in the writer's file
     assert all(getattr(bars, n).__self__ is bars._reads for n in ("daily", "five", "newest"))
     assert len(writer.read_text("utf-8").splitlines()) <= 574 * 2 // 3  # a third shorter than 574
+
+
+def test_a_lower_ranked_feed_never_takes_the_place_of_the_brokers_bar(tmp_path: Path) -> None:
+    """His ruling: the broker first for every bar, the free archive fills gaps only."""
+    line = Line("BA", "LSE", "GBP", 1)
+    noon = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
+    later = noon + timedelta(minutes=5)
+    store = tmp_path / bars.LIVE
+
+    def bar(at: datetime, price: str) -> Five:
+        value = Decimal(price)
+        return Five(at, value, value, value, value, 10)
+
+    def closes() -> list[Decimal]:
+        return [b.close for b in bars.five(store, line, bars.EPOCH, noon + timedelta(days=1))]
+
+    bars.keep(store, {line: [bar(noon, "600")]}, Source.IBKR)
+    bars.keep(store, {line: [bar(noon, "603"), bar(later, "604")]}, Source.ARCHIVE)
+    assert closes() == [Decimal("600"), Decimal("604")]
+    bars.keep(store, {line: [bar(later, "605")]}, Source.IBKR)
+    assert closes() == [Decimal("600"), Decimal("605")]
+    assert bars_schema.RANKED[:2] == (Source.IBKR, Source.ARCHIVE)
