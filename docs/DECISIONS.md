@@ -3810,7 +3810,7 @@ GRID 0 that morning; open-box ceiling 25 -> 20. RUNGS 1 from 12 Dec (#5030).
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 His words, Thu 17 Dec 14:45: "GRID back to one session after PLUMB 12b, for the eight strategies and the trawl fix." slots_per_lane grid 0 -> 1. Then: "can we allow all lanes to be open to work at best speed?" GRID runs now; the eight before 12a, which needs them (after 12b, a loop). Options: now, after 12b, 0.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
-His words, Sat 19 Dec 10:56: "give RUNGS a third slot until the ladder runs" (O532). slots_per_lane rungs 2 -> 3; rungs returns to 2 once job-ladder first runs lab.judge.
+His words, Sat 19 Dec 10:56: "give RUNGS a third slot until the ladder runs" (O532). slots_per_lane rungs 2 -> 3; back to 2 at 19:13:23, the ladder ran lab.judge first.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 The fast check runs its guards on every core: near a minute to 25 s.
 Check: tests/guards/test_workflow.py::test_the_fast_check_runs_its_guards_on_every_core
