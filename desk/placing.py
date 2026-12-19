@@ -246,7 +246,7 @@ class Paper:
             ):  #: the broker found it working, and cancelled it for the desk
                 report = _withdrawn(report, _wait(self._door), order)
             moved = sum(fill.quantity for fill in report.fills)
-            held, stops = on(paper.read(self._door), listed, self._door)
+            held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
             if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):
                 raise Unprotected(
                     f"{ref}: the broker's last word of it was {last}, its fills come to {moved} "
@@ -326,7 +326,7 @@ class Paper:
         A SALE GOES ONLY WHEN NO STOP RESTS UNDER THE SAME SHARES (R-MONEY-17): the line's stop
         is cancelled first (not tied at the broker, both could sell); if it ended another way
         meanwhile, the stop is put back for the shares held, Refused; if it sold, Unprotected."""
-        order_id, account = order.order_id, paper.read(self._door)
+        order_id, account = order.order_id, paper.read(self._door, paper.FILL_SECONDS)
         (held, stops), told = (
             on(account, listed, self._door),
             reports.orders(account.orders, self._listings, self._door),
@@ -394,7 +394,7 @@ class Paper:
                 if stops and not (answers and answers[-1].why):
                     answers.append(side._ended({o.number: o.ref for o in stops}))
             refused = next((a.why for a in answers if a.why), "")
-            now = held if refused else on(paper.read(self._door), listed, self._door)[0]
+            now = held if refused else self._held(listed)
         except Exception:  #: silent, hung up or unread: the stop may be gone
             self._putback(listed, ours)
             raise
@@ -409,9 +409,13 @@ class Paper:
             raise Refused(f"{order_id}: not sent, its stop ended: {ends}, {now} held")
         return ours
 
+    def _held(self, listed: Listing) -> Decimal:
+        """The shares the account holds of a line now, the read given an order's own fill wait."""
+        return on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)[0]
+
     def _putback(self, listed: Listing, stop: Stop) -> None:
         """Put a line under its stop again, for the shares the account now holds."""
-        held, stops = on(paper.read(self._door), listed, self._door)
+        held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
         self.settle(listed, held, stops, parts.due(stop, held, 0, None))
 
     def settle(
@@ -429,9 +433,7 @@ class Paper:
         spare = {o.number: o.ref for o in stops if o is not kept}
         said = self._ended(spare).require() if spare else {}
         odd = {spare[number]: word for number, word in said.items() if word not in GONE}
-        if odd and (
-            "Filled" in odd.values() or on(paper.read(self._door), listed, self._door)[0] != held
-        ):
+        if odd and ("Filled" in odd.values() or self._held(listed) != held):
             raise Unprotected(
                 f"a stop of the desk's own on {listed.line.symbol} ended another way as it was "
                 f"being cancelled, sold perhaps: {odd}"
