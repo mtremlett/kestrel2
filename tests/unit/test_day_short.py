@@ -59,3 +59,10 @@ def test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides(
     assert record.own == agreed.own, "the desk's own closed trips were not written"
     assert day.records(tmp_path / "stray")[-1] == record, "not kept as it was published"
     assert _run(tmp_path / "held", held, DAYS[22]).own is None, "a side with a differing line"
+    sent, bar = tmp_path / "sent", next(iter(MARKET.values()))[21]
+    broker = Pretend(MARKET, {})
+    _run(sent, broker, DAYS[21])
+    book.intend(sent, f"{DAYS[22]:%Y%m%d}-r-Z", ("r", "Z", DAYS[21]), bar)
+    broker.inject("Z", 5)  #: the desk's order for Z filled and the book never heard
+    record = _run(sent, broker, DAYS[22])
+    assert (record.own, record.zoo) == (None, agreed.zoo), "the side that ordered the stray line"

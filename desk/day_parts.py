@@ -19,6 +19,7 @@ from desk.lines import TRADED, Line
 from desk.orders import Charges, Settings, is_zoo, moves, order_id_of, pennies
 from desk.risk import Standing, Unrated
 from desk.store import Bar
+from desk.store_parts import upto
 from desk.strategy import Action, Decision
 
 RECORDS = "records.csv"
@@ -397,8 +398,8 @@ def side_profit(
     its rate, or a book unlike the broker's withholds the whole profit too (publish), so a record
     with a profit and the side blank was made before it; else its opening there could not be
     priced, never by a later record either, and the next opens from that record's own closes.
-    A line unlike the broker's is the side's own, and blanks it, if the side holds it or has filled
-    it since its opening; a line only the broker holds is no side's."""
+    A line unlike the broker's that is the side's own (_touched) blanks it; a line that is no
+    side's blanks only the whole profit, so that record keeps the sides beside none."""
     kept_it = (r for r in reversed(kept) if r.worth_of(on) is not None)
     old = (r for r in reversed(kept) if r.profit is not None)  #: none kept the side: before it
     anchor = next(kept_it, None) or next(old, None)
@@ -406,9 +407,7 @@ def side_profit(
     if anchor is None:
         since = (kept[0].day if kept else day) - timedelta(days=1)
     worth = None if anchor is None else anchor.worth_of(on)  #: None: a record before its side
-    theirs = [f for f, side in book.holders(root) if side is on and f.symbol in unlike]
-    shares = book.own(root, book.positions(root), on)
-    if any(f.day > since or f.symbol in shares for f in theirs):
+    if unlike and _touched(root, archive, on, unlike, since):
         return None, None
     opened, was = (
         day_money.worth(root, archive, since, book.pounds_per(root), on, counted)
@@ -418,6 +417,36 @@ def side_profit(
     cash, costs = book.dealt(root, archive, day, since, counted, on)
     now, owed = day_money.worth(root, archive, day, book.pounds_per(root), on)
     return (None, None) if owed or was else (pennies(now - opened + cash - costs.total), now)
+
+
+def _touched(
+    root: Path,
+    archive: Mapping[Line, Sequence[Bar]],
+    on: book.Side,
+    unlike: Collection[str],
+    since: date,
+) -> bool:
+    """Whether a line unlike the broker's is the side's: it holds it, has filled it since its
+    opening, or sent an order for it since then that the book may never have heard filled. A line
+    only the broker holds, which no side ordered, is no side's."""
+    shares = book.own(root, book.positions(root), on)
+    if any(
+        f.symbol in unlike and side is on and (f.day > since or f.symbol in shares)
+        for f, side in book.holders(root)
+    ):
+        return True
+    opened = {  #: each line's last session by the opening: an order sent after it reads none older
+        line.symbol: bars[upto(bars, since) - 1].day
+        for line, bars in archive.items()
+        if upto(bars, since)
+    }
+    return any(
+        x.symbol in unlike
+        and x.strategy != "stranger"  #: the sale of a stray, never what made it
+        and book.side_of(x.order_id) is on
+        and x.session >= opened.get(x.symbol, since)
+        for x in book.chains(root)
+    )
 
 
 def _zoo_made(root: Path) -> dict[date, Decimal]:
