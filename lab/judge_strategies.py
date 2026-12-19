@@ -204,14 +204,24 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
 ONE_BET_OVER = 0.6  #: days moving together by more than this are one bet
 
 
+def _refuse_unequal_or_blank(gains: dict[str, NDArray[np.float64]]) -> None:
+    """The first strategy whose days are not as many as the first's, or hold no figure, refused."""
+    first = next(iter(gains.values()), None)
+    for name, days in gains.items():
+        if first is not None and days.shape != first.shape:
+            raise ValueError(f"{name}: {days.shape} days, not {first.shape}")
+        blank = np.flatnonzero(~np.isfinite(days))
+        if blank.size:
+            raise ValueError(f"{name}: day {blank[0]} has no figure")
+
+
 def bets(gains: dict[str, NDArray[np.float64]]) -> int:
     """How many separate bets the strategies are: any two whose daily gains move together by more
     than `ONE_BET_OVER`, and any joined through a third, are one; one that never moves is its own.
-    Refused, naming the strategy, when its days are not as many as the first's."""
+    Refused, naming the strategy, when its days are not as many as the first's or a day (counted
+    from 0) has no figure."""
     names = list(gains)
-    for name in names:
-        if gains[name].shape != gains[names[0]].shape:
-            raise ValueError(f"{name}: {gains[name].shape} days, not {gains[names[0]].shape}")
+    _refuse_unequal_or_blank(gains)
     root = {name: name for name in names}
 
     def find(name: str) -> str:
