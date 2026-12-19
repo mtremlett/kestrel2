@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from desk.store import Bar
 from lab import judge, judge_board
 from lab.judge_book import Costs
 from lab.judge_kept import Store
@@ -91,3 +94,64 @@ def test_a_changed_module_the_answers_lean_on_asks_again_and_a_kept_no_comes_bac
 
     monkeypatch.setattr(Path, "read_text", edited)
     assert run() > 0
+
+
+def _fresh_process() -> None:
+    """Forget what this process found once, as a new start of the command would."""
+    for held in vars(judge_board).values():
+        getattr(held, "cache_clear", lambda: None)()
+
+
+def test_a_new_start_with_the_store_proves_no_rung_on_its_planted_markets_again_and_a_changed_rung_alone(  # noqa: E501 - the check is named by the card
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The proof that each rung gives its planted markets their frozen answers is kept in the
+    store under the code that made it: a second start asks no planted market again, and a rung
+    whose code changed is proved again alone."""
+    proved: list[str] = []
+
+    def spied(rung: judge.Rung, _col: object) -> list[str]:
+        proved.append(rung.name)
+        return []
+
+    monkeypatch.setattr(judge, "faults", spied)
+    monkeypatch.setattr(judge_board, "_asked", lambda *_, **__: True)
+    lines = tuple(replace(ln, symbol=f"{ln.symbol}T") for ln in judge_board.funds())
+    days = [d for d in (date(2020, 1, 1) + timedelta(n) for n in range(1100)) if d.weekday() < 5]
+    rng = np.random.default_rng(3)
+    bars = {
+        ln.symbol: [
+            Bar(d, *(Decimal(f"{x:.2f}"),) * 4, 0)
+            for d, x in zip(
+                days, 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.01, len(days)))), strict=True
+            )
+        ]
+        for ln in lines
+    }
+    store = Store(tmp_path)
+
+    def start() -> list[str]:
+        _fresh_process()
+        proved.clear()
+        judge_board.rows(
+            lambda ln: bars[ln.symbol],
+            lines,
+            date(2026, 12, 15),
+            store=store,
+            only=next(iter(THE_FOUR)),
+        )
+        return sorted(proved)
+
+    try:
+        first = start()
+        assert first, "the first start proves every rung"
+        assert start() == [], "a second start proves no rung again"
+        real = judge_board._code_digest
+        monkeypatch.setattr(
+            judge_board, "_code_digest", lambda rung: real(rung) + ("+" if rung == "costs" else "")
+        )
+        assert start() == ["costs"], "only the changed rung is proved again"
+        monkeypatch.setitem(judge.OWNER, "dead", "costs")
+        assert "years" in start(), "a market given another owner is proved against again"
+    finally:
+        _fresh_process()

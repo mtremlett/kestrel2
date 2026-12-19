@@ -168,7 +168,8 @@ def rows(
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
     closes = np.round(world.prices.T * 100).astype(np.int64)
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
-    up = tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in _up())
+    proved = _up() if store is None else _proved(store)
+    up = tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in proved)
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     ask = partial(_asked, closes=closes, days=days)
     names = tuple(THE_FOUR) if only is None else (only,)
@@ -200,6 +201,35 @@ def _up() -> tuple[judge.Rung, ...]:
     """The rungs the board asks whose planted answers are all right, found once a process: their
     columns are frozen, so a second command judges the same rungs without asking them again."""
     return judge.standing(BOARD_RUNGS, judge.DOOR_COLUMNS)
+
+
+def _proved(store: Store) -> tuple[judge.Rung, ...]:
+    """`_up`, each rung's proof kept in the store under all that made it, so a new start asks the
+    planted markets only of a rung whose code, column or market makers changed."""
+
+    def stands(rung: judge.Rung) -> bool:
+        makers = (rung.judge.__module__, "lab.worlds", "lab.judge_inputs")
+        files = (*_sources(makers), Path(judge.__file__))
+        parts = {
+            "proof": rung.name,
+            "code": _code_digest(rung.name),
+            "planted": _digest("".join(map(_source_text, files))),
+            "column": repr((rung.marks, rung.asked, judge.DOOR_COLUMNS.get(rung.name))),
+            "owners": repr(sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)),
+            "numpy": np.__version__,
+        }
+
+        def make() -> bytes:
+            return b"1" if judge.standing((rung,), judge.DOOR_COLUMNS) else b"0"
+
+        return store.keep(parts, make).data == b"1"
+
+    return tuple(r for r in BOARD_RUNGS if stands(r))
+
+
+def _source_text(source: Path) -> str:
+    """One source file's text."""
+    return source.read_text(encoding="utf-8")  # bounded: one source file
 
 
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
@@ -384,7 +414,12 @@ def _code_digest(rung: str) -> str:
     own = inspect.getsource(_asked) + inspect.getsource(
         _own_book
     )  #: the board's own part of an answer
-    return hashlib.sha256((text + own).encode()).hexdigest()
+    return _digest(text + own)
+
+
+def _digest(text: str) -> str:
+    """The digest a kept piece's code part is named by."""
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def remembered(
@@ -469,9 +504,11 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
 
 if __name__ == "__main__":  #: the command: `python -m lab.judge_board`
     try:
+        data = Path(os.environ["KESTREL2_DATA"])
         got = command(
-            history_bars.reader(Path(os.environ["KESTREL2_DATA"])),
+            history_bars.reader(data),
             date.today(),
+            store=Store(data / "judge_kept"),
             only=sys.argv[1] if len(sys.argv) > 1 else None,
         )
     except Refused as why:
