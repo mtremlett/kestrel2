@@ -101,7 +101,7 @@ class Unsettled(Exception):
 SALE_ID = re.compile(
     r"conf[2589]"
 )  #: the one-share sale (2), the zoo's (5), settling (8), clear-up (9)
-RUN_OF = re.compile(r"conf\d([a-z]+\d+)-")  #: a run's own stamp inside an order id
+RUN_OF = re.compile(r"(\d{8})-\w*?conf\d([a-z]+\d+)-")  #: a run's own day and stamp in an order id
 
 
 ONE_SHARE_BUY = re.compile(r"(?:zoo_)?conf[14]")  #: the steps that buy one share
@@ -133,9 +133,9 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
         return died
     rows = [r for r in every if r["event"] == "fill" and r["shares"]]
     own = [r for r in rows if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")]
-    runs = [m.group(1) for r in own if (m := RUN_OF.search(r["order_id"]))]
+    runs = [m.groups() for r in own if (m := RUN_OF.search(r["order_id"]))]
     if runs:  #: only the latest run: an earlier run's big buy was sold by its stop, unseen here
-        own = [r for r in own if (m := RUN_OF.search(r["order_id"])) and m.group(1) == runs[-1]]
+        own = [r for r in own if (m := RUN_OF.search(r["order_id"])) and m.groups() == runs[-1]]
     sold = sum(int(r["shares"]) for r in own if SALE_ID.search(r["order_id"]))
     kept = list[Fill]()
     for i, r in enumerate(r for r in own if not SALE_ID.search(r["order_id"])):
