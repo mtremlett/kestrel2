@@ -598,3 +598,5 @@ The workflow's unit step is cut into sixteen shares (1/16 to 16/16), balanced by
 ## 19 Dec - grid-trawl-board-flat-past-ten-lines (his "please always go with recommended to avoid waiting for me to attend")
 
 The generic row no longer holds every line's trades at its centre: `Pool.carried` reads each line back one at a time for its t and pools the rest through `Pool`, and the pooled engine rerun (`trawl.judging`'s `pooled_rerun`) pools as `Pool` does, so the rerun is checked on its t and answer, its trades let go. Options: (a) a rerun returning only the count and t, every stub changed (the last run's cut, too wide); (b) chosen: the same `Verdict` contract, the trades-free pooled verdict compared on t (to the last digit) and answer. The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+- 19 Dec, ruling "always go with recommended": the grid-week restart (runner ops plus a re-date in docs/PLAN.md) lies outside the lane's claim; left to the runner. The Supertrend accounts box is built: each holding keeps its own £5,000 shadow row, filled at the next open.
