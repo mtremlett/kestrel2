@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from test_conformance import LISTED, MON, _run, _run_soak, _world
 
-from desk import book, listing, paper
+from desk import book, conformance, gateway, listing, paper
 from desk.listing import Unlisted
 
 
@@ -47,3 +48,22 @@ def test_a_market_the_broker_lists_no_plain_line_of_is_still_a_fault_never_nothi
     assert "FAULT, the run stopped" in "".join(
         x.read_text(encoding="utf-8") for x in (tmp_path / "conformance").iterdir() if x.is_file()
     )
+
+
+def test_no_run_begins_within_ten_minutes_of_a_desk_round_nor_after_three_runs_of_its_market_that_day(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # his 18 Dec (O467): at most three runs a market a day, never within ten minutes of a round
+    ready = gateway.Known(gateway.State.READY, "ready")
+    monkeypatch.setattr(gateway, "known", lambda *_, **__: ready)
+    root, door = tmp_path / "conformance", paper.Door(conformance.CLIENT)
+    root.mkdir()
+    near = datetime(2026, 11, 16, 14, 22, tzinfo=UTC)  # London open, the 14:30 round 8 min away
+    assert conformance._barred(root, "london", near, door) is not None
+    assert conformance._barred(root, "london", near.replace(hour=11), door) is None  # free hour
+    for at in ("0905", "1005", "1105"):  # three of London's runs already made today
+        (root / f"trades-london-20261116-{at}.csv").write_text("at", encoding="utf-8")
+    (root / "trades-us-20261116-1435.csv").write_text("at", encoding="utf-8")
+    fourth = conformance._barred(root, "london", near.replace(hour=12), door)
+    assert fourth is not None and fourth[0]  # all well: the day's three are done, nothing sent
+    assert conformance._barred(root, "us", near.replace(hour=16), door) is None  # its own count
