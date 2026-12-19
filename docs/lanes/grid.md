@@ -592,3 +592,5 @@ The workflow's unit step is cut into sixteen shares (1/16 to 16/16), balanced by
 ## 19 Dec - grid-judge-eight-one-bet (his "always go with recommended")
 
 `judge_strategies.bets` counts strategies whose daily gains move together by more than 0.6, directly or through a third, as one bet; a strategy that never moves is its own. Options: pairwise only (rejected: the card's chain case), joined through links (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
+
+19 Dec: `judge_strategies.SOURCES` names, for each of the eight, its author, work, year, the market and timing its author ran it on, and ours (the ten broad kinds, decided at every close, held from the next session). Options: prose only (rejected, nothing a reader can check), one typed record each (chosen). The grid-week restart ruling needs the runner's folder and `docs/PLAN.md`, outside this claim: left to the runner, as before.
