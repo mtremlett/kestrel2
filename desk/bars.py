@@ -47,7 +47,7 @@ from desk.bars_read import OFF_IBKR as OFF_IBKR
 from desk.bars_read import UNDER as UNDER
 from desk.bars_read import files as files
 from desk.bars_schema import ADD as ADD
-from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, SOURCED
+from desk.bars_schema import FILL, MARK, MARK_ALL, MARKED, SOURCED, refuse_drift
 from desk.bars_schema import HOLD as HOLD
 from desk.bars_schema import MADE as MADE
 from desk.bars_schema import PUT as PUT
@@ -83,6 +83,7 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
             names = {name for (name,) in one.execute("SELECT name FROM sqlite_master")}
             lacking = READ_SIDE - names
             if (lacking or not reader) and one.execute(MADE).fetchone() is not None:
+                refuse_drift(one, file, reader)
                 if file.name != HISTORY and one.execute(MARKED).fetchone() is None:
                     try:
                         with holding(file, "migration", lambda: one.execute("BEGIN IMMEDIATE")):

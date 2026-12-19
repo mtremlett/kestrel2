@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 from enum import Enum
+from pathlib import Path
+from sqlite3 import Connection
 
 
 class Source(Enum):
@@ -74,6 +76,9 @@ SCHEMA = (
     " NULL, day INTEGER NOT NULL, stamp INTEGER NOT NULL, PRIMARY KEY (venue, symbol, span, day))"
     " WITHOUT ROWID",
 )
+#: The columns of `bar` a store must already have: every one the desk writes but `source`, which
+#: an old store gains (SOURCED, below).
+BAR_COLUMNS = ("venue", "symbol", "span", "at", "open", "high", "low", "close", "volume")
 #: A store made before sources were kept: every bar in it came from the archive.
 SOURCED = f"ALTER TABLE bar ADD COLUMN source TEXT NOT NULL DEFAULT '{Source.ARCHIVE.value}'"
 MADE = "SELECT 1 FROM sqlite_master WHERE name = 'held'"
@@ -97,3 +102,10 @@ PUT = ADD + (
     " volume = excluded.volume, source = excluded.source"
     f" WHERE NOT (bar.source = '{RANKED[0].value}' AND excluded.source = '{RANKED[1].value}')"
 )
+
+
+def refuse_drift(one: Connection, file: Path, reader: bool) -> None:
+    """A writer refuses a store whose bar table has drifted, naming the columns it lacks."""
+    has = {column[1] for column in one.execute("PRAGMA table_info(bar)")}
+    if not reader and (gone := [name for name in BAR_COLUMNS if name not in has]):
+        raise ValueError(f"{file}: its bar table lacks {', '.join(gone)}")

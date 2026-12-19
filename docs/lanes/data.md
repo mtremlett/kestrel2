@@ -695,3 +695,6 @@ After the blind review of #6077: a day no source gives is kept by line in the st
 
 ## 19 Dec: the feeds ranked, the broker first (data-feeds-ranked-broker-first)
 Decided as the desk's mentor. `bars_schema.RANKED` is the one recorded ranking. The one write statement refuses the archive over a broker bar at any span, the roll to the long database included. The data-quality-broker-silence ruling ("always go with recommended") is recorded above; no change here.
+
+## 19 Dec: a drifted price store is refused (data-drifted-store-refused)
+Decided as the desk's mentor. Only a writer refuses (every round and the roll open as writers), at the one opener; a reader is left as it was. A missing `source` is the one gap the desk already mends, so it is still mended. An extra column is not judged here. The data-quality-broker-silence ruling ("always go with recommended") stands as recorded above.
