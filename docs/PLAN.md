@@ -1294,7 +1294,12 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Must be true: one drill lives a world in which every line's first order is answered late, with every daily zoo rule asked of every line, and every promise of the desk's day is held or named. An order waiting for its line's next market is expected; one still resting after that market is named.
       Seen failing: on 19 December the desk had no load drill, and a trial world with late fills broke the five-line promise.
       Done when: the test shows the drill asking every daily zoo rule of every line, meeting late answers with no promise broken, and naming a planted order that never fills.
-      {id: money-simcity-load-drill-lagging; outcome: fl; goal: FL; after: money-resting-buys-count-to-five-lines; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_night.py::test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills}
+      {id: money-simcity-load-drill-lagging; outcome: fl; goal: FL; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_night.py::test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills}
+- [ ] **A buy filled at a price in the wrong unit never moves its stop to match, and its line is named** Root-blocker row 251, its fill price part.
+      Must be true: when a fill's price is a hundred times or more away from the line's last close, the stop stays at the level the order was sent with, and the morning's list names the line as a unit fault. An ordinary gap at the open still moves the stop as it does today.
+      Seen failing: 19 Dec, a planted buy filled in pence among pounds moved its stop from 8.1 to 810, far above the market. Measured on main: 810.00 at 9e0b06fe.
+      Done when: the test plants that fill and shows the stop still at 8.1 and the line named for its unit.
+      {id: money-fill-price-unit-never-sets-stop; outcome: fl; goal: FL; files: desk/restop.py, tests/unit/test_restop.py; evidence: his-2026-12-19; check: tests/unit/test_restop.py::test_a_fill_a_hundred_times_the_last_close_never_sets_its_stop}
 
 ## Phase 3 — the money path, on paper
 
