@@ -569,10 +569,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-backup-keeps-two; outcome: fl; evidence: his-2026-12-17; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_nightly_copy_leaves_the_two_newest_complete_copies_and_no_older_part_built_one}
 - [x] **The newest backup is restored each night into a scratch folder and shown whole: its databases open and hold what the live ones held**
       {id: data-backup-restored-each-night; outcome: fl; evidence: his-2026-12-17; after: data-backup-keeps-two; files: desk/snapshot.py, tests/unit/test_snapshot.py; check: tests/unit/test_snapshot.py::test_the_newest_copy_is_restored_and_shown_whole_and_one_missing_a_bar_is_named}
-- [x] **The store fill brings missing daily bars first** Root-blocker row 67: the store-hot job's red record.
-      Must be true: a held line whose daily bar stops short of its venue's last ended session is given that bar by the desk's one filler of a missing daily bar, the broker first and the free archive behind it, within the batch's time and traded lines first, and its short bars are then asked for in the same pass; a day neither source gives stays empty and named.
-      Seen failing: 19 Dec: the store-hot job was red two runs running with 3,584 of 32,481 held cells short, 500 of them daily; short bars were refused as having no daily bar to vouch for them, and others were never asked for past the last daily bar held.
-      Done when: the check named below shows a line one session behind getting its daily bar and then its thirty-minute bars in one pass of the store fill.
+- [x] **The store fill brings missing daily bars first**
       {id: data-store-fill-brings-the-daily-first; outcome: fl; goal: enabler; evidence: job-store-hot-red2-1103810719; files: desk/store_fill.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_missing_daily_bar_is_brought_first_and_the_short_bars_land_in_the_same_pass}
 
 ## Phase 2 — the money path, in simulation
@@ -2148,9 +2145,6 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
 - [x] **A studied line whose hour bars stop before the day is named as left out, and every other line's Supertrend books still show**
       {id: grid-shadow-supertrend-stale-line-named; outcome: ag; goal: AG; evidence: his-2026-12-18; after: grid-shadow-board-lists-supertrend-books; files: lab/shadow.py, lab/shadow_supertrend.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_a_studied_line_whose_hour_bars_stop_before_the_day_is_named_left_out_and_the_rest_are_listed}
 - [x] **Two strategies that are one bet are never counted as two because one of them has a day with no figure**
-      Must be true: when the separate bets among the strategies are counted, a strategy whose daily gains include a day that is not a number (missing or endless) is refused, naming the strategy and the day, never silently counted as a bet of its own. This is the first step of root-blocker row 232 and re-cuts the set-aside grid-judge-eight-strategies by fixing the cause of its first past fault (PF73, strategies that are one bet counted as many). Its second fault (PF74) is caught on the board's row, which another lane owns.
-      Seen failing: 19 Dec on main, a twin that moves with its pair at 0.98 but has one blank day was counted as a second bet, two where there is one, with no error.
-      Done when: the new test shows the twin, whole, counted with its pair as one bet, and, with one day blank or endless, refused by the strategy's name and the day's number; its docstring names PF73.
       {id: grid-judge-one-bet-refuses-a-blank-day; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/judge_strategies.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_a_twin_with_a_day_of_no_figure_is_refused_by_name_never_counted_as_a_second_bet}
 
 ### The rungs lane's book
@@ -2819,11 +2813,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-intraday-one-dated-book; outcome: ag; evidence: his-2026-12-12, LAD-01; after: grid-cell-takes-intraday-names; files: lab/intraday_book.py, manifest/rungs.toml, tests/unit/test_lab_intraday_book.py; check: tests/unit/test_lab_intraday_book.py::test_an_intraday_rules_trades_pool_into_one_verdict_and_one_book_of_dated_pounds}
 - [x] **A short-term rule is judged by the same five checks as a daily one, on its pooled book, with the same bars**
       {id: rungs-intraday-pooled-five-checks; outcome: ag; evidence: his-2026-12-12, LAD-01; after: rungs-intraday-one-dated-book; files: lab/intraday.py, lab/intraday_book.py, tests/unit/test_lab_intraday.py, manifest/rungs.toml; check: tests/unit/test_lab_intraday.py::test_an_intraday_book_is_judged_by_the_five_checks_and_an_episode_its_bars_miss_is_untested}
-- [x] **The short-term rules are tried on one-, five-, ten-, fifteen- and thirty-minute bars, each try counted** (his Sat 12 Dec "1min, 5min, 10m, 15m 30m"): Root: a
-      rule of set INTRADAY is made for a span, its opening range the first thirty minutes whatever the bar, and the set runs each rule at every `Span` there is. Each
-      rule and span is its own book, its own row and its own trials, so five spans raise the luck bar and never buy a free look. A span whose band cannot fill inside one
-      session is left out by name, never a FAULT. Gate, written first: two rules at five spans give a row each or a named reason, and the trial count is the
-      rows' lines added up. Model: opus.
+- [x] **The short-term rules are tried on one-, five-, ten-, fifteen- and thirty-minute bars, each try counted**
       {id: rungs-intraday-every-span; outcome: ag; evidence: his-2026-12-12; after: rungs-intraday-pooled-five-checks, money-intraday-ten-and-thirty; files: lab/intraday.py, tests/unit/test_lab_intraday.py; check: tests/unit/test_lab_intraday.py::test_each_rule_is_tried_at_every_span_and_every_try_is_counted}
 - [x] **A cell is judged from its rule's pool handed in, never by pricing every other line of the rule itself, so a pass can later go share by share**
       {id: rungs-cell-takes-its-pool; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars}
@@ -3051,6 +3041,18 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 17 Dec, a rule won 52% to 60% of its trades, each the same size; 19 Dec, the re-cut was set aside with no second judge on main.
       Done when: the test named in check: plants a rule whose wins come mostly on one kind of morning and sees the sized book beat the flat one on unseen trades.
       {id: rungs-second-judge-sizes-by-chance; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/meta_label.py, tests/unit/test_lab_meta_label.py, manifest/rungs.toml; check: tests/unit/test_lab_meta_label.py::test_a_rule_whose_wins_come_on_one_kind_of_morning_is_better_sized_out_of_sample}
+- [ ] **One strategy is answered within two minutes of a fresh start, with forty lines and ten thousand old answers on file** Re-cuts the set-aside rungs-judge-one-strategy-alone. This box lands the past-faults guard's speed test, by its exact name, so the guard is met and the set-aside box leaves the plan.
+      Must be true: a fresh start of the board, its store already holding what an earlier start kept, answers one strategy by name inside two minutes; it reads only that strategy's own ten funds though forty lines are on file, opens only the kept pieces its own answer needs though ten thousand old answers sit beside them, and gives the same answer as the earlier start.
+      Seen failing: his words, 13 Dec: "for plumb I need rapid testing for each strategy. no more waiting multiple days". On 19 Dec one strategy on twenty years took 450 seconds from a fresh start, nearly all of it re-proving every rung on its planted markets.
+      Done when: the test named in check: starts the board twice on one store with forty lines of twenty years and ten thousand old answers on file and sees the second, fresh start answer one strategy the same within two minutes, read only its ten funds and open under a hundred kept pieces. Past faults PF77 to PF78, each named by this test. Measured on main: 450 s from a fresh start at 9b518f19. A6 blind review.
+      goal: AG
+      {id: rungs-board-one-strategy-in-two-minutes; outcome: ag; goal: AG; evidence: his-2026-12-13; after: rungs-board-start-keeps-rung-proof; files: lab/judge_board.py, tests/unit/test_lab_judge_board_alone.py; check: tests/unit/test_lab_judge_board_alone.py::test_one_strategy_on_forty_lines_of_twenty_years_is_answered_within_two_minutes}
+- [ ] **The ten-month average is judged on the century of month ends, against the same luck mark** Re-cards the box of this id that was dropped open on 17 Dec; the ladder hold reads this id. His words, Mon 14 Dec: "what can allow us to pass luck? ... pick the option that best fits our setup and update the testing logic".
+      Must be true: the board judges the ten-month average, its settings filed and unchanged, on the century of month-end US share history against the same luck mark of 3.16, and prints beside it simply holding the shares and the years a rule needs to reach the mark. It counts as a try. No mark is lowered and no setting is chosen from the result.
+      Seen failing: 14 Dec 12:27, the board gave this rule a luck figure of 1.08 on about 21 years against a mark of 3.16; on 19 Dec nothing judges a rule on the century the data lane now holds.
+      Done when: the test named in check: shows a planted edge passing the mark on a century of month ends and failing it on the same edge's last 21 years, at the board's filed mark and filed look-back, with holding the shares and the years needed shown, and no setting taken from the caller.
+      goal: AG
+      {id: rungs-judge-long-history; outcome: ag; goal: AG; evidence: his-2026-12-14; files: lab/judge_long.py, manifest/rungs.toml, tests/unit/test_lab_judge_long.py; check: tests/unit/test_lab_judge_long.py::test_an_edge_that_passes_on_the_century_does_not_pass_on_21_years_and_no_setting_is_chosen_from_it}
 
 ## Phase 5 — the edge
 
