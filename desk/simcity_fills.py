@@ -64,7 +64,7 @@ def replay(
     zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on; a
     buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further. `read` is
     each zoo order's decision bar close as the story kept it (book.chains): a bar rewritten since
-    is named, never replayed; a five-minute buy it kept none for is left out, id in `unjudged`."""
+    is named, never replayed; a five-minute buy it kept none for is left out, in `unjudged`."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
@@ -269,6 +269,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
     now, data = datetime.now(UTC), Path(env["KESTREL2_DATA"])
     root = data / command.ROOT
     saved, _parked = keeper.saved(data, now.date(), TRADED)
+    unjudged: list[str] = []
     found = replay(
         partial(intraday.session, data / keeper.HOT),
         saved,
@@ -277,8 +278,12 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         Settings(command.CAPITAL),
         command.rates(data, now.date()),
         read={c.order_id: c.bar_close for c in book.chains(root)},
+        unjudged=unjudged,
     )
-    print(*(m.words() for m in found) or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
+    lines = [m.words() for m in found] + [
+        f"fill {i}: not judged, no decision bar kept" for i in unjudged
+    ]
+    print(*lines or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
     return int(bool(found))
 
 
