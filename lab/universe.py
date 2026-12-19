@@ -30,7 +30,7 @@ from pathlib import Path
 
 from desk import archive, bars, store
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, TAG, Line
+from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, TAG, Line, one_each
 from desk.store import Bar, Fault, Parked
 from lab import universe_history
 from lab.universe_parts import BROAD as BROAD
@@ -316,10 +316,8 @@ YARDSTICKS = _lines("LSE", "GBP", "ISF")
 BROADS = _lines("US", "USD", "EWU DBC") + _lines("LSE", "GBP", "VUSA SGLN IWDP ERNS XMWX")
 BROADS += _lines("LSE", "USD", "IDTL EIMI CBU7 CMOD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
-UNIVERSE = tuple(
-    dict.fromkeys(
-        SP500 + NASDAQ100 + MIDCAP400 + SMALLCAP600 + RUSSELL + FTSE350 + ETFS + YARDSTICKS + BROADS
-    )
+UNIVERSE = one_each(
+    SP500, NASDAQ100, MIDCAP400, SMALLCAP600, RUSSELL, FTSE350, ETFS, YARDSTICKS, BROADS
 )
 stand = functools.partial(_stand, missing=universe_history.missing)
 #: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
