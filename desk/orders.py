@@ -101,6 +101,12 @@ class Settings:
             raise ValueError(f"limits of {self.day_loss}, {self.week_loss} and {self.new_lines}")
 
 
+def _whole(kind: str, order_id: str, shares: int) -> None:
+    """Refuses a part of a share, naming the order or the sale."""
+    if shares % 1:
+        raise ValueError(f"{kind} {order_id}: {shares} is not a number of whole shares")
+
+
 @dataclass(frozen=True)
 class Order:
     """An order to buy, at the price and rate it was sized at. Its stop is set before it
@@ -120,6 +126,7 @@ class Order:
     limit: Decimal | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        _whole("order", self.order_id, self.quantity)
         if self.limit is not None and self.limit <= 0:
             raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}")
         if self.quantity <= 0 or not 0 < self.stop < self.price:
@@ -141,6 +148,7 @@ class Sale:
     limit: Decimal | None = field(default=None, kw_only=True)  #: as Order.limit
 
     def __post_init__(self) -> None:
+        _whole("sale", self.order_id, self.quantity)
         if self.quantity <= 0 or (self.limit is not None and self.limit <= 0):
             raise ValueError(f"sale {self.order_id}: needs shares to sell, at a limit above 0")
 

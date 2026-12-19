@@ -67,6 +67,13 @@ def test_an_order_is_a_market_order_or_a_limit_at_a_positive_price_and_a_price_o
             replace(_order(PLAIN, 1, "10"), limit=Decimal(bad))
 
 
+def test_an_order_or_a_sale_of_anything_but_whole_shares_is_refused_by_name() -> None:
+    for made in (_order(PLAIN, 1, "10"), orders.Sale("s-1", PLAIN, 1)):
+        for shares in (2.5, Decimal("0.5")):
+            with pytest.raises(ValueError, match=f"{made.order_id}.*whole shares"):
+                replace(made, quantity=shares)  # type: ignore[arg-type]  # the fault planted
+
+
 def test_a_holding_is_a_fifth_of_the_capital_counted_at_what_the_line_controls() -> None:
     for line, fx, room in (
         (PLAIN, "1", Decimal(2000)),
