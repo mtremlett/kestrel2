@@ -631,3 +631,10 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
 - 2026-12-20, grid-check-heavy-file-split-by-tests: a unit file weighing more than one share's portion is handed out test by test, its seconds split equally; the seconds two shares measure for it are added, in `check.py` and in the workflow's merge (kept as the last one, it would look light and go whole again). The ruling handed with it (his "always go with recommended": restart the grid week job with its clone brought up to current main, then re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to runner ops.
 
 - 2026-12-20, grid-no-rule-outside-its-home: a trading rule is a class whose `step` takes two inputs (bar and holding), whatever they are called; its homes are desk/strategy.py, desk/eponymous_*.py, desk/intraday.py, desk/grimes.py, lab/intraday.py and lab/spec.py, where rules are written today. A rule written some other way (a bare function) is not seen. The ruling handed with it (his "always go with recommended": restart the grid week job with its clone brought up to current main, then re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to runner ops.
+
+- 2026-12-20, grid-pass-log-names-its-code: each line of the week's log carries `commit`, the clone's
+  HEAD read after the pass (the pass brings the clone forward first). A pass refused as StaleClone
+  logs the clone's own commit. The ruling handed with it (his "always go with recommended": restart
+  the grid week job with its clone brought up to current main, then re-date grid-week's wait to the
+  restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done
+  here, left to runner ops.

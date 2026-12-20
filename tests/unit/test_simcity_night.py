@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import pickle
 from contextlib import suppress
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -121,7 +123,7 @@ def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_
     )
     two = SimpleNamespace(seed=2, owing=(), left=(), stopped="")
     two.records, two.caused = [alike, apart, alike], ["", "", ""]
-    rows = simcity._rows(cast("list[simcity._Life]", [one, two]), {})
+    rows = simcity._rows(cast("list[simcity.Account]", [one, two]), {})
     assert rows["book not the broker's, DISCONNECT"].count == 3
     assert rows[simcity.NO_FAULT] == simcity_night.Finding(1, 2)
 
@@ -171,3 +173,19 @@ def test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fil
     assert drill.broken == (), drill.broken
     planted = simcity.load_drill(tmp_path / "planted", SHORT, ROOM, RATES, planted=True)
     assert planted.broken, "an order that never fills was not named"
+
+
+def test_one_world_is_lived_from_its_seed_alone_and_hands_back_an_account_that_crosses_processes(
+    tmp_path: Path,
+) -> None:
+    """The first half of money-simcity-worlds-across-cores: the 19 Dec deep night of forty worlds
+    ran out of time, every world lived in one process on one census. A world lived alone, from its
+    seed, gives back a plain account of itself that a pickle carries whole, and the night made of
+    those accounts is the night the one command makes."""
+    from desk.simcity import Account, live_world, night  # noqa: PLC0415 - the card's own
+
+    whole = simcity.run(tmp_path / "whole", SHORT, ROOM, RATES, NOW, worlds=(0, 1))
+    accounts = [live_world(tmp_path / "apart" / str(s), SHORT, ROOM, RATES, s) for s in (0, 1)]
+    crossed = [pickle.loads(pickle.dumps(a)) for a in accounts]  # noqa: S301 - our own bytes
+    assert all(isinstance(a, Account) for a in crossed) and crossed == accounts
+    assert night(NOW, crossed, SHORT) == replace(whole, alarms=())

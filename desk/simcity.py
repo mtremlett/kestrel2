@@ -7,6 +7,7 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -28,7 +29,7 @@ from desk import (
     simcity_incidents,
     strategy,
 )
-from desk.broker import RANDOM_FAULTS, Pretend, Report
+from desk.broker import RANDOM_FAULTS, Fault, Pretend, Report
 from desk.lines import Line
 from desk.orders import Order, Sale, Settings
 from desk.simcity_census import Census
@@ -147,30 +148,80 @@ def run(
             rows = list(csv.reader(kept))
         if rows[:1] != [list(HEADER)]:
             raise ValueError(f"{path}: not SimCity's nights")
-    census, lives, seed = Census(PATH), list[_Life](), None
+    accounts, seed = list[Account](), None
     nights = begun(root, at, len(worlds))
     try:
-        census.now(RULES)
-        alone = strategy.decide({line.symbol: bars for line, bars in archive.items()})
         for seed in worlds:
-            census.now(None)  #: the making of a world is SimCity's own work, and no scenario's
-            folder = root / "worlds" / str(seed)  #: kept, emptied as its world starts
-            if folder.exists():
-                rmtree(folder)  #: a leftover that cannot go fails loudly, naming its path
-            folder.mkdir(parents=True)
-            lives.append(_Life(folder, archive, room, rates, seed, census, planted))
-            try:
-                _live(lives[-1])
-            except ValueError as refusal:  #: the desk's own word that it cannot go on
-                lives[-1].stopped = f"on day {len(lives[-1].records) + 1}, saying: {refusal}"
+            folder = root / "worlds" / str(seed)
+            accounts.append(live_world(folder, archive, room, rates, seed, planted))
+        made = night(at, accounts, archive)
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
         raise
+    made = ended(root, at, nights, made)
+    book._write(path, [*rows, _row(made)])
+    return made
+
+
+@dataclass(frozen=True)
+class Account:
+    """ONE WORLD'S PLAIN ACCOUNT OF ITSELF: all the night asks of it, with its own census, and
+    nothing that cannot be carried whole between processes."""
+
+    seed: int
+    records: tuple[day.Record, ...]
+    caused: tuple[str, ...]
+    met: Counter[Fault | None]
+    deaths: int
+    trips: int
+    kept: Mapping[str, bool]
+    done: frozenset[str]
+    owing: tuple[str, ...]
+    held: frozenset[str]
+    left: frozenset[str]
+    stopped: str
+    ran: Mapping[str, frozenset[str]]  #: each part of the money path, and what ran it here
+
+
+def live_world(
+    folder: Path,
+    archive: Archive,
+    room: Settings,
+    rates: Rates,
+    seed: int,
+    planted: str = "",
+) -> Account:
+    """One world lived from its seed alone, under folder (kept, emptied as the world starts),
+    on a census of its own, and its account."""
+    if folder.exists():
+        rmtree(folder)  #: a leftover that cannot go fails loudly, naming its path
+    folder.mkdir(parents=True)
+    census = Census(PATH)  #: the making of a world is SimCity's own work, and no scenario's
+    life = _Life(folder, archive, room, rates, seed, census, planted)
+    try:
+        try:
+            _live(life)
+        except ValueError as refusal:  #: the desk's own word that it cannot go on
+            life.stopped = f"on day {len(life.records) + 1}, saying: {refusal}"
+        census.now(RECKONING)
+        _long_only(life)
     finally:
         census.now(None)
-    night = ended(root, at, nights, _night(at, lives, census, alone))
-    book._write(path, [*rows, _row(night)])
-    return night
+    return Account(
+        seed,
+        tuple(life.records),
+        tuple(life.caused),
+        life.pretend.met,
+        life.deaths,
+        life.trips,
+        life.kept,
+        frozenset(life.done),
+        tuple(sorted(life.owing)),
+        frozenset(life.held),
+        frozenset(life.left),
+        life.stopped,
+        {part: frozenset(ran) for part, ran in census.ran.items()},
+    )
 
 
 @dataclass(frozen=True)
@@ -339,18 +390,22 @@ def _shut(
     return 0 <= left <= sum(abs(f.quantity) for f in fills if f.execution_id in owed)
 
 
-def _night(
-    at: datetime, lives: Sequence[_Life], census: Census, alone: Sequence[strategy.Decision]
-) -> Night:
-    """What the worlds came to: a promise broken is named once, with its worlds."""
-    census.now(RECKONING)
-    for life in lives:
-        _long_only(life)
-    census.now(None)
+def night(at: datetime, lives: Sequence[Account], archive: Archive) -> Night:
+    """What the worlds' accounts came to, beside no night before: a promise broken is named
+    once, with its worlds."""
+    census = Census(PATH)
+    census.now(RULES)
+    try:
+        alone = strategy.decide({line.symbol: bars for line, bars in archive.items()})
+    finally:
+        census.now(None)
     records = [record for life in lives for record in life.records]
     plain = [record for record in records if record.profit is not None]
-    met = {f: sum(x.pretend.met[f] for x in lives) for f in (None, *RANDOM_FAULTS)}
-    ran = {part: tuple(sorted(scenarios)) for part, scenarios in census.ran.items()}
+    met = {f: sum(x.met[f] for x in lives) for f in (None, *RANDOM_FAULTS)}
+    ran = {
+        part: tuple(sorted(scenarios.union(*(life.ran[part] for life in lives))))
+        for part, scenarios in census.ran.items()
+    }
     ran |= {f"broker.Fault.{f.name}": (FAULTS,) if met[f] else () for f in RANDOM_FAULTS}
     broke: dict[str, list[int]] = {}
     for life in lives:
@@ -382,7 +437,7 @@ def _night(
     return Night(*head, *money, idle, ran, tuple(broken), left, weeks, rows)
 
 
-def _rows(lives: Sequence[_Life], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:
+def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:
     """EVERY FINDING OF THE NIGHT AS A ROW, with its count and first world: each promise broken
     (in worlds), the days the book was not the broker's by what was done that day, the days left
     unlived at the world's end and the lines left out."""

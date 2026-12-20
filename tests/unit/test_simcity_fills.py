@@ -15,9 +15,9 @@ import pytest
 from desk import bars, book, day, intraday, restop, venues
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
-from desk.orders import Settings, zoo_level
+from desk.orders import Settings, stop_under, zoo_level
 from desk.rollup import Candle
-from desk.simcity_fills import Mismatch, replay
+from desk.simcity_fills import Mismatch, Rules, replay
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
 from rehearsal import CLEAN as SCENE  # noqa: E402  the path above comes first
@@ -237,3 +237,41 @@ def test_a_zoo_buy_the_story_kept_no_bar_for_is_counted_unjudged_never_told_as_a
     assert signal.field == "signal"
     (named,) = replay(five, {}, [buy], {}, ROOM, RATES, read={oid: n[19] + 3})
     assert named.field == "bar"
+
+
+def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_set_it(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-273's stops: the 19 Dec replay told eight zoo stops of 23 Nov to 3 Dec as wrong, each
+    10% under its fill as the zoo rule was before 2 ATR (5 Dec), and one stop raised on the trail
+    before the gain's lock (13 Dec). A stop no rule of its day could set is still named."""
+    rules = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13))
+    line = next(x for x in CLEAN if x.symbol == "L02")
+    bars = CLEAN[line]
+    i = next(k for k, b in enumerate(bars) if b.day == date(2025, 10, 6))
+    oid = "20251006-zoo_ag06_failure_test-L02"  #: the rule asks to buy L02 on that close
+    zoo = Fill("Z1", oid, "L02", 1, bars[i + 1].open, bars[i + 1].day)
+    old = stop_under(line, zoo.price)
+    assert replay(STORE, CLEAN, [zoo], {f"{oid}-stop": old}, ROOM, RATES, rules=rules) == ()
+    wrong = {f"{oid}-stop": old - Decimal("0.01")}
+    assert [m.field for m in replay(STORE, CLEAN, [zoo], wrong, ROOM, RATES, rules=rules)] == [
+        "stop"
+    ]
+    fills, stops = lived
+    buy = next(f for f in fills if f.quantity > 0 and f"{f.order_id}-trail" in stops)
+    held = next(x for x in CLEAN if x.symbol == buy.symbol)
+    floor, seen = stop_under(held, buy.price), CLEAN[held]
+    after = [k for k in range(len(seen)) if seen[k].day > buy.day]
+    trail = {k: restop.chandelier(held, seen[: k + 1], buy.day) for k in after}
+    plain = {max(x for x in (floor, trail[k]) if x) for k in after}  #: before the gain's lock
+    locked = {
+        max(x for x in (floor, trail[k], restop.locked(buy.price, seen[k].close)) if x)
+        for k in after
+    }
+    level = min(plain - locked)  #: a level only the rule before the lock reaches
+    mine = {k: v for k, v in stops.items() if k.rpartition("-")[0] == buy.order_id}
+    raised = {**mine, f"{buy.order_id}-stop": level}
+    assert replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=rules) == ()
+    nowhere = {**mine, f"{buy.order_id}-stop": level + Decimal("0.00005")}
+    found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
+    assert [m.field for m in found] == ["stop move"]

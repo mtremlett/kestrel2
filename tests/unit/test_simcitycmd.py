@@ -272,6 +272,32 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     ) == died + "\n"
 
 
+def test_a_red_deep_run_ends_by_naming_what_turned_it_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The last line of a red deep run says what made it red, never only the orders' count."""
+    lived, env = simcity.run, {"KESTREL2_DATA": str(tmp_path)}
+    monkeypatch.setattr(simcity, "WORLDS", range(1))
+    lost = "night 2025-11-16 ended with no verdict"
+    for broken, alarms, stuck, cause in (
+        ((), (lost,), 0, lost),
+        (("a planted promise",), (), 0, "a planted promise"),
+        ((), (), 1, "stuck"),
+        ((), (), 0, ""),
+    ):
+        monkeypatch.setattr(
+            simcity,
+            "run",
+            lambda *a, b=broken, c=alarms: replace(lived(*a), census={}, broken=b, alarms=c),
+        )
+        deep = ("Stress: all kept.", simcitycmd.Lifecycle(1, 0, 0, stuck))
+        monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
+        code = simcitycmd.main(["--full"], env, lambda: NOW)
+        last = capsys.readouterr().out.strip().splitlines()[-1]
+        assert code == int(bool(cause))
+        assert last.startswith("Red because:") == bool(cause) and cause in last, last
+
+
 def test_every_order_type_makes_its_round_trip_through_the_pretend_broker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
