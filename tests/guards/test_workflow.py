@@ -117,6 +117,49 @@ def test_only_a_change_of_docs_alone_is_plan_only() -> None:
         assert not plan_only(paths), paths
 
 
+def test_a_plan_only_pull_request_runs_every_reader_of_the_plan_and_only_those_unit_tests(
+    tmp_path: Path,
+) -> None:
+    """THE PLAN-ONLY CHECK IS REAL ON GITHUB (O545 (4)): 17-19 Dec no unit share ever printed
+    "plan-only change", because the workflow wrote its weights to measured/ inside the checkout
+    and check.py counted that untracked file as a changed path (#6184: share 1 ran 4 min). The
+    weights live outside the checkout; a PLAN-only branch is plan-only with them written; every
+    unit test that reads docs/PLAN.md runs on share 1; guards and scenes (which read it too) run
+    whole; any other path makes every unit test run."""
+    step = _job("step")
+    assert "KESTREL2_WEIGHTS: ${{ runner.temp }}/measured" in step, "weights inside the checkout"
+    made = re.findall(r"run: (mkdir .*)", step)
+    assert made, "the step job writes the weights nowhere"
+    for line in made:
+        assert re.fullmatch(r'mkdir -p "\$RUNNER_TEMP/[^"]+" && .* > "\$RUNNER_TEMP/[^"]+"', line)
+    check = _check_py()
+    assert dict(check.FULL)["guards"][1] == "tests/guards" and "unit" not in dict(check.FAST)
+    assert dict(check.FULL)["scenes"][1] == "tests/scenes"
+    readers = sorted(
+        f.relative_to(ROOT).as_posix()
+        for f in (ROOT / "tests" / "unit").glob("test_*.py")
+        if "PLAN.md" in f.read_text(encoding="utf-8")
+    )
+    assert readers and set(readers) <= set(check.changed_tests(["docs/PLAN.md"]))
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)  # noqa: S603, S607
+
+    git("init", "-q")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "PLAN.md").write_text("a\n", encoding="utf-8")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "main")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    (tmp_path / "docs" / "PLAN.md").write_text("b\n", encoding="utf-8")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "card")
+    setattr(check, "ROOT", tmp_path)  # noqa: B010 - a loaded module, its root moved to the branch
+    assert check.changed() == ["docs/PLAN.md"] and check.plan_only(check.changed())
+    (tmp_path / "measured").mkdir()  # the old trap: one untracked file in the checkout
+    (tmp_path / "measured" / "main.json").write_text("{}", encoding="utf-8")
+    assert not check.plan_only(check.changed()), "an untracked file is a changed path"
+
+
 def test_changed_runs_only_the_tests_of_the_changed_modules() -> None:
     check = _check_py()
     changed = [
