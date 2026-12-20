@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 
 from lab import ladder, ladder_kept, ladder_map
@@ -23,7 +24,7 @@ def test_the_map_names_its_rungs_once_each_to_files_there_or_marked_unbuilt() ->
     unread = [line for line, entry in zip(lines, found, strict=True) if entry is None]
     assert not unread, f"not `n name: module, test`: {unread}"
     rungs = [entry.groups() for entry in found if entry is not None]
-    assert [int(rung[0]) for rung in rungs] == list(range(1, 16)), "fifteen rungs, 1 to 15, once"
+    assert [int(rung[0]) for rung in rungs] == list(range(1, 14)), "thirteen rungs, 1 to 13, once"
     for what, column in (("name", 1), ("test", 4)):
         seen = [rung[column] for rung in rungs]
         twice = sorted({one for one in seen if seen.count(one) > 1})
@@ -42,7 +43,17 @@ def test_rungs_built_counts_each_row_whose_module_declares_a_rung() -> None:
     rows = re.findall(r"lab/(\w+)\.py, \S+( - no RUNG)?", "\n".join(ladder_map.rows()))
     wrong = [m for m, owed in rows if hasattr(import_module(f"lab.{m}"), "RUNG") == bool(owed)]
     assert not wrong, f"the map's built-or-not disagrees with the module's RUNG: {wrong}"
-    assert ladder.rungs_built() == (8, 15)  #: costs, ci, regimes, cpcv, bootstrap, liq, fit, late
+    assert ladder.rungs_built() == (6, 13)  #: costs, ci, regimes, cpcv, bootstrap, liquidity
+
+
+def test_the_old_ladders_fit_and_one_bar_late_rungs_are_gone_and_its_map_ends_at_thirteen() -> None:
+    """Root-blocker row 284: the stopped old ladder's fit-with-the-book and one-bar-late rungs,
+    which no new rung takes code from, leave the lab so the new rungs have room under its limit."""
+    gone = [m for m in ("lab.rung_fit", "lab.rung_late") if find_spec(m) is not None]
+    assert not gone, f"old-ladder rungs no new rung ports from, still in lab/: {gone}"
+    named = [row for row in ladder_map.rows() if "rung_fit" in row or "rung_late" in row]
+    assert not named, f"the map still names them: {named}"
+    assert [int(row.split()[0]) for row in ladder_map.rows()] == list(range(1, 14))
 
 
 def test_the_ladders_docstring_holds_no_rung_map_so_a_new_rung_never_edits_it() -> None:
