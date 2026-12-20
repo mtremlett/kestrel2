@@ -37,11 +37,14 @@ def chance(world: World, marks: dict[str, float]) -> bool:
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy: its holdings' gain beats more than the mark's share of the
-    same holdings' gains on its days' moves in shuffled order (a close of nothing moves nothing);
+    same holdings' gains on its days' moves in shuffled order (a close of nothing moves nothing),
+    from the first day it holds anything (its days before, a look-back filling, bet nothing);
     holdings whose gain no order of days changes are left to the market rung."""
     closes = np.where(h.closes > 0, h.closes, np.nan).astype(np.float64)
-    moves = np.nan_to_num(np.diff(np.log(closes), axis=0))
-    held = (h.held()[:-1] > 0).astype(np.float64)
+    held = h.held()
+    first = int(np.argmax(held.any(axis=1)))  #: a strategy holding nothing ever: all tied
+    moves = np.nan_to_num(np.diff(np.log(closes), axis=0))[first:]
+    held = (held[first:-1] > 0).astype(np.float64)
     rng = np.random.default_rng(DRAW_SEED)
     got = float((held * moves).mean())
     shuffled = [float((held * moves[rng.permutation(len(moves))]).mean()) for _ in range(ORDERINGS)]
@@ -56,4 +59,4 @@ def placed() -> Placed:
     """This rung, its place, its frozen answers and the market it owns (pilot seeds 0-199: no edge
     refused on 186, 19 of the first 20; an edge passed on 200; a 0.95 mark let 41 through)."""
     answers = {"none": Answer(False, 0.9, 20), "edge-1.0": Answer(True, 1.0, 10)}
-    return Placed(7, CHANCE_RUNG, answers, dict.fromkeys(OWNED, "chance"))
+    return Placed(9, CHANCE_RUNG, answers, dict.fromkeys(OWNED, "chance"))

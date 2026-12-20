@@ -96,14 +96,14 @@ def said(answer: Answer) -> str:
 FILE_A_ROW = "file a row"  #: a wired step that breaks is a new fault: no open box owns it
 STRATEGY = "dual momentum"  #: the one real strategy of the board's four the market is planted for
 SEED, FIRST, SPAN = 1, date(2006, 1, 2), 5675  #: days to mid-2021: every named crash inside
-DRIFT = (0.0004, 0.0009, *(0.0,) * 7, 0.0001)  #: US shares rise, developed shares rise faster
+DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
+SPELL, SPELLS = 750, (0.002, -0.0006)  #: up, then down, each three years: an edge in the order
+#: of days chance can see (rising alike every day, it passed chance on 0 seeds of 10, 10 now)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
 JUDGED = jb.FILED + timedelta(1)  #: the board's files are dated the day before
 PLANTED_FX = Decimal("0.8")  #: the planted market's pounds a dollar
 ROW, KILL = Path("board_row.txt"), "fall: 100; losers: 5"  #: the row said; the plan's condition
-TO_COME = {  #: the open box that builds each rung the board does not yet ask
-    "chance": "rungs-judge-rung-chance-owns-none",
-}
+TO_COME: dict[str, str] = {}  #: the open box that builds each rung the board does not yet ask
 
 
 def plant(home: Path) -> None:
@@ -111,9 +111,11 @@ def plant(home: Path) -> None:
     writer, on which the planted strategy holds developed shares and passes every rung asked."""
     rng = np.random.default_rng(SEED)
     days = [d for d in (FIRST + timedelta(n) for n in range(SPAN)) if d.weekday() < 5]
+    spells = np.where(np.arange(len(days)) // SPELL % 2 == 0, *SPELLS)  #: EFA's trend
     with bars.writing(home / bars.LIVE) as opened:
         for fund, drift, spread in zip(jb.funds(), DRIFT, SPREAD, strict=True):
-            closes = 100 * np.exp(np.cumsum(rng.normal(drift, spread, len(days))))
+            trend = spells if fund == jb.funds()[1] else 0.0
+            closes = 100 * np.exp(np.cumsum(rng.normal(drift + trend, spread, len(days))))
             line = replace(fund, symbol=fund.symbol + TAG)
             opened.days(
                 line,

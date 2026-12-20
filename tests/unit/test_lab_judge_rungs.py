@@ -51,14 +51,14 @@ def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
     package = tmp_path / "toypkg"
     package.mkdir()
     (package / "__init__.py").write_text("")
-    for place in (-1, 9):
+    for place in (-1, 99):
         (package / f"judge_rung_toy{abs(place)}.py").write_text(TOY.format(place=place))
     monkeypatch.syspath_prepend(str(tmp_path))
     planted = judge_rung.discover("toypkg")
     got = judge_rung.ordered((*shipped, *planted))
-    assert [p.rung.name for p in got] == ["toy-1", *(p.rung.name for p in shipped), "toy9"]
-    assert judge_rung.columns(got)["toy9"][1]["toy-world"].rate == 0.9
-    assert judge_rung.owners(got)["toy-world"] == "toy9"
+    assert [p.rung.name for p in got] == ["toy-1", *(p.rung.name for p in shipped), "toy99"]
+    assert judge_rung.columns(got)["toy99"][1]["toy-world"].rate == 0.9
+    assert judge_rung.owners(got)["toy-world"] == "toy99"
     assert judge_rung.discover() == shipped, "the shipped rungs are the same with it planted"
     with pytest.raises(ValueError, match="share a place"):
         judge_rung.ordered((*shipped, shipped[0]))
