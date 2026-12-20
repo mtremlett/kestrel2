@@ -566,6 +566,11 @@ def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
     assert rig.asked and rig.notes()["asked"]
 
 
+def test_a_line_with_stale_one_two_five_and_ten_minute_bars_is_owed_each_of_them() -> None:
+    for span in ("1m", "2m", "five-minute", "10m"):  # each alone, as a stale 15m is
+        assert store_fill._owes({span: (date(2026, 12, 10), False)}), span
+
+
 def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:
     """A roll leaves such a row for each span it looked for (1,453 weeklies on 13 Dec)."""
     with closing(sqlite3.connect(rig.long)) as db:
