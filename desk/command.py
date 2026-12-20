@@ -42,6 +42,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from desk import (
+    audit,
     bar_rounds,
     book,
     clearance,
@@ -241,8 +242,8 @@ UNBUILT = (
     "one SimCity world",
     "the rungs' known answers",
     "a canary bar across two sources",
-    "the lines' checksums",
 )
+SUMS = "the lines' checksums"  #: every price database checked whole: broken a NO-GO, busy NOT READY
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
 HOME_KEPT = ("quality.record",)  #: written beside the price store, not in the desk's folder
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
@@ -258,6 +259,7 @@ UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its messag
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
+REDS = (*dict(JOB_RECORDS), UNHEARD, THE_CODE, ORDER_TEST, f"{SUMS}: {audit.Broken.__name__}")
 PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
@@ -328,6 +330,7 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("halts", lambda: halt.said(root, today) or "none in force"),
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
+        (SUMS, lambda: audit.whole(root.parent)),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
     ready, wrong, late = list[str](), list[str](), list[str]()
@@ -338,11 +341,10 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             wrong.append(f"{name}: {type(why).__name__}: {why}")
             late += [wrong[-1]] * isinstance(why, Stale)
     head = f"PREFLIGHT {today:%a %d %b}: "
-    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE, ORDER_TEST)
-    red = any(w.startswith(name) for w in wrong if w not in late for name in reds)
+    red = any(w.startswith(name) for w in wrong if w not in late for name in REDS)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if {said.partition(":")[0] for said in ready} >= {PHONE, ORDER_TEST, *dict(JOB_RECORDS)}:
+    if {said.partition(":")[0] for said in ready} >= {PHONE, ORDER_TEST, SUMS, *dict(JOB_RECORDS)}:
         for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")
