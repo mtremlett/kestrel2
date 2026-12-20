@@ -154,10 +154,9 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
     desk, post = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     assert _step(monkeypatch, desk, MON.replace(hour=5, minute=35)) == []  # he sleeps: a knock
     assert not (clearance.checks(tmp_path) or post.called or book.switch(tmp_path))
-    # London is open: the ledger, the kill switch's drill (till then no order goes: this desk
-    # was never drilled), the day's check, then London's lines through the money path.
-    # It asks the broker of the order, sets the book against the account, and sends the buy
-    # with its stop; New York's line waits for its own open, and a parked line is left out, named
+    # London is open: ledger, kill switch's drill (no order goes before it), the day's check, then
+    # London's lines: the broker asked of the order, the book set against the account, the buy sent
+    # with its stop. New York's line waits for its own open, and a parked line is left out, named
     asks: list[Said] = [tp.EMPTY, [("102",)], [END]]
     none: Said = [END]
     place: list[Said] = [[], tp.EMPTY, tp.FILLING, UNDER, ENDED, [MADE, END], UNDER, [MADE, END]]
@@ -790,6 +789,7 @@ def test_go_flat_called_before_the_days_first_check_sells_on_that_same_step(
     kill.drill(tmp_path, now)
     monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account((), ()))
     (tmp_path / goflat.FLAG).touch()  # a check that raises must not hold back go flat's halt
+    assert not goflat.called(tmp_path)  # the flag alone is no halt: only goflat.step calls one
     with monkeypatch.context() as broken, pytest.raises(OSError, match="no account"):
         broken.setattr(clearance, "check", Mock(side_effect=OSError("no account")))
         _step(broken, desk, now, *[[END]] * 12)
