@@ -183,8 +183,8 @@ def judge(
 ) -> tuple[list[Bar], list[Fault], Parked | None]:
     """THE ONE JUDGEMENT of a line's bars: those that can be true, every fault found and, if one
     is recent or lasting, the line parked, ready to trade on day. The broker's bars stand first
-    (his ruling of 16 November), the archive's under them, the shelf's under those. A line none
-    gave bars for keeps none, so none from an earlier day can be read as today's."""
+    (his ruling of 16 November), then the archive's, then the shelf's. A line none gave bars for
+    keeps none, so none from an earlier day can be read as today's."""
     since = venues.sessions(line.venue, day - timedelta(100), day - timedelta(1))[-RECENT]
     top = None if broker is None or isinstance(broker, Refused) else broker
     if isinstance(answer, Refused) and top is None:
@@ -206,8 +206,8 @@ def _joined(
 ) -> tuple[list[Bar], list[Fault]]:
     """The upper source's bars, a lower one's bar for each day it gives none; closes both give
     beyond AGREE are a fault naming both, the upper's standing. A frozen run is dropped. A shelf a
-    hundredth of the upper's on UNIT_SHARE of its shared sessions is in the wrong unit (IB1T, 250
-    of 255): put right bar by bar; days still apart are named, the line not parked."""
+    hundredth of the upper's on UNIT_SHARE of shared sessions is in the wrong unit (IB1T, 250 of
+    255): put right bar by bar; days still apart are named, the line not parked."""
     if shelf is None:
         return list(bars), []
     given = {bar.day: bar for bar in _thawed(bars, [])}

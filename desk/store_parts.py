@@ -91,10 +91,10 @@ def _agree(line: Line, before: Bar, onward: Sequence[Bar], rates: Rates) -> bool
 
 
 def moves(line: Line, bars: Sequence[Bar], rates: Rates = NO_RATES) -> tuple[date, ...]:
-    """The days in a line's kept bars whose bar and the bar kept before it cannot both be
-    true, by a move further than the store believes a market makes that the line does not
-    record. They are the moves a line is parked for until confirmed, judged on the bars as
-    kept: where a frozen run was dropped, the bars either side of it are neighbours here."""
+    """The days in a line's kept bars whose bar and the one kept before it cannot both be true, by
+    a move further than the store believes a market makes that the line does not record. They are
+    the moves a line is parked for until confirmed, judged on the bars as kept: where a frozen run
+    was dropped, the bars either side of it are neighbours here."""
     links = [_agree(line, bars[n], bars[n + 1 :], rates) for n in range(len(bars) - 1)]
     return tuple(bar.day for bar, ok in zip(bars[1:], links, strict=True) if not ok)
 
@@ -105,9 +105,9 @@ def _hundredfold(price: Decimal, close: Decimal) -> bool:
 
 
 def _far(bar: Bar, close: Decimal, rate: Decimal | None) -> bool:
-    """Some price of the bar sits in another unit from close: no market moves that far. The
-    pound's rate is another unit's (dollars among pounds), when the bar's close is so; a
-    rate of None, for a leveraged line whose real crashes sit as near it, is not tried."""
+    """Some price of the bar sits in another unit from close: no market moves that far. The pound's
+    rate is another unit's (dollars among pounds), when the close is so; None (a leveraged line
+    whose real crashes sit as near it) is not tried."""
     hundredfold = any(_hundredfold(p, close) for p in (bar.open, bar.high, bar.low, bar.close))
     return hundredfold or same_as_pound(bar.close / close, rate, FX_FAR)
 

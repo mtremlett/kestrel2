@@ -281,10 +281,10 @@ def _write(path: Path, source: Source, line: Line, span: str, got: Sequence[Time
 
 def fill_cells(path: Path, lines: Iterable[Line], pulls: Pulls, now: datetime) -> list[str]:
     """Each intraday cell holding no bar or held but behind (daily gaps have `gaps`) asked of the
-    pulls in their rank, the broker first and the free archives behind it, each answer written
-    through the one writer under its own source until the cell is fresh: a feed that refuses
-    or answers behind is replaced by the next. A fresh cell asks nothing, and a cell every pull
-    answered empty is kept and not asked again that day. What was written."""
+    pulls in rank, the broker first then the free archives, each answer written through the one
+    writer under its own source until the cell is fresh: a feed that refuses or answers behind is
+    replaced by the next. A fresh cell asks nothing; a cell every pull answered empty is kept and
+    not asked again that day. What was written."""
     wrote, names = [], [source for source, _ in pulls]
     spent = backfill.cells_empty(path, names, now.date())
     for line in lines:
@@ -337,10 +337,10 @@ def monitor(
     limit: float = MONITOR_SECONDS,
     clock: Callable[[], float] = clocks.monotonic,
 ) -> Finding:
-    """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the
-    one line saying green, or what stays red, ending with the run's own time. The whole run has
-    one deadline (pattern 24): past `limit` seconds no line or day begins in any step,
-    and the first step cut short is named red with the lines it did not reach."""
+    """Audit, backfill every gap (local Stooq, when given, after the broker), audit again: the one
+    line saying green, or what stays red, ending with the run's own time. The whole run has one
+    deadline (pattern 24): past `limit` seconds no line or day begins, and the first step cut
+    short is named red with the lines it did not reach."""
     every, today, ends = list(lines), now.date(), clock() + limit
     cut: list[str] = []
     built_by = partial(_built, path)
@@ -448,10 +448,9 @@ def _held_on(path: Path, line: Line, span: str, day: date) -> set[datetime]:
 
 
 def _outage(path: Path, line: Line, span: str, day: date) -> list[datetime]:
-    """The moments of the venue's session `day` on the span's marks at which the line holds no
-    bar and neither does any other polled line of its venue, a studied one too: a feed stopped
-    for the whole venue, never one line's quiet spell. One line holding the span alone cannot
-    tell the two apart: none."""
+    """The moments of the venue's session `day` on the span's marks at which the line holds no bar
+    and neither does any other polled line of its venue, a studied one too: a feed stopped for the
+    whole venue, never one line's quiet spell. One line holding the span alone: none."""
     length, hours = timedelta(seconds=SPANS[span].seconds), venues.hours(line.venue, day)
     anchor = EPOCH + timedelta(seconds=SPANS[span].anchor)
     first = anchor + (hours.open - anchor) // length * length
@@ -603,9 +602,9 @@ def hover(
     emptied: Emptied | None = None,
 ) -> tuple[Finding, bool]:
     """Every database x line x span judged against the venue's last ended session: the one line
-    saying the share fresh, the faults (held but behind), the gaps (no bar) and the worst cell, and
-    whether it is green: every golden line fresh at every span its venue supplies. A broker out of
-    reach says RED (UNKNOWN inside its restart), a round that kept no line UNKNOWN: never green."""
+    saying the share fresh, faults (held but behind), gaps (no bar), the worst cell, and whether
+    green: every golden line fresh at every span its venue supplies. A broker out of reach says RED
+    (UNKNOWN inside its restart), a round that kept no line UNKNOWN: never green."""
     if broker is not None and not broker.ready:
         restart = broker.state is gateway.State.RESTARTING
         began, red = f"{since or now:%H:%M}", "UNKNOWN" if restart else "RED"

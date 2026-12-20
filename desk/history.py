@@ -1,11 +1,10 @@
 """history - THE ONE CLIENT FOR THE BROKER'S HISTORICAL BARS: a line's daily bars, asked of IB
 Gateway's paper port through the desk's one door (desk/paper.py), read-only, as its own client
-(CLIENT), the store's FIRST source (his ruling of 16 November 2026: IBKR, then the archive,
-then the old Stooq downloads). It asks a line's bars one question at a time (`gather`: the lines
-side by side). IBKR's limit of 60 asks in ten minutes binds only bars of 30 seconds and under,
-and every bar size kept here is a minute or more, so asks go as fast as the broker answers; only
-where the broker says pacing does the pull
-wait PACING seconds. It asks never inside a desk round. A line the broker will not give is
+(CLIENT), the store's FIRST source (his ruling of 16 November 2026: IBKR, then the archive, then
+the old Stooq downloads). It asks one question at a time (`gather`: lines side by side). IBKR's
+limit of 60 asks in ten minutes binds only bars of 30 seconds and under, and every size kept here
+is a minute or more, so asks go as fast as the broker answers; only where it says pacing does the
+pull wait PACING seconds. It asks never inside a desk round. A line the broker will not give is
 Refused, with the broker's own words, for the store to judge."""
 
 from __future__ import annotations
@@ -33,18 +32,16 @@ ASK, BARS, NEWS, ID = 20, "17", "4", 9001
 HEAD_ASK, HEAD, HEAD_DONE = 87, "88", 90  #: a line's first bar: the question, answer, its close
 #: A bar's fields in the answer: its day, open, high, low, close, volume, the average and a count.
 WIDTH = 8
-#: The pound in dollars is asked as a forex pair (GBP.USD at IDEALPRO), of the midpoint: it has no
-#: trades, and the broker gives its bars no volume (-1), kept as none.
+#: The pound in dollars: forex pair (GBP.USD at IDEALPRO), midpoint; no trades, volume -1 as none.
 CASH = (0, "GBP", "CASH", "", 0, "", "", "IDEALPRO", "", "USD")
-#: The timeframes the database keeps, each with the bar size IBKR names it by; the gateway serves
-#: all of them, so none is rolled up from a lower one here.
+#: The timeframes the database keeps, each with IBKR's bar size; the gateway serves all of them.
 SIZES = {
     "1m": "1 min", "2m": "2 mins", "5m": "5 mins", "10m": "10 mins", "15m": "15 mins",
     "30m": "30 mins", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1wk": "1 week",
 }  # fmt: skip
-#: The timeframes a pull asks the broker for. Its 1 hour, 4 hour and weekly bars start on the
-#: venue's session (a US hour at :30 UTC), off the store's marks, which the writer refuses; they are
-#: rolled up locally from the lower timeframes pulled (his ruling of 16 November), not asked.
+#: The timeframes a pull asks the broker for. 1h, 4h and weekly bars start on the venue's session
+#: (a US hour at :30 UTC), off the store's marks, which the writer refuses: rolled up locally, not
+#: asked (his ruling of 16 November).
 PULLED = tuple(frame for frame in SIZES if frame not in ("1h", "4h", "1wk"))
 #: Days back one ask goes, per timeframe: the longest span IBKR gives in one ask for its bar size
 #: (1 min: a day; 2 mins: 2; 5 to 15 mins: a week; 30 mins to 4 hours: a month; daily: a year).
@@ -52,9 +49,8 @@ REACH = {
     "1m": 1, "2m": 2, "5m": 7, "10m": 7, "15m": 7,
     "30m": 30, "1h": 30, "4h": 30, "1d": 365, "1wk": 365,
 }  # fmt: skip
-#: Pages a pull of every polled line walks back, each REACH days before the one after it, stopping
-#: at the first the broker gives nothing for or refuses. Years of five- and one-minute bars are
-#: walked by `history_write.deep` (DEEP_REACH a page), not by these.
+#: Pages a pull of every polled line walks back, each REACH days before the next, stopping at the
+#: first the broker gives nothing for or refuses. Years of 5m and 1m bars: `history_write.deep`.
 PAGES = {
     "1m": 30, "2m": 90, "5m": 26, "10m": 26, "15m": 26,
     "30m": 25, "1h": 25, "4h": 25, "1d": 20, "1wk": 20,
@@ -260,8 +256,7 @@ def gather(
     """Each line's daily bars before day, from since: the lines asked side by side on one
     connection, each under its own request id, the answers read by id until all are in or ONE
     ANSWER_SECONDS is spent; slowed only where the broker says pacing. A line unheard is refused
-    in its words, by name, and costs no other line its answer. Not asked in a desk round: it
-    raises Busy, and nothing is sent."""
+    by name and costs no other line its answer. In a desk round it raises Busy, nothing sent."""
     if not quiet(now):
         raise Busy(_busy())
     door = paper.Door(CLIENT)  #: the history reader's own door, passed down
@@ -341,10 +336,9 @@ def daily(
     now: datetime, home: Path, wait: Wait = time.sleep
 ) -> Callable[[Sequence[Line], date], dict[Line, Answer]]:
     """THE KEEPER'S BROKER: the daily bars before a day of the lines (at most MOST) the archive
-    lacks, over one conversation, in each line's currency (the desk's root: home, always
-    given). A broker that cannot be asked (a desk round, no gateway) gives
-    each line a Refused in words, so the line is judged on the archive alone and, if that too
-    lacks it, is parked and named."""
+    lacks, over one conversation, in each line's currency (the desk's root: home, always given).
+    A broker that cannot be asked (a desk round, no gateway) gives each line a Refused, so the
+    line is judged on the archive alone and, if that too lacks it, is parked and named."""
 
     def ask_all(lines: Sequence[Line], day: date) -> dict[Line, Answer]:
         try:
@@ -373,9 +367,9 @@ def pull(
     open_now: Callable[[], bool] = lambda: True,
 ) -> int:
     """Make the asks one at a time, as fast as the broker answers (`back` slows where it says
-    pacing), each answer given to keep as it comes (the caller notes it done), stopping after
-    limit asks or when open_now says no (a desk round has begun), before an ask is made.
-    Returns how many were made; the asks not made are what plan gives again."""
+    pacing), each answer given to keep as it comes (the caller notes it done), stopping after limit
+    asks or when open_now says no (a desk round has begun). Returns how many asks were made; those
+    not made are what plan gives again."""
     made = 0
     for line, frame in asks:
         if made == limit or not open_now():
@@ -429,10 +423,9 @@ def run(
     clock: Clock = time.monotonic,
 ) -> int:
     """The pull over the broker's own conversation, as the history reader, each ask going
-    back as far as the broker gives (PAGES); not in a desk round (Busy, nothing sent), and the
-    pull ends, asking no more, once its own clock reaches one. Returns how many asks were made.
-    Bars reach keep in the broker's unit (pence for a London line):
-    `history_write.keeper` turns them into the line's currency, once, on entry."""
+    back as far as the broker gives (PAGES); not in a desk round (Busy, nothing sent); ends once
+    its own clock reaches one. Returns how many asks were made. Bars reach keep in the broker's
+    unit (pence for London): `history_write.keeper` turns them into the line's currency, once."""
     if not quiet(now):
         raise Busy(_busy())
     door = paper.Door(CLIENT)
@@ -457,9 +450,8 @@ def recent(
 ) -> Callable[[Line, str], Sequence[Five | Timed] | Refused]:
     """THE MONITOR'S BROKER: one line's finished bars of a pulled intraday span (the last REACH
     days, a bar still forming left out), in the line's currency, as the writer takes them. A span
-    the broker is not asked for (an hour or more, rolled up locally), a desk round (judged at the
-    moment of each ask, by the clock since this was made), or no gateway is a Refused in words,
-    so the archive behind it is tried."""
+    the broker is not asked for (an hour or more, rolled up locally), a desk round (judged at each
+    ask, by the clock since this was made), or no gateway is a Refused, so the archive is tried."""
     began = clock()
 
     def pull(line: Line, span: str) -> Sequence[Five | Timed] | Refused:

@@ -52,9 +52,8 @@ def _held(hot: Path, line: Line) -> tuple[Bar, ...]:
 def _upheld(
     hot: Path, line: Line, held: Sequence[Bar], day: date, rates: store.Rates, dropped: set[date]
 ) -> set[date]:
-    """Of the days dropped and those withdrawn, the ones whose held bar the one judge keeps,
-    unchanged, in the line's whole held history (its withdrawn days among it): a day stays
-    withdrawn only while that judgement drops it (the withdraw rule's table, pattern 13)."""
+    """Of the days dropped and those withdrawn, those whose held bar the one judge keeps, unchanged,
+    in the line's held history: a day stays withdrawn only while it drops it (pattern 13)."""
     try:
         under = set(bars.daily(hot, line, bars.UNDER))
     except (LookupError, FileNotFoundError):  # never kept: no day of it is withdrawn
