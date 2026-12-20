@@ -16,10 +16,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab.judge_book import FULL
+from lab.judge_sources import EVERY_CLOSE, MONTH_TURN
 from lab.judge_sources import SOURCE_OF as SOURCES
 from lab.universe_parts import BROAD
 
-__all__ = ["SOURCES"]  #: the eight's records, kept in `judge_sources`, their one home
+__all__ = ["EVERY_CLOSE", "MONTH_TURN", "SOURCES"]  #: kept in `judge_sources`, their one home
 Grid = NDArray[np.int64]
 Dates = NDArray[np.datetime64]
 KINDS = len(BROAD)
@@ -174,6 +175,15 @@ def trials(extra: tuple[str, ...] = ()) -> int:
     return len(EIGHT) + len(set(extra) - set(EIGHT))
 
 
+def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
+    """Each day's decision as last taken at a month's last close; before the first, nothing."""
+    month = dates.astype("datetime64[M]")
+    last = np.flatnonzero(np.r_[month[1:] != month[:-1], True])
+    taken = np.searchsorted(last, np.arange(len(dates)), side="right") - 1
+    kept = np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided[last]])
+    return np.asarray(kept[taken + 1], dtype=np.int64)
+
+
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision, the first day nothing. Refused unless
     `closes` are whole pence of at least one session for each of the ten kinds, and, for the other
@@ -198,6 +208,8 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         raise ValueError(f"{name}: needs the sessions' own days, one a close, rising")
     else:
         decided = OTHER_FOUR[name](closes, dates)
+    if dates is not None and SOURCES[name].our_timing == MONTH_TURN:
+        decided = _at_month_ends(decided, dates)
     return np.vstack([np.zeros((1, KINDS), dtype=np.int64), decided[:-1]])
 
 
