@@ -669,3 +669,5 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
 
 ## 20 Dec: grid-week restart ruling (his standing words: "please always go with recommended to avoid waiting for me to attend")
 Asked: restart the grid week job on a clone of current main and re-date grid-week's wait in docs/PLAN.md to the restart plus seven days. Options: do it from this lane, or leave it to the runner. Taken: left to the runner, because a lane may not touch the runner's folder or docs/PLAN.md (both outside the GRID claim). BLOCKED: C:\Users\mtrem\PYTHON\kestrel2_runner (the job), docs/PLAN.md (the wait's date).
+
+- 20 Dec, grid-week's wait (2026-12-06, past): his standing ruling, "please always go with recommended to avoid waiting for me to attend", says restart the grid week job on a clone of current main and re-date the wait to the restart plus seven days. Options: (a) do it here, (b) leave it to runner ops. Taken: (b), because the job is the runner's (its folder and scheduled tasks are barred to a lane) and docs/PLAN.md is outside the claim; the lane recorded it and built its box.

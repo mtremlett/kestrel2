@@ -1818,40 +1818,10 @@ options ((a) allow rebase for the batches only, recommended; (b) keep squash onl
 becomes one commit; (c) no batching): "i trust your recommendations." The batching is
 switched on (state\train-batch.on) only after the evening's rehearsal is GO.
 
-## 17 Nov - the desk's file ceiling rises from 80 to 95, by his ruling
+## 2026-12-20: phase 3's product-line ceiling 30,000 -> 30,200 for his T212 tracker
 
-In `BUDGET.json`, `product_files` goes from 80 to 95 for phases `3-money-paper` and `4-ladder`.
-`product_lines` stays at 15,000, and every per-file and per-function cap is unchanged.
-
-Why: twelve desk files had reached the 400-line cap (book, conformance, placing, strategy,
-day, bars, running, keeper, command, messenger, simcity, store), and the READY gate creates a
-split card for each, but every split needs one new module and desk/ stood at 80 of 80 files.
-One freed file unblocks one split, and folding enough small modules to free twelve would be
-churn for no gain. Each split is pure restructuring: the file's tests unchanged and no
-behaviour changed.
-
-His ruling, Tue 17 Nov 2026, in chat with runner ops at about 14:20, answering the question
-put by the coordinator with options ((a) raise to 95, recommended; (b) fold small modules to
-make room; (c) leave the twelve waiting): "Option (a)".
-
-## 19 Nov - the desk's file ceiling rises from 95 to 100, repaid by retire-epon
-
-In `BUDGET.json`, `product_files` goes from 95 to 100 for phases `3-money-paper` and `4-ladder`.
-`product_lines` stays at 15,000, and every per-file and per-function cap is unchanged.
-
-Why: desk/ stands at 92 of 95 files. Three desk files at or near the 400-line cap block
-trading-path work until they split (desk/keeper.py, desk/command.py at 400, desk/day.py at
-390: split-desk-keeper, split-desk-command, then z3-own-ids, stop-at-fill, intraday-engine
-and intraday-step), and each split, like each new-module card, needs one file.
-
-REPAYMENT: retire-epon (R-RUNNER-127) deletes 19 desk files once catalogue-epon-rows
-(R-RUNNER-219) gives every eponymous rule its catalogue row (6 of 20 on 19 Nov). Its pull
-request sets `product_files` back to 95 or lower in both phases. R-RUNNER-219 is ranked so
-that the repayment lands this week.
-
-His ruling, Thu 19 Nov 2026, in chat with runner ops at about 19:10, answering the question
-put with options ((a) raise by 5, repaid by retire-epon, recommended; (b) not yet), the
-coordinator backing (a): "Yes, raise by 5".
+His words, Sun 20 Dec 2026: "build the T212 tracker with stops and TP1/2/3"; on a ceiling the same day: "grow this if necessary. we are still in development phase."; and Thu 17 Dec: "if it is justified you can auto-increase the limit." `product_lines` for `3-money-paper` rises by 200 for `desk/t212_track.py` (227 lines): desk/ stood 41 lines under 30,000. The file-ceiling entries of 17 and 19 Nov are cut to make room: `product_files` is no longer a key.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 
 ## 2026-11-20: phase 3's product-line ceiling 15,000 -> 18,000 (the operator's ruling)
 
@@ -2799,10 +2769,7 @@ The ladder's pre-flight refused EPON on 19,093 holes while the greenkeeper's own
 (`greenkeeper-holes.json` in the data folder) names 22,252 holes on 424 lines (164 with any) that it
 asked every source for and none holds: no fill will ever open the set (pattern 20). His 28 Nov: "if
 there are gaps then the greenkeeper process needs to backfill them all"; the north star wants
-strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) pass
-a named hole like a suspension and judge the line on the bars it has: refused by the blind review,
-since only the market rung counts a missing day as FAULT, so a line's own hole (HVPE lacks 267
-sessions in 2013-14) would be judged across, unseen; (b) the cells of a line whose window holds a
+strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) passing a named hole was refused by the blind review; (b) the cells of a line whose window holds a
 named hole are left out of the set, each line named in the table's notes with how many sessions and
 the first, counted in the set's closing survivorship line, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
 the set runs. One home for the named mark: `lab/market.py` (`HOLES_FILE`, `named`), its one reader,
@@ -3845,3 +3812,5 @@ Sat 19 Dec ~10:5x, chat seat #946 ruling: the ladder and grid-held holds listed 
 Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
+
+His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
