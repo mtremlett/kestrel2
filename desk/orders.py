@@ -133,8 +133,8 @@ class Order:
             raise ValueError(f"order {self.order_id} on {self.line.symbol}: limit {self.limit}")
         if self.quantity <= 0 or not 0 < self.stop < self.price:
             raise ValueError(f"order {self.order_id}: needs shares, and a stop below its price")
-        low = Decimal(1) if self.line.currency == "GBP" else Decimal(1) / 3  #: of any pound
-        if not low <= self.fx <= 1:  #: pounds per unit: never dollars per pound
+        #: pounds per unit, so never over 1 (dollars per pound), and a pound is exactly 1
+        if not 0 < self.fx <= 1 or (self.line.currency == "GBP" and self.fx != 1):
             raise ValueError(
                 f"order {self.order_id}: {self.line.currency} at an exchange rate of {self.fx}"
             )
