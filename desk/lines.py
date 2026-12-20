@@ -404,6 +404,14 @@ def one_each(*lists: tuple[Line, ...]) -> tuple[Line, ...]:
 #: Every line the keeper's polled rounds ask: the traded lines, the watched, the studied, each once
 #: (his 30 Nov, "add the other ten into the zoo"); `keeper.POLLED`'s floors count them.
 POLLED_LINES = one_each(TRADED, WATCHED, STUDIED)
+CURRENCY = {"LSE": "GBP", "US": "USD"}  #: each venue's own currency, the master's fact
+
+
+def held(venue: str, symbol: str) -> Line:
+    """The polled line a held ticker is, else the master's plain one in its venue's currency."""
+    plain = Line(symbol, venue, CURRENCY[venue], 1)
+    return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+
 
 _BY_SYMBOL = {line.symbol: line for line in POLLED_LINES}
 #: The seven easily traded lines whose years of five- and one-minute bars are pulled (`python -m
