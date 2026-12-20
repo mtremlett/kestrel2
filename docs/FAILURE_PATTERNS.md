@@ -156,33 +156,12 @@ card's files); K1 holds an interface box until it names each `Class.member` and 
 **22. The done request handed out again.** A request found already met on main is left
 open in the lane's list, so every later session checks it again and lands an empty change:
 R-MONEY-49 four times (#741, #798, #888, #893), R-MONEY-36 twice (19 November).
-→ *Caught by:* the runner keeps every id a landed pull request ticked and never offers it
-again. Its root (20 November): the runner reads a done list one request per line, written
-`- R-X-n: ...`, and DATA's run-on list (`R-PAPER-23 #294, -22 #505, ...`) closed nothing, so
-41 of 100 merges in a day were empty re-verifications. → *Debt:* a check that every
-request named under `### Done for other lanes` stands on its own `- R-X-n:` line.
-A third root (22 November): a request written inside another's box, with no checkbox
-of its own (R-DATA-60 in R-DATA-62, R-MONEY-48 in R-MONEY-35), rode into the host's text,
-so DATA was handed it and answered it met 13 times in an hour, each answer dropped because
-it was not itself open. → *Caught by:* the runner ends a request's text at the next
-request, boxed or not (drive `drive_runon`).
+→ *Caught by:* the runner keeps every id a landed pull request ticked and never offers it again. Its root (20 November): the runner reads a done list one request per line, written `- R-X-n: ...`, and DATA's run-on list (`R-PAPER-23 #294, -22 #505, ...`) closed nothing, so 41 of 100 merges in a day were empty re-verifications. → *Debt:* a check that every request named under `### Done for other lanes` stands on its own `- R-X-n:` line.
+A third root (22 November): a request written inside another's box, with no checkbox of its own (R-DATA-60 in R-DATA-62, R-MONEY-48 in R-MONEY-35), rode into the host's text, so DATA was handed it and answered it met 13 times in an hour, each answer dropped because it was not itself open. → *Caught by:* the runner ends a request's text at the next request, boxed or not (drive `drive_runon`).
 
-**23. The order the broker may hold, forgotten.** A gateway blip arrives after an order is
-sent (2110, 2157, 20 November 08:27): the desk called it never received and deleted its
-note, or called it unknown and turned the kill switch on, and a market buy of 195 ISF sat
-working at the broker with no record in the book until the operator released the switch.
-→ *Caught by:* a disconnect after the send keeps the order's note for the next step to
-cancel or book (R-RUNNER-389, #1008, `tests/unit/test_book.py`). → connectivity news
-mid-send never pulls the kill switch (R-RUNNER-390, `test_gateway_news_of_a_broken_link_after_an_order_is_unknown_and_the_kill_switch_stays_off`); → the send path's own matrix, `test_an_order_the_broker_holds_is_never_forgotten_nor_bought_twice`; *Debt:* the SimCity matrix has 18 of 325 cells built (`test_the_table_names_every_class_and_moment_and_counts_what_is_not_built`; R-RUNNER-392). The same mechanism has
-fixed `desk/paper.py` three times in ten changes (#373 the gateway's wait, #860 a market
-order's wait, #1014 link news mid-send): the paper door learns IBKR's behaviour one live
-fault at a time, never from a table of everything the gateway can say; the matrix is that
-table.
-The send path's side of it has fixed `desk/book.py` twice the same day (#1008 the going note
-kept on a disconnect, #1031 a halt cancelling working buys) with a third change due (an order
-the desk cancelled sent once more, pattern 25): what the desk knows of the orders the broker
-holds (sent, working, cancelled by whom) was built for the day that goes well, and each edge
-was met live. The same matrix, its rows run through `book.send`, is the table for it.
+**23. The order the broker may hold, forgotten.** A gateway blip arrives after an order is sent (2110, 2157, 20 November 08:27): the desk called it never received and deleted its note, or called it unknown and turned the kill switch on, and a market buy of 195 ISF sat working at the broker with no record in the book until the operator released the switch. → *Caught by:* a disconnect after the send keeps the order's note for the next step to cancel or book (R-RUNNER-389, #1008, `tests/unit/test_book.py`). → connectivity news mid-send never pulls the kill switch (R-RUNNER-390, `test_gateway_news_of_a_broken_link_after_an_order_is_unknown_and_the_kill_switch_stays_off`); → the send path's own matrix, `test_an_order_the_broker_holds_is_never_forgotten_nor_bought_twice`; *Debt:* the SimCity matrix has 18 of 325 cells built (`test_the_table_names_every_class_and_moment_and_counts_what_is_not_built`; R-RUNNER-392). The same mechanism has
+fixed `desk/paper.py` three times in ten changes (#373 the gateway's wait, #860 a market order's wait, #1014 link news mid-send): the paper door learns IBKR's behaviour one live fault at a time, never from a table of everything the gateway can say; the matrix is that table.
+The send path's side of it has fixed `desk/book.py` twice the same day (#1008 the going note kept on a disconnect, #1031 a halt cancelling working buys) with a third change due (an order the desk cancelled sent once more, pattern 25): what the desk knows of the orders the broker holds (sent, working, cancelled by whom) was built for the day that goes well, and each edge was met live. The same matrix, its rows run through `book.send`, is the table for it.
 
 **24. A wait added inside a step, its caller's timeout left.** Each market order came to
 wait 120 seconds for its fill (da70408), while the runner still killed the whole desk step
@@ -203,6 +182,24 @@ line's whole history under the store's one writer, narrowed one caller a fix (#2
 Twin: `lab/batch.py` rebuilt every code's records on a resume (433f1f53, 1.4 GB) and its journal met each field late (e340d7b5, grid-journal-names-span). → *Caught by:* the ratchet `test_whole_file_reads_never_rise`; `book_parts.read_once` and `add`
 (grown, never re-read), `book._summed`; SimCity's reads-per-day and flat-day tests. *Debt:* the remaining
 whole-file reads (thirty-seven when written; the ladder's trials register is streamed, R-RUNNER-432) not streamed; a roll from what a pull brought, every caller (one rule). Twin, the PC: orphan job trees held 36 GB and 47 idle model engines 13.4 GB (10 Dec), so EPON froze at 91-97% memory each trading step; the runner's census ends an orphan in its own job copies (`drive_censusends`, its batch 2). Twin, 16-17 Dec: `lab/trawl_board.py` and `lab/trawl.py` kept every line's trades for each setting in memory, so the board's memory grew with the lines judged and each fix met one more holder of those trades (#5656 the line's results, #5759 the pool, #5761 the luck test, #5772 the pool's daily book); the trawl died of MemoryError 16 Dec 06:36 and 17 Dec 23:45. → *Caught by:* a setting's pool keeps running totals and its daily book, one size whatever the lines, `test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_one_size`; *Debt:* the board's peak memory flat for three times the lines (card grid-trawl-board-memory-flat).
+
+**33. The symptom fixed, the cause never measured.** Each stall got its own patch and the next came from the same cause: card supply was mended at eight gates in two days (18-19 Dec), and slow rung builds were put down to the busy PC until his 20 Dec question made a seat time one (one cause, 91%: pattern 34). Twin, 20 Dec: the machine that builds the desk grew, not the desk: the runner, its drives and hooks held about 72,000 lines against 56,000 of `desk/` and `lab/`, and 56% of a week's commits on main were the plan.
+→ *Caught by:* a stall is timed into the notes' speed ledger (cost, measured cause, root fix) before its fix is filed (O574, standing); until every rung stands the runner changes only to remove a ledger row's stall (CLAUDE.md). *Debt:* the runner writes each stall's ledger row itself (`drive_ledger`); the seat stop hook's ledger gate is his to apply.
+
+**34. The proof re-run in every process.** Building the board for one test took 264 s, 240 s of it re-proving every rung on 1,560 planted markets, a proof that depends only on the rung code; every CI share, builder run and re-run paid it again, six lab files were 55% of all test time, and rung boxes died on the unit time ceiling under load (alive, 82 min, RB-291). Twin: a test cut its samples to fit the clock (#5850, pattern 4).
+→ *Caught by:* the unit time ceiling, falling only (`test_workflow.py`). *Debt:* the proof kept by the hash of the rung code and read by the board tests (RB-293), a seconds budget for a small test with large tests in the ladder's lane, and the local check reusing an unchanged pass (grid-check-reuses-an-unchanged-pass).
+
+**35. The box offered that cannot build.** A card's check named a test not on main, so a box done by #6289 was refused as met (RB-292); five rung boxes were offered into a lab ceiling with 21 lines left, each failed in a minute and was offered again unchanged (20 Dec 10:17-10:36); a re-cut reused an id already on main (RB-282).
+→ *Caught by:* `drive_cardready` proves a box buildable before it is needed. *Debt:* a check names a test on main or one its own files add; a box that failed in under three minutes is not offered again until its named cause changes (O575, `drive_failfast`).
+
+**36. The wait on a reader that is not there.** The delete box waited 15 minutes for a premise reader no process was running (20 Dec 10:10); the ladder hold listed ids cut from the plan (pattern 20). A wait that nothing running will end is a deadlock, however short.
+→ *Caught by:* every gate names its key (O523). *Debt:* a wait whose reader is not running is skipped at once and said (O575, `drive_noreader`).
+
+**37. The shared-file queue.** The rung boxes named the same files (`manifest/rungs.toml` in 23, `lab/judge_board.py` in 21, the rungs' two test files in 17 and 15), so three RUNGS slots took turns: 968 slot-minutes idle, 18-20 Dec, and one landing turned the next rung red (#6303 after stress).
+→ *Caught by:* a lane's own manifest claim never blocks (O560). *Debt:* each rung in its own files (RB-294, `drive_rungfiles`).
+
+**38. The check changed by a seat, watched by no one.** A seat's CI speed-up (#6284) made `check.py` read a test report a plan-only share never writes: every card PR was red 08:03-10:03, 20 Dec, unseen for two hours, and its fix was first sent as a card, through the card path it had broken.
+→ *Caught by:* the fix went direct (#6293, O572). *Debt:* a change to `check.py`, conftest or `.github/` is watched to its first card PR green by the session that made it, and a new red shared by two card PRs pages the chat seat (`drive_cicanary`).
 
 **27. The folder guessed from another.** `rates` read the store above the records folder
 `desk/command.py` gave it: true live, false in the rehearsal (records two deeper), so Monday read
