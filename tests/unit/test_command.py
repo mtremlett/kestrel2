@@ -54,6 +54,7 @@ from desk.store import Answer, Bar, Refused
 MON = datetime(2026, 11, 16, 7, 15, tzinfo=UTC)
 FRI, SUNDAY = date(2026, 11, 13), datetime(2026, 11, 15, 18, tzinfo=UTC)
 KEYS = {"TELEGRAM_BOT_TOKEN": "1:a", "TELEGRAM_CHAT_ID": "5"}
+Probe = tuple[str, str, Exception, tuple[date, ...]]  # a pre-flight probe, its line, busy, asked
 Fetch = Callable[[Line, date], tuple[Bar, ...]]
 ASKED: list[tuple[Path, date]] = []  #: the keeper's store, each time the desk read it
 
@@ -772,29 +773,26 @@ def test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines(
     assert note.what == "trouble US not readied" and "no US bars" in note.words
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        ("whole", command.SUMS, OSError("locked"), ()),
-        ("canary", command.CANARY, audit.Unknown("none"), (date(2026, 11, 13),)),
-    ],
-)
-def test_the_preflight_sets_the_last_sessions_closes_beside_a_second_source_and_a_red_canary_halts_buying(  # noqa: E501 the card names this check; and the databases whole
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    case: tuple[str, str, Exception, tuple[date, ...]],
-) -> None:
-    (probe, name, busy, on), desk, _ = case, tmp_path / "desk", _world(monkeypatch)
-    monkeypatch.setattr(audit, probe, asked := Mock(side_effect=[audit.Broken("RED"), "ok", busy]))
+def _probe(mp: pytest.MonkeyPatch, tmp: Path, cap: pytest.CaptureFixture[str], c: Probe) -> None:
+    (probe, name, busy, on), desk, _ = c, tmp / "desk", _world(mp)
+    mp.setattr(audit, probe, asked := Mock(side_effect=[audit.Broken("RED"), "ok", busy]))
     for code, wanted, halts in (
         (1, f"NO-GO. {name}: Broken: RED", [command.PREFLIGHT]),
         (0, f"{name}: ok;", []),  # green: its own halt lifts
         (1, f"NOT READY. {name}: {type(busy).__name__}: {busy}", []),
     ):
-        assert _run(tmp_path, MON, "--preflight", **KEYS) == code
-        assert wanted in capsys.readouterr().out and [h.by for h in halt.in_force(desk)] == halts
-    assert asked.call_args_list == [call(tmp_path, *on)] * 3
+        assert _run(tmp, MON, "--preflight", **KEYS) == code
+        assert wanted in cap.readouterr().out and [h.by for h in halt.in_force(desk)] == halts
+    assert asked.call_args_list == [call(tmp, *on)] * 3
 
 
-test_the_preflight_checks_the_price_databases_whole_and_a_broken_one_halts_buying = test_the_preflight_sets_the_last_sessions_closes_beside_a_second_source_and_a_red_canary_halts_buying  # noqa: E501 a ticked box names it
+def test_the_preflight_sets_the_last_sessions_closes_beside_a_second_source_and_a_red_canary_halts_buying(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _probe(monkeypatch, tmp_path, capsys, ("canary", command.CANARY, audit.Unknown("no"), (FRI,)))
+
+
+def test_the_preflight_checks_the_price_databases_whole_and_a_broken_one_halts_buying(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _probe(monkeypatch, tmp_path, capsys, ("whole", command.SUMS, OSError("locked"), ()))
