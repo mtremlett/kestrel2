@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import shutil
-import sqlite3
-from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -698,31 +697,6 @@ def test_a_us_hour_cell_is_rolled_from_its_five_minute_bars_never_asked_of_the_a
     assert quality.cell(path, SPY, "1h", NOW) is None
 
 
-def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_back_clears_it(
-    tmp_path: Path,
-) -> None:
-    path, day = seeded(tmp_path, set()), DAYS[3]
-    history = tmp_path / bars.HISTORY
-    with closing(sqlite3.connect(history)) as raw, raw:  # the old writer's relabel (27 Nov)
-        raw.execute(
-            "INSERT INTO correction SELECT *, 'archive' FROM bar WHERE symbol = ? AND at = ?",
-            ("SPY", day.toordinal()),
-        )
-        raw.execute(
-            "UPDATE bar SET source = 'archive', volume = 7 WHERE symbol = ? AND at = ?",
-            ("SPY", day.toordinal()),
-        )
-    assert quality.cell(path, SPY, "daily", NOW) == "1 days moved off IBKR, the first 2026-11-12"
-    assert (found := quality.cell(path, SPY, "daily", NOW)) and found.kind is Kind.FAULT
-    assert not quality.hover({"live": path}, [SPY], NOW)[1]
-    with bars.writing(path, bars.Source.IBKR) as held:  # the broker's value, through the writer
-        held.days(SPY, [bar(day)])
-    assert quality.cell(path, SPY, "daily", NOW) is None
-    with closing(sqlite3.connect(history)) as raw:
-        kept = raw.execute("SELECT volume, source, replaced_by FROM correction").fetchall()
-    assert kept == [(1000, "IBKR paper", "archive"), (7, "archive", "IBKR paper")]  # none deleted
-
-
 def test_a_record_run_keeps_its_one_line_for_the_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -798,3 +772,23 @@ def test_a_monitor_past_its_limit_cuts_a_step_part_way_and_reads_red_naming_the_
     )
     assert said.startswith("quality: RED, ")
     assert f"step not reached: fill cells: {pair[1].symbol}" in said
+
+
+def test_only_the_named_per_line_readers_read_the_quality_score_and_no_sizing_gate_or_halt_does(
+    pytestconfig: pytest.Config,
+) -> None:
+    """DQ-07: a quality fault parks its own line, never sizes or limits across the board."""
+    root = pytestconfig.rootpath
+    score, found = {"desk.quality", "desk.coverage"}, set()
+    for path in [*root.glob("desk/**/*.py"), *root.glob("lab/**/*.py")]:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names: set[str] = set()
+            if isinstance(node, ast.Import):
+                names = {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = {node.module} | {f"{node.module}.{a.name}" for a in node.names}
+            if names & score and path.stem not in ("quality", "coverage"):
+                found.add(path.relative_to(root).as_posix())
+    assert found == set(quality.READERS)
+    gate = {"risk", "halt", "orders", "sizing", "day_send"}
+    assert not gate & {Path(reader).stem for reader in quality.READERS}

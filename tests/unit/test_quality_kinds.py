@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+import test_quality as tq
 
 from desk import backfill, bars, quality, quality_kinds
 from desk.lines import LINES, STUDIED
@@ -75,3 +78,30 @@ def test_a_studied_line_no_source_prices_is_named_apart_and_a_traded_one_still_t
     assert not red and traded.kind is not Kind.FRESH and "studied only" not in traded
     near = datetime(2026, 11, 11, tzinfo=UTC)  # two sessions silent: still on the light
     assert "studied only" not in quality.hover({"live": path}, [ai3], near)[0]
+
+
+def test_a_daily_bar_moved_off_ibkr_is_a_fault_and_the_brokers_value_written_back_clears_it(
+    tmp_path: Path,
+) -> None:
+    path, day = tq.seeded(tmp_path, set()), tq.DAYS[3]
+    history = tmp_path / bars.HISTORY
+    with closing(sqlite3.connect(history)) as raw, raw:  # the old writer's relabel (27 Nov)
+        raw.execute(
+            "INSERT INTO correction SELECT *, 'archive' FROM bar WHERE symbol = ? AND at = ?",
+            ("SPY", day.toordinal()),
+        )
+        raw.execute(
+            "UPDATE bar SET source = 'archive', volume = 7 WHERE symbol = ? AND at = ?",
+            ("SPY", day.toordinal()),
+        )
+    assert (
+        quality.cell(path, tq.SPY, "daily", tq.NOW) == "1 days moved off IBKR, the first 2026-11-12"
+    )
+    assert (found := quality.cell(path, tq.SPY, "daily", tq.NOW)) and found.kind is Kind.FAULT
+    assert not quality.hover({"live": path}, [tq.SPY], tq.NOW)[1]
+    with bars.writing(path, bars.Source.IBKR) as held:  # the broker's value, through the writer
+        held.days(tq.SPY, [tq.bar(day)])
+    assert quality.cell(path, tq.SPY, "daily", tq.NOW) is None
+    with closing(sqlite3.connect(history)) as raw:
+        kept = raw.execute("SELECT volume, source, replaced_by FROM correction").fetchall()
+    assert kept == [(1000, "IBKR paper", "archive"), (7, "archive", "IBKR paper")]  # none deleted
