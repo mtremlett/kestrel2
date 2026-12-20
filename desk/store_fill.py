@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from desk import archive, backfill, bars, history_write, listing, quality, venues
+from desk import archive, backfill, bars, history_write, listing, quality, store_depth, venues
 from desk.history import Got
 from desk.lines import Line
 from desk.spans import DAILY, EPOCH, FIVE, SPANS, Timed
@@ -81,9 +81,23 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     return seen
 
 
+def firsts(home: Path) -> dict[Key, dict[str, date]]:
+    """Each short span's first held day, in either database: how deep a line is held."""
+    spans = tuple(store_depth.HELD_BACK)
+    sql = "SELECT venue, symbol, span, min(at) FROM bar WHERE span IN (%s) GROUP BY 1, 2, 3"
+    out: dict[Key, dict[str, date]] = {}
+    for name in (bars.LIVE, bars.HISTORY):
+        with closing(sqlite3.connect(f"{(home / name).as_uri()}?mode=ro", uri=True)) as db:
+            for venue, symbol, span, at in db.execute(sql % ",".join("?" * len(spans)), spans):
+                day = (EPOCH + timedelta(seconds=at)).date()
+                held = out.setdefault((venue, symbol), {})
+                held[span] = min(day, held.get(span, day))
+    return out
+
+
 def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, date | None]]:
-    """One line's owed frames, (kind, day, frame, first day): 1h is built from 30m, so it asks
-    30m (or rolls, when 30m is fresh); 4h joins it; 15m is asked; weeklies roll from dailies."""
+    """One line's owed (kind, day, frame, first day): 1h and 4h ask 30m (or roll it); 15m is asked;
+    weeklies roll from dailies."""
     stale = {span for span, (_, fresh) in got.items() if not fresh}
     near = [got[s][0] for s in ("1h", "4h", "30m") if s in stale]
     out: list[tuple[int, date, str, date | None]] = []
@@ -101,21 +115,27 @@ def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, da
 
 
 def reach(got: Mapping[str, tuple[date, bool]], due: date) -> date:
-    """The last day a line's short bars can enter: its last held daily bar's, which vouches for
-    them, or the venue's last ended session if that is older. A day asked for before its daily is
-    held is answered and left out, and was not asked again (3,500 lines, the night of 14 Dec)."""
+    """The last day short bars can enter: the last held daily bar's, which vouches for them, or
+    the venue's last ended session if older (a day asked before its daily is left out: 14 Dec)."""
     return min(due, got[DAILY][0]) if DAILY in got else due
 
 
 def owed(
-    seen: Seen, due: Mapping[str, date], given: Given, notes: Mapping[str, Any], today: date
+    seen: Seen,
+    due: Mapping[str, date],
+    given: Given,
+    notes: Mapping[str, Any],
+    today: date,
+    first: Mapping[Key, Mapping[str, date]] | None = None,
 ) -> list[Want]:
     """What the store owes, by tier, _owes' kind, then the least behind: most lines a page."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
         last = reach(got, due[key[0]])
-        for kind, day, frame, since in _owes(got) if key in given.known else ():
+        deep = store_depth.owed_back((first or {}).get(key, {}), today)
+        wants = [(3, d, s, d) for s, (d, _) in deep.items() if s in ("1m", FIVE, "15m")]
+        for kind, day, frame, since in _owes(got) + wants if key in given.known else ():
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
             asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
@@ -161,8 +181,7 @@ def gentle(now: datetime, simcity: bool) -> str | None:
 
 
 def say(seen: Seen, given: Given, left: int) -> str:
-    """The two figures in words: our lines, and the store span by span; what is left; and the known
-    lines holding no bar at all, named, so the fresh figure is never called whole beside them."""
+    """The fresh figures in words: ours, the store's, what is left, lines with no bar."""
     trade = given.tiers[0]
     never = sorted(f"{v}/{s}" for v, s in given.known if (v, s) not in seen)
     own = [f for k, got in seen.items() if k in trade for _, f in got.values()]
@@ -299,9 +318,7 @@ class Batch:
         got = self.given.archive(line, frame)
         if isinstance(got, Refused):
             _note(self.notes, "refused", f"{name}/archive", got.reason, self.now)
-            self.spared = got.reason.startswith(
-                archive.Refusing.__name__
-            )  # no more asks this batch
+            self.spared = got.reason.startswith(archive.Refusing.__name__)  # no more asks
             return
 
         def keep(one: Line, span: str, bits: Sequence[Timed]) -> int:
@@ -369,7 +386,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
         seen = scan(home, due)
-    todo = owed(seen, due, given, notes, now.date())
+    first = firsts(home)
+    todo = owed(seen, due, given, notes, now.date(), first)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
     wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
@@ -391,7 +409,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
     after = scan(home, due) if row["bars"] or row["rolled"] else seen
-    row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
+    left = len(owed(after, due, given, notes, now.date(), first))
+    row["left"], row["ended"] = left, "; ".join(b.ended)
     given.record(row)
     more = f"; ENDED: {row['ended']}" if b.ended else ""
     return (

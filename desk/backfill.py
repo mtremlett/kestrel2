@@ -76,9 +76,9 @@ def ordered(broker: Ask, archived: Ask, local: Ask | None = None) -> Asks:
 def fill(
     path: Path, wanted: Iterable[tuple[Line, date]], asks: Asks, today: date
 ) -> tuple[list[str], list[str]]:
-    """Each wanted day the database at path holds no bar for, filled from the first of the
-    ordered (source, ask) pairs the one store accepts; the lines saying what was written, and
-    what no source gave (with why)."""
+    """Each wanted day the database at path holds no bar for, filled from the first of the ordered
+    (source, ask) pairs the one store accepts; lines saying what was written, and what no source
+    gave (with why)."""
     wrote, named = [], []
     for line, day in wanted:
         if not venues.sessions(line.venue, day, day) or any(
@@ -110,9 +110,9 @@ def bring(
     now: datetime,
     late: Callable[[], bool],
 ) -> tuple[int, dict[str, str]]:
-    """Each (line, last daily held, last ended session) filled while there is time: how many days
-    were written, and by name what was left. `kept` holds how far each line was walked, so a walk
-    cut short goes on from there, and the days no source gave, asked again once a day."""
+    """Each (line, last daily held, last ended session) filled while there is time: days written,
+    and by name what was left. `kept` holds how far each line was walked, so a cut walk goes on
+    from there; days no source gave are asked again once a day."""
     asks, today = ordered(_broker(home, now), _archive), str(now.date())
     landed, said = 0, dict[str, str]()
     for line, last, due in behind:
@@ -141,11 +141,10 @@ def bring(
 def reset(
     path: Path, lines: Iterable[Line], asks: Asks, today: date
 ) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Each line's held days put through the store's own judgement: a day it finds in another unit
-    is set aside (its row kept, marked unread), then it and every day still set aside is asked of
-    the sources in their order. Says the days set aside, those filled, those no source gave (named)
-    and the lasting moves a long stretch leaves (named, left for the ladder). A second run sets
-    aside nothing."""
+    """Each line's held days put through the store's own judgement: a day found in another unit is
+    set aside (row kept, marked unread), then it and every day still set aside is asked of the
+    sources in order. Says days set aside, filled, and not given (named), and the lasting moves a
+    long stretch leaves (named, left for the ladder). A second run sets aside nothing."""
     rates = keeper.pound_closes(path)
     aside: list[str] = []
     filled: list[str] = []
@@ -185,10 +184,9 @@ def adopt(
     path: Path, lines: Iterable[Line], whole: Callable[[Line], store.Answer], limit: int
 ) -> tuple[list[str], list[str]]:
     """Of the lines still holding days from the old desk's stores, the first `limit`: each asks
-    `whole` once and the archive's bar replaces each such day through the one writer (the old row
-    kept in `correction`; the broker's day never taken). Says the lines replaced and what is
-    named: a line refused, a day the archive lacks (its old row stands). A second run changes
-    nothing."""
+    `whole` once and the archive's bar replaces each such day through the one writer (old row kept
+    in `correction`; the broker's day never taken). Says the lines replaced and what is named: a
+    line refused, a day the archive lacks (its old row stands). A second run changes nothing."""
     replaced, named, taken = [], [], 0
     rates = keeper.pound_closes(path)
     for line in lines:
@@ -283,9 +281,8 @@ def cells_empty(path: Path, sources: Iterable[Source], day: date) -> set[tuple[s
 
 
 def fill_pound(path: Path, table: str, today: date) -> tuple[list[str], list[str]]:
-    """The pound's sessions (from its first bar to before today) the database holds no rate for,
-    filled from FRED's noon table (`date,dollars` a line, a blank where the Fed gave none) under
-    Source.FED_NOON; the days written, and the days the Fed gave none, named, never invented."""
+    """The pound's sessions (first bar to before today) the database holds no rate for, filled from
+    FRED's noon table as Source.FED_NOON; days written, and days the Fed gave none, named."""
     held = {bar.day for bar in _held(path, POUND)}
     if not held:
         return [], []
@@ -337,9 +334,8 @@ def archive_whole(line: Line, today: date) -> store.Answer:
 
 
 def main(home: Path, now: datetime, wanted: Iterable[str]) -> int:
-    """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` any line
-    the keeper polls (an unknown symbol is refused by name, exit 1, before anything is asked); what
-    was written, then what no source gave (exit 1)."""
+    """THE COMMAND: `POUND` fills the pound (the Fed), `SYMBOL DAY...` any line the keeper polls (an
+    unknown symbol is refused by name, exit 1); written, then what no source gave (exit 1)."""
     lines = {line.symbol: line for line in POLLED_LINES}
     names = list(wanted)
     if names == ["POUND"]:

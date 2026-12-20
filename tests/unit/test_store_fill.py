@@ -207,8 +207,9 @@ def no_daily_source(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def rig(tmp_path: Path) -> Rig:
+def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
     made = Rig(tmp_path)
+    monkeypatch.setattr(store_fill, "firsts", lambda _home: {})  # held depth: its own test
     made.plant()
     return made
 
@@ -703,3 +704,23 @@ def test_a_known_line_that_holds_no_bar_is_counted_and_named_beside_the_fresh_fi
     again = rig.run(room=0)
     assert "2 known lines hold no bar at all: LSE/AI3, US/NEW;" in again
     assert "ABT" not in again
+
+
+def test_a_one_minute_span_fresh_at_its_end_but_held_only_from_its_last_day_is_asked_back_to_its_sources_furthest_day(  # noqa: E501
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ANT US, 20 Dec: 1m held from 14 Dec while its source holds 30 days; never asked back."""
+    monkeypatch.undo()
+    rig.lines = {("LSE", "IITU"): TR}
+    rig.put(rig.hot, "1m", TR, NIGHT.replace(hour=15))  # fresh at its end, nothing before
+    wants: list[store_fill.Want] = []
+    real = rig.plan
+
+    def seen(given: Any, now: datetime) -> list[Ask]:
+        wants.extend(given)
+        return real(given, now)
+
+    monkeypatch.setattr(rig, "plan", seen)
+    rig.run()
+    back = [w.since for w in wants if w.line == TR and w.frame == "1m" and w.since]
+    assert back and min(back) <= NIGHT.date() - timedelta(30)
