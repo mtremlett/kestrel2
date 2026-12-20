@@ -1,13 +1,13 @@
 """judge_rung_years - the years rung of the new ladder: the yesterday-sign book's last five whole
 calendar years together above nothing and none 2 errors or more below; a weak rung the row names.
-Its column is frozen in `sided()`."""
+Placed third; its column is frozen in `placed()`."""
 
 from __future__ import annotations
 
 from datetime import date
 
 from lab import judge_book, judge_years
-from lab.judge_rung import Answer, Rung, Sided
+from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World, dates
 
@@ -35,18 +35,19 @@ def lasting(world: World, marks: dict[str, float]) -> bool:
 YEARS_RUNG = Rung("years", (("floor", 0.0), ("worst", -2.0)), lasting, YEARLY)
 
 
-def sided() -> Sided:
-    """This rung's column (no edge passes in 75 to 115 of 200, about half: fixed beforehand), the
-    markets it owns and the words the row adds."""
+def placed() -> Placed:
+    """This rung in its place, its answers (no edge passes in 75 to 115 of 200, about half: fixed
+    beforehand), the markets it owns and the words the row adds."""
     answers = {
         "dead": Answer(False, 0.8, 50),
         "years-none": Answer(True, 0.375, 200),
         "years-edge": Answer(True, 0.9, 200),
         "years-four": Answer(False, 1.0, 20),
     }
-    return Sided(
-        "years",
-        (YEARS_RUNG.marks, answers),
+    return Placed(
+        3,
+        YEARS_RUNG,
+        answers,
         {"dead": "years", "years-four": "years"},
         " [weak: no edge passes about half, never read alone]",
     )

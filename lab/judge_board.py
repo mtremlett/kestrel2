@@ -198,8 +198,6 @@ def rows(
 
 BOARD_RUNGS = (
     *judge.WRITTEN,
-    judge_rung_years.YEARS_RUNG,
-    judge_rung_survival.SURVIVAL_RUNG,
     judge_rung_market.BOARD_MARKET,
     judge_board_crash.BOARD_CRASH,
 )
@@ -297,8 +295,14 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 126", 126.0),
     ("rank 252", 252.0),
 )
-#: each rung's marks as written down on `FILED`
-FILED_MARKS = (("costs", (("floor", 0.0),)), ("luck", (("mark", 3.16),)))
+#: each rung's marks as written down on `FILED`; years and survival as frozen when they landed
+#: (#5484 14 Dec, #5618 15 Dec), filed here when the door came to ask them
+FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
+    ("costs", (("floor", 0.0),)),
+    ("luck", (("mark", 3.16),)),
+    ("years", (("floor", 0.0), ("worst", -2.0))),
+    ("survival", (("limit", 0.15),)),
+)
 
 
 def filed() -> dict[str, Filed]:

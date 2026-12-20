@@ -393,7 +393,7 @@ def render(table: Board) -> str:
 
 WRITTEN: tuple[Rung, ...] = tuple(p.rung for p in PLACED)  #: the rungs the board asks of strategies
 DOOR_COLUMNS: dict[str, Column] = judge_rung.columns(PLACED) | {s.name: s.column for s in SIDED}
-WEAK_SAID = {s.name: s.weak for s in SIDED if s.weak}  #: the row says so
+WEAK_SAID = {p.rung.name: p.weak for p in PLACED if p.weak}  #: the row says so
 PROBES = judge_rung.probes()  #: the markets the board shows a strategy on
 
 
