@@ -656,3 +656,8 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   restart the grid week job with its clone brought up to current main, then re-date grid-week's wait
   to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim:
   not done here, left to runner ops (docs/PLAN.md holds no open grid-week box today).
+
+- 2026-12-20, grid-trawl-winner-beats-holding-recut, landing: with main's new ladder rung the lab sat
+  32 lines over its ceiling. The chain's command (`python -m lab.chain`) lost its only caller when the
+  grid pass stopped building variants, so it and its test are deleted; the functions the ladder's
+  tests use stay. Options: raise the ceiling (his alone) or delete (chosen).
