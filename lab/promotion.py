@@ -82,6 +82,7 @@ from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
 from lab import basket, ladder_sets, trials
 from lab.judge_final import VERDICTS, passed_strategies
+from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
 from lab.progress import PLAN
@@ -90,8 +91,8 @@ from lab.rung import MIN_TRADES, Answer
 from lab.verdict import INCUBATE, five_checks
 from lab.verdict_parts import _keep
 
-#: The rules that may graduate to paper: the desk's five and every eponymous rule.
-RULES = frozenset(STRATEGIES) | frozenset(eponymous())
+#: The rules that may graduate to paper: the desk's five, every eponymous rule and the board's.
+RULES = frozenset(STRATEGIES) | frozenset(eponymous()) | frozenset(EIGHT)
 
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
@@ -192,7 +193,9 @@ NO_YEARLY_SHARPE = 0.0
 
 #: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
 GRADUATE, MEANT = (
-    re.compile(r"\{graduate: (\w+); declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"),
+    re.compile(
+        r"\{graduate: (\w+(?: \w+)*); declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"
+    ),
     re.compile(r"\{graduate:[^}]*\}"),
 )
 

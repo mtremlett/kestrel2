@@ -25,6 +25,7 @@ from desk.orders import HOLDINGS, Settings
 from desk.rounds import KILLED_ON
 from lab import basket, judge_final, ladder, promotion, trials, verdict
 from lab.basket import NAME as BASKET
+from lab.judge_strategies import THE_FOUR
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
 from lab.verdict import NO_FIGURE
@@ -456,3 +457,23 @@ def test_a_new_ladder_pass_graduates_a_plan_rule_and_without_one_nothing_changes
     ledger = [_trip(1 + 3 * n, 2 + 3 * n, p, rule="darvas_box") for n, p in enumerate(made)]
     fell = promotion.killed(on_paper, [trip.buy for trip in ledger], ledger)
     assert fell == frozenset({"darvas_box"})
+
+
+def test_a_board_strategy_the_final_judge_passed_is_named_by_promotion_by_the_boards_own_name(
+    tmp_path: Path,
+) -> None:
+    """Root-blocker row 333: a board strategy ('trend blend') the plan names and the final judge
+    passed is a candidate by the board's own name; a refused one, and an unknown name, are not."""
+    passer, refused = list(THE_FOUR)[:2]
+    at, plan = datetime(2026, 12, 20), _plan(passer, refused)
+    assert set(promotion.named(plan)) == {passer, refused}
+    yes = judge_final.Final(judge_final.Verdict.PASSED, (), 1)
+    judge_final.record(tmp_path, passer, yes, {}, at)
+    no = judge_final.Final(judge_final.Verdict.REFUSED, ("costs",), None)
+    judge_final.record(tmp_path, refused, no, {}, at)
+    kill = Kill(Decimal(300), 4)
+    assert promotion.graduates(_plan(passer), tmp_path) == (promotion.Judged(passer, DAY, kill),)
+    with pytest.raises(ValueError, match=f"{refused}.* passed by no basket line"):
+        promotion.graduates(plan, tmp_path)
+    with pytest.raises(ValueError, match="no strategy of the desk's"):
+        promotion.named(_plan("trend nowhere"))
