@@ -1,6 +1,4 @@
-"""The desk unattended: one step does what is owed at its moment, once, from the desk's records
-alone; what a desk that died part-way left at the broker is put right before any order; and he
-is told what was done, and of a step that failed."""
+"""The desk unattended: each step does what is owed once, recovery first, and he is told."""
 
 from __future__ import annotations
 
@@ -96,8 +94,7 @@ OUT = "Left out, parked or with no bar of {} Nov: {}."
 
 
 def fast_store(hot: Path, price: int = 40) -> None:
-    """The fast store at hot, with the market heard from all through every session, five
-    minutes at a time, from July to November."""
+    """The fast store: the market heard from every five minutes, July to November."""
     sessions = (venues.hours("LSE", on) for on in venues.sessions("LSE", *SPAN))
     every = [hours.open + n * timedelta(minutes=5) for hours in sessions for n in range(102)]
     with writing(hot) as round_:
@@ -105,8 +102,7 @@ def fast_store(hot: Path, price: int = 40) -> None:
 
 
 def _desk(root: Path, fetch: Mock | None = None, **bars: Sequence[Bar]) -> tuple[Desk, Mock]:
-    """A desk of £4,750 whose kill switch was never drilled, a door that takes every message,
-    and the bars saved for its lines: SMGB's the store has parked."""
+    """A desk of £4,750, never drilled, its bars saved: SMGB's the store has parked."""
     lines, post = {"IITU": IITU, "AAPL": AAPL, "SMGB": SMGB, "VUAG": YARDSTICK}, Mock()
     lines |= {line.symbol: line for line in LINES if line.symbol in trend.INDEX.values()}
     post.side_effect = range(1, 99)
@@ -115,7 +111,6 @@ def _desk(root: Path, fetch: Mock | None = None, **bars: Sequence[Bar]) -> tuple
     index = {lines[name] for name in trend.INDEX.values()}
 
     def before(today: date) -> tuple[dict[Line, Sequence[Bar]], set[str]]:
-        """The index lines as the store kept them, up to the session before today."""
         return {
             ln: [b for b in series if b.day < today] if ln in index else series
             for ln, series in given.items()
@@ -142,7 +137,6 @@ def test_the_tests_desk_holds_each_venues_index_line(tmp_path: Path) -> None:
 
 
 def _step(patch: pytest.MonkeyPatch, desk: Desk, now: datetime, *answers: Said) -> list[bytes]:
-    """One step at a gateway that lists the desk's lines and answers each conversation in turn."""
     patch.setattr(listing, "read", lambda _, _door: LISTED)
     sent = _gateway(patch, [], *answers)
     running.step(desk, now)
@@ -150,7 +144,6 @@ def _step(patch: pytest.MonkeyPatch, desk: Desk, now: datetime, *answers: Said) 
 
 
 def _told(door: object) -> list[Any]:
-    """What a door of the desk's was given, in order: his words, or the days asked for."""
     assert isinstance(door, Mock)
     return [call.args[0] for call in door.call_args_list]
 
@@ -624,7 +617,6 @@ def test_the_days_rate_is_kept_at_its_first_record_and_later_steps_price_at_it(
 
 
 def test_the_fixtures_buys_clear_twice_their_round_trip_cost() -> None:
-    """The fixtures' dip gives a buy a real expected gain: no fixture buy is flagged thin."""
     order = Order(ID, IITU, 26, Decimal(36), Decimal(1), Decimal("32.4"))
     assert not orders.thin(order, orders.expected_gain(DIP, order))
 
@@ -632,9 +624,7 @@ def test_the_fixtures_buys_clear_twice_their_round_trip_cost() -> None:
 def test_a_line_the_check_names_is_refused_alone_and_every_other_line_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """7 Dec 07:15, VHYG: one line's difference refused every order. It is named once with the
-    check's words and parked; the day's check is clean enough for the rest (_clean), the line's
-    own orders are refused at the door (clearance.require); anyone else's order still stops all."""
+    """7 Dec 07:15, VHYG: one line's difference parks that line; a stranger's order stops all."""
     desk, _ = _desk(tmp_path)
     mine = "IITU: the desk's own stop resting at the broker is for 25, the desk's book 24"
     strange = f"IITU: an order resting at the broker to BUY 1, {clearance.NOT_OURS}"
@@ -693,8 +683,7 @@ def _alarms(desk: Desk) -> list[str]:
 def test_each_rsi_alarm_is_told_once_in_market_hours_and_never_stops_a_trade(
     tmp_path: Path,
 ) -> None:
-    """A planted rising day: each line's alarm goes once, across a restart, several in one message,
-    none when the market is shut, and a door that refuses is noted while the step goes on."""
+    """Each line's alarm goes once, none with the market shut, a refused one noted."""
     lines = [ln for ln in intraday.zoo_lines() if ln.venue == "LSE"][:2]
     now = venues.hours("LSE", date(2026, 12, 14)).open + timedelta(hours=4, minutes=5)
     desk, _ = _desk(tmp_path / "root")
@@ -723,8 +712,7 @@ def test_each_rsi_alarm_is_told_once_in_market_hours_and_never_stops_a_trade(
 def test_an_order_test_leftover_is_cancelled_by_the_days_first_step_before_any_order(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """An order test's own stop left resting on a line nobody holds: the desk's first step
-    cancels it, through the client that placed it, before the day's check, and says so."""
+    """An order test's own resting stop is cancelled before the day's check, and said."""
     from desk import conformance_parts
 
     desk, _ = _desk(tmp_path / "desk", IITU=FLAT_)
@@ -761,8 +749,7 @@ def test_an_order_test_leftover_is_cancelled_by_the_days_first_step_before_any_o
 def test_a_begun_order_test_is_left_alone_and_a_failed_connection_stops_no_round(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A run's record stands before its first order, so its orders are not cancelled; once it
-    has ended, a broker that will not answer is said, never raised."""
+    """A begun run's orders are left; a broker that will not answer is said, not raised."""
     desk_root, beside = tmp_path / "desk", tmp_path / clearance.BESIDE
     beside.mkdir()
     record = beside / f"trades-us-{MON:%Y%m%d-%H%M}.csv"
@@ -777,8 +764,7 @@ def test_a_begun_order_test_is_left_alone_and_a_failed_connection_stops_no_round
 def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_desks_first_step(  # noqa: E501 the card names this check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """15-18 Dec: the broker held 486 NVDA (a US run died after its fills) and 1 VUSA (a London
-    run died buying), no stop, no book: booked to the order test's own book, and said."""
+    """15-18 Dec: 486 NVDA and 1 VUSA held with no book: booked to the order test's book."""
     root, beside = tmp_path / "desk", tmp_path / clearance.BESIDE
     beside.mkdir()
     at, died = "2026-12-15T20:05:00+00:00", "20261214-zoo_conf4lse0857-VUSA"
@@ -795,3 +781,20 @@ def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_de
 
     assert book.positions(beside) == {"NVDA": 486, "VUSA": 1} and book.positions(root) == {}
     assert any("NVDA" in s and "486" in s for s in said) and any("VUSA" in s for s in said), said
+
+
+def test_go_flat_called_before_the_days_first_check_sells_on_that_same_step(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    desk, now = _desk(tmp_path)[0], MON.replace(hour=9, minute=5)
+
+    check = Mock(
+        side_effect=lambda r, at, _: clearance._keep(r, (Check(at, ()),)) or Check(at, ())  # noqa: SLF001
+    )
+    flat = Mock(side_effect=lambda r, *a: clearance.require(r, a[-1], "goflat", "IITU") or ["sold"])
+    kill.drill(tmp_path, now)
+    monkeypatch.setattr(clearance, "check", check)
+    monkeypatch.setattr("desk.goflat.step", flat)
+    monkeypatch.setattr("desk.rounds._round", Mock())
+    _step(monkeypatch, desk, now, *[[END]] * 12)
+    flat.assert_called_once()
