@@ -184,6 +184,16 @@ def test_a_junit_report_becomes_seconds_per_file(tmp_path: Path) -> None:
     assert json.loads(out.read_text(encoding="utf-8")) == {"test_a.py": 3.5, "test_b.py": 0.25}
 
 
+def test_a_green_share_that_ran_no_pytest_writes_no_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plan-only share runs 0 reader files, so no junit report: it must not crash (#6292)."""
+    out = tmp_path / "seconds.json"
+    monkeypatch.setenv("KESTREL2_SECONDS_OUT", str(out))
+    check._keep_seconds("2/16", [])
+    assert not out.exists()
+
+
 def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
     text = (check.ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
     shares = re.findall(r"- step: unit\n\s+shard: (\d+)/(\d+)\n", text)
