@@ -292,8 +292,7 @@ def _record(root: Path, file: str) -> str:
 
 
 def _fresh(root: Path, file: str, now: datetime) -> str:
-    """The record's last line, `Stale` if its own dated run is older than the cadence or carries
-    no date (never the file's touch time)."""
+    """The record's last line; `Stale` if its own run date (never the file's) is old or missing."""
     last = _record(root.parent / RECORD_HOMES[file], file)
     if last == "not run":
         return last
