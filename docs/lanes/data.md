@@ -710,3 +710,6 @@ Decided as the desk's mentor. The fill now counts 1m, 2m, five-minute and 10m. A
 
 ## 20 Dec: the held box data-quality-broker-silence
 Ruling taken under his standing words, "always go with recommended": "runner ops: claim gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b". No lane file changes for it here; it waits on that line.
+
+## 20 Dec: every short span is owed (data-greenkeeper-owes-every-short-span)
+#6321 already owes them; this adds the box's named test. A stale 1-minute span is asked and 2m and 10m are rolled from it, so they are no asks of their own. Five minutes is `five-minute` in the store, never `5m`. The pattern-15 line the held broker-silence box waits on is on main (14 Dec entry above), so nothing is left to do for it.
