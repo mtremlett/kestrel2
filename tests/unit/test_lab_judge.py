@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import functools
+import multiprocessing
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -695,22 +697,26 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
         assert (got == 20) is answer.passes and (got == 0) is not answer.passes, kind
 
 
+def _sized_and_broke(seed: int) -> tuple[bool, bool]:
+    """One planted thirty-year market sized on twenty years: sized, and did ten more break 15%?"""
+    days = judge_rung_luck.sign_book(make(seed, Plant(1.0, years=30)))[0].returns
+    sizing, lived = days[: 20 * YEAR], days[20 * YEAR :]
+    got = judge_rung_survival.named(judge_book.Book((), sizing), seed)
+    run = judge_survival.calm(lived)[None, :] * (got.size or 0.0)
+    return got.size is not None, not judge_survival.stays_inside(run, 0.15, 1.0)
+
+
 def test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on() -> None:
     """PF52 PF53 PF54 sized on twenty years and lived ten more with the edge halved, a true yearly
     1.0 falls past 15% in at most 30 of 200 and is given a size (PF52), set on the gain halved
     (PF53), read at the size named (PF54); the limit is his 4 Dec 15% below the high."""
     assert judge_rung_survival.FALL_LIMIT == 0.15
     assert "at most 15% below the high" in Path("docs/DECISIONS.md").read_text(encoding="utf-8")
-    broke = sized = 0
-    for seed in range(200):
-        world = make(seed, Plant(1.0, years=30))
-        days = judge_rung_luck.sign_book(world)[0].returns
-        sizing, lived = days[: 20 * YEAR], days[20 * YEAR :]
-        got = judge_rung_survival.named(judge_book.Book((), sizing), seed)
-        sized += got.size is not None
-        run = judge_survival.calm(lived)[None, :] * (got.size or 0.0)
-        broke += not judge_survival.stays_inside(run, 0.15, 1.0)
-    assert sized == 200 and broke <= 30, (sized, broke)
+    with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("spawn")) as pool:
+        answers = list(pool.map(_sized_and_broke, range(200)))
+    sized = sum(got for got, _ in answers)
+    broke = sum(out for _, out in answers)
+    assert len(answers) == sized == 200 and broke <= 30, (sized, broke)
     for mean, passed in ((0.00003, False), (0.0001, True)):
         book = judge_book.Book((), np.full(2 * YEAR, mean))
         assert judge_rung_survival.passes(book, 1) is passed, mean
