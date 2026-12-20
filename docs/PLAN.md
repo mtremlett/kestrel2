@@ -153,6 +153,12 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [x] **The tickers the operator named on 14 December are on the desk's list, priced on every span**
       {id: data-operator-tickers-14-dec; outcome: fl; evidence: his-2026-12-14; files: desk/lines.py, tests/unit/test_lines.py; check: tests/unit/test_lines.py::test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_with_why_not}
 
+- [ ] **A hole in the middle of a line's intraday history reads red and is filled** (his 20 Dec: "both databases hold all of the data ... including the company itself (ANT)").
+      Must be true: in both databases, a traded session missing between a line's first and newest short-span bar is red, filled from IBKR.
+      Seen failing: 20 Dec, both databases: US ANT holds 1m, 2m, 10m bars only from 14 Dec; GLD no five-minute bars May-Oct; all read green.
+      Done when: a planted week missing mid-history on one line's 1m span is red, naming line, span, first missing session; present, green. Model: sonnet.
+      {id: data-intraday-holes-mid-history-red; outcome: fl; goal: enabler; evidence: his-2026-12-20; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_a_week_missing_mid_history_on_a_lines_one_minute_span_is_red_naming_its_first_missing_session}
+
 - [x] **The data hover says UNKNOWN when the broker cannot be reached**
       {id: data-hover-unknown; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_an_unreachable_broker_makes_the_hover_unknown_never_fresh}
 
@@ -300,13 +306,7 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
       {id: data-lifecycle; files: desk/lifecycle.py, tests/unit/test_lifecycle.py; after: data-isa-twins; check: tests/unit/test_lifecycle.py::test_an_issuer_closure_on_a_held_line_raises_an_alert}
 - [x] Disk watched; old research files roll off by rule (OPS-07)
       {id: data-disk-rolloff; files: desk/quality.py, tests/unit/test_quality*.py}
-- [x] Old research files with no byte twin in the store are checked row by row against market.db before any
-      roll-off (carved from data-disk-rolloff, coordinator 173): a file whose every row the store holds is listed
-      as safe to roll; any other is kept and named. Deletion beyond byte twins keeps his wait. Gate, written
-      first: a file with no byte twin whose rows the store holds is listed safe; one with a row the store lacks
-      is kept and named
-      Built (#2297, R-RUNNER-523): `quality.rolloff_rows` lists a CSV of daily bars whose rows the store holds as safe to roll, any other file kept; parquet stores always kept. `quality rolloff-rows <folder>` writes the list to `rolloff_rows.json` in the data home (#2409); its check verified on main bbe8c837 by coordinator 281. The runner job that reads it is runner work, outside this repository.
-      Built (#2409): the command writes `rolloff_rows.json` atomically; remains: the runner job that calls it.
+- [x] Old research files with no byte twin in the store are checked row by row against market.db before any roll-off
       {id: data-rolloff-rows; files: desk/quality.py, tests/unit/test_quality*.py; after: data-disk-rolloff; check: tests/unit/test_quality.py::test_rolloff_rows_writes_its_list_where_the_runner_job_reads_it}
 - [x] **IBKR's capacity, no new spend, 10% kept spare** (DAT-01 DAT-05)
       {id: data-ibkr-capacity; files: desk/keeper.py, tests/unit/test_keeper*.py, desk/keeper_live.py; after: data-broker-bars; check: tests/unit/test_keeper_pace.py::test_a_polled_round_at_its_floor_asks_every_polled_line_his_ten_too}
