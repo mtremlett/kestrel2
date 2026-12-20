@@ -195,3 +195,10 @@ def test_the_price_now_says_sell_all_at_tp3_and_never_again_a_third_already_take
     taken = plan(LINE, held, _bars(highs={35: str(p.tps[0])}) + [_bars()[-1]])
     assert not isinstance(taken, str) and taken.reached == 1
     assert state(taken, taken.tps[0]) == "TP1 taken: hold to TP2"
+
+
+def test_after_tp3_is_taken_the_price_now_still_says_sell_all() -> None:
+    held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
+    p = plan(LINE, held, _bars(highs={35: "130"}))
+    assert not isinstance(p, str) and p.reached == 3
+    assert state(p, p.tps[2] - 1) == "AT TP3: sell all"
