@@ -199,3 +199,39 @@ def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
     shares = re.findall(r"- step: unit\n\s+shard: (\d+)/(\d+)\n", text)
     assert sorted(int(n) for n, _ in shares) == list(range(1, 17)), f"unit shares {shares}"
     assert {total for _, total in shares} == {"16"}, f"unit shares {shares}"
+
+
+def _over(node: str, seconds: str) -> str:
+    return (
+        f"{node} took {seconds} s, over the unit test ceiling of 200 s "
+        "(BUDGET.json max_seconds_per_unit_test): cut it, never raise it"
+    )
+
+
+def test_a_ship_red_only_on_the_ceiling_retimes_each_case_alone_and_says_both_times() -> None:
+    a = "tests/unit/test_lab_judge.py::test_a_slow_case"
+    b = "tests/unit/test_lab_walk.py::test_another_slow_case"
+    out = "\n".join(
+        [
+            "=================== FAILURES ===================",
+            _over(a, "221.4"),
+            _over(b, "411.0"),
+            "=========== short test summary info ============",
+            f"FAILED {a}",
+            f"FAILED {b}",
+            "2 failed, 90 passed in 430.2s",
+        ]
+    )
+    lines = check.retimed(out, {a: 61.0, b: 140.5}.__getitem__, 200.0)
+    assert lines is not None and len(lines) == 2
+    assert any(a in x and "221.4" in x and "61.0" in x for x in lines)
+    assert any(b in x and "411.0" in x and "140.5" in x for x in lines)
+    assert check.retimed(out, {a: 61.0, b: 205.0}.__getitem__, 200.0) is None
+    ran: list[str] = []
+    other = out + "\nFAILED tests/unit/test_lab_judge.py::test_a_wrong_answer"
+
+    def alone(node: str) -> float:
+        ran.append(node)
+        return 1.0
+
+    assert check.retimed(other, alone, 200.0) is None and ran == []
