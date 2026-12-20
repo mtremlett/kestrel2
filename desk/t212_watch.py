@@ -22,7 +22,7 @@ from desk.lines import POLLED_LINES, Line
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
-from desk.t212_track import Plan, live, plans, shown
+from desk.t212_track import Plan, live, plans, shown, state
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -104,11 +104,11 @@ def states(
                 f"T212 STOP: {h.ticker} {shown(price, u)} at or under"
                 f" its stop {shown(p.stop, u)}: sell"
             )
-        for n, tp in enumerate(p.tps, 1):
-            if price >= tp:
-                out[f"{h.isin} tp{n}"] = (
-                    f"T212 TP{n}: {h.ticker} {shown(price, u)} reached TP{n} {shown(tp, u)}"
-                )
+        hit = sum(price >= tp for tp in p.tps)
+        if hit > p.reached:  #: a take-profit not yet taken: told as the plan says to act on it
+            out[f"{h.isin} tp{hit}"] = (
+                f"T212 TP{hit}: {h.ticker} {shown(price, u)}: {state(p, price)}"
+            )
         out.update(crossings(p, price, lines[h.isin], read))
     return out
 

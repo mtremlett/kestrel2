@@ -110,6 +110,9 @@ def test_each_new_state_is_told_once_and_again_only_after_it_has_cleared(tmp_pat
     assert look(15, 100, 35) == []  #: cleared, not told
     spans["15m"] = _bars(range(130, 100, -1))
     assert len(look(15, 100, 40)) == 2  #: a new crossing, told again
+    del spans["15m"]
+    tp = look(15, 113, 42)
+    assert tp == ["T212 TP3: TST £113.00: AT TP3: sell all"], tp
     assert look(0, 100, 45) == ["T212 FILL: TST no longer held"]
 
 
