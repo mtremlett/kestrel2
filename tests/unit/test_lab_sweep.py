@@ -344,3 +344,17 @@ def test_a_pass_whose_commit_cannot_be_read_is_logged_all_the_same(
     assert refused["ran"] == raised["ran"] == 1
     assert refused["commit"].startswith("unknown: fatal")
     assert raised["commit"] == "unknown: no git"
+
+
+def test_a_grid_pass_calls_no_variant_maker_and_still_writes_its_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The old ladder is stopped: a pass builds no variants for it, and ends on its count."""
+    called: list[object] = []
+    done = sweep.Pass(tune.Report("", "", 0, 0, (), 0, 0, 0.0, 0.0, 0), 0, 0, 0, 0, 0)
+    monkeypatch.setattr(sweep, "run", lambda *_, **__: done)
+    monkeypatch.setattr(sweep, "declared", tuple)
+    monkeypatch.setattr("lab.chain.main", called.append)
+    sweep.main([str(tmp_path)] * 3)
+    assert not called, "the grid pass still runs the old ladder's variant maker"
+    assert '"died": []' in capsys.readouterr().out.splitlines()[-1]
