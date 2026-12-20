@@ -785,16 +785,15 @@ def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_de
 def test_go_flat_called_before_the_days_first_check_sells_on_that_same_step(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    desk, now = _desk(tmp_path)[0], MON.replace(hour=9, minute=5)
+    desk, now, sold = _desk(tmp_path)[0], MON.replace(hour=9, minute=5), list[datetime]()
 
-    def check(r: Path, at: datetime, _: object) -> Check:
-        clearance._keep(r, (Check(at, ()),))  # noqa: SLF001
-        return Check(at, ())
+    def flat(r: Path, *a: Any) -> None:
+        clearance.require(r, a[-1], "goflat", "IITU")  # refused: raises, and nothing is sold
+        sold.append(a[-1])
 
-    flat = Mock(side_effect=lambda r, *a: clearance.require(r, a[-1], "goflat", "IITU"))
     kill.drill(tmp_path, now)
-    monkeypatch.setattr(clearance, "check", check)
+    monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account((), ()))
     monkeypatch.setattr("desk.goflat.step", flat)
     monkeypatch.setattr("desk.rounds._round", Mock())
     _step(monkeypatch, desk, now, *[[END]] * 12)
-    flat.assert_called_once()
+    assert sold == [now]
