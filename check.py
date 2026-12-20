@@ -147,7 +147,7 @@ def ship(
     if check(changed_steps(paths)):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines]) + "\n"
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
@@ -168,9 +168,17 @@ def _do(command: list[str]) -> None:
 
 
 def _check(steps: list[Step]) -> int:
+    """The --changed check; red only on the unit step's time ceiling, each case is timed alone."""
     results: list[tuple[str, int, float]] = []
     _steps(steps, results)
-    return _report(results)
+    red = _report(results)
+    if red and [n for n, code, _ in results if code] == ["unit"]:
+        budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+        lines = retimed(SAID.get("unit", ""), _alone, float(budget["max_seconds_per_unit_test"]))
+        RETIMED.extend(lines or [])
+        print(*(lines or ["  a ceiling case was over alone too, or another test failed"]), sep="\n")
+        return 0 if lines else red
+    return red
 
 
 def _git(*args: str) -> list[str]:
@@ -335,10 +343,47 @@ def turn() -> Iterator[None]:
 
 
 def run(name: str, command: list[str]) -> tuple[str, int, float]:
+    """One step; the unit step's output is also kept in SAID, for `retimed` to read."""
     started = time.monotonic()
     tool = [sys.executable, "-m", *command] if command[0] != sys.executable else command
-    result = subprocess.run(tool, cwd=ROOT, check=False)  # noqa: S603
+    keep = name == "unit"
+    result = subprocess.run(tool, cwd=ROOT, check=False, capture_output=keep, text=keep)  # noqa: S603
+    if keep:
+        print(result.stdout, result.stderr, sep="\n")
+        SAID[name] = result.stdout
     return name, result.returncode, time.monotonic() - started
+
+
+SAID: dict[str, str] = {}  #: the unit step's output, kept by `run`
+RETIMED: list[str] = []  #: the lines `_check` wrote of tests shipped on their time alone
+OVER = re.compile(r"^(\S+::\S+) took ([\d.]+) s, over the unit test ceiling", re.MULTILINE)
+
+
+def retimed(out: str, alone: Callable[[str], float], ceiling: float) -> list[str] | None:
+    """RB-286: a unit run red only for tests over the time ceiling on a loaded PC. Each is timed
+    again alone; the lines naming both times when every one is under the ceiling, else None. A
+    failure of any other kind re-runs nothing. GitHub's check still judges every test."""
+    failed = re.findall(r"^FAILED (\S+)", out, re.MULTILINE)
+    loaded = dict(OVER.findall(out))
+    if not failed or any(node not in loaded for node in failed):
+        return None
+    lines = []
+    for node in dict.fromkeys(failed):
+        took = alone(node)
+        if took > ceiling:
+            return None
+        lines.append(
+            f"{node}: {loaded[node]} s under load, {took:.1f} s alone (ceiling {ceiling:g} s)"
+        )
+    return lines
+
+
+def _alone(node: str) -> float:
+    """One test's seconds run on its own; a failure alone counts as endless."""
+    started = time.monotonic()
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", node]
+    done = subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603
+    return time.monotonic() - started if done.returncode == 0 else float("inf")
 
 
 def judge(report: Path) -> tuple[int, int, list[str]]:
