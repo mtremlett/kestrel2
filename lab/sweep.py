@@ -55,7 +55,7 @@ from functools import lru_cache, partial
 from pathlib import Path
 from typing import IO, Any
 
-from desk import archive, bars, venues
+from desk import archive, bars, supervisor, venues
 from desk.lines import NO_TAX, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS
@@ -274,10 +274,9 @@ def fresh(root: Path, kept: Path, data: Path, limit: timedelta = LIMIT) -> dict[
 
 
 def behind(home: Path) -> dict[str, str] | None:
-    """Brings the clone at home forward to origin's main, then None: a pass runs the code at
-    its own home (the week's clone ran pre-#1210 code and failed 2,810 cells an hour), and
-    main moves every ten minutes, so a clone only checked went stale within the week's first
-    hour (R-RUNNER-582). The error, by name, when it cannot be brought forward."""
+    """Brings the clone at home forward to origin's main, then None, or the error by name: a pass
+    runs its own home's code, and a clone only checked went stale within the week's first hour
+    (R-RUNNER-582)."""
     git = ["git", "-C", str(home)]
     subprocess.run([*git, "fetch", "--quiet", "origin", "main"], check=True)  # noqa: S603
     merge = [*git, "merge", "--ff-only", "--quiet", "origin/main"]
@@ -298,11 +297,10 @@ def week(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     wait: Callable[[float], None] = time.sleep,
 ) -> None:
-    """Pass after pass, one starting each PAUSE, or as the last ends if that is later, until
-    one has ended that many days after the first began: so a week nothing stops shows its
-    whole length in its log, from its first pass's start to its last one's end. Each pass
-    is a line of that log in data, with its count or its error. A pass that fails, or raises
-    (the week stopped unlogged between 15 and 21 November), is logged and the week carries on."""
+    """Pass after pass, one starting each PAUSE, or as the last ends if later, until one ends
+    that many days after the first began, so a week nothing stops shows its whole length in its
+    log. Each pass is a line of that log in data: the commit it ran on, and its count or error.
+    A pass that fails, or raises, is logged and the week carries on."""
     end: datetime | None = None
     while True:
         started = clock()
@@ -312,18 +310,22 @@ def week(
         except Exception as error:  # noqa: BLE001 - a pass that raises is logged, not the week's end
             counts = {"error": f"{type(error).__name__}: {error}"}
         ended = clock()
+        try:  # read after once(), which moves the clone
+            head = supervisor.git(("git", "-C", str(HOME), "rev-parse", "HEAD"))
+            commit = "unknown: " + head.stderr.strip() if head.returncode else head.stdout.strip()
+        except (OSError, subprocess.SubprocessError) as error:
+            commit = f"unknown: {error}"
         times = {"started": started.isoformat(), "ended": ended.isoformat()}
         with (data / WEEK).open("a", encoding="utf-8") as log:
-            log.write(json.dumps({**times, **counts}) + "\n")
+            log.write(json.dumps({**times, "commit": commit, **counts}) + "\n")
         if ended >= end:
             return
         wait(max(0.0, (started + PAUSE - ended).total_seconds()))
 
 
 def unbroken(data: Path) -> timedelta:
-    """The longest the week's log shows the grid running without stopping: from one pass's
-    start to a later one's end, where no pass failed or ended holding no cell, and none
-    started more than a PAUSE after the one before it ended."""
+    """The longest the log shows the grid unbroken: a pass's start to a later one's end, none
+    failed or holding no cell, none started over a PAUSE after the one before it ended."""
     best, last = timedelta(0), datetime.min.replace(tzinfo=UTC)
     first: datetime | None = None  #: where the run now being read began
     for row in batch.rows(data / WEEK):
@@ -338,8 +340,7 @@ def unbroken(data: Path) -> timedelta:
 
 
 def workers(now: datetime) -> int:
-    """Threads for a pass: all but one of the PC's while London is shut, all but two while
-    its session is open (one calendar, desk.venues); never fewer than one."""
+    """Threads for a pass: all but one while London is shut, two while open; at least one."""
     free = 2 if venues.open_at("LSE", now) else 1
     return max(1, (os.cpu_count() or 2) - free)
 
