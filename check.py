@@ -432,10 +432,14 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]) -> None:
-    """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run."""
+    """A green unit shard writes its seconds per file to KESTREL2_SECONDS_OUT, for the next run.
+
+    A plan-only share runs no pytest, so it has no junit report and writes nothing (#6284).
+    """
     report = os.environ.get("KESTREL2_SECONDS_OUT")
-    if shard_given and report and all(rc == 0 for _, rc, _ in results):
-        write_seconds(Path(f"{report}.xml"), Path(report))
+    junit = Path(f"{report}.xml")
+    if shard_given and report and junit.exists() and all(rc == 0 for _, rc, _ in results):
+        write_seconds(junit, Path(report))
 
 
 def _steps(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
