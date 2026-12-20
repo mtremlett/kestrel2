@@ -354,6 +354,7 @@ def test_a_grid_pass_calls_no_variant_maker_and_still_writes_its_count(
     done = sweep.Pass(tune.Report("", "", 0, 0, (), 0, 0, 0.0, 0.0, 0), 0, 0, 0, 0, 0)
     monkeypatch.setattr(sweep, "run", lambda *_, **__: done)
     monkeypatch.setattr(sweep, "declared", tuple)
+    monkeypatch.setattr("lab.tune.windows", object)  # Linux refuses a pass: no Job Object
     monkeypatch.setattr("lab.chain.main", called.append)
     sweep.main([str(tmp_path)] * 3)
     assert not called, "the grid pass still runs the old ladder's variant maker"
