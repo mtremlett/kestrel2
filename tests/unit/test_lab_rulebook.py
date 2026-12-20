@@ -276,3 +276,20 @@ def test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twi
     (folder / "a.toml").write_text(first, "utf-8")
     with pytest.raises(ValueError, match="named twice"):
         rulebook.specs(book)
+
+
+def test_no_trading_rule_is_written_outside_the_places_strategies_live(tmp_path: Path) -> None:
+    assert hasattr(rulebook, "strays"), "nothing looks for a rule written outside its home"
+    assert rulebook.strays(Path(rulebook.__file__).parents[1]) == ()
+    rule = "class Mine:\n    def step(self, bar, holding):\n        return holding\n"
+    (tmp_path / "desk").mkdir()
+    (tmp_path / "lab").mkdir()
+    for name in (
+        "desk/day.py",
+        "lab/sweep.py",
+        "desk/strategy.py",
+        "desk/eponymous_mine.py",
+        "lab/spec.py",
+    ):
+        (tmp_path / name).write_text(rule, encoding="utf-8")
+    assert rulebook.strays(tmp_path) == ("desk/day.py:Mine", "lab/sweep.py:Mine")
