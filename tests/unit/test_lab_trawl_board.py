@@ -179,6 +179,12 @@ def _world(symbol: str, mean: float, seed: int, rule: str = "r") -> Verdict:
     return rung.verdict(key, priced)
 
 
+def _held(_line: Line) -> list[tuple[date, float]]:
+    """A line that goes nowhere over `_world`'s ten years, from the day before them."""
+    days = (date(2009, 12, 31) + timedelta(n) for n in range(10 * 365 + 1))
+    return [(day, 1.0) for day in days if day.weekday() < 5]
+
+
 def _at_each(book: Verdict) -> dict[Setting, Verdict]:
     """The same book as each setting's own cell (a setting has a cell of its own)."""
     return {
@@ -372,11 +378,11 @@ def test_the_board_read_back_from_the_winners_journals_is_the_same_file(
     reads: Counter[Path] = Counter()
     real = trawl_board.outcomes
     monkeypatch.setattr(trawl_board, "outcomes", lambda p: (reads.update([p]), real(p))[1])
-    trawl.board(book, planned.cells, register, kept, crowned(), (), taken)
+    trawl.board(book, planned.cells, register, kept, crowned(), (), taken, holding=_held)
     pooled_way, twice = (tmp_path / BOARD).read_bytes(), dict(reads)
     reads.clear()
     monkeypatch.setattr(trawl_board, "Pool", _Held)
-    trawl.board(book, planned.cells, register, kept, crowned(), (), taken)
+    trawl.board(book, planned.cells, register, kept, crowned(), (), taken, holding=_held)
     assert pooled_way == (tmp_path / BOARD).read_bytes()
     assert json.loads(pooled_way)["generic"], "a winning pooled row is the one that reads back"
     stops = {c.strategy.partition("|")[2] for cells in planned.cells.values() for c in cells}
@@ -425,7 +431,7 @@ def test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it(
         return made
 
     crowned = (passes, _walks, lambda v: v, lambda _l: (_walks, lambda v: v))
-    trawl.board(book, planned.cells, register, kept, crowned, (), taken)
+    trawl.board(book, planned.cells, register, kept, crowned, (), taken, holding=_held)
     assert alive == [0] * len(lines)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert [(w["line"], w["kind"]) for w in board["generic"]] == [("ALL", "generic")]

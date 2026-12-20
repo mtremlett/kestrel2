@@ -645,3 +645,14 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   job with its clone brought up to current main, then re-date grid-week's wait to the restart plus
   seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to
   runner ops.
+
+- 2026-12-20, grid-trawl-winner-beats-holding-recut: a ticker's winner is compared with holding its
+  own line by Hansen's test, over every setting of every stop it was picked from. Each trade's gain
+  falls on the day it sold, holding is the line's daily change in pounds, holding's own costs are
+  left out (so holding is the harder to beat). The pooled `generic` rows have no single line and are
+  not asked: options were to ask them against an average of their lines, or leave them (chosen:
+  the card says "its own line"). The test's arithmetic moved to numpy, same draws. The ruling
+  handed with it (his "please always go with recommended to avoid waiting for me to attend":
+  restart the grid week job with its clone brought up to current main, then re-date grid-week's wait
+  to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim:
+  not done here, left to runner ops.
