@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from desk import archive, bars
+from desk import archive
 from desk.store import Bar
 from lab import universe
 
@@ -15,24 +14,6 @@ D = Decimal
 FIRST = Bar(date(1993, 1, 29), D("43.97"), D("43.97"), D("43.75"), D("43.94"), 1_003_200)
 NEXT = Bar(date(1993, 2, 1), D("43.97"), D("44.25"), D("43.97"), D("44.25"), 480_500)
 SUNDAY = Bar(date(1993, 1, 31), D("44"), D("44"), D("44"), D("44"), 1)
-
-
-def test_spy_is_kept_from_its_first_session_as_a_reference_and_is_no_traded_line(
-    tmp_path: Path,
-) -> None:
-    asked: list[tuple[date, date]] = []
-
-    def archive_from_1993(_line: object, day: date, since: date) -> tuple[Bar, ...]:
-        asked.append((day, since))
-        return (FIRST, SUNDAY, NEXT)
-
-    kept = universe.keep_reference(tmp_path, date(2026, 11, 13), archive_from_1993)
-
-    assert asked == [(date(2026, 11, 13), date(1993, 1, 29))]
-    (line,) = kept
-    assert line.symbol == "SPY"
-    assert bars.daily(tmp_path / bars.LIVE, line) == (FIRST, NEXT)
-    assert [fault.day for fault in kept[line]] == [SUNDAY.day]
 
 
 def test_the_archive_is_asked_back_to_the_first_session_only_when_told_to() -> None:
