@@ -31,7 +31,7 @@ from pathlib import Path
 from desk import archive, bars, store
 from desk.bars import Source
 from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, TAG, Line, one_each
-from desk.store import Bar, Fault, Parked
+from desk.store import Bar, Parked
 from lab import universe_history
 from lab.universe_parts import BROAD as BROAD
 from lab.universe_parts import HEAVY as HEAVY
@@ -197,8 +197,6 @@ RUSSELL = _lines(
 #: Markets Growth & Income: real London trusts, but no broker name on record for either).
 #: Likewise America's BLFS and TCBI (no contract at the broker), and CWEN-A, Clearway's class A,
 #: for which the broker names none; its class C, CWEN, stays (O75, 29 Nov: EPON lost them silently).
-#: LPLA (LPL Financial) and SMH (the US fund) are left out: the master holds those tickers as
-#: another venue's lines (a leveraged platinum note, VanEck in dollars): one ticker, one line.
 NO_DEFINITION = "no security definition at the broker, 29 Nov"
 RETIRED = {sym: NO_DEFINITION for sym in ("IAD", "JMGI", "BLFS", "CWEN-A", "TCBI")}
 FTSE350 = _lines(
@@ -348,22 +346,6 @@ def disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str
         for fact in ("venue", "currency", "leverage")
         if getattr(line, fact) != getattr(held[line.symbol], fact)
     )
-
-
-def keep_reference(
-    root: Path,
-    day: date,
-    ask: Callable[..., tuple[Bar, ...]] = archive.fetch,
-) -> dict[Line, tuple[Fault, ...]]:
-    """Fetch each reference series from the archive's reach back to its first session, before
-    day, and keep it in the long database beside the live file at root as traded, with the
-    faults found."""
-    return {
-        line: archive.keep_reference(
-            root / bars.LIVE, line, ask(line, day, since=archive.REFERENCE_SINCE)
-        )
-        for line in REFERENCE
-    }
 
 
 #: The ten funds the four strategies are scored on: the US fund of each kind in BROAD.
