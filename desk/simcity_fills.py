@@ -13,7 +13,7 @@ import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
 from functools import partial
 from pathlib import Path
@@ -34,6 +34,18 @@ _MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
 _RESENT = re.compile(r"-r\d+$")  #: the resend suffix of an order id
 #: The paper capital from each day on: 10,000 until his 4 Dec ruling (O233) landed on the 5th.
 CAPITALS = {date.min: Decimal(10_000), date(2026, 12, 5): command.CAPITAL}
+
+
+@dataclass(frozen=True)
+class Rules:
+    """Each newer stop rule's first day: a stop set before it is held to the rule of its own."""
+
+    zoo_atr: date = date.min  #: a zoo buy rests 2 ATR under, the floor before it (money-zoo-stops)
+    lock: date = date.min  #: a raised desk stop may be the gain's lock (STP-03)
+
+
+#: The days the desk's own ledger met each rule.
+RULES = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13))
 
 
 @dataclass(frozen=True)
@@ -62,26 +74,29 @@ def replay(
     unjudged: list[str] | None = None,
     capitals: Mapping[date, Decimal] | None = None,
     kept: Mapping[tuple[date, str], Decimal] | None = None,
+    rules: Rules | None = None,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its levels, "<buy>-stop"), decided
     again from the bars before its day with the book the fills before it left; a zoo intraday buy
     from `sessions` up to its bar; a buy-back (orders.BUYBACK) must leave its line flat. `read`:
     each zoo order's decision bar close as kept (book.chains): a bar rewritten since is named, a
     five-minute buy with none kept goes to `unjudged`. Each buy is sized with its day's capital
-    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`."""
+    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`. A stop is
+    held to the rule of its own day (`rules`; with none, today's on every day)."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
+    rules = rules or Rules()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
         name = orders.strategy_of(f.order_id)
         sized, fx = _of_day(f.day, room, rates, capitals, kept)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _zoo_daily(f, name, before, stops, zoo, fx, read or {})
+            found += _zoo_daily(f, name, before, stops, zoo, fx, read or {}, rules)
             holders.setdefault(f.symbol, name)
         elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
             if _kept(f, read, unjudged):
-                found += _intraday(f, name, sessions, stops, mine, read or {})
+                found += _intraday(f, name, sessions, stops, mine, read or {}, rules)
             holders.setdefault(f.symbol, name)
         elif (
             f.quantity > 0
@@ -93,7 +108,7 @@ def replay(
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
             own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
             found += _one(f, name, before, stops, own, holders, sized, fx)
-            found += _moved(f, archive, stops)
+            found += _moved(f, archive, stops, rules)
             holders.setdefault(f.symbol, name)
         if orders.is_zoo(f.order_id):
             zoo = _with(zoo, f)
@@ -169,6 +184,7 @@ def _zoo_daily(
     zoo: Mapping[str, int],
     rates: Mapping[str, Decimal],
     read: Mapping[str, Decimal],
+    rules: Rules,
 ) -> list[Mismatch]:
     """One zoo daily buy decided again as day_zoo._zoo_buy did: the rule's own run over its line,
     one share on the zoo's own allowance (ZOO_DAY), counted against the zoo's own holdings and
@@ -196,8 +212,8 @@ def _zoo_daily(
         return differs("refusal", "bought", refused)
     if f.quantity != 1:
         return differs("size", f.quantity, 1)
-    first = _first(f, stops)
-    return differs("stop", first, level) if first is not None and first != level else []
+    first, due = _first(f, stops), _zoo_due(f, line, level, rules)
+    return differs("stop", first, due) if first is not None and first != due else []
 
 
 def _kept(f: Fill, read: Mapping[str, Decimal] | None, unjudged: list[str] | None) -> bool:
@@ -216,6 +232,7 @@ def _intraday(
     stops: Mapping[str, Decimal],
     held: Mapping[str, str],
     read: Mapping[str, Decimal],
+    rules: Rules,
 ) -> list[Mismatch]:
     """One zoo buy decided again as bar_rounds decided it: the rule worked up its line's session
     to the bar its id names, the position read from `held`; one share, its stop the zoo's level
@@ -243,16 +260,23 @@ def _intraday(
         return differs("signal", Action.BUY.name, decision.action.name)
     if f.quantity != 1:  #: the zoo buys one share (bar_rounds._rule_round)
         return differs("size", f.quantity, 1)
-    level, due = _first(f, stops), orders.zoo_level(line, seen[-1].close, seen)
+    wide = orders.zoo_level(line, seen[-1].close, seen)
+    level, due = _first(f, stops), _zoo_due(f, line, wide, rules)
     return differs("stop", level, due) if level is not None and level != due else []
 
 
+def _zoo_due(f: Fill, line: Line, wide: Decimal, rules: Rules) -> Decimal:
+    """The stop a zoo buy of its day rests at: `wide` (2 ATR), the floor under its fill before."""
+    return wide if f.day >= rules.zoo_atr else orders.stop_under(line, f.price)
+
+
 def _moved(
-    f: Fill, archive: Mapping[Line, Sequence[Bar]], stops: Mapping[str, Decimal]
+    f: Fill, archive: Mapping[Line, Sequence[Bar]], stops: Mapping[str, Decimal], rules: Rules
 ) -> list[Mismatch]:
     """A desk buy's stop raised since (`<id>-trail`) is the level the stop rule reaches on some
     session after the buy, decided again from the bars to that session: the chandelier or the gain's
-    lock over the level under the fill. A raised level no session reaches is named, a moved stop."""
+    lock (from `rules.lock` on, the day the stop moves being the next session's) over the level
+    under the fill. A raised level no session reaches is named, a moved stop."""
     kept = stops.get(f"{f.order_id}-stop")
     if kept is None or f"{f.order_id}-trail" not in stops:
         return []
@@ -260,9 +284,12 @@ def _moved(
     if line is None:
         return [Mismatch(f.execution_id, "stop move", str(kept), "no bars of its line")]
     floor, bars = orders.stop_under(line, f.price), archive[line]
+    days = [b.day for b in bars[1:]] + [b.day + timedelta(days=1) for b in bars[-1:]]
     reached = {
-        max(x for x in (floor, restop.chandelier(line, seen, f.day), _lock(f, seen)) if x)
-        for i in range(len(bars))
+        max(
+            x for x in (floor, restop.chandelier(line, seen, f.day), _lock(f, seen, on, rules)) if x
+        )
+        for i, on in zip(range(len(bars)), days, strict=True)
         if bars[i].day > f.day and (seen := bars[: i + 1])
     }
     return (
@@ -272,9 +299,10 @@ def _moved(
     )
 
 
-def _lock(f: Fill, seen: Sequence[Bar]) -> Decimal | None:
-    """The gain's lock on the session's close (restop.locked), the buy price being the fill's."""
-    return restop.locked(f.price, seen[-1].close)
+def _lock(f: Fill, seen: Sequence[Bar], on: date, rules: Rules) -> Decimal | None:
+    """The gain's lock on the session's close (restop.locked), the buy price being the fill's; none
+    for a move made on `on`, before the lock's first day."""
+    return restop.locked(f.price, seen[-1].close) if on >= rules.lock else None
 
 
 def _first(f: Fill, stops: Mapping[str, Decimal]) -> Decimal | str | None:
@@ -303,6 +331,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         unjudged=unjudged,
         capitals=CAPITALS,
         kept=book.rates_kept(root),
+        rules=RULES,
     )
     lines = [m.words() for m in found] + [
         f"fill {i}: not judged, no decision bar kept" for i in unjudged
