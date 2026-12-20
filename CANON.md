@@ -52,6 +52,8 @@ a new rule replaces or merges one, or becomes a check. The first desk forgot 56 
   contract test of the component it broke — no test-per-bug piles.
 - Fast and deterministic: no network, no real external systems, a fixed clock and seeds,
   tiny committed synthetic fixtures. Fakes only at adapter boundaries.
+- **Sizes** (his 20 Dec, O573): a small test is one process, no disk or network, a tiny known-answer series, seconds; a large one
+  (many markets, a rung's power) runs on its own schedule, never inside every unit run. A proof is a pure function of its code: kept by that code's hash and read, never re-proven per process (pattern 34). Check: the unit time ceiling, falling only (`test_workflow.py`).
 - A flaky test is a bug. Fix its root cause before other work. Never rerun until green.
 - **Never** delete, skip, weaken or loosen a test to get green; never change tool
   configuration, a threshold or an ignore list to pass; never hardcode a result or
@@ -84,22 +86,15 @@ a new rule replaces or merges one, or becomes a check. The first desk forgot 56 
   document set; editing many files to fix one bug before finding the mechanism.
 
 ## A6. Workflow
-**Ready** means: a requirement id, acceptance criteria in business terms, the exact
-files, and the failing test that will prove it; at most ten minutes of work.
+**Ready** means: a requirement id, acceptance criteria in business terms, the exact files, and the failing test that will prove it; at most ten minutes of work.
 1. **Understand.** Read the relevant code and tests. Restate the goal in plain English.
 2. **Plan.** Files to change, the mechanism, everything downstream, tests to add.
-3. **Test first.** Write the scene or contract test and watch it fail for the right
-   reason. For pure restructuring, confirm the tests already cover the behaviour.
+3. **Test first.** Write the scene or contract test and watch it fail for the right reason. For pure restructuring, confirm the tests already cover the behaviour.
 4. **Change.** The smallest change, at the source.
-5. **Verify.** The inner loop is the fast check plus the card's tests; then push and read
-   GitHub's whole check. Run the whole check on the PC only to chase a red.
-6. **Review.** An independent reviewer that never saw the reasoning, for every money-path
-   and ladder change. Fix every blocking finding.
-7. **Commit** one logical change, prefixed `feat`, `fix`, `refactor`, `test`, `docs` or
-   `chore`, saying what and why; **record** STATUS, PLAN, DECISIONS or FAILURE_PATTERNS.
-**Done** means: the whole check green on GitHub and its output read, tests seen failing
-first, the outcome seen where it lands (a job's real result, never its exit code), the
-box ticked, and a plain-English report. Never declare done without both.
+5. **Verify.** The inner loop is the fast check plus the card's tests; then push and read GitHub's whole check. Run the whole check on the PC only to chase a red.
+6. **Review.** An independent reviewer that never saw the reasoning, for every money-path and ladder change. Fix every blocking finding.
+7. **Commit** one logical change, prefixed `feat`, `fix`, `refactor`, `test`, `docs` or `chore`, saying what and why; **record** STATUS, PLAN, DECISIONS or FAILURE_PATTERNS.
+**Done** means: the whole check green on GitHub and its output read, tests seen failing first, the outcome seen where it lands (a job's real result, never its exit code), the box ticked, and a plain-English report. Never declare done without both.
 
 ## A7. Prove the guard, never trust it
 A guard nobody has seen fail is a guard nobody has tested. **Every guard is driven
@@ -108,16 +103,14 @@ mistake, the test that caught it — is recorded in `docs/DECISIONS.md`. **A who
 escape hatch is not a guard** (failure pattern 1).
 
 ## A8. Stop rules, and scope
-- **Two failed attempts at one problem: stop**, and never retry a failing command
-  unchanged. Record what was learned, propose a different approach or ask.
-- **A passing scene fails: stop everything else and restore it.** If one attempt does not
-  fix it, revert the commit that broke it. Never repair forward on a broken tree.
+- **Two failed attempts at one problem: stop**, and never retry a failing command unchanged. Record what was learned, propose a different approach or ask.
+- **A passing scene fails: stop everything else and restore it.** If one attempt does not fix it, revert the commit that broke it. Never repair forward on a broken tree.
 - The change grows beyond the plan — more files, more special cases, the size cap exceeded: stop and re-plan.
-- Ambiguous requirements are decided by rule and his rulings, recorded with the options;
-  only his hard lines (`CLAUDE.md`) wait for him.
+- Ambiguous requirements are decided by rule and his rulings, recorded with the options; only his hard lines (`CLAUDE.md`) wait for him.
 - You cannot explain why something works or fails: do not edit. Investigate.
-- One objective per session. Do only what the task asks; log anything else under "found,
-  not fixed" in `docs/STATUS.md` (a lane: in its PR). Never mix a behaviour change and restructuring.
+- **A fix to the path that ships fixes goes direct, never as a card through it** (pattern 38): while card PRs are red,
+  the repair is a seat's own PR, watched until the next card PR is green.
+- One objective per session. Do only what the task asks; log anything else under "found, not fixed" in `docs/STATUS.md` (a lane: in its PR). Never mix a behaviour change and restructuring.
 
 # Part B — the trading desk
 ## B1. Safety
@@ -195,6 +188,9 @@ Every rule names its check. A lesson is done only when its gate exists and was s
   no exception file; the runner restarts only onto new code swept green, never on a clock (his 11 Dec, `drive_restart`); a limit rises only beside his quoted words (`test_a_budget_limit_rises_only_beside_his_quoted_words`). A card's `evidence:` is a requirement the next outcome
   step needs, his words, or a red record (a day that did not count, a failed job, a blocked ladder run, red main); the runner's code writes none, the card-writer session it starts under two READY does, bound by the same guard (`drive_cardsupply`); a finding is
   one line under found, not fixed; a review lands as one PR of deletions and checks seen failing, never a notes file (pattern 9). Check: `test_every_rule_names_a_check_that_exists`.
+- **Measure the cause, then fix; ask how to do better unasked** (his 20 Dec, O574, standing): every stall, red or slow step a seat
+  or lane meets is timed and written as one row of the notes' speed ledger (cost, measured cause, root fix, status) before its fix is filed; a fix
+  naming no measured cause is a patch (pattern 33). Until every rung stands the runner changes only to remove a ledger row's stall. Check: `drive_cardsupply`, the stop hook (`hooks/stop_gate.py`).
 - **Every mistake becomes a check** (Cherny): the session that errs builds the check, and writes a line here only
   when no line covers it. Short leash (Karpathy): small steps, each verified; at its hand-over line (`relay.py`) a seat writes, starts its own
   successor session (never a scheduled task), then ends. An alarm starts a session, never only tells a seat (9 Dec; a paper day that did not count told an absent seat 14-16 Dec, so it starts its FIRST-LIGHT lane under any hold): Check: `drive_cardsupply`, `drive_ladderrestart`, `drive_goalstarts`.
