@@ -23,7 +23,6 @@ from lab import (
 )
 from lab.judge_final import Said, Silent, Verdict, final
 from lab.judge_planted import PERIOD, PLANTED_CAPITAL, PlantedMarket, planted_market
-from lab.judge_rung import Rung
 from lab.rung import Answer
 from lab.worlds import Plant
 
@@ -57,10 +56,8 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
     del silent["years"]
     with pytest.raises(Silent, match="years"):
         final(NAMES, silent)
-    rungs = tuple(p.rung for p in judge.PLACED)
-    rungs += (Rung("survival", (), lambda _w, _m: True),)
-    said = judge_final.through(judge.market(1, Plant(1.0)), rungs, 1)
-    assert set(said) == {"costs", "luck", "survival"}
+    said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
+    assert set(said) == {"costs", "luck", "years", "survival"}
     assert said["luck"].figure is not None and said["survival"].size is not None
     got = final(said, said)
     assert got.verdict in (Verdict.PASSED, Verdict.PAPER_TRIAL, Verdict.REFUSED)

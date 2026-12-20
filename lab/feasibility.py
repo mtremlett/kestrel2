@@ -1,9 +1,10 @@
-"""feasibility - BEFORE A-GATE PAPER: how many rules the ladder has passed, and whether what
-they made, after every cost, could reach the A-GATE's percent a day (NS-04, AG-01, O233).
+"""feasibility - BEFORE A-GATE PAPER: how many strategies the new ladder has passed, and whether
+what they made, after every cost, could reach the A-GATE's percent a day (NS-04, AG-01, O233).
 
-THE COUNT. A rule is ladder-passed when any of its cells goes forward by the ladder's own
-reading (`verdict.goes`): PASS, every rung run passed, none unrun. A rule is counted once,
-however many lines it passed on. Three reviewed ones are asked before paper (`NEEDED`).
+THE COUNT. Read from the new ladder's saved verdicts alone (`VERDICTS`, one row a judgement:
+`strategy`, `verdict`, `judged`); nothing the old ladder wrote is read (his order of 13 Dec).
+A strategy counts once, by its newest row, and only when that says passed: never a paper trial
+or a refusal. No file, none passed. Three reviewed ones are asked before paper (`NEEDED`).
 
 THE NUMBER (his ruling O233, 4 Dec: "measure each strategy by its percentage return"). Each
 passed rule is given with the pounds it made after every cost over a number of trading days
@@ -15,12 +16,10 @@ that earn on the same days are one bet, so the sum is the most the set can say. 
 with three passed rules and the summed pounds a day, exact, at `POUNDS_A_DAY` (pounds with pounds,
 no last digit lost; `TARGET` is its percent, for the figure shown); else it says which is short.
 
-THE COMMAND. With no tag, `python -m lab.feasibility` counts every set of `ladder_sets.SETS` once.
-`python -m lab.feasibility <TAG>` reads the judged set's results file once and
-prints the count on one line; its pounds a day are not measured until records are given.
-A passed rule counts toward the three only once its blind review is recorded (R-RUNNER-40): the
-set's `<TAG>.reviewed` beside it, one line a cleared rule, then the review's PR or record id. No
-file, nothing counted; a rule a later run no longer passes drops out by itself.
+THE COMMAND. `python -m lab.feasibility` prints the count on one line; its pounds a day are not
+measured until records are given. A passed strategy counts toward the three only once its blind
+review is recorded (R-RUNNER-40): the `.reviewed` file beside the verdicts, one line a cleared
+strategy, then the review's PR or record id.
 """
 
 from __future__ import annotations
@@ -35,11 +34,11 @@ from fractions import Fraction
 from pathlib import Path
 
 from desk.command import CAPITAL
-from lab import ladder, ladder_sets, verdict
-from lab.ladder_kept import Kept
+from lab.judge_final import Verdict
 from lab.ladder_table import NL
 
 NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
+VERDICTS = Path("judge", "verdicts.jsonl")  #: the new ladder's, under KESTREL2_DATA
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
 
@@ -81,17 +80,11 @@ class Feasibility:
         return not self.short
 
 
-def passed_rules(rows: Sequence[verdict.Row]) -> tuple[str, ...]:
-    """The rules with a cell that goes forward, each once, in the order first met."""
-    return tuple(dict.fromkeys(row["cell"][0] for row in rows if verdict.goes(row)))
-
-
-def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibility:
-    """The count from the ladder's rows and the number from the passed rules' records.
+def measure(passed: tuple[str, ...], earned: Sequence[Earned]) -> Feasibility:
+    """The count of the passed rules and the number from the passed rules' records.
 
     A record for a rule the ladder has not passed, or two for one rule, is refused: the sum
     would count what the ladder never cleared, or count a rule twice."""
-    passed = passed_rules(rows)
     names = [one.rule for one in earned]
     if stray := sorted(set(names) - set(passed)):
         raise ValueError(f"records for rules the ladder has not passed: {', '.join(stray)}")
@@ -107,16 +100,8 @@ def measure(rows: Sequence[verdict.Row], earned: Sequence[Earned]) -> Feasibilit
     return Feasibility(passed, per_day, tuple(short))
 
 
-def pooled_rows(pooled: Path) -> list[verdict.Row]:
-    """The pooled rules' cells a set's table writer left in its `.pooled.json`; none without one."""
-    if not pooled.exists():
-        return []
-    rows: list[verdict.Row] = json.loads(pooled.read_text("utf-8"))  # bounded: the pooled cells
-    return rows
-
-
 def reviewed(path: Path) -> frozenset[str]:
-    """The rules a blind review cleared, from the set's `.reviewed` file; none without one.
+    """The rules a blind review cleared, from a `.reviewed` file; none without one.
     A line naming a rule without its review's id is refused, naming the file and the line."""
     if not path.exists():
         return frozenset()
@@ -130,18 +115,6 @@ def reviewed(path: Path) -> frozenset[str]:
     return frozenset(rules)
 
 
-def _set_answer(data: Path, stem: str, table: str) -> tuple[tuple[str, ...], frozenset[str]] | None:
-    """A set's passed rules and its reviewed ones, or None when it has no results file; its
-    table is named by its plan's tag (`table`), its results by its stem."""
-    path = data / ladder.FOLDER / f"{stem}.jsonl"
-    if not path.exists():
-        return None
-    passed = passed_rules(
-        [*Kept(path).rows(), *pooled_rows(path.parent / "sets" / f"{table}.pooled.json")]
-    )
-    return passed, reviewed(path.with_suffix(".reviewed"))
-
-
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
     """The one line: the passed rules `named`, the reviewed ones counted against `NEEDED`."""
     counted = [rule for rule in passed if rule in cleared]
@@ -151,42 +124,28 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
     return f"{head}: {', '.join(named) or 'none'} passed, {count}, pounds a day not measured{NL}"
 
 
-def every_set(data: Path) -> str:
-    """The line over every set of `ladder_sets.SETS` with a plan and a results file: each passed
-    rule once, named with the sets it passed in, reviewed when any of them reviewed it; a set with
-    no results file is left out and named."""
-    where: dict[str, list[str]] = {}
-    cleared: set[str] = set()
-    left: list[str] = []
-    for one in ladder_sets.SETS.values():
-        if one.plan is None:
-            continue
-        answer = _set_answer(data, one.plan.stem, str(one.plan.tag))
-        if answer is None:
-            left.append(one.plan.stem)
-            continue
-        for rule in answer[0]:
-            where.setdefault(rule, []).append(one.plan.stem)
-        cleared |= answer[1]
-    named = [f"{rule} ({', '.join(sets)})" for rule, sets in where.items()]
-    line = _say("all sets", list(where), frozenset(cleared), named)
-    return line + (f"left out, no results file: {', '.join(left)}" + NL if left else "")
+def passed_strategies(path: Path) -> tuple[str, ...]:
+    """The strategies whose newest saved verdict is a full pass, in the order first judged."""
+    if not path.exists():
+        return ()
+    newest: dict[str, str] = {}
+    with path.open(encoding="utf-8") as lines:
+        for text in lines:
+            row = json.loads(text)
+            newest[row["strategy"]] = Verdict(row["verdict"]).value
+    return tuple(name for name, said in newest.items() if said == Verdict.PASSED.value)
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The command: the set's passed rules and the reviewed ones' count against `NEEDED`, on
-    one line, the reviewed named; 1, naming the path, when the set has no results file. With no
-    tag, every set's, each rule once (`every_set`)."""
-    data = Path(env["KESTREL2_DATA"])
-    if not argv:
-        sys.stdout.write(every_set(data))
-        return 0
-    answer = _set_answer(data, argv[0], argv[0])
-    if answer is None:
-        path = data / ladder.FOLDER / f"{argv[0]}.jsonl"
-        sys.stderr.write(f"no results file for set {argv[0]}: {path}" + NL)
-        return 1
-    sys.stdout.write(_say(argv[0], answer[0], answer[1], answer[0]))
+    """The command: the passed strategies and the reviewed ones' count against `NEEDED`, on one
+    line; 2 when given an argument, as it takes none."""
+    if argv:
+        sys.stderr.write(f"takes no argument, got: {' '.join(argv)}" + NL)
+        return 2
+    path = Path(env["KESTREL2_DATA"]) / VERDICTS
+    passed = passed_strategies(path)
+    cleared = reviewed(path.with_suffix(".reviewed"))
+    sys.stdout.write(_say("new ladder", passed, cleared, passed))
     return 0
 
 

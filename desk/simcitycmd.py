@@ -24,7 +24,8 @@ night's noise worlds, which is lab/ work the desk may not import: the line says 
 LIFECYCLE: every order the stress replay sent, counted by where it ended; a stuck one is red.
 ROUND TRIP: each order type sent once on a fresh pretend broker; one ending otherwise is red.
 BREAKS: on a weekend each of the three gap-night promises is planted wrong in turn in world 0,
-and the line says how many were planted and caught; a weekday says the breaks are not due."""
+and the line says how many were planted and caught; a weekday says the breaks are not due.
+A red deep run ends on one more line, `Red because:`, naming every cause."""
 
 from __future__ import annotations
 
@@ -375,7 +376,12 @@ def _lived(
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates))
     breaks = breaks_told(saved, room, rates, now) if now.weekday() >= 5 else OFF_DAY
     trip = round_trip(saved)
-    lines = (deep, NO_CALIBRATION, trip, breaks, census.words())
+    causes = [f"no scenario for {part}" for part in night.bare]
+    causes += [*night.broken, *night.alarms]
+    causes += [line for line in (deep, trip, breaks) if "BROKEN" in line]
+    causes += [f"{census.stuck} orders stuck working"] if census.stuck else []
+    lines: tuple[str, ...] = (deep, NO_CALIBRATION, trip, breaks, census.words())
+    if causes:  #: the last line of a red run
+        lines += (f"Red because: {' '.join('; '.join(causes).split())}.",)
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
-    red = not night.green or "BROKEN" in deep + trip + breaks or census.stuck > 0
-    return red, " ".join((night.words() + block, *lines))
+    return bool(causes), " ".join((night.words() + block, *lines))

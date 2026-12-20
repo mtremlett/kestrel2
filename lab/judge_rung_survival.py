@@ -2,7 +2,7 @@
 at which the account keeps its worst fall inside 15% (his ruling, 4 Dec) in 95 of 100 histories of
 ten years drawn again with the gain halved, and passes only when at that size the halved gain is
 still at least 1% of the account a year. The size goes with the answer; paper may trade no larger.
-It names a size only, the limit is not loosened. Its column is frozen in `sided()`."""
+It names a size only, the limit is not loosened. Placed fourth, its column frozen in `placed()`."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import NamedTuple
 import numpy as np
 
 from lab import judge_book, judge_luck, judge_rung, judge_survival, judge_together
-from lab.judge_rung import Answer, Rung, Sided
+from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World
 
@@ -157,9 +157,9 @@ def surviving(world: World, marks: dict[str, float]) -> bool:
 SURVIVAL_RUNG = Rung("survival", (("limit", FALL_LIMIT),), surviving, SURVIVAL)
 
 
-def sided() -> Sided:
-    """This rung's column, fixed beforehand: a true yearly Sharpe of 1.0 gets a size and passes in
-    at least 80 of 100 markets; no edge never does."""
+def placed() -> Placed:
+    """This rung in its place, its answers fixed beforehand: a true yearly Sharpe of 1.0 gets a
+    size and passes in at least 80 of 100 markets; no edge never does."""
     answers = {"survival-edge": Answer(True, 0.8, 100), "survival-none": Answer(False, 0.9, 100)}
     owns = {"rare": "survival", "survival-none": "survival"}  #: no edge: survival alone refuses it
-    return Sided("survival", (SURVIVAL_RUNG.marks, answers), owns)
+    return Placed(4, SURVIVAL_RUNG, answers, owns)
