@@ -193,11 +193,12 @@ def changed() -> list[str]:
 #: by KESTREL2_WEIGHTS. A file the map lacks, or no map at all, weighs its size at 20 KB a second,
 #: and says so.
 def load_weights() -> dict[str, float]:
-    """File name -> seconds, merged from every json under the folder KESTREL2_WEIGHTS names."""
+    """File name -> seconds, summed over every json under the folder KESTREL2_WEIGHTS names."""
     folder = os.environ.get("KESTREL2_WEIGHTS", "")
     seen: dict[str, float] = {}
     for path in sorted(Path(folder).rglob("*.json")) if folder else []:
-        seen |= {k: float(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+        for name, took in json.loads(path.read_text(encoding="utf-8")).items():
+            seen[name] = seen.get(name, 0.0) + float(took)
     print(f"unit shares weighed by {len(seen)} measured files" if seen else NO_WEIGHTS)
     return seen
 
@@ -216,23 +217,41 @@ def write_seconds(report: Path, out: Path) -> None:
     out.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
 
 
+def _tests(path: str) -> list[str]:
+    """The node ids of a test file's test functions, those of its Test classes included."""
+    found: list[str] = []
+    for node in ast.parse((ROOT / path).read_text(encoding="utf-8")).body:
+        inner, prefix = [node], path
+        if isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            inner, prefix = node.body, f"{path}::{node.name}"
+        found += [
+            f"{prefix}::{n.name}"
+            for n in inner
+            if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name.startswith("test")
+        ]
+    return found
+
+
 def shard(
     command: list[str], part: int, parts: int, seen: dict[str, float] | None = None
 ) -> list[str]:
-    """The unit step's command for the `part`-th of `parts` shares of its test files,
-    slowest first, each to the lightest share so far: every file in exactly one share."""
+    """The unit step's command for the `part`-th of `parts` shares, slowest first, each to the
+    lightest share so far: every test in exactly one share. A file stays whole unless it weighs
+    more than one share's portion; then its tests are handed out, its seconds split equally."""
     seen = load_weights() if seen is None else seen
-
-    def weight(f: Path) -> float:
-        return seen.get(f.name, f.stat().st_size / 20_000)
-
-    files = sorted((ROOT / UNIT_DIR).glob("test_*.py"), key=lambda f: (-weight(f), f.name))
+    files = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
+    weights = {f: seen.get(Path(f).name, (ROOT / f).stat().st_size / 20_000) for f in files}
+    portion = sum(weights.values()) / parts
+    for path, weight in list(weights.items()):
+        if weight > portion and (tests := _tests(path)):
+            del weights[path]
+            weights |= dict.fromkeys(tests, weight / len(tests))
     shares: list[list[str]] = [[] for _ in range(parts)]
     loads = [0.0] * parts
-    for f in files:
+    for name in sorted(weights, key=lambda n: (-weights[n], n)):
         lightest = loads.index(min(loads))
-        shares[lightest].append(f.relative_to(ROOT).as_posix())
-        loads[lightest] += weight(f)
+        shares[lightest].append(name)
+        loads[lightest] += weights[name]
     report = os.environ.get("KESTREL2_SECONDS_OUT")
     extra = [f"--junitxml={report}.xml"] if report else []
     return [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])] + extra
