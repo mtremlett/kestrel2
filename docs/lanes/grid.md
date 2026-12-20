@@ -661,3 +661,6 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   32 lines over its ceiling. The chain's command (`python -m lab.chain`) lost its only caller when the
   grid pass stopped building variants, so it and its test are deleted; the functions the ladder's
   tests use stay. Options: raise the ceiling (his alone) or delete (chosen).
+
+**20 Dec, ruling taken by his standing words ("please always go with recommended to avoid waiting for me to attend"):** restart the grid week job on a clone of current main and re-date grid-week's wait to the restart plus seven days. Not done by this lane: the restart is runner ops (the runner's folder, outside every lane's claim) and the wait lives in `docs/PLAN.md`, which a lane PR may not edit. Options: (a) lane does it, refused by the claim; (b) the runner does both in one step, recommended. Left for the runner.
+**20 Dec, month-end strategies held monthly:** the five whose authors ran them at month-end (trend blend, dual momentum, asset-class ranking, ten-month average, risk-balanced holding) now decide only at a month's last close when given the sessions' days; their record of our timing is derived from the author's, one home (`judge_sources.MONTH_TURN`). Without days the first four still decide daily (the board passing days is RUNGS' card).

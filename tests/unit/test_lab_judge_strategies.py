@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-from lab import judge_book
+from lab import judge_book, judge_sources
 from lab import judge_strategies as js
 
 DAYS = 330
@@ -115,10 +115,17 @@ def _other_by_hand(name: str, c: js.Grid, dates: js.Dates, t: int, state: list[b
 
 
 def _leak(name: str, c: js.Grid, dates: js.Dates) -> bool:
-    """True when a close of day 310 changes some holding on or before it: the leak it hunts."""
-    other = c.copy()
-    other[310] = other[310] * 3 + 7
-    return bool((js.held(name, c, dates)[:311] != js.held(name, other, dates)[:311]).any())
+    """True when the close of the first month's first session from day 310 changes some holding on
+    or before it: the leak it hunts, on a day a month-end rule reads the close before."""
+    months = dates.astype("datetime64[M]")
+    day = 310 + int(np.flatnonzero(months[310:] != months[309:-1])[0])
+    seen = js.held(name, c, dates)[: day + 1]
+    for close in (c[day] * 3 + 7, c[day] // 3 + 1):  # up and down, so a peek's flip is seen
+        other = c.copy()
+        other[day] = close
+        if (js.held(name, other, dates)[: day + 1] != seen).any():
+            return True
+    return False
 
 
 def _peeking(closes: js.Grid, _dates: js.Dates) -> js.Grid:
@@ -139,9 +146,14 @@ def test_each_of_the_other_four_holds_what_its_published_rule_says_and_never_rea
     for seed in range(20):
         c = _closes(seed)
         got, state = js.held(name, c, dates), [False]
-        assert [list(got[t + 1]) for t in range(DAYS - 1)] == [
-            _other_by_hand(name, c, dates, t, state) for t in range(DAYS - 1)
+        hand = [_other_by_hand(name, c, dates, t, state) for t in range(DAYS - 1)]
+        turns = dates.astype("datetime64[M]")
+        taken = [
+            t
+            for t in range(DAYS - 1)
+            if js.SOURCES[name].our_timing == js.EVERY_CLOSE or turns[t] != turns[t + 1]
         ]
+        assert [list(got[t + 1]) for t in taken] == [hand[t] for t in taken]
         assert (got >= 0).all() and (got.sum(axis=1) <= FULL).all() and not got[0].any()
         assert (js.held(name, c[:300], dates[:300]) == got[:300]).all()
         assert not _leak(name, c, dates)
@@ -195,7 +207,8 @@ def test_each_of_the_eight_names_its_source_where_its_author_ran_it_and_where_we
             assert isinstance(part, str) and part.strip(), f"{name}: a part left empty"
         assert 1900 < source.year <= 2026, f"{name}: {source.year}"
         assert source.our_market == "the ten broad kinds", name
-        assert source.our_timing == "decided at every close, held from the next session", name
+        monthly = source.authors_timing == "month-end"
+        assert source.our_timing == (js.MONTH_TURN if monthly else js.EVERY_CLOSE), name
     assert said["dual momentum"].author == "Gary Antonacci"
     assert said["ten-month average"].author == "Mebane Faber"
 
@@ -212,3 +225,29 @@ def test_a_twin_with_a_day_of_no_figure_is_refused_by_name_never_counted_as_a_se
         holed[10] = blank
         with pytest.raises(ValueError, match="twin.*day 10"):
             js.bets({"a": a, "twin": holed})
+
+
+def test_given_its_days_each_month_end_strategy_changes_what_it_holds_only_on_a_months_first_session(  # noqa: E501 - the check is named by the card
+) -> None:
+    """PF74: the five their authors ran at month-end change holdings only at a month's turn."""
+    days = np.busday_offset(np.datetime64("2010-01-01"), np.arange(900), roll="forward").astype(
+        "datetime64[D]"
+    )
+    steps = np.random.default_rng(7).normal(0.0004, 0.01, (900, js.KINDS))
+    closes = np.asarray(np.round(10_000 * np.exp(np.cumsum(steps, axis=0))), dtype=np.int64)
+    months = days.astype("datetime64[M]")
+    first = np.r_[False, months[1:] != months[:-1]]
+    for name in (
+        "trend blend",
+        "dual momentum",
+        "asset-class ranking",
+        "ten-month average",
+        "risk-balanced holding",
+    ):
+        held = js.held(name, closes, days)
+        changed = np.r_[False, (held[1:] != held[:-1]).any(axis=1)]
+        assert changed.any(), name
+        assert not (
+            changed & ~first
+        ).any(), f"{name}: {int((changed & ~first).sum())} changes inside a month"
+        assert "month" in judge_sources.SOURCE_OF[name].our_timing, name
