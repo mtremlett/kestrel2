@@ -35,6 +35,7 @@ from lab import (
     judge_luck,
     judge_rung_luck,
     judge_rung_market,
+    judge_rung_stress,
     judge_rung_survival,
     judge_rung_years,
     judge_strategies,
@@ -196,11 +197,7 @@ def rows(
     )
 
 
-BOARD_RUNGS = (
-    *judge.WRITTEN,
-    judge_rung_market.BOARD_MARKET,
-    judge_board_crash.BOARD_CRASH,
-)
+BOARD_RUNGS = (*judge.WRITTEN, judge_rung_market.BOARD_MARKET, judge_board_crash.BOARD_CRASH)
 
 
 @cache
@@ -295,13 +292,14 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 126", 126.0),
     ("rank 252", 252.0),
 )
-#: each rung's marks as written down on `FILED`; years and survival as frozen when they landed
-#: (#5484 14 Dec, #5618 15 Dec), filed here when the door came to ask them
+#: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
+#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec), filed here when the door came to ask them
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("costs", (("floor", 0.0),)),
     ("luck", (("mark", 3.16),)),
     ("years", (("floor", 0.0), ("worst", -2.0))),
     ("survival", (("limit", 0.15),)),
+    ("stress", (("most", 0.65),)),
 )
 
 
@@ -422,6 +420,7 @@ RUNG_CODE = {
     "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
     "years": ("lab.judge_rung_years",),
     "survival": ("lab.judge_rung_survival",),
+    "stress": ("lab.judge_rung_stress",),
     "market": ("lab.judge_rung_market",),
     "crash": ("lab.judge_board_crash",),
 }
@@ -435,9 +434,7 @@ def _code_digest(rung: str) -> str:
         raise KeyError(f"{rung}: no modules named for the rung's code")
     files = _sources((*HOLDINGS_CODE, *RUNG_CODE[rung]))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
-    own = inspect.getsource(_asked) + inspect.getsource(
-        _own_book
-    )  #: the board's own part of an answer
+    own = inspect.getsource(_asked) + inspect.getsource(_own_book)  #: the board's own part
     return _digest(text + own)
 
 
@@ -513,8 +510,7 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
         book, trades = _own_book(name, closes)
         return judge_rung_luck.stands(book, trades, dict(rung.marks))
     if rung.name == "years":
-        book, _ = _own_book(name, closes)
-        return judge_rung_years.stands_years(book, days, dict(rung.marks))
+        return judge_rung_years.stands_years(_own_book(name, closes)[0], days, dict(rung.marks))
     if rung.name == "survival":
         book, trades = _own_book(name, closes)
         per_year = judge_rung_survival.per_year(trades, book)
@@ -523,6 +519,9 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     if rung.name == "market":
         book, _ = _own_book(name, closes)
         return judge_rung_market.stands_holdings(book, closes, dict(rung.marks))
+    if rung.name == "stress":
+        prices = closes.T.astype(np.float64)
+        return judge_rung_stress.stands(prices, held(name, closes).T > 0, dict(rung.marks))
     if rung.name == "crash":
         return judge_board_crash.stands(held(name, closes), closes, days)
     if rung.name != "costs":
