@@ -290,7 +290,7 @@ def row(
     return f"{name}: {cells}; {to_come} rungs still to come; {done}"
 
 
-OWNER = {"none": "chance", "pence": "command", "died": "alive"}
+OWNER = {"none": "chance", "pence": "command"}
 OWNER |= dict(young="command", missing="command", adjusted="command")
 PLACED = judge_rung.discover()  #: every rung file, in its place: a new rung is a new file
 SIDED = judge_rung.sides()  #: rungs read apart from the board, each its own file's gift

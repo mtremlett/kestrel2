@@ -268,7 +268,10 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         m.setattr(
             judge,
             "WRITTEN",
-            (judge.Rung("costs", (("floor", 1.0),), judge_rung_costs.COSTS.judge),),
+            tuple(
+                r._replace(marks=(("floor", 1.0),)) if r.name == "costs" else r
+                for r in judge.WRITTEN
+            ),
         )
         with pytest.raises(jb.Refused, match="costs mark floor is 1.0, filed 0.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
@@ -377,4 +380,5 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "survival no (limit 0.15)" in built.rows["chance"]
     assert "survival no (limit 0.15)" in built.rows["idle"]
     assert "stress yes (most 0.65)" in built.rows["strong"]
-    assert "4 rungs still to come" in built.rows["strong"]
+    assert "alive yes (sessions 252.0)" in built.rows["strong"]
+    assert "3 rungs still to come" in built.rows["strong"]
