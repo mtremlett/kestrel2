@@ -15,16 +15,19 @@ import importlib
 import json
 import time
 import tomllib
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from fnmatch import fnmatch
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from weakref import WeakValueDictionary
 
 import desk
+from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS, Rule, Timeframe
 from lab import presets, universe, variants
 from lab.blocks import BLOCKS
@@ -235,6 +238,35 @@ def daily(folder: Path | None = None) -> dict[str, type[Rule]]:
     daily job (the grid's week, `held_cells`) reads the book through it, so a rule on 5-minute
     bars never reaches one."""
     return {n: r for n, r in rules(folder).items() if r.declared.bar is Timeframe.DAILY}
+
+
+NEVER_BOUGHT = "never bought"
+
+
+def buys(make: type[Rule], series: Iterable[Sequence[Bar]]) -> bool:
+    """Whether the rule, fresh on each run of bars and out of the market until then, ever buys."""
+    for bars in series:
+        rule = make()
+        if any(rule.step(bar, False) for bar in bars):
+            return True
+    return False
+
+
+def named(names: Iterable[str], signals: Callable[[str], int]) -> dict[str, str]:
+    """Each of `names` whose `signals` raises, with its error, or counts none: `NEVER_BOUGHT`."""
+    from lab.batch import attempt  # the cycle: batch reads cell, which reads the book
+
+    got = ((name, attempt(partial(signals, name))) for name in names)
+    return {
+        name: f"{type(said).__name__}: {said}" if isinstance(said, Exception) else NEVER_BOUGHT
+        for name, said in got
+        if isinstance(said, Exception) or said == 0
+    }
+
+
+def silent(bars: Sequence[Bar], book: dict[str, type[Rule]]) -> dict[str, str]:
+    """The rules of `book` that crash or never buy on `bars`, each with why (STR-08)."""
+    return named(book, lambda name: buys(book[name], (bars,)))
 
 
 def held_cells(start: date, end: date, folder: Path | None = None) -> tuple[Cell, ...]:
