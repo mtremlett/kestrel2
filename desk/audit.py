@@ -20,7 +20,7 @@ from typing import Any
 from desk import lines, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
 from desk.collector import PRICE
-from desk.lines import LINES, POLLED_LINES, Line
+from desk.lines import LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import AGREE
 from desk.store import _clean as cleaned
@@ -28,8 +28,7 @@ from desk.store import _clean as cleaned
 
 def line_of(venue: str, symbol: str) -> Line:
     """The line a held ticker is: the polled one with its facts, else a plain one."""
-    plain = Line(symbol, venue, "GBP" if venue == "LSE" else "USD", 1)
-    return next((x for x in POLLED_LINES if (x.venue, x.symbol) == (venue, symbol)), plain)
+    return lines.held(venue, symbol)
 
 
 def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str]]:

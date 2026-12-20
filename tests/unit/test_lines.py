@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ast
+import tomllib
 from collections import Counter
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -26,6 +29,7 @@ from desk.lines import (
     WATCHED,
     YARDSTICK,
     Line,
+    held,
     named_duty,
     require_traded,
     valid_isin,
@@ -248,3 +252,23 @@ def test_one_ticker_listed_twice_with_different_facts_is_refused_by_name() -> No
         lines.one_each((untaxed,), (taxed,))
     held = lines.one_each(lines.POLLED_LINES, universe.UNIVERSE)
     assert len(held) == len({(line.symbol, line.venue) for line in held})
+
+
+def test_no_data_module_of_the_desk_but_the_master_builds_a_line() -> None:
+    """UNI-02: the instrument master is the one writer of a line; any other desk module of the
+    data lane that calls Line(...) is a second writer, named here."""
+    root = Path(__file__).resolve().parents[2]
+    owned = tomllib.loads((root / "manifest" / "data.toml").read_text(encoding="utf-8"))["modules"]
+    builders = []
+    for name in sorted(owned):
+        if not name.startswith("desk/") or name == "desk/lines.py":
+            continue
+        for node in ast.walk(ast.parse((root / name).read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "Line"
+            ):
+                builders.append(f"{name}:{node.lineno}")
+    assert builders == [], f"lines built outside the master: {builders}"
+    assert [held(v, "ZZZZ").currency for v in ("US", "LSE")] == ["USD", "GBP"]
