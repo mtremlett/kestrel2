@@ -1214,6 +1214,21 @@ day's trading and reconciliation are built, and any broker can stand behind them
       {id: money-simcity-world-lived-alone; outcome: fl; goal: FL; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: job-deep; check: tests/unit/test_simcity_night.py::test_one_world_is_lived_from_its_seed_alone_and_hands_back_an_account_that_crosses_processes}
 - [x] **An order whose exchange rate arrives the wrong way round is refused by name, never sized**
       {id: money-order-refuses-an-inverted-rate; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_priced_at_dollars_per_pound_instead_of_pounds_per_dollar_is_refused_by_name}
+- [ ] **Each buy keeps the live price its shares were counted at**
+      Must be true: the row of how a buy's size came to be also holds the price its shares were counted at, the dearer of the signal's and the live one.
+      Seen failing: the fills replay failed 17 to 19 Dec; it names ISF's 3 Dec buy, 186 recorded and 187 replayed, its live 10.704 never kept.
+      Done when: the test keeps a buy counted at a live 10.704 over a bar of 10.674 and reads 10.704 back, and reads the bar's price back for a buy whose live price was lower or never read.
+      {id: money-size-row-keeps-its-live-price; outcome: fl; goal: FL; files: desk/book_parts2.py, tests/unit/test_book.py; evidence: job-fills-replay; check: tests/unit/test_book.py::test_a_buys_size_row_keeps_the_live_price_its_shares_were_counted_at}
+- [ ] **The fills replay sizes a buy at its kept live price, one with none kept named not judged**
+      Must be true: a desk buy is sized again at the price its shares were counted at, as kept; one with none kept is named not judged, never a wrong size; one share out is still named.
+      Seen failing: the fills replay failed 17 to 19 Dec, naming ISF's 3 Dec buy sized at its bar alone.
+      Done when: a buy planted at a live price 5% over its bar replays clean with that price kept, is named not judged with none kept, and is named when one share out. Measured on main: ISF 187 replayed against 186 at e7907e2c.
+      {id: money-replay-sizes-at-the-kept-live-price; outcome: fl; goal: FL; after: money-size-row-keeps-its-live-price; files: desk/simcity_fills.py, desk/book.py, desk/book_parts2.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept}
+- [ ] **The fills replay prices a London buy before 5 December on the fee of its day**
+      Must be true: a buy made before the Tiered schedule of 5 Dec is sized again under its own London fee, at least 3 pounds an order; one share out is still named.
+      Seen failing: the fills replay failed 17 to 19 Dec, naming IB1T's 16 Nov buy, 385 recorded and 386 replayed at today's fee.
+      Done when: a London buy one share short at a room a pound over today's cost is named under today's fee and clean under its day's, and two shares short is still named. Measured on main: IB1T 386 replayed against 385 at e7907e2c.
+      {id: money-replay-fees-of-its-day; outcome: fl; goal: FL; after: money-replay-sizes-at-the-kept-live-price; files: desk/simcity_fills.py, desk/orders.py, desk/orders_parts.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_london_buy_made_before_the_fee_changed_replays_on_the_fee_of_its_day}
 
 ## Phase 3 — the money path, on paper
 
