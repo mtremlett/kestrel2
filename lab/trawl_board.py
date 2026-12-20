@@ -17,14 +17,10 @@ earns most on, must still pass the first rung (LEAST_LINES lines in all). A sett
 one line of forty is ticker-specific however the pool reads; one that earns a little on each is
 generic. The winner names the lines it was pooled over (`Winner.lines`).
 
-`laid` reads a finished pass back (`lab.trawl`): each row's surface on each line from the
-pass's journals, each read once for all its rows (`laid`), every cell that failed or never ran
-named, never a quiet hole.
-
-`write` puts the board in `trawl-winners.json` for the ladder: every ticker winner (the pooled
-`generic` winners beside them, a line the ladder's store does not hold) with its setting,
-depth, trial count, deflated chance, yearly Sharpe and its worst fold's in-sample and
-out-of-sample t side by side, and every line refused with its reason.
+`laid` reads a finished pass back (`lab.trawl`) from its journals, every cell that failed or
+never ran named. `against_holding` refuses a winner Hansen's test does not find better than
+holding its line. `write` puts the board in `trawl-winners.json` for the ladder: every winner,
+ticker-specific and `generic` apart, with its figures, and every line refused with its reason.
 """
 
 from __future__ import annotations
@@ -41,8 +37,9 @@ from typing import TYPE_CHECKING, Any
 
 from desk import orders
 from desk.lines import Line
+from desk.store import Bar
 from desk.strategy import ARITHMETIC
-from lab import batch, cell, deflated, luck, plateau, rung, variants
+from lab import batch, cell, deflated, luck, plateau, rung, shuffled_search, variants
 from lab import verdict as five
 from lab.cell import Cell, Key, Record
 from lab.folds import Walked
@@ -57,6 +54,7 @@ Walk = Callable[[Verdict], Walked[Verdict]]  #: a setting's folds, the in-sample
 Rerun = Callable[[Verdict], Verdict]  #: the same cell on the desk's engine
 Judge = Callable[[Record], Verdict]  #: a kept record judged by the first rung, after costs
 Outcomes = Mapping[tuple[str, ...], dict[str, Any]]  #: a journal's last outcome by cell
+Holding = Callable[[Line], Sequence[tuple[date, float]]]  #: a line's closes in pounds
 
 TICKER = "ticker-specific"  #: a winner of one line's own surface
 GENERIC = "generic"  #: a winner of the rule's lines pooled
@@ -366,6 +364,41 @@ def _judged(
         line, row, verdict.key.cell.strategy, tuple(map(str, centre.setting)), centre.depth,
         trials, one.deflated, one.yearly, _t(worst.inside.t), _t(worst.outside.t), kind,
     )  # fmt: skip
+
+
+def in_pounds(
+    read: Callable[[Line], Sequence[Bar]], rates: rung.Rates, window: tuple[date, date], line: Line
+) -> list[tuple[date, float]]:
+    """A line's closes in the window, each in pounds at its own day's rate (B4)."""
+    shown = (b for b in read(line) if window[0] <= b.day <= window[1])
+    return [(b.day, float(b.close * rung.rate(line, rates, b.day))) for b in shown]
+
+
+def against_holding(
+    one: Winner | Refused,
+    tried: Mapping[str, Mapping[Setting, Verdict]],
+    line: Line,
+    holding: Holding,
+) -> Winner | Refused:
+    """A winner stays only if Hansen's test finds the best of all the settings it was picked
+    from better than holding its line over the same days, a trade's gain on the day it sold."""
+    if not isinstance(one, Winner):
+        return one
+    family = [verdict for stop in tried.values() for verdict in stop.values()]
+    window, closes = family[0].key.cell, holding(line)
+    pairs = zip(closes, closes[1:], strict=False)
+    held = {d: now / was - 1 for (_, was), (d, now) in pairs if window.start <= d <= window.end}
+    gains = []
+    for verdict in family:
+        sold = dict.fromkeys(held, 0.0)
+        for trade in verdict.trades:
+            sold[trade.held[1]] += float(trade.gain)  # a sale on no held day is a named FAULT
+        gains.append(list(sold.values()))
+    p = shuffled_search.superior(gains, list(held.values()), f"{one.row} {one.line}")
+    if p <= shuffled_search.SPA_P:
+        return one
+    why = f"not better than holding by Hansen's test: p {p:.3f}, won {one.setting}"
+    return Refused(one.line, one.row, why)
 
 
 def write(path: Path, board: list[Winner | Refused]) -> None:

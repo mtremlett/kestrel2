@@ -4,25 +4,19 @@ the store holds, at every span the row trades, through the grid's auto-tune: a t
 each cell kept by its code's and its bars' versions (`lab.batch`), so a second pass runs only
 what a change has touched (LAD-13, BT-04).
 
-EVERY SETTING IS A TRIAL BEFORE ITS RUN (LAD-12, BT-08). `plan` makes the cells and the names
-of the trials together, and `run` enters the trials in the register (`lab.trials`, in the data
-folder) before it hands the first cell to a worker: a cell that fails or never runs has been
-counted already. A row's trials are one question, `trawl <row>`, opened once. A setting is
-run once under each stop overlay (`presets.Overlay`: its own exit with none, then his three
-stops' blocks laid over it), one cell and one trial each, so the correction counts every stop
-that ran. A row with no ranges is run as written, one trial. A row trades the span its
-rule declares (`Declared.bar`): today the daily one, the only one the cell can run.
+EVERY SETTING IS A TRIAL BEFORE ITS RUN (LAD-12, BT-08). `plan` makes the cells and the trials'
+names together, and `run` enters them in the register (`lab.trials`) before the first cell runs,
+so one that fails or never runs is counted already. A row's trials are one question, `trawl <row>`.
+A setting runs once under each stop overlay (`presets.Overlay`), one cell and one trial each. A
+row with no ranges runs as written, one trial, at the span its rule declares (the daily one).
 
-EVERY HELD LINE, A SHARE A PASS (his 12 Dec "all tickers"). `lines` gives every held line;
-`share` takes PASS_LINES of them a pass, oldest asked first, so each pass ends and the next takes
-up the rest (`remember` marks them in `<preset>.asked.json` beside the journals, after the pass).
-The trials of every line are entered before the first pass, so a winner is corrected for the whole
-search; the board pools each setting over the lines done so far (`trawl_board.Pool`) and names
-how many (`Winner.lines`).
+EVERY HELD LINE, A SHARE A PASS (his 12 Dec "all tickers"). `share` takes PASS_LINES of `lines` a
+pass, oldest asked first (`remember`, after the pass), and every line's trials are entered before
+the first, so a winner is corrected for the whole search. The board pools each setting over the
+lines done so far (`trawl_board.Pool`) and names how many (`Winner.lines`).
 
-THE BOARD (LAD-04, B6). A pass whose every line finished is read back as each row's surface on
-each line (`trawl_board.surfaces`), each surface judged after costs against its row's whole trial
-count (`trawl_board.judge`), and the board written beside the register, where set TRAWL reads it.
+THE BOARD (LAD-04, B6). A finished pass is read back as each row's surface on each line, judged
+after costs against its row's whole trial count, and written beside the register for set TRAWL.
 """
 
 from __future__ import annotations
@@ -333,20 +327,20 @@ def board(
     taken: Collection[str],
     searched: Searched | None = None,
     bars_of: Callable[[Line], str] = lambda _: "",
+    *,
+    holding: trawl_board.Holding,
 ) -> str:
-    """The pass's board written beside its register: each died line's rows a FAULT (its journal
-    is partial, `DIED`), never the end of the other lines' board (pattern 20): each row on each
-    line judged by itself (`judged`), its family the row's every look in the register, as set
-    TRAWL counts it (`trials.family`). A winner on a line set TRAWL does not take (taken: its
-    store's lines, `SYMBOL.VENUE`) is refused in words, for set TRAWL refuses a board that holds
-    one. Each line's rows are kept as they are judged (`trawl_resume`), under its journal, the
-    code, its bars and rates (`bars_of`) and what else judged them, so a stopped step takes up
-    there. Its one line of counts is returned."""
+    """The pass's board written beside its register, each row on each line judged by itself
+    (`judged`), its family the row's every look in the register (`trials.family`). A died line's
+    rows are a FAULT (`DIED`), never the end of the other lines' board (pattern 20). A winner on
+    a line set TRAWL does not take (taken: its store's `SYMBOL.VENUE`) is refused in words. Each
+    line's rows are kept as judged (`trawl_resume`), under its journal, code, bars and rates
+    (`bars_of`), so a stopped step takes up there. Its one line of counts is returned."""
     made: list[trawl_board.Winner | trawl_board.Refused] = []
     whole: dict[str, dict[str, trawl_board.Pool]] = {}  #: by row, stop: the lines pooled so far
     failed, journal, rows = 0, partial(sweep.journal, kept), families(book, register)
     refusals = unjudgeable(book)  # one proof a row
-    judge = partial(line_rows, book, rows, refusals, judging, taken, searched)
+    judge = partial(line_rows, book, rows, refusals, judging, taken, holding, searched)
     asked = [(r, n, sorted(v), repr(book[r])) for r, (n, v) in rows.items()], trawl_resume.code()
     for number, (line, planned) in enumerate(cells.items(), 1):  # a line's rows together
         on = f"{line.symbol}.{line.venue}"
@@ -381,6 +375,7 @@ def line_rows(
     refusals: Mapping[str, str],
     judging: Judging,
     taken: Collection[str],
+    holding: trawl_board.Holding,
     searched: Searched | None,
     line: Line,
     planned: Sequence[Cell],
@@ -398,6 +393,10 @@ def line_rows(
         since = lapped(spent, "judged", since)
         if isinstance(one, trawl_board.Winner) and one.line not in taken:
             one = trawl_board.Refused(one.line, row, f"won {one.setting}, {UNTAKEN}")
+        try:
+            one = trawl_board.against_holding(one, tried, line, holding)
+        except (*JUDGING_FAULTS, KeyError) as why:  #: a line's fault (pattern 20)
+            one = trawl_board.Refused(one.line, row, f"{FAULT}{type(why).__name__}: {why}")
         one = luck_asked(one, book[row], tried, searched)
         lapped(spent, "shuffled", since)
         yield row, one, short, tried
@@ -729,9 +728,7 @@ def read_asked(path: Path) -> dict[str, str]:
 
 
 def main(argv: Sequence[str]) -> None:
-    """One pass at the preset over the archive's first day to the ladder's end (`ladder.END`:
-    the pound's rates reach no further, so a dollar line's trade is priced, and every day's pass
-    is the same cells, the same looks), its count and its board written out."""
+    """One pass at the preset to the ladder's end, its count and board written out."""
     parser = argparse.ArgumentParser(description="the trawl's pass")
     parser.add_argument("preset", choices=[p.name.lower() for p in presets.Preset])
     for name in ("store", "kept", "data"):  # absolute: a worker's process starts elsewhere
@@ -746,10 +743,9 @@ def main(argv: Sequence[str]) -> None:
         trials.start(register)
     now = datetime.now(UTC)
     held = lines(args.data)
-    machine, threads = tune.windows(), sweep.workers(now)
 
     def go(todo: Sequence[Line], each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
-        return tune.run(todo, each, machine, args.data, threads)
+        return tune.run(todo, each, tune.windows(), args.data, sweep.workers(now))
 
     book, preset = daily_rows(rulebook.specs()), presets.Preset[args.preset.upper()]
     path = args.data / bars.LIVE
@@ -775,7 +771,10 @@ def main(argv: Sequence[str]) -> None:
     store_lines = {named(line) for line in store.held}
     asked = searching(sweep.reader(path), store.pounds)
     of = stamped(sweep.reader(path), store.pounds)
-    said = board(book, done, register, mine, judged, report.died, store_lines, asked, of)
+    prices = partial(trawl_board.in_pounds, sweep.reader(path), store.pounds, PASS_WINDOW)
+    said = board(
+        book, done, register, mine, judged, report.died, store_lines, asked, of, holding=prices
+    )
     out = {"preset": args.preset, "lines": len(done), "of": len(held), "died": died, "board": said}
     sys.stdout.write(json.dumps(out) + "\n")
 
