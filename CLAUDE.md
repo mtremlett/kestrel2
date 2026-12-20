@@ -49,14 +49,9 @@ rulings, written with its options and reason in its lane's part of `docs/DECISIO
 
 ## How code reaches main
 
-Branch, push, open a PR. Only the merge train arms and merges: a `train` label queues a
-PR, the train brings it up to date, and GitHub merges it when `check` is green on its
-last commit. The operator does not approve merges. Main refuses a direct
-push, a force-push, a red merge and a stale branch; each was driven to prove it.
+Branch, push, open a PR. Only the merge train arms and merges: a `train` label queues a PR, the train brings it up to date, and GitHub merges it when `check` is green on its last commit. The operator does not approve merges. Main refuses a direct push, a force-push, a red merge and a stale branch; each was driven to prove it.
 
-**A guard** (`BUDGET.json`, `manifest.toml`, `manifest/`, `tests/guards/`, `check.py`, `.github/`) may
-be tightened like any change. Loosening one is his alone: it waits for his words in chat,
-quoted in `docs/DECISIONS.md` in the same change (`test_a_budget_limit_rises_only_beside_his_quoted_words`).
+**A guard** (`BUDGET.json`, `manifest.toml`, `manifest/`, `tests/guards/`, `check.py`, `.github/`) may be tightened like any change. Loosening one is his alone: it waits for his words in chat, quoted in `docs/DECISIONS.md` in the same change (`test_a_budget_limit_rises_only_beside_his_quoted_words`).
 
 ## The operator, and his hard lines
 
@@ -74,7 +69,12 @@ Messages: the runner's hourly report to his Telegram.
 
 ## The predecessor, and the failure patterns
 
-The first desk is a private repository, stood down: a quarry, never a foundation; proven
-logic is ported piece by piece under its own test, and its numbers are not trusted. Its
-failure patterns and ours are loaded above, each with the check that catches it. A new
-recurring failure is added there with its check, or it is not finished.
+The first desk is a private repository, stood down: a quarry, never a foundation; proven logic is ported piece by piece under its own test, and its numbers are not trusted. Its failure patterns and ours are loaded above, each with the check that catches it. A new recurring failure is added there with its check, or it is not finished.
+
+## How the desk is built (his 20 Dec review: "we fixed symptoms and never measured causes")
+
+1. **Rungs first.** Until the ladder has every rung, work that moves no rung, no FIRST-LIGHT day and no measured stall of either waits; the runner changes only to remove a stall written in the notes' speed ledger, smaller where it can be (pattern 33).
+2. **Measure, then fix.** A stall, a red or a slow step is timed and its cause shown before a fix is filed; a fix that names no measured cause is a patch (pattern 33). Ask how a top desk does the step, unasked (his O574).
+3. **Small tests, proofs once.** A unit test is small: one process, a tiny known-answer series, seconds. A statistical proof is large: run once per hash of the code it proves, its verdict read by every other test (pattern 34).
+4. **A box is buildable before it is offered:** its check names a test on main or one its own files add, no other open box of its lane holds its files, its room under the ceilings is there, and a box that failed fast waits for its cause to change (patterns 35 to 37).
+5. **A change to the check, conftest or CI is watched to its first card PR green** by the session that made it; a fix to a broken card path goes direct, never as a card through it (pattern 38).

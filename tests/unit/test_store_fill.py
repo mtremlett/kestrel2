@@ -228,7 +228,7 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     ]
     assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
     figures = r"; lines we trade: \d+ of \d+ of their spans fresh; whole store, fresh of held: "
-    spans = ", ".join(rf"{span} \d+ of \d+" for span in ("15m", "30m", "1h", "4h", "1wk", "daily"))
+    spans = ", ".join(rf"{span} \d+ of \d+" for span in store_fill.SEEN)
     assert re.search(figures + spans + "; store work left: ", said), said
 
 
@@ -332,7 +332,9 @@ def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines
 def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_rolled_from_dailies(
     rig: Rig,
 ) -> None:
+    rig.put(rig.hot, "five-minute", TR, OLD)
     rig.run()
+    assert rig.newest(rig.hot, "five-minute", TR)[0] > int(OLD.timestamp())
     assert rig.newest(rig.hot, "30m", TR)[0] > int(OLD.timestamp())
     assert rig.newest(rig.long, "1h", A)[1] > 0 and rig.newest(rig.long, "1h", TR)[0] > int(
         OLD.timestamp()
@@ -544,6 +546,14 @@ def test_a_span_filled_in_the_live_database_is_fresh_and_next_day_asked_from_the
     assert {w.since for w in wants if w.line == TR and w.frame != "roll"} == {NIGHT.date()}
 
 
+def test_a_line_short_on_its_finest_spans_is_owed_a_one_minute_and_a_five_minute_ask_and_its_two_and_ten_minute_spans_are_asked_or_rolled() -> (  # noqa: E501
+    None
+):  # noqa: E501
+    held = dict.fromkeys(("1m", "2m", "10m", "five-minute"), (date(2026, 12, 10), False))
+    frames = {frame for _, _, frame, _ in store_fill._owes(held)}
+    assert {"1m", "five-minute"} <= frames and "roll" not in frames
+
+
 @pytest.mark.parametrize(("newest", "rolls"), [(26, False), (27, True)])
 def test_a_weekly_is_rolled_once_the_next_weeks_friday_is_held(newest: int, rolls: bool) -> None:
     held = {"daily": (date(2026, 11, newest), True), "1wk": (date(2026, 11, 16), True)}
@@ -554,6 +564,11 @@ def test_notes_cut_short_by_a_kill_are_begun_again(rig: Rig) -> None:
     (rig.home / "greenkeeper-store.json").write_text('{"asked": {"LSE', "utf-8")
     rig.run()
     assert rig.asked and rig.notes()["asked"]
+
+
+def test_a_line_with_stale_one_two_five_and_ten_minute_bars_is_owed_each_of_them() -> None:
+    for span in ("1m", "2m", "five-minute", "10m"):  # each alone, as a stale 15m is
+        assert store_fill._owes({span: (date(2026, 12, 10), False)}), span
 
 
 def test_a_held_row_with_no_bar_is_neither_owed_nor_counted(rig: Rig) -> None:

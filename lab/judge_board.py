@@ -35,6 +35,7 @@ from lab import (
     judge_luck,
     judge_rung_luck,
     judge_rung_market,
+    judge_rung_span,
     judge_rung_stress,
     judge_rung_survival,
     judge_rung_years,
@@ -293,8 +294,9 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 252", 252.0),
 )
 #: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
-#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec), filed here when the door came to ask them
+#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
+    ("span", (("lacked", 0.0),)),
     ("costs", (("floor", 0.0),)),
     ("luck", (("mark", 3.16),)),
     ("years", (("floor", 0.0), ("worst", -2.0))),
@@ -416,6 +418,7 @@ def _sources(start: tuple[str, ...]) -> list[Path]:
 
 #: the modules each rung's answer leans on, besides the strategies' holdings and the book
 RUNG_CODE = {
+    "span": ("lab.judge_rung_span",),
     "costs": ("lab.judge_costs",),
     "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
     "years": ("lab.judge_rung_years",),
@@ -503,6 +506,17 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+_BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
+_BY_CLOSES = {  #: rungs asked of a strategy's closes alone; a close of nothing: a session lacked
+    "crash": lambda name, closes, days, _: judge_board_crash.stands(
+        held(name, closes), closes, days
+    ),
+    "span": lambda _, closes, __, marks: judge_rung_span.stands(
+        np.where(closes > 0, closes, np.nan).T, marks
+    ),
+}
+
+
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
@@ -522,8 +536,8 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     if rung.name == "stress":
         prices = closes.T.astype(np.float64)
         return judge_rung_stress.stands(prices, held(name, closes).T > 0, dict(rung.marks))
-    if rung.name == "crash":
-        return judge_board_crash.stands(held(name, closes), closes, days)
+    if rung.name in _BY_CLOSES:
+        return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())

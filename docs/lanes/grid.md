@@ -628,9 +628,9 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
 
 - 2026-12-19, grid-trawl-board-takes-up-where-stopped: each line's judged rows are kept beside its journal until the board is written. They are taken up only under the same journal, code, bars, trial counts and planned cells; a line with a faulted row is judged again. Options: keep the pooled running totals (rejected: one changed line could not be taken out), keep each line's rows (chosen). The ruling handed with it (his "please always go with recommended to avoid waiting for me to attend": restart the grid week job on current main and re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: left to runner ops.
 
-- 2026-12-20, grid-check-heavy-file-split-by-tests: a unit file weighing more than one share's portion is handed out test by test, its seconds split equally; the seconds two shares measure for it are added, in `check.py` and in the workflow's merge (kept as the last one, it would look light and go whole again). The ruling handed with it (his "always go with recommended": restart the grid week job with its clone brought up to current main, then re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to runner ops.
+- 2026-12-20, grid-check-heavy-file-split-by-tests: a unit file weighing more than one share's portion is handed out test by test, its seconds split equally; the seconds two shares measure for it are added, in `check.py` and in the workflow's merge (kept as the last one, it would look light and go whole again). The ruling handed with it (his "always go with recommended": restart the grid week job with its clone brought up to current main, then re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to runner ops (docs/PLAN.md holds no open grid-week box today).
 
-- 2026-12-20, grid-no-rule-outside-its-home: a trading rule is a class whose `step` takes two inputs (bar and holding), whatever they are called; its homes are desk/strategy.py, desk/eponymous_*.py, desk/intraday.py, desk/grimes.py, lab/intraday.py and lab/spec.py, where rules are written today. A rule written some other way (a bare function) is not seen. The ruling handed with it (his "always go with recommended": restart the grid week job with its clone brought up to current main, then re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to runner ops.
+- 2026-12-20, grid-no-rule-outside-its-home: a trading rule is a class whose `step` takes two inputs (bar and holding), whatever they are called; its homes are desk/strategy.py, desk/eponymous_*.py, desk/intraday.py, desk/grimes.py, lab/intraday.py and lab/spec.py, where rules are written today. A rule written some other way (a bare function) is not seen. The ruling handed with it (his "always go with recommended": restart the grid week job with its clone brought up to current main, then re-date grid-week's wait to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to runner ops (docs/PLAN.md holds no open grid-week box today).
 
 - 2026-12-20, grid-pass-log-names-its-code: each line of the week's log carries `commit`, the clone's
   HEAD read after the pass (the pass brings the clone forward first). A pass refused as StaleClone
@@ -645,3 +645,27 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   job with its clone brought up to current main, then re-date grid-week's wait to the restart plus
   seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to
   runner ops.
+
+- 2026-12-20, grid-trawl-winner-beats-holding-recut: a ticker's winner is compared with holding its
+  own line by Hansen's test, over every setting of every stop it was picked from. Each trade's gain
+  falls on the day it sold, holding is the line's daily change in pounds, holding's own costs are
+  left out (so holding is the harder to beat). The pooled `generic` rows have no single line and are
+  not asked: options were to ask them against an average of their lines, or leave them (chosen:
+  the card says "its own line"). The test's arithmetic moved to numpy, same draws. The ruling
+  handed with it (his "please always go with recommended to avoid waiting for me to attend":
+  restart the grid week job with its clone brought up to current main, then re-date grid-week's wait
+  to the restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim:
+  not done here, left to runner ops (docs/PLAN.md holds no open grid-week box today).
+
+- 2026-12-20, grid-trawl-winner-beats-holding-recut, landing: with main's new ladder rung the lab sat
+  32 lines over its ceiling. The chain's command (`python -m lab.chain`) lost its only caller when the
+  grid pass stopped building variants, so it and its test are deleted; the functions the ladder's
+  tests use stay. Options: raise the ceiling (his alone) or delete (chosen).
+
+**20 Dec, ruling taken by his standing words ("please always go with recommended to avoid waiting for me to attend"):** restart the grid week job on a clone of current main and re-date grid-week's wait to the restart plus seven days. Not done by this lane: the restart is runner ops (the runner's folder, outside every lane's claim) and the wait lives in `docs/PLAN.md`, which a lane PR may not edit. Options: (a) lane does it, refused by the claim; (b) the runner does both in one step, recommended. Left for the runner.
+**20 Dec, month-end strategies held monthly:** the five whose authors ran them at month-end (trend blend, dual momentum, asset-class ranking, ten-month average, risk-balanced holding) now decide only at a month's last close when given the sessions' days; their record of our timing is derived from the author's, one home (`judge_sources.MONTH_TURN`). Without days the first four still decide daily (the board passing days is RUNGS' card).
+
+- 2026-12-20, grid-every-rule-fires-or-is-named: the nightly emission check (19 Dec) already listed silent and crashed rules, so `rulebook.silent` is not a second copy: the asking and the sorting now live once in `lab/rulebook.py` and `lab/emission.py` calls them. Options: a second function beside emission (rejected: two homes), close against the emission test (the box can only tick on its own named check), one home (chosen).
+
+## 20 Dec: grid-week restart ruling (his standing words: "please always go with recommended to avoid waiting for me to attend")
+Asked: restart the grid week job on a clone of current main and re-date grid-week's wait in docs/PLAN.md to the restart plus seven days. Options: do it from this lane, or leave it to the runner. Taken: left to the runner, because a lane may not touch the runner's folder or docs/PLAN.md (both outside the GRID claim). BLOCKED: C:\Users\mtrem\PYTHON\kestrel2_runner (the job), docs/PLAN.md (the wait's date).
