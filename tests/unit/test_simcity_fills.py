@@ -71,6 +71,23 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
     assert (unruled.fill, unruled.field) == (fills[i].execution_id, "rule")
 
 
+def test_a_buy_made_before_the_capital_changed_replays_under_the_capital_and_pound_rate_of_its_day(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-273's sizes: ten honest buys made under the 10,000 capital were told wrong in size,
+    replayed under today's 234,000 and today's pound. A buy one share out is still named."""
+    fills, stops = lived
+    today = Settings(Decimal(234_000)), {"GBP": Decimal(1), "USD": Decimal("0.70")}
+    kept = {(s, c): r for s in SESSIONS for c, r in RATES.items()}  #: each day's pound, as kept
+    capitals = {CLEAN_FIRST: ROOM.capital}  #: the capital from each day on, as he ruled it
+    assert replay(STORE, CLEAN, fills, stops, *today, capitals=capitals, kept=kept) == ()
+    i = next(i for i, f in enumerate(fills) if f.quantity > 0)
+    planted = [*fills[:i], replace(fills[i], quantity=fills[i].quantity + 1), *fills[i + 1 :]]
+    found = replay(STORE, CLEAN, planted, stops, *today, capitals=capitals, kept=kept)
+    named = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
+    assert found[:1] == (Mismatch(*named),)
+
+
 def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:

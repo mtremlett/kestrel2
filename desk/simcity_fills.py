@@ -32,6 +32,8 @@ Sessions = Callable[[Line, Span, date], Sequence[Candle]]
 #: An intraday order's id: its day, then the start of the bar it was decided on (a resend `-r<n>`).
 _MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
 _RESENT = re.compile(r"-r\d+$")  #: the resend suffix of an order id
+#: The paper capital from each day on: 10,000 until his 4 Dec ruling (O233) landed on the 5th.
+CAPITALS = {date.min: Decimal(10_000), date(2026, 12, 5): command.CAPITAL}
 
 
 @dataclass(frozen=True)
@@ -58,20 +60,23 @@ def replay(
     *,
     read: Mapping[str, Decimal] | None = None,
     unjudged: list[str] | None = None,
+    capitals: Mapping[date, Decimal] | None = None,
+    kept: Mapping[tuple[date, str], Decimal] | None = None,
 ) -> tuple[Mismatch, ...]:
-    """Every rule buy in fills (the ledger's order; stops are its recorded levels, "<buy>-stop"),
-    decided again from the bars before its day with the book as the fills before it left it; a
-    zoo rule's intraday buy from its line's session in `sessions` up to the bar it decided on; a
-    buy-back (orders.BUYBACK) must leave its line flat, as the gate lets it no further. `read` is
-    each zoo order's decision bar close as the story kept it (book.chains): a bar rewritten since
-    is named, never replayed; a five-minute buy it kept none for is left out, in `unjudged`."""
+    """Every rule buy in fills (the ledger's order; stops are its levels, "<buy>-stop"), decided
+    again from the bars before its day with the book the fills before it left; a zoo intraday buy
+    from `sessions` up to its bar; a buy-back (orders.BUYBACK) must leave its line flat. `read`:
+    each zoo order's decision bar close as kept (book.chains): a bar rewritten since is named, a
+    five-minute buy with none kept goes to `unjudged`. Each buy is sized with its day's capital
+    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
         name = orders.strategy_of(f.order_id)
+        sized, fx = _of_day(f.day, room, rates, capitals, kept)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _zoo_daily(f, name, before, stops, zoo, rates, read or {})
+            found += _zoo_daily(f, name, before, stops, zoo, fx, read or {})
             holders.setdefault(f.symbol, name)
         elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
@@ -87,17 +92,34 @@ def replay(
         elif f.quantity > 0 and name not in ("stranger", orders.BUYBACK):
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
             own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
-            found += _one(f, name, before, stops, own, holders, room, rates)
+            found += _one(f, name, before, stops, own, holders, sized, fx)
             found += _moved(f, archive, stops)
             holders.setdefault(f.symbol, name)
         if orders.is_zoo(f.order_id):
-            zoo = {
-                s: n for s, n in {**zoo, f.symbol: zoo.get(f.symbol, 0) + f.quantity}.items() if n
-            }
-        held = {
-            s: n for s, n in {**held, f.symbol: held.get(f.symbol, 0) + f.quantity}.items() if n
-        }
+            zoo = _with(zoo, f)
+        held = _with(held, f)
     return tuple(found)
+
+
+def _with(held: Mapping[str, int], f: Fill) -> dict[str, int]:
+    """The shares by line after the fill, a line left flat dropped."""
+    after = {**held, f.symbol: held.get(f.symbol, 0) + f.quantity}
+    return {symbol: n for symbol, n in after.items() if n}
+
+
+def _of_day(
+    day: date,
+    room: Settings,
+    rates: Mapping[str, Decimal],
+    capitals: Mapping[date, Decimal] | None,
+    kept: Mapping[tuple[date, str], Decimal] | None,
+) -> tuple[Settings, Mapping[str, Decimal]]:
+    """The room and pounds a buy of `day` was sized with; a day with no rate kept raises."""
+    if capitals is not None:
+        room = replace(room, capital=capitals[max(d for d in capitals if d <= day)])
+    if kept is not None:
+        rates = {currency: rate for (on, currency), rate in kept.items() if on == day}
+    return room, rates
 
 
 def _one(
@@ -279,6 +301,8 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         command.rates(data, now.date()),
         read={c.order_id: c.bar_close for c in book.chains(root)},
         unjudged=unjudged,
+        capitals=CAPITALS,
+        kept=book.rates_kept(root),
     )
     lines = [m.words() for m in found] + [
         f"fill {i}: not judged, no decision bar kept" for i in unjudged
