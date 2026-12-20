@@ -227,16 +227,14 @@ class Paper:
         return Report(order_id, fills, reason)
 
     def place(self, order: Order | Sale) -> Report:
-        """Send an order to the paper broker and give its last answer (_place) as the broker
-        then reports it (report), with the notices it gave. A buy goes with its stop, and the
-        line is then left under the one stop due on it (_due, settle), but only once the
-        account's shares of it have moved by exactly the order's fills, and an order called
-        filled has fills for all its shares; otherwise
-        Unprotected, the stops left as they are. Nothing is sent unless the order is cleared
-        (_cleared) and the line settled (_before): Refused, or Disconnected. A sale that
-        errs after its stop was cancelled puts the stop back, for the shares held. A ZOO RULE'S
-        order (orders.is_zoo) is sent as the zoo, under paper.ZOO_CLIENT, so its stop rests on
-        the zoo's own side (restop, cancel_stop), never the desk's."""
+        """Send an order to the paper broker and give its last answer (_place) as the broker then
+        reports it (report), with its notices. A buy goes with its stop, and the line is left
+        under the one stop due (_due, settle), only once the account's shares have moved by the
+        order's fills (a filled buy: at least them), a filled order having fills for all its
+        shares; else Unprotected, the stops left as they are. Nothing is sent unless cleared
+        (_cleared) and settled (_before): Refused, or Disconnected. A sale that errs after its
+        stop was cancelled puts it back, for the shares held. A ZOO RULE'S order (orders.is_zoo)
+        goes under paper.ZOO_CLIENT, its stop on the zoo's side (restop, cancel_stop)."""
         if is_zoo(order.order_id) and self._door.client == paper.DESK:
             return self._side(True)[0].place(order)
         listed, new = self._cleared(order)
@@ -258,7 +256,9 @@ class Paper:
                 report = _unanswered(report, last, _wait(self._door), order)
             moved = sum(fill.quantity for fill in report.fills)
             held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
-            if held != was + moved or (last == "Filled" and abs(moved) != order.quantity):
+            done, extra = last == "Filled", held - was - moved  # another's may land beside a buy
+            odd = extra < 0 if done and isinstance(order, Order) and not alone else extra != 0
+            if odd or (done and abs(moved) != order.quantity):
                 raise Unprotected(
                     f"{ref}: the broker's last word of it was {last}, its fills come to {moved} "
                     f"shares, and the account's {listed.line.symbol} went from {was} to {held}: "
