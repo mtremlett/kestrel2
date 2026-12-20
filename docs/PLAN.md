@@ -2235,7 +2235,7 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Must be true: every winner on the wide search's board has been compared with simply holding its line by Hansen's test, using the daily gains of all the settings it was picked from. A winner that does not beat holding is refused, and the refusal says why. Nothing that is already refused is let through.
       Seen failing: on 20 Dec the Hansen's test box was ticked and its test passes on its own, but nothing in the search or the board ever calls it, so a winner no better than holding still goes on to the ladder (failure pattern 31: each part passes, the chain does not).
       Done when: on a planted board where every setting passes, the board hands Hansen's test the settings' daily gains and the line's holding over the same days. When the test says the winner beats holding, the winner stays. When it says it does not, the winner is gone and its line is refused naming Hansen's test. Measured on main: the lab holds 26,979 lines against its 27,000 limit at 8f2e2ff0, so this box waits for the deletion box that frees room.
-      {id: grid-trawl-winner-beats-holding; outcome: ag; goal: AG; evidence: his-2026-12-17; after: rungs-delete-old-fit-and-late-rungs; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_board_winner_that_does_not_beat_holding_its_line_by_hansens_test_is_refused}
+      {id: grid-trawl-winner-beats-holding; outcome: ag; goal: AG; evidence: his-2026-12-17; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_board_winner_that_does_not_beat_holding_its_line_by_hansens_test_is_refused}
 
 ### The rungs lane's book
 
@@ -3173,14 +3173,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **The review is mechanical first; a model reads only money and rungs diffs**
       {id: runner-review-seconds; files: runner:reviewer.py, runner:runner.py, drives:drive_reviewseconds.py, drives:drive_reviewnow.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
-- [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
+- [x] **Every card's steps timed, the slowest named each hour, in code**
       {id: runner-card-steps; files: runner:goals.py, drives:drive_cardsteps.py; check: drives:drive_cardsteps.py}
-- [x] **A box never starts on a file another session is writing** (design item 8 (c); second half of runner-writers): `slots.held` counts each `state/writers.json` row's named paths (never '*') as a held claim,
-      so `_clash` keeps a box naming one waiting, said once with the holder's name; one home for held claims; subtract first (the ratchet); its drive plants a row on a box's file and fails while the box is handed out
+- [x] **A box never starts on a file another session is writing**
       {id: runner-writers-wait; files: runner:slots.py, drives:drive_writerswait.py; check: drives:drive_writerswait.py}
-- [x] **Each lane keeps five cards ahead, never only refilled at none** (CLAUDE.md FLOW 'Cards ahead: 5 startable per lane'; O407): `actors.cards` starts the card writer when a lane's READY list in `governor.VERDICT` has
-      fewer than 5 boxes for 10 minutes, not only when it is empty (its key `short:<lane>` replaces `zero:<lane>`), and the prompt says how many are wanted (5 minus READY); the AGAIN and LOOK spacing is unchanged; subtract first (the ratchet).
-      Its drive plants a lane with 2 READY for 10 minutes and fails while no writer starts; 5 READY starts none
+- [x] **Each lane keeps five cards ahead, never only refilled at none**
       {id: runner-five-ahead; files: runner:actors.py, drives:drive_fiveahead.py; check: drives:drive_fiveahead.py}
 
 ## The requirements
