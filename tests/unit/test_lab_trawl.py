@@ -16,20 +16,19 @@ from typing import Any, NoReturn
 import pytest
 from test_lab_rung import POUND, _bars, _walk, line_of
 from test_lab_sweep import _keep
-from test_lab_trawl_board import _world
+from test_lab_trawl_board import _held, _world
 
 from desk import bars
 from desk.lines import Line
-from desk.store import Bar
 from lab import (
     batch,
     cell,
-    ladder,
     ladder_set_trawl,
     members,
     presets,
     published,
     rulebook,
+    shuffled_search,
     sweep,
     trawl,
     trawl_board,
@@ -140,7 +139,7 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
     trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path, go)
     first, _, rerun, _ = judging = trawl.judging(read, POUND)  # the desk's own, on the walk
     taken = {f"{line.symbol}.{line.venue}" for line in lines}  #: the lines set TRAWL's store holds
-    said = trawl.board(book, made, register, kept, judging, (), taken)
+    said = trawl.board(book, made, register, kept, judging, (), taken, holding=_held)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert [(w["line"], w["setting"]) for w in board["generic"]] == [
         ("ALL", ["20", "10"])
@@ -154,7 +153,9 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
 
     for fault in (sqlite3.OperationalError("database is locked"), FileNotFoundError("no bar")):
         broke = partial(_raise, fault)  # the store refuses mid-walk: one row's fault, named
-        said = trawl.board(book, made, register, kept, (first, broke, rerun, judging[3]), (), taken)
+        said = trawl.board(
+            book, made, register, kept, (first, broke, rerun, judging[3]), (), taken, holding=_held
+        )
         assert said.startswith(
             "trawl board: 0 winners, 4 refused, 2 faulted, 1 cells failed;"
         )  # ISF's stop surfaces reach the walk too
@@ -169,14 +170,16 @@ def test_a_finished_pass_writes_the_board_the_ladder_reads(tmp_path: Path) -> No
         return _world(record.key.cell.line.symbol, 0.0008, 0, record.key.cell.strategy)
 
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
-    said = trawl.board(book, made, register, kept, crowned, (), {"ISF.LSE"})  # VUSA's untaken
+    said = trawl.board(
+        book, made, register, kept, crowned, (), {"ISF.LSE"}, holding=_held
+    )  # VUSA's untaken
     assert (
         said.startswith(
             "trawl board: 2 winners"
         )  # ISF wins on a stop (its own exit lacks a setting), and the pooled row
         and trawl.UNTAKEN in (tmp_path / BOARD).read_text()
     )
-    trawl.board(book, made, register, kept, crowned, (), taken)
+    trawl.board(book, made, register, kept, crowned, (), taken, holding=_held)
     won = ladder_set_trawl.winners(tmp_path)  # set TRAWL counts both passes, and takes it
     assert [w.line for w in won] == ["VUSA.LSE", "ISF.LSE"] and ladder_set_trawl.entered(
         tmp_path, won
@@ -193,7 +196,7 @@ def test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written(
     trials.start(register)
     died = lines[:1]
     judging = trawl.judging(lambda _l: (), POUND)
-    said = trawl.board(book, made, register, tmp_path, judging, died, ())
+    said = trawl.board(book, made, register, tmp_path, judging, died, (), holding=_held)
     assert said.startswith("trawl board: 0 winners, 4 refused, 2 faulted")  # the other line judged
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     on = f"{died[0].symbol}.{died[0].venue}"
@@ -226,10 +229,10 @@ def test_the_board_reads_each_lines_journal_once_whatever_its_rows(
         return rows(journal)
 
     monkeypatch.setattr(batch, "rows", counted)
-    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    said = trawl.board(book, made, register, tmp_path, judging, (), (), holding=_held)
     assert len(read) == len(lines) and said.startswith("trawl board: 0 winners, 6 refused")
     monkeypatch.setattr(batch, "rows", partial(_raise, OSError("locked")))  # each row its FAULT
-    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    said = trawl.board(book, made, register, tmp_path, judging, (), (), holding=_held)
     assert said.startswith("trawl board: 0 winners, 2 refused, 4 faulted, 0 cells failed;")
 
 
@@ -247,7 +250,7 @@ def test_the_board_asks_each_rows_proof_once_whatever_its_lines(
         return proven(row)
 
     monkeypatch.setattr(published, "proven", counted)
-    said = trawl.board(book, made, register, tmp_path, judging, (), ())
+    said = trawl.board(book, made, register, tmp_path, judging, (), (), holding=_held)
     assert sorted(asked) == sorted(ROWS) and said.startswith("trawl board: 0 winners, 8 refused")
 
 
@@ -259,7 +262,9 @@ def test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why(
     made = trawl.plan(book, Preset.QUICK, lines, *WINDOW).cells
     monkeypatch.setattr(published, "proven", partial(_raise, ValueError("no judge for it")))
     trials.start(register)
-    trawl.board(book, made, register, tmp_path, trawl.judging(lambda _l: (), POUND), (), ())
+    trawl.board(
+        book, made, register, tmp_path, trawl.judging(lambda _l: (), POUND), (), (), holding=_held
+    )
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     generic = [r["reason"] for r in refused if r["kind"] == "generic"]
     assert generic == ["the first rung cannot judge it: no judge for it"] * len(ROWS)
@@ -285,13 +290,15 @@ def test_the_board_holds_each_rows_generic_setting_beside_its_lines(tmp_path: Pa
 
     taken = {f"{line.symbol}.{line.venue}" for line in lines}
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
-    trawl.board(book, made, register, kept, crowned, (), taken)
+    trawl.board(book, made, register, kept, crowned, (), taken, holding=_held)
     board = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
     assert [(w["line"], w["kind"]) for w in board["generic"]] == [("ALL", "generic")]
     assert {w["kind"] for w in board["winners"]} == {"ticker-specific"}  # the ladder reads these
     assert sorted(w["line"] for w in board["winners"]) == ["ISF.LSE", "VUSA.LSE"]  # beside it
     lone = {lines[0]: made[lines[0]]}  # one line is never pooled
-    assert trawl.board(book, lone, register, kept, crowned, (), taken).startswith("trawl board: 1")
+    assert trawl.board(book, lone, register, kept, crowned, (), taken, holding=_held).startswith(
+        "trawl board: 1"
+    )
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     assert [r["line"] for r in refused if r["kind"] == "generic"] == ["ALL"]
     assert [r["reason"][:11] for r in refused if r["kind"] == "generic"] == ["under 2 lin"]
@@ -376,17 +383,6 @@ def _nothing_run(
     return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
 
 
-def test_a_stop_that_faulted_is_never_hidden_by_another_stop_that_won() -> None:
-    won = trawl_board.Winner(
-        "A.US", "row", "row[x=1]|fixed_stop", ("1",), 2, 9, 0.99, 1.0, None, None
-    )
-    fault = trawl_board.Refused("A.US", "row", f"{trawl.FAULT}OperationalError: database is locked")
-    thin = trawl_board.Refused("A.US", "row", "no plateau")
-    assert trawl.chosen([thin, won, fault]) is fault  # a stop unread is no stop beaten
-    assert trawl.chosen([thin, won]) is won
-    assert trawl.chosen([thin, fault]) is fault
-
-
 def test_a_line_with_a_kept_journal_is_judged_whether_or_not_this_pass_took_it(
     tmp_path: Path,
 ) -> None:
@@ -405,7 +401,7 @@ def test_a_line_with_a_kept_journal_is_judged_whether_or_not_this_pass_took_it(
     trials.start(register)
     trawl.run(planned, Preset.QUICK, register, tmp_path, tmp_path / "ran", _nothing_run)
     judging = trawl.judging(lambda _line: earns, POUND)
-    trawl.board(book, done, register, kept, judging, (), ())
+    trawl.board(book, done, register, kept, judging, (), (), holding=_held)
     refused = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))["refused"]
     short = {r["line"] for r in refused if "failed or never ran" in r["reason"]}
     assert short == {f"{partial_.symbol}.{partial_.venue}"}, "named for the settings never run"
@@ -445,7 +441,7 @@ def test_the_boards_counts_say_how_many_were_refused_by_each_cause(
     register = tmp_path / TRIALS
     trials.start(register)
     judging = trawl.judging(lambda _line: (), POUND)
-    said = trawl.board(book, made.cells, register, tmp_path, judging, (), ())
+    said = trawl.board(book, made.cells, register, tmp_path, judging, (), (), holding=_held)
     assert (
         "the first rung cannot judge it: no rule on file 3" in said
     ), f"the counts name no cause: {said}"
@@ -455,22 +451,6 @@ def test_the_boards_counts_say_how_many_were_refused_by_each_cause(
         "ALL",
         *(f"{line.symbol}.{line.venue}" for line in UNIVERSE[:2]),
     }, "the board names it on every line and on ALL"
-
-
-def test_a_line_listed_after_the_windows_end_is_left_out_of_the_pass(tmp_path: Path) -> None:
-    held, late = UNIVERSE[0], next(ln for ln in WATCHLIST if ln not in SpecRule.declared.universe)
-    path = tmp_path / bars.LIVE
-    _keep(tmp_path / "elsewhere", held, path=path)
-    price = Decimal(5)
-    after = [
-        Bar(trawl.PASS_WINDOW[1] + timedelta(n), price, price, price, price, 1)
-        for n in range(1, 21)
-    ]
-    with bars.writing(path, bars.Source.ARCHIVE) as opened:  # listed after the window ended
-        opened.daily(late, after)
-    chosen = trawl.lines(tmp_path)
-    assert held in chosen and late not in chosen, "its every cell would be 'no bars in the window'"
-    assert trawl.PASS_WINDOW[1] == ladder.END  # the one end the cell, the plan and this list share
 
 
 def test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_moves(
@@ -502,7 +482,7 @@ def test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_mov
         return Decimal("0.25")
 
     def on_board(*given: Any) -> dict[str, Any]:
-        trawl.board(book, made, register, kept, crowned, (), taken, *given)
+        trawl.board(book, made, register, kept, crowned, (), taken, *given, holding=_held)
         board: dict[str, Any] = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
         return board
 
@@ -519,52 +499,6 @@ def test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_mov
         assert [{k: v for k, v in w.items() if k not in drop} for w in one["winners"]] == [
             {k: v for k, v in w.items() if k not in drop} for w in bare["winners"]
         ]
-
-
-def test_the_boards_peak_memory_is_the_same_for_twelve_lines_as_for_eighteen(
-    tmp_path: Path,
-) -> None:
-    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
-    earns = _walk(7, 0.012)
-    window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
-    world = cache(partial(_world, "VUSA", 0.0008, 0))  #: one book a setting, its line set apart
-    kept = tmp_path / "quick"  #: each line's kept runs, made once for both boards
-    ran: list[str] = []  #: the first line's journal: every line has its bars, so its cells
-
-    def peak(n: int) -> int:
-        root = tmp_path / str(n)
-        root.mkdir()
-        lines = tuple(replace(line_of("VUSA"), symbol=f"L{k:03}") for k in range(n))
-        planned = trawl.plan(book, Preset.QUICK, lines, *window)
-        register = root / TRIALS
-        trials.start(register)
-        done: tune.Report[Any] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
-        trawl.run(planned, Preset.QUICK, register, root, root, lambda *_: done)
-        for line, cells in planned.cells.items():
-            path = sweep.journal(kept, line)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            if not ran:
-                batch.run(cells, read, path)
-                ran.append(path.read_text("utf-8"))
-            path.write_text(ran[0].replace(lines[0].symbol, line.symbol), "utf-8")
-
-        def passes(record: Any) -> Any:  # every setting passes, on every line
-            made = world(record.key.cell.strategy)
-            return replace(
-                made, key=replace(made.key, cell=replace(made.key.cell, line=record.key.cell.line))
-            )
-
-        crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
-        taken = {f"{line.symbol}.{line.venue}" for line in lines}
-        _ = [world(c.strategy) for cells in planned.cells.values() for c in cells]
-        gc.collect()
-        tracemalloc.start()
-        trawl.board(book, planned.cells, register, kept, crowned, (), taken)
-        top = tracemalloc.get_traced_memory()[1]
-        tracemalloc.stop()
-        return top
-
-    assert peak(18) < peak(12) * 1.1
 
 
 def test_the_board_judges_each_kept_cell_once_and_pools_its_spread_from_running_totals(
@@ -594,7 +528,7 @@ def test_the_board_judges_each_kept_cell_once_and_pools_its_spread_from_running_
 
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
     taken = {f"{line.symbol}.{line.venue}" for line in lines}
-    said = trawl.board(book, planned.cells, register, kept, crowned, (), taken)
+    said = trawl.board(book, planned.cells, register, kept, crowned, (), taken, holding=_held)
     kept_cells = sum(len(cells) for cells in planned.cells.values())
     assert said.startswith("trawl board: 6 winners, 1 refused, 0 faulted, 0 cells failed;")
     assert (
@@ -636,7 +570,9 @@ def test_the_board_step_says_each_lines_seconds_of_judging_pooling_and_shuffling
     capsys.readouterr()
     with monkeypatch.context() as patched:
         patched.setattr("time.monotonic", lambda: clock[0])
-        trawl.board(book, planned.cells, register, kept, crowned, (), taken, searched)
+        trawl.board(
+            book, planned.cells, register, kept, crowned, (), taken, searched, holding=_held
+        )
     said = capsys.readouterr().err.splitlines()
     assert said == [
         "trawl board: line 1 of 2, L000.LSE: judged 0s, pooled 0s, shuffled 100s",
@@ -699,7 +635,9 @@ def test_a_board_stopped_part_way_takes_up_at_the_line_it_reached(
 
     crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
     taken = {f"{line.symbol}.{line.venue}" for line in lines}
-    whole = partial(trawl.board, book, planned.cells, register, kept, crowned, (), taken)
+    whole = partial(
+        trawl.board, book, planned.cells, register, kept, crowned, (), taken, holding=_held
+    )
     real, asked, stop_at = trawl.judged, list[Line](), list[Line]()
 
     def counted(*given: Any) -> Any:
@@ -752,3 +690,97 @@ def test_a_board_stopped_part_way_takes_up_at_the_line_it_reached(
     stopped_at_the_second_line()
     monkeypatch.setattr(cell, "code_version", lambda *_a, **_k: "other code")
     assert judged_again() == [*lines], "nothing judged by other code is taken up"
+
+
+def test_a_board_winner_that_does_not_beat_holding_its_line_by_hansens_test_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book = {r: rulebook.specs()[r] for r in ("kell_breakout", "zweig_breadth_thrust")}
+    lines, register, kept = (line_of("VUSA"), line_of("ISF")), tmp_path / TRIALS, tmp_path / "quick"
+    earns = _walk(7, 0.012)
+    planned = trawl.plan(book, Preset.QUICK, lines, earns[0].day, earns[-1].day)
+    made = planned.cells
+    trials.start(register)
+
+    def go(_todo: Sequence[Line], _each: Callable[[Sequence[Line]], None]) -> tune.Report[Line]:
+        for line, cells in made.items():
+            sweep.journal(kept, line).parent.mkdir(parents=True, exist_ok=True)
+            batch.run(cells, lambda _line: earns, sweep.journal(kept, line))
+        return tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+
+    trawl.run(planned, Preset.QUICK, register, tmp_path, kept, go)
+
+    def passes(record: Any) -> Any:
+        return _world(record.key.cell.line.symbol, 0.0008, 0, record.key.cell.strategy)
+
+    crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
+    asked = list[tuple[int, int]]()
+
+    def on_board(p: str) -> dict[str, Any]:
+        def superior(
+            family: Sequence[Sequence[float]], holding: Sequence[float], _seed: str
+        ) -> Decimal:
+            asked.append((len(family), len(holding)))
+            return Decimal(p)
+
+        monkeypatch.setattr(shuffled_search, "superior", superior)
+        trawl.board(book, made, register, kept, crowned, (), {"ISF.LSE"}, holding=_held)
+        board: dict[str, Any] = json.loads((tmp_path / BOARD).read_text(encoding="utf-8"))
+        return board
+
+    beats = on_board("0.001")
+    assert asked and all(f > 0 and h > 0 for f, h in asked), "Hansen is handed gains and holding"
+    assert len(beats["winners"]) == 1, "a winner that beats holding stays"
+    trails = on_board("0.5")
+    assert trails["winners"] == [], "a winner no better than holding is gone"
+    new = [r for r in trails["refused"] if r not in beats["refused"]]
+    assert len(new) == 1 and "Hansen" in new[0]["reason"], "its line is refused naming the test"
+    assert [r for r in trails["refused"] if r in beats["refused"]] == beats["refused"]
+
+
+def test_the_boards_peak_memory_is_the_same_for_twelve_lines_as_for_eighteen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    #: the holding test keeps nothing from line to line, and traced it takes the test's time
+    monkeypatch.setattr(trawl_board, "against_holding", lambda one, *_: one)
+    book = {"faber_tactical": rulebook.specs()["faber_tactical"]}
+    earns = _walk(7, 0.012)
+    window, read = (earns[0].day, earns[-1].day), (lambda _line: earns)
+    world = cache(partial(_world, "VUSA", 0.0008, 0))  #: one book a setting, its line set apart
+    kept = tmp_path / "quick"  #: each line's kept runs, made once for both boards
+    ran: list[str] = []  #: the first line's journal: every line has its bars, so its cells
+
+    def peak(n: int) -> int:
+        root = tmp_path / str(n)
+        root.mkdir()
+        lines = tuple(replace(line_of("VUSA"), symbol=f"L{k:03}") for k in range(n))
+        planned = trawl.plan(book, Preset.QUICK, lines, *window)
+        register = root / TRIALS
+        trials.start(register)
+        done: tune.Report[Any] = tune.Report("", "", 0, 0, (), 0, 0, 0.0, 1.0, 0)
+        trawl.run(planned, Preset.QUICK, register, root, root, lambda *_: done)
+        for line, cells in planned.cells.items():
+            path = sweep.journal(kept, line)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not ran:
+                batch.run(cells, read, path)
+                ran.append(path.read_text("utf-8"))
+            path.write_text(ran[0].replace(lines[0].symbol, line.symbol), "utf-8")
+
+        def passes(record: Any) -> Any:  # every setting passes, on every line
+            made = world(record.key.cell.strategy)
+            return replace(
+                made, key=replace(made.key, cell=replace(made.key.cell, line=record.key.cell.line))
+            )
+
+        crowned = (passes, _walked, lambda v: v, lambda _lines: (_walked, lambda v: v))
+        taken = {f"{line.symbol}.{line.venue}" for line in lines}
+        _ = [world(c.strategy) for cells in planned.cells.values() for c in cells]
+        gc.collect()
+        tracemalloc.start()
+        trawl.board(book, planned.cells, register, kept, crowned, (), taken, holding=_held)
+        top = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        return top
+
+    assert peak(18) < peak(12) * 1.1

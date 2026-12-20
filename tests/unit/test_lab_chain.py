@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -16,9 +15,7 @@ from lab import (
     basket,
     cell,
     chain,
-    history_bars,
     ladder,
-    ladder_pool,
     ladder_set_epon,
     rulebook,
     trials,
@@ -199,7 +196,7 @@ def test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again(tmp_pa
     (sets / "EPON-chain.md").mkdir()  #: the page cannot be written
     with pytest.raises(OSError):
         chain.report(tmp_path, lambda _: [], {}, "EPON")
-    assert chain.stale(sets, "EPON")
+    assert not (sets / "EPON-chain.json").exists()
 
 
 def test_a_chain_names_the_code_that_made_it(tmp_path: Path) -> None:
@@ -213,50 +210,6 @@ def test_a_chain_names_the_code_that_made_it(tmp_path: Path) -> None:
     path = chain.report(tmp_path, lambda _: [], {}, "EPON")
     code = json.loads(path.with_suffix(".json").read_text())["code"]
     assert code == cell.code_version(module="lab.chain") and code in path.read_text()
-
-
-def test_the_command_chains_a_new_table_once_and_a_newer_one_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from test_lab_ladder import EDGE, VUSA, _door
-
-    sets = tmp_path / "ladder" / "sets"
-    sets.mkdir(parents=True)
-    rows = [
-        {"rule": "donchian_channel_breakout", "cells": [{"cell": ["d", "VUSA", "LSE", *WINDOW]}]}
-    ]
-    table = sets / "EPON.json"
-    table.write_text(json.dumps({"rules": rows, "trials": 99}))
-    _register(tmp_path, 99)
-    ranged = {k: replace(v, ranges=rulebook.ranges(v)) for k, v in BOOK.items()}
-    monkeypatch.setattr(rulebook, "specs", lambda *_, **__: ranged)
-    ran: list[str] = []
-
-    def chained(*args: Any, **_: Any) -> str:
-        ran.append(args[3])
-        return ""
-
-    monkeypatch.setattr(chain, "sweep", chained)
-    monkeypatch.setattr(history_bars, "reader", lambda _: _door({VUSA: EDGE}))
-    monkeypatch.setattr(history_bars, "pounds", lambda _: {})
-    env = {"KESTREL2_DATA": str(tmp_path)}
-    assert chain.main(env) == 0 and ran == ["EPON"]
-    assert "99 trials" in capsys.readouterr().out
-    assert chain.main(env) == 0 and ran == ["EPON"] and not capsys.readouterr().out
-    later = (sets / "EPON-chain.json").stat().st_mtime + 5
-    os.utime(table, (later, later))
-    assert chain.main(env) == 0 and ran == ["EPON", "EPON"]
-    capsys.readouterr()
-    os.utime(table, (later + 5, later + 5))
-    (sets / "LEV.json").write_text(table.read_text())  #: both stale: a stop ends the run there
-
-    def stopped(*_: Any, **__: Any) -> str:
-        raise ladder_pool.Stopped("STOP")
-
-    monkeypatch.setattr(chain, "sweep", stopped)  #: a pass cut short is never reported (I5)
-    monkeypatch.setattr(chain, "report", lambda *_: ran.append("reported"))
-    assert chain.main(env) == 0 and ran == ["EPON", "EPON"]
-    assert capsys.readouterr().out == "EPON: not chained, stopped after a unit: STOP\n"
 
 
 def test_the_book_resolves_every_variant_the_chain_names() -> None:

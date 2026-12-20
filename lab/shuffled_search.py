@@ -17,6 +17,8 @@ from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from typing import TypeVar
 
+import numpy as np
+
 from desk.store import Bar
 from lab import cell, plateau
 from lab.cell import Cell
@@ -76,25 +78,24 @@ def superior(family: Sequence[Sequence[float]], holding: Sequence[float], seed: 
     n = len(holding)
     if n < 3:
         raise ValueError(f"the test needs at least 3 periods of holding, got {n}")
-    diffs = [[g - h for g, h in zip(rule, holding, strict=True)] for rule in family]
-    means = [sum(d) / n for d in diffs]
+    held = np.asarray(holding, dtype=float)
+    diffs = np.stack([np.asarray(rule, dtype=float) - held for rule in family])
+    means = diffs.mean(axis=1)
     block = max(1, round(n ** (1 / 3)))
-    draws = []
+    draws = np.empty((SPA_DRAWS, len(family)))
+    round_again = np.concatenate([diffs, diffs[:, :block]], axis=1)  # a block may wrap
+    totals = np.pad(round_again.cumsum(axis=1), ((0, 0), (1, 0)))
+    taken = np.full(len(range(0, n, block)), block)
+    taken[-1] = n - block * (len(taken) - 1)  # the last block cut to n days
     for r in range(SPA_DRAWS):
-        starts = [_pick(f"{seed} {r} {b}", n) for b in range(0, n, block)]
-        at = [(s + k) % n for s in starts for k in range(block)][:n]
-        draws.append([sum(d[i] for i in at) / n for d in diffs])
-    errors = [
-        math.sqrt(sum((row[k] - means[k]) ** 2 for row in draws) / SPA_DRAWS) or math.inf
-        for k in range(len(diffs))
-    ]
+        starts = np.array([_pick(f"{seed} {r} {b}", n) for b in range(0, n, block)])
+        draws[r] = (totals[:, starts + taken] - totals[:, starts]).sum(axis=1) / n
+    errors = np.sqrt(((draws - means) ** 2).mean(axis=0))
+    errors[errors == 0] = np.inf
     floor = math.sqrt(2 * math.log(math.log(n)))
-    kept = [m if m <= -e * floor else 0.0 for m, e in zip(means, errors, strict=True)]
-    best = max([m / e for m, e in zip(means, errors, strict=True)] + [0.0])
-    beaten = sum(
-        max([(row[k] - means[k] + kept[k]) / errors[k] for k in range(len(diffs))] + [0.0]) >= best
-        for row in draws
-    )
+    kept = np.where(means <= -errors * floor, means, 0.0)
+    best = max(float((means / errors).max()), 0.0)
+    beaten = int((np.maximum(((draws - means + kept) / errors).max(axis=1), 0.0) >= best).sum())
     return Decimal(beaten + 1) / (SPA_DRAWS + 1)
 
 
