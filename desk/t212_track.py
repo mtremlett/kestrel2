@@ -221,7 +221,15 @@ def state(p: Plan, price: Decimal) -> str:
     if price <= p.stop:
         return "AT OR UNDER ITS STOP: sell"
     hit = sum(price >= tp for tp in p.tps)
-    return f"AT TP{hit}: sell a third, lift the stop" if hit else "between its stop and TP1"
+    if hit == len(p.tps):
+        return "AT TP3: sell all"
+    if hit > p.reached:
+        return f"AT TP{hit}: sell a third, lift the stop"
+    return (
+        f"TP{p.reached} taken: hold to TP{p.reached + 1}"
+        if p.reached
+        else "between its stop and TP1"
+    )
 
 
 def told(made: Sequence[Plan | str], now: Mapping[str, Decimal] | None = None) -> str:

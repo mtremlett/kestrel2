@@ -184,3 +184,14 @@ def test_his_live_holdings_read_in_the_stores_units_and_each_price_told_against_
     assert not isinstance(p, str)
     assert state(p, Decimal(100)) == "between its stop and TP1"
     assert state(p, Decimal(121)) == "AT TP2: sell a third, lift the stop"
+
+
+def test_the_price_now_says_sell_all_at_tp3_and_never_again_a_third_already_taken() -> None:
+    held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
+    p = plan(LINE, held, _bars())
+    assert not isinstance(p, str) and p.reached == 0
+    assert state(p, p.tps[2]) == "AT TP3: sell all"
+    assert state(p, p.tps[0]) == "AT TP1: sell a third, lift the stop"
+    taken = plan(LINE, held, _bars(highs={35: str(p.tps[0])}) + [_bars()[-1]])
+    assert not isinstance(taken, str) and taken.reached == 1
+    assert state(taken, taken.tps[0]) == "TP1 taken: hold to TP2"
