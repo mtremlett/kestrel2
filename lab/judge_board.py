@@ -33,6 +33,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_rung_alive,
     judge_rung_luck,
     judge_rung_market,
     judge_rung_span,
@@ -302,6 +303,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("years", (("floor", 0.0), ("worst", -2.0))),
     ("survival", (("limit", 0.15),)),
     ("stress", (("most", 0.65),)),
+    ("alive", (("sessions", 252.0),)),
 )
 
 
@@ -424,6 +426,7 @@ RUNG_CODE = {
     "years": ("lab.judge_rung_years",),
     "survival": ("lab.judge_rung_survival",),
     "stress": ("lab.judge_rung_stress",),
+    "alive": ("lab.judge_rung_alive",),
     "market": ("lab.judge_rung_market",),
     "crash": ("lab.judge_board_crash",),
 }
@@ -512,6 +515,9 @@ _BY_CLOSES = {  #: rungs asked of a strategy's closes alone; a close of nothing:
         held(name, closes), closes, days
     ),
     "span": lambda _, closes, __, marks: judge_rung_span.stands(
+        np.where(closes > 0, closes, np.nan).T, marks
+    ),
+    "alive": lambda _, closes, __, marks: judge_rung_alive.lives(
         np.where(closes > 0, closes, np.nan).T, marks
     ),
 }
