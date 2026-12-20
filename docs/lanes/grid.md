@@ -638,3 +638,10 @@ The generic row no longer holds every line's trades at its centre: `Pool.carried
   the grid week job with its clone brought up to current main, then re-date grid-week's wait to the
   restart plus seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done
   here, left to runner ops.
+
+- 2026-12-20, grid-sweep-pass-calls-no-variant-maker: the pass, daily or transfer, no longer calls
+  `chain.main`; `lab/chain.py` stays for the ladder sets and their tests. The ruling handed with it
+  (his "please always go with recommended to avoid waiting for me to attend": restart the grid week
+  job with its clone brought up to current main, then re-date grid-week's wait to the restart plus
+  seven days) needs the runner's folder and docs/PLAN.md, outside this claim: not done here, left to
+  runner ops.
