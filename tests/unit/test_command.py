@@ -292,12 +292,24 @@ def test_each_preflight_line_is_kept_on_record(
     assert record.read_text(encoding="utf-8").splitlines() == said
 
 
+def test_the_preflight_reads_the_quality_record_where_the_nightly_job_writes_it_and_a_red_one_halts_buying(  # noqa: E501 - the box's named check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    red = "RED: VUSA's last bar is 3 sessions old at 2026-11-16T06:45Z"
+    (tmp_path / "quality.record").write_text(red + "\n", encoding="utf-8")  # where quality writes
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    line = capsys.readouterr().out
+    assert f"NO-GO. the quality record: ValueError: {red}" in line, line
+    assert halt.in_force(tmp_path / "desk")
+
+
 def test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_age_and_a_fresh_one_passes(  # noqa: E501 - the box's named check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _world(monkeypatch)
     (tmp_path / "desk").mkdir()
-    deep, quality = tmp_path / "desk" / "deep.record", tmp_path / "desk" / "quality.record"
+    deep, quality = tmp_path / "desk" / "deep.record", tmp_path / "quality.record"
     deep.write_text("SIMCITY GREEN, 2026-11-13 21:40 UTC\n", encoding="utf-8")  # a weekend old
     quality.write_text("ok at 2026-11-16T07:00Z\n", encoding="utf-8")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
