@@ -329,6 +329,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("alive", (("sessions", 252.0),)),
     ("walk", (("mark", 3.16),)),
     ("command", (("refused", 0.0),)),
+    ("chance", (("beaten", 0.99),)),
 )
 
 

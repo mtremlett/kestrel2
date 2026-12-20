@@ -87,6 +87,11 @@ def probes(package: str = "lab") -> dict[str, Plant]:
     return dict(m.BOARD_ROW for m in modules(package) if hasattr(m, "BOARD_ROW"))
 
 
+def planted(package: str = "lab") -> dict[str, Plant]:
+    """Every rung file's `OWNED`: the planted markets a rung keeps in its own file."""
+    return {w: m for f in modules(package) for w, m in getattr(f, "OWNED", {}).items()}
+
+
 def ordered(placed: Iterable[Placed]) -> tuple[Placed, ...]:
     """The rungs in their places; two in one place is a fault, named."""
     got = tuple(sorted(placed, key=lambda p: p.place))

@@ -30,7 +30,7 @@ from lab.worlds import (
 
 __all__ = ["CAPITAL"]  #: `BOOK_PENCE` under the name the board reads
 PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
-PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
+PLANTED |= judge_rung.planted() | {"ride": Plant(None, ride=True)}  #: a rung plants its own
 PLANTED |= {
     f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED + FALSE
 }  #: and one fault a market, each its own row
@@ -64,7 +64,7 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
 
 
 Finals = dict[str, tuple[judge_final.Final, ...]]  #: a kind of planted strategy -> its answers
-SHORT_KINDS = {"none": (0.0, False), "rides": (0.0, True), "edge": (1.0, False)}  #: sharpe, a ride
+SHORT_KINDS = {"flat": (0.0, False), "rides": (0.0, True), "edge": (1.0, False)}  #: sharpe, a ride
 
 
 Ask = Callable[[str, int], judge_final.Final]  #: a kind of planted strategy, a seed -> its answer
@@ -253,7 +253,7 @@ def row(
     return f"{name}: {cells}; {to_come} rungs still to come; {done}"
 
 
-OWNER = {"none": "chance"}
+OWNER: dict[str, str] = {}  #: every market's owning rung, from the rungs' own files
 PLACED = judge_rung.discover()  #: every rung file, in its place: a new rung is a new file
 SIDED = judge_rung.sides()  #: rungs read apart from the board, each its own file's gift
 OWNER |= judge_rung.owners(PLACED) | {w: n for s in SIDED for w, n in s.owns.items()}

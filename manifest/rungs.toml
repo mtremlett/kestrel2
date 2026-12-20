@@ -34,6 +34,7 @@
 "lab/judge_rung_stress.py" = "the new ladder's stress rung: a line held through a true fall of more than 65% in five sessions refuses the strategy, its column frozen"
 "lab/judge_rung_alive.py" = "the new ladder's alive rung: a market holding a line whose price has not moved for a year is refused, its column frozen"
 "lab/judge_rung_command.py" = "the new ladder's command rung and the one home of the command's two questions of every line (one unit; its history there on traded prices): a market with a line either refuses is refused on every path, read from the market as planted that every mended market carries, its column frozen"
+"lab/judge_rung_chance.py" = "the new ladder's chance rung: the yesterday-sign rule's gain on a market passed only when it beats 99 in 100 of its gains on the market's days shuffled; it plants and owns the market with no edge"
 "lab/judge_rung_costs.py" = "the new ladder's costs rung: a tenth-size probe book passed only with a gain above nothing at twice every cost, its column frozen"
 "lab/judge_rung_span.py" = "the new ladder's span rung: a market with a session every line lacks (its last, its first or a middle one) is refused, its column frozen"
 "lab/judge_rung_years.py" = "the new ladder's years rung: the yesterday-sign book's last five whole calendar years together above nothing and none 2 errors or more below, a weak rung the row names, its column frozen"

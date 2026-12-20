@@ -69,7 +69,7 @@ CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market'
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
 SHORT_SEEDS = range(40)  #: the fixed seeds the short rates were measured on
 SHORT_RATES = {  #: of SHORT_SEEDS: (most reaching PASSED, most reaching the trial or better)
-    "none": (1, 2),
+    "flat": (1, 2),
     "rides": (1, 2),
     "edge": (2, 40),  #: a true 1.0 edge: at least two PASSED (a floor)
 }  #: measured 18 Dec; read here, never copied

@@ -172,7 +172,7 @@ def test_the_door_shuts_on_a_broken_rung_or_a_missed_frozen_rate_in_the_final_an
     for finals, why in (
         (judge.whole, "edge .* refused most by walk"),
         (lambda: judge.Run({**shipped, "rides": ()}, ()), "no final answer for rides"),
-        (lambda: judge.Run({**shipped, "none": shipped["edge"]}, ()), "none .* passed 3"),
+        (lambda: judge.Run({**shipped, "flat": shipped["edge"]}, ()), "flat .* passed 3"),
     ):
         with pytest.raises(ValueError, match=why):
             judge.go((FOLLOW,), {"follow": RIGHT}, _real, finals)
@@ -199,11 +199,11 @@ def test_the_whole_ladder_gives_every_planted_world_its_known_answer_at_the_froz
     of, (passed, better) = judge_rates.PER_KIND, judge_rates.MEASURED["edge-0.7"]
     power = f" (a true 0.7 passes {passed} of {of} and reaches the trial {better} of {of} on 25-ye"
     assert judge.told(silent) == [
-        f"none: passed 0, trial or better 0, refused 4 of 4{power}ar markets)",
+        f"flat: passed 0, trial or better 0, refused 4 of 4{power}ar markets)",
         f"edge: passed 3, trial or better 3, refused 1 of 4{power}ar markets)",
         f"FAULT {silent.faults[0]}",
     ], "PF65 PF67 PF69"
-    assert alike.faults == ("one figure in every row: (0, 0, 4) for ['edge', 'none', 'rides']",)
+    assert alike.faults == ("one figure in every row: (0, 0, 4) for ['edge', 'flat', 'rides']",)
     assert nothing.faults == ("the run judged nothing",) and "Silent" in silent.faults[0], "PF63"
     CALLS.clear()
     for faulty, why in ((silent, "rides not answered"), (alike, "figure"), (nothing, "nothing")):
