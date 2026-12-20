@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 
 from lab import judge_book, judge_costs
+from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.worlds import Plant, World
 
@@ -49,3 +50,9 @@ def placed() -> Placed:
 
 
 BOARD_ROW = ("planted-costs-3", COSTED["costs-3"])  #: the board's strategy: 3 times its costs
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's own holdings: its gain at twice every cost."""
+    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs())
+    return read.doubled > marks["floor"]

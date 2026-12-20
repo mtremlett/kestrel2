@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab import judge_book, judge_market
+from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Rung, Sided
 from lab.worlds import SIDE_SWING, SWING, YEAR, StrategyMarket, World, strategy_market
 
@@ -113,7 +114,7 @@ def _no_world(world: World, marks: dict[str, float]) -> bool:
     raise NotImplementedError("market: proved on its strategy markets, not on a world")
 
 
-BOARD_MARKET = Rung("market", MARKET_MARKS, _no_world)
+BOARD_RUNG = Rung("market", MARKET_MARKS, _no_world)
 
 
 def sided() -> Sided:
@@ -122,3 +123,8 @@ def sided() -> Sided:
     answers = {k: Answer(False, 0.95, 200) for k in MARKET_KINDS if not k.startswith("edge")}
     answers |= {k: Answer(True, 0.7, 200) for k in MARKET_KINDS if k.startswith("edge")}
     return Sided("yardstick", (MARKET_MARKS, answers), {"ride": "market"})
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's own holdings: its book past the market's."""
+    return stands_holdings(h.own_book()[0], h.closes, marks)

@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import date
 
 from lab import judge_book, judge_years
+from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World, dates
@@ -51,3 +52,8 @@ def placed() -> Placed:
         {"dead": "years", "years-four": "years"},
         " [weak: no edge passes about half, never read alone]",
     )
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's own holdings: its own book, year by year."""
+    return stands_years(h.own_book()[0], h.days, marks)

@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib
 import inspect
 import os
+import pkgutil
 import sys
 import threading
 from collections import Counter
@@ -19,6 +21,7 @@ from dataclasses import replace
 from datetime import date
 from functools import cache, partial
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 import numpy as np
@@ -33,17 +36,12 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
-    judge_rung_luck,
-    judge_rung_market,
-    judge_rung_span,
-    judge_rung_stress,
-    judge_rung_survival,
-    judge_rung_years,
     judge_strategies,
     judge_tries,
     universe,
 )
 from lab.judge_book import FULL
+from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR, held
 from lab.universe_parts import BROAD
@@ -198,7 +196,21 @@ def rows(
     )
 
 
-BOARD_RUNGS = (*judge.WRITTEN, judge_rung_market.BOARD_MARKET, judge_board_crash.BOARD_CRASH)
+def _rung_files() -> dict[str, ModuleType]:
+    """Every rung's own file the board can ask of a strategy's holdings, by its rung's name: each
+    `lab/judge_rung_<name>.py` with a `holdings`, found, never named."""
+    found = (n for _, n, _ in pkgutil.iter_modules([str(Path(__file__).parent)]))
+    rungs = sorted(n for n in found if n.startswith("judge_rung_"))
+    files = (importlib.import_module(f"lab.{n}") for n in rungs)
+    return {f.__name__.removeprefix("lab.judge_rung_"): f for f in files if hasattr(f, "holdings")}
+
+
+RUNG_FILES = _rung_files()
+BOARD_RUNGS: tuple[judge.Rung, ...] = (
+    *judge.WRITTEN,
+    *(f.BOARD_RUNG for f in RUNG_FILES.values() if hasattr(f, "BOARD_RUNG")),
+    judge_board_crash.BOARD_CRASH,
+)
 
 
 @cache
@@ -209,11 +221,11 @@ def _up() -> tuple[judge.Rung, ...]:
 
 
 def _stands(rung: judge.Rung) -> bool:
-    """Whether a rung's planted answers are all right; the market and crash proofs are their own."""
+    """Whether a rung's planted answers are all right; a rung file's own `proved`, if it has one."""
     if rung.name == "crash":
         return judge_board_crash.proved(rung.marks)
-    if rung.name == "market":
-        return judge_rung_market.proved(rung.marks)
+    if hasattr(RUNG_FILES.get(rung.name), "proved"):
+        return bool(RUNG_FILES[rung.name].proved(rung.marks))
     return bool(judge.standing((rung,), judge.DOOR_COLUMNS))
 
 
@@ -416,28 +428,18 @@ def _sources(start: tuple[str, ...]) -> list[Path]:
     return [seen[n] for n in sorted(seen)]
 
 
-#: the modules each rung's answer leans on, besides the strategies' holdings and the book
-RUNG_CODE = {
-    "span": ("lab.judge_rung_span",),
-    "costs": ("lab.judge_costs",),
-    "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
-    "years": ("lab.judge_rung_years",),
-    "survival": ("lab.judge_rung_survival",),
-    "stress": ("lab.judge_rung_stress",),
-    "market": ("lab.judge_rung_market",),
-    "crash": ("lab.judge_board_crash",),
-}
-HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
+HOLDINGS_CODE = ("lab.judge_holdings",)
 
 
 def _code_digest(rung: str) -> str:
     """A digest of the source of every `lab` module one rung's answer is made by, by import: an
     edit to another rung's module leaves it as it was."""
-    if rung not in RUNG_CODE:
-        raise KeyError(f"{rung}: no modules named for the rung's code")
-    files = _sources((*HOLDINGS_CODE, *RUNG_CODE[rung]))
+    code = ("lab.judge_board_crash",) if rung == "crash" else (f"lab.judge_rung_{rung}",)
+    if rung not in _BY_CLOSES and rung not in RUNG_FILES:
+        raise KeyError(f"{rung}: no file of the rung's own to ask")
+    files = _sources((*HOLDINGS_CODE, *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
-    own = inspect.getsource(_asked) + inspect.getsource(_own_book)  #: the board's own part
+    own = inspect.getsource(_asked)  #: the board's own part
     return _digest(text + own)
 
 
@@ -481,20 +483,9 @@ def remembered(
     return keep
 
 
-def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
-    """A strategy's daily book less the cash fund's (the last line's) daily gain, and its trades:
-    the days its holdings changed."""
-    book = judge_book.run(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
-    cash = np.zeros(len(closes))
-    cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
-    shares = book.held
-    trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
-    return replace(book, returns=book.returns - cash), int(trades)
-
-
 def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
     """The luck rung's figure beside its one mark, or why the book has nothing to judge."""
-    book, trades = _own_book(name, closes)
+    book, trades = Holdings(name, closes, ()).own_book()
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
@@ -507,12 +498,9 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
 
 
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
-_BY_CLOSES = {  #: rungs asked of a strategy's closes alone; a close of nothing: a session lacked
+_BY_CLOSES = {  #: rungs the board asks by its own hand
     "crash": lambda name, closes, days, _: judge_board_crash.stands(
         held(name, closes), closes, days
-    ),
-    "span": lambda _, closes, __, marks: judge_rung_span.stands(
-        np.where(closes > 0, closes, np.nan).T, marks
     ),
 }
 
@@ -520,28 +508,11 @@ _BY_CLOSES = {  #: rungs asked of a strategy's closes alone; a close of nothing:
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
-    if rung.name == "luck":
-        book, trades = _own_book(name, closes)
-        return judge_rung_luck.stands(book, trades, dict(rung.marks))
-    if rung.name == "years":
-        return judge_rung_years.stands_years(_own_book(name, closes)[0], days, dict(rung.marks))
-    if rung.name == "survival":
-        book, trades = _own_book(name, closes)
-        per_year = judge_rung_survival.per_year(trades, book)
-        seed, limit = judge_rung_survival.SURVIVAL_SEED, dict(rung.marks)["limit"]
-        return judge_rung_survival.passes(book, seed, per_year, limit=limit)
-    if rung.name == "market":
-        book, _ = _own_book(name, closes)
-        return judge_rung_market.stands_holdings(book, closes, dict(rung.marks))
-    if rung.name == "stress":
-        prices = closes.T.astype(np.float64)
-        return judge_rung_stress.stands(prices, held(name, closes).T > 0, dict(rung.marks))
     if rung.name in _BY_CLOSES:
         return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
-    if rung.name != "costs":
+    if rung.name not in RUNG_FILES:
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
-    read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
-    return read.doubled > dict(rung.marks)["floor"]
+    return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
 
 
 if __name__ == "__main__":  #: the command: `python -m lab.judge_board`
