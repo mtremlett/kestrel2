@@ -81,6 +81,7 @@ from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
 from lab import basket, ladder_sets, trials
+from lab.judge_final import VERDICTS, passed_strategies
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
 from lab.progress import PLAN
@@ -259,6 +260,20 @@ class Incubating(_OnPaper):
 
 
 @dataclass(frozen=True)
+class Judged:
+    """A plan graduate the new ladder passed (`judge_final.passed_strategies`: its newest answer
+    PASSED; a PAPER TRIAL is easing 3's small line, never a candidate), with its kill condition."""
+
+    strategy: str
+    declared: date
+    kill: Kill
+
+    def __post_init__(self) -> None:
+        if self.strategy not in RULES:
+            raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
+
+
+@dataclass(frozen=True)
 class Yes:
     """His yes to promote one incubating rule: his own words, and the day he gave them."""
 
@@ -283,7 +298,7 @@ class Trade:
 
 @dataclass(frozen=True)
 class Standing:
-    candidate: Candidate | Incubating
+    candidate: Candidate | Incubating | Judged
     trades: int  #: its paper trades wholly sold, an order filled in parts once
     effective: int  #: the most of them no two of which were held on one day
     profit: Decimal  #: pounds, after every cost, of every sale so far
@@ -292,7 +307,7 @@ class Standing:
 
 
 def standing(
-    candidate: Candidate | Incubating, fills: Iterable[Fill], trips: Iterable[RoundTrip]
+    candidate: Candidate | Incubating | Judged, fills: Iterable[Fill], trips: Iterable[RoundTrip]
 ) -> Standing:
     """Where a candidate stands on its paper trades so far, from the desk's own ledger: its
     fills, and the round trips made of them."""
@@ -325,7 +340,7 @@ def promoted(
 
 
 def killed(
-    candidates: Iterable[Candidate], fills: Sequence[Fill], trips: Sequence[RoundTrip]
+    candidates: Iterable[Candidate | Judged], fills: Sequence[Fill], trips: Sequence[RoundTrip]
 ) -> frozenset[str]:
     """The strategies whose own kill condition is met on the desk's ledger: the set the day's
     run is given (`day.trade`'s `killed`), so none of them buys again (R-RUNGS-7)."""
@@ -333,10 +348,11 @@ def killed(
     return frozenset(s.candidate.strategy for s in standings if s.answer is Answer.FAIL)
 
 
-def graduates(plan: str, home: Path) -> tuple[Candidate, ...]:
+def graduates(plan: str, home: Path) -> tuple[Candidate | Judged, ...]:
     """THE PLAN'S GRADUATES, each on a basket line of the ladder's results that passes it (a
-    set of `ladder_sets.SETS`, at its register's count): one no line passes is refused by name."""
-    rules, passed, refused = named(plan), dict[str, Candidate](), dict[str, str]()
+    set of `ladder_sets.SETS`, at its register's count), else on the new ladder's PASSED answer
+    (`Judged`, G2-G3): one neither passes is refused by name."""
+    rules, passed, refused = named(plan), dict[str, Candidate | Judged](), dict[str, str]()
     for one in (each.plan for each in ladder_sets.SETS.values() if each.plan is not None):
         results = home / FOLDER / f"{one.stem}.jsonl"
         for row in Kept(results).rows():
@@ -348,6 +364,9 @@ def graduates(plan: str, home: Path) -> tuple[Candidate, ...]:
                 passed[rule] = graduate(plan, row, register)
             except ValueError as no:  #: this line does not pass it; another set's may, else told
                 refused[rule] = str(no)
+    for rule in passed_strategies(home / VERDICTS):
+        if rule in rules and rule not in passed:
+            passed[rule] = Judged(rule, *rules[rule])
     if missing := sorted(rules.keys() - passed.keys()):
         said = [refused.get(rule, "no basket line") for rule in missing]
         raise ValueError(f"{missing}: named in the plan, passed by no basket line: {said}")
@@ -419,7 +438,7 @@ def effective(trades: Sequence[Trade]) -> int:
 
 
 def _bought(
-    candidate: Candidate | Incubating, fills: Iterable[Fill]
+    candidate: Candidate | Incubating | Judged, fills: Iterable[Fill]
 ) -> dict[str, tuple[int, date]]:
     """The shares each of the candidate's orders bought and the last day it bought on, every
     one after the declaration."""
