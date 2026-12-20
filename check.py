@@ -442,7 +442,7 @@ def _steps(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
     for name, command in steps:
         #: A missing directory is not a pass. Until a stage creates its tests, the step
         #: says ABSENT out loud rather than printing nothing and exiting 0.
-        target = next((Path(a) for a in command if a.startswith("tests/")), None)
+        target = next((a.partition("::")[0] for a in command if a.startswith("tests/")), None)
         if target is not None and not (ROOT / target).exists():
             print(f"  {name:8} ABSENT  ({target} does not exist yet)")
             continue

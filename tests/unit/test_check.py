@@ -138,6 +138,10 @@ def test_a_file_heavier_than_a_share_is_split_by_its_tests_so_no_share_runs_a_qu
 
     loads = [sum(map(took, share)) for share in shares]
     assert max(loads) <= sum(loads) / len(loads) * 1.25, f"shares' seconds {loads}"
+    ran: list[tuple[str, int, float]] = []
+    monkeypatch.setattr(check, "run", lambda name, _: (name, 0, 0.0))
+    check._steps([("unit", [a for a in args if "::" in a])], ran)
+    assert ran, "a share that opens with one test's name runs, never ABSENT"
 
 
 def test_every_file_lands_in_exactly_one_share_across_parts() -> None:
