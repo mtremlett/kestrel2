@@ -2229,6 +2229,11 @@ luck rung counts (canon B6). None of these boxes is handed out before Thursday's
       Seen failing: on 20 Dec main's check took 5 min 42 s. One test file took 899 test-seconds on its own, all in one share, which ran 245 s against 92 s for the lightest and about 150 s on average, so sixteen shares bought nothing past it. Measured on main: slowest unit share 245 s, lightest 92 s, whole check 5 min 42 s at 79ef552f.
       Done when: the test plants one file of eight tests weighing eight hundred seconds beside eight light files, cuts four shares, and sees the heavy file never handed whole, each of its tests in exactly one share, the light files whole, and no share over a quarter above the mean.
       {id: grid-check-heavy-file-split-by-tests; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: check.py, tests/unit/test_check.py; check: tests/unit/test_check.py::test_a_file_heavier_than_a_share_is_split_by_its_tests_so_no_share_runs_a_quarter_over_the_mean}
+- [ ] **A wide search's winner is believed only when it beats simply holding its own line by Hansen's test, otherwise it is refused by name**
+      Must be true: every winner on the wide search's board has been compared with simply holding its line by Hansen's test, using the daily gains of all the settings it was picked from. A winner that does not beat holding is refused, and the refusal says why. Nothing that is already refused is let through.
+      Seen failing: on 20 Dec the Hansen's test box was ticked and its test passes on its own, but nothing in the search or the board ever calls it, so a winner no better than holding still goes on to the ladder (failure pattern 31: each part passes, the chain does not).
+      Done when: on a planted board where every setting passes, the board hands Hansen's test the settings' daily gains and the line's holding over the same days. When the test says the winner beats holding, the winner stays. When it says it does not, the winner is gone and its line is refused naming Hansen's test. Measured on main: the lab holds 26,979 lines against its 27,000 limit at 8f2e2ff0, so this box waits for the deletion box that frees room.
+      {id: grid-trawl-winner-beats-holding; outcome: ag; goal: AG; evidence: his-2026-12-17; after: rungs-delete-old-fit-and-late-rungs; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_board_winner_that_does_not_beat_holding_its_line_by_hansens_test_is_refused}
 
 ### The rungs lane's book
 
@@ -3018,11 +3023,7 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       {id: rungs-board-asks-market; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; after: rungs-board-start-keeps-rung-proof; files: lab/judge_board.py, lab/judge_rung_market.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_board_market.py; check: tests/unit/test_lab_judge_board_market.py::test_the_board_asks_what_is_left_of_each_strategy_after_the_market}
 - [x] **The ten-month average is judged on the century of month ends, against the same luck mark**
       {id: rungs-judge-long-history-recut; outcome: ag; goal: AG; evidence: his-2026-12-14; files: lab/judge_long.py, manifest/rungs.toml, tests/unit/test_lab_judge_long.py; check: tests/unit/test_lab_judge_long.py::test_an_edge_that_passes_on_the_century_does_not_pass_on_21_years_and_no_setting_is_chosen_from_it}
-- [x] **The board asks each real strategy what the named crashes would have cost it** A strategy that would have lost more than a fifth of the account in a past crash must be told no.
-      Must be true: the board asks the crash rung of each strategy's own holdings at full size, over the crashes the desk had already named before any result, and shows the answer in the strategy's row. A crash the strategy was not trading through is never counted as survived. The limit stays at a fifth and the rung's proof on its planted accounts is unchanged.
-      Seen failing: on 19 Dec the board asked each real strategy only costs, luck, years and survival, so a strategy that lost heavily in 2020 was never refused for it and no strategy could finish the ladder.
-      Done when: the test named in check: sees the board refuse a planted strategy that fell far in the 2020 crash and pass one that held steady through every named crash. Measured on main: 4 rungs asked of each real strategy at d0ab9ca5. A6 blind review.
-      goal: AG
+- [x] **The board asks each real strategy what the named crashes would have cost it**
       {id: rungs-board-asks-crash; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; after: rungs-board-asks-market; files: lab/judge_board.py, lab/judge_board_crash.py, lab/judge_rung_crash.py, manifest/rungs.toml, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_board_crash.py; check: tests/unit/test_lab_judge_board_crash.py::test_the_board_refuses_a_strategy_that_fell_in_a_named_crash_and_passes_a_steady_one}
 - [ ] **The judge's slowest proofs use all the machine's cores, with every market still judged** Root-blocker row 258. It follows the box that puts the full market counts back.
       Must be true: the sizing case and the two cases about choosing a setting judge their planted markets across the machine's cores, with the same counts, the same marks and the same verdicts; no market is dropped and no time ceiling is raised; the pull request gives each of the three cases' time alone, before and after.
@@ -3161,13 +3162,13 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] No stale worktree is left: a session's %TEMP% worktree is removed at its end and what is left is counted for
       {id: runner-worktree-clean; files: runner:procs.py, drives:drive_worktreeclean.py; after: runner-own-folders; check: drives:drive_worktreeclean.py}
 
-- [x] **The train merges back to back, never a cool-down** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "chain them all ... not waiting from now on". Every green, reviewed PR merges the moment the car before it lands, no
+- [x] **The train merges back to back, never a cool-down**
       {id: runner-train-no-wait; files: runner:train.py, drives:drive_approvecarried.py, drives:drive_trainnowait.py; check: drives:drive_trainnowait.py}
-- [x] **A chained box starts on its predecessor's green branch** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): a box whose after: names a box with a green handed PR starts at once on that PR's branch and rebases when it lands.
+- [x] **A chained box starts on its predecessor's green branch**
       {id: runner-stacked-no-carry; files: runner:slots.py, runner:governor.py, runner:runner.py, runner:train.py, drives:drive_stackchain.py; after: runner-review-seconds; check: drives:drive_stackchain.py}
-- [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "Progress check every 30minutes ... check nothing has stalled ... without token use" (O256); "rehearse it every
+- [x] **His phone hears EPON's gate, any stall and every rehearsal each 30 minutes, in code**
       {id: runner-epon-watch; files: runner:hourly.py, runner:bands.py, runner:jobrun.py, drives:drive_eponwatch.py; check: drives:drive_eponwatch.py}
-- [x] **The review is mechanical first; a model reads only money and rungs diffs** (his Fri 4 Dec 17:0x via chat 504, "do all 10 now ... ensure all of the above ends up in cards/gates/hooks"): "set up reviews to take seconds? mechanical tests?". A PR touching no desk/ or lab/ .py merges on the check alone;
+- [x] **The review is mechanical first; a model reads only money and rungs diffs**
       {id: runner-review-seconds; files: runner:reviewer.py, runner:runner.py, drives:drive_reviewseconds.py, drives:drive_reviewnow.py; after: runner-train-no-wait; check: drives:drive_reviewseconds.py}
 
 - [x] **Every card's steps timed, the slowest named each hour, in code** (his Fri 4 Dec 17:2x via chat 504, "list out all the steps for a typical card and see how long each step takes ... make every step chained and each test take seconds ... review iteratively again and again"). 4 Dec, 72 boxes: READY to
