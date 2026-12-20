@@ -2689,7 +2689,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **A plateau whose own setting is THIN answers THIN, never FAIL** (LAD-06)
       {id: rungs-plateau-thin-own; files: lab/plateau.py, tests/unit/test_lab_plateau.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_plateau.py::test_a_plateau_whose_own_setting_is_thin_answers_thin_never_fail}
 - [x] **Fit and late count a trade still held as the first rung does**
-      {id: rungs-fit-late-held; files: lab/rung_fit.py, lab/rung_late.py, tests/unit/test_lab_rung_fit.py, tests/unit/test_lab_rung_late.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_rung_fit.py::test_a_clone_whose_last_trade_is_still_held_moves_1_00_with_it}
 - [x] **A planted true edge passes the whole ladder and noise does not**
       {id: rungs-planted-edge; files: tests/unit/test_lab_ladder_sets.py; after: rungs-basket-handed, rungs-family-true-looks, rungs-market-one-window, rungs-folds-own-line; check: tests/unit/test_lab_ladder_sets.py::test_a_planted_edge_passes_the_whole_ladder_and_noise_does_not}
 - [x] **A market hole the greenkeeper named leaves out its cells, never the whole set**
@@ -2744,7 +2743,6 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
 - [x] **A group that dies is a fault row on every cell it held**
       {id: rungs-group-fault-keeps-keys; after: rungs-epon-memory; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_a_group_that_raises_writes_a_fault_row_for_each_of_its_cells}
 - [x] **The fit rung's memo is bounded**
-      {id: rungs-fit-memo-bounded; files: lab/rung_fit.py, tests/unit/test_lab_rung_fit.py; check: tests/unit/test_lab_rung_fit.py::test_the_fit_memo_holds_no_more_than_its_bound_however_many_lines}
 - [x] **The ladder's kill verdicts kept for the desk** (STR-17)
       {id: rungs-killed-file; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_killed_candidate_is_the_one_name_the_killed_file_holds}
 - [x] **Rung 3 clears only a rule that beats the bills** (BIC-03)
