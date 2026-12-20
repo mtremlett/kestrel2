@@ -1067,11 +1067,7 @@ its reason (Recommended)". Any one can come back by his ruling.
 | OPS-06 | clock drift: daily bars and next-open orders do not care about a second |
 | TST-15 | a coverage percentage: the deliberate breaks prove more |
 
-**Replaced by his rulings of 13 November (9):** NS-02 and MIG-09 by the A-GATE terms (AG-01
-to AG-06); GOV-08 by Fable first, then Opus, and the 80% pause; UNI-08 by the twenty lines
-he chose; STR-10, TRD-14 and SIZ-07 by a fifth of one capital number each, a leveraged line
-counted at what it controls; STP-01's method by the stop where the market has fallen 10%
-(set at entry, as it asked); TST-18 by the scenes rule, which has no list of known reds.
+**Replaced by his rulings of 13 November (9):** settled; the list is in git history before 20 Dec 2026 (cut for room, O584).
 
 **Decided, third: eleven best-in-class additions the spec never asked for.** His words:
 "Add all 11 at their gates (Recommended)". Each sits in the plan at its gate.
@@ -3846,4 +3842,4 @@ Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
-O584, his own words, typed to runner seat #981 Sun 20 Dec ~16:1x, replying to "(a) Raise the lab ceiling by 400 lines": "raise to 30,000 lines in this time of development." BUDGET.json phase 3-money-paper lab_lines 27,000 -> 30,000 (lab/ at 26,808 left 192 lines for 6 rungs (~140) and the plumb path gaps RB-316 (~150-250)). Product lines and every other ceiling unchanged.
+His words, Sun 20 Dec 2026, to runner seat #981: "raise to 30,000 lines in this time of development." (O584: BUDGET.json phases 3-money-paper lab_lines 27,000 -> 30,000.)
