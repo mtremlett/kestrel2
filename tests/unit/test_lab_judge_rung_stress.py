@@ -23,3 +23,15 @@ def test_a_market_where_one_line_truly_falls_seventy_per_cent_is_refused_by_the_
     held[4, 6 * YEAR - 1 : 6 * YEAR + 4] = True  #: line 4 held at the closes before its five falls
     assert not judge_rung_stress.stands(prices, held, marks)
     assert judge_rung_stress.stands(prices, np.roll(held, 1, axis=1), marks)  #: a day late: 62%
+
+
+def test_a_true_seventy_per_cent_fall_of_one_line_is_refused_by_the_stress_rung_alone_and_the_board_asks_it() -> (  # noqa: E501 - the card names this check
+    None
+):
+    """The board asks the stress rung (`judge.WRITTEN`) and the door owns the fall by it; the
+    no-edge market (its broad crashes in it) and a true edge pass on five seeds of five."""
+    rung = judge_rung_stress.placed().rung
+    assert rung in judge.WRITTEN and judge.OWNER["fall"] == "stress"
+    marks = dict(rung.marks)
+    for kind in ("none", "edge-1.0"):
+        assert all(rung.judge(judge.market(s, judge.PLANTED[kind]), marks) for s in range(5))
