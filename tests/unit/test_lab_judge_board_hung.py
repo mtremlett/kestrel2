@@ -12,7 +12,7 @@ from lab.judge_strategies import THE_FOUR
 def test_a_strategy_past_its_time_is_stopped_and_named_and_the_rest_are_answered() -> None:
     """PF61: one strategy that hung cost the whole pass; now only its own column is lost."""
     never = threading.Event()
-    up = judge.standing(judge.WRITTEN, judge.DOOR_COLUMNS)
+    up = judge.WRITTEN  # the hang is the question, never the rungs' planted proofs
     names = list(THE_FOUR)
     hung = names[0]
 
