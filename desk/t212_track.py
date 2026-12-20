@@ -1,9 +1,6 @@
-"""t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each holding still open
-in the history he exports from Trading 212 (its CSV), with the agreed stop under its last swing
-low, its R and three take-profits, the stage it has reached and the shares to sell to hold a set
-risk. Plain code, no model. It reads his file and the price store and asks no broker: the desk
-never dials a real account (canon B1). The take-profit ladder is ported from the first desk's
-operator book: TP1 moves the stop to the buy price, TP2 to TP1, TP3 sells the rest."""
+"""t212_track - HIS OWN TRADING 212 HOLDINGS, TRACKED (his 20 Dec 2026): each one still open in
+his exported history, with the agreed stop, R, TP1/2/3 (TP1 lifts the stop to the buy, TP2 to TP1,
+TP3 sells the rest) and the shares to sell to hold a set risk. Plain code, no model, no broker."""
 
 from __future__ import annotations
 
@@ -67,9 +64,7 @@ class Plan:
     tps: tuple[Decimal, Decimal, Decimal]
     reached: int
     risk: Decimal  #: pounds (or dollars) lost if the stop is hit now; none once it is above cost
-    sell: (
-        Decimal  #: shares to sell so that the loss at the stop is MANUAL_RISK; none when it is less
-    )
+    sell: Decimal  #: shares to sell to lose MANUAL_RISK at the stop; all once its plan ends
 
 
 def fills(lines: Iterator[str]) -> list[Fill]:
@@ -160,7 +155,8 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
     today, width = stop_for(line, seen)
     stop = max(first, today, floor)
     loss = held.cost - stop
-    keep = risk / loss if loss > 0 else held.shares
+    ended = reached == len(tps) or stop >= seen[-1].close  #: TP3 sells the rest, a stop hit all
+    keep = Decimal(0) if ended else risk / loss if loss > 0 else held.shares
     return Plan(
         held,
         seen[-1],
@@ -198,6 +194,14 @@ def shown(value: Decimal, unit: str) -> str:
     return f"{'£' if unit == 'GBP' else '$'}{value:,.2f}"
 
 
+def _sizing(p: Plan) -> str:
+    """The line on what to sell: every share once TP3 is reached or the stop is at the close."""
+    why = "TP3 reached" if p.reached == len(p.tps) else "its stop is at or over the close"
+    if p.reached == len(p.tps) or p.stop >= p.last.close:
+        return f"  SELL ALL {p.sell:.4f} sh: {why}"
+    return f"  lost at the stop £{p.risk:,.0f}; to lose £{MANUAL_RISK:,.0f}, sell {p.sell:.4f} sh"
+
+
 def told(made: Sequence[Plan | str]) -> str:
     """The report, one block a holding."""
     out = []
@@ -211,7 +215,7 @@ def told(made: Sequence[Plan | str]) -> str:
             f" close {shown(p.last.close, u)} on {p.last.day}, ATR {p.width / p.last.close:.1%}\n"
             f"  STOP {shown(p.stop, u)}  R {shown(p.r, u)}  TP1 {shown(p.tps[0], u)}"
             f"  TP2 {shown(p.tps[1], u)}  TP3 {shown(p.tps[2], u)}  reached {p.reached} of 3\n"
-            f"  lost at the stop {p.risk:,.0f}; to lose {MANUAL_RISK:,.0f}, sell {p.sell:.4f} sh"
+            + _sizing(p)
         )
     return "\n".join(out) + "\n"
 

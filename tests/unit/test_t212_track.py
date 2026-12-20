@@ -92,7 +92,7 @@ def test_each_take_profit_reached_lifts_the_stop_a_rung_and_the_sale_holds_the_r
     assert first.risk == Decimal(1040)
     assert first.sell == Decimal(100) - Decimal(1000) / Decimal("10.4")
     after = [
-        Bar(seen[-1].day + timedelta(d), Decimal(100), Decimal(h), Decimal(99), Decimal(100), 1)
+        Bar(seen[-1].day + timedelta(d), Decimal(100), Decimal(h), Decimal(99), Decimal(102), 1)
         for d, h in ((1, "111"), (2, "101"))
     ]
     tp1 = plan(LINE, held, [*seen, *after])
@@ -131,3 +131,17 @@ def test_a_buy_at_or_under_its_first_stop_is_refused_by_name_never_planned() -> 
     held = Holding(ISIN, "TST", Decimal(10), Decimal(95), date(2026, 11, 9), "GBP")
     with pytest.raises(ValueError, match="at or under its first stop"):
         plan(LINE, held, _bars())
+
+
+def test_tp3_reached_or_a_stop_above_the_close_sells_every_share_and_says_so() -> None:
+    held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
+    rally = _bars(highs={35: "130"})
+    p = plan(LINE, held, rally)
+    assert not isinstance(p, str) and p.reached == 3 and p.sell == 10
+    assert "SELL ALL 10.0000 sh: TP3 reached" in told([p])
+    fallen = _bars(highs={35: "105"}) + [
+        Bar(date(2026, 11, 10), Decimal(99), Decimal(99), Decimal(97), Decimal(97), 1000)
+    ]
+    q = plan(LINE, held, fallen)
+    assert not isinstance(q, str) and q.reached == 1 and q.stop >= q.last.close
+    assert q.sell == 10 and "SELL ALL 10.0000 sh: its stop" in told([q])
