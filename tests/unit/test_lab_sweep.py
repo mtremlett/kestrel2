@@ -19,7 +19,7 @@ import pytest
 from test_lab_tune import Pc
 
 from desk import bars as database
-from desk import strategy, venues
+from desk import strategy, supervisor, venues
 from desk.bars import Source
 from desk.lines import STAMP_DUTY, Line
 from desk.store import Bar
@@ -325,3 +325,22 @@ def test_the_weeks_log_names_the_commit_each_pass_ran_on(
         ran.append(_git(tmp_path, "rev-parse", "HEAD").strip())
         sweep.week(lambda: {"error": "failed"}, tmp_path, 0, lambda: SATURDAY, lambda _: None)
     assert [row["commit"] for row in batch.rows(tmp_path / sweep.WEEK)] == ran
+
+
+def test_a_pass_whose_commit_cannot_be_read_is_logged_all_the_same(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def once() -> None:
+        sweep.week(lambda: {"ran": 1}, tmp_path, 0, lambda: SATURDAY, lambda _: None)
+
+    def gone(*_: object) -> None:
+        raise OSError("no git")
+
+    monkeypatch.setattr(sweep, "HOME", tmp_path / "gone")  # no clone there: git refuses
+    once()
+    monkeypatch.setattr(supervisor, "git", gone)
+    once()
+    refused, raised = batch.rows(tmp_path / sweep.WEEK)
+    assert refused["ran"] == raised["ran"] == 1
+    assert refused["commit"].startswith("unknown: fatal")
+    assert raised["commit"] == "unknown: no git"
