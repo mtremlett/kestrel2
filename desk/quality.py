@@ -44,6 +44,8 @@ from desk.store import _clean as cleaned
 
 _T = TypeVar("_T")
 MONITOR_SECONDS = 1500.0  #: the quality run's whole length: inside the greenkeeper's pass limit
+#: the only modules that read the score (DQ-07): per line, never a size, a gate or a halt
+READERS = ("desk/store_fill.py", "desk/store_scope.py", "lab/headstart_days.py", "lab/store_hot.py")
 
 
 def _missing(line: Line, held: tuple[Bar, ...], today: date) -> list[date]:
