@@ -16,7 +16,7 @@ def test_a_rungs_proof_is_kept_by_the_hash_of_its_code_and_a_new_process_reads_i
         proved.append(rung.name)
         return True
 
-    monkeypatch.setattr(judge_board, "PROOFS", tmp_path, raising=False)
+    monkeypatch.setattr(judge_board, "PROOFS", tmp_path)
     monkeypatch.setattr(judge_board, "_stands", stands)
     every = sorted(r.name for r in judge_board.BOARD_RUNGS)
     try:
