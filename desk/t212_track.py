@@ -244,7 +244,7 @@ def main(home: Path, export: str, env: Mapping[str, str]) -> int:
     holding's plan from the store under KESTREL2_DATA; exit 1 when one could not be planned."""
     lines, now = {ln.isin: ln for ln in POLLED_LINES if ln.isin}, None
     if export == "LIVE":
-        held, now = live(t212.Client(t212.Side.LIVE, env))
+        held, now = live(t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)))
     else:
         with Path(export).open(encoding="utf-8-sig", newline="") as rows:
             held = holdings(fills(rows))

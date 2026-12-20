@@ -21,6 +21,7 @@ from decimal import Decimal
 from enum import Enum
 from functools import partial
 from http.client import HTTPSConnection
+from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
@@ -33,6 +34,7 @@ T212_PATHS = (
 )
 HISTORY_PAGES = 20  #: the most pages of history one reading follows
 TIMEOUT = 30  #: seconds a message may take
+KEY_FILE = "t212_live.json"  #: his key file's name in the data folder
 Read = TypeVar("Read")
 Wire = Callable[[str, Mapping[str, str]], bytes]  #: (address, headers) -> the answer's body
 
@@ -88,6 +90,17 @@ def authorization(side: Side, env: Mapping[str, str]) -> str:
         raise Refused(f"Trading 212 {side.name}: {', '.join(missing)} not set")
     token = ":".join(env[name] for name in names)
     return "Basic " + b64encode(token.encode()).decode()
+
+
+def keys(env: Mapping[str, str], kept: Path) -> dict[str, str]:
+    """The environment, with each side's two key names it lacks taken from his key file under
+    the data folder (never the repository, which is public); no file is the environment alone.
+    No value is ever shown."""
+    names = [f"TRADING212_{s.name}_API_{p}" for s in Side for p in ("KEY", "SECRET")]
+    filed = (
+        json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else {}
+    )  # bounded: four keys
+    return {**env, **{n: str(filed[n]) for n in names if n in filed and not env.get(n)}}
 
 
 def fetch(address: str, headers: Mapping[str, str]) -> bytes:
