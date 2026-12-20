@@ -98,8 +98,8 @@ def keys(env: Mapping[str, str], kept: Path) -> dict[str, str]:
     No value is ever shown."""
     names = [f"TRADING212_{s.name}_API_{p}" for s in Side for p in ("KEY", "SECRET")]
     filed = (
-        json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else {}
-    )  # bounded: four keys
+        json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else {}  # bounded: 4 keys
+    )
     return {**env, **{n: str(filed[n]) for n in names if n in filed and not env.get(n)}}
 
 
