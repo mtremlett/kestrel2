@@ -44,8 +44,9 @@ class Rules:
     lock: date = date.min  #: a raised desk stop may be the gain's lock (STP-03)
 
 
+UNDATED = Rules()  #: today's rules on every day
 #: The days the desk's own ledger met each rule.
-RULES = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13))
+STOP_RULES = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13))
 
 
 @dataclass(frozen=True)
@@ -74,17 +75,15 @@ def replay(
     unjudged: list[str] | None = None,
     capitals: Mapping[date, Decimal] | None = None,
     kept: Mapping[tuple[date, str], Decimal] | None = None,
-    rules: Rules | None = None,
+    rules: Rules = UNDATED,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its levels, "<buy>-stop"), decided
     again from the bars before its day with the book the fills before it left; a zoo intraday buy
     from `sessions` up to its bar; a buy-back (orders.BUYBACK) must leave its line flat. `read`:
     each zoo order's decision bar close as kept (book.chains): a bar rewritten since is named, a
     five-minute buy with none kept goes to `unjudged`. Each buy is sized with its day's capital
-    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`. A stop is
-    held to the rule of its own day (`rules`; with none, today's on every day)."""
+    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`. `rules`: by day."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
-    rules = rules or Rules()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
         name = orders.strategy_of(f.order_id)
@@ -331,7 +330,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         unjudged=unjudged,
         capitals=CAPITALS,
         kept=book.rates_kept(root),
-        rules=RULES,
+        rules=STOP_RULES,
     )
     lines = [m.words() for m in found] + [
         f"fill {i}: not judged, no decision bar kept" for i in unjudged

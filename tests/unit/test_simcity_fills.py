@@ -17,7 +17,7 @@ from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
 from desk.rollup import Candle
-from desk.simcity_fills import Mismatch, replay
+from desk.simcity_fills import Mismatch, Rules, replay
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
 from rehearsal import CLEAN as SCENE  # noqa: E402  the path above comes first
@@ -245,8 +245,6 @@ def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_se
     """RB-273's stops: the 19 Dec replay told eight zoo stops of 23 Nov to 3 Dec as wrong, each
     10% under its fill as the zoo rule was before 2 ATR (5 Dec), and one stop raised on the trail
     before the gain's lock (13 Dec). A stop no rule of its day could set is still named."""
-    from desk.simcity_fills import Rules  # noqa: PLC0415 - the card's own: each newer rule's first day
-
     rules = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13))
     line = next(x for x in CLEAN if x.symbol == "L02")
     bars = CLEAN[line]
