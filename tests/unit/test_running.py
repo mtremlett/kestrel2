@@ -23,6 +23,7 @@ from desk import (
     conformance,
     day,
     gateway,
+    goflat,
     halt,
     intraday,
     keeper,
@@ -196,10 +197,7 @@ def test_at_each_open_the_step_checks_the_account_and_sends_the_days_orders_once
         assert _step(monkeypatch, quiet, now, none, tp.EMPTY, none) == [FILLS, ACCOUNT, FILLS]
     first, second = running_notes.notes(quiet.root)
     assert first[::2] == (MON, "London, today's orders: none sent in this round.")
-    assert second[::2] == (
-        MON + DAY,
-        f"{first.words} {OUT.format('Mon 16', 'IITU, VUAG')}",
-    )
+    assert second[::2] == (MON + DAY, f"{first.words} {OUT.format('Mon 16', 'IITU, VUAG')}")
     # a round is owed only while its venue trades: in London's closing auction none is begun
     # (Thanksgiving: New York is shut all day)
     auction = MON.replace(day=26, hour=16, minute=31)
@@ -723,9 +721,7 @@ def test_an_order_test_leftover_is_cancelled_by_the_days_first_step_before_any_o
     theirs = replace(left, number="8", client=str(paper.DESK))  # the desk's own: never touched
     account, events = [paper.Account((), (left, theirs))], list[str]()
 
-    def cancel(
-        _wire: object, _send: object, numbers: list[str], door: paper.Door
-    ) -> dict[str, str]:
+    def cancel(_w: object, _s: object, numbers: list[str], door: paper.Door) -> dict[str, str]:
         events.append(f"cancel {door.client} {list(numbers)}")
         account[0] = paper.Account((), ())
         return dict.fromkeys(numbers, "Cancelled")
@@ -793,6 +789,11 @@ def test_go_flat_called_before_the_days_first_check_sells_on_that_same_step(
 
     kill.drill(tmp_path, now)
     monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account((), ()))
+    (tmp_path / goflat.FLAG).touch()  # a check that raises must not hold back go flat's halt
+    with monkeypatch.context() as broken, pytest.raises(OSError, match="no account"):
+        broken.setattr(clearance, "check", Mock(side_effect=OSError("no account")))
+        _step(broken, desk, now, *[[END]] * 12)
+    assert goflat.called(tmp_path)
     monkeypatch.setattr("desk.goflat.step", flat)
     monkeypatch.setattr("desk.rounds._round", Mock())
     _step(monkeypatch, desk, now, *[[END]] * 12)

@@ -223,10 +223,12 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     _collect(desk, broker, now)
     _stand(root, broker, now)
-    if check and not _clean(desk, broker, listings, now):
-        due, live, again = [], [], {}
-    if sold := goflat.step(root, broker, desk.room, now):
-        _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
+    try:
+        if check and not _clean(desk, broker, listings, now):
+            due, live, again = [], [], {}
+    finally:  #: a check that raises never holds back go flat's halt; its sales are refused
+        if sold := goflat.step(root, broker, desk.room, now):
+            _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
     placed: list[book.Sent] = []  #: the step's one round list: at most paper.MAX_ORDERS sends
     for venue in due:
         rounds._round(desk, broker, venue, now, step=placed)
