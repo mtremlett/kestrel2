@@ -9,6 +9,7 @@ until it does, and the ladder refuses it loudly, by name, where it lists the epo
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib
 import json
@@ -17,6 +18,7 @@ import tomllib
 from dataclasses import replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from fnmatch import fnmatch
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
@@ -33,6 +35,23 @@ if TYPE_CHECKING:  # lab.cell imports this module: the class is named for types 
 
 DESK = Path(desk.__file__).parent  #: the folder of eponymous files
 CATALOGUE = Path(__file__).parent / "catalogue.toml"  #: the spec book
+HOMES = (  #: where strategies are written (row 248)
+    *("desk/strategy.py", "desk/eponymous_*.py", "desk/intraday.py", "desk/grimes.py"),
+    *("lab/intraday.py", "lab/spec.py"),
+)
+
+
+def strays(root: Path) -> tuple[str, ...]:
+    """Each rule of desk/ and lab/ written outside `HOMES`: a class with a two-input `step`."""
+    return tuple(
+        f"{at}:{node.name}"
+        for path in sorted([*root.glob("desk/**/*.py"), *root.glob("lab/**/*.py")])
+        if not any(fnmatch(at := path.relative_to(root).as_posix(), home) for home in HOMES)
+        for node in ast.walk(ast.parse(path.read_text("utf-8")))  # bounded: source files are capped
+        if isinstance(node, ast.ClassDef)
+        for part in node.body
+        if isinstance(part, ast.FunctionDef) and part.name == "step" and len(part.args.args) == 3
+    )
 
 
 #: The eponymous rules read once per folder per process (R-RUNGS-64: every `rule()` globbed the
