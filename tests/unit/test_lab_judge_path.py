@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from lab import judge, judge_final, judge_path
+from lab import judge, judge_final, judge_path, judge_ticket
 from lab import judge_board as jb
 
 
@@ -92,7 +92,7 @@ def test_the_path_check_walks_a_strategy_the_board_passes_through_every_real_ste
 ) -> None:
     """With no rung still to come, the planted strategy passes every rung the board asks; the
     final judge's answer on the board's row is passed, kept once, counted by the A-GATE, named by
-    promotion, and the ticket step names why no paper ticket is made, sending nothing."""
+    promotion, and made into its paper ticket, sending nothing."""
     to_come = set(judge_path.TO_COME)
     monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
     monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
@@ -105,6 +105,5 @@ def test_the_path_check_walks_a_strategy_the_board_passes_through_every_real_ste
     )
     kept = (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
     assert [json.loads(k)["strategy"] for k in kept] == [judge_path.STRATEGY]
-    ticket = answer.asked[-1]
-    assert (answer.broken, ticket.owner) == ("ticket", judge_path.FILE_A_ROW)
-    assert ticket.why.startswith(f"the desk has no rule named {judge_path.STRATEGY}")
+    assert answer.whole, answer.asked
+    assert (tmp_path / judge_ticket.TICKETS).read_text(encoding="utf-8").count("\n") == 1
