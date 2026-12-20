@@ -312,9 +312,9 @@ def keep(
     back: Ask[datetime, tuple[Five, ...]] = keeper_live.recent,
     every: Sequence[Line] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """WHATEVER IS OWED AT NOW, done once: what was done, in words, and the misses among it.
-    The daily bars are kept for `every` line (default `lines`); the five-minute round, `lines`.
-    A round never rolls (O349): `--roll` alone copies the short database to the long one."""
+    """WHATEVER IS OWED AT NOW, done once: what was done, in words, and the misses. Daily bars are
+    kept for `every` line (default `lines`); the five-minute round, `lines`. A round never rolls
+    (O349): `--roll` alone copies the short database to the long one."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now!r} is not a moment in UTC")
     idle = not any(venues.sessions(venue, now.date(), now.date()) for venue in venues.RULES)
@@ -341,10 +341,9 @@ def keep(
 
 
 def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
-    """THE ROLL-UP ROUND: each line's held five-minute bars built into 15m, 30m, 1h and 4h bars
-    and its daily bars into weekly ones, through the one writer, marked rollup:<from>; a partial
-    span writes nothing, and a round that built nothing says nothing.
-    Twice: the 30m bars of the first pass are the second's 1h and 4h."""
+    """THE ROLL-UP ROUND: each line's held five-minute bars built into 15m, 30m, 1h and 4h bars and
+    its daily bars into weekly ones, through the one writer, marked rollup:<from>; a partial span
+    writes nothing, a round that built nothing says nothing. Twice: 30m of pass one feed 1h, 4h."""
     long = bars.files(hot)[bars.DAILY]
     if not (hot.is_file() and long.is_file()):
         return []
@@ -365,8 +364,7 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
 
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
     """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
-    `--stream`: the US trades held; `--polled 5|15|60`: a ramped round; `--roll`: the live day
-    copied to the long database."""
+    `--stream`: US trades held; `--polled 5|15|60`: a ramped round; `--roll`: live to long db."""
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
