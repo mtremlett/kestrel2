@@ -22,7 +22,7 @@ from desk.lines import POLLED_LINES, Line
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
-from desk.t212_track import Plan, live, plans, shown, state
+from desk.t212_track import Holding, Plan, live, plans, shown, state
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -86,19 +86,26 @@ Reader = Callable[[Line, str], Sequence[Priced]]
 
 
 def states(
-    made: Sequence[Plan | str], now: Mapping[str, Decimal], lines: Mapping[str, Line], read: Reader
+    held: Sequence[Holding],
+    made: Sequence[Plan | str],
+    now: Mapping[str, Decimal],
+    lines: Mapping[str, Line],
+    read: Reader,
 ) -> dict[str, str]:
-    """Everything that stands now, each by a key and the words he is told when it is new."""
+    """Everything that stands now, each by a key and the words he is told when it is new: every
+    holding's fill, planned or not (one unplanned says why), and a planned one's stop, TP and
+    crossings."""
     out: dict[str, str] = {}
-    for p in made:
-        if isinstance(p, str):
-            continue
-        h, u = p.holding, p.holding.unit
-        price = now[h.isin]
+    for h, p in zip(held, made, strict=True):
+        u, price = h.unit, now[h.isin]
+        plan = f"NOT PLANNED: {p}" if isinstance(p, str) else f"stop {shown(p.stop, u)}"
         out[f"{h.isin} held {h.shares} {h.ticker}"] = (
             f"T212 FILL: {h.ticker} held {h.shares:.4f} sh at {shown(h.cost, u)}, now"
-            f" {shown(price, u)}; stop {shown(p.stop, u)}, TP1 {shown(p.tps[0], u)}"
+            f" {shown(price, u)}; {plan}"
+            + ("" if isinstance(p, str) else f", TP1 {shown(p.tps[0], u)}")
         )
+        if isinstance(p, str):
+            continue
         if price <= p.stop:
             out[f"{h.isin} stop"] = (
                 f"T212 STOP: {h.ticker} {shown(price, u)} at or under"
@@ -151,16 +158,14 @@ def watch(
 ) -> int:
     """ONE LOOK: read his account, work out every state, send each new one through the one door
     and keep what was delivered as the state the next look compares with. A send Telegram refused
-    is left out of the kept state, so it is told at the next look. The number of states told."""
+    is left out of the kept state, so it is told at the next look. The number of holdings that
+    could not be planned (each told in its fill), so the command exits 1 on any."""
     held, now = live(client)
     made = plans(held, lines, daily)
-    for p in made:
-        if isinstance(p, str):
-            sys.stdout.write(f"NOT PLANNED  {p}\n")
     kept = folder / "last.json"
     text = kept.read_text(encoding="utf-8") if kept.is_file() else "{}"  # bounded: a few states
     was = json.loads(text)
-    is_ = states(made, now, lines, read)
+    is_ = states(held, made, now, lines, read)
     sent = 0
     for key, words in new(was, is_).items():
         try:
@@ -173,8 +178,11 @@ def watch(
             sys.stdout.write(f"{key}: {err}\n")
     folder.mkdir(parents=True, exist_ok=True)
     kept.write_text(json.dumps(is_, indent=1), encoding="utf-8")  #: its one writer and reader
-    sys.stdout.write(f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told\n")
-    return sent
+    unplanned = sum(isinstance(p, str) for p in made)
+    sys.stdout.write(
+        f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"
+    )
+    return unplanned
 
 
 def main(home: Path, env: Mapping[str, str]) -> int:
@@ -183,16 +191,18 @@ def main(home: Path, env: Mapping[str, str]) -> int:
     now = datetime.now(UTC)
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
     post = messenger.telegram(env)
-    watch(
-        home / WATCH_HOME,
-        client,
-        lines,
-        lambda ln, span: store_bars(home, ln, span, now),
-        lambda ln: bars.daily(home / bars.LIVE, ln),
-        post,
-        now,
+    return int(
+        watch(
+            home / WATCH_HOME,
+            client,
+            lines,
+            lambda ln, span: store_bars(home, ln, span, now),
+            lambda ln: bars.daily(home / bars.LIVE, ln),
+            post,
+            now,
+        )
+        > 0
     )
-    return 0
 
 
 if __name__ == "__main__":

@@ -155,3 +155,29 @@ def test_his_key_file_fills_only_the_names_the_environment_lacks(tmp_path: Path)
     (tmp_path / KEY_FILE).write_text(json.dumps({names[0]: "filed", names[1]: "filed2"}))
     got = keys({names[0]: "env", "X": "1"}, tmp_path / KEY_FILE)
     assert got == {names[0]: "env", names[1]: "filed2", "X": "1"}
+
+
+def test_a_holding_that_cannot_be_planned_is_still_told_as_a_fill_and_never_as_gone(
+    tmp_path: Path,
+) -> None:
+    said: list[str] = []
+
+    def post(text: str) -> int:
+        said.append(text)
+        return len(said)
+
+    calm: Sequence[Bar] = _bars([100, 101] * 30)
+    for minute in (0, 5):
+        watch(
+            tmp_path,
+            _client(10, 100),
+            {},
+            lambda _l, _s: calm,
+            lambda _l: calm,
+            post,
+            AT + timedelta(minutes=minute),
+        )
+    assert len(said) == 1 and said[0].startswith(
+        "T212 FILL: TST held 10.0000 sh at £100.00, now £100.00"
+    )
+    assert "NOT PLANNED" in said[0]
