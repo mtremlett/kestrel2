@@ -152,7 +152,7 @@ def test_the_board_built_once_for_the_file_answers_each_rung_as_it_did_built_per
     """One build serves every test below: ten funds each read once through the one door, every
     strategy has its row dated, and the holding row stands last."""
     assert built.reads == 10 and len(built.rows) == 5 and built.holding.startswith("holding")
-    assert "strong: costs yes (floor 0.0)" in built.rows["strong"]
+    assert "strong: span yes (lacked 0.0); costs yes (floor 0.0)" in built.rows["strong"]
 
 
 def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_dates_its_row(
@@ -161,7 +161,7 @@ def test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_
     """Each row is that strategy's own, every standing rung's answer, its day."""
     assert built.reads == 10
     assert all(row.endswith(f"judged {RUN}") for row in built.rows.values())
-    assert built.rows["idle"].startswith("idle: costs no (floor 0.0)")
+    assert built.rows["idle"].startswith("idle: span yes (lacked 0.0); costs no (floor 0.0)")
 
 
 def test_a_new_rung_adds_its_column_without_judging_the_older_ones_again(
@@ -351,4 +351,4 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "survival no (limit 0.15)" in built.rows["chance"]
     assert "survival no (limit 0.15)" in built.rows["idle"]
     assert "stress yes (most 0.65)" in built.rows["strong"]
-    assert "5 rungs still to come" in built.rows["strong"]
+    assert "4 rungs still to come" in built.rows["strong"]
