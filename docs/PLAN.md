@@ -3092,6 +3092,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 20 Dec 09:45, the board's test file took 1,302 seconds on GitHub, the slowest of 310; one proof of the board's rungs took 547 seconds on the operator's PC, all seven standing.
       Done when: the test named in check: sees a board test get every board rung with none proved again; the pull request gives the file's time, under 60 seconds. Measured on main: 1,302 s at 4d965c29; one proof 547 s at a6200d90.
       {id: rungs-judge-board-tests-given-the-proof; outcome: ag; goal: AG; evidence: his-2026-12-20; files: tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_tests_are_given_the_standing_rungs_and_never_prove_them_again}
+- [ ] **Once the door is open, the ladder job judges every strategy of the real book on real prices and writes each cell, so EPON tests strategies again** Red record: the ladder judged no cell for 10,185 minutes (GOAL BROKEN, 20 Dec 11:26); every pass since 13 Dec ends at "door open", as the open door's real pass only prints.
+      Must be true: after the door's planted check passes, the same job reads the real book's strategies on the store's real prices, judges each through the door's placed rungs and writes each cell where the board and A-GATE read them; a strategy whose prices are refused is named, the rest judged.
+      Seen failing: 20 Dec, jobs.jsonl: every ladder pass from 03:08 ends 'door open: N rungs', no cell written since 13 Dec 10:46.
+      Done when: a planted real book of two strategies on planted store prices is judged after the door opens, a cell written for each, and a door shut by a wrong frozen answer writes none. Model: sonnet.
+      {id: rungs-door-judges-the-real-book; outcome: ag; goal: AG; evidence: job-ladder; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_an_open_door_judges_each_real_strategy_and_writes_its_cell_and_a_shut_one_writes_none}
 
 ## Phase 5 — the edge
 
