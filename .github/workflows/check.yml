@@ -38,7 +38,7 @@ jobs:
           if [ -n "$id" ]; then
             gh run download "$id" --repo "${{ github.repository }}" --pattern 'unit-seconds-*' --dir measured || echo "run $id has no measured seconds (expired?)"
           fi
-          merged=$( (find measured -name '*.json' -print0 2>/dev/null | xargs -0 -r jq -cs 'add // {}') || true)
+          merged=$( (find measured -name '*.json' -print0 2>/dev/null | xargs -0 -r jq -cs 'map(to_entries[]) | group_by(.key) | map({(.[0].key): (map(.value) | add)}) | add // {}') || true)
           [ -n "$merged" ] || merged='{}'
           echo "seconds=$merged" >> "$GITHUB_OUTPUT"
 
