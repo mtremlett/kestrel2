@@ -149,7 +149,7 @@ RUSSELL = _lines(
     KLTR KMTS KNSA KOD KODK KOPN KOS KREF KRMD KRNY KRO KROS KRRO KRT KRUS KURA KVHI KVYO KWY
     KYMR KYTX LADR LAND LARK LASR LAW LBRX LBTYA LBTYK LCID LCLN LCNB LCTX LCUT LDI LE LEE LEGH
     LEN-B LENZ LFCR LFMD LFTO LGN LILA LILAK LIME LINC LIND LINE LION LLYVA LLYVK LMB LMND LMNR
-    LMRI LNG LOAR LOB LOCO LODE LOVE LPLA LPTH LRMR LTBR LTRX LUCD LUNR LVWR LWAY LWLG LXEO LXRX
+    LMRI LNG LOAR LOB LOCO LODE LOVE LPTH LRMR LTBR LTRX LUCD LUNR LVWR LWAY LWLG LXEO LXRX
     LXU LYEL LYTS LZM MAGN MAMA MANE MASS MATV MAX MAZE MBI MBUU MBWM MBX MCB MCBS MCFT MCHB MCS
     MDB MDGL MDLN MDWD MDXG MEC MEI METC METCB MFA MFIN MG MGNI MGNX MGRC MGTX MH MIAX MIRM MITK
     MITT MKL MKTW MLAB MLP MLR MLYS MMED MNKD MNPR MNRO MNSB MNTK MNTN MOBI MOD MOV MPAA MPB
@@ -197,6 +197,8 @@ RUSSELL = _lines(
 #: Markets Growth & Income: real London trusts, but no broker name on record for either).
 #: Likewise America's BLFS and TCBI (no contract at the broker), and CWEN-A, Clearway's class A,
 #: for which the broker names none; its class C, CWEN, stays (O75, 29 Nov: EPON lost them silently).
+#: LPLA (LPL Financial) and SMH (the US fund) are left out: the master holds those tickers as
+#: another venue's lines (a leveraged platinum note, VanEck in dollars): one ticker, one line.
 NO_DEFINITION = "no security definition at the broker, 29 Nov"
 RETIRED = {sym: NO_DEFINITION for sym in ("IAD", "JMGI", "BLFS", "CWEN-A", "TCBI")}
 FTSE350 = _lines(
@@ -231,7 +233,7 @@ ETFS = _lines(
     "US",
     "USD",
     """
-    SPY QQQ SOXL:3 IWM VOO IVV SOXX SMH TQQQ:3 HYG GLD LQD TLT EWY SGOV XLE IBIT GDX XLF DIA RSP
+    SPY QQQ SOXL:3 IWM VOO IVV SOXX TQQQ:3 HYG GLD LQD TLT EWY SGOV XLE IBIT GDX XLF DIA RSP
     XLV XLK XBI EEM XLI EFA EWZ VTI MUB XLU AGG KRE VTEB XLP SPYM BIL IEF SLV VCIT IGV QQQM IEMG
     IEFA SCHD USO BITO XLY BND EMB VEA XLC ETHA IYR VTV FXI XLB XOP IJH IWF GDXJ VUG USHY VGT
     EWT SPXL:3 BOXX VCSH IJR VXUS MDY IWD VWO ARKK VNQ MBB VT IAU GLDM QLD:2 JPST IBB KWEB EWJ
@@ -333,6 +335,19 @@ WATCHLIST = tuple(
 #: SPY, studied as the S&P 500's own history from its first session, 29 January 1993, and never
 #: traded: a reference series (R-RUNGS-5, R-PAPER-16), kept apart from the traded bars above.
 REFERENCE = tuple(line for line in ETFS if line.symbol == "SPY")
+
+
+def disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
+    """Each fact (venue, currency, leverage) a ticker held by both lists has differently."""
+    held = {line.symbol: line for line in master}
+    return tuple(
+        f"{line.symbol}: {fact} {getattr(line, fact)} in the research list, "
+        f"{getattr(held[line.symbol], fact)} in the master"
+        for line in research
+        if line.symbol in held
+        for fact in ("venue", "currency", "leverage")
+        if getattr(line, fact) != getattr(held[line.symbol], fact)
+    )
 
 
 def keep_reference(

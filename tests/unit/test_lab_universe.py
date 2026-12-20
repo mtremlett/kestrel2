@@ -17,7 +17,7 @@ import pytest
 from desk import archive, store, venues
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POUND, STAMP_DUTY, STUDIED, WATCHED, Line
+from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, WATCHED, Line
 from desk.store import Bar
 from lab import universe
 
@@ -38,7 +38,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
     mid, small = universe.MIDCAP400, universe.SMALLCAP600
     parts = (universe.SP500, universe.NASDAQ100, universe.FTSE350, universe.ETFS, mid, small)
     sizes = [len(part) for part in parts]
-    assert sizes == [len(set(part)) for part in parts] == [503, 101, 345, 200, 399, 601]
+    assert sizes == [len(set(part)) for part in parts] == [503, 101, 345, 199, 399, 601]
     american = universe.SP500 + universe.NASDAQ100 + universe.ETFS + mid + small + universe.RUSSELL
     assert {(line.venue, line.currency) for line in american} == {("US", "USD")}
     assert {line.venue for line in universe.FTSE350} == {"LSE"}
@@ -52,7 +52,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
         len(named)
         == len(set(named))
         == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
-        == 3552
+        == 3550
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
@@ -342,7 +342,7 @@ def test_the_universe_holds_the_russell_1000_and_2000_from_a_published_list() ->
     """iShares' IWB and IWM holdings of 3 Dec 2026, less what the S&P lists already name."""
     others = set(universe.SP500 + universe.NASDAQ100 + universe.MIDCAP400 + universe.SMALLCAP600)
     russell = universe.RUSSELL
-    assert len(russell) == len(set(russell)) == 1481 and not set(russell) & others
+    assert len(russell) == len(set(russell)) == 1480 and not set(russell) & others
     assert universe.LISTS["russell"] == russell and set(russell) <= set(universe.UNIVERSE)
     assert {(ln.venue, ln.currency, ln.leverage, ln.uk_tax) for ln in russell} == {
         ("US", "USD", 1, NO_TAX)
@@ -441,3 +441,17 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert sum(len(h) > 0 for h in twins.values()) == 10 and said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
+
+
+def test_a_ticker_held_by_the_research_list_and_the_master_with_other_facts_is_named_by_its_fact() -> (  # noqa: E501
+    None
+):
+    """TST-10: the research list, the master and the venue facts are one contract."""
+    assert universe.disagreements(universe.UNIVERSE, POLLED_LINES) == ()
+    held = POLLED_LINES[0]
+    other = "USD" if held.currency == "GBP" else "GBP"
+    found = universe.disagreements((replace(held, currency=other),), POLLED_LINES)
+    assert len(found) >= 1
+    assert held.symbol in found[0] and "currency" in found[0]
+    levered = replace(held, leverage=held.leverage + 2)
+    assert any("leverage" in f for f in universe.disagreements((levered,), POLLED_LINES))
