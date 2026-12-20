@@ -306,7 +306,7 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 252", 252.0),
 )
 #: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
-#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them
+#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span, command 20 Dec), filed when the door asked them
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("span", (("lacked", 0.0),)),
     ("costs", (("floor", 0.0),)),
@@ -314,6 +314,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("years", (("floor", 0.0), ("worst", -2.0))),
     ("survival", (("limit", 0.15),)),
     ("stress", (("most", 0.65),)),
+    ("command", (("refused", 0.0),)),
 )
 
 

@@ -14,7 +14,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from lab import judge_book, judge_final, judge_inputs, judge_parity, judge_rung
+from lab import judge_book, judge_final, judge_parity, judge_rung
 from lab.judge_rung import BOOK_PENCE as CAPITAL  #: the account in pence, read by the board
 from lab.judge_rung import Answer as Answer
 from lab.judge_rung import Column as Column
@@ -24,7 +24,6 @@ from lab.worlds import (
     FALSE,
     HISTORY,
     MENDED,
-    YEAR,
     Plant,
     World,
     make,
@@ -191,7 +190,7 @@ def sent_on(
 ) -> object | None:
     """A strategy passed or sent to the paper trial goes on only when its daily account, lived once
     in the desk's own engine on the same prices (`judge_parity`), agrees to the penny every day;
-    else the first day that differs is named with both accounts' pence. A refused one goes
+    else the first day that differs is named with both accounts in pence; a refused one goes
     nowhere."""
     if final.verdict is judge_final.Verdict.REFUSED:
         return None
@@ -205,42 +204,8 @@ def sent_on(
     return send()
 
 
-READER: Callable[..., judge_inputs.Refusal | None] = judge_inputs.refusal  #: the units reader
-
-
-def read_units(world: World) -> judge_inputs.Reading:
-    """The command's first question, of every line: is it one unit? A refused line is named with
-    its day and both prices, and the other lines go on."""
-    days = [f"s{t:05d}" for t in range(world.prices.shape[1])]
-    fit: list[str] = []
-    left: list[judge_inputs.Left] = []
-    for i, closes in enumerate(world.prices):
-        on_record = {days[t]: n for line, t, n in world.splits if line == i}
-        got = READER(days, closes.tolist(), on_record)
-        if got is None:
-            fit.append(f"line-{i}")
-        else:
-            left.append(judge_inputs.Left(f"line-{i}", str(got)))
-    return judge_inputs.Reading(tuple(fit), tuple(left))
-
-
-FIRST_JUDGED = f"s{YEAR + 1:05d}"  #: a year of sessions before it, though a market lacks its first
-
-
-def read_histories(world: World) -> judge_inputs.Reading:
-    """The command's second question, of every line: is its history there, on traded prices? A line
-    too young, holed or adjusted is named and counted, never a fault; the others go on."""
-    held = ~np.isnan(world.prices)
-    named = np.array([f"s{t:05d}" for t in range(held.shape[1])], dtype=object)  # named once
-    sessions = named[held.any(axis=0)].tolist()
-    lines = {
-        f"line-{i}": (
-            judge_inputs.Basis.ADJUSTED if i in world.adjusted else judge_inputs.Basis.TRADED,
-            named[row].tolist(),
-        )
-        for i, row in enumerate(held)
-    }
-    return judge_inputs.read_lines(lines, sessions, FIRST_JUDGED, judge_inputs.Basis.TRADED)
+(ASKS,) = [m for m in judge_rung.modules() if hasattr(m, "left_out")]
+#: the one home of the command's questions, its rung asked of the market as planted; two a fault
 
 
 def market(seed: int, plant: Plant) -> World:
@@ -252,8 +217,7 @@ def market(seed: int, plant: Plant) -> World:
 
 def mend(world: World) -> World:
     """A market, planted or real, as a rung is handed it: the readers' refusals left out."""
-    left = read_units(world).left + read_histories(world).left
-    out = {int(x.line.split("-")[1]) for x in left}
+    out = ASKS.left_out(world)
     keep = [i for i in range(world.prices.shape[0]) if i not in out]
     prices = world.prices.copy()
     for line, t, n in world.splits:  #: a recorded split mends the days before it
@@ -290,8 +254,7 @@ def row(
     return f"{name}: {cells}; {to_come} rungs still to come; {done}"
 
 
-OWNER = {"none": "chance", "pence": "command", "died": "alive"}
-OWNER |= dict(young="command", missing="command", adjusted="command")
+OWNER = {"none": "chance", "died": "alive"}
 PLACED = judge_rung.discover()  #: every rung file, in its place: a new rung is a new file
 SIDED = judge_rung.sides()  #: rungs read apart from the board, each its own file's gift
 OWNER |= judge_rung.owners(PLACED) | {w: n for s in SIDED for w, n in s.owns.items()}
@@ -302,7 +265,8 @@ Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right
 def right(rung: Rung, world: str, seed: int) -> bool:
     """One rung, one planted market, one seed: right when it refuses what it owns, else passes."""
     plant = (rung.asked or PLANTED)[world]
-    return rung.judge(market(seed, plant), dict(rung.marks)) == must_pass(rung.name, world)
+    seen = make(seed, plant) if rung is ASKS.placed().rung else market(seed, plant)
+    return rung.judge(seen, dict(rung.marks)) == must_pass(rung.name, world)
 
 
 def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:
@@ -373,7 +337,7 @@ def again(rungs: tuple[Rung, ...], wrong: Wrong) -> bool:
 
 
 def tell(result: Night) -> str:
-    """The night as text: markets judged, each wrong answer with its replay command."""
+    """The night as text: markets judged, each wrong answer with the command that replays it."""
     head = f"night: judged {result.judged} of {result.planned} markets, {len(result.wrong)} wrong"
     lines = [f"WRONG python -m lab.judge again {w.rung} {w.world} {w.seed}" for w in result.wrong]
     verdict = (

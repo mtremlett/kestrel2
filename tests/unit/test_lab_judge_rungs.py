@@ -37,6 +37,7 @@ def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
         "years",
         "survival",
         "stress",
+        "command",
     ]
     assert tuple(p.rung for p in shipped) == judge.WRITTEN
     assert judge_rung.columns(shipped)["luck"] == judge.DOOR_COLUMNS["luck"]
