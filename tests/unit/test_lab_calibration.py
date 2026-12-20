@@ -128,8 +128,8 @@ def test_a_noise_world_is_long_enough_for_the_bootstrap_to_draw() -> None:
 
 
 def test_every_rung_reading_the_bars_judges_noise_worlds_on_bars_that_move() -> None:
-    """Pattern 10: a rung judged on flat bars answers the fixture (fit THIN, liquidity FAIL on a
-    volume of 1), so its 10%-or-under could never fail. Each world prices on its own walk."""
+    """Pattern 10: a rung judged on flat bars answers the fixture (liquidity FAIL on a volume of
+    1), so its 10%-or-under could never fail. Each world prices on its own walk."""
     declared, _ = rung.found()
     worlds = [calibration.world(seed) for seed in range(60)]
     assert worlds[0][1] != worlds[1][1], "each world's bars are its own"
@@ -141,4 +141,4 @@ def test_every_rung_reading_the_bars_judges_noise_worlds_on_bars_that_move() -> 
         for p in first.trades:  #: each trade's prices are its bars', never drawn beside them
             assert (p.paid, p.received) == (day[p.held[0]].close, day[p.held[1]].close)
         said = {one.name: one.judge(first, bars, {})[0] for one in declared}
-        assert said["fit"] is not Answer.THIN and said["liquidity"] is Answer.PASS, said
+        assert said["liquidity"] is Answer.PASS, said

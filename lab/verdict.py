@@ -112,9 +112,8 @@ FIRST_FAILED = "NOT RUN: FIRST FAILED"
 #: The rungs the scorecard reads: SOFT, the declared two-windows rung (graded like the weather
 #: rung, so its DOUBT is a WEAK counted, never nowhere: O314) and a basket's retail rung.
 SCORED = (*SOFT, rung_regimes.RUNG.name, "retail")
-#: The rungs graded soft: SCORED, and the fit-with-the-book rung, added after (`ladder_parts`);
-#: "fit" is `rung_fit.RUNG.name` (#2233), named here until it lands.
-GRADED = (*SCORED, "fit")
+#: The rungs graded soft: SCORED.
+GRADED = SCORED
 #: The rungs a shuffle waits on: the hard gates before it and the yearly hard stop, none soft.
 BEFORE_SHUFFLE = (*HARD[:-1], "yearly")
 MAX_WEAK = 2
