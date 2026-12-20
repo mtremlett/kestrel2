@@ -73,17 +73,15 @@ def given(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_path_check_prints_its_answer_for_the_real_steps_and_ends_cleanly(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Run as a command on its planted market, the real path says one answer: the board judges
-    the planted strategy, and the final judge's answer, read from the board's own row, waits on
-    the rungs still to come, each owned by its open box; nothing after it is asked; exit 0."""
+    """Run as a command on its planted market, the real path says one answer: with every rung on
+    the board, none still to come, the planted strategy is passed and every real step answers, to
+    its paper ticket; exit 0."""
+    assert judge_path.TO_COME == {}, "a rung still to come: its box is named by the final step"
     assert judge_path.main() == 0
     said = json.loads(capsys.readouterr().out)
-    assert (said["ok"], said["first_broken"]) == (False, "final")
-    assert [s["name"] for s in said["steps"]] == ["board", "final"]
-    assert said["steps"][0]["ok"] and said["steps"][0]["why"] == ""
-    owed = [n for n in judge_path.TO_COME if n not in {r.name for r in jb.BOARD_RUNGS}]
-    assert said["steps"][1]["why"].startswith(f"{judge_path.STRATEGY} has {jb.NONE_YET}")
-    assert said["steps"][1]["box"] == ", ".join(judge_path.TO_COME[n] for n in owed)
+    assert (said["ok"], said["first_broken"]) == (True, None), said
+    assert [s["name"] for s in said["steps"]] == [s.name for s in judge_path.STEPS]
+    assert all(s["ok"] and s["why"] == "" for s in said["steps"]), said
 
 
 @pytest.mark.usefixtures("given")
