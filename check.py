@@ -26,6 +26,7 @@ import argparse
 import ast
 import contextlib
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -112,9 +113,57 @@ def share(command: list[str], part: int, parts: int) -> list[Step]:
     return [("unit", shard(command, part, parts))]
 
 
-def changed_steps(paths: list[str]) -> list[Step]:
-    """--changed: the fast check, then the unit tests of the changed paths, when there are any."""
-    tests = changed_tests(paths)
+#: RB-290: the unit files --changed saw pass whole, each under the key of all it reads; kept
+#: outside the checkout, so a file whose reads are unchanged is not run again on this PC.
+PASSED = Path(tempfile.gettempdir()) / "kestrel2-unit-passed.json"
+SHARED = ["tests/unit/conftest.py", "pyproject.toml"]  #: read by every unit file
+
+
+def _reads(path: str) -> list[str]:
+    """A file and every desk/ or lab/ module it imports, through the modules they import."""
+    seen, todo = dict[str, None](), [path]
+    while todo:
+        if (name := todo.pop()) in seen or not (ROOT / name).is_file():
+            continue
+        seen[name] = None
+        for node in ast.walk(ast.parse((ROOT / name).read_text(encoding="utf-8"))):
+            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+            if isinstance(node, ast.ImportFrom) and node.module:
+                mods = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+            todo += [f"{m.replace('.', '/')}.py" for m in mods if m.split(".")[0] in PACKAGES]
+    return sorted(seen)
+
+
+def key(path: str) -> str:
+    """The fingerprint of a unit file: its text, all it imports, the shared setup and settings."""
+    digest = hashlib.sha256()
+    for name in [*_reads(path), *SHARED]:
+        text = (ROOT / name).read_bytes() if (ROOT / name).is_file() else b""
+        digest.update(f"{name}\0".encode() + text + b"\0")
+    return digest.hexdigest()
+
+
+def keep(report: Path, kept: dict[str, str]) -> dict[str, str]:
+    """The files kept after a run: a file whose every case passed is kept under its key; a file
+    with any failure, error or skip is forgotten, so it always runs again."""
+    passed: dict[str, bool] = {}
+    for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
+        parts = str(case.get("classname", "")).split(".")
+        at = next((i for i, part in enumerate(parts) if part.startswith("test_")), len(parts))
+        name = "/".join(parts[: at + 1]) + ".py"
+        passed[name] = passed.get(name, True) and not len(case)
+    kept = {f: k for f, k in kept.items() if passed.get(f, True)}
+    return kept | {f: key(f) for f, ok in passed.items() if ok and (ROOT / f).is_file()}
+
+
+def _kept() -> dict[str, str]:
+    return dict(json.loads(PASSED.read_text(encoding="utf-8"))) if PASSED.is_file() else {}
+
+
+def changed_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[Step]:
+    """--changed: the fast check, then the unit tests of the changed paths, when there are any,
+    less each file kept as passed whose reads are unchanged (GitHub runs every one)."""
+    tests = [t for t in changed_tests(paths) if not kept or kept.get(t) != key(t)]
     return [*FAST, *([("unit", [*CHANGED_UNIT, *tests])] if tests else [])]
 
 
@@ -144,10 +193,10 @@ def ship(
     if not any(x.startswith("Ticks:") for x in lines):
         print("\nSHIP REFUSED: the body has no 'Ticks:' line; nothing committed")
         return 1
-    if check(changed_steps(paths)):
+    if check(changed_steps(paths, _kept())):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines]) + "\n"
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
@@ -168,9 +217,17 @@ def _do(command: list[str]) -> None:
 
 
 def _check(steps: list[Step]) -> int:
+    """The --changed check; red only on the unit step's time ceiling, each case is timed alone."""
     results: list[tuple[str, int, float]] = []
     _steps(steps, results)
-    return _report(results)
+    red = _report(results)
+    if red and [n for n, code, _ in results if code] == ["unit"]:
+        budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
+        lines = retimed(SAID.get("unit", ""), _alone, float(budget["max_seconds_per_unit_test"]))
+        RETIMED.extend(lines or [])
+        print(*(lines or ["  a ceiling case was over alone too, or another test failed"]), sep="\n")
+        return 0 if lines else red
+    return red
 
 
 def _git(*args: str) -> list[str]:
@@ -335,10 +392,52 @@ def turn() -> Iterator[None]:
 
 
 def run(name: str, command: list[str]) -> tuple[str, int, float]:
+    """One step; the unit step's output is also kept in SAID, for `retimed` to read."""
     started = time.monotonic()
     tool = [sys.executable, "-m", *command] if command[0] != sys.executable else command
-    result = subprocess.run(tool, cwd=ROOT, check=False)  # noqa: S603
+    shown, report = name == "unit", PASSED.with_suffix(f".{os.getpid()}.xml")
+    remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
+    tool = [*tool, f"--junitxml={report}"] if remembered else tool
+    result = subprocess.run(tool, cwd=ROOT, check=False, capture_output=shown, text=shown)  # noqa: S603
+    if remembered and report.is_file():
+        PASSED.write_text(json.dumps(keep(report, _kept())), encoding="utf-8")
+        report.unlink()
+    if shown:
+        print(result.stdout, result.stderr, sep="\n")
+        SAID[name] = result.stdout
     return name, result.returncode, time.monotonic() - started
+
+
+SAID: dict[str, str] = {}  #: the unit step's output, kept by `run`
+RETIMED: list[str] = []  #: the lines `_check` wrote of tests shipped on their time alone
+OVER = re.compile(r"^(\S+::\S+) took ([\d.]+) s, over the unit test ceiling", re.MULTILINE)
+
+
+def retimed(out: str, alone: Callable[[str], float], ceiling: float) -> list[str] | None:
+    """RB-286: a unit run red only for tests over the time ceiling on a loaded PC. Each is timed
+    again alone; the lines naming both times when every one is under the ceiling, else None. A
+    failure of any other kind re-runs nothing. GitHub's check still judges every test."""
+    failed = re.findall(r"^FAILED (\S+)", out, re.MULTILINE)
+    loaded = dict(OVER.findall(out))
+    if not failed or any(node not in loaded for node in failed):
+        return None
+    lines = []
+    for node in dict.fromkeys(failed):
+        took = alone(node)
+        if took > ceiling:
+            return None
+        lines.append(
+            f"{node}: {loaded[node]} s under load, {took:.1f} s alone (ceiling {ceiling:g} s)"
+        )
+    return lines
+
+
+def _alone(node: str) -> float:
+    """One test's seconds run on its own; a failure alone counts as endless."""
+    started = time.monotonic()
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", node]
+    done = subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603
+    return time.monotonic() - started if done.returncode == 0 else float("inf")
 
 
 def judge(report: Path) -> tuple[int, int, list[str]]:
@@ -413,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
     elif args.changed:
-        steps = changed_steps(changed())
+        steps = changed_steps(changed(), _kept())
     elif args.only:
         steps = [step for step in FULL if step[0] == args.only]
     else:

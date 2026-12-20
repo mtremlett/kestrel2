@@ -199,3 +199,81 @@ def test_the_workflow_runs_the_unit_step_in_sixteen_shares() -> None:
     shares = re.findall(r"- step: unit\n\s+shard: (\d+)/(\d+)\n", text)
     assert sorted(int(n) for n, _ in shares) == list(range(1, 17)), f"unit shares {shares}"
     assert {total for _, total in shares} == {"16"}, f"unit shares {shares}"
+
+
+def _over(node: str, seconds: str) -> str:
+    return (
+        f"{node} took {seconds} s, over the unit test ceiling of 200 s "
+        "(BUDGET.json max_seconds_per_unit_test): cut it, never raise it"
+    )
+
+
+def test_a_ship_red_only_on_the_ceiling_retimes_each_case_alone_and_says_both_times() -> None:
+    a = "tests/unit/test_lab_judge.py::test_a_slow_case"
+    b = "tests/unit/test_lab_walk.py::test_another_slow_case"
+    out = "\n".join(
+        [
+            "=================== FAILURES ===================",
+            _over(a, "221.4"),
+            _over(b, "411.0"),
+            "=========== short test summary info ============",
+            f"FAILED {a}",
+            f"FAILED {b}",
+            "2 failed, 90 passed in 430.2s",
+        ]
+    )
+    lines = check.retimed(out, {a: 61.0, b: 140.5}.__getitem__, 200.0)
+    assert lines is not None and len(lines) == 2
+    assert any(a in x and "221.4" in x and "61.0" in x for x in lines)
+    assert any(b in x and "411.0" in x and "140.5" in x for x in lines)
+    assert check.retimed(out, {a: 61.0, b: 205.0}.__getitem__, 200.0) is None
+    ran: list[str] = []
+    other = out + "\nFAILED tests/unit/test_lab_judge.py::test_a_wrong_answer"
+
+    def alone(node: str) -> float:
+        ran.append(node)
+        return 1.0
+
+    assert check.retimed(other, alone, 200.0) is None and ran == []
+
+
+def test_a_passed_unit_file_whose_reads_are_unchanged_is_not_run_again_and_a_failed_one_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    (tmp_path / "lab").mkdir()
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    beta, alpha = "tests/unit/test_lab_beta.py", "tests/unit/test_lab_alpha.py"
+    for path, text in [
+        ("lab/__init__.py", ""),
+        ("lab/alpha.py", "X = 1\n"),
+        ("lab/beta.py", "from lab import alpha\n\nY = alpha.X\n"),
+        ("tests/unit/conftest.py", ""),
+        ("pyproject.toml", "[tool.pytest.ini_options]\n"),
+        (beta, "from lab.beta import Y\n\n\ndef test_y() -> None:\n    assert Y == 1\n"),
+        (alpha, "from lab.alpha import X\n\n\ndef test_x() -> None:\n    assert X == 2\n"),
+    ]:
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    report = tmp_path / "r.xml"
+    report.write_text(
+        "<testsuites><testsuite>"
+        '<testcase classname="tests.unit.test_lab_beta" name="test_y" time="0.1"/>'
+        '<testcase classname="tests.unit.test_lab_alpha" name="test_x" time="0.1">'
+        '<failure message="assert 1 == 2"/></testcase>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    kept = check.keep(report, {alpha: check.key(alpha)})
+    assert kept == {beta: check.key(beta)}  # a failed file is forgotten, never kept
+    changed, unit = ["lab/beta.py", "lab/alpha.py"], check.CHANGED_UNIT
+    assert check.changed_steps(changed, kept)[-1] == ("unit", [*unit, alpha])
+    assert check.changed_steps(changed, {})[-1] == ("unit", [*unit, beta, alpha])
+    for path, text in [
+        ("lab/alpha.py", "X = 2\n"),  # read by beta through lab/beta.py
+        ("tests/unit/conftest.py", "# changed\n"),
+        ("pyproject.toml", "[tool.pytest.ini_options]\naddopts = '-q'\n"),
+        (beta, "from lab.beta import Y\n\n\ndef test_y() -> None:\n    assert Y\n"),
+    ]:
+        kept = {beta: check.key(beta)}
+        (tmp_path / path).write_text(text, encoding="utf-8")
+        assert check.changed_steps(["lab/beta.py"], kept)[-1] == ("unit", [*unit, beta]), path

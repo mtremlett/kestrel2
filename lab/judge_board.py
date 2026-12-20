@@ -36,6 +36,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_rung_span,
     judge_strategies,
     judge_tries,
     universe,
@@ -306,8 +307,9 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 252", 252.0),
 )
 #: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
-#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec), filed here when the door came to ask them
+#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
+    ("span", (("lacked", 0.0),)),
     ("costs", (("floor", 0.0),)),
     ("luck", (("mark", 3.16),)),
     ("years", (("floor", 0.0), ("worst", -2.0))),
@@ -434,7 +436,7 @@ def _code_digest(rung: str) -> str:
     """A digest of the source of every `lab` module one rung's answer is made by, by import: an
     edit to another rung's module leaves it as it was."""
     code = ("lab.judge_board_crash",) if rung == "crash" else (f"lab.judge_rung_{rung}",)
-    if rung != "crash" and rung not in RUNG_FILES:
+    if rung not in _BY_CLOSES and rung not in RUNG_FILES:
         raise KeyError(f"{rung}: no file of the rung's own to ask")
     files = _sources((*HOLDINGS_CODE, *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
@@ -496,11 +498,22 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+_BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
+_BY_CLOSES = {  #: rungs asked of a strategy's closes alone; a close of nothing: a session lacked
+    "crash": lambda name, closes, days, _: judge_board_crash.stands(
+        held(name, closes), closes, days
+    ),
+    "span": lambda _, closes, __, marks: judge_rung_span.stands(
+        np.where(closes > 0, closes, np.nan).T, marks
+    ),
+}
+
+
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
     strategy is refused, never answered for it."""
-    if rung.name == "crash":
-        return judge_board_crash.stands(held(name, closes), closes, days)
+    if rung.name in _BY_CLOSES:
+        return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
     if rung.name not in RUNG_FILES:
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
