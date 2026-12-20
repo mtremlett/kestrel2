@@ -11,13 +11,12 @@ import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from functools import partial
 from pathlib import Path
 
 from desk import bars
 from desk.lines import LINES, Line
 from desk.store import Bar
-from lab import batch, history_bars, rulebook, sweep
+from lab import history_bars, rulebook, sweep
 from lab.universe import WATCHLIST
 
 RED_AFTER = 3  #: recorded nights running
@@ -37,22 +36,16 @@ def night(
 ) -> Night:
     """Ask every strategy (or those of `names`) how many signals it has, keep the night on
     `record` and judge it. A day run again replaces its earlier run."""
-    silent: list[str] = []
-    crashed: list[tuple[str, str]] = []
-    for name in sorted(rulebook.rules() if names is None else names):
-        got = batch.attempt(partial(signals, name))
-        if isinstance(got, Exception):
-            crashed.append((name, f"{type(got).__name__}: {got}"))
-        elif got == 0:
-            silent.append(name)
-    failed = sorted([*silent, *(name for name, _ in crashed)])
+    failed = rulebook.named(sorted(rulebook.rules() if names is None else names), signals)
+    silent = tuple(name for name, why in failed.items() if why == rulebook.NEVER_BOUGHT)
+    crashed = tuple((name, why) for name, why in failed.items() if why != rulebook.NEVER_BOUGHT)
     with record.open("a", encoding="utf-8") as out:
-        out.write(json.dumps({"day": day.isoformat(), "failed": failed}) + "\n")
+        out.write(json.dumps({"day": day.isoformat(), "failed": list(failed)}) + "\n")
     with record.open(encoding="utf-8") as kept:
         nights = {row["day"]: set(row["failed"]) for row in map(json.loads, kept)}
     last = [nights[d] for d in sorted(nights) if d <= day.isoformat()][-RED_AFTER:]
     red = set.intersection(*last) if len(last) == RED_AFTER else set()
-    return Night(tuple(silent), tuple(crashed), tuple(sorted(red)))
+    return Night(silent, crashed, tuple(sorted(red)))
 
 
 def stored(home: Path) -> tuple[Callable[[Line], tuple[Bar, ...]], tuple[Line, ...]]:
@@ -71,11 +64,7 @@ def main(argv: Sequence[str]) -> int:
     book, daily = rulebook.rules(), rulebook.daily()
 
     def signals(name: str) -> int:
-        for series in prices:
-            rule = daily[name]()
-            if any(rule.step(bar, False) for bar in series):  # out of the market until it buys
-                return 1
-        return 0
+        return int(rulebook.buys(daily[name], prices))
 
     got = night(signals, Path(records) / "emission.jsonl", date.fromisoformat(day), daily)
     said = [f"not asked: {', '.join(sorted(set(book) - set(daily))) or 'none'}"]
