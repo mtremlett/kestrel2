@@ -36,7 +36,6 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
-    judge_rung_span,
     judge_strategies,
     judge_tries,
     universe,
@@ -499,12 +498,9 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
 
 
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
-_BY_CLOSES = {  #: rungs asked of a strategy's closes alone; a close of nothing: a session lacked
+_BY_CLOSES = {  #: rungs the board asks by its own hand
     "crash": lambda name, closes, days, _: judge_board_crash.stands(
         held(name, closes), closes, days
-    ),
-    "span": lambda _, closes, __, marks: judge_rung_span.stands(
-        np.where(closes > 0, closes, np.nan).T, marks
     ),
 }
 
