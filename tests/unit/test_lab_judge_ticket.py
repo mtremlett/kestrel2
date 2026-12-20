@@ -12,6 +12,7 @@ from desk.command import CAPITAL
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
+from lab.judge_book import FULL
 
 NEVER_SENT = {"desk.broker", "desk.paper", "desk.book", "desk.live", "desk.placing"}
 
@@ -48,6 +49,15 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
     assert [(json.loads(k)["order"], json.loads(k)["shares"]) for k in kept] == [
         (expected.order_id, expected.quantity)
     ]
+    ranked = judge_ticket.make("asset-class ranking", lambda ln: planted[ln.symbol], tmp_path, fx)
+    third = orders.Settings(CAPITAL * (FULL // 3) / FULL)  #: a third of the account a fund
+    assert ranked == tuple(
+        orders.size(
+            Decision("asset-class ranking", f.symbol, last.day, Action.BUY),
+            *(f, planted[f.symbol][-1].close, fx, third, {}),
+        )
+        for f in funds[:3]
+    )
     source = Path(str(judge_ticket.__file__)).read_text(encoding="utf-8")
     imported: set[str] = set()
     for node in ast.walk(ast.parse(source)):

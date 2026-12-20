@@ -14,6 +14,7 @@ from desk.lines import Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
+from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
@@ -25,15 +26,16 @@ def _closes(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> tup
     days = sorted(set.intersection(*(set(r) for r in read)))
     if not days:
         raise ValueError(f"the funds share no session: {', '.join(f.symbol for f in funds)}")
-    grid = np.array([[int(r[d].close * 100) for r in read] for d in days], dtype=np.int64)
+    grid = np.array([[round(r[d].close * 100) for r in read] for d in days], dtype=np.int64)
     return grid, [r[days[-1]] for r in read]
 
 
 def make(
     strategy: str, door: Callable[[Line], Sequence[Bar]], root: Path, fx: Decimal
 ) -> tuple[orders.Order, ...]:
-    """The buys of `strategy`'s holding at the last close, sized as the desk sizes its own (fx:
-    pounds per dollar), each kept once in `root`; a strategy the board does not hold is refused."""
+    """The buys of `strategy`'s holding at the last close, sized as the desk sizes its own on each
+    fund's share of the capital (fx: pounds per dollar), each kept once in `root`; a strategy the
+    board does not hold is refused."""
     if strategy not in THE_FOUR:
         raise ValueError(f"no board strategy named {strategy}")
     funds = jb.funds()
@@ -45,7 +47,7 @@ def make(
             fund,
             bar.close,
             fx,
-            orders.Settings(CAPITAL),
+            orders.Settings(CAPITAL * int(weight) / FULL),  #: its share of the account
             {},
         )
         for fund, bar, weight in zip(funds, last, held, strict=True)
