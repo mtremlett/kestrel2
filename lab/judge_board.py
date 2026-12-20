@@ -33,6 +33,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_rung_alive,
     judge_rung_luck,
     judge_rung_market,
     judge_rung_survival,
@@ -302,6 +303,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("luck", (("mark", 3.16),)),
     ("years", (("floor", 0.0), ("worst", -2.0))),
     ("survival", (("limit", 0.15),)),
+    ("alive", (("still", 252.0),)),  #: a year unmoved, fixed with its rung before any answer
 )
 
 
@@ -424,6 +426,7 @@ RUNG_CODE = {
     "survival": ("lab.judge_rung_survival",),
     "market": ("lab.judge_rung_market",),
     "crash": ("lab.judge_board_crash",),
+    "alive": ("lab.judge_rung_alive",),
 }
 HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
 
@@ -525,6 +528,8 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
         return judge_rung_market.stands_holdings(book, closes, dict(rung.marks))
     if rung.name == "crash":
         return judge_board_crash.stands(held(name, closes), closes, days)
+    if rung.name == "alive":  #: every line a strategy is judged on, its holdings or not
+        return judge_rung_alive.lives(closes.T, dict(rung.marks))
     if rung.name != "costs":
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
     read = judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())

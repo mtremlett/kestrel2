@@ -242,7 +242,10 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         m.setattr(
             judge,
             "WRITTEN",
-            (judge.Rung("costs", (("floor", 1.0),), judge_rung_costs.COSTS.judge),),
+            (
+                judge.Rung("costs", (("floor", 1.0),), judge_rung_costs.COSTS.judge),
+                *judge.WRITTEN[1:],
+            ),
         )
         with pytest.raises(jb.Refused, match="costs mark floor is 1.0, filed 0.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
@@ -350,4 +353,5 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "survival yes (limit 0.15)" in built.rows["strong"]
     assert "survival no (limit 0.15)" in built.rows["chance"]
     assert "survival no (limit 0.15)" in built.rows["idle"]
-    assert "6 rungs still to come" in built.rows["strong"]
+    assert "alive yes (still 252.0); market" in built.rows["strong"]
+    assert "5 rungs still to come" in built.rows["strong"]

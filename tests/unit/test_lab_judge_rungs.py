@@ -26,11 +26,11 @@ def placed():
 def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The costs, luck, years and survival rungs are read from their own files, in their places,
-    and the judge asks exactly them; a rung planted in a new file is found, placed and owned with
-    no older file read for it; two files in one place are refused by name."""
+    """The costs, luck, years, survival and alive rungs are read from their own files, in
+    their places, and the judge asks exactly them; a rung planted in a new file is found,
+    placed and owned with no older file read for it; two files in one place are refused."""
     shipped = judge_rung.discover()
-    assert [p.rung.name for p in shipped] == ["costs", "luck", "years", "survival"]
+    assert [p.rung.name for p in shipped] == ["costs", "luck", "years", "survival", "alive"]
     assert tuple(p.rung for p in shipped) == judge.WRITTEN
     assert judge_rung.columns(shipped)["luck"] == judge.DOOR_COLUMNS["luck"]
     assert judge_rung.owners(shipped).items() <= judge.OWNER.items()
@@ -43,7 +43,8 @@ def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
     monkeypatch.syspath_prepend(str(tmp_path))
     planted = judge_rung.discover("toypkg")
     got = judge_rung.ordered((*shipped, *planted))
-    assert [p.rung.name for p in got] == ["toy0", "costs", "luck", "years", "survival", "toy9"]
+    names = ["toy0", "costs", "luck", "years", "survival", "alive", "toy9"]
+    assert [p.rung.name for p in got] == names
     assert judge_rung.columns(got)["toy9"][1]["toy-world"].rate == 0.9
     assert judge_rung.owners(got)["toy-world"] == "toy9"
     assert judge_rung.discover() == shipped, "the shipped rungs are the same with it planted"

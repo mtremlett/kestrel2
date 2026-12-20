@@ -57,7 +57,7 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
     with pytest.raises(Silent, match="years"):
         final(NAMES, silent)
     said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
-    assert set(said) == {"costs", "luck", "years", "survival"}
+    assert set(said) == {"costs", "luck", "years", "survival", "alive"}
     assert said["luck"].figure is not None and said["survival"].size is not None
     got = final(said, said)
     assert got.verdict in (Verdict.PASSED, Verdict.PAPER_TRIAL, Verdict.REFUSED)
