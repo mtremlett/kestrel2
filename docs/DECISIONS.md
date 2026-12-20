@@ -1448,23 +1448,6 @@ session now runs `python check.py --fast` and the tests of what it changed, then
 check on GitHub is the gate. It runs the whole check on the PC only to chase a red. Nothing merges
 red, as before. Expected: a typical session from about 22 minutes to about 12.
 
-## 2026-11-14 — the desk's ceiling raised to 10,500 lines, so FIRST-LIGHT never waits on it
-
-**His ruling**, in the coordinator's chat, to the question asked as a guard loosening. First
-"Yes, standby only", for a raise from 9,000 to 10,500 lines if the ceiling ever refused a
-FIRST-LIGHT change. Then, an hour later: "if i cannot attend at the time then i auto-approve
-it now. please confirm. do not stop or stall on account of desk code lines. we can
-iteratively refactor at a later date if need be." An unattended session may not raise a
-guard on a relayed yes, so the session he spoke to makes the raise now, while it is attended.
-In `BUDGET.json`, `product_lines` goes from 9,000 to 10,500 for phases `3-money-paper` and
-`4-ladder`. Phase 4 changes too, so the move to phase 4 cannot shrink the room. Nothing else
-in the budget changes. desk/ was 6,751 lines at the time. Until Monday 08:00 the runner still
-lets only FIRST-LIGHT boxes grow desk/. After FIRST-LIGHT, a deletion box aims to bring desk/
-back under 9,000.
-
-**Driven.** With the ceiling at 10,500, a desk/ of exactly 10,500 lines passed, and one more
-line failed it.
-
 ## 2026-11-14 — CLAUDE.md and CANON.md held to their limits by a guard
 
 **Approved** in the after-first-light queue (item 5): a guard reading CLAUDE.md at most 80 lines
@@ -1675,13 +1658,6 @@ Pinned figures moved, each re-derived by running the first rung on the same seed
   default is a cost of keeping to the claim (test_lab_folds and test_lab_plateau build
   `Priced` too and are another lane's files); the ask to make it required is under Remains.
 
-## 15 Nov - the lab's ceiling rises to 8,000, then 12,000 lines, by his rulings (since superseded)
-
-His words, Sun 15 Nov 2026 in chat: ~13:20 "Raise research by 400" (to 7,400, for spec-epon's blocks); ~16:00 "Raise to
-8,000" (#342 #350 #351 #352 #354 were green but for the ceiling); ~16:30 "for research, set to 12000 and we can
-iteratively refactor later". The desk's ceiling stood at 10,500; the trading path untouched.
-Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
-
 ## R-RUNNER-180 - the paper Gateway's wait, measured (Sun 15 Nov 2026, PAPER lane)
 
 `paper.SECONDS` goes from 15 to 30, one constant for the knock and every conversation
@@ -1712,26 +1688,6 @@ halted" in `would_have_halted.csv`, beside `halts.csv`, and never halts. Options
 a row in `halts.csv`, which would read as a halt in force and stop the buying, or change the file's
 columns under the existing record; (b) a file beside it. Chosen (b). Evidence the tests catch it:
 the new-line test failed with the limit's `>=` made `>` (both `test_risk.py` tests red).
-
-## 16 Nov - the desk's ceilings rise to 15,000 lines and 80 files, by his rulings
-
-In `BUDGET.json`, `product_lines` goes from 10,500 to 15,000 and `product_files` from 55 to
-80, for phases `3-money-paper` and `4-ladder`. The lab's ceiling (12,000) and every per-file
-and per-function cap are unchanged.
-
-Why: main's desk held about 9,700 counted lines with about 620 more riding the train, so the
-READY gate was refusing cards for want of room (hourly-pnl, heat-report-a, kill-go-flat,
-paper-bars-question), and desk/ stood at 55 of 55 files, so any card adding a desk module
-(desk/pnl.py, the intraday engine and step) would meet the file ceiling next. At the day's
-pace the line ceiling was a day away.
-
-His rulings, Mon 16 Nov 2026, in chat with runner ops, each answering a question put with
-options (A raise, B keep the ceiling and delete to make room) and a recommendation:
-- about 12:30, on the line ceiling (recommended: 11,500): "A - raise to 15,000".
-- about 13:15, on the file ceiling (recommended: 80): "Raise file limit to 80".
-
-The refactor stays owed: rungs-merge-duplicates (R-RUNNER-191) and retire-epon (R-RUNNER-127)
-are expected to shrink the tree, and the size ratchet still holds the new ceilings.
 
 ## R-RUNNER-225 - the ladder's easings, pre-registered and frozen (Mon 16 Nov 2026, RUNGS lane)
 
@@ -1818,22 +1774,10 @@ options ((a) allow rebase for the batches only, recommended; (b) keep squash onl
 becomes one commit; (c) no batching): "i trust your recommendations." The batching is
 switched on (state\train-batch.on) only after the evening's rehearsal is GO.
 
-## 2026-12-20: phase 3's product-line ceiling 30,000 -> 30,500 for his T212 tracker and its live read
+## 2026-12-20: phase 3's product-line ceiling 30,000 -> 30,700 for his T212 tracker, its live read and its watch
 
-His words, Sun 20 Dec 2026: "build the T212 tracker with stops and TP1/2/3"; on a ceiling the same day: "grow this if necessary. we are still in development phase."; and Thu 17 Dec: "if it is justified you can auto-increase the limit." `product_lines` for `3-money-paper` rises by 200 for `desk/t212_track.py` (227 lines): desk/ stood 41 lines under 30,000. His words, Sun 20 Dec 2026, on reading his live account: "i approve you copying this over. you need to be able to use the api to check the fills and the prices every 5mins." So `desk/t212.py`, the read-only client #2951 deleted, returns (GET only, four fixed paths), and `product_lines` rises to 30,500. This lifts canon B1's 'never connects to a real account' for this one read of his own account; no order path exists. The file-ceiling entries of 17 and 19 Nov are cut to make room: `product_files` is no longer a key.
+His words, Sun 20 Dec 2026: "build the T212 tracker with stops and TP1/2/3"; on a ceiling the same day: "grow this if necessary. we are still in development phase."; and Thu 17 Dec: "if it is justified you can auto-increase the limit." `product_lines` for `3-money-paper` rises by 200 for `desk/t212_track.py` (227 lines): desk/ stood 41 lines under 30,000. His words, Sun 20 Dec 2026, on reading his live account: "i approve you copying this over. you need to be able to use the api to check the fills and the prices every 5mins." So `desk/t212.py`, the read-only client #2951 deleted, returns (GET only, four fixed paths), and `product_lines` rises to 30,500. This lifts canon B1's 'never connects to a real account' for this one read of his own account; no order path exists. The file-ceiling entries of 17 and 19 Nov are cut to make room: `product_files` is no longer a key. His words, Sun 20 Dec 2026, on the watch: "i need the t212 account checked ever few minutes ... i need a token free tracker to monitor the account and live fills." and "i need you to monitor the RSI values for each fill ... also add CCI metrics too." So `desk/t212_watch.py` (199 lines) is added and `product_lines` rises to 30,700.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
-
-## 2026-11-20: phase 3's product-line ceiling 15,000 -> 18,000 (the operator's ruling)
-
-The desk stood at 14,895 of 15,000 product lines on Fri 20 Nov at about 16:00, so every card
-that grows the desk (the broker fault matrix's behaviour groups, the order's own date, the
-resend of a desk-cancelled order) would stall until it deleted lines elsewhere. Asked with
-options ((a) 16,500 once, recommended; (b) 18,000; (c) keep 15,000), he chose (b): "Raise to
-18,000", Fri 20 Nov 2026 about 15:55, in chat with the coordinator.
-
-Conditions kept with it: every growing card names itself in its pull request, and growth,
-bloat, sprawl and doom loops are reviewed in the 21:00 report. The ceiling still ratchets:
-this file is the only place it moves, and only on his word.
 
 ## 2026-11-21: stop-rule rung pre-registered (R-RUNNER-408, `lab/rung_stops.py`)
 
