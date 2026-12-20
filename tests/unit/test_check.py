@@ -235,3 +235,45 @@ def test_a_ship_red_only_on_the_ceiling_retimes_each_case_alone_and_says_both_ti
         return 1.0
 
     assert check.retimed(other, alone, 200.0) is None and ran == []
+
+
+def test_a_passed_unit_file_whose_reads_are_unchanged_is_not_run_again_and_a_failed_one_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    (tmp_path / "lab").mkdir()
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    beta, alpha = "tests/unit/test_lab_beta.py", "tests/unit/test_lab_alpha.py"
+    for path, text in [
+        ("lab/__init__.py", ""),
+        ("lab/alpha.py", "X = 1\n"),
+        ("lab/beta.py", "from lab import alpha\n\nY = alpha.X\n"),
+        ("tests/unit/conftest.py", ""),
+        ("pyproject.toml", "[tool.pytest.ini_options]\n"),
+        (beta, "from lab.beta import Y\n\n\ndef test_y() -> None:\n    assert Y == 1\n"),
+        (alpha, "from lab.alpha import X\n\n\ndef test_x() -> None:\n    assert X == 2\n"),
+    ]:
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    report = tmp_path / "r.xml"
+    report.write_text(
+        "<testsuites><testsuite>"
+        '<testcase classname="tests.unit.test_lab_beta" name="test_y" time="0.1"/>'
+        '<testcase classname="tests.unit.test_lab_alpha" name="test_x" time="0.1">'
+        '<failure message="assert 1 == 2"/></testcase>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    kept = check.keep(report, {alpha: check.key(alpha)})
+    assert kept == {beta: check.key(beta)}  # a failed file is forgotten, never kept
+    changed, unit = ["lab/beta.py", "lab/alpha.py"], check.CHANGED_UNIT
+    assert check.changed_steps(changed, kept)[-1] == ("unit", [*unit, alpha])
+    assert check.changed_steps(changed, {})[-1] == ("unit", [*unit, beta, alpha])
+    for path, text in [
+        ("lab/alpha.py", "X = 2\n"),  # read by beta through lab/beta.py
+        ("tests/unit/conftest.py", "# changed\n"),
+        ("pyproject.toml", "[tool.pytest.ini_options]\naddopts = '-q'\n"),
+        (beta, "from lab.beta import Y\n\n\ndef test_y() -> None:\n    assert Y\n"),
+    ]:
+        kept = {beta: check.key(beta)}
+        (tmp_path / path).write_text(text, encoding="utf-8")
+        assert check.changed_steps(["lab/beta.py"], kept)[-1] == ("unit", [*unit, beta]), path
