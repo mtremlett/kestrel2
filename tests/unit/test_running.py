@@ -94,7 +94,6 @@ OUT = "Left out, parked or with no bar of {} Nov: {}."
 
 
 def fast_store(hot: Path, price: int = 40) -> None:
-    """The fast store: the market heard from every five minutes, July to November."""
     sessions = (venues.hours("LSE", on) for on in venues.sessions("LSE", *SPAN))
     every = [hours.open + n * timedelta(minutes=5) for hours in sessions for n in range(102)]
     with writing(hot) as round_:
@@ -788,10 +787,11 @@ def test_go_flat_called_before_the_days_first_check_sells_on_that_same_step(
 ) -> None:
     desk, now = _desk(tmp_path)[0], MON.replace(hour=9, minute=5)
 
-    check = Mock(
-        side_effect=lambda r, at, _: clearance._keep(r, (Check(at, ()),)) or Check(at, ())  # noqa: SLF001
-    )
-    flat = Mock(side_effect=lambda r, *a: clearance.require(r, a[-1], "goflat", "IITU") or ["sold"])
+    def check(r: Path, at: datetime, _: object) -> Check:
+        clearance._keep(r, (Check(at, ()),))  # noqa: SLF001
+        return Check(at, ())
+
+    flat = Mock(side_effect=lambda r, *a: clearance.require(r, a[-1], "goflat", "IITU"))
     kill.drill(tmp_path, now)
     monkeypatch.setattr(clearance, "check", check)
     monkeypatch.setattr("desk.goflat.step", flat)
