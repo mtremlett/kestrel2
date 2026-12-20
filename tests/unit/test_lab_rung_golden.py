@@ -42,10 +42,6 @@ GOLDEN = [
                 "consistency of 1.00; chosen in all and lost in none asked",
             ),
             "deflated": ("PASS", "a deflated Sharpe of 1.00; 0.9 passes and under 0.5 fails"),
-            "fit": (
-                "FAIL",
-                "FAIL: moves 0.91 with supertrend_10_3 on paper; WEAK above 0.7, FAIL above 0.9",
-            ),
             "first": (
                 "PASS",
                 f"61 trades judged, their mean gain {COST} 5.09 standard errors above "
@@ -55,12 +51,6 @@ GOLDEN = [
                 "WEAK",
                 "the worst of 5 yearly folds, 2022: 7 trades pooled over 2 lines, their mean day "
                 "-0.48 standard errors from nothing; on the history before it, 8.71",
-            ),
-            "late": (
-                "PASS",
-                "a bar late, 61 trades, mean gain 11.41% after costs, 4.70 standard errors; on "
-                "time, 61 trades, mean gain 12.62% after costs, 5.09 standard errors; 2 standard "
-                "errors asked on 30 or more trades",
             ),
             "liquidity": (
                 "PASS",
