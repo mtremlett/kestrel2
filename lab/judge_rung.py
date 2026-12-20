@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from types import ModuleType
 from typing import NamedTuple
 
@@ -29,7 +29,8 @@ class Rung(NamedTuple):
     name: str
     marks: tuple[tuple[str, float], ...]
     judge: Callable[[World, dict[str, float]], bool]
-    asked: dict[str, Plant] | None = None  #: the markets it is asked, none given: every planted one
+    asked: Mapping[str, Plant | Callable[[int], World]] | None = None
+    #: the markets it is asked (a plant, or its own maker of a seed's market); none: every plant
 
 
 Column = tuple[tuple[tuple[str, float], ...], dict[str, Answer]]  #: frozen marks, each answer
@@ -69,6 +70,16 @@ def discover(package: str = "lab") -> tuple[Placed, ...]:
 def sides(package: str = "lab") -> tuple[Sided, ...]:
     """Every rung file's `sided()`: rungs the board does not ask, with their column and owners."""
     return tuple(m.sided() for m in modules(package) if hasattr(m, "sided"))
+
+
+def mender(package: str = "lab") -> Callable[[World], World]:
+    """The one rung file's `mend`: the market as every rung is handed it. None, or two, is a fault
+    named."""
+    found = [m for m in modules(package) if hasattr(m, "mend")]
+    if len(found) != 1:
+        raise ValueError(f"one rung file must mend a market, not {[m.__name__ for m in found]}")
+    mend: Callable[[World], World] = found[0].mend
+    return mend
 
 
 def probes(package: str = "lab") -> dict[str, Plant]:

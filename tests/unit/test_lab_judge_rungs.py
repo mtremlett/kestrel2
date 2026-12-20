@@ -27,9 +27,10 @@ def placed():
 def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Span, costs, luck, years, survival, stress and alive rungs are read from their own files, in
-    their places, and the judge asks exactly them; a rung planted in a new file is found, placed and
-    owned with no older file read for it; two files in one place are refused by name."""
+    """Span, costs, luck, years, survival, stress, alive, walk and command rungs are read from their
+    own files, in their places, and the judge asks exactly them; a rung planted in a new file is
+    found, placed and owned with no older file read for it; two files in one place are refused by
+    name."""
     shipped = judge_rung.discover()
     assert [p.rung.name for p in shipped] == [
         "span",
@@ -39,6 +40,8 @@ def test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed(
         "survival",
         "stress",
         "alive",
+        "walk",
+        "command",
     ]
     assert tuple(p.rung for p in shipped) == judge.WRITTEN
     assert judge_rung.columns(shipped)["luck"] == judge.DOOR_COLUMNS["luck"]

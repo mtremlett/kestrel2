@@ -103,8 +103,6 @@ JUDGED = jb.FILED + timedelta(1)  #: the board's files are dated the day before
 ROW, KILL = Path("board_row.txt"), "fall: 100; losers: 5"  #: the row said; the plan's condition
 TO_COME = {  #: the open box that builds each rung the board does not yet ask
     "chance": "rungs-judge-rung-chance-owns-none",
-    "command": "rungs-judge-rung-command-own-file",
-    "walk": "rungs-judge-door-asks-walk-whole",
 }
 
 

@@ -35,7 +35,7 @@ def test_the_frozen_rates_are_judged_on_every_market_they_were_fixed_on() -> Non
 def test_each_walk_kind_is_judged_on_every_market_of_its_column(kind: str) -> None:
     """The walk's frozen rate for one planted kind, over every market its column was fixed on."""
     marks, column = judge.DOOR_COLUMNS["walk"]
-    a = column[kind]
+    a = column[f"settings-{kind}"]  #: its markets by their names in the walk rung's own place
     markets = [settings_market(s, kind) for s in range(a.markets)]
     passed = sum(judge_rung_walk.fitted(m, dict(marks)) for m in markets)
     right = passed if a.passes else a.markets - passed

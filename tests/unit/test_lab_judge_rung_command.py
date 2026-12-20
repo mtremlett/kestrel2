@@ -25,14 +25,17 @@ def test_a_market_in_pence_young_missing_or_adjusted_is_refused_by_the_command_r
     assert "command" in placed, "no command rung in a place of its own"
     command = placed["command"]
     assert command.owns == {w: "command" for w in OWN} and command.rung.asked is None
-    assert command.rung in judge.WRITTEN and not judge.faults(command.rung, (
-        command.rung.marks, command.answers))
+    assert command.rung in judge.WRITTEN and not judge.faults(
+        command.rung, (command.rung.marks, command.answers)
+    )
     tally = judge.board((command.rung,), seeds=5)["command"]
     assert tally["edge-1.0"] == (5, 5)
     for world in OWN:
         assert tally[world] == (5, 5), (world, tally[world])
         for seed in range(5):  #: the final answer's path: the market as the command hands it
-            said = judge_final.through(judge.market(seed, Plant(None, fault=world)), judge.WRITTEN, 0)
+            said = judge_final.through(
+                judge.market(seed, Plant(None, fault=world)), (command.rung,), 0
+            )
             assert said["command"] == judge_final.Said(False), (world, seed)
     for world, (right, tried) in tally.items():
         assert right >= int(command.answers[world].rate * tried), (world, right)
@@ -41,8 +44,9 @@ def test_a_market_in_pence_young_missing_or_adjusted_is_refused_by_the_command_r
     marks = dict(command.rung.marks)
     files = judge_rung.modules()
     (own_file,) = [f for f in files if f.__name__ == "lab.judge_rung_command"]
-    for world, passes in (("pence", False), ("missing", False), ("young", False), ("none", True)):
-        prices = make(0, Plant(None, fault=world)).prices
+    held = [(Plant(None, fault=f), False) for f in OWN[:3]] + [(Plant(1.0), True)]
+    for plant, passes in held:  #: a strategy's own closes: adjusted is never offered there
+        prices = make(0, plant).prices
         closes = np.nan_to_num(np.round(prices.T * 100), nan=0.0).astype(np.int64)
         days = tuple(date(2000, 1, 3) + timedelta(days=d) for d in range(len(closes)))
-        assert own_file.holdings(Holdings("held", closes, days), marks) is passes, world
+        assert own_file.holdings(Holdings("held", closes, days), marks) is passes, plant
