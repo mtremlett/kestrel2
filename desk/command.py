@@ -244,6 +244,7 @@ UNBUILT = (
     "the lines' checksums",
 )
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
+HOME_KEPT = ("quality.record",)  #: written beside the price store, not in the desk's folder
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
 RUN_AT = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")  #: the UTC time a record's line carries
 
@@ -275,7 +276,7 @@ def _record(root: Path, file: str) -> str:
 def _fresh(root: Path, file: str, now: datetime) -> str:
     """The record's last line, `Stale` if its own dated run is older than the cadence or carries
     no date (never the file's touch time)."""
-    last = _record(root, file)
+    last = _record(root.parent if file in HOME_KEPT else root, file)
     if last == "not run":
         return last
     when = RUN_AT.search(last)
