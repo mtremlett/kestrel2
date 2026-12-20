@@ -3,6 +3,8 @@ agreed stop, R and take-profit ladder, and the shares to sell to hold a set risk
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -10,7 +12,8 @@ import pytest
 
 from desk.lines import Line
 from desk.store import Bar
-from desk.t212_track import Holding, fills, holdings, plan, plans, told
+from desk.t212 import Client, Side
+from desk.t212_track import Holding, fills, holdings, live, plan, plans, state, told
 
 ISIN, OTHER = "IE00BK5BR626", "IE00B4ND3602"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
@@ -145,3 +148,57 @@ def test_tp3_reached_or_a_stop_above_the_close_sells_every_share_and_says_so() -
     q = plan(LINE, held, fallen)
     assert not isinstance(q, str) and q.reached == 1 and q.stop >= q.last.close
     assert q.sell == 10 and "SELL ALL 10.0000 sh: its stop" in told([q])
+
+
+LIVE = {
+    "/equity/metadata/instruments": [{"ticker": "TSTl_EQ", "isin": ISIN, "currencyCode": "GBX"}],
+    "/equity/portfolio": [
+        {
+            "ticker": "TSTl_EQ",
+            "quantity": 100,
+            "averagePrice": 10000,
+            "currentPrice": 8950,
+            "initialFillDate": "2026-11-09T16:11:51.000+00:00",
+        }
+    ],
+}
+
+
+def _wire(address: str, _headers: Mapping[str, str]) -> bytes:
+    return json.dumps(LIVE[address.removeprefix(Side.LIVE.value)]).encode()
+
+
+def test_his_live_holdings_read_in_the_stores_units_and_each_price_told_against_its_plan() -> None:
+    env = {f"TRADING212_LIVE_API_{part}": "fake" for part in ("KEY", "SECRET")}
+    (held,), now = live(Client(Side.LIVE, env, _wire))
+    assert (held.ticker, held.shares, held.cost, held.since) == (
+        "TST",
+        Decimal(100),
+        Decimal(100),
+        date(2026, 11, 9),
+    )
+    assert now == {ISIN: Decimal("89.5")}
+    made = plans([held], {ISIN: LINE}, lambda _: _bars(lows={20: "90"}))
+    assert "NOW 8,950.00p: AT OR UNDER ITS STOP: sell" in told(made, now)
+    p = made[0]
+    assert not isinstance(p, str)
+    assert state(p, Decimal(100)) == "between its stop and TP1"
+    assert state(p, Decimal(121)) == "AT TP2: sell two thirds, lift the stop"
+
+
+def test_the_price_now_says_sell_all_at_tp3_and_never_again_a_third_already_taken() -> None:
+    held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
+    p = plan(LINE, held, _bars())
+    assert not isinstance(p, str) and p.reached == 0
+    assert state(p, p.tps[2]) == "AT TP3: sell all"
+    assert state(p, p.tps[0]) == "AT TP1: sell a third, lift the stop"
+    taken = plan(LINE, held, _bars(highs={35: str(p.tps[0])}) + [_bars()[-1]])
+    assert not isinstance(taken, str) and taken.reached == 1
+    assert state(taken, taken.tps[0]) == "TP1 taken: hold to TP2"
+
+
+def test_after_tp3_is_taken_the_price_now_still_says_sell_all() -> None:
+    held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
+    p = plan(LINE, held, _bars(highs={35: "130"}))
+    assert not isinstance(p, str) and p.reached == 3
+    assert state(p, p.tps[2] - 1) == "AT TP3: sell all"

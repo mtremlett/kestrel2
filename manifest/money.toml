@@ -17,6 +17,7 @@
 "desk/risk.py" = "where the book stands against its loss and order-rate limits: the losses so far today and this week and the new lines entered today, and which loss limit has been reached; the limits themselves are in orders.Settings"
 "desk/orders.py" = "the order, sized from the one capital number, its stop, the pre-trade gate"
 "desk/orders_size.py" = "the order's sizing: the holdings the capital is cut in, a line's room, the most whole shares that fit it, the risk share at the stop and the liquidity cap on a line's traded value; desk.orders gives them to its callers"
+"desk/t212.py" = "the one client for Trading 212, read-only by construction: an account's cash, holdings, order history and instruments, a fixed list of GET messages, no order or write call"
 "desk/t212_track.py" = "his own Trading 212 holdings from his exported history: each one's agreed stop under its last swing low, R, three take-profits, the stage reached and the shares to sell to hold a set risk; no broker asked, no model"
 "desk/orders_stop.py" = "the order's stop levels: 10% under the price, the desk's one ATR, the zoo rule's 2 ATR level and a buy's stop from its bars or a rule's level; desk.orders gives them to its callers"
 "desk/orders_parts.py" = "the order's lower part: the legs of a trade, the one cost model and the broker's schedule that prices it, and the one rounding policy; desk.orders gives them to its callers"
