@@ -1818,6 +1818,11 @@ options ((a) allow rebase for the batches only, recommended; (b) keep squash onl
 becomes one commit; (c) no batching): "i trust your recommendations." The batching is
 switched on (state\train-batch.on) only after the evening's rehearsal is GO.
 
+## 2026-12-20: phase 3's product-line ceiling 30,500 -> 30,700 for watching his T212 account
+
+His words, Sun 20 Dec 2026: "i need the t212 account checked ever few minutes because the prices can change quickly ... i need a token free tracker to monitor the account and live fills." and "i need you to monitor the RSI values for each fill and tell me if we hit oversold or overbought on most of the timeframes ... also add CCI metrics too."; on a ceiling the same day: "grow this if necessary. we are still in development phase." `product_lines` for `3-money-paper` rises by 200 for `desk/t212_watch.py` (199 lines): each new fill, stop, take-profit, or RSI(14)/CCI(20) past its line on 5m, 15m, 1h, 4h and daily bars, told once through `desk/messenger.py`. Options: fold it into `desk/t212_track.py` (the same lines, a file near two jobs) or cut the CSV export path (his first ask, kept). Reason: his request, and no deletion of equal size in the money lane stands ready.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
+
 ## 2026-12-20: phase 3's product-line ceiling 30,000 -> 30,500 for his T212 tracker and its live read
 
 His words, Sun 20 Dec 2026: "build the T212 tracker with stops and TP1/2/3"; on a ceiling the same day: "grow this if necessary. we are still in development phase."; and Thu 17 Dec: "if it is justified you can auto-increase the limit." `product_lines` for `3-money-paper` rises by 200 for `desk/t212_track.py` (227 lines): desk/ stood 41 lines under 30,000. His words, Sun 20 Dec 2026, on reading his live account: "i approve you copying this over. you need to be able to use the api to check the fills and the prices every 5mins." So `desk/t212.py`, the read-only client #2951 deleted, returns (GET only, four fixed paths), and `product_lines` rises to 30,500. This lifts canon B1's 'never connects to a real account' for this one read of his own account; no order path exists. The file-ceiling entries of 17 and 19 Nov are cut to make room: `product_files` is no longer a key.
