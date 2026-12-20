@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -15,6 +15,7 @@ import pytest
 from test_lab_basket import CALM, LINE_NAMES, _line_verdict
 from test_lab_rung import FREE
 
+from desk import incubation
 from desk.book import RoundTrip
 from desk.broker import Fill
 from desk.command import CAPITAL
@@ -22,7 +23,7 @@ from desk.incubation import INC
 from desk.lines import LINES
 from desk.orders import HOLDINGS, Settings
 from desk.rounds import KILLED_ON
-from lab import basket, ladder, promotion, trials, verdict
+from lab import basket, judge_final, ladder, promotion, trials, verdict
 from lab.basket import NAME as BASKET
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
@@ -401,17 +402,7 @@ def test_a_strategy_under_its_promised_range_two_weeks_running_is_paused_by_name
 def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path) -> None:
     #: R-RUNGS-7: the plan's graduates, each on the ladder's basket line that passes it, judged
     #: on the ledger; the one past its fall (up 200, then 300 under it) is the file's one name
-    results = tmp_path / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
-    results.parent.mkdir()
-    rows = [_row(), _row("trend_50_200"), _row("faber_tactical", answer="THIN")]
-    results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    trials.start(register := results.with_suffix(".trials.jsonl"))
-    trials.ask(register, ladder.FIRST.question)
-    trials.enter(register, ladder.FIRST.question, [f"trial {n}" for n in range(SET)])
-    plan = "".join(
-        f"{{graduate: {rule}; declared: {DAY}; fall: 300; losers: 4}}\n"
-        for rule in (RULE, "trend_50_200")
-    )
+    rows, plan = _basket_lines(tmp_path), _plan(RULE, "trend_50_200")
     on_paper = promotion.graduates(plan, tmp_path)
     assert on_paper == (ON_PAPER, replace(ON_PAPER, ladder=rows[1]))
     for refused in ("faber_tactical", "darvas_box"):  #: a line that fails it, or none
@@ -423,3 +414,45 @@ def test_a_killed_candidate_is_the_one_name_the_killed_file_holds(tmp_path: Path
     assert (tmp_path / KILLED_ON).read_text(encoding="utf-8") == f"{RULE}\n"
     promotion.keep(tmp_path, frozenset())  #: none killed: the file holds no name, never stale
     assert (tmp_path / KILLED_ON).read_text(encoding="utf-8") == ""
+
+
+def _basket_lines(home: Path) -> list[dict[str, Any]]:
+    """The old ladder's basket lines in home: two passing, faber_tactical's THIN, its register."""
+    results = home / ladder.FOLDER / f"{ladder.FIRST.stem}.jsonl"
+    results.parent.mkdir()
+    rows = [_row(), _row("trend_50_200"), _row("faber_tactical", answer="THIN")]
+    results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    trials.start(register := results.with_suffix(".trials.jsonl"))
+    trials.ask(register, ladder.FIRST.question)
+    trials.enter(register, ladder.FIRST.question, [f"trial {n}" for n in range(SET)])
+    return rows
+
+
+def _plan(*rules: str) -> str:
+    """The plan naming these graduates, each declared on DAY with the same kill condition."""
+    return "".join(f"{{graduate: {r}; declared: {DAY}; fall: 300; losers: 4}}\n" for r in rules)
+
+
+def test_a_new_ladder_pass_graduates_a_plan_rule_and_without_one_nothing_changes(
+    tmp_path: Path,
+) -> None:
+    #: G3: a plan graduate no basket line passes is a candidate on the new ladder's PASSED
+    #: (`judge_final.record`); a PAPER TRIAL is never one; no verdicts file: exactly as before
+    rows, kill = _basket_lines(tmp_path), Kill(Decimal(300), 4)
+    before = (ON_PAPER, replace(ON_PAPER, ladder=rows[1]))
+    assert promotion.graduates(_plan(RULE, "trend_50_200"), tmp_path) == before
+    assert incubation.handed(tmp_path) == ()  #: today's paper book: the switch off
+    at, ok = datetime(2026, 12, 20), judge_final.Said(True)
+    for rule, said in (("darvas_box", "PASSED"), ("faber_tactical", "PAPER_TRIAL")):
+        got = judge_final.Final(judge_final.Verdict[said], (), None)
+        judge_final.record(tmp_path, rule, got, {"luck": ok}, at)
+    judge_final.record(tmp_path, RULE, judge_final.Final(judge_final.Verdict.PASSED, (), 1), {}, at)
+    on_paper = promotion.graduates(_plan(RULE, "trend_50_200", "darvas_box"), tmp_path)
+    assert on_paper == (*before, promotion.Judged("darvas_box", DAY, kill))
+    with pytest.raises(ValueError, match="faber_tactical.* passed by no basket line"):
+        promotion.graduates(_plan("faber_tactical"), tmp_path)
+    assert incubation.handed(tmp_path) == ()  #: a verdict never switches paper on by itself
+    made = ("200", "-100", "90", "-290")
+    ledger = [_trip(1 + 3 * n, 2 + 3 * n, p, rule="darvas_box") for n, p in enumerate(made)]
+    fell = promotion.killed(on_paper, [trip.buy for trip in ledger], ledger)
+    assert fell == frozenset({"darvas_box"})
