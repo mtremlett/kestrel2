@@ -21,6 +21,32 @@ from lab import judge_board as jb
 RAN = date(2026, 12, 14)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _given() -> Iterator[None]:
+    """The board's rungs, each proved by test_lab_judge.py and its proof's tests, handed over."""
+    mp = pytest.MonkeyPatch()
+    mp.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
+    yield
+    mp.undo()
+
+
+def test_the_board_tests_are_given_the_standing_rungs_and_never_prove_them_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every board test is handed the rungs test_lab_judge.py proves; none is proved again here."""
+    proved: list[str] = []
+
+    def stands(rung: judge.Rung) -> bool:
+        proved.append(rung.name)
+        return True
+
+    monkeypatch.setattr(jb, "_stands", stands)
+    getattr(jb._up, "cache_clear", lambda: None)()
+    given = jb._up()
+    assert proved == [], f"the board test proved {proved} again instead of being given them"
+    assert [r.name for r in given] == [r.name for r in jb.BOARD_RUNGS]
+
+
 def _file(day: date) -> dict[str, jb.Filed]:
     return {
         "trend blend": jb.Filed(
