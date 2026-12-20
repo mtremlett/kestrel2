@@ -30,6 +30,13 @@ def _closes(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> tup
     return grid, [r[days[-1]] for r in read]
 
 
+def _room(weight: int) -> orders.Settings:
+    """The desk's settings whose one line's room is the fund's share of the capital, never more
+    than the desk's own room for a line (a fifth of the capital)."""
+    desk = orders.Settings(CAPITAL)
+    return orders.Settings(min(CAPITAL * weight / FULL, desk.capital / desk.holdings), holdings=1)
+
+
 def make(
     strategy: str, door: Callable[[Line], Sequence[Bar]], root: Path, fx: Decimal
 ) -> tuple[orders.Order, ...]:
@@ -47,7 +54,7 @@ def make(
             fund,
             bar.close,
             fx,
-            orders.Settings(CAPITAL * int(weight) / FULL),  #: its share of the account
+            _room(int(weight)),
             {},
         )
         for fund, bar, weight in zip(funds, last, held, strict=True)
