@@ -2769,10 +2769,7 @@ The ladder's pre-flight refused EPON on 19,093 holes while the greenkeeper's own
 (`greenkeeper-holes.json` in the data folder) names 22,252 holes on 424 lines (164 with any) that it
 asked every source for and none holds: no fill will ever open the set (pattern 20). His 28 Nov: "if
 there are gaps then the greenkeeper process needs to backfill them all"; the north star wants
-strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) pass
-a named hole like a suspension and judge the line on the bars it has: refused by the blind review,
-since only the market rung counts a missing day as FAULT, so a line's own hole (HVPE lacks 267
-sessions in 2013-14) would be judged across, unseen; (b) the cells of a line whose window holds a
+strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) passing a named hole was refused by the blind review; (b) the cells of a line whose window holds a
 named hole are left out of the set, each line named in the table's notes with how many sessions and
 the first, counted in the set's closing survivorship line, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
 the set runs. One home for the named mark: `lab/market.py` (`HOLES_FILE`, `named`), its one reader,
@@ -3815,3 +3812,5 @@ Sat 19 Dec ~10:5x, chat seat #946 ruling: the ladder and grid-held holds listed 
 Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
+
+His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)

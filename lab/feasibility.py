@@ -1,8 +1,8 @@
 """feasibility - BEFORE A-GATE PAPER: how many strategies the new ladder has passed, and whether
 what they made, after every cost, could reach the A-GATE's percent a day (NS-04, AG-01, O233).
 
-THE COUNT. Read from the new ladder's saved verdicts alone (`VERDICTS`, one row a judgement:
-`strategy`, `verdict`, `judged`); nothing the old ladder wrote is read (his order of 13 Dec).
+THE COUNT. Read from the new ladder's saved verdicts alone (`judge_final.VERDICTS`, its one writer
+`record` and one reader `passed_strategies`); nothing the old ladder wrote is read (13 Dec).
 A strategy counts once, by its newest row, and only when that says passed: never a paper trial
 or a refusal. No file, none passed. Three reviewed ones are asked before paper (`NEEDED`).
 
@@ -24,7 +24,6 @@ strategy, then the review's PR or record id.
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -34,11 +33,10 @@ from fractions import Fraction
 from pathlib import Path
 
 from desk.command import CAPITAL
-from lab.judge_final import Verdict
+from lab.judge_final import VERDICTS, passed_strategies
 from lab.ladder_table import NL
 
 NEEDED = 3  #: ladder-passed rules asked before A-GATE paper
-VERDICTS = Path("judge", "verdicts.jsonl")  #: the new ladder's, under KESTREL2_DATA
 POUNDS_A_DAY = Decimal(100)  #: the A-GATE's average net pounds a day (AG-01)
 TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the desk's capital
 
@@ -122,18 +120,6 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
     review = f"reviewed: {', '.join(counted) or 'none'}; owed: {', '.join(owed) or 'none'}"
     count = f"{len(counted)} of {NEEDED} asked ({review})"
     return f"{head}: {', '.join(named) or 'none'} passed, {count}, pounds a day not measured{NL}"
-
-
-def passed_strategies(path: Path) -> tuple[str, ...]:
-    """The strategies whose newest saved verdict is a full pass, in the order first judged."""
-    if not path.exists():
-        return ()
-    newest: dict[str, str] = {}
-    with path.open(encoding="utf-8") as lines:
-        for text in lines:
-            row = json.loads(text)
-            newest[row["strategy"]] = Verdict(row["verdict"]).value
-    return tuple(name for name, said in newest.items() if said == Verdict.PASSED.value)
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:

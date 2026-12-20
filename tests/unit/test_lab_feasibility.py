@@ -2,13 +2,14 @@
 
 import json
 from dataclasses import replace
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from desk.command import CAPITAL
-from lab import feasibility, ladder, ladder_sets
+from lab import feasibility, judge_final, ladder, ladder_sets
 from lab.feasibility import Earned
 
 
@@ -95,7 +96,7 @@ def test_the_three_are_counted_from_the_new_judges_passed_verdicts_never_the_sto
 
 def counted(data: Path, capsys: pytest.CaptureFixture[str], *judged: tuple[str, str]) -> str:
     """The count's line after these strategies' verdicts are saved, oldest first."""
-    path = data / feasibility.VERDICTS
+    path = data / judge_final.VERDICTS
     path.parent.mkdir(exist_ok=True)
     rows = (json.dumps({"strategy": name, "verdict": said}) + chr(10) for name, said in judged)
     path.write_text("".join(rows), encoding="utf-8")
@@ -117,7 +118,7 @@ def test_the_count_of_ladder_passed_rules_is_read_from_a_judged_sets_results(
 def test_a_passed_rule_counts_toward_the_three_only_once_its_blind_review_is_recorded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    review = (tmp_path / feasibility.VERDICTS).with_suffix(".reviewed")
+    review = (tmp_path / judge_final.VERDICTS).with_suffix(".reviewed")
     review.parent.mkdir()
     review.write_text("a #4550\n\nc #4551\n", encoding="utf-8-sig")
     said = counted(tmp_path, capsys, ("a", "passed"), ("b", "passed"))
@@ -132,3 +133,37 @@ def test_the_three_are_counted_over_every_set_each_rule_once(
 ) -> None:
     judged = (("a", "passed"), ("b", "passed"), ("a", "passed"))
     assert "a, b passed" in counted(tmp_path, capsys, *judged)
+
+
+def test_the_judges_final_answer_is_written_once_and_counted_by_the_a_gate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """G2: `judge_final.record` is the one writer the A-GATE's count reads; a re-run of the same
+    answer on the same rungs adds no line, a changed answer does, and the newest one counts."""
+    at = datetime(2026, 12, 20, 18, 0)
+    ok, no = judge_final.Said(True), judge_final.Said(False, 2.5, 3.16)
+    passed = judge_final.Final(judge_final.Verdict.PASSED, (), 1.5)
+    trial = judge_final.Final(judge_final.Verdict.PAPER_TRIAL, ("luck",), 1.5)
+    assert judge_final.record(tmp_path, "trend", passed, {"luck": ok, "walk": ok}, at, "abc")
+    assert not judge_final.record(tmp_path, "trend", passed, {"walk": ok, "luck": ok}, at)
+    assert judge_final.record(tmp_path, "dip", trial, {"luck": no, "walk": ok}, at)
+    path = tmp_path / judge_final.VERDICTS
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert rows[0] == {
+        "strategy": "trend",
+        "verdict": "passed",
+        "rungs": {"luck": "pass", "walk": "pass"},
+        "judged": "2026-12-20T18:00:00",
+        "size": 1.5,
+        "code_sha": "abc",
+    }
+    assert [(row["strategy"], row["verdict"]) for row in rows[1:]] == [("dip", "paper trial")]
+    assert "trend passed, 0 of 3 asked" in counted_as_written(tmp_path, capsys)
+    assert judge_final.record(tmp_path, "trend", trial, {"luck": no, "walk": ok}, at)
+    assert "none passed" in counted_as_written(tmp_path, capsys)
+
+
+def counted_as_written(data: Path, capsys: pytest.CaptureFixture[str]) -> str:
+    """The count's line read from what the writer wrote."""
+    assert feasibility.main({"KESTREL2_DATA": str(data)}, []) == 0
+    return capsys.readouterr().out
