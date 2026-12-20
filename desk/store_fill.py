@@ -19,10 +19,10 @@ from typing import Any, NamedTuple
 from desk import archive, backfill, bars, history_write, listing, quality, venues
 from desk.history import Got
 from desk.lines import Line
-from desk.spans import DAILY, EPOCH, SPANS, Timed
+from desk.spans import DAILY, EPOCH, FIVE, SPANS, Timed
 from desk.store import STRETCH, Refused
 
-SEEN = ("15m", "30m", "1h", "4h", "1wk", DAILY)
+SEEN = ("1m", "2m", FIVE, "10m", "15m", "30m", "1h", "4h", "1wk", DAILY)
 _ROWS = "with_bars empty refused silent bars archived unvouched rolled slowest_page slowest_roll"
 ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
@@ -65,8 +65,8 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     """Each held span's (newest day in either database, fresh); a row with no bar is none held."""
     sql = (
         "SELECT venue, symbol, span, (SELECT max(at) FROM bar WHERE venue = h.venue AND "
-        "symbol = h.symbol AND span = h.span) n FROM held h WHERE n NOT NULL AND span IN "
-        "('15m', '30m', '1h', '4h', '1wk', 'daily')"
+        "symbol = h.symbol AND span = h.span) n FROM held h WHERE n NOT NULL AND "
+        "span IN ('1m','2m','five-minute','10m','15m','30m','1h','4h','1wk','daily')"
     )
     rows: list[Any] = []
     for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
@@ -90,8 +90,10 @@ def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, da
     if near:
         frame = "30m" if "30m" in stale or "30m" not in got else "roll"
         out.append((0 if "1h" in stale else 1, min(near), frame, min(near)))
-    if "15m" in stale:
-        out.append((2, got["15m"][0], "15m", got["15m"][0]))
+    out += [(2 if s == "15m" else 3, got[s][0], s, got[s][0]) for s in ("15m", FIVE) if s in stale]
+    if fine := [got[s][0] for s in ("1m", "2m", "10m") if s in stale]:  # 2m, 10m roll from 1m
+        frame = "1m" if "1m" in stale or "1m" not in got else "roll"
+        out.append((3, min(fine), frame, min(fine)))
     day, week = got.get(DAILY), got.get("1wk")
     if day and (not week or (day[0] - week[0]).days >= 11):  # the next week's Friday is held
         out.append((1, date.max, "roll", week[0] if week else None))
@@ -240,7 +242,11 @@ class Batch:
         found: set[datetime] = set()
         for path in (self.home / bars.LIVE, self.home / bars.HISTORY):
             with suppress(LookupError, FileNotFoundError):  # never held there: no moment held
-                found |= {b.start for b in bars.timed(path, line, frame, since, until)}
+                read = (  # five minutes has its own reader
+                    bars.five(path, line, since, until) if frame == FIVE
+                    else bars.timed(path, line, frame, since, until)
+                )  # fmt: skip
+                found |= {b.start for b in read}
         return found
 
     def vouched(self, page: Page, got: Sequence[Any], unit: int) -> list[Any]:
@@ -262,7 +268,7 @@ class Batch:
         count: str,
     ) -> None:
         """Write a page's bars that have ended, are vouched for and neither database holds."""
-        line, frame = page.cell.line, page.frame
+        line, frame = page.cell.line, FIVE if page.frame == "5m" else page.frame
         held, length = self.held(line, frame, days), timedelta(seconds=SPANS[frame].seconds)
         new = [b for b in got if b.start + length <= self.now and b.start not in held]
         fresh, name = tuple(self.vouched(page, new, unit)), f"{line.venue}/{line.symbol}/{frame}"
@@ -271,7 +277,7 @@ class Batch:
             _note(self.notes, "refused", name, UNVOUCHED, self.now)
         began, landed = self.given.tick(), 0
         try:
-            landed = keep(line, frame, fresh) if fresh else 0
+            landed = keep(line, "5m" if frame == FIVE else frame, fresh) if fresh else 0
         except (ValueError, OSError, RuntimeError, sqlite3.Error) as refused:  # the batch goes on
             _note(self.notes, "refused", name, f"the writer refused: {refused}", self.now)
         self.row[count] += landed
