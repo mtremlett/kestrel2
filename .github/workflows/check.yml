@@ -105,15 +105,17 @@ jobs:
 
       - name: the seconds main's own unit shards measured
         # Every shard reads the ONE map the weights job fetched, so all sixteen cut the same
-        # shares: no file in two shares, none in none.
+        # shares: no file in two shares, none in none. Written OUTSIDE the checkout: a file in it
+        # is a changed path to check.py, and made every plan-only pull request run every unit test
+        # (O545: 17-19 Dec no share ever printed "plan-only change"; #6184 took 4 min on share 1).
         if: matrix.step == 'unit'
         env:
           WEIGHTS: ${{ needs.weights.outputs.seconds }}
-        run: mkdir -p measured && printf '%s' "$WEIGHTS" > measured/main.json
+        run: mkdir -p "$RUNNER_TEMP/measured" && printf '%s' "$WEIGHTS" > "$RUNNER_TEMP/measured/main.json"
 
       - name: one step of the one check
         env:
-          KESTREL2_WEIGHTS: measured
+          KESTREL2_WEIGHTS: ${{ runner.temp }}/measured
           KESTREL2_SECONDS_OUT: ${{ runner.temp }}/seconds.json
         run: python check.py --only ${{ matrix.step }} ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
 
