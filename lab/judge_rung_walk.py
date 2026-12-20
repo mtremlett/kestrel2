@@ -1,15 +1,18 @@
 """judge_rung_walk - the walk-forward rung of the new ladder: each year after the fifth of a market
 of settings taken on the years before it alone, the years joined passed only at the luck mark raised
-by every setting tried. Its column is frozen in `sided()`."""
+by every setting tried. Placed sixth, its column frozen in `placed()`, asked on its own
+markets of settings."""
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
 
 from lab import judge_book, judge_luck, judge_tries, judge_walk
-from lab.judge_rung import BOOK_PENCE, Answer, Sided
+from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.judge_rung_luck import TOO_GOOD
-from lab.worlds import SETTINGS, SettingsMarket
+from lab.worlds import SETTINGS, SWING, SettingsMarket, World, settings_market
 
 MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and error), bars a year
 OWN_YEARS = 5  #: the first five years are only ever chosen on; the rest are the walk's windows
@@ -64,8 +67,33 @@ def told(settings: tuple[int, ...]) -> str:
     return "" if len(settings) > 1 else " [walk: nothing was chosen, no proof]"
 
 
-def sided() -> Sided:
+@dataclass(frozen=True)
+class Settings:
+    """The rung's own planted market of one kind of settings, as a world of ten lines (line n-1 the
+    gains of setting n): the door asks it by seed."""
+
+    kind: str
+
+    def __call__(self, seed: int) -> World:
+        """The seed's market of settings, each setting a line."""
+        gains = settings_market(seed, self.kind).gains
+        days = gains.shape[1]
+        return World(gains, np.full(days, SWING), (), np.exp(np.cumsum(gains, axis=1)))
+
+
+def judged(world: World, marks: dict[str, float]) -> bool:
+    """The rung as the door asks it: each line of the world a setting held whole, walked forward."""
+    return fitted(SettingsMarket(world.returns, (), (), None), marks)
+
+
+WALK = Rung("walk", WALK_MARKS, judged, {f"settings-{k}": Settings(k) for k in ("none", "stretch")})
+
+
+def placed() -> Placed:
     """This rung's column (none refused 99 in 100, a stretch passes 1 in 5: pilot 5000-5099 gave 0
-    and 29, chosen then after ten years) and the market it owns."""
-    answers = {"none": Answer(False, 0.99, 200), "stretch": Answer(True, 0.2, 200)}
-    return Sided("walk", (WALK_MARKS, answers), {"early": "walk"})
+    and 29, chosen then after ten years) and the markets it owns."""
+    answers = {
+        "settings-none": Answer(False, 0.99, 200),
+        "settings-stretch": Answer(True, 0.2, 200),
+    }
+    return Placed(6, WALK, answers, {"early": "walk", "settings-none": "walk"})

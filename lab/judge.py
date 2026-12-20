@@ -58,7 +58,7 @@ def faults(rung: Rung, col: Column | None) -> list[str]:
             out.append(f"{rung.name}: no usable answer for {world}")  #: its own market is refused
             continue
         ok = sum(
-            rung.judge(market(s, plant), dict(rung.marks)) == a.passes for s in range(a.markets)
+            rung.judge(lived(plant, s), dict(rung.marks)) == a.passes for s in range(a.markets)
         )
         if ok / a.markets < a.rate:
             out.append(f"{rung.name}: {world} must {'pass' if a.passes else 'refuse'} {a.rate}")
@@ -250,6 +250,11 @@ def market(seed: int, plant: Plant) -> World:
     return mend(make(seed, plant))
 
 
+def lived(plant: Plant | Callable[[int], World], seed: int) -> World:
+    """A market a rung is asked: a plant made as the command hands it, or the rung's own maker."""
+    return market(seed, plant) if isinstance(plant, Plant) else plant(seed)
+
+
 def mend(world: World) -> World:
     """A market, planted or real, as a rung is handed it: the readers' refusals left out."""
     left = read_units(world).left + read_histories(world).left
@@ -303,7 +308,7 @@ Board = dict[str, dict[str, tuple[int, int]]]  #: rung -> market -> (seeds right
 def right(rung: Rung, world: str, seed: int) -> bool:
     """One rung, one planted market, one seed: right when it refuses what it owns, else passes."""
     plant = (rung.asked or PLANTED)[world]
-    return rung.judge(market(seed, plant), dict(rung.marks)) == must_pass(rung.name, world)
+    return rung.judge(lived(plant, seed), dict(rung.marks)) == must_pass(rung.name, world)
 
 
 def board(rungs: tuple[Rung, ...], seeds: int = 3) -> Board:

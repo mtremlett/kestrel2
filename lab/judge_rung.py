@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from types import ModuleType
 from typing import NamedTuple
 
@@ -29,7 +29,8 @@ class Rung(NamedTuple):
     name: str
     marks: tuple[tuple[str, float], ...]
     judge: Callable[[World, dict[str, float]], bool]
-    asked: dict[str, Plant] | None = None  #: the markets it is asked, none given: every planted one
+    asked: Mapping[str, Plant | Callable[[int], World]] | None = None
+    #: the markets it is asked (a plant, or its own maker of a seed's market); none: every plant
 
 
 Column = tuple[tuple[tuple[str, float], ...], dict[str, Answer]]  #: frozen marks, each answer
