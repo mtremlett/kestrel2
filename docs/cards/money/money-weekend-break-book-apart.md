@@ -1,0 +1,5 @@
+- [ ] **The weekend run breaks the book's agreement with the broker on purpose, and sees it caught** Root-blocker row 242, its deliberate breaks of the money path.
+      Must be true: a weekend plants a difference between the desk's book and the broker's beside the gap-night breaks, the promise that they agree turns red under it, and the deep line counts it as planted and caught. A night with nothing planted is unchanged, and no promise is loosened.
+      Seen failing: on 19 December only the three gap-night promises were ever broken on purpose, so nothing showed that a wrong book would be noticed.
+      Done when: the test plants that break in one world and sees the agreement promise red, with the same world unplanted not red for it.
+      {id: money-weekend-break-book-apart; outcome: fl; goal: FL; after: money-simcity-worlds-across-cores; files: desk/simcity.py, desk/simcity_world.py, desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcity_gaps.py, tests/unit/test_simcitycmd.py; evidence: his-2026-12-19; check: tests/unit/test_simcity_gaps.py::test_a_weekend_break_of_the_books_agreement_turns_its_promise_red}

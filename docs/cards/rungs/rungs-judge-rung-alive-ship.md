@@ -1,0 +1,5 @@
+- [ ] **The kept alive rung is merged with main and shipped** Root-blocker row 291. Replaces rungs-judge-rung-alive-recut. A case over time only under load is timed alone in the PR.
+      Must be true: a line unmoved for a year is refused by the alive rung alone, asked by the door and board.
+      Seen failing: 20 Dec 10:14, the build blocked on the unit time limit; its branch now conflicts with main.
+      Done when: the test named in check: sees a dead line refused on five seeds of five, an edge, none and a fall passed, answers held.
+      {id: rungs-judge-rung-alive-ship; outcome: ag; goal: AG; evidence: his-2026-12-19; after: rungs-judge-delete-old-fit-and-late-rungs-ship; files: lab/judge_rung_alive.py, lab/judge.py, lab/judge_board.py, manifest/rungs.toml, tests/unit/test_lab_judge_rung_alive.py, tests/unit/test_lab_judge_rungs.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_rung_alive.py::test_a_market_with_a_line_that_stopped_for_good_is_refused_by_the_alive_rung_alone}

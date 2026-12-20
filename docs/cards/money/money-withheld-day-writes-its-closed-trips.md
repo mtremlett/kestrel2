@@ -1,0 +1,5 @@
+- [ ] **A day whose book differs from the broker's on a stray line still writes the profit of the trips its own lines closed, beside the line named**
+      Must be true: when a day is withheld because of a line only the broker holds, each side's profit for the lines that agree is still written into the day's record. The whole-book profit stays withheld and the line stays named.
+      Seen failing: Thursday 17 Dec's record row had a blank profit, so the money line read "desk ledger net unread: desk profit not written for 17 Dec" (18 Dec).
+      Done when: the test shows a day with a stray line writing the own-side profit its agreeing lines earned, equal to the same orders on a day with no stray line. Measured on main: own profit None against -256.84 on the same orders without the stray line, at 35860666.
+      {id: money-withheld-day-writes-its-closed-trips; outcome: fl; evidence: records-2026-12-17-profit-blank; files: desk/day.py, desk/day_parts.py, tests/unit/test_day.py; goal: FL; check: tests/unit/test_day.py::test_a_day_withheld_for_a_stray_line_still_writes_the_profit_of_the_trips_its_own_lines_closed}

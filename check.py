@@ -84,7 +84,9 @@ def changed_tests(paths: list[str]) -> list[str]:
         if path.parent.as_posix() == UNIT_DIR and path.name.startswith("test_"):
             files = [ROOT / path] if (ROOT / path).is_file() else []
         elif plan_only([path.as_posix()]):  #: a doc's tests are the unit tests that read it
-            files = [f for f in sorted(unit.glob("test_*.py")) if path.name in f.read_text("utf-8")]
+            plan = path.name == "PLAN.md" or path.parent.parent.name == "cards"  #: O546 cards
+            names = ("PLAN.md", "plan_cards") if plan else (path.name,)
+            files = [f for f in sorted(unit.glob("test_*.py")) if _names(f, names)]
         else:
             files = sorted(unit.glob(f"{prefix}{path.stem}*.py")) if prefix else []
         found |= dict.fromkeys(f.relative_to(ROOT).as_posix() for f in files)
@@ -92,10 +94,16 @@ def changed_tests(paths: list[str]) -> list[str]:
     return list(found)
 
 
+def _names(test: Path, names: tuple[str, ...]) -> bool:
+    """Whether a test file's text names any of `names`."""
+    return any(name in test.read_text("utf-8") for name in names)
+
+
 def plan_only(paths: list[str]) -> bool:
     """A change of docs/*.md files alone (his 17 Dec: "Plan-only changes skip the unit tests on
     GitHub, guarded so no unit test reads the docs"): its unit step runs only their readers."""
-    return bool(paths) and all(re.fullmatch(r"docs/[^/]+\.md", p) for p in paths)
+    card = r"docs/cards/[a-z]+/[a-z0-9-]+\.md"  #: O546: a plan card is the plan's
+    return bool(paths) and all(re.fullmatch(rf"docs/[^/]+\.md|{card}", p) for p in paths)
 
 
 def readers_only(paths: list[str], part: int) -> list[Step]:
