@@ -185,9 +185,11 @@ def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
 
 
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
-    """What the book holds each day: yesterday's decision, the first day nothing. Refused unless
-    `closes` are whole pence of at least one session for each of the ten kinds, and, for the other
-    four, `dates` are the sessions' own days, one each, rising."""
+    """What the book holds each day: yesterday's decision (given `dates`, a month-end rule's last
+    month-end decision), the first day nothing. Without `dates` the first four decide daily until
+    the board passes days (its own card). Refused unless `closes` are whole pence of at least one
+    session for each of the ten kinds, and, for the other four, `dates` are the sessions' own
+    days, one each, rising."""
     if (
         closes.ndim != 2
         or closes.shape[1] != KINDS
