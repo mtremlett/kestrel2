@@ -1818,40 +1818,10 @@ options ((a) allow rebase for the batches only, recommended; (b) keep squash onl
 becomes one commit; (c) no batching): "i trust your recommendations." The batching is
 switched on (state\train-batch.on) only after the evening's rehearsal is GO.
 
-## 17 Nov - the desk's file ceiling rises from 80 to 95, by his ruling
+## 2026-12-20: phase 3's product-line ceiling 30,000 -> 30,200 for his T212 tracker
 
-In `BUDGET.json`, `product_files` goes from 80 to 95 for phases `3-money-paper` and `4-ladder`.
-`product_lines` stays at 15,000, and every per-file and per-function cap is unchanged.
-
-Why: twelve desk files had reached the 400-line cap (book, conformance, placing, strategy,
-day, bars, running, keeper, command, messenger, simcity, store), and the READY gate creates a
-split card for each, but every split needs one new module and desk/ stood at 80 of 80 files.
-One freed file unblocks one split, and folding enough small modules to free twelve would be
-churn for no gain. Each split is pure restructuring: the file's tests unchanged and no
-behaviour changed.
-
-His ruling, Tue 17 Nov 2026, in chat with runner ops at about 14:20, answering the question
-put by the coordinator with options ((a) raise to 95, recommended; (b) fold small modules to
-make room; (c) leave the twelve waiting): "Option (a)".
-
-## 19 Nov - the desk's file ceiling rises from 95 to 100, repaid by retire-epon
-
-In `BUDGET.json`, `product_files` goes from 95 to 100 for phases `3-money-paper` and `4-ladder`.
-`product_lines` stays at 15,000, and every per-file and per-function cap is unchanged.
-
-Why: desk/ stands at 92 of 95 files. Three desk files at or near the 400-line cap block
-trading-path work until they split (desk/keeper.py, desk/command.py at 400, desk/day.py at
-390: split-desk-keeper, split-desk-command, then z3-own-ids, stop-at-fill, intraday-engine
-and intraday-step), and each split, like each new-module card, needs one file.
-
-REPAYMENT: retire-epon (R-RUNNER-127) deletes 19 desk files once catalogue-epon-rows
-(R-RUNNER-219) gives every eponymous rule its catalogue row (6 of 20 on 19 Nov). Its pull
-request sets `product_files` back to 95 or lower in both phases. R-RUNNER-219 is ranked so
-that the repayment lands this week.
-
-His ruling, Thu 19 Nov 2026, in chat with runner ops at about 19:10, answering the question
-put with options ((a) raise by 5, repaid by retire-epon, recommended; (b) not yet), the
-coordinator backing (a): "Yes, raise by 5".
+His words, Sun 20 Dec 2026: "build the T212 tracker with stops and TP1/2/3"; on a ceiling the same day: "grow this if necessary. we are still in development phase."; and Thu 17 Dec: "if it is justified you can auto-increase the limit." `product_lines` for `3-money-paper` rises by 200 for `desk/t212_track.py` (227 lines): desk/ stood 41 lines under 30,000. The file-ceiling entries of 17 and 19 Nov are cut to make room: `product_files` is no longer a key.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 
 ## 2026-11-20: phase 3's product-line ceiling 15,000 -> 18,000 (the operator's ruling)
 
