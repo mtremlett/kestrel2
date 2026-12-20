@@ -183,7 +183,7 @@ def test_his_live_holdings_read_in_the_stores_units_and_each_price_told_against_
     p = made[0]
     assert not isinstance(p, str)
     assert state(p, Decimal(100)) == "between its stop and TP1"
-    assert state(p, Decimal(121)) == "AT TP2: sell a third, lift the stop"
+    assert state(p, Decimal(121)) == "AT TP2: sell two thirds, lift the stop"
 
 
 def test_the_price_now_says_sell_all_at_tp3_and_never_again_a_third_already_taken() -> None:

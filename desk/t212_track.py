@@ -224,7 +224,7 @@ def state(p: Plan, price: Decimal) -> str:
     if hit == len(p.tps):
         return "AT TP3: sell all"
     if hit > p.reached:
-        return f"AT TP{hit}: sell a third, lift the stop"
+        return f"AT TP{hit}: sell {('a third', 'two thirds')[hit - p.reached - 1]}, lift the stop"
     return (
         f"TP{p.reached} taken: hold to TP{p.reached + 1}"
         if p.reached
