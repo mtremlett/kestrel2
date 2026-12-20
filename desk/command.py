@@ -42,6 +42,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from desk import (
+    audit,
     bar_rounds,
     book,
     clearance,
@@ -77,7 +78,15 @@ from desk.trading_hours import trading
 ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
 CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
 FIRST, LAST, EVERY = time(5, 30), time(22), timedelta(minutes=5)  #: the runner's day, UK clock
-NAMED = (OSError, HTTPException, ValueError, kill.Failed, messenger.Undelivered, paper.NotPaper)
+NAMED = (
+    audit.Unknown,
+    OSError,
+    HTTPException,
+    ValueError,
+    kill.Failed,
+    messenger.Undelivered,
+    paper.NotPaper,
+)
 RUN_SECONDS = 3300  #: a rehearsal's own limit: the runner ends it at 3600 s, its cancel unrun
 #: The longest one step can take at the rehearsal's account: its orders' waits and the knock.
 STEP_BOUND = paper.MAX_ORDERS * placing.SHUT_SECONDS + paper.SECONDS
@@ -240,9 +249,9 @@ NOT_BUILT = "not built"  #: an item no one has built yet: named, never a reason 
 UNBUILT = (
     "one SimCity world",
     "the rungs' known answers",
-    "a canary bar across two sources",
-    "the lines' checksums",
 )
+CANARY = "a canary bar across two sources"  #: the last session's closes beside a second source
+SUMS = "the lines' checksums"  #: every price database checked whole: broken a NO-GO, busy NOT READY
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
 HOME_KEPT = ("quality.record",)  #: written beside the price store, not in the desk's folder
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
@@ -258,6 +267,14 @@ UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its messag
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
+REDS = (
+    *dict(JOB_RECORDS),
+    UNHEARD,
+    THE_CODE,
+    ORDER_TEST,
+    *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
+)
+CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, *dict(JOB_RECORDS))  #: all ready: its own halt lifts
 PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
@@ -289,12 +306,17 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
     return last
 
 
+def _last(today: date) -> date:
+    """The last session any venue traded before today."""
+    before = today - timedelta(days=1)
+    return max(venues.sessions(v, today - timedelta(days=14), before)[-1] for v in VENUES)
+
+
 def _tested(root: Path, today: date) -> str:
     """The daily order test (conformance) was run on the last day a venue traded before today,
     or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
     saying how old the newest is, or that there is none."""
-    before = today - timedelta(days=1)
-    since = max(venues.sessions(v, today - timedelta(days=14), before)[-1] for v in VENUES)
+    since = _last(today)
     tapes = (root.parent / tape.RUNS_HOME).glob("trades-*-*-*.csv")
     newest = max((p.stem.split("-")[2] for p in tapes), default="")
     if not newest:
@@ -310,11 +332,10 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
     thing a morning step leans on is asked in turn and named, ready or not; none stops the next.
     The drill and the day's check go on the desk's record, as a step's would. No order is sent,
-    and nothing is put right: that is a step's. A NO-GO (a red record of the desk's
-    own checks, which no step asks again, his phone's message not taken, or no order test since
-    the last trading day) halts buying under the pre-flight's name; the next one whose phone,
-    records and order test probes each pass lifts that halt and no other, though another probe is
-    NOT READY (O365; no key, not cleared). NOT READY halts nothing: each step asks again."""
+    and nothing is put right: that is a step's. A NO-GO (a red record, a broken price database,
+    closes apart from a second source, his phone unheard, no order test since the last trading
+    day) halts buying as the pre-flight; the next whose CLEARS pass lifts that halt alone, though
+    another is NOT READY (O365: no key, a busy database, no second opinion), which halts none."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         (PHONE, lambda: _phone(root, env, now)),
@@ -328,6 +349,8 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("halts", lambda: halt.said(root, today) or "none in force"),
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
+        (SUMS, lambda: audit.whole(root.parent)),
+        (CANARY, lambda: audit.canary(root.parent, _last(today))),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
     ready, wrong, late = list[str](), list[str](), list[str]()
@@ -336,13 +359,12 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
             ready.append(f"{name}: {probe()}")
         except NAMED as why:
             wrong.append(f"{name}: {type(why).__name__}: {why}")
-            late += [wrong[-1]] * isinstance(why, Stale)
+            late += [wrong[-1]] * isinstance(why, Stale | audit.Unknown)
     head = f"PREFLIGHT {today:%a %d %b}: "
-    reds = (*dict(JOB_RECORDS), UNHEARD, THE_CODE, ORDER_TEST)
-    red = any(w.startswith(name) for w in wrong if w not in late for name in reds)
+    red = any(w.startswith(name) for w in wrong if w not in late for name in REDS)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if {said.partition(":")[0] for said in ready} >= {PHONE, ORDER_TEST, *dict(JOB_RECORDS)}:
+    if {said.partition(":")[0] for said in ready} >= set(CLEARS):
         for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")

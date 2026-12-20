@@ -464,3 +464,11 @@ def test_sizing_and_stop_levels_each_live_in_their_own_module() -> None:
         assert names | inner[module] <= _defined(module), module.__name__
         assert not (names | inner[module]) & _defined(orders), "orders defines its parts' own"
         assert all(getattr(orders, n) is getattr(module, n) for n in names), "every caller as was"
+
+
+def test_an_order_priced_at_dollars_per_pound_instead_of_pounds_per_dollar_is_refused_by_name() -> (
+    None
+):
+    _order(DOLLAR, 1, "10", "0.79")
+    with pytest.raises(ValueError, match="order o: USD at an exchange rate of 1.27"):
+        _order(DOLLAR, 1, "10", "1.27")
