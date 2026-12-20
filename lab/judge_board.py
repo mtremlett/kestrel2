@@ -38,7 +38,6 @@ from lab import (
     judge_costs,
     judge_final,
     judge_luck,
-    judge_rung_survival,
     judge_strategies,
     judge_tries,
     universe,
@@ -184,16 +183,12 @@ def rows(
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
-    told = {name: answered(name, up, kept[name], closes) for name in names if name in kept}
-    if keep is not None:
-        _keep(keep, told, datetime.combine(judged, datetime.min.time()))
+    told = _told(up, kept, closes, keep, judged)
     return (
         *(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
             if name not in kept
-            else judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
-            .removesuffix(NOT_YET)
-            .removesuffix(EVERY)
+            else _cells(name, up, kept[name])
             + _figures(
                 judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
                 len(closes),
@@ -561,22 +556,37 @@ def _said(name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64]) 
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, ()).own_book()
     marks = dict(rung.marks)
-    if rung.name == judge_final.SURVIVAL:
-        per = judge_rung_survival.per_year(trades, book)
-        got = judge_rung_survival.read(
-            book, judge_rung_survival.SURVIVAL_SEED, per, limit=marks["limit"]
-        )
+    if rung.name == judge_final.SURVIVAL:  #: its own file's read, found as the board finds it
+        survival = RUNG_FILES[rung.name]
+        per = survival.per_year(trades, book)
+        got = survival.read(book, survival.SURVIVAL_SEED, per, limit=marks["limit"])
         return judge_final.Said(answer, got.figure, got.mark, got.size)
     luck = judge_luck.read(book, 0.0, trades, marks["mark"])
     figure = luck.figure if isinstance(luck, judge_luck.Read) else None
     return judge_final.Said(answer, figure, marks["mark"])
 
 
-def _keep(data: Path, told: dict[str, Answered], at: datetime) -> None:
-    """Each final answer kept once by its one writer; a strategy with none yet keeps nothing."""
+def _told(
+    up: tuple[judge.Rung, ...],
+    kept: Kept,
+    closes: NDArray[np.int64],
+    keep: Path | None,
+    judged: date,
+) -> dict[str, Answered]:
+    """Each answered strategy's final answer; with `keep`, each kept once by its one writer, a
+    strategy with none yet keeping nothing."""
+    told = {name: answered(name, up, cells, closes) for name, cells in kept.items()}
     for name, one in told.items():
-        if one.final is not None:
-            judge_final.record(data, name, one.final, one.said, at)
+        if keep is not None and one.final is not None:
+            at = datetime.combine(judged, datetime.min.time())
+            judge_final.record(keep, name, one.final, one.said, at)
+    return told
+
+
+def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:
+    """The row's cells and rungs still to come, the cells' own close left for the final answer."""
+    said = judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=cells))
+    return said.removesuffix(NOT_YET).removesuffix(EVERY)
 
 
 def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:

@@ -1,16 +1,34 @@
 """The path check: each step from the board to a paper ticket asked in order."""
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
+
+import numpy as np
+
+from desk import bars
+from desk.lines import TAG
+from desk.store import Bar
+from desk.strategy import STRATEGIES
+from lab import feasibility, history_bars, judge_final, promotion
+from lab import judge_board as jb
 
 
 class Broken(Exception):
-    """A step of the path that does not answer, with the reason."""
+    """A step of the path that does not answer, with the reason, and the box that owns it when
+    that is not the step's own."""
+
+    def __init__(self, why: str = "", owner: str | None = None) -> None:
+        super().__init__(why)
+        self.owner = owner
 
 
 @dataclass(frozen=True)
@@ -55,58 +73,139 @@ def walk(steps: Sequence[Step], home: Path) -> Answer:
     asked: list[Result] = []
     for step in steps:
         start = time.perf_counter()
-        why = ""
+        why, owner = "", step.owner
         try:
             step.ask(home)
         except Broken as broken:
-            why = str(broken) or "broken without a reason"
-        asked.append(Result(step.name, not why, time.perf_counter() - start, why, step.owner))
+            why, owner = str(broken) or "broken without a reason", broken.owner or step.owner
+        asked.append(Result(step.name, not why, time.perf_counter() - start, why, owner))
         if why:
             break
     return Answer(tuple(asked))
 
 
 def said(answer: Answer) -> str:
-    """The one machine-readable answer."""
-    return json.dumps(
-        {"whole": answer.whole, "broken": answer.broken, "steps": [asdict(r) for r in answer.asked]}
-    )
+    """The one machine-readable answer, in the shape the runner's gate reads: whether the path
+    is whole (`ok`), the first broken step, and each step asked with the box owning its failure."""
+    steps = [
+        {"name": r.name, "ok": r.answered, "seconds": r.seconds, "why": r.why, "box": r.owner}
+        for r in answer.asked
+    ]
+    return json.dumps({"ok": answer.whole, "first_broken": answer.broken, "steps": steps})
 
 
-def _unwired(what: str) -> Callable[[Path], None]:
-    def ask(_home: Path) -> None:
-        raise Broken(what)
+FILE_A_ROW = "file a row"  #: a wired step that breaks is a new fault: no open box owns it
+STRATEGY = "dual momentum"  #: the one real strategy of the board's four the market is planted for
+SEED, FIRST, SPAN = 1, date(2006, 1, 2), 5675  #: days to mid-2021: every named crash inside
+DRIFT = (0.0004, 0.0009, *(0.0,) * 7, 0.0001)  #: US shares rise, developed shares rise faster
+SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
+JUDGED = jb.FILED + timedelta(1)  #: the board's files are dated the day before
+ROW, KILL = Path("board_row.txt"), "fall: 100; losers: 5"  #: the row said; the plan's condition
+TO_COME = {  #: the open box that builds each rung the board does not yet ask
+    "chance": "rungs-judge-rung-chance-owns-none",
+    "command": "rungs-judge-rung-command-own-file",
+    "walk": "rungs-judge-door-asks-walk-whole",
+}
 
-    return ask
+
+def plant(home: Path) -> None:
+    """The known-answer market: the ten funds' dividend-in twins, written by the store's one
+    writer, on which the planted strategy holds developed shares and passes every rung asked."""
+    rng = np.random.default_rng(SEED)
+    days = [d for d in (FIRST + timedelta(n) for n in range(SPAN)) if d.weekday() < 5]
+    with bars.writing(home / bars.LIVE) as opened:
+        for fund, drift, spread in zip(jb.funds(), DRIFT, SPREAD, strict=True):
+            closes = 100 * np.exp(np.cumsum(rng.normal(drift, spread, len(days))))
+            line = replace(fund, symbol=fund.symbol + TAG)
+            opened.days(
+                line,
+                [Bar(d, *(Decimal(f"{c:.2f}"),) * 4, 0) for d, c in zip(days, closes, strict=True)],
+            )
+
+
+def board(home: Path) -> None:
+    """The board judges the planted strategy on the planted market through its one price door,
+    keeping its final answer in the home as its own command does; its row is said to the next."""
+    plant(home)
+    try:
+        row = jb.command(history_bars.reader(home), JUDGED, only=STRATEGY, keep=home)[0]
+    except ValueError as why:  #: the board's refusal by name
+        raise Broken(f"the board refused the planted market: {why}", FILE_A_ROW) from why
+    (home / ROW).write_text(row, encoding="utf-8")
+
+
+def final(home: Path) -> None:
+    """The final judge's answer, as the board's own row says it: passed."""
+    row = (home / ROW).read_text(encoding="utf-8")  # bounded: the one row the board step wrote
+    row = row.removesuffix(f"; judged {JUDGED}")
+    if jb.FINAL not in row:
+        raise Broken(f"the board's row ends with no final answer: {row}", FILE_A_ROW)
+    said = row.rpartition(jb.FINAL)[2]
+    if said.startswith(jb.NONE_YET):
+        owed = said.removeprefix(jb.NONE_YET).split(", ")
+        boxes = ", ".join(TO_COME.get(rung, FILE_A_ROW) for rung in owed)
+        raise Broken(f"{STRATEGY} has {said}: the board asks every rung but these", boxes)
+    if said != jb.PASSED:
+        raise Broken(f"{STRATEGY}, planted to pass, was given: {said}", FILE_A_ROW)
+
+
+def kept(home: Path) -> None:
+    """The final answer kept once, by its one writer, in the home the board was given."""
+    path = home / judge_final.VERDICTS
+    mine: list[dict[str, object]] = []
+    if path.exists():
+        with path.open(encoding="utf-8") as rows:
+            mine = [r for r in map(json.loads, rows) if r["strategy"] == STRATEGY]
+    if [r["verdict"] for r in mine] != [jb.PASSED]:
+        raise Broken(f"{STRATEGY}'s kept answers: {mine}, one passed expected", FILE_A_ROW)
+
+
+def agate(home: Path) -> None:
+    """The A-GATE count's own command reads the kept answer and names the strategy passed."""
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        feasibility.main({"KESTREL2_DATA": str(home)}, [])
+    said = out.getvalue()
+    if STRATEGY not in said.partition(": ")[2].partition(" passed,")[0].split(", "):
+        raise Broken(f"the A-GATE count does not name {STRATEGY}: {said.strip()}", FILE_A_ROW)
+
+
+def candidate(home: Path) -> promotion.Judged:
+    """Promotion's candidate for the planted strategy, named in a plan with its kill condition."""
+    plan = f"{{graduate: {STRATEGY}; declared: {jb.FILED}; {KILL}}}"
+    try:
+        named = promotion.graduates(plan, home)
+    except ValueError as why:
+        raise Broken(f"promotion names no candidate: {why}", FILE_A_ROW) from why
+    found = [c for c in named if isinstance(c, promotion.Judged) and c.strategy == STRATEGY]
+    if not found:
+        raise Broken(f"promotion names {named}, not {STRATEGY} from its kept answer", FILE_A_ROW)
+    return found[0]
+
+
+def promoted(home: Path) -> None:
+    """Promotion names the planted strategy a candidate from its kept answer."""
+    candidate(home)
+
+
+def ticket(home: Path) -> None:
+    """A paper ticket made, never sent, for the promoted candidate by the desk's own rule."""
+    name = candidate(home).strategy
+    if name not in STRATEGIES:
+        raise Broken(
+            f"the desk has no rule named {name}, so no paper ticket can be made for a promoted"
+            f" board strategy (the desk's rules: {', '.join(STRATEGIES)})",
+            FILE_A_ROW,
+        )
+    raise Broken(f"no code makes a paper ticket for the promoted {name}", FILE_A_ROW)
 
 
 STEPS = (
-    Step(
-        "board",
-        _unwired("the board's own run is not yet asked by this command"),
-        "rungs-judge-path-check-whole-answer",
-    ),
-    Step(
-        "final",
-        _unwired("the board never asks the final judge"),
-        "rungs-judge-path-check-whole-answer",
-    ),
-    Step("kept", _unwired("the final answer has no keeper"), "rungs-judge-path-check-whole-answer"),
-    Step(
-        "agate",
-        _unwired("the A-GATE count reads no kept answer"),
-        "rungs-judge-path-check-whole-answer",
-    ),
-    Step(
-        "promotion",
-        _unwired("promotion reads no kept answer"),
-        "rungs-judge-path-check-whole-answer",
-    ),
-    Step(
-        "ticket",
-        _unwired("no paper ticket is made from a promoted candidate"),
-        "rungs-judge-path-check-whole-answer",
-    ),
+    Step("board", board, FILE_A_ROW),
+    Step("final", final, FILE_A_ROW),
+    Step("kept", kept, FILE_A_ROW),
+    Step("agate", agate, FILE_A_ROW),
+    Step("promotion", promoted, FILE_A_ROW),
+    Step("ticket", ticket, FILE_A_ROW),
 )
 
 
