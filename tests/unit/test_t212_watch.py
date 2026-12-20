@@ -19,10 +19,13 @@ from desk.t212_watch import Priced, cci_of, rsi_of, watch, zones
 ISIN = "IE00BK5BR626"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
 AT = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
+TODAY = AT.date()
 
 
-def _bars(closes: Sequence[str | int]) -> list[Bar]:
-    day = date(2026, 10, 1)
+def _bars(closes: Sequence[str | int], end: date = TODAY) -> list[Bar]:
+    """Daily bars of these closes, the last on `end` (the look's own day unless said)."""
+    closes = list(closes)
+    day = end - timedelta(len(closes) - 1)
     return [
         Bar(day + timedelta(i), Decimal(c), Decimal(c) + 1, Decimal(c) - 1, Decimal(c), 1000)
         for i, c in enumerate(closes)
@@ -55,7 +58,7 @@ def _client(shares: int, price: int) -> Client:
                 "quantity": shares,
                 "averagePrice": 100,
                 "currentPrice": price,
-                "initialFillDate": "2026-10-20T16:11:51.000+00:00",
+                "initialFillDate": "2026-12-01T16:11:51.000+00:00",
             }
         ][:shares],
     }
@@ -181,3 +184,23 @@ def test_a_holding_that_cannot_be_planned_is_still_told_as_a_fill_and_never_as_g
         "T212 FILL: TST held 10.0000 sh at £100.00, now £100.00"
     )
     assert "NOT PLANNED" in said[0]
+
+
+def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path) -> None:
+    said: list[str] = []
+
+    def post(text: str) -> int:
+        said.append(text)
+        return len(said)
+
+    calm: Sequence[Bar] = _bars([100, 101] * 30, date(2026, 11, 29))  #: stale by 21 Dec
+
+    def read(_line: Line, stored: str) -> Sequence[Priced]:
+        if stored == "1h":
+            raise LookupError("the store never held 1h bars")
+        return calm[:5] if stored == "4h" else calm
+
+    watch(tmp_path, _client(10, 100), {ISIN: LINE}, read, lambda _l: calm, post, AT)
+    data = sorted(s for s in said if s.startswith("T212 DATA"))
+    assert [d.split(":")[1].split()[1] for d in data] == ["15m", "1d", "1h", "4h", "5m"], data
+    assert "5 bars, 20 needed" in " ".join(data) and "never held" in " ".join(data)

@@ -31,6 +31,7 @@ Priced = Bar | Five | Timed  #: a bar of any span: its high, low and close are r
 RSI_LOW, RSI_HIGH = Decimal(30), Decimal(70)  #: oversold under, overbought over (his 20 Dec)
 CCI_LIMIT = Decimal(100)  #: CCI oversold under -100, overbought over +100
 LAMBERT = Decimal("0.015")  #: Lambert's constant, so most CCI readings fall within 100
+SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a long weekend passes
 BARS_BACK = (
     2000  #: bars of a span read back, enough for both indicators across weekends and holidays
 )
@@ -91,6 +92,7 @@ def states(
     now: Mapping[str, Decimal],
     lines: Mapping[str, Line],
     read: Reader,
+    at: datetime,
 ) -> dict[str, str]:
     """Everything that stands now, each by a key and the words he is told when it is new: every
     holding's fill, planned or not (one unplanned says why), and a planned one's stop, TP and
@@ -116,18 +118,27 @@ def states(
             out[f"{h.isin} tp{hit}"] = (
                 f"T212 TP{hit}: {h.ticker} {shown(price, u)}: {state(p, price)}"
             )
-        out.update(crossings(p, price, lines[h.isin], read))
+        out.update(crossings(p, price, lines[h.isin], read, at))
     return out
 
 
-def crossings(p: Plan, price: Decimal, line: Line, read: Reader) -> dict[str, str]:
-    """A holding's RSI and CCI past their lines on each span he named; a span unread is said."""
+def crossings(p: Plan, price: Decimal, line: Line, read: Reader, at: datetime) -> dict[str, str]:
+    """A holding's RSI and CCI past their lines on each span he named; a span unread, short of
+    bars or SPAN_STALE days old is a state of its own, told like any other, never read as calm."""
     h, out = p.holding, {}
     for name, stored in TIMEFRAMES:
         try:
-            seen = read(line, stored)
-        except (LookupError, OSError) as err:  # reason: one span unread is said, the rest go on
-            sys.stdout.write(f"{h.ticker} {name}: {err}\n")
+            seen, why = read(line, stored), ""
+        except (LookupError, OSError) as err:  # reason: one span unread is told, the rest go on
+            seen, why = (), str(err)
+        last = seen[-1] if seen else None
+        when = last.day if isinstance(last, Bar) else last.start.date() if last else None
+        if not why and len(seen) < max(RSI_PERIOD + 1, CCI_PERIOD):
+            why = f"{len(seen)} bars, {max(RSI_PERIOD + 1, CCI_PERIOD)} needed"
+        elif not why and when is not None and at.date() - when > SPAN_STALE:
+            why = f"the newest bar is of {when}"
+        if why:
+            out[f"{h.isin} {name} unread"] = f"T212 DATA: {h.ticker} {name} RSI/CCI not read: {why}"
             continue
         for ind, (zone, value) in zones(seen).items():
             out[f"{h.isin} {name} {ind} {zone}"] = (
@@ -165,7 +176,7 @@ def watch(
     kept = folder / "last.json"
     text = kept.read_text(encoding="utf-8") if kept.is_file() else "{}"  # bounded: a few states
     was = json.loads(text)
-    is_ = states(held, made, now, lines, read)
+    is_ = states(held, made, now, lines, read, at)
     sent = 0
     for key, words in new(was, is_).items():
         try:
