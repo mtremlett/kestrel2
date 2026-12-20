@@ -27,7 +27,7 @@ from desk.store import Bar
 WINDOW, FLOOR, BUFFER, LOOK = 14, Decimal(2), Decimal("0.2"), 60
 MANUAL_RISK = Decimal(1000)  #: the pounds a holding may lose at its stop (his 20 Dec)
 FLAT = Decimal("0.000001")  #: shares left under this after a sale are none: the export rounds
-PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1), "USD": Decimal(1)}  #: to the store's units
+PER_UNIT = {"GBX": Decimal("0.01"), "GBP": Decimal(1)}  #: to pounds: MANUAL_RISK is pounds, no FX
 APART = 3  #: a buy price this many times off its day's close is in another unit: refused
 
 
@@ -151,6 +151,8 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
         raise ValueError(f"bought at {held.cost}, no bar near it on {held.since}")
     first, _ = stop_for(line, upto)
     r = held.cost - first
+    if r <= 0:
+        raise ValueError(f"bought at {held.cost}, at or under its first stop {first:.4f}")
     tps = (held.cost + r, held.cost + 2 * r, held.cost + 3 * r)
     high = max((b.high for b in seen if b.day > held.since), default=Decimal(0))
     reached = sum(high >= tp for tp in tps)

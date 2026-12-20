@@ -119,3 +119,15 @@ def test_a_holding_with_no_line_or_a_buy_in_another_unit_is_named_and_the_rest_a
     assert made[2] == "BA (GB0002634946): not a line the desk keeps prices for"
     text = told(made)
     assert "STOP £96.00" in text and "NOT PLANNED  BA" in text
+
+
+def test_a_dollar_holding_is_refused_since_the_risk_is_in_pounds_and_nothing_converts() -> None:
+    text = HEAD + _row("Market buy", "2026-12-18 16:11:51+00:00", ISIN, "3", "100", "USD")
+    with pytest.raises(ValueError, match="'USD' is not read"):
+        fills(iter(text.splitlines(keepends=True)))
+
+
+def test_a_buy_at_or_under_its_first_stop_is_refused_by_name_never_planned() -> None:
+    held = Holding(ISIN, "TST", Decimal(10), Decimal(95), date(2026, 11, 9), "GBP")
+    with pytest.raises(ValueError, match="at or under its first stop"):
+        plan(LINE, held, _bars())
