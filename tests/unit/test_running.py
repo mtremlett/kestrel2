@@ -772,3 +772,26 @@ def test_a_begun_order_test_is_left_alone_and_a_failed_connection_stops_no_round
     assert running_parts.order_test_leftovers(desk_root, MON) == [] and not asked.called
     said = running_parts.order_test_leftovers(desk_root, MON + DAY)
     assert said == ["the order tests' orders were not read: 326: client id in use"]
+
+
+def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_desks_first_step(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """15-18 Dec: the broker held 486 NVDA (a US run died after its fills) and 1 VUSA (a London
+    run died buying), no stop, no book: booked to the order test's own book, and said."""
+    root, beside = tmp_path / "desk", tmp_path / clearance.BESIDE
+    beside.mkdir()
+    at, died = "2026-12-15T20:05:00+00:00", "20261214-zoo_conf4lse0857-VUSA"
+    trail = [("order_id", "event", "at", "shares")]
+    trail += [(f"20261214-{s}us2005-NVDA", "fill", at, "1") for s in ("conf1", "conf2", "zoo_conf4", "zoo_conf5")]  # fmt: skip # noqa: E501
+    trail += [("20261214-conf3us2005-NVDA", "fill", at, n) for n in ("100", "100", "100", "186")]
+    trail += [(died, "sent", at, ""), (died, "accepted", at, "")]
+    with (beside / "order_times.csv").open("w", newline="", encoding="utf-8") as out:
+        csv.writer(out).writerows(trail)
+    held = (paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)), paper.Holding("DU1", "VUSA", "STK", "GBP", Decimal(1)))  # fmt: skip # noqa: E501
+    monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account(held, ()))
+
+    said = running_parts.order_test_leftovers(root, datetime(2026, 12, 21, 7, 15, tzinfo=UTC))
+
+    assert book.positions(beside) == {"NVDA": 486, "VUSA": 1} and book.positions(root) == {}
+    assert any("NVDA" in s and "486" in s for s in said) and any("VUSA" in s for s in said), said
