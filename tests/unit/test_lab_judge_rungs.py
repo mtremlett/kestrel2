@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from lab import judge, judge_final, judge_rung
+from lab.judge_rung import Answer
 from lab.worlds import Plant
 
 TOY = """
@@ -85,3 +86,21 @@ def test_the_door_asks_the_years_and_survival_rungs_of_a_strategy() -> None:
     said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
     assert {"costs", "luck", "years", "survival"} <= set(said)
     assert said["survival"].size is not None
+
+
+def test_the_door_asks_the_walk_rung_in_its_place_on_its_own_markets() -> None:
+    """The walk rung is given by its file in a place of its own and asked by the door beside the
+    other rungs, its mark and its two frozen answers unchanged and the market it owns still its own;
+    it is read apart no more, and the door's own check reads it on its own markets of settings."""
+    placed = {p.rung.name: p for p in judge_rung.discover()}
+    assert "walk" in placed, "the walk rung is not in a place of its own"
+    assert [r.name for r in judge.WRITTEN].count("walk") == 1
+    assert "walk" not in [s.name for s in judge_rung.sides()]
+    marks, answers = judge.DOOR_COLUMNS["walk"]
+    assert marks == (("mark", 3.16),)
+    assert sorted(answers.values()) == sorted([Answer(False, 0.99, 200), Answer(True, 0.2, 200)])
+    assert judge.OWNER["early"] == "walk"
+    few = (marks, {k: a._replace(markets=3) for k, a in answers.items()})
+    unread = [f for f in judge.faults(placed["walk"].rung, few) if "no usable answer" in f]
+    assert not unread, unread
+    assert placed["walk"].rung in judge.standing(judge.WRITTEN, {"walk": few})
