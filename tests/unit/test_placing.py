@@ -326,6 +326,17 @@ def test_a_buy_goes_with_its_stop_and_the_line_is_left_under_one_stop_for_all_it
     assert "201: Order rejected" in str(broker.place(BUY_IT).reason) and sent[3] == CANCEL
 
 
+def test_a_buy_filled_whole_is_judged_by_its_own_fills_when_an_earlier_orders_shares_land_beside_it(  # noqa: E501 the card names the check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """17 Dec 15:10: an earlier order's shares landed between the two reads of a filled buy."""
+    broker = _paper(_ready(tmp_path))
+    did: list[Said] = [[DONE, ("102",)], [BOUGHT, END]]  # Filled; fills for all 26
+    beside = _account([_but(HELD, 14, "29")], *CHILD)  # its own 26 and 3 landed beside them
+    _gateway(monkeypatch, [], EMPTY, FILLING, beside, *did, beside, RESTS, [ENDED_42])
+    assert broker.place(BUY_IT) == Report(ID, (FILL,), None)
+
+
 def test_a_buy_that_leaves_a_line_flat_rests_no_stop(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -338,6 +349,10 @@ def test_a_buy_that_leaves_a_line_flat_rests_no_stop(
     assert told.fills == (replace(FILL, quantity=1),)
     # sent alone, as a sale is: no stop behind it, and none left resting on the flat line
     assert sent == [b"", ACCOUNT, _msg({16: "BUY", 17: "1"}), *ASKED, ACCOUNT]
+    # shares landing beside a buy-back would be left under no stop: still refused
+    _gateway(monkeypatch, [], short, stream, TEN, *did, TEN)
+    with pytest.raises(placing.Unprotected, match="from -1 to 10"):
+        _paper(_ready(tmp_path)).place(replace(BUY_IT, quantity=1))
 
 
 def test_a_sale_takes_its_shares_off_the_stop_and_a_stop_not_settled_is_an_error(
