@@ -713,3 +713,6 @@ Ruling taken under his standing words, "always go with recommended": "runner ops
 
 ## 20 Dec: every short span is owed (data-greenkeeper-owes-every-short-span)
 #6321 already owes them; this adds the box's named test. A stale 1-minute span is asked and 2m and 10m are rolled from it, so they are no asks of their own. Five minutes is `five-minute` in the store, never `5m`. The pattern-15 line the held broker-silence box waits on is on main (14 Dec entry above), so nothing is left to do for it.
+
+## 20 Dec: the quality score's readers are one closed list (data-quality-score-readers-closed)
+`quality.READERS` names them; a test compares it with every desk and lab import of `quality` or `coverage`. Found, not fixed: `desk/command.py`'s pre-flight reads the nightly `quality.record` file (no import) and a red one halts buying; that is not in the list and is not this lane's file. data-quality-broker-silence: the ruling under his words "always go with recommended" is recorded above; the pattern-15 line is on main; nothing further here.
