@@ -19,7 +19,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from functools import cache, partial
 from pathlib import Path
 from types import ModuleType
@@ -36,6 +36,7 @@ from lab import (
     judge_board_crash,
     judge_book,
     judge_costs,
+    judge_final,
     judge_luck,
     judge_strategies,
     judge_tries,
@@ -158,10 +159,13 @@ def rows(
     store: Store | None = None,
     limit: float = HUNG_AFTER,
     only: str | None = None,
+    keep: Path | None = None,
 ) -> tuple[str, ...]:
-    """Each strategy's row on the real prices: every rung that stands, its answer, and the day.
-    With `only`, that one strategy's row alone (no other's holdings read), then the holding row.
-    With a `store`, an answer already kept under all that made it is not asked again.
+    """Each strategy's row on the real prices: every rung that stands, its answer, the final
+    judge's one answer (`answered`) and the day. With `only`, that one strategy's row alone (no
+    other's holdings read), then the holding row. With a `store`, an answer already kept under all
+    that made it is not asked again; with `keep`, each final answer is kept under that data folder
+    by its one writer (`judge_final.record`), a "not yet" never.
 
     `lines` are the ten kinds' lines, cash last; a line the readers leave out, or a session any
     lacks, is refused by name, for a strategy holds every kind."""
@@ -179,17 +183,19 @@ def rows(
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
+    told = _told(up, kept, closes, keep, judged)
     return (
         *(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
             if name not in kept
-            else judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=kept[name]))
+            else _cells(name, up, kept[name])
             + _figures(
                 judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
                 len(closes),
             )
             + _luck_figure(name, closes, mark)
             + judge_board_crash.said(days)
+            + told[name].words()
             + f"; judged {judged}"
             for name in names
         ),
@@ -383,12 +389,14 @@ def command(
     tries: Iterable[judge_tries.Try] = (),
     store: Store | None = None,
     only: str | None = None,
+    keep: Path | None = None,
 ) -> tuple[str, ...]:
     """With `only`, that strategy's row alone (a name the list lacks is refused by name), else the
     four strategies' rows, then simply holding US shares, on the funds' prices with their
     dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
-    not held, or a fund lacks a session another has."""
+    not held, or a fund lacks a session another has. With `keep`, each final answer is kept
+    there (`rows`)."""
     if only is not None and only not in THE_FOUR:
         raise Refused(f"{only}: no such strategy, the list has {', '.join(THE_FOUR)}")
     agree(filed(), live())
@@ -411,7 +419,7 @@ def command(
         if lacks:
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     try:
-        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only)
+        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
@@ -499,6 +507,88 @@ def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
     return f"; luck figure {got.figure:.2f} (mark {mark})"
 
 
+NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own close, its place
+FINAL = "; final: "  #: taken by the final judge's one answer, said last before the day
+#: a row's final words: one of these, or "refused by" and each refusing rung named
+PASSED, TRIAL, NONE_YET = "passed", "paper trial", "no answer yet, still to come: "
+
+
+class Answered(NamedTuple):
+    """One strategy's final answer on the board: the final judge's own (`judge_final.final`), or
+    None while a rung is still to come and none has refused it with no route to a trial; what
+    every rung asked said, and the rungs still to come."""
+
+    final: judge_final.Final | None
+    said: dict[str, judge_final.Said]
+    to_come: tuple[str, ...]
+
+    def words(self) -> str:
+        """The row's last words: the one answer, each refusing rung named, or the rungs to come."""
+        if self.final is None:
+            return FINAL + NONE_YET + ", ".join(self.to_come)
+        refused = ", ".join(self.final.refused)
+        if self.final.verdict is judge_final.Verdict.PASSED:
+            return FINAL + PASSED
+        if self.final.verdict is judge_final.Verdict.PAPER_TRIAL:
+            return f"{FINAL}{TRIAL} (short of the mark: {refused})"
+        return f"{FINAL}refused by {refused}"
+
+
+def answered(
+    name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell], closes: NDArray[np.int64]
+) -> Answered:
+    """The final judge asked of one strategy's row: each rung's kept answer, with luck's and
+    survival's figure and mark (and survival's size) read beside as the final judge reads them.
+    Refused at once when a rung refuses with no route to a trial; passed or put on trial only when
+    no rung is still to come (one the door names, or the judge writes, that the board does not
+    ask); else no answer yet."""
+    said = {r.name: _said(name, r, cells[r.name].answer, closes) for r in up}
+    owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
+    got = judge_final.final(said, said)
+    if owed and got.verdict is not judge_final.Verdict.REFUSED:
+        return Answered(None, said, tuple(sorted(owed)))
+    return Answered(got, said, tuple(sorted(owed)))
+
+
+def _said(name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64]) -> judge_final.Said:
+    """One rung's kept answer as the final judge takes it."""
+    if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
+        return judge_final.Said(answer)
+    book, trades = Holdings(name, closes, ()).own_book()
+    marks = dict(rung.marks)
+    if rung.name == judge_final.SURVIVAL:  #: its own file's read, found as the board finds it
+        survival = RUNG_FILES[rung.name]
+        per = survival.per_year(trades, book)
+        got = survival.read(book, survival.SURVIVAL_SEED, per, limit=marks["limit"])
+        return judge_final.Said(answer, got.figure, got.mark, got.size)
+    luck = judge_luck.read(book, 0.0, trades, marks["mark"])
+    figure = luck.figure if isinstance(luck, judge_luck.Read) else None
+    return judge_final.Said(answer, figure, marks["mark"])
+
+
+def _told(
+    up: tuple[judge.Rung, ...],
+    kept: Kept,
+    closes: NDArray[np.int64],
+    keep: Path | None,
+    judged: date,
+) -> dict[str, Answered]:
+    """Each answered strategy's final answer; with `keep`, each kept once by its one writer, a
+    strategy with none yet keeping nothing."""
+    told = {name: answered(name, up, cells, closes) for name, cells in kept.items()}
+    for name, one in told.items():
+        if keep is not None and one.final is not None:
+            at = datetime.combine(judged, datetime.min.time())
+            judge_final.record(keep, name, one.final, one.said, at)
+    return told
+
+
+def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:
+    """The row's cells and rungs still to come, the cells' own close left for the final answer."""
+    said = judge.row(name, judge.WRITTEN, up, partial(_kept_answer, cells=cells))
+    return said.removesuffix(NOT_YET).removesuffix(EVERY)
+
+
 def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     """A rung's kept answer in one strategy's row."""
     return cells[rung.name].answer
@@ -530,6 +620,7 @@ if __name__ == "__main__":  #: the command: `python -m lab.judge_board`
             date.today(),
             store=Store(data / "judge_kept"),
             only=sys.argv[1] if len(sys.argv) > 1 else None,
+            keep=data,
         )
     except Refused as why:
         sys.exit(f"refused: {why}")
