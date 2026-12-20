@@ -42,16 +42,16 @@ class Placed(NamedTuple):
     rung: Rung
     answers: dict[str, Answer]
     owns: dict[str, str]  #: each market only this rung must refuse -> its name
+    weak: str = ""  #: the words its row adds when the rung is weak
 
 
 class Sided(NamedTuple):
     """A rung file's gift when its rung is read apart from the board: its name, its column, the
-    markets only it must refuse and the words its row adds."""
+    markets only it must refuse."""
 
     name: str
     column: Column
     owns: dict[str, str]
-    weak: str = ""
 
 
 def modules(package: str = "lab") -> list[ModuleType]:
