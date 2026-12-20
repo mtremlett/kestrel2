@@ -17,8 +17,7 @@ import numpy as np
 from desk import bars
 from desk.lines import TAG
 from desk.store import Bar
-from desk.strategy import STRATEGIES
-from lab import feasibility, history_bars, judge_final, promotion
+from lab import feasibility, history_bars, judge_final, judge_ticket, promotion
 from lab import judge_board as jb
 
 
@@ -100,6 +99,7 @@ SEED, FIRST, SPAN = 1, date(2006, 1, 2), 5675  #: days to mid-2021: every named 
 DRIFT = (0.0004, 0.0009, *(0.0,) * 7, 0.0001)  #: US shares rise, developed shares rise faster
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
 JUDGED = jb.FILED + timedelta(1)  #: the board's files are dated the day before
+PLANTED_FX = Decimal("0.8")  #: the planted market's pounds a dollar
 ROW, KILL = Path("board_row.txt"), "fall: 100; losers: 5"  #: the row said; the plan's condition
 TO_COME = {  #: the open box that builds each rung the board does not yet ask
     "chance": "rungs-judge-rung-chance-owns-none",
@@ -187,14 +187,15 @@ def promoted(home: Path) -> None:
 
 def ticket(home: Path) -> None:
     """A paper ticket made, never sent, for the promoted candidate by the desk's own rule."""
-    name = candidate(home).strategy
-    if name not in STRATEGIES:
-        raise Broken(
-            f"the desk has no rule named {name}, so no paper ticket can be made for a promoted"
-            f" board strategy (the desk's rules: {', '.join(STRATEGIES)})",
-            FILE_A_ROW,
+    name, read = candidate(home).strategy, history_bars.reader(home)
+    try:  #: the planted store holds only the dividend-in twins, so they stand in for the funds
+        made = judge_ticket.make(
+            name, lambda line: read(replace(line, symbol=line.symbol + TAG)), home, PLANTED_FX
         )
-    raise Broken(f"no code makes a paper ticket for the promoted {name}", FILE_A_ROW)
+    except ValueError as why:
+        raise Broken(f"no paper ticket for the promoted {name}: {why}", FILE_A_ROW) from why
+    if not made:
+        raise Broken(f"the promoted {name}'s ticket holds no buy", FILE_A_ROW)
 
 
 STEPS = (
