@@ -9,7 +9,7 @@ import json
 import sqlite3
 import time as clocks
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
@@ -30,6 +30,7 @@ PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 
 SLOW, QUIET_DAYS, SLACK = 2.0, 7, 120  #: seconds a write may hold the writer; days a line rests
 FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings for each venue
 NONE_GIVEN = "the broker answered with no bar"
+DEEPS = {"1m": 30, "2m": 60, "5m": 60, "10m": 60, "15m": 60}  #: days back the source holds
 UNVOUCHED = "outside their day's daily bar as held, or a day with none"
 Key = tuple[str, str]  #: a line's venue and symbol
 Seen = dict[Key, dict[str, tuple[date, bool]]]  #: by line, then span: newest day, fresh
@@ -61,24 +62,43 @@ class Given:
     tick: Callable[[], float] = clocks.monotonic
 
 
-def scan(home: Path, due: Mapping[str, date]) -> Seen:
-    """Each held span's (newest day in either database, fresh); a row with no bar is none held."""
+def _rows(home: Path) -> Iterator[Any]:
+    """Each held span's (venue, symbol, span, newest, oldest moment), from both databases."""
     sql = (
-        "SELECT venue, symbol, span, (SELECT max(at) FROM bar WHERE venue = h.venue AND "
-        "symbol = h.symbol AND span = h.span) n FROM held h WHERE n NOT NULL AND "
+        "SELECT venue, symbol, span, (SELECT max(at) FROM bar WHERE venue = h.venue AND symbol = "
+        "h.symbol AND span = h.span) n, (SELECT min(at) FROM bar WHERE venue = h.venue AND symbol "
+        "= h.symbol AND span = h.span) FROM held h WHERE n NOT NULL AND "
         "span IN ('1m','2m','five-minute','10m','15m','30m','1h','4h','1wk','daily')"
     )
-    rows: list[Any] = []
     for uri in ((home / name).as_uri() for name in (bars.LIVE, bars.HISTORY)):
         with closing(sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=bars.WAIT)) as db:
-            rows += db.execute(sql).fetchall()
+            yield from db.execute(sql).fetchall()
+
+
+def scan(home: Path, due: Mapping[str, date]) -> Seen:
+    """Each held span's (newest day in either database, fresh); a row with no bar is none held."""
     seen: Seen = {}
-    for venue, symbol, span, at in sorted(r for r in rows if r[0] in due):  # the newest is last
+    for venue, symbol, span, at, _ in sorted(r for r in _rows(home) if r[0] in due):  # in order
         day = date.fromordinal(at) if span == DAILY else (EPOCH + timedelta(seconds=at)).date()
         # a weekly as desk.quality judges it: a week's grace from its Monday
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
         seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
+
+
+def firsts(home: Path) -> dict[Key, dict[str, date]]:
+    """Each line's first held day, in either database, of every frame in DEEPS."""
+    held: dict[Key, dict[str, date]] = {}
+    for venue, symbol, span, _, at in _rows(home):
+        if (frame := "5m" if span == FIVE else span) in DEEPS:
+            day, line = (EPOCH + timedelta(seconds=at)).date(), held.setdefault((venue, symbol), {})
+            line[frame] = min(day, line.get(frame, day))
+    return held
+
+
+def since_depth(oldest: Mapping[str, date], today: date) -> dict[str, date]:
+    """Each frame whose first held day is later than its source's furthest day: that day."""
+    return {f: d for f, n in DEEPS.items() if oldest.get(f, date.min) > (d := today - timedelta(n))}
 
 
 def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, date | None]]:
@@ -108,21 +128,33 @@ def reach(got: Mapping[str, tuple[date, bool]], due: date) -> date:
 
 
 def owed(
-    seen: Seen, due: Mapping[str, date], given: Given, notes: Mapping[str, Any], today: date
+    seen: Seen,
+    due: Mapping[str, date],
+    given: Given,
+    notes: Mapping[str, Any],
+    today: date,
+    first: Mapping[Key, Mapping[str, date]],
 ) -> list[Want]:
     """What the store owes, by tier, _owes' kind, then the least behind: most lines a page."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
         last = reach(got, due[key[0]])
-        for kind, day, frame, since in _owes(got) if key in given.known else ():
-            name = "/".join(key)
+        name, held = "/".join(key), first.get(key, {})
+        deep = {
+            frame: far
+            for f, far in since_depth(held, today).items()
+            if venues.sessions(key[0], far, held[f] - timedelta(1))  # a session lies between
+            and notes["deep"].get(f"{name}/{(frame := FIVE if f == '5m' else f)}", "") <= cut
+        }
+        behind = _owes(got)
+        behind += [(4, got[f][0], f, got[f][0]) for f in deep if f not in {o[2] for o in behind}]
+        for kind, day, frame, since in behind if key in given.known else ():
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
             asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
-            if not rest and not asked and (frame == "roll" or day < last):
-                out.append(
-                    ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
-                )
+            if not rest and not asked and (frame in deep or frame == "roll" or day < last):
+                want = Want(given.known[key], frame, deep.get(frame, since))
+                out.append(((tier, kind, -day.toordinal(), key[1]), want))
     return [want for _, want in sorted(out, key=lambda x: x[0])]
 
 
@@ -337,6 +369,7 @@ class Batch:
         if t["done"] == self.sent[cell]:
             name = f"{line.venue}/{line.symbol}/{cell.span}"
             self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
+            self.notes["deep"][name] = self.now.date().isoformat()
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
@@ -359,7 +392,7 @@ class Batch:
 def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) -> str:
     """One store batch, its words said after the pass's own: what the store owes in order, as many
     pages as its time holds, asked, written, rolled. `simcity`: it is on; `room`: seconds left."""
-    notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
+    notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}, "deep": {}}
     with suppress(FileNotFoundError, ValueError):  # none yet, or cut short by a kill: ask anew
         notes |= json.loads(given.notes.read_text("utf-8"))  # bounded: a row a line and span
     venue = {ln.venue: ln for ln in given.known.values()}  # a line for each venue
@@ -369,7 +402,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
         seen = scan(home, due)
-    todo = owed(seen, due, given, notes, now.date())
+    todo = owed(seen, due, given, notes, now.date(), firsts(home))
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
     wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
@@ -391,7 +424,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
     after = scan(home, due) if row["bars"] or row["rolled"] else seen
-    row["left"], row["ended"] = len(owed(after, due, given, notes, now.date())), "; ".join(b.ended)
+    row["left"] = len(owed(after, due, given, notes, now.date(), firsts(home)))
+    row["ended"] = "; ".join(b.ended)
     given.record(row)
     more = f"; ENDED: {row['ended']}" if b.ended else ""
     return (

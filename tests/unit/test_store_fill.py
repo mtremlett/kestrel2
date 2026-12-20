@@ -703,3 +703,22 @@ def test_a_known_line_that_holds_no_bar_is_counted_and_named_beside_the_fresh_fi
     again = rig.run(room=0)
     assert "2 known lines hold no bar at all: LSE/AI3, US/NEW;" in again
     assert "ABT" not in again
+
+
+def test_short_spans_held_only_from_14_dec_are_owed_back_to_their_sources_furthest_day(
+    tmp_path: Path,
+) -> None:
+    first, today = date(2026, 12, 14), date(2026, 12, 20)
+    oldest = {"1m": first, "2m": first, "10m": first, "5m": date(2026, 10, 21)}
+    far = date(2026, 10, 21)
+    want = {"1m": date(2026, 11, 20), "2m": far, "10m": far}
+    assert store_fill.since_depth(oldest, today) == want
+    rig, late = Rig(tmp_path), line("ZZZ")
+    rig.lines, rig.tiers = {("US", "ZZZ"): late}, [set()]
+    rig.put(rig.long, "daily", late, date(2026, 12, 18))
+    for span in ("1m", "2m", "10m"):
+        rig.put(rig.hot, span, late, datetime(2026, 12, 14, 15, tzinfo=UTC))
+    asks: list[Ask] = []
+    rig.answer = lambda ask: asks.append(ask) or ()  # type: ignore[func-returns-value]
+    rig.run(datetime(2026, 12, 20, 10, tzinfo=UTC))
+    assert {a.frame: a.since for a in asks} == want

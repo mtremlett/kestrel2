@@ -713,3 +713,6 @@ Ruling taken under his standing words, "always go with recommended": "runner ops
 
 ## 20 Dec: every short span is owed (data-greenkeeper-owes-every-short-span)
 #6321 already owes them; this adds the box's named test. A stale 1-minute span is asked and 2m and 10m are rolled from it, so they are no asks of their own. Five minutes is `five-minute` in the store, never `5m`. The pattern-15 line the held broker-silence box waits on is on main (14 Dec entry above), so nothing is left to do for it.
+
+## 20 Dec: a span started late is filled back to its source's depth (data-greenkeeper-fills-back-to-source-depth)
+Decided as the desk's mentor. Depth: 1m 30 days; 2m, five-minute, 10m, 15m 60. A span is short when a venue session lies between that day and its first held bar; its ask ranks after all others, and once answered rests a week (a newly listed line has no earlier bar to give). The ruling handed to this run under his standing words, "always go with recommended" (data-quality-broker-silence: the coordinator writes the pattern-15 line, then the box's files become desk/backfill.py and its test, reopened from 1b68873b): the line is recorded above as on main; no file of this box changes for it.
