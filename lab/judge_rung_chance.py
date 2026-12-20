@@ -11,8 +11,8 @@ from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.worlds import Plant, World
 
-OWNED = {"none": Plant(None)}  #: the market with no edge, planted from here alone
-CHANCED = OWNED | {"edge-1.0": Plant(1.0)}
+PLANTS = {"none": Plant(None)}  #: the market with no edge, planted from here alone
+CHANCED = PLANTS | {"edge-1.0": Plant(1.0)}
 ORDERINGS = 200  #: the shuffled histories each market is set against
 DRAW_SEED = 0  #: the shuffles' own seed, so an answer is lived again
 
@@ -59,4 +59,4 @@ def placed() -> Placed:
     """This rung, its place, its frozen answers and the market it owns (pilot seeds 0-199: no edge
     refused on 186, 19 of the first 20; an edge passed on 200; a 0.95 mark let 41 through)."""
     answers = {"none": Answer(False, 0.9, 20), "edge-1.0": Answer(True, 1.0, 10)}
-    return Placed(9, CHANCE_RUNG, answers, dict.fromkeys(OWNED, "chance"))
+    return Placed(9, CHANCE_RUNG, answers, dict.fromkeys(PLANTS, "chance"))
