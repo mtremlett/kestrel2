@@ -327,6 +327,8 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("survival", (("limit", 0.15),)),
     ("stress", (("most", 0.65),)),
     ("alive", (("sessions", 252.0),)),
+    ("walk", (("mark", 3.16),)),
+    ("command", (("refused", 0.0),)),
 )
 
 
@@ -552,10 +554,14 @@ def answered(
 
 def _said(name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64]) -> judge_final.Said:
     """One rung's kept answer as the final judge takes it."""
+    marks = dict(rung.marks)
+    if rung.name == judge_final.WALK:  #: its own file's read: the figure a trial is read from
+        return judge_final.Said(
+            answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, ()), marks)
+        )
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, ()).own_book()
-    marks = dict(rung.marks)
     if rung.name == judge_final.SURVIVAL:  #: its own file's read, found as the board finds it
         survival = RUNG_FILES[rung.name]
         per = survival.per_year(trades, book)

@@ -24,6 +24,7 @@ from lab import (
     judge_luck,
     judge_market,
     judge_rates,
+    judge_rung_command,
     judge_rung_costs,
     judge_rung_crash,
     judge_rung_luck,
@@ -292,10 +293,10 @@ def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_
         for fault in (*refused, "fall", "recorded", "none", *HISTORY):
             plant = Plant(None, fault=None if fault == "none" else fault)
             world = make(seed, plant)
-            got = judge.read_units(world)
+            got = judge_rung_command.read_units(world)
             named = [f"line-{refused[fault][0]}"] if fault in refused else []
             assert [x.line for x in got.left] == named
-            both = got.count + judge.read_histories(world).count
+            both = got.count + judge_rung_command.read_histories(world).count
             assert judge.market(seed, plant).prices.shape[0] == 10 - both
             assert len(got.fit) == 10 - got.count
             if fault in refused:  #: the day and both prices are said
@@ -312,7 +313,9 @@ def test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_
     judge.board((seeing,), 1)
     assert seen[list(PLANTED).index("pence")] == 9, "the pence line is left out of the market"
     seen.clear()
-    monkeypatch.setattr(judge, "READER", lambda *_: None)  #: the reader left out on purpose
+    monkeypatch.setattr(
+        judge_rung_command, "READER", lambda *_: None
+    )  #: the reader left out on purpose
     judge.board((seeing,), 1)
     assert seen[list(PLANTED).index("pence")] == 10, "the pence market is seen to be caught"
 
@@ -327,15 +330,15 @@ def test_the_command_names_a_young_a_holed_and_a_wrongly_adjusted_line_and_judge
     for seed in range(20):
         for fault in (*HISTORY, *MENDED, "none"):
             plant = Plant(None, fault=None if fault == "none" else fault)
-            got = judge.read_histories(make(seed, plant))
+            got = judge_rung_command.read_histories(make(seed, plant))
             line, why = said.get(fault, (None, ""))
             assert [x.line for x in got.left] == ([] if line is None else [f"line-{line}"])
             assert len(got.fit) == 10 - got.count == len(judge.market(seed, plant).prices)
             if line is not None:
                 assert why in got.left[0].why
-    holes = judge.read_histories(make(0, Plant(None, fault="missing"))).left[0].missing
+    holes = judge_rung_command.read_histories(make(0, Plant(None, fault="missing"))).left[0].missing
     assert holes == tuple(f"s{10 * YEAR + i:05d}" for i in range(5))
-    why = judge.read_histories(make(0, Plant(None, fault="adjusted"))).left[0].why
+    why = judge_rung_command.read_histories(make(0, Plant(None, fault="adjusted"))).left[0].why
     assert "adjusted prices offered for a figure from traded prices" in why
 
 
@@ -571,7 +574,7 @@ def test_a_setting_fitted_to_the_whole_history_is_refused_on_years_it_never_saw(
     an edge paid only in the last two years is refused. Of 200 markets no edge passes in 2, a true
     stretch in 40 or more (each kind its own case, below)."""
     marks, column = judge.DOOR_COLUMNS["walk"]
-    assert dict(marks)["mark"] == 3.16 and set(column) == {"none", "stretch"}
+    assert dict(marks)["mark"] == 3.16 and set(column) == {"settings-none", "settings-stretch"}
     stretch = [judge_rung_walk.walked(settings_market(s, "stretch")) for s in range(20)]
     taken = [st.setting for w in stretch for st in w.steps]
     assert all(w.steps[-1].name == "y19" for w in stretch), "PF42"
