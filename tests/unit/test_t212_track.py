@@ -3,6 +3,8 @@ agreed stop, R and take-profit ladder, and the shares to sell to hold a set risk
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -10,7 +12,8 @@ import pytest
 
 from desk.lines import Line
 from desk.store import Bar
-from desk.t212_track import Holding, fills, holdings, plan, plans, told
+from desk.t212 import Client, Side
+from desk.t212_track import Holding, fills, holdings, live, plan, plans, state, told
 
 ISIN, OTHER = "IE00BK5BR626", "IE00B4ND3602"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
@@ -119,3 +122,39 @@ def test_a_holding_with_no_line_or_a_buy_in_another_unit_is_named_and_the_rest_a
     assert made[2] == "BA (GB0002634946): not a line the desk keeps prices for"
     text = told(made)
     assert "STOP £96.00" in text and "NOT PLANNED  BA" in text
+
+
+LIVE = {
+    "/equity/metadata/instruments": [{"ticker": "TSTl_EQ", "isin": ISIN, "currencyCode": "GBX"}],
+    "/equity/portfolio": [
+        {
+            "ticker": "TSTl_EQ",
+            "quantity": 100,
+            "averagePrice": 10000,
+            "currentPrice": 8950,
+            "initialFillDate": "2026-11-09T16:11:51.000+00:00",
+        }
+    ],
+}
+
+
+def _wire(address: str, _headers: Mapping[str, str]) -> bytes:
+    return json.dumps(LIVE[address.removeprefix(Side.LIVE.value)]).encode()
+
+
+def test_his_live_holdings_read_in_the_stores_units_and_each_price_told_against_its_plan() -> None:
+    env = {f"TRADING212_LIVE_API_{part}": "fake" for part in ("KEY", "SECRET")}
+    (held,), now = live(Client(Side.LIVE, env, _wire))
+    assert (held.ticker, held.shares, held.cost, held.since) == (
+        "TST",
+        Decimal(100),
+        Decimal(100),
+        date(2026, 11, 9),
+    )
+    assert now == {ISIN: Decimal("89.5")}
+    made = plans([held], {ISIN: LINE}, lambda _: _bars(lows={20: "90"}))
+    assert "NOW 8,950.00p: AT OR UNDER ITS STOP: sell" in told(made, now)
+    p = made[0]
+    assert not isinstance(p, str)
+    assert state(p, Decimal(100)) == "between its stop and TP1"
+    assert state(p, Decimal(121)) == "AT TP2: sell a third, lift the stop"
