@@ -6,6 +6,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+EVERY_CLOSE = "decided at every close, held from the next session"
+MONTH_TURN = "decided at a month's last close, held from the next month's first session"
+
 
 @dataclass(frozen=True)
 class Source:
@@ -17,7 +20,11 @@ class Source:
     authors_market: str
     authors_timing: str
     our_market: str = "the ten broad kinds"
-    our_timing: str = "decided at every close, held from the next session"
+
+    @property
+    def our_timing(self) -> str:
+        """Where we run it: a month's last close if its author ran it at month-end, else daily."""
+        return MONTH_TURN if self.authors_timing == "month-end" else EVERY_CLOSE
 
 
 SOURCE_OF: dict[str, Source] = {

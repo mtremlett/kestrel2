@@ -293,3 +293,26 @@ def test_no_trading_rule_is_written_outside_the_places_strategies_live(tmp_path:
     ):
         (tmp_path / name).write_text(rule, encoding="utf-8")
     assert rulebook.strays(tmp_path) == ("desk/day.py:Mine", "lab/sweep.py:Mine")
+
+
+class _Broken:
+    def step(self, *_: object) -> bool:
+        raise ZeroDivisionError("planted: divides by a zero range")
+
+
+class _Never:
+    def step(self, *_: object) -> bool:
+        return False
+
+
+def test_each_rule_that_crashes_or_never_buys_on_planted_bars_is_named_and_no_other() -> None:
+    bars = tuple(
+        Bar(date(2020, 1, 1) + timedelta(n), c, c + 2, c - 2, c, 1000)
+        for n, c in enumerate(Decimal(100 + (n % 60) * 3) for n in range(300))
+    )
+    live = rulebook.eponymous()["donchian_channel_breakout"]
+    book = {"donchian_channel_breakout": live, "planted_broken": _Broken, "planted_never": _Never}
+    named = rulebook.silent(bars, book)
+    assert set(named) == {"planted_broken", "planted_never"}
+    assert "ZeroDivisionError" in named["planted_broken"]
+    assert "never bought" in named["planted_never"]
