@@ -175,14 +175,10 @@ def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_witho
         _run(tmp_path, MON, "--now")
 
 
-def test_the_dollar_band_has_one_home_desk_lines() -> None:
-    assert not hasattr(command, "DOLLARS")
-    assert not hasattr(command_parts, "DOLLARS")
-
-
 def test_the_days_pound_and_the_desks_doors_are_given_no_broker_to_ask() -> None:
     for door in (command.rates, command._desk):
         assert not [p for p in inspect.signature(door).parameters if "broker" in p]
+    assert not hasattr(command, "DOLLARS") and not hasattr(command_parts, "DOLLARS")
 
 
 def test_the_pound_is_read_from_the_price_store_alone_the_broker_and_archive_never_asked(
@@ -290,6 +286,30 @@ def test_the_preflight_reads_the_quality_record_where_the_nightly_job_writes_it_
     line = capsys.readouterr().out
     assert f"NO-GO. the quality record: ValueError: {red}" in line, line
     assert halt.in_force(tmp_path / "desk")
+
+
+def test_each_record_the_preflight_reads_is_read_from_the_one_home_its_writer_writes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One home a record (command.RECORD_HOMES), its writer's and the pre-flight's (#6232)."""
+    from desk import conformance, quality
+
+    _world(monkeypatch)
+    homes = {name: tmp_path / home for name, home in command.RECORD_HOMES.items()}
+    assert homes["trades"].name == conformance.ROOT and not hasattr(command, "HOME_KEPT")
+    monkeypatch.setattr(quality, "check_records", lambda *_: ["VUSA: planted at the writer"])
+    said = quality.record_run(homes["quality.record"], Mock(), MON)  # its own writer
+    homes["deep.record"].mkdir()
+    homes["trades"].mkdir()
+    deep, green = homes["deep.record"] / "deep.record", "SIMCITY GREEN, 2026-11-15 23:40 UTC"
+    deep.write_text(green + "\n", encoding="utf-8")
+    (homes["trades"] / "trades-london-20261113-1005.csv").write_text("at,step\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1, "a red quality night read as ready"
+    line = capsys.readouterr().out
+    assert f"the quality record: ValueError: {said}" in line, line
+    assert f"the last deep run: {green}" in line, line
+    assert "the newest conformance run is 3 days old" in line, line
+    assert halt.in_force(tmp_path / "desk"), "a red record the pre-flight read halted nothing"
 
 
 def test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_age_and_a_fresh_one_passes(  # noqa: E501 - the box's named check
@@ -433,8 +453,7 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
     assert [record.day for record in day.records(scratch)] == [FRI]
     assert [note.what for note in running_notes.notes(scratch)] == ["orders LSE", "orders US"]
     assert [path.name for path in (tmp_path / "desk").iterdir()] == ["rehearsals"]
-    # a step that fails is named and the next carries on, as in the day: one bad reading at
-    # London's open and it is GO all the same, saying so; every reading bad, and it is not
+    # a failed step is named, the next carries on: one bad read is GO saying so, all bad is not
     bad: dict[bytes, Said] = {tp.FILLS: [("99", "1")]}
     code, line = rehearse(1, _800=bad, _805={tp.FILLS: [END]})
     assert code == 0 and "199 steps at the paper Gateway (1 failed and the next" in line
@@ -621,15 +640,10 @@ def test_a_real_step_is_followed_by_the_hourly_pnl_once_an_hour(
         command.hourly(desk, moment)
     assert [call.args[0] for call in post.call_args_list] == ["the day so far"] * 2
     assert told.call_args.args[-1] == open_london.replace(hour=10)
-
-
-def test_with_the_broker_unreachable_the_hourly_says_not_trading_and_counts_no_fills(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
     post = Mock(side_effect=range(1, 9))
     monkeypatch.setattr(pnl, "told", Mock(side_effect=AssertionError("profit told while down")))
     monkeypatch.setattr(gateway, "known", Mock(return_value=gateway.Known(gateway.State.HIS, "x")))
-    desk, at = command._desk(tmp_path, post, tmp_path), MON.replace(hour=9, minute=0)
+    desk, at = command._desk(tmp_path / "down", post, tmp_path), MON.replace(hour=9, minute=0)
     command.hourly(desk, at)
     said = post.call_args.args[0]
     assert "NOT trading: the paper Gateway is down since 09:00 UK" in said
@@ -644,26 +658,11 @@ def test_the_email_fallback_is_wired_only_when_his_smtp_settings_are_set(tmp_pat
     assert command._doors(env | smtp, tmp_path, now)[1] is not None
     with pytest.raises(ValueError, match="SMTP_TO"):
         command._doors(env | smtp | {"SMTP_TO": ""}, tmp_path, now)
-
-
-def test_the_evening_summary_goes_by_email_once_when_the_desk_has_a_mail_door(
-    tmp_path: Path,
-) -> None:
     desk, mail = command._desk(tmp_path, Mock(side_effect=range(1, 9)), tmp_path), Mock()
     for moment in (MON.replace(hour=21, minute=40), MON.replace(hour=21, minute=45)):
         running._say(replace(desk, mail=mail), moment, running.UNASKED)
     (call,) = mail.call_args_list
     assert call.args[0].startswith("Kestrel desk: summary")
-
-
-def test_a_step_fault_with_no_message_is_told_by_its_repr(monkeypatch: pytest.MonkeyPatch) -> None:
-    def bare(*_: object) -> None:
-        raise TimeoutError
-
-    monkeypatch.setattr(running, "step", bare)
-    failed, stopped, unrun = command._live(object(), [SUNDAY], lambda: SUNDAY)  # type: ignore[arg-type]
-    assert failed == [f"{SUNDAY:%H:%M} UTC TimeoutError: TimeoutError()"]
-    assert unrun == 0 and stopped == ""
 
 
 def test_a_rehearsal_step_whose_read_times_out_is_named_and_the_next_step_runs(
@@ -685,6 +684,9 @@ def test_a_rehearsal_step_whose_read_times_out_is_named_and_the_next_step_runs(
     )
     assert [len(failed), len(stepped), stopped, unrun] == [1, 2, "", 0]
     assert "TimeoutError: timed out" in failed[0]
+    monkeypatch.setattr(running, "step", Mock(side_effect=TimeoutError))  # no message: its repr
+    failed = command._live(object(), [first], lambda: first)[0]  # type: ignore[arg-type]
+    assert failed == [f"{first:%H:%M} UTC TimeoutError: TimeoutError()"]
 
 
 def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_master_trades(

@@ -253,7 +253,8 @@ UNBUILT = (
 CANARY = "a canary bar across two sources"  #: the last session's closes beside a second source
 SUMS = "the lines' checksums"  #: every price database checked whole: broken a NO-GO, busy NOT READY
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
-HOME_KEPT = ("quality.record",)  #: written beside the price store, not in the desk's folder
+#: each record the pre-flight reads -> its writer's folder in the data home ("" the home itself)
+RECORD_HOMES = {"deep.record": ROOT, "quality.record": "", "trades": tape.RUNS_HOME}
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
 RUN_AT = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")  #: the UTC time a record's line carries
 
@@ -293,7 +294,7 @@ def _record(root: Path, file: str) -> str:
 def _fresh(root: Path, file: str, now: datetime) -> str:
     """The record's last line, `Stale` if its own dated run is older than the cadence or carries
     no date (never the file's touch time)."""
-    last = _record(root.parent if file in HOME_KEPT else root, file)
+    last = _record(root.parent / RECORD_HOMES[file], file)
     if last == "not run":
         return last
     when = RUN_AT.search(last)
@@ -317,7 +318,7 @@ def _tested(root: Path, today: date) -> str:
     or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
     saying how old the newest is, or that there is none."""
     since = _last(today)
-    tapes = (root.parent / tape.RUNS_HOME).glob("trades-*-*-*.csv")
+    tapes = (root.parent / RECORD_HOMES["trades"]).glob("trades-*-*-*.csv")
     newest = max((p.stem.split("-")[2] for p in tapes), default="")
     if not newest:
         raise ValueError("there is no conformance run on record")
