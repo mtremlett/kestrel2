@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from lab import plan_cards
+
 PLAN = "docs/PLAN.md"
 OTHER = "OTHER"  #: the boxes outside every lane's book
 HEADING = re.compile(r"^#{2,} ?(.*)$")
@@ -114,8 +116,8 @@ def window(repo: Path, ref: str, at: datetime, hours: float = 24) -> Window:
     start = _git(repo, *last, f"--before={since.isoformat()}", ref).strip()
     if not end:
         raise ValueError(f"{ref} has no commit at or before {at.isoformat()} in {repo}")
-    before = _git(repo, "show", f"{start}:{PLAN}") if start else ""
-    after = _git(repo, "show", f"{end}:{PLAN}")
+    before = plan_cards.rendered_at(repo, start) if start else ""  # O546: its cards in place
+    after = plan_cards.rendered_at(repo, end)
     return Window(ticked(before, after), since, at, start or None, end)
 
 

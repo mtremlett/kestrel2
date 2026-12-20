@@ -1,0 +1,5 @@
+- [ ] **An order whose exchange rate arrives the wrong way round is refused by name, never sized**
+      Must be true: every order on a dollar line is refused, naming the order, when its exchange rate is not pounds per dollar inside the band the pound has ever stood at (a third to one); a rate given as dollars per pound never reaches the gate or the broker. Pound lines keep their rate of exactly one.
+      Seen failing: on 20 Dec an order on a dollar line priced at 1.27, dollars per pound instead of pounds per dollar, was accepted, so its value and risk would be counted about 60% too high with no fault said (root-blocker row 251).
+      Done when: the test shows an order at 0.79 accepted and the same order at 1.27 refused with its order id in the error.
+      {id: money-order-refuses-an-inverted-rate; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-19; check: tests/unit/test_orders.py::test_an_order_priced_at_dollars_per_pound_instead_of_pounds_per_dollar_is_refused_by_name}

@@ -1,0 +1,5 @@
+- [ ] **The deep SimCity night lives its worlds across the PC's cores, so it ends inside its time** The weekend run is the desk's proof before a paper week, and one that never ends proves nothing.
+      Must be true: a night's worlds can be lived by several processes at once, the deep command uses the spare cores, and the night's record is the same as when they are lived one by one. No time limit is raised and no world is dropped.
+      Seen failing: on 19 December the deep run of forty worlds had not ended when its time ran out, and the night was recorded red.
+      Done when: the test shows the worlds lived outside the command's own process, started the same way on every machine, giving a night equal to the one lived alone. Measured on main: 40 worlds unfinished after 14400 s at 35860666. A6 blind review.
+      {id: money-simcity-worlds-across-cores; outcome: fl; goal: FL; files: desk/simcity.py, desk/simcitycmd.py, tests/unit/test_simcity_night.py; evidence: job-deep; check: tests/unit/test_simcity_night.py::test_the_nights_worlds_are_lived_by_other_processes_and_give_the_same_night}

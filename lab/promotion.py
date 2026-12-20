@@ -80,7 +80,7 @@ from desk.lines import TRADED
 from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
-from lab import basket, ladder_sets, trials
+from lab import basket, ladder_sets, plan_cards, trials
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
 from lab.progress import PLAN
@@ -366,7 +366,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if len(argv) != 2 or argv[0] != "killed":
         raise SystemExit("usage: python -m lab.promotion killed <the desk's root>")
     root, plan = Path(argv[1]), Path(__file__).parents[1] / PLAN
-    text = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
+    text = plan_cards.read_plan(plan)  # bounded: BUDGET.json's max_bytes_per_doc caps it
     on_paper = graduates(text, Path(env["KESTREL2_DATA"]))
     keep(root, killed(on_paper, book.fills(root), book.round_trips(root, TRADED)))
     return 0

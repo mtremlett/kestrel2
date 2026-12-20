@@ -20,6 +20,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from lab.plan_cards import CARD_LINE
+
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCT_DIRS = ("desk", "lab")
 LAB_DIR = "lab"
@@ -365,7 +367,9 @@ def _lane_docs() -> set[str]:
 
 
 def test_the_document_set_is_fixed() -> None:
-    allowed = ALLOWED_DOCS | _lane_docs()
+    index = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    cards = {f"docs/cards/{m[2]}/{m[1]}.md" for m in CARD_LINE.finditer(index)}  # O546: one a card
+    allowed = ALLOWED_DOCS | _lane_docs() | cards
     docs = {n for n in _tracked() if n.endswith(".md") and not n.startswith("docs/archive/")}
     assert docs <= allowed, (
         f"documents outside the fixed set: {sorted(docs - allowed)}. "

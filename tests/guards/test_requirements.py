@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 ID = re.compile(r"\b[A-Z]{2,4}-\d{2}\b")
 #: A checklist step: its first line and the indented lines that carry on from it.
@@ -53,7 +55,7 @@ def _section(text: str, heading: str) -> str:
 
 def homes() -> dict[str, set[str]]:
     """Where each kind of home names its ids, read from the plan and the decision."""
-    plan = (ROOT / "docs/PLAN.md").read_text(encoding="utf-8")
+    plan = rendered(ROOT)
     entry = _section((ROOT / "docs/DECISIONS.md").read_text(encoding="utf-8"), ENTRY)
     standing = _section(plan, "## The requirements")
     dropped_table = entry.split("**Decided, second", 1)[1].split("**Replaced by", 1)[0]

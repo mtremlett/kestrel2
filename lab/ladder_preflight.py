@@ -18,7 +18,7 @@ from pathlib import Path
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import folds, market, progress
+from lab import folds, market, plan_cards, progress
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, UNRATED, _resolve
@@ -173,7 +173,7 @@ def main(env: Mapping[str, str], plan: Path = Path(progress.PLAN)) -> int:
     home = Path(env["KESTREL2_DATA"])
     make, _, held = ladder_set_epon.store(home)
     todo, _ = survivors(eponymous(), held, members.RECORDS)
-    text = plan.read_text("utf-8")  # bounded: one repository document, as `progress` reads it
+    text = plan_cards.read_plan(plan)  # bounded: one repository document with its cards (O546)
     said = refusals(text, todo, make(), market.named(home))
     sys.stdout.write(chr(10).join(said or ("EPON would start",)) + chr(10))
     return int(bool(said))

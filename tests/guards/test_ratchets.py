@@ -33,6 +33,8 @@ from collections.abc import Callable, Sized
 from pathlib import Path
 from typing import Any
 
+from lab.plan_cards import rendered, rendered_at
+
 ROOT = Path(__file__).resolve().parents[2]
 ROOT_DIRS = ("desk", "lab")
 
@@ -336,8 +338,8 @@ def test_ticked_boxes_that_say_remains_never_rise() -> None:
     A change may untick one or finish what remains; it may not tick another."""
     _never_rise(
         "ticked boxes in docs/PLAN.md whose note says Remains:",
-        _ticked_with_remains(_git("show", f"{_base()}:docs/PLAN.md")),
-        _ticked_with_remains((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")),
+        _ticked_with_remains(rendered_at(ROOT, _base())),
+        _ticked_with_remains(rendered(ROOT)),
         "Leave the box unticked until its check passes, or finish what remains and drop the line.",
     )
 
@@ -354,9 +356,9 @@ def test_the_plans_prose_remainders_never_rise() -> None:
     rungs-faults-not-answers shut since 28 November, two boxes waiting after it). What remains
     is its own box with its own failing check. Counted over the whole plan, so a box may be
     unticked with its remainder and a remainder carded; none may be added."""
-    before = len(REMAINS.findall(_git("show", f"{_base()}:docs/PLAN.md")))
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    diff = _git("diff", "-U0", _base(), "--", "docs/PLAN.md").splitlines()
+    before = len(REMAINS.findall(rendered_at(ROOT, _base())))
+    plan = rendered(ROOT)
+    diff = _git("diff", "-U0", _base(), "--", "docs/PLAN.md", "docs/cards").splitlines()
     new = [n[:99] for n in diff if n[:1] == "+" and REMAINS.search(n)]
     assert len(REMAINS.findall(plan)) <= before, (
         f"remainders written as prose in docs/PLAN.md rise from {before} on main to "
@@ -400,7 +402,7 @@ def test_debts_that_name_no_card_or_check_never_rise() -> None:
     lost with the seats that wrote them). Each debt names an open box's id in docs/PLAN.md, a
     test the tree defines, or the runner drive that keeps it; a change may name or close a
     debt, never add one naming nothing."""
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = rendered(ROOT)
     actors = {m for box in OPEN_WORK.findall(plan) for m in BOX_ID.findall(box)} | {
         m
         for path in sorted((ROOT / "tests").rglob("*.py"))
@@ -522,10 +524,8 @@ def test_every_new_ruling_names_its_check() -> None:
     on main with none may fall, never rise; a new one with none, or a check that does not
     exist, fails."""
     docs = ROOT / "docs"
-    before, _ = _rulings(*(_git("show", f"{_base()}:docs/{d}.md") for d in ("DECISIONS", "PLAN")))
-    now, missing = _rulings(
-        *((docs / f"{d}.md").read_text(encoding="utf-8") for d in ("DECISIONS", "PLAN"))
-    )
+    before, _ = _rulings(_git("show", f"{_base()}:docs/DECISIONS.md"), rendered_at(ROOT, _base()))
+    now, missing = _rulings((docs / "DECISIONS.md").read_text(encoding="utf-8"), rendered(ROOT))
     new = sorted((Counter(now) - Counter(before)).elements())
     assert not missing, f"a Check: names what does not exist: {missing}"
     assert not new and len(now) <= len(before), (
@@ -592,7 +592,7 @@ def test_open_boxes_stay_under_their_ceiling_and_the_ceiling_only_falls() -> Non
     finishing outruns carding. Cutting one box into pieces deletes the box it cuts."""
     budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
     ceiling = budget["max_open_plan_boxes"]
-    now = _open_boxes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    now = _open_boxes(rendered(ROOT))
     assert now <= ceiling, (
         f"docs/PLAN.md holds {now} open boxes over its ceiling of {ceiling} (BUDGET.json "
         "max_open_plan_boxes): finish, merge or delete a box for each one you add"
@@ -638,7 +638,9 @@ def test_the_big_documents_stay_under_their_byte_ceilings_and_the_ceilings_only_
         "max_bytes_per_doc"
     ]
     assert sorted(caps) == sorted(BIG_DOCS), f"the documents with a byte ceiling: {sorted(caps)}"
-    over = {doc: size for doc, cap in caps.items() if (size := (ROOT / doc).stat().st_size) > cap}
+    sizes = {doc: (ROOT / doc).stat().st_size for doc in caps}
+    sizes["docs/PLAN.md"] = len(rendered(ROOT).encode())  # O546: its cards count, as when inline
+    over = {doc: size for doc, cap in caps.items() if (size := sizes[doc]) > cap}
     assert not over, (
         f"over their byte ceilings {caps}: {over} (BUDGET.json max_bytes_per_doc). Cut a "
         "settled entry or a ticked box's prose to make room; never raise the ceiling"
