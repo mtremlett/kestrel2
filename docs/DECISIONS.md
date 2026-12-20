@@ -3845,3 +3845,5 @@ Sat 19 Dec ~10:5x, chat seat #946 ruling: the ladder and grid-held holds listed 
 Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
+
+O584, his own words, typed to runner seat #981 Sun 20 Dec ~16:1x, replying to "(a) Raise the lab ceiling by 400 lines": "raise to 30,000 lines in this time of development." BUDGET.json phase 3-money-paper lab_lines 27,000 -> 30,000 (lab/ at 26,808 left 192 lines for 6 rungs (~140) and the plumb path gaps RB-316 (~150-250)). Product lines and every other ceiling unchanged.
