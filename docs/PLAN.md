@@ -3142,6 +3142,11 @@ row, and his ruling (R-RUNNER-225 easing 2) says the pooled basket is what is ju
       Seen failing: 20 Dec 10:14, the build blocked on the unit time limit; its branch now conflicts with main.
       Done when: the test named in check: sees a dead line refused on five seeds of five, an edge, none and a fall passed, answers held.
       {id: rungs-judge-rung-alive-ship; outcome: ag; goal: AG; evidence: his-2026-12-19; after: rungs-judge-delete-old-fit-and-late-rungs-ship; files: lab/judge_rung_alive.py, lab/judge.py, lab/judge_board.py, manifest/rungs.toml, tests/unit/test_lab_judge_rung_alive.py, tests/unit/test_lab_judge_rungs.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_rung_alive.py::test_a_market_with_a_line_that_stopped_for_good_is_refused_by_the_alive_rung_alone}
+- [ ] **The board's tests take the proven rungs as given, so the board's test file runs in under a minute and rung builds stop hitting the time limit** Root-blocker row 293 (his words, 20 Dec: "can we code these tests so they take seconds each?"). Most of a board build goes on proving every rung again in every test process. The door's own tests keep proving each rung, so nothing is checked less.
+      Must be true: every board test is handed the rungs the board asks, all of which stand on main, and proves none again, giving the same answers; no test is dropped, skipped or weakened, and no time limit is raised.
+      Seen failing: 20 Dec 09:45, the board's test file took 1,302 seconds on GitHub, the slowest of 310; one proof of the board's rungs took 547 seconds on the operator's PC, all seven standing.
+      Done when: the test named in check: sees a board test get every board rung with none proved again; the pull request gives the file's time, under 60 seconds. Measured on main: 1,302 s at 4d965c29; one proof 547 s at a6200d90.
+      {id: rungs-judge-board-tests-given-the-proof; outcome: ag; goal: AG; evidence: his-2026-12-20; files: tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_tests_are_given_the_standing_rungs_and_never_prove_them_again}
 
 ## Phase 5 — the edge
 
