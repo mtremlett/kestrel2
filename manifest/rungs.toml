@@ -34,6 +34,7 @@
 "lab/judge_rung_crash.py" = "the new ladder's crash rung: each named crash may cost at most 20% of the whole capital given at any size; a crash never traded through is untested, never survived, its column frozen"
 "lab/judge_rung_survival.py" = "the new ladder's survival rung: the largest size keeping the worst fall inside 15% in 95 of 100 ten-year histories drawn again with the gain halved, passed only at a halved gain of 1% a year at that size, its gain at that size read in errors beside the mark that gain meets; it names a size, never loosens the limit"
 "lab/judge_rung_stress.py" = "the new ladder's stress rung: a line held through a true fall of more than 65% in five sessions refuses the strategy, its column frozen"
+"lab/judge_rung_alive.py" = "the new ladder's alive rung: a market with a line whose price has not moved for a whole year up to its last day is refused, its column frozen"
 "lab/judge_rung_costs.py" = "the new ladder's costs rung: a tenth-size probe book passed only with a gain above nothing at twice every cost, its column frozen"
 "lab/judge_rung_years.py" = "the new ladder's years rung: the yesterday-sign book's last five whole calendar years together above nothing and none 2 errors or more below, a weak rung the row names, its column frozen"
 "lab/judge_rung_walk.py" = "the new ladder's walk-forward rung: each year after the fifth of a market of settings taken on the years before it alone, the years joined passed only at the luck mark raised by every setting tried, one setting no proof, its column frozen"

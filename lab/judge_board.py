@@ -1,9 +1,6 @@
-"""judge_board - A STRATEGY'S SETTINGS AND MARKS, DATED BEFORE IT IS FIRST JUDGED, AND ITS ROW.
-
-The board's prices are read through the ladder's one price door (`history_bars.reader`), nowhere
-else, and each row carries the day it was judged. Each strategy files its settings and every
-rung's marks with the day written; a file dated on or after the strategy's first run, or none, is
-refused by name, so a setting changed after a run cannot go unseen."""
+"""judge_board - A STRATEGY'S SETTINGS AND MARKS, DATED BEFORE IT IS FIRST JUDGED, AND ITS ROW:
+prices read only through the ladder's one price door (`history_bars.reader`), each row dated; a
+file dated on or after the strategy's first run, or none, is refused by name."""
 
 from __future__ import annotations
 
@@ -33,6 +30,7 @@ from lab import (
     judge_book,
     judge_costs,
     judge_luck,
+    judge_rung_alive,
     judge_rung_luck,
     judge_rung_market,
     judge_rung_stress,
@@ -83,8 +81,6 @@ class Cell(NamedTuple):
 
 
 Kept = dict[str, dict[str, Cell]]  #: strategy -> rung -> its answer, kept from run to run
-
-
 HUNG_AFTER = 600.0  #: the time one strategy has to answer every rung
 
 
@@ -93,8 +89,7 @@ class Hung(Exception):
 
 
 def _within(column: Callable[[], dict[str, Cell]], limit: float) -> dict[str, Cell]:
-    """One strategy's whole column, given `limit` seconds; one that runs past it raises `Hung`, its
-    worker left behind as a daemon, never waited for. A fault in the worker reaches the caller."""
+    """One strategy's column in `limit` seconds, else `Hung` (its worker left); faults rise."""
     got: list[dict[str, Cell]] = []
     failed: list[BaseException] = []
 
@@ -123,10 +118,8 @@ def extend(
     limit: float = HUNG_AFTER,
     names: Iterable[str] | None = None,
 ) -> Kept:
-    """The kept board with a column for each standing rung it lacks, asked now and dated `judged`;
-    a column already kept is never asked again, its answer and day unchanged. A strategy that
-    runs past `limit` over all its rungs is stopped and left out, the others as they would be
-    without it."""
+    """The kept board with each standing rung's column it lacks, asked and dated `judged`, a kept
+    one never asked again; a strategy past `limit` over all its rungs is left out, the rest kept."""
     board: Kept = {}
 
     def column(name: str) -> dict[str, Cell]:
@@ -141,8 +134,7 @@ def extend(
 
 
 def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> World:
-    """The lines' closes, each read once through the price door, as a market a rung is judged on:
-    a session a line lacks is left empty, never filled."""
+    """The lines' closes, each read once through the price door, as a market: a gap left empty."""
     bars = [{b.day: float(b.close) for b in door(line)} for line in lines]
     sessions = sorted(set().union(*bars))
     prices = np.array([[held.get(day, np.nan) for day in sessions] for held in bars])
@@ -159,12 +151,9 @@ def rows(
     limit: float = HUNG_AFTER,
     only: str | None = None,
 ) -> tuple[str, ...]:
-    """Each strategy's row on the real prices: every rung that stands, its answer, and the day.
-    With `only`, that one strategy's row alone (no other's holdings read), then the holding row.
-    With a `store`, an answer already kept under all that made it is not asked again.
-
-    `lines` are the ten kinds' lines, cash last; a line the readers leave out, or a session any
-    lacks, is refused by name, for a strategy holds every kind."""
+    """Each strategy's row on the real prices (with `only`, that one's alone), every standing rung's
+    answer and the day, then the holding row; a `store` keeps answers. `lines` are the ten kinds',
+    cash last; a line the readers leave out, or a session any lacks, is refused by name."""
     read = {ln.symbol: list(door(ln)) for ln in lines}  #: each line read once
     world = judge.mend(real_world(lambda ln: read[ln.symbol], lines))
     if world.prices.shape[0] != len(lines) or np.isnan(world.prices).any():
@@ -202,8 +191,7 @@ BOARD_RUNGS = (*judge.WRITTEN, judge_rung_market.BOARD_MARKET, judge_board_crash
 
 @cache
 def _up() -> tuple[judge.Rung, ...]:
-    """The rungs the board asks whose planted answers are all right, found once a process: their
-    columns are frozen, so a second command judges the same rungs without asking them again."""
+    """The rungs the board asks whose planted answers are all right, found once a process."""
     return tuple(r for r in BOARD_RUNGS if _stands(r))
 
 
@@ -217,16 +205,16 @@ def _stands(rung: judge.Rung) -> bool:
 
 
 def _proved(store: Store) -> tuple[judge.Rung, ...]:
-    """`_up`, each rung's proof kept in the store under all that made it, so a new start asks the
-    planted markets only of a rung whose code, column or market makers changed."""
+    """`_up`, each proof kept under all that made it: only a changed rung is asked its markets."""
 
     def stands(rung: judge.Rung) -> bool:
         makers = (rung.judge.__module__, "lab.worlds", "lab.judge_inputs")
         files = (*_sources(makers), Path(judge.__file__))
+        text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
         parts = {
             "proof": rung.name,
             "code": _code_digest(rung.name),
-            "planted": _digest("".join(map(_source_text, files))),
+            "planted": _digest(text),
             "column": repr((rung.marks, rung.asked, judge.DOOR_COLUMNS.get(rung.name))),
             "owners": repr(sorted((w, judge.OWNER.get(w)) for w in rung.asked or judge.PLANTED)),
             "numpy": np.__version__,
@@ -240,22 +228,14 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
     return tuple(r for r in BOARD_RUNGS if stands(r))
 
 
-def _source_text(source: Path) -> str:
-    """One source file's text."""
-    return source.read_text(encoding="utf-8")  # bounded: one source file
-
-
 def unasked(landed: Iterable[str], asked: Iterable[str]) -> tuple[str, ...]:
-    """The rungs whose planted proof has landed and that the board does not ask of strategies.
-
-    A rung not yet built is in neither list: it reads as still to come, never as a fault."""
+    """The landed rungs the board does not ask; one not yet built is in neither, never a fault."""
     return tuple(sorted(set(landed) - set(asked)))
 
 
 def refuse_unasked(landed: Iterable[str], asked: Iterable[str]) -> None:
     """Turn the board red, by name, when a landed rung is left out of what it asks."""
-    left = unasked(landed, asked)
-    if left:
+    if left := unasked(landed, asked):
         raise ValueError(f"the board does not ask the landed rungs: {', '.join(left)}")
 
 
@@ -272,8 +252,7 @@ def _holding(closes: NDArray[np.int64]) -> str:
 
 
 def _figures(read: judge_costs.Read, days: int) -> str:
-    """A row's money: the yearly gain after costs, compounded over the days, with every cost
-    doubled, and how many times the costs could rise before the gain is gone."""
+    """A row's money: the yearly gain after costs, compounded, at twice the costs, and room."""
     year = YEAR / judge.CAPITAL
     return (
         f"; yearly gain {read.gain * year:.2%}, compounded {compounded(read, days):.2%},"
@@ -292,7 +271,7 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 126", 126.0),
     ("rank 252", 252.0),
 )
-#: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
+#: each rung's marks as written down on `FILED`; years, survival, stress, alive as frozen when they
 #: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec), filed here when the door came to ask them
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("costs", (("floor", 0.0),)),
@@ -300,6 +279,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("years", (("floor", 0.0), ("worst", -2.0))),
     ("survival", (("limit", 0.15),)),
     ("stress", (("most", 0.65),)),
+    ("alive", (("sessions", 252.0),)),
 )
 
 
@@ -341,8 +321,7 @@ def agree(files: dict[str, Filed], now: dict[str, Filed]) -> None:
 
 
 def compounded(read: judge_costs.Read, days: int) -> float:
-    """The yearly growth that, kept up over `days` sessions, turns the capital into what the mean
-    daily gain made of it."""
+    """The yearly growth that, over `days` sessions, makes of the capital what the mean gain did."""
     return float((1 + read.gain * days / judge.CAPITAL) ** (YEAR / days) - 1)
 
 
@@ -363,11 +342,9 @@ def command(
     store: Store | None = None,
     only: str | None = None,
 ) -> tuple[str, ...]:
-    """With `only`, that strategy's row alone (a name the list lacks is refused by name), else the
-    four strategies' rows, then simply holding US shares, on the funds' prices with their
-    dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
-    day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
-    not held, or a fund lacks a session another has."""
+    """`only`'s row (named, else refused) or the four's, then holding US shares, on the funds' `TAG`
+    twins (dividends in) from the last fund's first day; refused by name when a file is not dated
+    before `judged`, a twin is not held, or a fund lacks a session another has."""
     if only is not None and only not in THE_FOUR:
         raise Refused(f"{only}: no such strategy, the list has {', '.join(THE_FOUR)}")
     agree(filed(), live())
@@ -415,21 +392,15 @@ def _sources(start: tuple[str, ...]) -> list[Path]:
 
 
 #: the modules each rung's answer leans on, besides the strategies' holdings and the book
-RUNG_CODE = {
-    "costs": ("lab.judge_costs",),
-    "luck": ("lab.judge_rung_luck", "lab.judge_luck"),
-    "years": ("lab.judge_rung_years",),
-    "survival": ("lab.judge_rung_survival",),
-    "stress": ("lab.judge_rung_stress",),
-    "market": ("lab.judge_rung_market",),
-    "crash": ("lab.judge_board_crash",),
-}
+OWN_CODE = ("years", "survival", "stress", "market", "alive")  #: each its one `judge_rung_` file
+RUNG_CODE: dict[str, tuple[str, ...]] = {r: (f"lab.judge_rung_{r}",) for r in OWN_CODE}
+RUNG_CODE |= {"costs": ("lab.judge_costs",), "crash": ("lab.judge_board_crash",)}
+RUNG_CODE["luck"] = ("lab.judge_rung_luck", "lab.judge_luck")
 HOLDINGS_CODE = ("lab.judge_strategies", "lab.judge_book")
 
 
 def _code_digest(rung: str) -> str:
-    """A digest of the source of every `lab` module one rung's answer is made by, by import: an
-    edit to another rung's module leaves it as it was."""
+    """A digest of the source of every `lab` module one rung's answer is made by, by import."""
     if rung not in RUNG_CODE:
         raise KeyError(f"{rung}: no modules named for the rung's code")
     files = _sources((*HOLDINGS_CODE, *RUNG_CODE[rung]))
@@ -451,9 +422,8 @@ def remembered(
     costs: judge_book.Costs | None = None,
     capital: int = judge.CAPITAL,
 ) -> Callable[[str, judge.Rung], bool]:
-    """`ask`, each answer kept in the store under the strategy, the rung, its marks and code, the
-    prices, the capital, the costs and the number library's version: one part changed asks only
-    the answers it touches."""
+    """`ask`, each answer kept under the strategy, rung, marks, code, prices, capital, costs and
+    numpy's version: one part changed asks only the answers it touches."""
     base = {
         "prices": hashlib.sha256(closes.tobytes()).hexdigest() + str(closes.shape),
         "days": hashlib.sha256(repr(days).encode()).hexdigest(),
@@ -479,8 +449,7 @@ def remembered(
 
 
 def _own_book(name: str, closes: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
-    """A strategy's daily book less the cash fund's (the last line's) daily gain, and its trades:
-    the days its holdings changed."""
+    """A strategy's daily book less the cash fund's (the last line's) gain, and its trading days."""
     book = judge_book.run(closes, held(name, closes), judge.CAPITAL, judge_book.Costs())
     cash = np.zeros(len(closes))
     cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
@@ -503,9 +472,15 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+ByPrices = Callable[[NDArray[np.float64], NDArray[np.bool_], dict[str, float]], bool]
+BY_PRICES: dict[str, ByPrices] = {
+    "stress": judge_rung_stress.stands,
+    "alive": lambda p, _, m: judge_rung_alive.lives(p, m),
+}
+
+
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
-    """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
-    strategy is refused, never answered for it."""
+    """One rung's answer for one strategy's holdings; one the board cannot yet ask is refused."""
     if rung.name == "luck":
         book, trades = _own_book(name, closes)
         return judge_rung_luck.stands(book, trades, dict(rung.marks))
@@ -519,9 +494,9 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     if rung.name == "market":
         book, _ = _own_book(name, closes)
         return judge_rung_market.stands_holdings(book, closes, dict(rung.marks))
-    if rung.name == "stress":
+    if rung.name in BY_PRICES:  #: a rung of the lines' prices and the strategy's holdings
         prices = closes.T.astype(np.float64)
-        return judge_rung_stress.stands(prices, held(name, closes).T > 0, dict(rung.marks))
+        return BY_PRICES[rung.name](prices, held(name, closes).T > 0, dict(rung.marks))
     if rung.name == "crash":
         return judge_board_crash.stands(held(name, closes), closes, days)
     if rung.name != "costs":
