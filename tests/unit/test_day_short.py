@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 from test_day import DAYS, MARKET, _run, _short_z
 
-from desk import book, day, halt
+from desk import book, day, day_parts, halt
 from desk.broker import Fill, Pretend
 from desk.halt import Blocker
+from desk.orders import Charges, Settings
 
 
 def test_a_sale_booked_twice_with_the_broker_flat_is_named_and_its_record_withheld(
@@ -66,3 +68,17 @@ def test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides(
     broker.inject("Z", 5)  #: the desk's order for Z filled and the book never heard
     record = _run(sent, broker, DAYS[22])
     assert (record.own, record.zoo) == (None, agreed.zoo), "the side that ordered the stray line"
+
+
+def test_a_day_after_a_withheld_one_tells_him_the_loss_limit_cannot_be_judged(
+    tmp_path: Path,
+) -> None:
+    """A withheld day's loss is unknown: the next day says so, and never reads it as no loss."""
+    free = Charges(*[Decimal(0)] * 5)
+    monday, tuesday = date(2025, 11, 10), date(2025, 11, 11)
+    lost = day.Record(monday, None, free, Decimal(0), ("A",), Decimal(0), 0)
+    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(lost)])
+    told: list[tuple[str, str]] = []
+    day_parts._alert(tmp_path, tuesday, Settings(Decimal(10_000)), lambda n, w: told.append((n, w)))
+    assert [name for name, _ in told] == [f"drawdown {tuesday}"], "an unknown loss passed unsaid"
+    assert "cannot be judged" in told[0][1] and str(monday) in told[0][1]

@@ -198,11 +198,17 @@ def _unreached(
 
 def _alert(root: Path, day: date, settings: Settings, tell: book.Tell | None) -> None:
     """ON PAPER A LOSS LIMIT REACHED IS TOLD TO HIM (halt.drawdown): the buys still go, the gate
-    having refused them if the limit is past; recorded once for the day."""
+    having refused them if the limit is past; recorded once for the day. A LOSS NOBODY WORKED OUT
+    (the guarded session's record with no profit for the desk) is told unjudged, never as none."""
     at = datetime.combine(day, time(), UTC)
-    words = halt.drawdown(root, at, standing(root, day), settings)
-    if words and tell is not None:
-        tell(f"drawdown {day}", words)
+    words = [halt.drawdown(root, at, standing(root, day), settings)]
+    kept = records(root)
+    session = _guarded_session(day, kept)
+    if any(r.day == session and r.profit is None and r.own is None for r in kept):
+        why = f"the record of {session} has no profit figure for the desk"
+        words.append(f"DRAWDOWN ALERT: the day's loss limit cannot be judged: {why}.")
+    if any(words) and tell is not None:
+        tell(f"drawdown {day}", " ".join(filter(None, words)))
 
 
 def _barred(d: Decision) -> book.Sent:
@@ -257,7 +263,7 @@ class Loss:
     pounds: Decimal
 
 
-def _guarded_session(day: date, losses: Sequence[Loss]) -> date:
+def _guarded_session(day: date, losses: Sequence[Loss | Record]) -> date:
     """The session the day limit guards: today's when its record is kept, else the last day
     before it that a traded line's venue was open (risk.Standing.day_loss, 'the last published
     session'; the one calendar, venues.sessions). Only a loss dated it counts, and only the
