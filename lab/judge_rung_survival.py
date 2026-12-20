@@ -12,6 +12,7 @@ from typing import NamedTuple
 import numpy as np
 
 from lab import judge_book, judge_luck, judge_rung, judge_survival, judge_together
+from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World
@@ -163,3 +164,9 @@ def placed() -> Placed:
     answers = {"survival-edge": Answer(True, 0.8, 100), "survival-none": Answer(False, 0.9, 100)}
     owns = {"rare": "survival", "survival-none": "survival"}  #: no edge: survival alone refuses it
     return Placed(4, SURVIVAL_RUNG, answers, owns)
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's own holdings: its drawn histories."""
+    book, trades = h.own_book()
+    return passes(book, SURVIVAL_SEED, per_year(trades, book), limit=marks["limit"])
