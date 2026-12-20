@@ -1321,6 +1321,21 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: on 19 December the deep run was red only because the night before it had ended with no verdict, and the fault reported for it was the count of orders, with none stuck.
       Done when: the test makes a deep run red three ways and finds each cause named on its last line, and finds no such line on a green run.
       {id: money-red-deep-run-names-its-cause; outcome: fl; goal: enabler; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; evidence: job-deep; check: tests/unit/test_simcitycmd.py::test_a_red_deep_run_ends_by_naming_what_turned_it_red}
+- [ ] **A buy made before the capital changed is checked against the capital and pound rate of its own day** The nightly replay calls honest old buys wrong, so a real fault would be lost among them. Root-blocker row 273, its sizes.
+      Must be true: the replay sizes each buy with the capital the desk had on the day it bought and with that day's pound rate. A buy that really is one share out is still named, and no live order changes.
+      Seen failing: on 19 December the nightly replay failed a third night; ten real buys made from 16 November to 4 December, under the old capital of 10,000 pounds, were told as wrong in size, one recorded as 385 shares and replayed as 9040.
+      Done when: the test replays buys made under the old capital, with today's capital and a different pound rate, sees every one the same, and still sees a planted extra share named. Measured on main: 10 size mismatches at b597acc2. A6 blind review.
+      {id: money-fills-replay-capital-of-its-day; outcome: fl; goal: FL; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_buy_made_before_the_capital_changed_replays_under_the_capital_and_pound_rate_of_its_day}
+- [ ] **A stop set under an earlier stop rule is checked against the rule of its own day** A stop that was right when it was set must not fail the replay for ever. Root-blocker row 273, its stops and stop moves.
+      Must be true: a zoo buy made before the wider zoo stop is checked against the ten per cent floor under the price it filled at, and a stop raised before the gain lock existed is checked against the plain trail. A stop no rule of its day could set is still named.
+      Seen failing: on 19 December eight zoo stops set from 23 November to 3 December, each ten per cent under its fill, and one stop raised on 19 November were told as wrong by the nightly replay.
+      Done when: the test plants an old zoo stop and a stop raised on the trail alone, sees both replay the same, and sees a wrong one of each still named. Measured on main: 8 stop and 1 stop move mismatches at b597acc2. A6 blind review.
+      {id: money-fills-replay-stop-rules-of-its-day; outcome: fl; goal: FL; after: money-fills-replay-capital-of-its-day; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_set_it}
+- [ ] **One SimCity world lives on its own and hands back a plain account of itself** No world can be lived elsewhere while they all share one record of what ran. This is the first half of the set-aside money-simcity-worlds-across-cores.
+      Must be true: a world can be lived from its seed alone, with its own record of the parts it ran, and gives back an account that can be carried whole between processes. The night made from these accounts is the night the one command makes today.
+      Seen failing: on 19 December the forty-world deep night ran out of time, every world lived one after another in one process sharing one record of what ran.
+      Done when: the test lives two worlds apart, carries their accounts across as bytes and back unchanged, and sees the night made from them equal to the night the one command makes of the same two worlds.
+      {id: money-simcity-world-lived-alone; outcome: fl; goal: FL; files: desk/simcity.py, tests/unit/test_simcity_night.py; evidence: job-deep; check: tests/unit/test_simcity_night.py::test_one_world_is_lived_from_its_seed_alone_and_hands_back_an_account_that_crosses_processes}
 
 ## Phase 3 — the money path, on paper
 
