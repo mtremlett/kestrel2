@@ -23,6 +23,7 @@ from test_running import MADE, fast_store
 
 from desk import (
     archive,
+    audit,
     bars,
     book,
     clearance,
@@ -86,6 +87,7 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
         return talk(_wire(HELLO, ACCOUNTS, NEXT, *answers[b"".join(asked[2:])]), lambda _: None)
 
     patch.setattr(archive, "fetch", fetch)
+    patch.setattr(audit, "canary", lambda _data, on: f"canary green: 3 lines agree on {on}")
     #: IBKR's answer for the pound, by default none: the gateway of the day says it was not asked
     ibkr = {command.POUND: Refused("the broker was not asked")}
     patch.setattr(
@@ -228,6 +230,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "of Mon 16 Nov; halts: "
         "none in force; the code: commit abcdef0123 is on main, no file changed; "
         "the last deep run: not run; the quality record: not run; "
+        "a canary bar across two sources: canary green: 3 lines agree on 2026-11-13; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
         + ".\n"
     )
@@ -265,18 +268,38 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     assert str(tue.date()) not in (desk / book.RATES).read_text(encoding="utf-8")
 
 
-def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums(
+def test_the_preflight_sets_the_last_sessions_closes_beside_a_second_source_and_a_red_canary_halts_buying(  # noqa: E501 the card names this check
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The canary's NO-GO halts buying under the pre-flight's name, never his; NOT READY halts
+    nothing; the next READY one lifts the pre-flight's halt alone, never his."""
     _world(monkeypatch)
+    desk = tmp_path / "desk"
+    his = halt.call(desk, MON, "his word")
+    asked: list[tuple[Path, date]] = []
+
+    def canary(data: Path, on: date, kind: type[Exception]) -> str:
+        asked.append((data.resolve(), on))
+        raise kind(f"{kind.__name__} closes on {on}")
+
+    for kind, verdict, by in (
+        (audit.Unknown, "NOT READY, BUT NO BUY GOES: a halt is in force", [his]),
+        (audit.Broken, "NO-GO", [his, command.PREFLIGHT]),
+    ):
+        monkeypatch.setattr(audit, "canary", lambda d, on, k=kind: canary(d, on, k))
+        assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+        said = f"{verdict}. {command.CANARY}: {kind.__name__}: {kind.__name__} closes on 2026-11-13"
+        assert said in capsys.readouterr().out and [
+            h if h == his else (h.by, h.his) for h in halt.in_force(desk)
+        ] == [h if h == his else (h, False) for h in by]
+    assert asked == [(tmp_path.resolve(), date(2026, 11, 13))] * 2, "the last session, Friday"
+    monkeypatch.setattr(audit, "canary", lambda _data, on: f"canary green: 3 agree on {on}")
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     line = capsys.readouterr().out
-    assert all(f"{name}: not built" in line for name in command.UNBUILT) and "READY." in line
-    (tmp_path / "desk" / "deep.record").write_text("RED: BROKEN", encoding="utf-8")
-    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1  # a green morning, a red deep run
-    line = capsys.readouterr().out
-    assert "NO-GO. the last deep run: ValueError: RED: BROKEN" in line
-    assert "the quality record: not run" in line
+    assert f"{command.CANARY}: canary green: 3 agree on 2026-11-13" in line
+    assert all(f"{name}: not built" in line for name in command.UNBUILT)
+    assert "READY, BUT NO BUY GOES" in line and halt.in_force(desk) == (his,), "the canary's lifts"
+    assert halt.kept(desk)[-1].lifted == (MON, command.CLEARED, command.PREFLIGHT)
 
 
 def test_each_preflight_line_is_kept_on_record(
@@ -374,29 +397,6 @@ def test_the_preflight_proves_his_phone_by_a_delivered_message(
     assert f"READY. his phone: {name} delivered, number 7;" in capsys.readouterr().out
     (told,) = messenger.deliveries(desk)
     assert told.name == name.strip("'") and "his phone" in told.text
-
-
-def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A red record of the desk's own checks is a NO-GO: buying halts for the day under the
-    pre-flight's name, his to lift too; NOT READY halts nothing (each step asks those again).
-    The next READY pre-flight lifts the pre-flight's halt alone, never his."""
-    _world(monkeypatch)
-    desk, record = tmp_path / "desk", tmp_path / "desk" / "deep.record"
-    his = halt.call(desk, MON, "his word")
-    assert _run(tmp_path, MON, "--preflight") == 1 and halt.in_force(desk) == (his,)  # NOT READY
-    desk.mkdir(exist_ok=True)
-    record.write_text("RED: BROKEN", encoding="utf-8")
-    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
-    assert "NO-GO" in capsys.readouterr().out
-    (own,) = (h for h in halt.in_force(desk) if h.by == command.PREFLIGHT)
-    assert not own.his and "RED: BROKEN" in own.why
-    record.unlink()
-    tue = MON + timedelta(days=1)
-    assert _run(tmp_path, tue, "--preflight", **KEYS) == 0
-    assert "READY, BUT NO BUY GOES" in capsys.readouterr().out and halt.in_force(desk) == (his,)
-    assert halt.kept(desk)[-1].lifted == (tue, command.CLEARED, command.PREFLIGHT)
 
 
 def test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_probe_is_not_ready(
