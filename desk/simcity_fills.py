@@ -82,7 +82,7 @@ def replay(
     from `sessions` up to its bar; a buy-back (orders.BUYBACK) must leave its line flat. `read`:
     each zoo order's decision bar close as kept (book.chains): a bar rewritten since is named, a
     five-minute buy with none kept goes to `unjudged`. Each buy is sized with its day's capital
-    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`. `rules`: by day."""
+    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
