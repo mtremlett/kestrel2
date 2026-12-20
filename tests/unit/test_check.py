@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import threading
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -86,12 +87,16 @@ def _shares(weights: dict[str, float], parts: int) -> list[list[str]]:
     ]
 
 
-def test_no_unit_share_runs_a_quarter_over_the_mean_on_the_measured_seconds() -> None:
-    def took(path: str) -> float:
-        name = Path(path).name
-        return MEASURED.get(name, (check.ROOT / path).stat().st_size / 20_000)
+def _took(arg: str, seen: Mapping[str, float]) -> float:
+    """A share's argument in seconds: a whole file's, or one test's part of a split file's."""
+    path, split, _ = arg.partition("::")
+    whole = seen.get(Path(path).name, (check.ROOT / path).stat().st_size / 20_000)
+    return whole / len(check._tests(path)) if split else whole
 
-    loads = [sum(map(took, share)) for share in _shares(dict(MEASURED), SHARES)]
+
+def test_no_unit_share_runs_a_quarter_over_the_mean_on_the_measured_seconds() -> None:
+    shares = _shares(dict(MEASURED), SHARES)
+    loads = [sum(_took(a, MEASURED) for a in share) for share in shares]
     mean = sum(loads) / len(loads)
     assert max(loads) <= mean * 1.25, f"shares' measured seconds {[round(x) for x in loads]}"
 
@@ -102,7 +107,41 @@ def test_no_share_holds_more_than_the_mean_and_the_heaviest_file() -> None:
     seen = {Path(f).name: 1.0 for f in files} | {heavy: 400.0}
     total, parts = sum(seen.values()), 8
     for share in _shares(seen, parts):
-        assert sum(seen[Path(f).name] for f in share) <= total / parts + 400.0
+        assert sum(_took(a, seen) for a in share) <= total / parts + 400.0
+
+
+def test_a_file_heavier_than_a_share_is_split_by_its_tests_so_no_share_runs_a_quarter_over_the_mean(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Main on 20 Dec: one file's 899 measured seconds sat in one of sixteen shares, 245 s of
+    wall against 92 s for the lightest, so that one share set the whole check's time."""
+    unit = tmp_path / "tests" / "unit"
+    unit.mkdir(parents=True)
+    for n in range(8):
+        (unit / f"test_light{n}.py").write_text("def test_a() -> None:\n    pass\n")
+    heavy = [f"test_{i}" for i in range(8)]
+    (unit / "test_heavy.py").write_text("".join(f"def {t}() -> None:\n    pass\n" for t in heavy))
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    seen = {f"test_light{n}.py": 10.0 for n in range(8)} | {"test_heavy.py": 800.0}
+    shares = _shares(seen, 4)
+    args = [a for share in shares for a in share]
+    assert "tests/unit/test_heavy.py" not in args, "the heavy file was handed whole to one share"
+    assert sorted(a for a in args if "::" in a) == sorted(
+        f"tests/unit/test_heavy.py::{t}" for t in heavy
+    ), "each of the heavy file's tests is in exactly one share"
+    assert sorted(a for a in args if "light" in a) == [
+        f"tests/unit/test_light{n}.py" for n in range(8)
+    ], "a light file stays whole, in one share"
+
+    def took(arg: str) -> float:
+        return 800.0 / len(heavy) if "::" in arg else seen[Path(arg).name]
+
+    loads = [sum(map(took, share)) for share in shares]
+    assert max(loads) <= sum(loads) / len(loads) * 1.25, f"shares' seconds {loads}"
+    ran: list[tuple[str, int, float]] = []
+    monkeypatch.setattr(check, "run", lambda name, _: (name, 0, 0.0))
+    check._steps([("unit", [a for a in args if "::" in a])], ran)
+    assert ran, "a share that opens with one test's name runs, never ABSENT"
 
 
 def test_every_file_lands_in_exactly_one_share_across_parts() -> None:
@@ -121,9 +160,10 @@ def test_the_measured_seconds_come_from_the_files_the_shards_wrote(
         '{"test_a.py": 5.5}', encoding="utf-8"
     )
     (tmp_path / "unit-seconds-1").mkdir()
-    (tmp_path / "unit-seconds-1" / "seconds.json").write_text('{"test_b.py": 7}', encoding="utf-8")
+    both = '{"test_a.py": 1, "test_b.py": 7}'  # a split file is measured by two shares
+    (tmp_path / "unit-seconds-1" / "seconds.json").write_text(both, encoding="utf-8")
     monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path))
-    assert check.load_weights() == {"test_a.py": 5.5, "test_b.py": 7.0}
+    assert check.load_weights() == {"test_a.py": 6.5, "test_b.py": 7.0}
     monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "nothing"))
     assert check.load_weights() == {}
     assert "file size at 20 KB a second" in capsys.readouterr().out
