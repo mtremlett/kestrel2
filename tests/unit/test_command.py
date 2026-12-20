@@ -23,6 +23,7 @@ from test_running import MADE, fast_store
 
 from desk import (
     archive,
+    audit,
     bars,
     book,
     clearance,
@@ -75,8 +76,7 @@ def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
 
 
 def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said]:
-    """The archive, and a quiet Gateway that answers each question the desk asks as the
-    table given back has it."""
+    """The archive, and a quiet Gateway answering each question as the table given back has it."""
     answers: dict[bytes, Said] = {b"": [], tp.FILLS: [END], tp.ACCOUNT: tp.EMPTY}
 
     def dial(talk: Callable[[BinaryIO, paper.Send], object]) -> object:
@@ -86,6 +86,7 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
         return talk(_wire(HELLO, ACCOUNTS, NEXT, *answers[b"".join(asked[2:])]), lambda _: None)
 
     patch.setattr(archive, "fetch", fetch)
+    patch.setattr(audit, "whole", lambda _data: "2 price databases whole")
     #: IBKR's answer for the pound, by default none: the gateway of the day says it was not asked
     ibkr = {command.POUND: Refused("the broker was not asked")}
     patch.setattr(
@@ -228,6 +229,7 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
         "of Mon 16 Nov; halts: "
         "none in force; the code: commit abcdef0123 is on main, no file changed; "
         "the last deep run: not run; the quality record: not run; "
+        "the lines' checksums: 2 price databases whole; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
         + ".\n"
     )
@@ -272,11 +274,6 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     line = capsys.readouterr().out
     assert all(f"{name}: not built" in line for name in command.UNBUILT) and "READY." in line
-    (tmp_path / "desk" / "deep.record").write_text("RED: BROKEN", encoding="utf-8")
-    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1  # a green morning, a red deep run
-    line = capsys.readouterr().out
-    assert "NO-GO. the last deep run: ValueError: RED: BROKEN" in line
-    assert "the quality record: not run" in line
 
 
 def test_each_preflight_line_is_kept_on_record(
@@ -354,8 +351,7 @@ def test_a_preflight_with_a_stale_order_test_halts_buying_until_one_has_run(
 def test_the_preflight_proves_his_phone_by_a_delivered_message(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """One named message through the one door, read back from the delivery record: a door that
-    refuses it, or a record without it, is NO-GO by name; a delivered one is not sent again."""
+    """A refused message, or one unrecorded, is NO-GO by name; a delivered one is not sent again."""
     _world(monkeypatch)
     desk, name = tmp_path / "desk", "'pre-flight 2026-11-16'"
     refused = Mock(side_effect=messenger.Undelivered("refused, 403"))
@@ -379,9 +375,7 @@ def test_the_preflight_proves_his_phone_by_a_delivered_message(
 def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A red record of the desk's own checks is a NO-GO: buying halts for the day under the
-    pre-flight's name, his to lift too; NOT READY halts nothing (each step asks those again).
-    The next READY pre-flight lifts the pre-flight's halt alone, never his."""
+    """A red record halts buying under the pre-flight's name; the next READY lifts it, never his."""
     _world(monkeypatch)
     desk, record = tmp_path / "desk", tmp_path / "desk" / "deep.record"
     his = halt.call(desk, MON, "his word")
@@ -402,8 +396,7 @@ def test_a_no_go_preflight_halts_buying_and_the_next_ready_one_lifts_its_halt(
 def test_a_preflight_whose_no_go_cause_is_gone_lifts_its_halt_though_another_probe_is_not_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """O365: a NO-GO since cleared held every buy while one other probe alone was NOT READY.
-    A phone probe that cannot ask (no key) has not heard his phone: its halt stays."""
+    """O365: a cleared NO-GO lifts though another probe is NOT READY; no key, its halt stays."""
     _world(monkeypatch)
     monkeypatch.setattr(messenger, "deliveries", lambda _root: ())  # his phone unheard: NO-GO
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
@@ -487,13 +480,9 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
     assert "; the kill switch is on, pulled at 2026-11-16 07:15 UTC: his word." in line
 
 
-def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch)
-    fast_store(tmp_path / keeper.HOT, 51)
+def _stall(patch: pytest.MonkeyPatch, stalls: list[int]) -> tuple[list[int], list[int]]:
+    """The account's read times out at the read numbered in `stalls`; the count read so far."""
     reads, whole = [0], paper.whole
-    monkeypatch.setattr(running, "step", lambda *_: None)
 
     def stall(door: paper.Door | None = None) -> paper.Account:
         reads[0] += 1
@@ -501,8 +490,17 @@ def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
             raise TimeoutError("no answer in 30 s")
         return whole(door)
 
-    stalls = [1]
-    monkeypatch.setattr(paper, "whole", stall)
+    patch.setattr(paper, "whole", stall)
+    return reads, stalls
+
+
+def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    fast_store(tmp_path / keeper.HOT, 51)
+    monkeypatch.setattr(running, "step", lambda *_: None)
+    reads, stalls = _stall(monkeypatch, [1])
     assert _run(tmp_path, SUNDAY, "--rehearse") == 1
     assert capsys.readouterr().out == (
         "REHEARSAL NO-GO: the account read before the run stalled: no answer in 30 s.\n"
@@ -519,15 +517,7 @@ def test_an_early_stopped_rehearsal_counts_only_the_steps_it_ran(
 ) -> None:
     _world(monkeypatch)
     fast_store(tmp_path / keeper.HOT, 51)
-    ran, whole, reads = [0], paper.whole, [0]
-
-    def stall(door: paper.Door | None = None) -> paper.Account:
-        reads[0] += 1
-        if reads[0] == 3:  #: the read after the run
-            raise TimeoutError("no answer in 30 s")
-        return whole(door)
-
-    monkeypatch.setattr(paper, "whole", stall)
+    ran, _ = [0], _stall(monkeypatch, [3])  #: the account read after the run stalls
     monkeypatch.setattr(running, "step", lambda *_: ran.append(0))
     each = (command.RUN_SECONDS - command.STEP_BOUND) / 8.5
     clock = lambda: SUNDAY + timedelta(seconds=2 + each * (len(ran) - 1))  # noqa: E731
@@ -555,8 +545,7 @@ def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
 def test_a_rehearsal_of_many_orders_ends_inside_its_time_with_none_working(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A Friday: 313 orders, each its wait and 6 s more (5 s ran out at 17:50), three 30 s dials;
-    every step runs, so the run ends by itself and the cancel after it (rehearse) finds none."""
+    """A Friday: 313 orders, each its wait and 6 s, three 30 s dials: it ends, none working."""
     moments = command._moments(FRI)
     cost = (313 * (placing.SHUT_SECONDS + 6) + 3 * 30) / len(moments)
     now = [SUNDAY]
@@ -710,8 +699,7 @@ def test_a_rehearsal_step_whose_read_times_out_is_named_and_the_next_step_runs(
 def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_master_trades(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """B1, O217: the rehearsal's last act cancels every order of the desk's own still working, on
-    each line the master trades (lines.TRADED), a zoo line beyond the desk's own too."""
+    """B1, O217: the rehearsal cancels the desk's working orders on each traded and zoo line."""
     answers = _world(monkeypatch)
     zoox = Line("ZOOX", "LSE", "GBP", 1, isa=True, retail=True)
     monkeypatch.setattr(command, "TRADED", (*TRADED, zoox))
@@ -733,8 +721,7 @@ def test_the_rehearsals_cancel_all_cancels_a_working_order_on_every_line_the_mas
 def test_a_rehearsal_whose_cancel_is_refused_answers_no_go_naming_the_refused_orders(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """13 Dec: a refused cancel raised and hid the names; now it is a NO-GO naming each order
-    refused and each that ended."""
+    """13 Dec: a refused cancel is a NO-GO naming each order refused and each that ended."""
     answers = _world(monkeypatch)
 
     def refuse(_: object, __: object) -> dict[str, str]:
@@ -757,9 +744,7 @@ def test_the_paper_capital_is_his_pot_of_234000() -> None:
 def test_the_preflight_parks_a_line_the_account_differs_on_and_stops_only_for_a_stranger(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """7 Dec, VHYG stopped the 07:15 preflight (and every other line with it): one line's
-    difference is named, parked alone, and the preflight goes on; an order of anyone else's, the
-    account's fault, is still NOT READY."""
+    """7 Dec, VHYG: one line's difference is parked alone; a stranger's order is still NOT READY."""
     door = paper.Door(paper.DESK)
     line = "VHYG: the desk's own stop resting at the broker is for 25, the desk's book 24"
     stranger = f"VHYG: an order resting at the broker to BUY 1, {clearance.NOT_OURS}"
@@ -795,3 +780,21 @@ def test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines(
     command._desk(tmp_path, Mock(), tmp_path).held(MON.date())
     (note,) = running_notes.notes(tmp_path)
     assert note.what == "trouble US not readied" and "no US bars" in note.words
+
+
+def test_the_preflight_checks_the_price_databases_whole_and_a_broken_one_halts_buying(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    sums, said = command.SUMS, "2 price databases whole: a, b"
+    whole = Mock(side_effect=[audit.Broken("sqlite RED"), said, OSError("history.sqlite locked")])
+    monkeypatch.setattr(audit, "whole", whole)
+    for code, wanted, halts in (
+        (1, f"NO-GO. {sums}: Broken: sqlite RED", [command.PREFLIGHT]),
+        (0, f"{sums}: {said};", []),
+        (1, f"NOT READY. {sums}: OSError: history.sqlite locked", []),
+    ):
+        assert _run(tmp_path, MON, "--preflight", **KEYS) == code
+        assert wanted in capsys.readouterr().out
+        assert [h.by for h in halt.in_force(tmp_path / "desk")] == halts
+    assert [c.args[0].resolve() for c in whole.call_args_list] == [tmp_path.resolve()] * 3
