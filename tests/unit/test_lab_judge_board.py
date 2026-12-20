@@ -410,6 +410,8 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     assert f"{jb.FINAL}refused by crash" in built.rows["strong"]  #: its crashes untested
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     closes, up = built.closes(), jb.BOARD_RUNGS
+    later = {**judge.OWNER, "later-world": "later"}  #: every rung stands: one planted to come
+    monkeypatch.setattr(judge, "OWNER", later)
     to_come = sorted((set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - {"crash"})
     to_come = [n for n in to_come if n not in {r.name for r in up}]
     assert to_come, "the test needs a rung still to come"

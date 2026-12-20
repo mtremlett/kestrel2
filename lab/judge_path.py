@@ -97,8 +97,8 @@ FILE_A_ROW = "file a row"  #: a wired step that breaks is a new fault: no open b
 STRATEGY = "dual momentum"  #: the one real strategy of the board's four the market is planted for
 SEED, FIRST, SPAN = 1, date(2006, 1, 2), 5675  #: days to mid-2021: every named crash inside
 DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
-SPELL, SPELLS = 750, (0.002, -0.0006)  #: up, then down, each three years: an edge in the order
-#: of days chance can see (rising alike every day, it passed chance on 0 seeds of 10, 10 now)
+SPELL, SPELLS = 1000, (0.0015, -0.0007)  #: up, then down, four years each: an edge in the order
+#: of days chance sees (rising alike, chance passed 0 seeds of 10; walk and chance pass 11 of 11)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
 JUDGED = jb.FILED + timedelta(1)  #: the board's files are dated the day before
 PLANTED_FX = Decimal("0.8")  #: the planted market's pounds a dollar
