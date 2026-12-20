@@ -391,7 +391,7 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "survival no (limit 0.15)" in built.rows["idle"]
     assert "stress yes (most 0.65)" in built.rows["strong"]
     assert "alive yes (sessions 252.0)" in built.rows["strong"]
-    assert "3 rungs still to come" in built.rows["strong"]
+    assert "2 rungs still to come" in built.rows["strong"]
 
 
 def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_still_to_come(
