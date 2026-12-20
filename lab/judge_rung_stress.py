@@ -7,6 +7,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
+from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.worlds import World
 
@@ -36,3 +37,8 @@ def placed() -> Placed:
     from lab.judge import PLANTED  #: the door's markets; the door imports this file
 
     return Placed(5, STRESS, {w: Answer(w != "fall", 1.0, 5) for w in PLANTED}, {"fall": "stress"})
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's own holdings: its held lines' falls."""
+    return stands(h.closes.T.astype(np.float64), h.held().T > 0, marks)

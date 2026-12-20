@@ -8,6 +8,7 @@ from collections.abc import Iterable
 import numpy as np
 
 from lab import judge_book, judge_luck, judge_tries
+from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.worlds import Plant, World
 
@@ -67,3 +68,9 @@ def placed() -> Placed:
         {"luck-none": Answer(False, 0.99, 200), "luck-edge": Answer(True, 0.4, 200)},
         {"luck-none": "luck", "copies": "luck"},
     )
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy's own holdings: its own book's luck at its trades."""
+    book, trades = h.own_book()
+    return stands(book, trades, marks)
