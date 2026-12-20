@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -15,7 +17,15 @@ from numpy.typing import NDArray
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import judge, judge_book, judge_costs, judge_rung_costs, judge_rung_luck, judge_strategies
+from lab import (
+    judge,
+    judge_book,
+    judge_costs,
+    judge_final,
+    judge_rung_costs,
+    judge_rung_luck,
+    judge_strategies,
+)
 from lab import judge_board as jb
 
 RAN = date(2026, 12, 14)
@@ -382,3 +392,48 @@ def test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_accoun
     assert "stress yes (most 0.65)" in built.rows["strong"]
     assert "alive yes (sessions 252.0)" in built.rows["strong"]
     assert "3 rungs still to come" in built.rows["strong"]
+
+
+def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_still_to_come(
+    built: Built, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Each row ends, before its day, with the final judge's one answer: refused at once with each
+    refusing rung named (costs among them where costs refuse), never passed or put on trial while a
+    rung is still to come, a 'not yet' naming only the rungs it was not asked; each answer kept
+    once by the final judge's one writer, a 'not yet' never."""
+    for row in built.rows.values():
+        assert row.count(jb.FINAL) == 1 and "no verdict yet" not in row, row
+        assert row.removesuffix(f"; judged {RUN}").rpartition(jb.FINAL)[2].startswith("refused by ")
+    assert f"{jb.FINAL}refused by costs, " in built.rows["idle"]
+    assert f"{jb.FINAL}refused by crash" in built.rows["strong"]  #: its crashes untested
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
+    closes, up = built.closes(), jb.BOARD_RUNGS
+    to_come = sorted((set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - {"crash"})
+    to_come = [n for n in to_come if n not in {r.name for r in up}]
+    assert to_come, "the test needs a rung still to come"
+    every = {r.name: jb.Cell(True, RUN) for r in up}
+    waits = jb.answered("strong", up, every, closes)
+    assert waits.final is None and list(waits.to_come) == to_come
+    assert waits.words() == f"{jb.FINAL}{jb.NONE_YET}{', '.join(to_come)}"
+    high = tuple(r._replace(marks=(("mark", 8.0),)) if r.name == "luck" else r for r in up)
+    shy = every | {"luck": jb.Cell(False, RUN)}  #: its figure 5.99 from 2 to the mark 8
+    assert jb.answered("strong", high, shy, closes).final is None, "no trial while rungs come"
+    assert jb.answered("strong", up, shy, closes).words() == f"{jb.FINAL}refused by luck"
+    monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
+    monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
+    whole = jb.answered("strong", up, every, closes)
+    assert whole.final is not None and whole.words() == jb.FINAL + jb.PASSED
+    assert whole.final.size == whole.said["survival"].size and whole.to_come == ()
+    trial = jb.answered("strong", high, shy, closes).words()
+    assert trial == f"{jb.FINAL}{jb.TRIAL} (short of the mark: luck)"
+    monkeypatch.undo()
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
+    monkeypatch.setattr(jb, "THE_FOUR", FOUR)
+    for _ in range(2):
+        jb.command(built.door, RUN, only="idle", keep=tmp_path)
+    kept = (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(k)["verdict"] for k in kept] == ["refused"]
+    assert (
+        json.loads(kept[0])["strategy"] == "idle"
+        and json.loads(kept[0])["rungs"]["costs"] == "fail"
+    )
