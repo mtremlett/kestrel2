@@ -1067,7 +1067,11 @@ its reason (Recommended)". Any one can come back by his ruling.
 | OPS-06 | clock drift: daily bars and next-open orders do not care about a second |
 | TST-15 | a coverage percentage: the deliberate breaks prove more |
 
-**Replaced by his rulings of 13 November (9):** settled; the list is in git history before 20 Dec 2026 (cut for room, O584).
+**Replaced by his rulings of 13 November (9):** NS-02 and MIG-09 by the A-GATE terms (AG-01
+to AG-06); GOV-08 by Fable first, then Opus, and the 80% pause; UNI-08 by the twenty lines
+he chose; STR-10, TRD-14 and SIZ-07 by a fifth of one capital number each, a leveraged line
+counted at what it controls; STP-01's method by the stop where the market has fallen 10%
+(set at entry, as it asked); TST-18 by the scenes rule, which has no list of known reds.
 
 **Decided, third: eleven best-in-class additions the spec never asked for.** His words:
 "Add all 11 at their gates (Recommended)". Each sits in the plan at its gate.
@@ -2795,10 +2799,7 @@ The ladder's pre-flight refused EPON on 19,093 holes while the greenkeeper's own
 (`greenkeeper-holes.json` in the data folder) names 22,252 holes on 424 lines (164 with any) that it
 asked every source for and none holds: no fill will ever open the set (pattern 20). His 28 Nov: "if
 there are gaps then the greenkeeper process needs to backfill them all"; the north star wants
-strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) pass
-a named hole like a suspension and judge the line on the bars it has: refused by the blind review,
-since only the market rung counts a missing day as FAULT, so a line's own hole (HVPE lacks 267
-sessions in 2013-14) would be judged across, unseen; (b) the cells of a line whose window holds a
+strategies through the ladder. Options: (a) keep refusing on every hole: the set never runs; (c) passing a named hole was refused by the blind review; (b) the cells of a line whose window holds a
 named hole are left out of the set, each line named in the table's notes with how many sessions and
 the first, counted in the set's closing survivorship line, and the rest judged: chosen, honest (nothing judged across a hole, nothing invented) and
 the set runs. One home for the named mark: `lab/market.py` (`HOLES_FILE`, `named`), its one reader,
@@ -3842,4 +3843,4 @@ Check: drive: drive_stackchain
 Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
-His words, Sun 20 Dec 2026, to runner seat #981: "raise to 30,000 lines in this time of development." (O584: BUDGET.json phases 3-money-paper lab_lines 27,000 -> 30,000.)
+His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
