@@ -55,7 +55,7 @@ from functools import lru_cache, partial
 from pathlib import Path
 from typing import IO, Any
 
-from desk import archive, bars, venues
+from desk import archive, bars, supervisor, venues
 from desk.lines import NO_TAX, STAMP_DUTY, Line
 from desk.store import Bar
 from desk.strategy import STRATEGIES, VARIANTS
@@ -298,11 +298,10 @@ def week(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     wait: Callable[[float], None] = time.sleep,
 ) -> None:
-    """Pass after pass, one starting each PAUSE, or as the last ends if that is later, until
-    one has ended that many days after the first began: so a week nothing stops shows its
-    whole length in its log, from its first pass's start to its last one's end. Each pass
-    is a line of that log in data, with its count or its error. A pass that fails, or raises
-    (the week stopped unlogged between 15 and 21 November), is logged and the week carries on."""
+    """Pass after pass, one starting each PAUSE, or as the last ends if later, until one ends
+    that many days after the first began, so a week nothing stops shows its whole length in its
+    log. Each pass is a line of that log in data: the commit it ran on, and its count or error.
+    A pass that fails, or raises, is logged and the week carries on."""
     end: datetime | None = None
     while True:
         started = clock()
@@ -312,9 +311,11 @@ def week(
         except Exception as error:  # noqa: BLE001 - a pass that raises is logged, not the week's end
             counts = {"error": f"{type(error).__name__}: {error}"}
         ended = clock()
+        head = supervisor.git(("git", "-C", str(HOME), "rev-parse", "HEAD"))  # once() moves it
+        head.check_returncode()
         times = {"started": started.isoformat(), "ended": ended.isoformat()}
         with (data / WEEK).open("a", encoding="utf-8") as log:
-            log.write(json.dumps({**times, **counts}) + "\n")
+            log.write(json.dumps({**times, "commit": head.stdout.strip(), **counts}) + "\n")
         if ended >= end:
             return
         wait(max(0.0, (started + PAUSE - ended).total_seconds()))
@@ -338,8 +339,7 @@ def unbroken(data: Path) -> timedelta:
 
 
 def workers(now: datetime) -> int:
-    """Threads for a pass: all but one of the PC's while London is shut, all but two while
-    its session is open (one calendar, desk.venues); never fewer than one."""
+    """Threads for a pass: all but one while London is shut, two while open; at least one."""
     free = 2 if venues.open_at("LSE", now) else 1
     return max(1, (os.cpu_count() or 2) - free)
 

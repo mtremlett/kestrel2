@@ -195,6 +195,7 @@ def test_a_week_is_pass_after_pass_and_its_log_shows_how_long_without_stopping(
         "started": SATURDAY.isoformat(),
         "ended": (SATURDAY + timedelta(minutes=5)).isoformat(),
         **{"ran": 1, "kept": 0, "failed": 9},
+        "commit": _git(sweep.HOME, "rev-parse", "HEAD").strip(),
     }
     assert (len(rows), rows[100]["error"]) == (120, "OSError: no store")
     assert waits[8:11] == [55 * 60, 0, 55 * 60], "a pass starts on the hour, or as the last ends"
@@ -287,26 +288,40 @@ def test_a_variants_held_positions_are_the_desks_decisions_at_its_settings(
     assert any(held) and cell._held(cell.Cell(name, BOEING, START, DAY), bars) == held
 
 
-def test_the_week_clone_runs_mains_code(tmp_path: Path) -> None:
-    def git(where: Path, *words: str) -> str:
-        who = ["-c", "user.name=t", "-c", "user.email=t@t"]
-        done = subprocess.run(  # noqa: S603
-            ["git", "-C", str(where), *who, *words],  # noqa: S607
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return done.stdout
+def _git(where: Path, *words: str) -> str:
+    who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    done = subprocess.run(  # noqa: S603
+        ["git", "-C", str(where), *who, *words],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout
 
+
+def test_the_week_clone_runs_mains_code(tmp_path: Path) -> None:
     main, clone = tmp_path / "main", tmp_path / "clone"
-    git(tmp_path, "init", "-q", "-b", "main", str(main))
-    git(main, "commit", "-q", "--allow-empty", "-m", "one")
-    git(tmp_path, "clone", "-q", str(main), str(clone))
+    _git(tmp_path, "init", "-q", "-b", "main", str(main))
+    _git(main, "commit", "-q", "--allow-empty", "-m", "one")
+    _git(tmp_path, "clone", "-q", str(main), str(clone))
     assert sweep.behind(clone) is None  # up to date: a pass may run
-    git(main, "commit", "-q", "--allow-empty", "-m", "two")  # main moves on
+    _git(main, "commit", "-q", "--allow-empty", "-m", "two")  # main moves on
     assert sweep.behind(clone) is None  # the clone is brought forward, never left stale
-    assert git(main, "rev-parse", "HEAD") == git(clone, "rev-parse", "HEAD")
-    git(clone, "commit", "-q", "--allow-empty", "-m", "mine")  # a change of its own
-    git(main, "commit", "-q", "--allow-empty", "-m", "three")
+    assert _git(main, "rev-parse", "HEAD") == _git(clone, "rev-parse", "HEAD")
+    _git(clone, "commit", "-q", "--allow-empty", "-m", "mine")  # a change of its own
+    _git(main, "commit", "-q", "--allow-empty", "-m", "three")
     refusal = sweep.behind(clone)  # cannot be brought forward: refused by name
     assert refusal and refusal["error"].startswith("StaleClone: ") and "clone" in refusal["error"]
+
+
+def test_the_weeks_log_names_the_commit_each_pass_ran_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git(tmp_path, "init", "-q", "-b", "main")
+    monkeypatch.setattr(sweep, "HOME", tmp_path)
+    ran = []
+    for word in ("one", "two"):
+        _git(tmp_path, "commit", "-q", "--allow-empty", "-m", word)
+        ran.append(_git(tmp_path, "rev-parse", "HEAD").strip())
+        sweep.week(lambda: {"error": "failed"}, tmp_path, 0, lambda: SATURDAY, lambda _: None)
+    assert [row["commit"] for row in batch.rows(tmp_path / sweep.WEEK)] == ran
