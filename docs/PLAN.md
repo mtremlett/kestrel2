@@ -588,6 +588,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
 - [ ] **A timeframe whose history starts later than its source can give is filled back to the source's furthest day**
   Must be true: for each line and timeframe, the greenkeeper knows the furthest day back the free source holds (1-minute 30 days; 2-, 5-, 10- and 15-minute 60 days) and asks for every day between there and the line's first held bar. Seen failing: 20 Dec, ANT's 1-minute, 2-minute and 10-minute bars start on 14 Dec while the source holds them back to 20 Nov and 21 Oct; nothing asks for the earlier days. Done when: a line whose 1-minute, 2-minute and 10-minute bars start on 14 Dec is owed each back to its source's furthest day, and a timeframe already at that depth is owed nothing.
   {id: data-greenkeeper-fills-back-to-source-depth; outcome: fl; goal: FL; files: desk/store_fill.py, tests/unit/test_store_fill.py; evidence: his-2026-12-20; check: tests/unit/test_store_fill.py::test_short_spans_held_only_from_14_dec_are_owed_back_to_their_sources_furthest_day}
+- [ ] **A timeframe whose history starts too late is fetched back to its full depth** (his 20 Dec 11:20: "all tickers need to have all timeframes complete. this is a non-negotiable tenet and a goal.")
+  Must be true: for every line and every timeframe, the greenkeeper asks for history back to as far as its sources hold. It never stops at "the newest bar is fresh" while the history begins only days ago.
+  Seen failing: 20 Dec, ANT US 1m, 2m and 10m bars begin 14 Dec while its 15m, 30m and 1h bars begin 19 Nov. Every greenkeeper pass that day asked nothing, because only the newest bar of each timeframe was judged.
+  Done when: a line whose one-minute bars are fresh but begin only on the due day is owed a one-minute request starting more than a week before its first held bar.
+      {id: data-fill-owes-each-spans-depth; outcome: fl; goal: enabler; files: desk/store_fill.py, desk/archive.py, tests/unit/test_store_fill.py; evidence: his-2026-12-20; check: tests/unit/test_store_fill.py::test_a_fresh_one_minute_span_whose_history_starts_days_ago_is_owed_an_ask_back_before_its_first_bar}
 
 ## Phase 2 — the money path, in simulation
 
