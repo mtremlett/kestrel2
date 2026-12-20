@@ -1,6 +1,8 @@
 """The path check: each step from the board to a paper ticket asked in order."""
 
 import json
+import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
@@ -106,3 +108,14 @@ STEPS = (
         "rungs-judge-path-check-whole-answer",
     ),
 )
+
+
+def main() -> int:
+    """Walk the real path in a temporary home and print the one answer; a red answer is data."""
+    with tempfile.TemporaryDirectory() as home:
+        sys.stdout.write(said(walk(STEPS, Path(home))) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

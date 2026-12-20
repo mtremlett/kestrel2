@@ -2,6 +2,8 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from lab import judge_path
 
 
@@ -58,3 +60,13 @@ def test_the_path_check_asks_each_step_in_order_and_names_the_first_broken_one(
     early = judge_path.walk(first, tmp_path)
     assert asked == ["board"] and early.broken == "board"
     assert early.asked[0].why == "board: planted break"
+
+
+def test_the_path_check_prints_its_answer_for_the_real_steps_and_ends_cleanly(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Run as a command, the real path says one answer naming the first broken step, exit 0."""
+    assert judge_path.main() == 0
+    said = json.loads(capsys.readouterr().out)
+    assert (said["whole"], said["broken"]) == (False, "board")
+    assert said["steps"][0]["owner"] == "rungs-judge-path-check-whole-answer"
