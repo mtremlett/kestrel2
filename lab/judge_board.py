@@ -14,6 +14,7 @@ import inspect
 import os
 import pkgutil
 import sys
+import tempfile
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -213,11 +214,14 @@ BOARD_RUNGS: tuple[judge.Rung, ...] = (
 )
 
 
+PROOFS = Path(os.environ.get("KESTREL2_DATA") or tempfile.gettempdir()) / "judge_proofs"
+
+
 @cache
 def _up() -> tuple[judge.Rung, ...]:
-    """The rungs the board asks whose planted answers are all right, found once a process: their
-    columns are frozen, so a second command judges the same rungs without asking them again."""
-    return tuple(r for r in BOARD_RUNGS if _stands(r))
+    """The rungs the board asks whose planted answers are all right, each proof kept in `PROOFS`
+    under the hash of all that made it, so a new process reads it and proves only changed code."""
+    return _proved(Store(PROOFS))
 
 
 def _stands(rung: judge.Rung) -> bool:
