@@ -724,3 +724,26 @@ def test_a_one_minute_span_fresh_at_its_end_but_held_only_from_its_last_day_is_a
     rig.run()
     back = [w.since for w in wants if w.line == TR and w.frame == "1m" and w.since]
     assert back and min(back) <= NIGHT.date() - timedelta(30)
+
+
+def test_a_line_whose_current_one_minute_bars_start_short_of_their_sources_depth_is_asked_back_to_it(  # noqa: E501
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ANT, 20 Dec: its 1m bars were current but started 14 Dec; the source holds 30 days."""
+    monkeypatch.undo()
+    rig.lines = {("US", "MMM"): A}
+    for day in (24, 25):
+        rig.put(rig.long, "1m", A, datetime(2026, 11, day, 14, 30, tzinfo=UTC))
+    wants: list[store_fill.Want] = []
+    real = rig.plan
+
+    def seen(given: Any, now: datetime) -> list[Ask]:
+        wants.extend(given)
+        return real(given, now)
+
+    monkeypatch.setattr(rig, "plan", seen)
+    rig.run()
+    assert ("MMM", "1m") in rig.asked
+    assert {w.since for w in wants if w.line == A and w.frame == "1m"} == {
+        NIGHT.date() - timedelta(30)
+    }
