@@ -704,3 +704,9 @@ Decided as recommended: `lines.one_each` joins lists by ticker and market; alike
 
 ## 19 Dec: a line records whether dividends are in (data-adjusted-twin-is-recorded)
 Decided on his standing ruling ("always go with recommended"). `Line.adjusted` is the one fact the archive reads; the name's tag only names the stored series and what the archive is asked for. Options: (a) a recorded field (taken); (b) look the line up in the standing lists (rejected: a copy made in research would read traded prices). `lab/judge_board.py` (RUNGS's) makes its own tagged copies, which only read the store, so it is left. data-quality-broker-silence: already recorded above; nothing further for a lane to change.
+
+## 20 Dec: the fill owes the finest spans (data-fill-owes-every-span-the-hot-check-counts)
+Decided as the desk's mentor. The fill now counts 1m, 2m, five-minute and 10m. A stale 1m or five-minute is asked; a stale 2m or 10m asks 1m, or rolls when 1m is fresh. They rank after 15m. A want names the store's span (`five-minute`); an answer named `5m` is read the same. Not proven here: the asker is outside this repository, so whether it turns `five-minute` into the broker's `5m` is for the runner to show on its next batch.
+
+## 20 Dec: the held box data-quality-broker-silence
+Ruling taken under his standing words, "always go with recommended": "runner ops: claim gap data-quality-broker-silence lists docs/FAILURE_PATTERNS.md, which no lane may change; the coordinator writes the pattern-15 twin line naming `desk/backfill.py` on main, then the box's files become desk/backfill.py, tests/unit/test_backfill.py and the fix is reopened from 1b68873b". No lane file changes for it here; it waits on that line.
