@@ -202,7 +202,7 @@ def _alert(root: Path, day: date, settings: Settings, tell: book.Tell | None) ->
     (the guarded session's record with no profit for the desk) is told unjudged, never as none."""
     at = datetime.combine(day, time(), UTC)
     words = [halt.drawdown(root, at, standing(root, day), settings)]
-    kept = records(root)
+    kept = records(root)[-7:]  #: the guarded session is at the tail: a day never reads them all
     session = _guarded_session(day, kept)
     if any(r.day == session and r.profit is None and r.own is None for r in kept):
         why = f"the record of {session} has no profit figure for the desk"
