@@ -13,7 +13,7 @@ from decimal import Decimal
 from itertools import count
 from pathlib import Path
 from typing import BinaryIO
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 import test_placing as tp
@@ -87,6 +87,7 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
 
     patch.setattr(archive, "fetch", fetch)
     patch.setattr(audit, "whole", lambda _data: "2 price databases whole")
+    patch.setattr(audit, "canary", lambda _data, on: f"canary green: 3 lines agree on {on}")
     #: IBKR's answer for the pound, by default none: the gateway of the day says it was not asked
     ibkr = {command.POUND: Refused("the broker was not asked")}
     patch.setattr(
@@ -214,22 +215,20 @@ def test_the_preflight_tells_the_pound_from_the_price_store_never_a_log_no_one_w
     assert "IBKR 1.25" not in out
 
 
-def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_order(
+def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     answers, desk = _world(monkeypatch), tmp_path / "desk"
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     assert capsys.readouterr().out == (
-        "PREFLIGHT Mon 16 Nov: READY. his phone: 'pre-flight 2026-11-16' delivered, number 1; "
-        "the email: no SMTP_ setting, his phone alone; the Gateway: it answered; "
-        "the kill switch: off, and drilled today; the paper account: it is the desk's book; "
-        "prices: "
-        "22 lines to trade on; the pound: a dollar is £0.800000, kept for the day "
-        "from the price store; the order test: the newest conformance run is 0 days old, "
-        "of Mon 16 Nov; halts: "
-        "none in force; the code: commit abcdef0123 is on main, no file changed; "
-        "the last deep run: not run; the quality record: not run; "
-        "the lines' checksums: 2 price databases whole; "
+        "PREFLIGHT Mon 16 Nov: READY. his phone: 'pre-flight 2026-11-16' delivered, number 1; the "
+        "email: no SMTP_ setting, his phone alone; the Gateway: it answered; the kill switch: off, "
+        "and drilled today; the paper account: it is the desk's book; prices: 22 lines to trade on;"
+        " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
+        "the newest conformance run is 0 days old, of Mon 16 Nov; halts: none in force; the code: "
+        "commit abcdef0123 is on main, no file changed; the last deep run: not run; the quality "
+        "record: not run; the lines' checksums: 2 price databases whole; a canary bar across two "
+        "sources: canary green: 3 lines agree on 2026-11-13; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
         + ".\n"
     )
@@ -265,15 +264,6 @@ def test_the_preflight_says_ready_or_names_each_thing_that_is_not_and_sends_no_o
     assert _run(tmp_path, tue, "--preflight", **KEYS) == 1
     assert "the pound: ValueError: none" in capsys.readouterr().out
     assert str(tue.date()) not in (desk / book.RATES).read_text(encoding="utf-8")
-
-
-def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_checksums(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _world(monkeypatch)
-    assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
-    line = capsys.readouterr().out
-    assert all(f"{name}: not built" in line for name in command.UNBUILT) and "READY." in line
 
 
 def test_each_preflight_line_is_kept_on_record(
@@ -782,19 +772,29 @@ def test_a_venue_the_keeper_has_not_readied_parks_only_its_own_lines(
     assert note.what == "trouble US not readied" and "no US bars" in note.words
 
 
-def test_the_preflight_checks_the_price_databases_whole_and_a_broken_one_halts_buying(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("whole", command.SUMS, OSError("locked"), ()),
+        ("canary", command.CANARY, audit.Unknown("none"), (date(2026, 11, 13),)),
+    ],
+)
+def test_the_preflight_sets_the_last_sessions_closes_beside_a_second_source_and_a_red_canary_halts_buying(  # noqa: E501 the card names this check; and the databases whole
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    case: tuple[str, str, Exception, tuple[date, ...]],
 ) -> None:
-    _world(monkeypatch)
-    sums, said = command.SUMS, "2 price databases whole: a, b"
-    whole = Mock(side_effect=[audit.Broken("sqlite RED"), said, OSError("history.sqlite locked")])
-    monkeypatch.setattr(audit, "whole", whole)
+    (probe, name, busy, on), desk, _ = case, tmp_path / "desk", _world(monkeypatch)
+    monkeypatch.setattr(audit, probe, asked := Mock(side_effect=[audit.Broken("RED"), "ok", busy]))
     for code, wanted, halts in (
-        (1, f"NO-GO. {sums}: Broken: sqlite RED", [command.PREFLIGHT]),
-        (0, f"{sums}: {said};", []),
-        (1, f"NOT READY. {sums}: OSError: history.sqlite locked", []),
+        (1, f"NO-GO. {name}: Broken: RED", [command.PREFLIGHT]),
+        (0, f"{name}: ok;", []),  # green: its own halt lifts
+        (1, f"NOT READY. {name}: {type(busy).__name__}: {busy}", []),
     ):
         assert _run(tmp_path, MON, "--preflight", **KEYS) == code
-        assert wanted in capsys.readouterr().out
-        assert [h.by for h in halt.in_force(tmp_path / "desk")] == halts
-    assert [c.args[0].resolve() for c in whole.call_args_list] == [tmp_path.resolve()] * 3
+        assert wanted in capsys.readouterr().out and [h.by for h in halt.in_force(desk)] == halts
+    assert asked.call_args_list == [call(tmp_path, *on)] * 3
+
+
+test_the_preflight_checks_the_price_databases_whole_and_a_broken_one_halts_buying = test_the_preflight_sets_the_last_sessions_closes_beside_a_second_source_and_a_red_canary_halts_buying  # noqa: E501 a ticked box names it
