@@ -18,7 +18,7 @@ def _closes(first: NDArray[np.float64]) -> NDArray[np.int64]:
     """Ten lines in whole pence: the first as given, eight flat, and cash rising every day."""
     flat = np.full((DAYS, KINDS - 2), 1_000_000.0)
     cash = 1_000_000 * CASH ** np.arange(DAYS)
-    return np.rint(np.column_stack([first, flat, cash])).astype(np.int64)
+    return np.asarray(np.rint(np.column_stack([first, flat, cash])), dtype=np.int64)
 
 
 def _own(closes: NDArray[np.int64], decided: NDArray[np.int64]) -> tuple[judge_book.Book, int]:
