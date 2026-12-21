@@ -153,7 +153,7 @@ def run(
         if rows[:1] != [list(HEADER)]:
             raise ValueError(f"{path}: not SimCity's nights")
     accounts, seed = list[Account](), None
-    nights = begun(root, at, len(worlds))
+    nights = begun(root, at, worlds)
     try:
         if cores > 1:
             folders = [root / "worlds" / str(s) for s in worlds]
@@ -168,7 +168,7 @@ def run(
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
         raise
-    made = ended(root, at, nights, made)
+    made = ended(root, at, nights, made, str(worlds))
     book._write(path, [*rows, _row(made)])
     return made
 

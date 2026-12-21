@@ -61,12 +61,8 @@ from desk.book_parts import (
     retry_id,
     switch,
 )
-from desk.book_parts import (
-    rates_kept as rates_kept,
-)
-from desk.book_parts import (
-    unless_killed as _unless_killed,
-)
+from desk.book_parts import rates_kept as rates_kept
+from desk.book_parts import unless_killed as _unless_killed
 from desk.book_parts2 import (
     COLUMNS,
     LEDGER,
@@ -85,15 +81,7 @@ from desk.book_parts2 import (
 from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
-from desk.orders import (
-    Order,
-    Refused,
-    Sale,
-    Settings,
-    gapped,
-    gate,
-    stop_under,
-)
+from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
 from desk.risk import Exposure, Standing
 from desk.rollup import Candle
 from desk.store import Bar
@@ -571,15 +559,25 @@ def chain(root: Path, made: Link, answer: Sent) -> Link:
     return _keep(root, replace(made, filled=answer.filled, asked=answer.asked, blocker=blocker))
 
 
+def links(root: Path) -> Iterator[Link]:
+    """Every line of the story, oldest first."""
+    if (root / STORY).exists():
+        with (root / STORY).open(newline="", encoding="utf-8") as kept:
+            for r in csv.reader(kept):
+                sees, read = date.fromisoformat(r[3]), date.fromisoformat(r[4])
+                yield Link(r[0], r[1], r[2], sees, read, Decimal(r[5]), int(r[6]), int(r[7]), r[8])
+
+
 def chains(root: Path) -> Iterator[Link]:
     """The chains kept, one per order id, in the order first kept, each as last written."""
-    if not (root / STORY).exists():
-        return
-    last: dict[str, Link] = {}
-    with (root / STORY).open(newline="", encoding="utf-8") as kept:
-        for r in csv.reader(kept):
-            sees, read = date.fromisoformat(r[3]), date.fromisoformat(r[4])
-            last[r[0]] = Link(
-                r[0], r[1], r[2], sees, read, Decimal(r[5]), int(r[6]), int(r[7]), r[8]
-            )
-    yield from last.values()
+    yield from {x.order_id: x for x in links(root)}.values()
+
+
+def reached(root: Path) -> set[str]:
+    """The orders that MAY HAVE REACHED THE BROKER: one its door answered, or a send never answered.
+    One the desk itself refused at every asking never left it (RB-370)."""
+    asked, went = Counter[str](), set[str]()
+    for x in links(root):
+        asked[x.order_id] += 1 if x.blocker == SENDING else -1
+        went |= {x.order_id} if x.blocker in ("", Blocker.BROKER.name) else set()
+    return went | {name for name, unanswered in asked.items() if unanswered > 0}
