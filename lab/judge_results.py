@@ -105,7 +105,8 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 
 
 def _market(h: Holdings, marks: Marks) -> Figure:
-    """The lower of what is left after the market's share and after every fund held equally."""
+    """The lower of what is left after the market's share and beside every fund held
+    equally at the same risk."""
     moves = h.closes[1:] / h.closes[:-1] - 1
     over = moves - moves[:, -1:]
     lines = [judge_market.Line(r, 0, len(over) - 1) for r in over.T]

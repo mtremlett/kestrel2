@@ -1,5 +1,6 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
-market's share, and again after its own lines held equally, must each stand 2 widened errors above
+market's share, and again beside its own lines held equally at the same risk
+(`judge_market.at_equal_risk`), must each stand 2 widened errors above
 nothing, both read on the days the lines are judged. Its column is frozen in `placed()`."""
 
 from __future__ import annotations
