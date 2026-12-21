@@ -127,6 +127,7 @@ CLIENTS = {"london": 223, "us": 232}
 CLIENT = CLIENTS["london"]  #: the read-only `why` and the London run
 ROOT, HEAD = tape.RUNS_HOME, ("at", "step", "real", "pretend", "it said")
 WHOLE = "the run"
+UNSOLD = "still held"  #: how a finding of an earlier run's shares ends
 LEFT_OVER = "an earlier run's order settled"  #: its row: what it left at the broker, cancelled
 ABOVE, WAITS = Decimal("1.05"), 30  #: a stop this far above the price paid; its seconds to sell
 Wait = Callable[[float], None]  #: what lets a second pass
@@ -412,20 +413,19 @@ def _caught_up(
 
 def _left(root: Path) -> tuple[str, ...]:
     """What an earlier run's own book still holds, each said: the account is not quiet of it."""
-    return tuple(
-        f"{s}: an earlier run's own {n} still held" for s, n in book.positions(root).items()
-    )
+    held = book.positions(root)
+    return tuple(f"{s}: an earlier run's own {n} {UNSOLD}" for s, n in held.items())
 
 
 def _other(market: str, found: Sequence[str]) -> tuple[list[str], list[str]]:
-    """The findings that bar this market's run, and the orders of another client on another market's
-    lines (named in the run's record, left): a finding is by the line it opens with."""
+    """The findings that bar this market's run, and, on another market's lines, the orders of
+    another client and an earlier run's shares (named, left), each by the line it opens with."""
     away = {n for x in known() if x.venue != MARKETS[market] for n in (x.symbol, paper.own(x))}
     here = {n for x in known() if x.venue == MARKETS[market] for n in (x.symbol, paper.own(x))}
     left = [
         f
         for f in found
-        if f.endswith(clearance.NOT_OURS) and f.partition(":")[0].split()[0] in away - here
+        if f.endswith((clearance.NOT_OURS, UNSOLD)) and f.split(":")[0].split()[0] in away - here
     ]
     return [f for f in found if f not in left], left
 
@@ -439,11 +439,11 @@ def _quiet(
     root: Path, market: str, seen: tuple[placing.Paper, paper.Account, datetime], door: paper.Door
 ) -> tuple[str, tuple[str, ...], list[str]]:
     """What the earlier runs left, settled, then the account's quiet judged on this market's own
-    lines: the refusal in words (empty when quiet), what was settled, and the other market's
-    lines' orders of another client, named and left."""
+    lines: the refusal in words (empty when quiet), what was settled, and what is named and left
+    on the other market's lines."""
     broker, account, now = seen
     try:
-        settled = _settled(root, broker, door, account, now)
+        settled = _settled(root, broker, door, account, now, MARKETS[market])
     except Unsettled as unsettled:
         return f"{BARRED.format(market)}{unsettled}", (), []
     found, aside = _other(market, (*(clearance.check(root, now, door).found or ()), *_left(root)))
@@ -462,12 +462,17 @@ def _not_quiet(found: Sequence[str], settled: Sequence[str]) -> str:
 
 
 def _settled(
-    root: Path, broker: placing.Paper, door: paper.Door, account: paper.Account, now: datetime
+    root: Path,
+    broker: placing.Paper,
+    door: paper.Door,
+    account: paper.Account,
+    now: datetime,
+    venue: str,
 ) -> tuple[str, ...]:
     """What the earlier runs left at the broker, settled before anything is sent: the day's check
     comes first, so the settling sale is cleared by it (the check counts the run's own line so)."""
     clearance.check(root, now, door)
-    return tuple(settle(root, broker, door, account, now.date(), f"{now:%H%M}"))
+    return tuple(settle(root, broker, door, account, now, venue))
 
 
 def _whole(

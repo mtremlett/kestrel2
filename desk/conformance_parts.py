@@ -9,7 +9,7 @@ import random
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -39,10 +39,7 @@ TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop f
 BOUGHT = "a buy of the desk's size, a part fill if given"  #: its real fill is the pretend's too
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
 SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
-NO_FILL, NO_FILL_UNTRIED = (
-    "no fill",
-    "not tried: no fill",
-)  #: a buy the broker left unfilled, its sale
+NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfilled, its sale
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
 UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
@@ -51,20 +48,12 @@ ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its 
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
 SILENCE_AT = " (the broker did not answer in time; the question was '{}', on {})"
-BARE = (
-    "STAND UNDER NO STOP"  #: said when the last sale went unanswered after the stops were cancelled
-)
+#: said when the last sale went unanswered after the stops were cancelled
+BARE = "STAND UNDER NO STOP"
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
-DEFAULT_DRAW: tuple[int, ...] = (
-    0,
-    1,
-    1,
-    2,
-    2,
-    3,
-    3,
-)  #: the refusal, then each buy and the step that needs its fill
+#: the refusal, then each buy and the step that needs its fill
+DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 2, 2, 3, 3)
 
 
 @dataclass(frozen=True)
@@ -98,9 +87,8 @@ class Unsettled(Exception):
     """An order of an earlier run's is still working at the broker after its cancel."""
 
 
-SALE_ID = re.compile(
-    r"conf[2589]"
-)  #: the one-share sale (2), the zoo's (5), settling (8), clear-up (9)
+#: the one-share sale (2), the zoo's (5), settling (8), clear-up (9)
+SALE_ID = re.compile(r"conf[2589]")
 RUN_OF = re.compile(r"(\d{8})-\w*?conf\d([a-z]+\d+)-")  #: a run's own day and stamp in an order id
 
 
@@ -224,11 +212,17 @@ def cancel_leftovers(door: paper.Door, account: paper.Account, held: Collection[
     return []
 
 
+def _here(root: Path, venue: str) -> dict[str, int]:
+    """What the run's book holds, less the other market's lines: those its own test sells."""
+    away = {x.symbol for x in known() if x.venue != venue}
+    return {s: n for s, n in book.positions(root).items() if s not in away}
+
+
 def settle(
-    root: Path, broker: Broker, door: paper.Door, account: paper.Account, today: date, stamp: str
+    root: Path, broker: Broker, door: paper.Door, account: paper.Account, now: datetime, venue: str
 ) -> list[str]:
     """R-RUNNER-569: BEFORE A RUN SENDS, what its own earlier runs left at the broker is settled.
-    A line its own book still holds is SOLD (the sale cancels the line's stop first and puts it
+    A line of its venue its book holds is SOLD (the sale cancels the line's stop first and puts it
     back if it fails: shares are never left bare, nor left to bar every run); each other order of
     the door's own client still working in the account read is cancelled, and any fill booked to
     this run's book; what was done is said, one line each. A desk order (another client) is never
@@ -236,8 +230,8 @@ def settle(
     own check then bars the run, naming it); an order the broker will not end is raised, named:
     the run then sends nothing."""
     done, held = list[str](), book.positions(root)
-    for line in (x for x in known() if x.symbol in held):
-        name = _named(line, today, f"conf8{line.venue.lower()}{stamp}")
+    for line in (x for x in known() if x.symbol in held and x.venue == venue):
+        name = _named(line, now.date(), f"conf8{venue.lower()}{now:%H%M}")
         order = Sale(order_id_of(name), line, held[line.symbol], session=name.day)
         try:
             sold = book.send(root, broker, order, ROOM)
@@ -457,23 +451,24 @@ def _leave(side: Side, run: Plan) -> str:
         raise ValueError(f"{run.rest.order_id}: the limit was left resting at the end of the run")
     did = [f"cancelled {name}" for name in cancelled]
     book.collect(side.root, side.broker)
-    lines, strange = {x.symbol: x for x in known()}, list[str]()
-    for symbol, shares in book.positions(side.root).items():
-        if symbol not in lines:
-            strange.append(f"{symbol} {shares} held, a line the desk does not know")
-            continue
-        line = lines[symbol]
+    lines, kept = {x.symbol: x for x in known()}, book.positions(side.root)
+    odd = [s for s in kept if s not in lines]
+    strange = [f"{s} {kept[s]} held, a line the desk does not know" for s in odd]
+    for symbol, shares in kept.items():
+        line = lines.get(symbol)
+        if line is None or line.venue != run.second.line.venue:
+            continue  #: unknown, named below; or the other market's, left for its own test
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         try:
             did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
         except (TimeoutError, book.Alarm) as silent:
             if not _silence(silent):
                 raise
-            bare = ", ".join(f"{s} {n}" for s, n in book.positions(side.root).items())
+            bare = ", ".join(f"{s} {n}" for s, n in _here(side.root, line.venue).items())
             raise TimeoutError(f"{silent}; shares {BARE}: {bare}") from silent  #: no stop is left
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
-    found, held = side.check(), book.positions(side.root)
+    found, held = side.check(), _here(side.root, run.second.line.venue)
     if found or held:
         raise ValueError(f"the account is not as found: the book holds {held}; the check: {found}")
     return "; ".join(did) or PUT_BACK
