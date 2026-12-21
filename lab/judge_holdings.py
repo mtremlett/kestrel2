@@ -25,12 +25,16 @@ class Holdings(NamedTuple):
         return judge_strategies.held(self.name, self.closes)
 
     def own_book(self) -> tuple[judge_book.Book, int]:
-        """Its daily book less the cash fund's (the last line's) daily gain, and its trades: the
-        days its holdings changed."""
+        """Its daily book, the part of the account it asks no line to hold paid the cash fund's (the
+        last line's) daily gain, less that same gain on the whole account; and its trades: the days
+        its holdings changed. So cash alone comes out at nothing, a full book is paid nothing."""
         closes = self.closes
-        book = judge_book.run(closes, self.held(), BOOK_PENCE, judge_book.Costs())
+        held = self.held()
+        book = judge_book.run(closes, held, BOOK_PENCE, judge_book.Costs())
         cash = np.zeros(len(closes))
         cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
+        idle = np.zeros(len(closes))
+        idle[1:] = 1 - held[:-1].sum(axis=1) / judge_book.FULL  #: overnight, from the last close
         shares = book.held
         trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
-        return replace(book, returns=book.returns - cash), int(trades)
+        return replace(book, returns=book.returns + idle * cash - cash), int(trades)

@@ -256,28 +256,40 @@ def load_weights() -> dict[str, float]:
     for path in sorted(Path(folder).rglob("*.json")) if folder else []:
         for name, took in json.loads(path.read_text(encoding="utf-8")).items():
             seen[name] = seen.get(name, 0.0) + float(took)
-    print(f"unit shares weighed by {len(seen)} measured files" if seen else NO_WEIGHTS)
+    files = sum("::" not in name for name in seen)
+    print(f"unit shares weighed by {files} measured files" if seen else NO_WEIGHTS)
     return seen
 
 
 NO_WEIGHTS = "unit shares: no measured seconds from main, weighing by file size at 20 KB a second"
 
 
+LONG = 5.0  #: seconds from which a test is also written by its own name, for a split file's shares
+
+
 def write_seconds(report: Path, out: Path) -> None:
-    """Seconds per test file (setup, call and teardown summed) from a pytest junit report."""
+    """Seconds per test file (setup, call and teardown summed) from a pytest junit report, and per
+    test function (its cases summed) of `LONG` or more, so a split file's parts weigh their own."""
     seconds: dict[str, float] = {}
     for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
         parts = case.get("classname", "").split(".")
         if parts[:2] == ["tests", "unit"] and len(parts) > 2:
             name = f"{parts[2]}.py"
-            seconds[name] = seconds.get(name, 0.0) + float(case.get("time", "0"))
+            test = "::".join([name, *parts[3:], case.get("name", "").partition("[")[0]])
+            for key_ in (name, test):
+                seconds[key_] = seconds.get(key_, 0.0) + float(case.get("time", "0"))
+    seconds = {n: took for n, took in seconds.items() if "::" not in n or took >= LONG}
     out.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
 
 
 def _tests(path: str) -> list[str]:
-    """The node ids of a test file's test functions, those of its Test classes included."""
+    """The node ids of a test file's test functions, those of its Test classes and those it brings
+    in from another file included, as pytest collects them."""
     found: list[str] = []
     for node in ast.parse((ROOT / path).read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.ImportFrom):
+            brought = [a.asname or a.name for a in node.names]
+            found += [f"{path}::{name}" for name in brought if name.startswith("test_")]
         inner, prefix = [node], path
         if isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
             inner, prefix = node.body, f"{path}::{node.name}"
@@ -289,20 +301,35 @@ def _tests(path: str) -> list[str]:
     return found
 
 
+def _split(path: str, weight: float, seen: dict[str, float]) -> dict[str, float]:
+    """A heavy file's tests and their seconds: each its own measured ones; the seconds left over
+    shared equally by the tests with none measured (all of them, when main measured none)."""
+    tests = _tests(path)
+    known = {t: seen[k] for t in tests if (k := t.removeprefix(f"{UNIT_DIR}/")) in seen}
+    rest = max(0.0, weight - sum(known.values())) / max(1, len(tests) - len(known))
+    return {t: known.get(t, rest) for t in tests}
+
+
+#: A worker with nothing left takes tests waiting behind another's: xdist's own queue ran a
+#: share's slow tests one after another on one worker (RB-393, 21 Dec: 400 test-seconds on four
+#: workers took 214 s). It moves a test between workers, never out of the run.
+SPREAD = ["--dist", "worksteal"]
+
+
 def shard(
     command: list[str], part: int, parts: int, seen: dict[str, float] | None = None
 ) -> list[str]:
     """The unit step's command for the `part`-th of `parts` shares, slowest first, each to the
     lightest share so far: every test in exactly one share. A file stays whole unless it weighs
-    more than one share's portion; then its tests are handed out, its seconds split equally."""
+    more than one share's portion; then its tests are handed out, each at its own seconds."""
     seen = load_weights() if seen is None else seen
     files = [f.relative_to(ROOT).as_posix() for f in (ROOT / UNIT_DIR).glob("test_*.py")]
     weights = {f: seen.get(Path(f).name, (ROOT / f).stat().st_size / 20_000) for f in files}
     portion = sum(weights.values()) / parts
     for path, weight in list(weights.items()):
-        if weight > portion and (tests := _tests(path)):
+        if weight > portion and (tests := _split(path, weight, seen)):
             del weights[path]
-            weights |= dict.fromkeys(tests, weight / len(tests))
+            weights |= tests
     shares: list[list[str]] = [[] for _ in range(parts)]
     loads = [0.0] * parts
     for name in sorted(weights, key=lambda n: (-weights[n], n)):
@@ -311,7 +338,9 @@ def shard(
         loads[lightest] += weights[name]
     report = os.environ.get("KESTREL2_SECONDS_OUT")
     extra = [f"--junitxml={report}.xml"] if report else []
-    return [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])] + extra
+    return (
+        [a for c in command for a in (shares[part - 1] if c == UNIT_DIR else [c])] + SPREAD + extra
+    )
 
 
 #: The one published progress number, in docs/PLAN.md. The scenes step holds it true.
