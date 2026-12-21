@@ -7,18 +7,20 @@ just often enough to earn a known yearly Sharpe after costs, or never peeks and 
 `lab.judge_rates` counts made-up markets; this asks on the prices real strategies are judged on.
 
 `SAID_BEFOREHAND` was written on 21 Dec from RB-383's diagnosis, before these seeds were asked. RED:
-a rung refuses more true edges than stated, too few of them pass, a book earns something else than
-was planted, or a book of no skill passes or reaches a paper trial. No answer is kept, no try
-counted and no name left behind, so no planted book can be promoted or given a ticket."""
+a rung refuses more or fewer books of any kind than stated, more or fewer true edges pass, a book
+earns something else than was planted, or a book of no skill passes or reaches a paper trial. Only
+the run's day, ladder and faults are kept (`KEPT_RUNS`, read by `lab.answers_watch`): no book's
+answer is, no try counted and no name left, so no planted book can be promoted or given a ticket."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
@@ -29,7 +31,14 @@ from numpy.typing import NDArray
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import history_bars, judge_board, judge_catalogue_tries, judge_strategies, judge_tries
+from lab import (
+    history_bars,
+    judge_board,
+    judge_catalogue_tries,
+    judge_counted,
+    judge_strategies,
+    judge_tries,
+)
 from lab.judge_book import FULL
 from lab.judge_final import Silent, Verdict
 from lab.judge_holdings import Holdings
@@ -50,6 +59,7 @@ WORTH_WITHIN = 0.15  #: how far the books' mean Sharpe may stand from what was p
 BOOKS_A_KIND = 20  #: books a kind
 SEEDS = range(100, 100 + BOOKS_A_KIND)  #: never the diagnosis's own, 0-9
 WORKERS = 3
+KEPT_RUNS = Path("judge", "known_answers.jsonl")  #: each whole run's faults, under KESTREL2_DATA
 Job = tuple[str, int]
 
 
@@ -166,15 +176,26 @@ def _band(kind: str, rung: str) -> tuple[int, int]:
     return SAID_BEFOREHAND[kind].refuses.get(rung, (0, FEW_REFUSED))
 
 
-def _edge_faults(kind: str, got: Sequence[Answer]) -> Iterator[str]:
-    """What is wrong with the answers to books that have a true edge."""
-    for rung in got[0].asked:
-        no, most = sum(rung in a.refused for a in got), _band(kind, rung)[1]
+def _rung_faults(kind: str, got: Sequence[Answer]) -> Iterator[str]:
+    """Each rung outside what was stated of it, on either side; one stated and no longer asked
+    refused none."""
+    what = "true edges" if kind in WORTH else "books of no skill"
+    for rung in dict.fromkeys((*got[0].asked, *SAID_BEFOREHAND[kind].refuses)):
+        no, (least, most) = sum(rung in a.refused for a in got), _band(kind, rung)
         if no > most:
-            yield f"{rung} refuses true edges: {no} of {len(got)} {kind} books, at most {most}"
-    passed, least = sum(a.verdict is Verdict.PASSED for a in got), SAID_BEFOREHAND[kind].passes[0]
+            yield f"{rung} refuses {what}: {no} of {len(got)} {kind} books, at most {most}"
+        elif no < least:
+            yield f"{rung} lets {what} by: refused {no} of {len(got)} {kind}, at least {least}"
+
+
+def _edge_faults(kind: str, got: Sequence[Answer]) -> Iterator[str]:
+    """What is wrong with how many true edges pass, and with what they earn."""
+    passed = sum(a.verdict is Verdict.PASSED for a in got)
+    least, most = SAID_BEFOREHAND[kind].passes
     if passed < least:
         yield f"only {passed} of {len(got)} {kind} books pass, at least {least}"
+    elif passed > most:
+        yield f"{passed} of {len(got)} {kind} books pass, at most {most}"
     earned = float(np.mean([a.sharpe for a in got]))
     if not abs(earned - WORTH[kind]) <= WORTH_WITHIN:
         yield f"{kind} books earn a yearly Sharpe of {earned:.2f}: the book or the prices moved"
@@ -187,7 +208,9 @@ def faults(got: Answers) -> tuple[str, ...]:
         books = got.get(kind, ())
         if len(books) != BOOKS_A_KIND:
             out.append(f"{kind}: {len(books)} books asked, not {BOOKS_A_KIND}")
-        elif kind in WORTH:
+            continue
+        out += _rung_faults(kind, books)
+        if kind in WORTH:
             out += _edge_faults(kind, books)
         elif through := [a for a in books if a.verdict is not Verdict.REFUSED]:
             out.append(f"{len(through)} of {len(books)} books of no skill were let through")
@@ -214,7 +237,15 @@ def tell(got: Answers) -> Iterator[str]:
             f"refused {said.count(Verdict.REFUSED)}"
         )
     why = faults(got)
-    yield f"RED: {'; '.join(why)}" if why else "GREEN: every rung still knows a true edge"
+    yield f"RED: {'; '.join(why)}" if why else "GREEN: every rung answers as stated"
+
+
+def keep(data: Path, ladder: str, why: Sequence[str], at: datetime) -> None:
+    """THE ONE WRITER of `KEPT_RUNS`: a line a whole run, under the mark of the ladder it asked."""
+    path = data / KEPT_RUNS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps({"ladder": ladder, "faults": [*why], "ran": at.isoformat()}) + "\n")
 
 
 def quiet() -> None:
@@ -231,14 +262,19 @@ def quiet() -> None:
 
 
 def main(argv: list[str]) -> int:
-    """The whole check on `WORKERS` quiet processes; exits 1 when it is red."""
+    """The whole check on `WORKERS` quiet processes, its faults kept; exits 1 when it is red. A
+    ladder file changed while it ran is refused and nothing kept: no one ladder was asked."""
     if argv:
         raise SystemExit(f"python -m lab.known_answers takes nothing, not {' '.join(argv)}")
-    on = prices(history_bars.reader(Path(os.environ["KESTREL2_DATA"])), judge_board.funds())
+    data, ladder = Path(os.environ["KESTREL2_DATA"]), judge_counted.mark()
+    on = prices(history_bars.reader(data), judge_board.funds())
     with ProcessPoolExecutor(WORKERS, get_context("spawn"), initializer=quiet) as pool:
         got = answers(on, mark(), mapper=lambda one, jobs: pool.map(one, jobs))
     sys.stdout.write("\n".join(tell(got)) + "\n")
-    return 1 if faults(got) else 0
+    if judge_counted.digest(judge_counted.files()) != ladder:
+        raise SystemExit("not kept: a file of the ladder changed while it was asked")
+    keep(data, ladder, why := faults(got), datetime.now(UTC))
+    return 1 if why else 0
 
 
 if __name__ == "__main__":
