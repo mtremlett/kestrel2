@@ -433,10 +433,9 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
     whole = jb.answered("strong", up, every, closes, days)
     assert whole.final is not None and whole.words() == jb.FINAL + jb.PASSED
-    assert (
-        whole.final.size == whole.said["survival"].size * whole.said["recent"].share
-        and whole.to_come == ()
-    )
+    named = whole.said["survival"].size
+    assert named is not None and whole.to_come == ()
+    assert whole.final.size == named * whole.said["recent"].share
     trial = jb.answered("strong", high, shy, closes, days).words()
     assert trial == f"{jb.FINAL}{jb.TRIAL} (short of the mark: luck)"
     monkeypatch.undo()

@@ -255,7 +255,7 @@ def test_each_strategy_shows_its_answer_at_every_rung_that_stands_and_no_row_is_
     monkeypatch.setattr(judge, "OWNER", SHIPPED)
     whole = judge.show("t", (FOLLOW,), {"follow": RIGHT}, _yes)
     assert whole.endswith("no verdict yet")
-    assert "rungs still to come" in whole and "12 rungs" in whole
+    assert "rungs still to come" in whole and "13 rungs" in whole
 
 
 def test_the_board_names_for_each_planted_market_the_one_rung_that_must_refuse_it() -> None:
