@@ -89,9 +89,7 @@ class _Life:
         self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
-        self.planted = (
-            planted  #: a weekend's deliberate break: the name of the gap promise made wrong
-        )
+        self.planted = planted  #: a weekend's deliberate break: the promise's name, made wrong
         self.stopped = ""  #: the day the desk said it could not go on, and its words
 
     def begun(self, on: date) -> list[Line]:

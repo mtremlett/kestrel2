@@ -16,7 +16,7 @@ import os
 import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -306,3 +306,16 @@ def kept(
         written.write(json.dumps(rows))
     Path(name).replace(path)
     return known | answer
+
+
+def units(root: Path, day: date, lines: tuple[Line, ...]) -> dict[str, int]:
+    """The unit the broker prices each line in, by its symbol, read off the answers kept in the
+    desk's root and never asked: a line's newest listing kept on or before the day. A currency
+    with one unit needs none; a line no such day lists is absent, for its unit is not known."""
+    known = {x.symbol: UNITS[x.currency][0] for x in lines if len(UNITS[x.currency]) == 1}
+    for path in sorted((root / KEPT).glob("*.json"), reverse=True):
+        lacking = tuple(x for x in lines if x.symbol not in known)
+        if lacking and path.stem <= str(day):
+            listed = _load(path, lacking)[1]
+            known |= {s: x.magnifier for s, x in listed.items() if isinstance(x, Listing)}
+    return known

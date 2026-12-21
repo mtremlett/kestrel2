@@ -320,6 +320,14 @@ def _row(night: Night) -> tuple[object, ...]:
     return (*head, *night.met.values(), *money, *said)
 
 
+def _plain(life: _Life, on: date) -> None:
+    """A day with no scenario; on the weekend's break of the book's agreement, a share no
+    scenario put there is at the broker first, so the book is not the broker's."""
+    if life.planted == NO_FAULT:
+        life.pretend.inject(life.begun(on)[0].symbol, 1)
+    life.live(on)
+
+
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
@@ -345,7 +353,7 @@ def _live(life: _Life) -> None:
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()
         else:
-            life.live(on)
+            _plain(life, on)
     census.now(RECKONING)
     records, fills, reached = life.records, book.fills(life.desk), pretend.submitted()
     plain = [record for record in records if record.profit is not None]
