@@ -11,7 +11,14 @@ from lab.judge_book import FULL
 def _fund(closes: list[int]) -> list[Bar]:
     """A fund's daily bars, each high and low one either side of its close."""
     return [
-        Bar(date(2020, 1, 1) + timedelta(n), *map(Decimal, (c, c + 1, c - 1, c)), 0)
+        Bar(
+            date(2020, 1, 1) + timedelta(n),
+            Decimal(c),
+            Decimal(c + 1),
+            Decimal(c - 1),
+            Decimal(c),
+            0,
+        )
         for n, c in enumerate(closes)
     ]
 
