@@ -32,6 +32,7 @@ from lab import (
 from lab import judge_board as jb
 from lab.judge_book import FULL
 from lab.judge_final import VERDICTS
+from lab.judge_results import RESULTS
 
 EDGE, NO_WALK = "ema_cross", "donchian_breakout"  #: neither an author's rule nor the board's own
 SPELL, UP, DOWN = 250, 0.0016, -0.0012  #: each risky fund trends up, then down, a year each
@@ -79,7 +80,7 @@ def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
     """The board's rungs handed over proved, each still asked for real; nothing kept before."""
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
-    for kept in (VERDICTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
+    for kept in (VERDICTS, RESULTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
         (planted / kept).unlink(missing_ok=True)
 
 
