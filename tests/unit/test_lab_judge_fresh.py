@@ -4,7 +4,9 @@ name when they are older or do not join; the board's own prices stay frozen wher
 from __future__ import annotations
 
 import json
+import sqlite3
 from collections.abc import Sequence
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -147,3 +149,90 @@ def test_the_top_five_read_the_weather_now_and_judge_no_figure_on_it(home: Path)
     assert alone["figures"] == both["figures"]
     assert BLEND in both["figures"]
     assert judge_top.on_trial(home, DAYS[-1]) == (BLEND,)
+
+
+def _to(last: date, short: str = "") -> judge_fresh.Door:
+    """Every fund held to `last`; the one named in `short`, and its twin, a session less."""
+
+    def door(line: Line) -> Sequence[Bar]:
+        days = venues.sessions("US", date(2025, 9, 1), last)
+        return _bars(line, days[:-1] if line.symbol.removesuffix(TAG) == short else days)
+
+    return door
+
+
+@pytest.mark.parametrize(
+    ("last", "now"),
+    [
+        (date(2026, 11, 25), datetime(2026, 11, 26, 22, tzinfo=UTC)),  #: Thanksgiving: London only
+        (date(2026, 11, 25), datetime(2026, 11, 27, 17, 59, tzinfo=UTC)),  #: its half day trading
+        (date(2026, 11, 27), datetime(2026, 11, 27, 18, tzinfo=UTC)),  #: shut at one, not four
+        (date(2026, 11, 27), datetime(2026, 11, 29, 12, tzinfo=UTC)),  #: a weekend
+        (date(2026, 12, 24), datetime(2026, 12, 28, 12, tzinfo=UTC)),  #: Christmas, then a Monday
+        (date(2026, 12, 28), datetime(2026, 12, 28, 21, tzinfo=UTC)),  #: New York only
+        (date(2027, 3, 12), datetime(2027, 3, 15, 19, tzinfo=UTC)),  #: New York's clock ahead
+        (date(2027, 3, 15), datetime(2027, 3, 15, 20, tzinfo=UTC)),  #: so it shuts an hour sooner
+    ],
+)
+def test_a_holiday_or_a_half_day_is_never_read_as_stale_nor_londons_day_as_new_yorks(
+    last: date, now: datetime
+) -> None:
+    """The funds' own exchange says which session was last; one session less is still refused."""
+    assert judge_fresh.faults(_to(last), now) == ()
+    before = venues.sessions("US", date(2026, 11, 1), last)[-2]
+    said = judge_fresh.faults(_to(before), now)
+    assert len(said) == len(FUNDS)
+    assert f"the last finished session, {last}" in said[0]
+
+
+def test_one_fund_missing_its_last_bar_is_the_one_named() -> None:
+    (said,) = judge_fresh.faults(_to(DAYS[-1], short="GLD"), MONDAY)
+    assert said.startswith("GLD's prices end on 2026-12-17")
+
+
+def test_a_session_every_series_lacks_since_the_frozen_end_is_refused_by_name() -> None:
+    """The same hole in all twenty leaves no two of them apart: only the calendar can say."""
+    lost = DAYS[-4]
+    said = judge_fresh.faults(lambda ln: [b for b in _bars(ln) if b.day != lost], MONDAY)
+    assert len(said) == len(FUNDS)
+    assert f"VTI has no price for {lost}" in said[0]
+
+
+def test_pence_in_a_fund_and_its_twin_alike_are_refused() -> None:
+    """Both a hundredfold up from one day: they agree with each other, and no market does it."""
+    at = DAYS[-3]
+
+    def door(line: Line) -> Sequence[Bar]:
+        return [replace(b, close=b.close * (100 if b.day >= at else 1)) for b in _bars(line)]
+
+    assert "a unit or a split" in judge_fresh.faults(door, MONDAY)[0]
+
+
+def test_a_price_store_that_is_locked_gives_no_ticket_and_says_who_waited(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refused in words, once, not by a crash nor ten waits; the next ask, unlocked, is made."""
+    monkeypatch.setattr(bars, "WAIT", 0.05)
+    file = bars.files(home / bars.LIVE)[bars.DAILY]
+    with closing(sqlite3.connect(file, isolation_level=None)) as other:
+        other.execute("PRAGMA locking_mode = EXCLUSIVE")
+        other.execute("BEGIN EXCLUSIVE")
+        door = judge_fresh.reader(home, MONDAY)
+        (said,) = judge_fresh.faults(door, MONDAY)
+        assert "VTI's prices cannot be read now" in said
+        assert "locked" in said
+        with pytest.raises(ValueError, match=f"^{BLEND}: no paper ticket, .*locked"):
+            _make(home, door)
+        assert judge_fresh.main(home, MONDAY) == 1
+        assert "NOT FRESH" in capsys.readouterr().out
+        other.execute("ROLLBACK")
+    assert _make(home, judge_fresh.reader(home, MONDAY))
+
+
+def test_no_module_that_judges_reads_the_fresh_prices() -> None:
+    """Neither the board nor a file of the ladder reaches them, by any chain of imports: a verdict
+    on days after the frozen end would be a trial no one counted."""
+    judges = [f"lab.{path.stem}" for path in judge_counted.files()]
+    reached = {path.stem for path in judge_counted.sources(["lab.judge_board", *judges])}
+    assert "judge_board" in reached
+    assert "judge_fresh" not in reached

@@ -5,11 +5,13 @@ The board judges on prices to `ladder.END`, frozen on purpose: a later end is a 
 A ticket decides what to hold now, so it alone reads past that end, and nothing read here judges a
 strategy. The lines, units and dividends are the board's: each fund's twin with its dividends in,
 as the store holds it. The days since the frozen end are asked for a jump no market makes (a wrong
-unit, a split, a bad join) and for a dividend kept in one series and not the other."""
+unit, a split, a bad join), for a session missing by the funds' own exchange's calendar (never
+London's) and for a dividend kept in one series and not the other."""
 
 from __future__ import annotations
 
 import os
+import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -18,7 +20,7 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
-from desk import bars
+from desk import bars, venues
 from desk.lines import TAG, Line
 from desk.quality import _last_session as last_session
 from desk.store import JUMP, Bar
@@ -50,6 +52,13 @@ def _moves(series: Sequence[Bar]) -> dict[date, Decimal]:
     return {new.day: new.close / old.close for old, new in pairs if new.day >= ladder.END}
 
 
+def _gap(fund: Line, series: Sequence[Bar], last: date) -> date | None:
+    """The first day from the board's last judged one to `last` on which the series and the fund's
+    own exchange disagree that there was a session; None when there is none."""
+    due = set(venues.sessions(fund.venue, ladder.END, last))
+    return min(due ^ {bar.day for bar in series if bar.day >= ladder.END}, default=None)
+
+
 def _fund(door: Door, fund: Line, now: datetime) -> str:
     """Why one fund's prices may not be bought on; "" when they may."""
     last, moved = last_session(fund, now), []
@@ -58,14 +67,14 @@ def _fund(door: Door, fund: Line, now: datetime) -> str:
         if not held or held[-1].day != last:
             ends = f"end on {held[-1].day}, another day than" if held else "are none, not to"
             return f"{line.symbol}'s prices {ends} the last finished session, {last}"
+        if gap := _gap(fund, held, last):
+            return f"{line.symbol} has no price for {gap}, or one on a day {fund.venue} was shut"
         moves = _moves(held)
         for day, move in moves.items():
             if not 1 / JUMP < move < JUMP:
                 return f"{line.symbol}'s price jumps {move:.4f} times on {day}: a unit or a split"
         moved.append(moves)
     traded, twin = moved
-    if traded.keys() != twin.keys():
-        return f"{fund.symbol} and its twin with dividends lack each other's sessions"
     for day, move in traded.items():
         if not -ROUNDING <= twin[day] / move - 1 <= DIVIDEND:
             return f"{fund.symbol}'s dividends do not join on {day}: {twin[day] / move:.4f} times"
@@ -73,17 +82,22 @@ def _fund(door: Door, fund: Line, now: datetime) -> str:
 
 
 def faults(door: Door, now: datetime) -> tuple[str, ...]:
-    """Why no ticket may be made on these prices at `now`, a line a fund; none when one may."""
-    return tuple(why for fund in funds() if (why := _fund(door, fund, now)))
+    """Why no ticket may be made on these prices at `now`, a line a fund; none when one may. A
+    store that cannot be read (locked, or not there) is the one answer: the rest never wait too."""
+    found: list[str] = []
+    for fund in funds():
+        try:
+            why = _fund(door, fund, now)
+        except (LookupError, ValueError, OSError, sqlite3.Error) as lost:
+            return (*found, f"{fund.symbol}'s prices cannot be read now: {lost}")
+        found += [why] if why else []
+    return tuple(found)
 
 
 def main(home: Path, now: datetime) -> int:
     """Say whether the prices a paper ticket reads are fresh and whole; 1 when they are not."""
     last = last_session(funds()[0], now)
-    try:
-        found = faults(reader(home, now), now)
-    except (ValueError, FileNotFoundError) as why:  # reason: a store without a fund is the answer
-        found = (str(why),)
+    found = faults(reader(home, now), now)
     good = f"FRESH: all {len(funds())} funds, dividends in, reach {last}, the last finished session"
     bad = f"NOT FRESH, no paper ticket can be made: {'; '.join(found)}"
     sys.stdout.write(f"paper ticket prices {bad if found else good}\n")
