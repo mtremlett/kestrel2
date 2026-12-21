@@ -2,7 +2,7 @@
 
 `python -m lab.answers_watch` reads the newest kept answer of every strategy the board has judged
 and says a plain line a rung: how many it refused, and in capitals when it refused EVERY one or
-passed every one. Its last line, alone with `morning`, is for the 07:15 read; `LOOK_EXITS` its exits.
+passed every one. Its last line, alone with `morning`, is for the 07:15 read; exits: `LOOK_EXITS`.
 RED: the last run of `lab.known_answers` found a PLANTED answer wrong. NOT RUN: no such run of the
 ladder as it is now in the last day. LOOK: a rung refused every real strategy, which is no proof of
 a fault (RB-383), so nothing halts on it; its words say TELL on the first day, when those rungs
