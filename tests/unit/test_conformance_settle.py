@@ -86,11 +86,11 @@ def test_settle_never_leaves_its_own_held_line_without_a_stop(
     monkeypatch.setattr(book, "send", send)
     account = paper.Account((), (_rest("223", "7", OLD),))
     door = paper.Door(223)
-    said = conformance.settle(tmp_path, None, door, account, MON.date(), "1005")  # type: ignore[arg-type]
+    said = conformance.settle(tmp_path, None, door, account, MON, "LSE")  # type: ignore[arg-type]
     assert [(o.line.symbol, o.quantity) for o in sent] == [("SMGB", 33)]  # type: ignore[attr-defined]
     assert said == ["20261113-conf8lse1005-SMGB: sold 33 of 33 SMGB"]
     monkeypatch.setattr(book, "send", lambda *_: (_ for _ in ()).throw(Refused("gate says no")))
-    said = conformance.settle(tmp_path, None, door, account, MON.date(), "1005")  # type: ignore[arg-type]
+    said = conformance.settle(tmp_path, None, door, account, MON, "LSE")  # type: ignore[arg-type]
     assert said == ["20261113-conf8lse1005-SMGB: not sold, gate says no"]  # held, its stop kept
 
 
@@ -116,7 +116,7 @@ def test_settle_sells_its_own_leftover_on_a_day_not_yet_checked(
 
     monkeypatch.setattr(book, "send", send)
     door = paper.Door(223)
-    said = conformance._settled(root, None, door, smgb, MON)  # type: ignore[arg-type]
+    said = conformance._settled(root, None, door, smgb, MON, "LSE")  # type: ignore[arg-type]
     assert said == ("20261113-conf8lse1005-SMGB: sold 33 of 33 SMGB",)
     assert clearance.check(root, MON, door).found == ()
 
@@ -202,7 +202,7 @@ def test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_ow
 
     monkeypatch.setattr(book, "send", send)
     door = paper.Door(223)
-    sold_ = conformance._settled(root, None, door, reads["account"], MON)  # type: ignore[arg-type]
+    sold_ = conformance._settled(root, None, door, reads["account"], MON, "LSE")  # type: ignore[arg-type]
     assert sold_ == ("20261113-conf8lse1005-VUAG: sold 486 of 486 VUAG",)
     assert clearance.check(root, MON, door).found == ()
     reads["account"] = paper.Account(both[1:], ())  # the stray stays held and is named
@@ -257,7 +257,7 @@ def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account
 
     monkeypatch.setattr(book, "send", send)
     door = paper.Door(223)
-    said = conformance._settled(root, None, door, smgb, MON)  # type: ignore[arg-type]
+    said = conformance._settled(root, None, door, smgb, MON, "LSE")  # type: ignore[arg-type]
     assert said == ("20261113-conf8lse1005-SMGB: sold 1372 of 1372 SMGB",)
     assert clearance.check(root, MON, door).found == ()
 
