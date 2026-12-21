@@ -184,6 +184,28 @@ def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
+REGISTERED: dict[str, tuple[Grid, Grid]] = {}  #: a catalogue rule -> the closes it decided on and
+#: its decisions, a day by kind: the one rule being judged (`register`)
+
+
+def register(name: str, closes: Grid, decided: Grid) -> None:
+    """Keep one catalogue rule's decisions beside the closes they were made on; the rule asked
+    before it is forgotten, so no answer outlives its own judging."""
+    if decided.shape != closes.shape:
+        raise ValueError(f"{name}: its decisions are {decided.shape}, the closes {closes.shape}")
+    REGISTERED.clear()
+    REGISTERED[name] = (closes.copy(), decided)
+
+
+def _registered(name: str, closes: Grid) -> Grid:
+    """A catalogue rule's decisions on the closes it decided on, or on their first days alone (the
+    walk asks year by year, and a decision reads no later day); any other closes are refused."""
+    seen, decided = REGISTERED[name]
+    if not np.array_equal(seen[: len(closes)], closes):
+        raise ValueError(f"{name}: decided on other closes than the {closes.shape} it is asked on")
+    return decided[: len(closes)]
+
+
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision (given `dates`, a month-end rule's last
     month-end decision), the first day nothing. Without `dates` the first four decide daily until
@@ -201,6 +223,8 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         )
     if name in THE_FOUR:
         decided = THE_FOUR[name](closes)
+    elif name in REGISTERED:  #: a catalogue rule's own decisions, put here by the board (RB-351)
+        decided = _registered(name, closes)
     elif (
         dates is None
         or dates.shape != (len(closes),)
@@ -210,7 +234,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         raise ValueError(f"{name}: needs the sessions' own days, one a close, rising")
     else:
         decided = OTHER_FOUR[name](closes, dates)
-    if dates is not None and SOURCES[name].our_timing == MONTH_TURN:
+    if dates is not None and name in SOURCES and SOURCES[name].our_timing == MONTH_TURN:
         decided = _at_month_ends(decided, dates)
     return np.vstack([np.zeros((1, KINDS), dtype=np.int64), decided[:-1]])
 

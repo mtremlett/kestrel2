@@ -21,7 +21,11 @@ from lab.judge_strategies import KINDS, RISKY
 from lab.spec import Holding, Reads
 
 
-def _refusal(name: str) -> str | None:
+class Unfed(ValueError):
+    """A rule the funds' daily bars cannot feed: skipped by name, never a fault inside the rule."""
+
+
+def refusal(name: str) -> str | None:
     """Why the funds' daily bars cannot feed the rule, or None."""
     if name not in rulebook.daily():
         return "it is not a rule of the book on daily bars"
@@ -39,13 +43,13 @@ def decided(name: str, funds: Sequence[Sequence[Bar]]) -> NDArray[np.int64]:
     """A day by fund grid of basis points of the account: a ninth in each risky fund the rule is in
     after that close, the cash fund never held."""
     if len(funds) != KINDS:
-        raise ValueError(f"{name}: {len(funds)} funds, the board has {KINDS}")
-    if (why := _refusal(name)) is not None:
-        raise ValueError(f"{name} is refused: {why}")
+        raise Unfed(f"{name}: {len(funds)} funds, the board has {KINDS}")
+    if (why := refusal(name)) is not None:
+        raise Unfed(f"{name} is refused: {why}")
     held = np.zeros((len(funds[0]), KINDS), dtype=np.int64)
     for fund, bars in enumerate(funds[:RISKY]):
         if len(bars) != len(held):
-            raise ValueError(f"{name}: fund {fund} has {len(bars)} days, not {len(held)}")
+            raise Unfed(f"{name}: fund {fund} has {len(bars)} days, not {len(held)}")
         at = cell.Cell(name, LINES[0], bars[0].day, bars[-1].day)
         held[:, fund] = np.array(cell._held(at, bars), dtype=np.int64) * (FULL // RISKY)
     return held
