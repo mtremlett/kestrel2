@@ -1,12 +1,14 @@
 """judge_handoff - THE TICKETS HANDED TO THE DESK, `python -m lab.judge_handoff` (RB-388): each
-strategy that passed or is on paper trial (`judge_trial`), with the lines it holds at the last
-close, written whole as the one file the desk reads (`desk.tickets`).
+strategy that passed, is on paper trial (`judge_trial`) or is among the best five of the weather
+(`judge_top`), with the lines of its own ticket (`judge_ticket.make`) at the last
+finished session, written whole as the one file the desk reads (`desk.tickets`).
 
 A strategy holds the United States fund the board judged; the desk buys that kind's London twin
 (`universe_parts.BROAD`), which a UK retail customer may hold, and refuses by name a twin it does
-not trade. The holding is made by `judge_ticket`'s own decision, on the prices it reads. A strategy
-no longer named here has lost its standing, so the desk sells what it holds. Prices that do not end
-together leave the file as it was: the desk buys nothing on an old one. Nothing here sends."""
+not trade. A strategy no longer named here has lost its standing, so the desk sells what it holds.
+Prices a session behind, or a store that is locked (`judge_fresh.faults`), leave the file as it was:
+the desk buys nothing on an old one. So it runs when the night's price refresh has ENDED, never at a
+time of the clock. Nothing here sends."""
 
 from __future__ import annotations
 
@@ -14,13 +16,16 @@ import json
 import os
 import sys
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from desk import tickets
+from desk.book_parts import rate
 from desk.command import ROOT
 from desk.lines import Line
+from desk.orders import Refused
 from desk.store import Bar
-from lab import history_bars, judge_board, judge_ticket, judge_trial
+from lab import judge_board, judge_fresh, judge_ticket, judge_top, judge_trial
 from lab.universe_parts import BROAD
 from lab.verdict_parts import _keep
 
@@ -35,33 +40,38 @@ def _judged(_name: str) -> str:
     return tickets.DOLLARS
 
 
-def made(data: Path, door: Door) -> dict[str, object]:
-    """The file's words: the last close every fund holds, and a row for each strategy in standing
-    at it, a pass first, then a trial."""
-    funds, sound = judge_board.funds(), judge_trial.sound(data)
-    day = judge_ticket._last(door, funds)[0].day
-    tiers = zip(tickets.TIERS, (judge_trial.passed(data), judge_trial.on_trial(data)), strict=True)
+def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
+    """The file's words: the last finished session, and a row for each strategy in standing at it,
+    a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
+    (`judge_ticket.make`, sized at the dollar the desk last kept). ValueError, by name, on prices
+    not fresh or not whole, a store that is locked, a halt or a NO-GO."""
+    if found := judge_fresh.faults(door, now):
+        raise ValueError("; ".join(found))
+    root, sound = data / ROOT, judge_trial.sound(data)
+    day = judge_ticket._last(door, judge_board.funds())[0].day
+    tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
+    tier_of: dict[str, str] = {}
+    for tier, names in zip(tickets.TIERS, tiers, strict=True):
+        tier_of |= {name: tier for name in names if name not in tier_of}
     rows = []
-    for tier, name in ((tier, name) for tier, names in tiers for name in names):
-        held = judge_ticket._decided(name, door, funds, day)
-        lines = [TWIN[f.symbol] for f, weight in zip(funds, held, strict=True) if weight > 0]
+    for name, tier in tier_of.items():
+        buys = judge_ticket.make(name, door, root, rate(root, "USD", day), data, now)
+        lines = [TWIN[buy.line.symbol] for buy in buys]
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
         rows.append(row | {"judged": _judged(name)})
     return {"day": day.isoformat(), "tickets": rows}
 
 
-def hand(data: Path, door: Door) -> dict[str, object]:
+def hand(data: Path, door: Door, now: datetime) -> None:
     """Write the file into the desk's root, whole and swapped in, so the desk never reads half."""
-    words = made(data, door)
-    _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(words))
-    return words
+    _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(made(data, door, now)))
 
 
-def main(data: Path, door: Door) -> int:
+def main(data: Path, door: Door, now: datetime) -> int:
     """Hand the tickets over and say what was handed; 1, the file left as it was, when it cannot."""
     try:
-        hand(data, door)
-    except ValueError as why:
+        hand(data, door, now)
+    except (ValueError, Refused) as why:
         sys.stdout.write(f"refused: no tickets handed over: {why}\n")
         return 1
     given = tickets.handed(data / ROOT)
@@ -75,5 +85,5 @@ def main(data: Path, door: Door) -> int:
 
 
 if __name__ == "__main__":
-    home = Path(os.environ["KESTREL2_DATA"])
-    raise SystemExit(main(home, history_bars.reader(home)))
+    home, at = Path(os.environ["KESTREL2_DATA"]), datetime.now(UTC)
+    raise SystemExit(main(home, judge_fresh.reader(home, at), at))

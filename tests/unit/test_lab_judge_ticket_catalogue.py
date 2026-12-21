@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from desk import bars, day, incubation, orders, strategy, tickets, venues
+from desk import bars, book, day, incubation, orders, strategy, tickets, venues
 from desk.broker import Pretend
 from desk.command import CAPITAL, PREFLIGHTS, ROOT
 from desk.grimes import GRIMES
@@ -26,6 +26,7 @@ from lab import (
     history_bars,
     judge_catalogue,
     judge_counted,
+    judge_fresh,
     judge_handoff,
     judge_path,
     judge_rates,
@@ -156,14 +157,18 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     assert jb.PASSED in _judge(planted, EDGE).rpartition(jb.FINAL)[2]
     root = planted / ROOT
     root.mkdir()
-    judge_handoff.hand(planted, history_bars.reader(planted))
+    night = judge_path.PLANTED_NIGHT
+    door = judge_fresh.reader(planted, night)
+    rates = {"GBP": Decimal(1), "USD": FX}
+    book.record_rates(root, door(jb.funds()[0])[-1].day, rates)
+    judge_handoff.hand(planted, door, night)
     given = tickets.handed(root)
     assert [(t.strategy, t.tier) for t in given.tickets] == [(EDGE, "passed")]
     assert given.day is not None
     on = venues.sessions("LSE", given.day + timedelta(1), given.day + timedelta(9))[0]
     fifty = Decimal(50)
     saved = {x: [Bar(d, *(fifty,) * 4, 10**7) for d in (given.day, on)] for x in LINES}
-    broker, rates = Pretend(saved, {}), {"GBP": Decimal(1), "USD": FX}
+    broker = Pretend(saved, {})
     broker.open(on)
     (root / PREFLIGHTS).write_text(f"PREFLIGHT {on:%a %d %b}: READY. all.\n", encoding="utf-8")
     monkeypatch.setattr(strategy, "STRATEGIES", {})  #: the desk's own rules decide nothing here
