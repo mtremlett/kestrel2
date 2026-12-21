@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from desk import bars
-from desk.lines import TAG
+from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     feasibility,
@@ -200,10 +200,13 @@ def promoted(home: Path) -> None:
 def ticket(home: Path) -> None:
     """A paper ticket made, never sent, for the promoted candidate by the desk's own rule."""
     name, read = candidate(home).strategy, history_bars.reader(home)
-    try:  #: the planted store holds only the dividend-in twins, so they stand in for the funds
-        made = judge_ticket.make(
-            name, lambda line: read(replace(line, symbol=line.symbol + TAG)), home, PLANTED_FX
-        )
+
+    def twin(line: Line) -> Sequence[Bar]:
+        """The planted store holds only the dividend-in twins: they stand in for the funds too."""
+        return read(replace(line, symbol=line.symbol.removesuffix(TAG) + TAG))
+
+    try:
+        made = judge_ticket.make(name, twin, home, PLANTED_FX)
     except ValueError as why:
         raise Broken(f"no paper ticket for the promoted {name}: {why}", FILE_A_ROW) from why
     if not made:

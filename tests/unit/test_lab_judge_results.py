@@ -1,0 +1,91 @@
+"""RB-381: every strategy's answer, rung by rung, with its figure and mark, kept and printed."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pytest
+from numpy.typing import NDArray
+
+from lab import judge_board as jb
+from lab import judge_final, judge_path, judge_results, judge_strategies
+from lab.judge_final import Final, Said, Verdict
+from lab.judge_holdings import Holdings
+
+DAY = date(2026, 12, 21)
+OVER, AT_LEAST = {"costs", "years", "chance"}, {"market"}  #: the rest must be at most their mark
+
+
+def _meets(name: str, figure: float | None, mark: float) -> bool:
+    """Whether a told figure stands to its mark as its words say; none is a no."""
+    if figure is None:
+        return False
+    if name in OVER:
+        return figure > mark
+    return figure >= mark if name in AT_LEAST else figure <= mark
+
+
+def _closes(seed: int, drift: float) -> tuple[NDArray[np.int64], tuple[date, ...]]:
+    """Ten kinds' closes over the path's own years: random walks, the last (cash) near still."""
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.SPAN))
+    days = tuple(d for d in span if d.weekday() < 5)
+    size = (len(days), judge_strategies.KINDS)
+    steps = np.random.default_rng(seed).normal(drift, 0.01, size)
+    steps[:, -1] = 0.0001 + steps[:, -1] / 100
+    return np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64), days
+
+
+def test_every_rungs_told_figure_stands_to_its_mark_as_the_rung_itself_answers() -> None:
+    """On markets that rise, wander and fall, one fund of the last stopped dead, each
+    figure is on the side of its mark the rung's own answer says, both answers seen for most."""
+    assert set(judge_results.WORDS) == {r.name for r in jb.BOARD_RUNGS}
+    final = {judge_final.LUCK, judge_final.WALK, judge_final.SURVIVAL}
+    assert set(judge_results.FIGURES) == set(judge_results.WORDS) - final
+    seen: dict[str, set[bool]] = {name: set() for name in judge_results.FIGURES}
+    for seed, drift in ((1, 0.0006), (2, 0.0), (3, -0.0006)):
+        closes, days = _closes(seed, drift)
+        if seed == 3:
+            closes[-300:, 2] = closes[-300, 2]
+        for strategy in ("trend blend", "asset-class ranking"):
+            for rung in jb.BOARD_RUNGS:
+                if rung.name not in seen:
+                    continue
+                h = Holdings(strategy, closes, days)
+                yes = jb._asked(strategy, rung, closes, days)
+                figure, mark = judge_results.FIGURES[rung.name](h, dict(rung.marks))
+                assert yes == _meets(rung.name, figure, mark), (rung.name, figure, mark)
+                seen[rung.name].add(yes)
+    assert {n for n, answers in seen.items() if len(answers) == 2} >= {"costs", "years", "alive"}
+
+
+def test_the_table_names_each_rung_a_strategy_failed_with_its_figure_and_mark(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A strategy answered now, one answered before this table was kept (its luck figure alone on
+    file) and one answered twice, the newest alone told; the same answer again adds no line; the
+    counts of verdicts and of each rung's answers close it; a name with none kept is refused."""
+    keep = judge_results.keep
+    old = {"luck": Said(False, 1.5, 3.16), "walk": Said(True, 4.0, 3.16)}
+    at = datetime(2026, 12, 20)
+    judge_final.record(tmp_path, "old", Final(Verdict.REFUSED, ("luck",), None), old, at)
+    first: dict[str, list[object]] = {"luck": [False, 3.4, 3.87], "crash": [True, 0.1, 0.2]}
+    assert keep(tmp_path, "new", "paper trial", first, DAY, "a" * 64)
+    assert not keep(tmp_path, "new", "paper trial", first, DAY, "a" * 64)
+    untested: dict[str, list[object]] = {**first, "crash": [False, None, 0.2]}
+    assert keep(tmp_path, "new", "refused", untested, DAY, "a" * 64)
+    assert judge_results.main([], tmp_path) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "new: REFUSED; FAILED ON luck 3.4 (errors above nothing, at least 3.87), crash nothing to "
+        "read (worst fall in a named crash, at most 0.2); passed no rung; judged 2026-12-21, "
+        "ladder aaaaaaaaaaaa",
+        "old: REFUSED; FAILED ON luck 1.5 (errors above nothing, at least 3.16); passed walk "
+        "(figure not kept); judged 2026-12-20, ladder not kept",
+        "RESULTS 2 strategies: 2 refused",
+        "RUNGS crash 0 yes 1 no, luck 0 yes 2 no, walk 1 yes 0 no",
+    ]
+    assert judge_results.main(["old"], tmp_path) == 0
+    assert capsys.readouterr().out.count("\n") == 1
+    assert judge_results.main(["none"], tmp_path) == 1
+    assert capsys.readouterr().out == "refused: none has no answer kept\n"

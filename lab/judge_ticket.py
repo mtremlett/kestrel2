@@ -1,7 +1,8 @@
 """The paper ticket: a promoted board strategy's holding at the last close, made into the buys the
 desk's own sizing rule makes on the desk's own capital, kept once a day; nothing here can send.
 
-A catalogue rule's decisions are never kept by the board: they are made anew here by its name."""
+What to hold is decided on the prices the board judged, each fund's with its dividends in; the buy
+is priced at the fund's price as traded. The board keeps no decision: each is made anew here."""
 
 import json
 from collections.abc import Callable, Sequence
@@ -9,8 +10,6 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-
-import numpy as np
 
 from desk import orders
 from desk.command import CAPITAL
@@ -26,14 +25,13 @@ from lab.judge_strategies import THE_FOUR, Grid
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
 
 
-def _closes(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> tuple[Grid, list[Bar]]:
-    """The funds' closes in whole pence on the sessions all hold, and each fund's last bar."""
+def _last(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> list[Bar]:
+    """Each fund's bar as traded on the last session all of them hold."""
     read = [{b.day: b for b in door(fund)} for fund in funds]
     days = sorted(set.intersection(*(set(r) for r in read)))
     if not days:
         raise ValueError(f"the funds share no session: {', '.join(f.symbol for f in funds)}")
-    grid = np.array([[round(r[d].close * 100) for r in read] for d in days], dtype=np.int64)
-    return grid, [r[days[-1]] for r in read]
+    return [r[days[-1]] for r in read]
 
 
 def _room(weight: int) -> orders.Settings:
@@ -43,22 +41,23 @@ def _room(weight: int) -> orders.Settings:
     return orders.Settings(min(CAPITAL * weight / FULL, desk.capital / desk.holdings), holdings=1)
 
 
-def _catalogue(
-    name: str, door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line], day: date, data: Path
+def _decided(
+    name: str, door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line], day: date
 ) -> Grid:
-    """A catalogue rule's decision at `day`'s close, made anew as the board made those it judged:
-    on each fund's price with its dividends in, from the last fund's first day. Refused by name
-    unless its newest final answer kept in `data` is PASSED and those prices end on `day` too."""
-    if name not in passed_strategies(data / VERDICTS):
-        raise ValueError(f"{name}: no paper ticket, its newest answer from the board is no pass")
-    twins = [list(door(replace(fund, symbol=fund.symbol + TAG))) for fund in funds]
+    """The strategy's decision at `day`'s close, made anew as the board made those it judged: on
+    each fund's price with its dividends in, from the last fund's first day. Refused by name
+    unless those prices end on `day` too, no fund lacking a session."""
+    lines = [replace(fund, symbol=fund.symbol + TAG) for fund in funds]
+    twins = [list(door(line)) for line in lines]
     if any(not twin or twin[-1].day != day for twin in twins):
         raise ValueError(f"{name}: no paper ticket, its prices with dividends end on another day")
     start = max(twin[0].day for twin in twins)
     whole = [[b for b in twin if b.day >= start] for twin in twins]
     if any([b.day for b in twin] != [b.day for b in whole[0]] for twin in whole):
         raise ValueError(f"{name}: no paper ticket, a fund lacks a session another has")
-    decision: Grid = judge_catalogue.decided(name, whole)[-1]
+    closes = jb._whole({ln.symbol: b for ln, b in zip(lines, whole, strict=True)}, lines)
+    grid = THE_FOUR[name](closes) if name in THE_FOUR else judge_catalogue.decided(name, whole)
+    decision: Grid = grid[-1]
     return decision
 
 
@@ -73,15 +72,17 @@ def make(
     fund's share of the capital (fx: pounds per dollar), each kept once in `root`; any name but
     the board's four is refused unless it is a catalogue rule whose newest answer kept in `data`
     (`root` unless told) is a pass."""
+    if strategy not in THE_FOUR and strategy not in passed_strategies((data or root) / VERDICTS):
+        raise ValueError(
+            f"{strategy}: no paper ticket, its newest answer from the board is no pass"
+        )
     funds = jb.funds()
-    grid, last = _closes(door, funds)
-    if strategy in THE_FOUR:
-        held = THE_FOUR[strategy](grid)[-1]
-    else:
-        held = _catalogue(strategy, door, funds, last[0].day, data or root)
+    last = _last(door, funds)
+    held = _decided(strategy, door, funds, last[0].day)
+    said = strategy.replace("-", " ")  #: an order's id is day-strategy-line, read by its hyphens
     made = tuple(
         orders.size(
-            Decision(strategy, fund.symbol, bar.day, Action.BUY),
+            Decision(said, fund.symbol, bar.day, Action.BUY),
             fund,
             bar.close,
             fx,
