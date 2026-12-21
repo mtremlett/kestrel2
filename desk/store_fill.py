@@ -96,8 +96,7 @@ def firsts(home: Path) -> dict[Key, dict[str, date]]:
 
 
 def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, date | None]]:
-    """One line's owed (kind, day, frame, first day): 1h and 4h ask 30m (or roll it); 15m is asked;
-    weeklies roll from dailies."""
+    """One line's owed (kind, day, frame, first day): 1h, 4h from 30m; 15m asked; weeklies roll."""
     stale = {span for span, (_, fresh) in got.items() if not fresh}
     near = [got[s][0] for s in ("1h", "4h", "30m") if s in stale]
     out: list[tuple[int, date, str, date | None]] = []
@@ -115,8 +114,7 @@ def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, da
 
 
 def reach(got: Mapping[str, tuple[date, bool]], due: date) -> date:
-    """The last day short bars can enter: the last held daily bar's, which vouches for them, or
-    the venue's last ended session if older (a day asked before its daily is left out: 14 Dec)."""
+    """The last day short bars can enter: the last held daily's, or the venue's last session."""
     return min(due, got[DAILY][0]) if DAILY in got else due
 
 
@@ -134,8 +132,8 @@ def owed(
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
         last = reach(got, due[key[0]])
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
-        wants = [(3, d, s, d) for s, (d, _) in deep.items() if s in ("1m", FIVE, "15m")]
-        for kind, day, frame, since in _owes(got) + wants if key in given.known else ():
+        wants = {(3, d, "roll" if s in store_depth.FROM_1M else s, d) for s, (d, _) in deep.items()}
+        for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
             asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"

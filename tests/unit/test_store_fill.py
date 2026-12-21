@@ -747,3 +747,33 @@ def test_a_line_whose_current_one_minute_bars_start_short_of_their_sources_depth
     assert {w.since for w in wants if w.line == A and w.frame == "1m"} == {
         NIGHT.date() - timedelta(30)
     }
+
+
+def test_two_and_ten_minute_bars_begun_late_are_built_from_the_older_one_minute_bars_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """5QQQ, 21 Dec: ten-minute bars from 20 Nov, its one-minute bars from 29 January."""
+    rig = Rig(tmp_path)
+    rig.lines = {("US", "MMM"): A}
+    began, late = date(2026, 10, 26), date(2026, 11, 24)
+    for day in (began, late, NIGHT.date()):
+        rig.put(rig.long, "daily", A, day)
+        opened = datetime(day.year, day.month, day.day, 14, 30, tzinfo=UTC)
+        for minute in range(10):
+            rig.put(rig.hot, "1m", A, opened + timedelta(minutes=minute))
+        for span in ("2m", "10m") if day != began else ():
+            rig.put(rig.long, span, A, opened)
+    rig.put(rig.long, "1wk", A, datetime(2026, 11, 23, tzinfo=UTC))
+    rolled: list[datetime] = []
+    real = history_write.roll
+
+    def seen(path: Path, _line: object, now: datetime, since: datetime) -> int:
+        rolled.append(since)
+        return real(path, A, now, since)
+
+    monkeypatch.setattr(history_write, "roll", seen)
+    rig.run()
+
+    assert rolled and min(rolled).date() <= began, "no roll reached back to the older bars"
+    first = store_fill.firsts(rig.home)["US", "MMM"]
+    assert (first["2m"], first["10m"]) == (began, began)
