@@ -39,6 +39,7 @@ from lab import (
     judge_costs,
     judge_final,
     judge_luck,
+    judge_rung,
     judge_strategies,
     judge_tries,
     universe,
@@ -168,8 +169,8 @@ def rows(
     that made it is not asked again; with `keep`, each final answer is kept under that data folder
     by its one writer (`judge_final.record`), a "not yet" never.
 
-    `lines` are the ten kinds' lines, cash last; a line the readers leave out, or a session any
-    lacks, is refused by name, for a strategy holds every kind."""
+    `lines` are the ten kinds' lines, cash last; one left out, or lacking a session, is refused."""
+    _ladder_whole()
     read = {ln.symbol: list(door(ln)) for ln in lines}  #: each line read once
     world = judge.mend(real_world(lambda ln: read[ln.symbol], lines))
     if world.prices.shape[0] != len(lines) or np.isnan(world.prices).any():
@@ -279,7 +280,13 @@ def refuse_unasked(landed: Iterable[str], asked: Iterable[str]) -> None:
     """Turn the board red, by name, when a landed rung is left out of what it asks."""
     left = unasked(landed, asked)
     if left:
-        raise ValueError(f"the board does not ask the landed rungs: {', '.join(left)}")
+        raise Refused(f"the board does not ask the landed rungs: {', '.join(left)}")
+
+
+def _ladder_whole() -> None:
+    """Refuse to judge, by name, while a rung whose file is in `lab/` is not among those asked."""
+    landed = (m.__name__.removeprefix("lab.judge_rung_") for m in judge_rung.modules())
+    refuse_unasked(landed, (r.name for r in BOARD_RUNGS))
 
 
 def _holding(closes: NDArray[np.int64]) -> str:
@@ -402,6 +409,7 @@ def command(
     there (`rows`)."""
     if only is not None and only not in THE_FOUR:
         raise Refused(f"{only}: no such strategy, the list has {', '.join(THE_FOUR)}")
+    _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
