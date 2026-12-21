@@ -9,8 +9,8 @@ prices from this figure alone.
 
 A line that pays its dividends out is read with them in (`universe.LONDON_PAYERS`), or named when
 the store lacks them; a day priced in dollars by mistake is left out. A strategy that holds a line
-the store lacks, or with under five years of sessions that its US fund may not stand in for
-(`judge_standin`), is NOT JUDGED, that line named. The gap between the two figures is split into
+the store lacks, or with under five years of sessions, is NOT JUDGED, that line named; XMWX, too young,
+is held as four older London lines (`judge_basket`) while they stay inside a tolerance against it. The gap between the two figures is split into
 the currency, the costs and the lines' own tracking. No rung's answer and no mark is changed."""
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     judge,
+    judge_basket,
     judge_catalogue,
     judge_costs,
     judge_rung_costs,
@@ -44,6 +45,8 @@ from lab.worlds import YEAR
 
 Door = Callable[[Line], Sequence[Bar]]
 Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
+#: the one line too young to be judged, developed shares outside the US: held as the basket
+BASKET_FOR = next(ln for ln in universe.UNIVERSE if (ln.symbol, ln.venue) == ("XMWX", "LSE"))
 ENOUGH = int(LAST_YEARS * YEAR)  #: the sessions a line must hold: the years the years rung reads
 FINE = 100  #: the book is kept in hundredths of a penny, so a line of 3 pounds is not rounded off
 _DOLLAR = orders.FEES[("LSE", "USD")]
@@ -107,7 +110,6 @@ class Held:
     line: Line
     bars: Sequence[Bar]
     notes: tuple[str, ...] = ()
-    stood_in: int = 0
 
 
 def london() -> tuple[Line, ...]:
@@ -161,46 +163,57 @@ def _own(line: Line, door: Door, rates: Rates) -> Held:
     return Held(line, bars, tuple(notes))
 
 
-def _whole(line: Line, fund: Line, door: Door, rates: Rates) -> Held:
-    """The line's bars, with its US fund's before them when it has too few and the fund may stand
-    in; refused by name when it has too few still."""
-    own = _own(line, door, rates)
-    if not own.bars:
-        raise _Lacks(f"{line.symbol} holds no session")
-    if len(own.bars) >= ENOUGH:
-        return own
-    short = f"{line.symbol} holds {len(own.bars)} sessions from {own.bars[0].day}"
+def lines_of(kind: int) -> tuple[Line, ...]:
+    """The London line or lines a kind is held as: its own, or the basket for the one too young."""
+    line = london()[kind]
+    return judge_basket.LINES if line == BASKET_FOR else (line,)
+
+
+def _pounds(held: Sequence[Held], rates: Rates) -> list[dict[date, Decimal]]:
+    """Each line's closes in pounds."""
+    return [judge_standin.in_pounds(one.line, one.bars, rates) for one in held]
+
+
+def _basket_stands(held: Sequence[Held], door: Door, rates: Rates) -> str:
+    """The note of a kind held as the basket, refused with its figures when the basket is not inside
+    the tolerance against the line it stands for."""
+    own = judge_standin.in_pounds(BASKET_FOR, _own(BASKET_FOR, door, rates).bars, rates)
     try:
-        twin = door(replace(fund, symbol=fund.symbol + TAG))
-        bars, count = judge_standin.joined(line, own.bars, twin, rates)
+        fit = judge_standin.compare(own, judge_basket.worth(_pounds(held, rates)))
     except judge_standin.Outside as why:
-        raise _Lacks(f"{short}, {ENOUGH} are needed, and {why}") from why
-    if len(bars) < ENOUGH:
-        raise _Lacks(f"{short}, {len(bars)} with its US fund's, {ENOUGH} are needed")
-    return Held(line, bars, own.notes, count)
+        raise _Lacks(f"the basket for {BASKET_FOR.symbol}: {why}") from why
+    if not fit.inside():
+        raise _Lacks(f"the basket may not stand for {BASKET_FOR.symbol}, {fit.words()}")
+    named = "+".join(one.line.symbol for one in held)
+    return f"{BASKET_FOR.symbol} held as {named}, {fit.a_year:+.2%} a year from it"
 
 
-def _held(kinds: Sequence[int], door: Door, rates: Rates) -> list[Held]:
-    """Each kind's London line, refused by name when it may not be judged or ends early."""
-    lines, funds = london(), jb.funds()
-    every = [_whole(lines[kind], funds[kind], door, rates) for kind in kinds]
-    last = max(one.bars[-1].day for one in every)
-    if ended := [one.line.symbol for one in every if one.bars[-1].day != last]:
-        raise _Lacks(f"{', '.join(ended)} ends before {last}")
+def _held(kinds: Sequence[int], door: Door, rates: Rates) -> list[list[Held]]:
+    """Each kind's London line or lines, refused by name when one is lacking, too short or ends
+    before the rest."""
+    every = [[_own(line, door, rates) for line in lines_of(kind)] for kind in kinds]
+    for one in (one for kind in every for one in kind):
+        if len(one.bars) < ENOUGH:
+            since = f" from {one.bars[0].day}" if one.bars else ""
+            raise _Lacks(
+                f"{one.line.symbol} holds {len(one.bars)} sessions{since}, {ENOUGH} are needed"
+            )
+    ends = {one.line.symbol: one.bars[-1].day for kind in every for one in kind}
+    if ended := [name for name, day in ends.items() if day != max(ends.values())]:
+        raise _Lacks(f"{', '.join(ended)} ends before {max(ends.values())}")
     return every
 
 
-def _notes(held: Sequence[Held], days: Sequence[date]) -> tuple[str, ...]:
-    """What the figure rests on: every line's own notes, and each line's stand-in days in it."""
-    said = [note for one in held for note in one.notes]
-    for one in held:
-        own = one.bars[one.stood_in].day
-        if count := sum(day < own for day in days):
-            said.append(
-                f"STAND-IN: {count} of {len(days)} sessions of {one.line.symbol} are its US"
-                f" fund's, up to {own} ({count / YEAR:.1f} years)"
-            )
-    return tuple(said)
+def _spread(asks: Grid, held: Sequence[Sequence[Held]], days: Sequence[date], rates: Rates) -> Grid:
+    """Each kind's ask as its lines': a basket's shared as its parts stand that day, so its resets
+    and its every line's costs are charged in the one book."""
+    out = []
+    for ask, kind in zip(asks.T, held, strict=True):
+        if len(kind) == 1:
+            out.append(ask[:, None])
+        else:
+            out.append((ask[:, None] * judge_basket.parts(_pounds(kind, rates), days)).astype(int))
+    return np.hstack(out).astype(np.int64)
 
 
 def _days(held: Sequence[Sequence[Bar]]) -> list[date]:
@@ -269,10 +282,12 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
     if not kinds.size:
         return NotJudged("it never holds anything")
     try:
-        held = _held([int(kind) for kind in kinds], door, rates)
+        by_kind = _held([int(kind) for kind in kinds], door, rates)
+        notes = [_basket_stands(kind, door, rates) for kind in by_kind if len(kind) > 1]
+        held = [one for kind in by_kind for one in kind]
         lines, bars = [one.line for one in held], [one.bars for one in held]
         days = _days(bars)
-        asks = asked(us, decided[:, kinds], days)
+        asks = _spread(asked(us, decided[:, kinds], days), by_kind, days, rates)
         got = in_pounds(lines, bars, asks, rates)
         probe = in_pounds(lines, bars, asks // judge_rung_costs.PROBE, rates)
         funds = _on_us_funds(us, closes, decided, (days[0], days[-1]), rates)
@@ -291,7 +306,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         clears=all(judge_rung_costs.stands(book, marks) for book in (got, probe)),
         first=days[0],
         last=days[-1],
-        notes=_notes(held, days),
+        notes=(*(note for one in held for note in one.notes), *notes),
     )
 
 
@@ -323,7 +338,10 @@ def bought(
     if isinstance(got, NotJudged) or not got.clears:
         raise ValueError(f"{name}: no paper ticket, {got.words()}")
     return tuple(
-        (line, _as_traded(line, door, rates)[-1], int(weight))
-        for line, weight in zip(london(), weights, strict=True)
+        (line, _as_traded(line, door, rates)[-1], int(weight) * part // sum(parts))
+        for kind, weight in enumerate(weights)
         if weight > 0
+        for lines in (lines_of(kind),)
+        for parts in (judge_basket.WEIGHTS if len(lines) > 1 else (1,),)
+        for line, part in zip(lines, parts, strict=True)
     )

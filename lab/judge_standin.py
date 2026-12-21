@@ -1,10 +1,8 @@
-"""judge_standin - A LONDON LINE'S MISSING YEARS, STOOD IN FOR BY ITS US FUND, OR NOT AT ALL.
+"""judge_standin - WHAT MAY STAND FOR A LONDON LINE TOO YOUNG TO BE JUDGED, AND WHICH CLOSES ARE ITS.
 
-A London line begun too lately to be judged may take its kind's US fund for the years before it: the
-fund with its dividends in, turned into the line's own currency at each day's rate, on London's
-sessions only, joined to the line's first close. First the fund is measured against the line on
-the days both hold, and one outside the tolerance here is refused with its figures. A joined line
-says how many of its sessions are the fund's."""
+XMWX, developed shares outside the US, began in August 2024. What stands for it is measured against
+it on the days both hold, and refused outside the tolerance here, with its figures. The US fund EFA
+was measured first and refused; the basket of older London lines (`judge_basket`) is inside."""
 
 from __future__ import annotations
 
@@ -17,14 +15,13 @@ from statistics import median
 import numpy as np
 from numpy.typing import NDArray
 
-from desk import venues
 from desk.lines import Line
 from desk.store import Bar
 from lab.universe_parts import AGREE, YEARS
 
 #: THE TOLERANCE, written down on 21 December 2026 before any fund was measured by this file.
 APART_A_YEAR = 0.01  #: the most the two may differ in a year's return, either way
-FIT_A_DAY = 0.60  #: the least their daily moves agree: New York closes four and a half hours later
+FIT_A_DAY = 0.60  #: the least their daily moves agree
 APART_A_MONTH = 0.03  #: the most their returns may differ in the worst month
 #: and their monthly returns agree by at least `AGREE`, over at least `YEARS` years of months
 
@@ -37,15 +34,15 @@ Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
 
 
 class Outside(ValueError):
-    """A fund that may not stand in for the line, with why."""
+    """What may not stand for the line, with why."""
 
 
 @dataclass(frozen=True)
 class Fit:
-    """A US fund measured against the London line over the days both hold, in one currency."""
+    """What stands for a London line measured against it over the days both hold, in pounds."""
 
     days: int
-    a_year: float  #: the fund's yearly return less the line's
+    a_year: float  #: its yearly return less the line's
     daily: float  #: how their daily moves agree
     monthly: float  #: how their monthly returns agree
     worst: float  #: the widest month between them
@@ -82,24 +79,11 @@ def dollar_days(line: Line, held: Sequence[Bar], rates: Rates) -> tuple[date, ..
     return tuple(found)
 
 
-def _in_its_money(line: Line, fund: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:
-    """The fund's closes in the line's currency on London's sessions, none on a day with no rate."""
-    london = set(venues.sessions(line.venue, fund[0].day, fund[-1].day))
-    if line.currency == "USD":
-        return {bar.day: bar.close for bar in fund if bar.day in london}
-    return {b.day: b.close * rates[b.day] for b in fund if b.day in london and b.day in rates}
-
-
 def in_pounds(line: Line, held: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:
     """A London line's closes in pounds; a dollar line's day with no rate is left out."""
     if line.currency == "GBP":
         return {bar.day: bar.close for bar in held}
     return {bar.day: bar.close * rates[bar.day] for bar in held if bar.day in rates}
-
-
-def measure(line: Line, held: Sequence[Bar], fund: Sequence[Bar], rates: Rates) -> Fit:
-    """The fund against the line, in the line's currency, by `compare`."""
-    return compare({bar.day: bar.close for bar in held}, _in_its_money(line, fund, rates))
 
 
 def compare(mine: Mapping[date, Decimal], theirs: Mapping[date, Decimal]) -> Fit:
@@ -124,21 +108,3 @@ def compare(mine: Mapping[date, Decimal], theirs: Mapping[date, Decimal]) -> Fit
         monthly=float(np.corrcoef(months)[0, 1]),
         worst=float(np.abs(months[0] - months[1]).max()),
     )
-
-
-def joined(
-    line: Line, held: Sequence[Bar], fund: Sequence[Bar], rates: Rates
-) -> tuple[list[Bar], int]:
-    """The line's bars with the fund's before its first, scaled to meet it on the first day both
-    hold, and how many are the fund's; refused with the figures when outside the tolerance."""
-    if not (fit := measure(line, held, fund, rates)).inside():
-        raise Outside(f"its US fund may not stand in for its missing years, {fit.words()}")
-    theirs = _in_its_money(line, fund, rates)
-    meet = next(bar for bar in held if bar.day in theirs)
-    scale = meet.close / theirs[meet.day]
-    before = [
-        Bar(day, *(close * scale,) * 4, 0)
-        for day, close in sorted(theirs.items())
-        if day < held[0].day
-    ]
-    return [*before, *held], len(before)

@@ -364,6 +364,9 @@ LONDON_PAYERS = tuple(
     next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (symbol, "LSE"))
     for symbol in ("VUSA", "ISF", "IDTL", "IWDP", "ERNS")
 )
+#: Developed shares outside the US as four older London lines (`judge_basket`), each keeping its
+#: dividends in. Kept each night; not in UNIVERSE, so no study is widened.
+BASKET = _lines("LSE", "SMEA SJPA") + _lines("LSE", "CCAU", currency="USD") + _lines("LSE", "CPJ1")
 LONDON_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in LONDON_PAYERS)
 #: The archive cuts its adjusted closes a hundred times too little at each dividend of a line it
 #: quotes in pence (ISF's 55 and IWDP's 51, read 21 December 2026: 99.1 to 100.6 times, against 1.00
@@ -540,7 +543,10 @@ def nightly(
     dividends in from it, and a fund it refuses is named."""
     home = data / "grid" / "store"
     said = refresh(data / bars.LIVE, day, lines, ask, second)
-    said += keep_scored_adjusted(data, day, whole) if whole else ""
+    if whole:
+        said += keep_scored_adjusted(data, day, whole)
+        for line, park in keep(data / bars.LIVE, day, BASKET, ask).items():
+            said += f"; {line.symbol} parked: {park.reason}"
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
