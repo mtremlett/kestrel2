@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -135,8 +135,7 @@ def down_since(root: Path, known: Known, now: datetime) -> datetime | None:
 
 
 def _owed(desk: Desk, now: datetime) -> list[date]:
-    """The sessions whose record is owed, oldest first: each since the last record, today's only
-    once every venue that traded is past its auction and the store serves it (desk.held)."""
+    """Sessions whose record is owed, oldest first; today's once each venue is past its auction."""
     root, today = desk.root, now.date()
     kept = day.records(root)
     first = min((fill.day for fill in book.fills(root)), default=today)
@@ -157,8 +156,7 @@ def _owed(desk: Desk, now: datetime) -> list[date]:
 
 
 def _drill(root: Path, now: datetime) -> None:
-    """THE DAY'S DRILL of the kill switch (kill.drill), unless today's is on its record; a
-    drill that broke a promise is that error, in his words."""
+    """THE DAY'S DRILL of the kill switch (kill.drill), unless on record; a broken one is raised."""
     if (Switch.DRILLED, now.date()) not in {(to, at.date()) for at, to, _ in book.switch(root)}:
         try:
             kill.drill(root, now)
@@ -167,15 +165,10 @@ def _drill(root: Path, now: datetime) -> None:
 
 
 def _stand(root: Path, broker: placing.Paper, now: datetime) -> None:
-    """The step's first duties: a halt in force takes the working buys down (a refused cancel
-    is told, naming the orders), then the day's drill."""
+    """A halt in force takes the working buys down (a refused cancel is told), then the drill."""
     if halt.in_force(root) and (answer := broker.cancel_answer()).why:
-        _note(
-            root,
-            now,
-            "halt cancel refused",
-            f"{answer.why}; refused {list(answer.refused)}, ended {list(answer.ended)}",
-        )
+        why = f"{answer.why}; refused {list(answer.refused)}, ended {list(answer.ended)}"
+        _note(root, now, "halt cancel refused", why)
     _drill(root, now)
 
 
@@ -251,24 +244,37 @@ def _say(desk: Desk, now: datetime, known: Known) -> None:
         rsi_alarm.tell(root, desk.hot, now, post)
     except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as refused:  # a shut door
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
+    faults: list[Exception] = []
     if known.state is State.HIS:
         since = local - timedelta(hours=gateway.WAKES.hour)
-        messenger.send(root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
-    messenger.morning(root, now, known, post, desk.room.capital)
-    messenger.idle(root, now, post)
-    messenger.fills(root, now, post)
-    messenger.evening(root, now, known, post)
+        _turn(faults, messenger.send, root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
+    _turn(faults, messenger.morning, root, now, known, post, desk.room.capital)
+    _turn(faults, messenger.idle, root, now, post)
+    _turn(faults, messenger.fills, root, now, post)
+    _turn(faults, messenger.evening, root, now, known, post)
     if desk.mail:
-        messenger.summary(root, now, desk.mail)
+        _turn(faults, messenger.summary, root, now, desk.mail)
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
-        messenger.remind(root, now, post)
+        _turn(faults, messenger.remind, root, now, post)
         for note in (n for n in notes(root) if now - n.at < DAY and n.what.split()[0] != ZOO_NOTE):
-            messenger.send(root, now, f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}", note.words, post)
+            when = f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}"
+            _turn(faults, messenger.send, root, now, when, note.words, post)
+    if faults:
+        raise faults[0]
+
+
+def _turn(faults: list[Exception], tell: Callable[..., object], *what: object) -> None:
+    """One message in its own turn: a fault is kept for after the rest; a door shut twice is
+    left."""
+    if sum(isinstance(f, messenger.Undelivered) for f in faults) < 2:
+        try:
+            tell(*what)
+        except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as fault:
+            faults.append(fault)
 
 
 def _where(fault: BaseException) -> str:
-    """The innermost desk function on a failure's traceback, as module.function: no failure
-    is anonymous."""
+    """The innermost desk function on a failure's traceback, as module.function."""
     where, trace = "outside the desk", fault.__traceback__
     while trace is not None:
         module = trace.tb_frame.f_globals.get("__name__", "")
