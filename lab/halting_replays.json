@@ -1,0 +1,22 @@
+{
+"a canary bar across two sources": {
+ "code": "84af73d7600465f1",
+ "answers": {"2026-11-23": "GREEN", "2026-11-24": "GREEN", "2026-11-25": "GREEN", "2026-11-26": "GREEN", "2026-11-27": "GREEN", "2026-11-30": "GREEN", "2026-12-01": "GREEN", "2026-12-02": "GREEN", "2026-12-03": "GREEN", "2026-12-04": "GREEN", "2026-12-07": "GREEN", "2026-12-08": "GREEN", "2026-12-09": "GREEN", "2026-12-10": "GREEN", "2026-12-11": "RED", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "GREEN", "2026-12-17": "GREEN", "2026-12-18": "GREEN"},
+ "reds": {"2026-12-11": "A true gap, not a unit fault: the one second source is 2.5% above the store's close of 2MU, over the 2% mark, and above the day's whole range as the broker gave it. A thinly traded leveraged line. Buying would have halted that morning; which close is right is not settled, and #6484 names it too."}
+},
+"the order test": {
+ "code": "b270ac840758da60",
+ "answers": {"2026-11-23": "GREEN", "2026-11-24": "GREEN", "2026-11-25": "GREEN", "2026-11-26": "RED", "2026-11-27": "RED", "2026-11-30": "RED", "2026-12-01": "GREEN", "2026-12-02": "GREEN", "2026-12-03": "GREEN", "2026-12-04": "GREEN", "2026-12-07": "RED", "2026-12-08": "GREEN", "2026-12-09": "GREEN", "2026-12-10": "GREEN", "2026-12-11": "GREEN", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "GREEN", "2026-12-17": "GREEN", "2026-12-18": "GREEN"},
+ "reds": {"2026-11-26": "True: New York was shut and London's 23 runs each answered 'nothing done', so no order was tested that day.", "2026-11-27": "True: the order test's kill switch was on, then its account was not quiet, then his 14:20 'Stop paper rounds' held it; every run was not begun.", "2026-11-30": "True: all 53 runs in market hours were not begun, the paper account not being quiet, so no order was tested.", "2026-12-07": "True: every run in market hours was not begun or timed out, an order not the desk's own resting at the broker, so no order was tested."}
+},
+"the last deep run": {
+ "code": "a79d08267e3832d3",
+ "answers": {"2026-11-23": "UNKNOWN", "2026-11-24": "UNKNOWN", "2026-11-25": "UNKNOWN", "2026-11-26": "UNKNOWN", "2026-11-27": "UNKNOWN", "2026-11-30": "UNKNOWN", "2026-12-01": "UNKNOWN", "2026-12-02": "UNKNOWN", "2026-12-03": "UNKNOWN", "2026-12-04": "UNKNOWN", "2026-12-07": "UNKNOWN", "2026-12-08": "UNKNOWN", "2026-12-09": "UNKNOWN", "2026-12-10": "UNKNOWN", "2026-12-11": "GREEN", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "UNKNOWN", "2026-12-17": "UNKNOWN", "2026-12-18": "RED"},
+ "reds": {"2026-12-18": "True to the record: SimCity's own night of 21 Dec 04:55 UTC ended RED on named breaks (RB-352). This check reads that verdict and adds none; it halted buying in the live pre-flight of 21 Dec."}
+},
+"the quality record": {
+ "code": "3dee375788489c9c",
+ "answers": {"2026-11-23": "UNKNOWN", "2026-11-24": "UNKNOWN", "2026-11-25": "UNKNOWN", "2026-11-26": "UNKNOWN", "2026-11-27": "UNKNOWN", "2026-11-30": "UNKNOWN", "2026-12-01": "UNKNOWN", "2026-12-02": "UNKNOWN", "2026-12-03": "UNKNOWN", "2026-12-04": "UNKNOWN", "2026-12-07": "UNKNOWN", "2026-12-08": "UNKNOWN", "2026-12-09": "UNKNOWN", "2026-12-10": "UNKNOWN", "2026-12-11": "UNKNOWN", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "GREEN", "2026-12-17": "GREEN", "2026-12-18": "GREEN"},
+ "reds": {}
+}
+}
