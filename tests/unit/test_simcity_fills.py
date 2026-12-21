@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, book, day, intraday, restop, venues
+from desk import bars, book, day, intraday, orders, restop, venues
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
 from desk.rollup import Candle
-from desk.simcity_fills import Mismatch, Rules, replay
+from desk.simcity_fills import SCHEDULES, Mismatch, Rules, replay
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
 from rehearsal import CLEAN as SCENE  # noqa: E402  the path above comes first
@@ -33,7 +33,12 @@ def lived(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
     """The scenes' months lived at the pretend broker: the desk's own ledger and stop levels."""
-    root, pretend, began = tmp_path_factory.mktemp("desk"), Pretend(CLEAN, {}), CLEAN_FIRST
+    return _lived(tmp_path_factory.mktemp("desk"))
+
+
+def _lived(root: Path) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
+    """The months lived in the folder given, under whatever fees the orders read."""
+    pretend, began = Pretend(CLEAN, {}), CLEAN_FIRST
     for on in (s for s in SESSIONS if s > began):
         pretend.open(on)
         saved = {
@@ -86,6 +91,32 @@ def test_a_buy_made_before_the_capital_changed_replays_under_the_capital_and_pou
     found = replay(STORE, CLEAN, planted, stops, *today, capitals=capitals, kept=kept)
     named = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
     assert found[:1] == (Mismatch(*named),)
+
+
+def test_a_buy_sized_under_an_earlier_fee_schedule_replays_under_the_fees_of_its_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root-blocker row 273's last sizes, measured 20 Dec on a43f9ebd: IB1T 385 (16 Nov) was sized
+    under London's 3-pound minimum, before 5 Dec's IBKR UK Tiered of 1 pound, and replays as 386
+    under today's fees. A buy is sized again under the fee schedule of its own day; one a share
+    out is still named."""
+    today = dict(orders.FEES)
+    dearer = {k: replace(f, minimum=f.minimum + 40) for k, f in today.items()}
+    monkeypatch.setattr(orders, "FEES", dearer)
+    fills, stops = _lived(tmp_path)
+    monkeypatch.setattr(orders, "FEES", today)
+    told = replay(STORE, CLEAN, fills, stops, ROOM, RATES)
+    assert any(m.field == "size" for m in told)  #: under today's fees, the old buys read wrong
+    assert replay(STORE, CLEAN, fills, stops, ROOM, RATES, fees={CLEAN_FIRST: dearer}) == ()
+    i = next(i for i, f in enumerate(fills) if f.quantity > 0)
+    planted = [*fills[:i], replace(fills[i], quantity=fills[i].quantity + 1), *fills[i + 1 :]]
+    found = replay(STORE, CLEAN, planted, stops, ROOM, RATES, fees={CLEAN_FIRST: dearer})
+    named = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
+    assert found[:1] == (Mismatch(*named),)
+    #: the command's own table: London's least is 3 until 4 Dec, today's schedule from the 5th
+    (first, fixed), (since, tiered) = sorted(SCHEDULES.items(), key=lambda dated: dated[0])
+    assert (first, since) == (date.min, date(2026, 12, 5)) and tiered == today
+    assert {fixed["LSE", money].minimum for money in RATES} == {Decimal(3)}
 
 
 def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(

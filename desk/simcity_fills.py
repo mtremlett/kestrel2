@@ -18,11 +18,11 @@ from decimal import Decimal, localcontext
 from functools import partial
 from pathlib import Path
 
-from desk import book, command, intraday, keeper, orders, restop, strategy
+from desk import book, command, intraday, keeper, orders, orders_parts, restop, strategy
 from desk.broker import Fill
 from desk.intraday import Span
 from desk.lines import TRADED, Line
-from desk.orders import Refused, Settings
+from desk.orders import Refused, Schedule, Settings
 from desk.rollup import Candle
 from desk.store import Bar
 from desk.strategy import Action
@@ -34,6 +34,8 @@ _MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
 _RESENT = re.compile(r"-r\d+$")  #: the resend suffix of an order id
 #: The paper capital from each day on: 10,000 until his 4 Dec ruling (O233) landed on the 5th.
 CAPITALS = {date.min: Decimal(10_000), date(2026, 12, 5): command.CAPITAL}
+#: The broker's fees from each day on: the fixed plan until the Tiered one landed on the 5th.
+SCHEDULES = {date.min: orders_parts.FIXED_FEES, date(2026, 12, 5): orders.FEES}
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,11 @@ class Mismatch:
         return f"fill {self.fill}: {self.field} recorded {self.recorded}, replayed {self.replayed}"
 
 
+def _differs(f: Fill, field: str, recorded: object, replayed: object) -> list[Mismatch]:
+    """The one field of the fill the replay decides otherwise, as the list it is told in."""
+    return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
+
+
 def replay(
     sessions: Sessions,
     archive: Mapping[Line, Sequence[Bar]],
@@ -75,6 +82,7 @@ def replay(
     unjudged: list[str] | None = None,
     capitals: Mapping[date, Decimal] | None = None,
     kept: Mapping[tuple[date, str], Decimal] | None = None,
+    fees: Mapping[date, Schedule] | None = None,
     rules: Rules = UNDATED,
 ) -> tuple[Mismatch, ...]:
     """Every rule buy in fills (the ledger's order; stops are its levels, "<buy>-stop"), decided
@@ -82,15 +90,15 @@ def replay(
     from `sessions` up to its bar; a buy-back (orders.BUYBACK) must leave its line flat. `read`:
     each zoo order's decision bar close as kept (book.chains): a bar rewritten since is named, a
     five-minute buy with none kept goes to `unjudged`. Each buy is sized with its day's capital
-    (`capitals`, from each day on) and pound (`kept`); with neither, `room` and `rates`."""
+    and broker's fees (`capitals`, `fees`, from each day on) and pound (`kept`), where given."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
     for f in fills:
         name = orders.strategy_of(f.order_id)
-        sized, fx = _of_day(f.day, room, rates, capitals, kept)
+        sized, fx = _of_day(f.day, room, rates, capitals, kept, fees)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _zoo_daily(f, name, before, stops, zoo, fx, read or {}, rules)
+            found += _zoo_daily(f, name, before, stops, zoo, sized, fx, read or {}, rules)
             holders.setdefault(f.symbol, name)
         elif f.quantity > 0 and name in intraday.ZOO_RULES:
             mine = {s: h for s, h in holders.items() if s in held}
@@ -127,10 +135,13 @@ def _of_day(
     rates: Mapping[str, Decimal],
     capitals: Mapping[date, Decimal] | None,
     kept: Mapping[tuple[date, str], Decimal] | None,
+    fees: Mapping[date, Schedule] | None,
 ) -> tuple[Settings, Mapping[str, Decimal]]:
     """The room and pounds a buy of `day` was sized with; a day with no rate kept raises."""
     if capitals is not None:
         room = replace(room, capital=capitals[max(d for d in capitals if d <= day)])
+    if fees is not None:
+        room = replace(room, fees=fees[max(d for d in fees if d <= day)])
     if kept is not None:
         rates = {currency: rate for (on, currency), rate in kept.items() if on == day}
     return room, rates
@@ -147,10 +158,7 @@ def _one(
     rates: Mapping[str, Decimal],
 ) -> list[Mismatch]:
     """One buy decided again, the first field that differs told."""
-
-    def differs(field: str, recorded: object, replayed: object) -> list[Mismatch]:
-        return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
-
+    differs = partial(_differs, f)
     line = next(x for x in before if x.symbol == f.symbol)
     now = {x.symbol: bars for x, bars in before.items() if x.symbol == f.symbol}
     decided = strategy.today(now, {s: h for s, h in holders.items() if s in held and s in now})
@@ -181,17 +189,15 @@ def _zoo_daily(
     before: Mapping[Line, Sequence[Bar]],
     stops: Mapping[str, Decimal],
     zoo: Mapping[str, int],
+    room: Settings,
     rates: Mapping[str, Decimal],
     read: Mapping[str, Decimal],
     rules: Rules,
 ) -> list[Mismatch]:
     """One zoo daily buy decided again as day_zoo._zoo_buy did: the rule's own run over its line,
-    one share on the zoo's own allowance (ZOO_DAY), counted against the zoo's own holdings and
-    never the desk's five."""
-
-    def differs(field: str, recorded: object, replayed: object) -> list[Mismatch]:
-        return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
-
+    one share on the zoo's own allowance (ZOO_DAY) at `room`'s fees, counted against the zoo's
+    own holdings and never the desk's five."""
+    differs = partial(_differs, f)
     line = next(x for x in before if x.symbol == f.symbol)
     kept, last = read.get(_RESENT.sub("", f.order_id)), before[line][-1]
     if kept is not None and kept != last.close:  #: the bar before the buy was rewritten since
@@ -202,11 +208,10 @@ def _zoo_daily(
         return differs("signal", Action.BUY.name, d.action.name)
     price, fx = before[line][-1].close, rates[line.currency]
     level = orders.zoo_level(line, price, before[line])
+    own = replace(orders.ZOO_DAY, fees=room.fees)
     try:
-        order = replace(
-            orders.size(d, line, price, fx, orders.ZOO_DAY, zoo, level=level), quantity=1
-        )
-        orders.gate(order, orders.ZOO_DAY, zoo)
+        order = replace(orders.size(d, line, price, fx, own, zoo, level=level), quantity=1)
+        orders.gate(order, own, zoo)
     except Refused as refused:
         return differs("refusal", "bought", refused)
     if f.quantity != 1:
@@ -236,10 +241,7 @@ def _intraday(
     """One zoo buy decided again as bar_rounds decided it: the rule worked up its line's session
     to the bar its id names, the position read from `held`; one share, its stop the zoo's level
     of those bars. A buy whose bar, line or session is not to be found is named, never skipped."""
-
-    def differs(field: str, recorded: object, replayed: object) -> list[Mismatch]:
-        return [Mismatch(f.execution_id, field, str(recorded), str(replayed))]
-
+    differs = partial(_differs, f)
     make, moment = intraday.ZOO_RULES[name], _MOMENT.fullmatch(f.order_id)
     line = next((x for x in TRADED if x.symbol == f.symbol), None)
     if moment is None or line is None:
@@ -281,7 +283,7 @@ def _moved(
         return []
     line = next((x for x in archive if x.symbol == f.symbol), None)
     if line is None:
-        return [Mismatch(f.execution_id, "stop move", str(kept), "no bars of its line")]
+        return _differs(f, "stop move", kept, "no bars of its line")
     floor, bars = orders.stop_under(line, f.price), archive[line]
     days = [b.day for b in bars[1:]] + [b.day + timedelta(days=1) for b in bars[-1:]]
     reached = {
@@ -291,11 +293,7 @@ def _moved(
         for i, on in zip(range(len(bars)), days, strict=True)
         if bars[i].day > f.day and (seen := bars[: i + 1])
     }
-    return (
-        []
-        if kept in reached
-        else [Mismatch(f.execution_id, "stop move", str(kept), str(max(reached, default=floor)))]
-    )
+    return [] if kept in reached else _differs(f, "stop move", kept, max(reached, default=floor))
 
 
 def _lock(f: Fill, seen: Sequence[Bar], on: date, rules: Rules) -> Decimal | None:
@@ -330,6 +328,7 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         unjudged=unjudged,
         capitals=CAPITALS,
         kept=book.rates_kept(root),
+        fees=SCHEDULES,
         rules=STOP_RULES,
     )
     lines = [m.words() for m in found] + [
