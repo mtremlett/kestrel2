@@ -81,9 +81,9 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
     return seen
 
 
-def firsts(home: Path) -> dict[Key, dict[str, date]]:
-    """Each short span's first held day, in either database: how deep a line is held."""
-    spans = tuple(store_depth.HELD_BACK)
+def firsts(home: Path, also: tuple[str, ...] = ()) -> dict[Key, dict[str, date]]:
+    """Each short span's first held day (and that of each span in `also`), in either database."""
+    spans = (*store_depth.HELD_BACK, *also)
     sql = "SELECT venue, symbol, span, min(at) FROM bar WHERE span IN (%s) GROUP BY 1, 2, 3"
     out: dict[Key, dict[str, date]] = {}
     for name in (bars.LIVE, bars.HISTORY):
