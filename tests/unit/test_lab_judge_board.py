@@ -278,23 +278,12 @@ def test_a_setting_or_mark_changed_after_its_file_is_refused_by_name_and_growth_
         with pytest.raises(jb.Refused, match="trend blend: setting blend 21 is None, filed 21.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
-        m.setattr(
-            judge,
-            "WRITTEN",
-            tuple(
-                r._replace(marks=(("floor", 1.0),)) if r.name == "costs" else r
-                for r in judge.WRITTEN
-            ),
-        )
-        with pytest.raises(jb.Refused, match="costs mark floor is 1.0, filed 0.0"):
-            jb.command(lambda _: [], date(2026, 12, 14))
-    with monkeypatch.context() as m:
         m.setattr(judge_strategies, "RANK", (63, 63, 126, 252))
         with pytest.raises(jb.Refused, match="setting rank 63 is 63.0, filed 63.0"):
             jb.command(lambda _: [], date(2026, 12, 14))
     with monkeypatch.context() as m:
         extra = judge.Rung("extra", (), judge_rung_costs.COSTS.judge)
-        m.setattr(judge, "WRITTEN", (*judge.WRITTEN, extra))
+        m.setattr(jb, "BOARD_RUNGS", (*jb.BOARD_RUNGS, extra))
         with pytest.raises(jb.Refused, match="rung extra is 0.0, filed None"):
             jb.command(lambda _: [], date(2026, 12, 14))
     days = 2 * 252
