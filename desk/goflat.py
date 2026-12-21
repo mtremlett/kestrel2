@@ -1,8 +1,7 @@
-"""goflat - GO FLAT (R-RUNNER-162), a second kill level: a flag file in the desk's folder halts all
-buying and cancels the buys working (halt.stop, by "go flat", the operator's alone to lift), and
-each step then sells every line held, on a venue that is open, through the one send path and its
-gate, each side's shares under its own side's name so its own stop ends with them. Taking the
-flag away resumes nothing: only the operator's lift of that halt does. Paper only."""
+"""goflat - GO FLAT (R-RUNNER-162), a second kill level: a flag file halts all buying and cancels
+the buys working (halt.stop, by "go flat", the operator's alone to lift), and each step then sells
+every line held on an open venue through the one send path, each side's shares under its own name.
+Taking the flag away resumes nothing: only the operator's lift does. Paper only."""
 
 from __future__ import annotations
 
@@ -30,16 +29,21 @@ def state(root: Path) -> str | None:
 
 
 def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]:
-    """One step: a flag with no go-flat halt calls one; while one is in force a sale of all
-    that is held goes for every line whose venue is open. Each answer is a line of words; a line
-    that cannot be sold (refused, unprotected, no longer traded) is named, the rest still sold."""
+    """One step: a flag calls the halt; then each line held on an open venue is sold. A line not
+    sold is named; after two the broker is silent on, no more are asked."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
     if called(root) is None:
         return []
-    lines, said = {line.symbol: line for line in TRADED}, []
+    lines, said, silent = {line.symbol: line for line in TRADED}, [], 0
     for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
-        said += _held(root, broker, room, now, lines.get(symbol), symbol, shares)
+        if silent < 2:
+            try:
+                said += _held(root, broker, room, now, lines.get(symbol), symbol, shares)
+            except TimeoutError:  # before any sale went: asked again at the next step
+                silent, said = silent + 1, said + [f"{symbol}: the broker was silent: asked again"]
+        elif shares:
+            said.append(f"{symbol}: not asked, the broker is silent: asked again at the next step")
     return said
 
 
@@ -53,17 +57,14 @@ def _held(
     shares: int,
 ) -> list[str]:
     """What is said of one held line: sold, or why it was not (nothing when nothing is held)."""
-    if shares == 0:
-        return []
     if shares < 0:
         return [f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"]
+    if shares == 0:
+        return []
     if line is None:
         return [f"{symbol}: {shares} shares held, not a traded line: not sold"]
     if not venues.open_at(line.venue, now):
-        return [
-            f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, "
-            "a market that is shut: sold at its next open, no order sent"
-        ]
+        return [f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, shut"]
     before = venues.sessions(line.venue, now.date() - DAYS, now.date())[-2]  # a sale's id date
     desk = f"{before:%Y%m%d}-goflat-{symbol}"
     held = {side: book.own(root, {symbol: shares}, side).get(symbol, 0) for side in book.Side}
