@@ -722,3 +722,6 @@ Ruling taken under his standing words, "always go with recommended": "runner ops
 
 ### 2026-12-21 — two- and ten-minute bars built back from the one-minute bars (DATA)
 `store_depth.owed_back` owes 2m and 10m back to the first held one-minute day (BUILT), asked as a `roll`, no vendor question. Options: ask the vendor 60 days (rejected: the bars are already held). His 20 Dec: "all tickers need to have all timeframes complete." The data-quality-broker-silence claim gap (FAILURE_PATTERNS.md) stays the coordinator's: no lane may change that file; the backfill.py/test_backfill.py reopening is a separate card, his "always go with recommended".
+
+### 2026-12-21: a line's ask back to its depth has its own turn (data-older-bars-keep-their-own-turn)
+`desk/store_fill.py` notes a line's ask back to its source's furthest day apart from its newest-bar ask (`<line>/<span>/back`), so a newest-bar ask that fills a batch no longer marks the deeper ask done for the day. Options: one note for both (the fault: the deep ask starved); a separate note (taken). data-quality-broker-silence, ruled under his words "please always go with recommended to avoid waiting for me to attend": the pattern-15 twin naming `desk/backfill.py` is on main, so the box's files are desk/backfill.py and tests/unit/test_backfill.py, reopened from 1b68873b as its own card; no file of this change.

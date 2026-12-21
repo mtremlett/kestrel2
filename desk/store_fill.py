@@ -43,6 +43,7 @@ class Want(NamedTuple):
     line: Line
     frame: str  #: 'roll' asks nothing: it builds the 1h, 4h and weeklies
     since: date | None  #: the first day to ask
+    back: bool = False  #: the ask back to the source's furthest day, its own turn beside the newest
 
 
 @dataclass(frozen=True)
@@ -137,11 +138,11 @@ def owed(
         for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
-            asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
+            back = (kind, day, frame, since) in wants  # its own note
+            asked = notes["asked"].get(f"{name}/{frame}{'/back' * back}") == f"to {last}"
             if not rest and not asked and (frame == "roll" or day < last):
-                out.append(
-                    ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
-                )
+                want = Want(given.known[key], frame, since, back)
+                out.append(((tier, kind, -day.toordinal(), key[1]), want))
     return [want for _, want in sorted(out, key=lambda x: x[0])]
 
 
@@ -241,6 +242,7 @@ class Batch:
     spared: bool = False  #: the archive turned an ask away: it is asked no more this batch
     archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
+    back: set[tuple[Line, str]] = field(default_factory=set)  #: asked back to their depth
 
     def late(self) -> bool:
         """The batch has ended (a slow write) or is out of its time."""
@@ -346,13 +348,13 @@ class Batch:
         t["why"] = why or t["why"]
         if kind in ("empty", "refused"):  # kept by line and span with the reason and the date
             _note(self.notes, "refused", f"{line.venue}/{line.symbol}/{page.frame}", why, self.now)
-            if (
-                page.frame in archive.SHORT_REACH
-            ):  # what the broker cannot give is asked of the archive
+            if page.frame in archive.SHORT_REACH:  # what the broker cannot give: ask the archive
                 self.from_archive(page)
         if t["done"] == self.sent[cell]:
             name = f"{line.venue}/{line.symbol}/{cell.span}"
             self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
+            if (line, cell.span) in self.back:
+                self.notes["asked"][f"{name}/back"] = self.notes["asked"][name]
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
@@ -402,6 +404,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
     b = Batch(given, home, now, notes, row, units, last, until)
     b.sent.update(a.cell for a in asks)
+    b.back |= {(w.line, w.frame) for w in asked if w.back}
     try:
         given.fetch(asks, b.answer, open_, b.late)
         b.roll(wants)
@@ -411,14 +414,11 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     left = len(owed(after, due, given, notes, now.date(), first))
     row["left"], row["ended"] = left, "; ".join(b.ended)
     given.record(row)
-    more = f"; ENDED: {row['ended']}" if b.ended else ""
-    return (
-        say(after, given, row["left"])
-        + daily
-        + (
-            f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
-            f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
-            f"{row['bars']} bars landed, {row['archived']} from the archive, "
-            f"{row['unvouched']} unvouched, {row['rolled']} rolled{more}"
-        )
+    ours = (
+        f"; this batch ({small or 'full size'}): {row['pages']} pages asked, "
+        f"{row['with_bars']} with bars, {row['empty']} empty, {row['refused']} refused, "
+        f"{row['bars']} bars landed, {row['archived']} from the archive, "
+        f"{row['unvouched']} unvouched, {row['rolled']} rolled{'; ENDED: ' * bool(b.ended)}"
+        f"{row['ended']}"
     )
+    return say(after, given, row["left"]) + daily + ours
