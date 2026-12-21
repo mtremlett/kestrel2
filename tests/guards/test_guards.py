@@ -507,6 +507,69 @@ def test_no_trading_code_calls_a_model() -> None:
     assert not offenders, f"trading or research code reaches a model: {offenders}"
 
 
+#: every outside address the desk may ask, all at no charge (NS-08): a free tier of a key he holds,
+#: a public body or his phone. A new one is spending until it is shown to be free.
+FREE_HOSTS = {
+    "query1.finance.yahoo.com", "api.massive.com", "api.tiingo.com", "eodhd.com",
+    "www.alphavantage.co", "finnhub.io", "api.marketaux.com", "gnews.io",
+    "fred.stlouisfed.org", "api.stlouisfed.org", "api.bls.gov", "api.eia.gov", "apps.bea.gov",
+    "en.wikipedia.org", "api.telegram.org",
+}  # fmt: skip
+#: the packages the desk stands on, none of them a vendor's or a cloud's client
+FREE_PACKAGES = {
+    "ruff", "mypy", "pytest", "numpy", "pyarrow", "pytest-xdist", "execnet", "tzdata",
+}  # fmt: skip
+FREE_RUNNER = "ubuntu-latest"  #: GitHub's standard machine, free to a public repository
+BROKERS_OWN = "desk/t212.py"  #: a broker's account is no data vendor: one site alone, its own
+ADDRESS = re.compile(
+    r"\b(?:https?|wss?|s3|gs)://([^/\s\"'?]+)"
+    r"|[\"']((?:[\w-]+\.)+(?:com|net|org|io|co|ai|dev|cloud|app|gov|uk|eu))(?=[\"'/:])"
+)
+NAMED_ABOVE = "{HOST}"  #: a constant put in an address: its own line is judged as any other
+OPENS = re.compile(r"^\s*(?:import|from)\s+(?:urllib\.request|http\.client|socket|ssl)\b", re.M)
+
+
+def _unlisted(text: str) -> list[tuple[int, str]]:
+    """Each address in a text that is not on the free list, by its line."""
+    return [
+        (n, host)
+        for n, line in enumerate(text.splitlines(), 1)
+        for whole, bare in ADDRESS.findall(line)
+        if (host := whole or bare) not in FREE_HOSTS | {NAMED_ABOVE}
+    ]
+
+
+def _packages(text: str) -> set[str]:
+    """The packages a requirements file asks for, however each is pinned."""
+    lines = (line.partition("#")[0].strip() for line in text.splitlines())
+    return {re.split(r"[^\w.-]", line, maxsplit=1)[0].lower() for line in lines if line}
+
+
+def test_no_paid_data_or_cloud_is_reached_before_the_a_gate() -> None:
+    """NS-08: paid data and cloud hosting come only after consistent profit, so nothing is spent on
+    either while the A-GATE is open. Every address in desk/ and lab/, every package and every
+    machine the check runs on is on a list of free ones; a new one is refused by name until it is
+    shown to be free, and one that costs money waits for his words. Only the published rules'
+    citations (lab/published*.py) name other sites, and those files may open no connection."""
+    paid = {}
+    for path in _product():
+        text, name = path.read_text(encoding="utf-8"), path.relative_to(ROOT).as_posix()
+        found = _unlisted(text)
+        cites = name.startswith("lab/published") and not OPENS.search(text)
+        own = name == BROKERS_OWN and len({h.split(".", 1)[-1] for _, h in found}) == 1
+        if found and not cites and not own:
+            paid[name] = found
+    assert not paid, f"addresses not known to be free (NS-08): {paid}"
+    needs = _packages((ROOT / "requirements.txt").read_text(encoding="utf-8"))
+    assert needs <= FREE_PACKAGES, f"packages not known to be free: {needs - FREE_PACKAGES}"
+    machines = {
+        m.strip()
+        for path in sorted((ROOT / ".github/workflows").glob("*.y*ml"))
+        for m in re.findall(r"runs-on:(.*)", path.read_text(encoding="utf-8"))
+    }
+    assert machines == {FREE_RUNNER}, f"the check runs on a machine that may cost: {machines}"
+
+
 #: a test a rulebook names, and the word for a check promised but never built
 NAMED_TEST = re.compile(r"\btest_[a-z0-9_]+\b")
 UNBUILT = re.compile(r"\b" + "OW" + r"ED\b", re.IGNORECASE)

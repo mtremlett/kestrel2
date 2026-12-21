@@ -6,9 +6,9 @@ sent again. One the door did not take is an error raised, and is asked again. Th
 one SQLite file: the desk and the watch outside it are two processes, each write whole.
 
 Two messages are owed on every day a venue of the desk's trades, each by an hour on a UK
-clock inside his waking day (he sleeps 22:00 to 08:00). THE MORNING MESSAGE, owed by 08:30:
+clock (he sleeps 22:00 to 08:00). THE MORNING MESSAGE, from 05:40, owed by 05:50:
 whether anything the desk can ask before the open would stop today's orders. THE EVENING
-MESSAGE, from 21:05, owed by 21:30: fills, blocked signals, the week's cost against its net
+MESSAGE, from 21:05, owed by 21:15: fills, blocked signals, the week's cost against its net
 profit, what is held, the last day on record. One that is late still goes, until 22:00.
 
 THE ALARM ON SILENCE (`watch`), from outside the desk's process: a daily message not
@@ -95,8 +95,8 @@ class Delivery:
             raise ValueError(f"the message {self.name!r}: {self.number!r} is not Telegram's number")
 
 
-MORNING = Daily("morning", time(5, 40), time(8, 30))
-EVENING = Daily("evening", time(21, 5), time(21, 30))
+MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: alarmed in 15 (MSG-08)
+EVENING = Daily("evening", time(21, 5), time(21, 15))
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
