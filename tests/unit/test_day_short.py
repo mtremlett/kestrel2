@@ -70,6 +70,35 @@ def test_a_stray_line_withholds_the_whole_profit_but_never_the_agreeing_sides(
     assert (record.own, record.zoo) == (None, agreed.zoo), "the side that ordered the stray line"
 
 
+def test_an_order_the_desk_refused_itself_never_blanks_the_days_figure(tmp_path: Path) -> None:
+    """RB-370: a buy a halt refused never left the desk, so a stray share of its line at the broker
+    is not its doing, and the desk's figure is worked out from its own fills and closes. A send
+    never answered, or one the broker's door did not take whole, may have made the stray."""
+    bar, name = next(iter(MARKET.values()))[21], f"{DAYS[22]:%Y%m%d}-r-Z"
+    refused = book.Sent(name, 0, "a halt is in force", Blocker.HALT)
+    cut = book.Sent(name, 0, "the link was lost", Blocker.BROKER)
+    own = dict[str, Decimal | None]()
+    ways: dict[str, tuple[book.Sent | None, ...]] = {
+        "never asked": (),
+        "refused": (refused, refused),
+        "lost, then refused": (None, refused),
+        "cut, then refused": (cut, refused),
+    }
+    for way, answers in ways.items():
+        root, broker = tmp_path / way, Pretend(MARKET, {})
+        _run(root, broker, DAYS[21])
+        for answer in answers:
+            made = book.intend(root, name, ("r", "Z", DAYS[21]), bar)
+            if answer is not None:
+                book.chain(root, made, answer)
+        broker.inject("Z", 5)
+        record = _run(root, broker, DAYS[22])
+        assert (record.profit, record.mismatches) == (None, ("Z",)), f"{way}: the stray unsaid"
+        own[way] = record.own
+    assert own["never asked"] is not None and own["refused"] == own["never asked"]
+    assert own["lost, then refused"] is None and own["cut, then refused"] is None
+
+
 def test_a_day_after_a_withheld_one_tells_him_the_loss_limit_cannot_be_judged(
     tmp_path: Path,
 ) -> None:
