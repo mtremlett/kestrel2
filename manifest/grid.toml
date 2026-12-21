@@ -15,6 +15,7 @@
 "lab/trawl_resume.py" = "what a board step has judged, kept line by line beside its journal and keyed by the journal and the code, so a stopped step takes up where it was and a finished one leaves nothing"
 "lab/trawl_board.py" = "the trawl's board: of a row's settings on one line, the plateau's centre judged after costs (deflated Sharpe, yearly flag, worst fold, the desk's engine run again) or the reason there is none, written to trawl-winners.json for the ladder"
 "lab/trawl_trades.py" = "a trawl winner's own trades, made again over its line's whole stored history by its own cell, a line the store does not hold refused by name"
+"lab/trawl_books.py" = "a trawl winner's daily book: its own trades held on its line's stored closes, every cost taken, the named crashes placed on those days"
 "lab/shuffled_search.py" = "the search a winner came from, run again: the line's days in 200 shuffled orders, every cell run on each, the winner chosen as the board chooses, and the share of searches that find as much in noise"
 "lab/shadow_supertrend.py" = "the Supertrend rule for the leveraged lines as two plain holdings from hour bars: the flip filtered by the 200-bar average and left by a chandelier, and the plain flip; the rule alone, no book and no broker"
 "lab/shadow.py" = "the twenty shadow books: twenty strategies each keep a pretend £5,000 account of their own on the desk's lines, filled at the next open with every cost taken, one board of gain, trades, worst fall and first day; sends nothing to any broker and is never judged"
