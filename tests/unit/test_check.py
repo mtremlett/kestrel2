@@ -162,8 +162,12 @@ def test_a_split_files_tests_weigh_their_own_measured_seconds_and_none_is_lost(
     assert sorted(first + second) == [f"{path}::{t}" for t in names], "a test lost or doubled"
     assert f"{path}::test_0" in first and f"{path}::test_1" in second, "the two long ones parted"
     assert len(second) == 5, f"the four short tests (2 s each) go to the lighter share: {second}"
-    command = check.shard(["pytest", check.UNIT_DIR, "-n", "auto"], 1, 2, seen)
-    assert command[-2:] == ["--dist", "worksteal"], "a share's idle workers take waiting tests"
+    for report in ("", str(tmp_path / "seconds.json")):  # his PC sets none; GitHub's step does
+        monkeypatch.setenv("KESTREL2_SECONDS_OUT", report)
+        command = check.shard(["pytest", check.UNIT_DIR, "-n", "auto"], 1, 2, seen)
+        at = command.index("--dist")
+        assert command[at + 1] == "worksteal", "a share's idle workers take waiting tests"
+        assert command[at + 2 :] == ([f"--junitxml={report}.xml"] if report else [])
 
 
 def test_every_file_lands_in_exactly_one_share_across_parts() -> None:
@@ -185,6 +189,63 @@ def test_every_test_pytest_collects_is_one_a_split_files_shares_hand_out() -> No
     named = [t for f in _unit_files() for t in check._tests(f)]
     assert len(named) == len(set(named)), "a test named twice"
     assert set(named) == collected, f"differ: {sorted(set(named) ^ collected)}"
+
+
+def _gate(monkeypatch: pytest.MonkeyPatch, paths: list[str]) -> list[str]:
+    """Every unit test a pull request of these changed paths runs on GitHub, all shares together,
+    through check.py's own command line; a whole file is its tests."""
+    asked: list[check.Step] = []
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    monkeypatch.delenv("KESTREL2_SECONDS_OUT", raising=False)
+    monkeypatch.setattr(check, "changed", lambda: paths)
+    monkeypatch.setattr(check, "_steps", lambda steps, _: asked.extend(steps))
+    for part in range(1, 17):
+        check.main(["--only", "unit", "--shard", f"{part}/16"])
+    args = [a for _, command in asked for a in command if a.startswith("tests/")]
+    return sorted(t for a in args for t in ([a] if "::" in a else check._tests(a)))
+
+
+def _every_test() -> list[str]:
+    return sorted(t for f in _unit_files() for t in check._tests(f))
+
+
+@pytest.mark.parametrize("path", ["desk/no_test_names_me.py", "check.py", "tests/unit/conftest.py"])
+def test_a_pull_request_runs_every_unit_test_even_when_none_is_named_for_the_changed_file(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Premortem 1 (RB-393), a changed file whose tests are not selected: --changed finds none for
+    these paths, and GitHub's shares select nothing, so each test still runs, once."""
+    assert check.changed_tests([path]) == [], "the path must be one the inner loop misses"
+    assert _gate(monkeypatch, [path]) == _every_test()
+
+
+def test_no_kept_pass_and_no_stale_seconds_take_a_test_out_of_a_pull_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Premortem 2 (RB-393), a stale cached pass: with the changed file kept as passed here, and
+    main's seconds naming a test long gone and weighing a split file's own at nothing, GitHub's
+    shares still run each test once. Seconds order the tests; they never drop one."""
+    files = _unit_files()
+    passed = tmp_path / "passed.json"
+    passed.write_text(json.dumps({files[0]: check.key(files[0])}), encoding="utf-8")
+    monkeypatch.setattr(check, "PASSED", passed)
+    heavy = Path(files[0]).name
+    own = {t.removeprefix("tests/unit/"): 0.0 for t in check._tests(files[0])}
+    stale = {heavy: 9000.0, **own, f"{heavy}::test_gone": 900.0, "test_gone.py": 900.0}
+    (tmp_path / "weights").mkdir()
+    (tmp_path / "weights" / "main.json").write_text(json.dumps(stale), encoding="utf-8")
+    monkeypatch.setenv("KESTREL2_WEIGHTS", str(tmp_path / "weights"))
+    assert _gate(monkeypatch, [files[0]]) == _every_test()
+
+
+@pytest.mark.parametrize("path", ["BUDGET.json", "manifest/money.toml", "tests/unit/rows.csv"])
+def test_a_changed_data_file_runs_every_unit_test_on_a_pull_request(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Premortem 3 (RB-393), a test that depends on a data file: no import names one, so --changed
+    cannot see its readers; GitHub runs every test. Only docs/*.md alone runs its readers."""
+    assert _gate(monkeypatch, [path]) == _every_test()
+    assert _gate(monkeypatch, ["docs/PLAN.md", path]) == _every_test()
 
 
 def test_the_measured_seconds_come_from_the_files_the_shards_wrote(
