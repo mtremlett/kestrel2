@@ -90,9 +90,21 @@ def _in_its_money(line: Line, fund: Sequence[Bar], rates: Rates) -> dict[date, D
     return {b.day: b.close * rates[b.day] for b in fund if b.day in london and b.day in rates}
 
 
+def in_pounds(line: Line, held: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:
+    """A London line's closes in pounds; a dollar line's day with no rate is left out."""
+    if line.currency == "GBP":
+        return {bar.day: bar.close for bar in held}
+    return {bar.day: bar.close * rates[bar.day] for bar in held if bar.day in rates}
+
+
 def measure(line: Line, held: Sequence[Bar], fund: Sequence[Bar], rates: Rates) -> Fit:
-    """The fund against the line on every day both hold; refused on too few months to tell."""
-    mine, theirs = {bar.day: bar.close for bar in held}, _in_its_money(line, fund, rates)
+    """The fund against the line, in the line's currency, by `compare`."""
+    return compare({bar.day: bar.close for bar in held}, _in_its_money(line, fund, rates))
+
+
+def compare(mine: Mapping[date, Decimal], theirs: Mapping[date, Decimal]) -> Fit:
+    """One series of closes against another on every day both hold, in one currency; refused on too
+    few months to tell."""
     days = sorted(mine.keys() & theirs.keys())
     ends = [a for a, b in zip(days, days[1:], strict=False) if a.month != b.month] + days[-1:]
     if len(ends) <= 12 * YEARS:
