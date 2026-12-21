@@ -42,10 +42,12 @@ FRESH = """
 import sys
 from decimal import Decimal
 from pathlib import Path
-from lab import history_bars, judge_ticket, promotion
+from lab import judge_fresh, judge_path, judge_ticket, promotion
 home, name, plan = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 (one,) = promotion.graduates(plan, home)
-made = judge_ticket.make(one.strategy, history_bars.reader(home), home, Decimal("0.8"))
+after = judge_path.AFTER
+door = judge_fresh.reader(home, after)
+made = judge_ticket.make(one.strategy, door, home, Decimal("0.8"), now=after)
 print("MADE", len(made))
 """
 
@@ -110,7 +112,7 @@ def _no_ticket(home: Path, name: str) -> None:
     with pytest.raises(ValueError, match=name):
         promotion.graduates(_plan(name), home)
     with pytest.raises(ValueError, match=f"^{name}: no paper ticket, "):
-        judge_ticket.make(name, history_bars.reader(home), home, FX)
+        judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.AFTER)
     assert not (home / judge_ticket.TICKETS).exists()
 
 
@@ -175,7 +177,7 @@ def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
         return door(line)[:-1] if line.symbol.endswith(TAG) else door(line)
 
     with pytest.raises(ValueError, match=f"{EDGE}: no paper ticket, .* another day"):
-        judge_ticket.make(EDGE, behind, planted, FX)
+        judge_ticket.make(EDGE, behind, planted, FX, now=judge_path.AFTER)
 
 
 def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:

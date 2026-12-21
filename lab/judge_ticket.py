@@ -4,13 +4,14 @@ desk's own sizing rule makes on the desk's own capital, kept once a day; nothing
 A strategy that passed is sized as the desk sizes its own; one on paper trial (`judge_trial`),
 or among the best five of the weather now (`judge_top`), buys one share a line. None gets one while
 a halt is in force or the last pre-flight was a NO-GO.
-What to hold is decided on the prices the board judged, each fund's with its dividends in; the buy
-is priced at the fund's price as traded. The board keeps no decision: each is made anew here."""
+What to hold is decided on the board's own series, each fund's with its dividends in, read up to
+the last finished session (`judge_fresh.reader`), and refused by name when older; the buy is priced
+at the fund's price as traded. The board keeps no decision: each is made anew here."""
 
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_top, judge_trial
+from lab import judge_catalogue, judge_fresh, judge_top, judge_trial
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
@@ -81,13 +82,17 @@ def make(
     root: Path,
     fx: Decimal,
     data: Path | None = None,
+    now: datetime | None = None,
 ) -> tuple[orders.Order, ...]:
     """The buys of `strategy`'s holding at the last close, each kept once in `root`: for one whose
     newest answer kept in `data` (`root` unless told) is a pass, sized as the desk sizes its own on
     each fund's share of the capital (fx: pounds per dollar); for one on paper trial, one share a
-    line of that same order. Any other name is refused, and every name while buying is stopped."""
+    line of that same order. Any other name is refused, and every name while buying is stopped or
+    the prices are not those of the last session finished by `now` (the clock's, unless told)."""
     if why := _stopped(root):
         raise ValueError(f"{strategy}: no paper ticket, {why}")
+    if found := judge_fresh.faults(door, now or datetime.now(UTC)):
+        raise ValueError(f"{strategy}: no paper ticket, {found[0]}")
     data, funds = data or root, jb.funds()
     last = _last(door, funds)
     passed = strategy in judge_trial.passed(data)
