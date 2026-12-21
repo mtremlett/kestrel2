@@ -60,6 +60,7 @@ class Handed:
     day: date | None
     tickets: tuple[Ticket, ...]
     newest: Mapping[str, Mapping[str, object]]
+    no_buys: str = ""  #: why its lines were handed over for the sales alone; "" when tickets
 
 
 NONE_HANDED = Handed(None, (), {})
@@ -106,7 +107,9 @@ def handed(root: Path) -> Handed:
         names = Counter(t.strategy for t in made)
         if twice := [name for name, n in names.items() if n > 1]:
             raise ValueError(f"{twice} named twice")
-        return Handed(date.fromisoformat(kept["day"]), made, _newest(root, set(names)))
+        if not isinstance(no_buys := kept.get("no_buys", ""), str):
+            raise TypeError(f"no buys, for {no_buys!r}")
+        return Handed(date.fromisoformat(kept["day"]), made, _newest(root, set(names)), no_buys)
     except (KeyError, TypeError, ValueError) as wrong:
         raise ValueError(f"{path}: {wrong!r}") from wrong
 
@@ -146,6 +149,8 @@ def _stopped(root: Path, given: Handed, day: date, room: Settings) -> tuple[str,
     if given.day != (last := _closes(day)[-1]):
         words = f"its ticket was decided on the close of {given.day}, the last is {last}"
         return words, Blocker.UNREAD
+    if given.no_buys:
+        return f"no ticket was made for it, {given.no_buys}", Blocker.GATE
     stands = day_parts.standing(root, day)  #: the desk's own loss stops these as it stops its buys
     why = _unready(root, day) or loss_limit(stands, room.capital, room.day_loss, room.week_loss)
     why = why or fall_limit(stands, room.capital, room.peak_fall)

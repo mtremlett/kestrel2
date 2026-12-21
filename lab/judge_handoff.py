@@ -43,23 +43,30 @@ def _judged(_name: str) -> str:
 def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
     """The file's words: the last finished session, and a row for each strategy in standing at it,
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
-    (`judge_ticket.make`, sized at the dollar the desk last kept). ValueError, by name, on prices
-    not fresh or not whole, a store that is locked, a halt or a NO-GO."""
+    (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
+    (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
+    so the desk sells what a strategy has left. ValueError, by name, on prices not fresh or not
+    whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
-    root, sound = data / ROOT, judge_trial.sound(data)
-    day = judge_ticket._last(door, judge_board.funds())[0].day
+    root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
+    day, no_buys = judge_ticket._last(door, funds)[0].day, judge_ticket._stopped(data / ROOT) or ""
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
     tier_of: dict[str, str] = {}
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
         tier_of |= {name: tier for name in names if name not in tier_of}
     rows = []
     for name, tier in tier_of.items():
-        buys = judge_ticket.make(name, door, root, rate(root, "USD", day), data, now)
-        lines = [TWIN[buy.line.symbol] for buy in buys]
+        if no_buys:
+            held = zip(funds, judge_ticket._decided(name, door, funds, day), strict=True)
+            wanted = [fund for fund, weight in held if weight > 0]
+        else:
+            fx = rate(root, "USD", day)
+            wanted = [buy.line for buy in judge_ticket.make(name, door, root, fx, data, now)]
+        lines = [TWIN[line.symbol] for line in wanted]
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
         rows.append(row | {"judged": _judged(name)})
-    return {"day": day.isoformat(), "tickets": rows}
+    return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}
 
 
 def hand(data: Path, door: Door, now: datetime) -> None:
@@ -80,6 +87,7 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
+    told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
 

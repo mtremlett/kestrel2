@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -16,7 +19,7 @@ from test_lab_judge_trial import AFTER, BLEND, _answer, _count, _door
 from desk import bars, book, day, halt, strategy, tickets, venues
 from desk.broker import Pretend
 from desk.command import PREFLIGHTS, ROOT
-from desk.lines import LINES, Line
+from desk.lines import LINES, TAG, Line
 from desk.orders import Settings
 from desk.store import Bar
 from lab import (
@@ -25,6 +28,7 @@ from lab import (
     judge_fresh,
     judge_handoff,
     judge_results,
+    judge_ticket,
     judge_top,
 )
 from lab.judge_final import Verdict
@@ -122,15 +126,82 @@ def test_a_stale_store_and_a_locked_one_hand_nothing_over_by_name_and_the_next_r
     assert tickets.handed(root).day == date(2026, 12, 18)
 
 
-def test_a_halted_desk_is_handed_nothing_new(
-    home: Path, capsys: pytest.CaptureFixture[str]
+def _until(last: date, falls: date) -> judge_fresh.Door:
+    """The planted funds held to `last`, US shares fallen by a third from the day `falls`."""
+
+    def door(line: Line) -> Sequence[Bar]:
+        read = list(_door(line))
+        for on in venues.sessions("US", DAY + timedelta(1), last):
+            read.append(replace(read[-1], day=on))
+        if line.symbol.removesuffix(TAG) != judge_board.funds()[0].symbol:
+            return read
+        return [replace(b, close=b.close * 2 / 3) if b.day >= falls else b for b in read]
+
+    return door
+
+
+def test_a_halt_of_several_sessions_never_delays_a_sale(
+    home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The ticket's own refusal (judge_ticket.make), said by name."""
+    """RB-387: a halt stops buys, never exits. Bought on Monday, halted that night: each night's
+    file is still written, the share is kept while its strategy holds the line and sold in the
+    session after it leaves, and no line is bought."""
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
     _answer(home, Verdict.PASSED)
-    halt.call(home / ROOT, AFTER, "stopped")
-    assert judge_handoff.main(home, _door, AFTER) == 1
-    assert "a halt is in force" in capsys.readouterr().out
-    assert not (home / ROOT / tickets.TICKETS_ON).exists()
+    root, falls = home / ROOT, date(2026, 10, 28)
+    days = venues.sessions("LSE", DAY, date(2026, 10, 30))
+    vusa = next(x for x in LINES if x.symbol == "VUSA")
+    held = [Bar(d, *(Decimal(50),) * 4, 10**7) for d in days]
+    broker, rates = Pretend({vusa: held}, {}), {"GBP": Decimal(1), "USD": Decimal("0.8")}
+    done = dict[date, list[tuple[str, int]]]()
+    for before, on in pairwise(days):
+        night = datetime(on.year, on.month, on.day, 3, tzinfo=UTC)
+        assert judge_handoff.main(home, _until(before, falls), night) == 0
+        given = tickets.handed(root)
+        assert (given.day, given.no_buys != "") == (before, on > days[1])
+        broker.open(on)
+        with (root / PREFLIGHTS).open("a", encoding="utf-8") as out:
+            out.write(f"PREFLIGHT {on:%a %d %b}: READY. all.\n")
+        saved = {vusa: [b for b in held if b.day < on]}
+        room = Settings(Decimal(234_000))
+        sent = day.trade(root, saved, broker, room, on, rates, handed=given)
+        done[on] = [(s.order_id, s.filled) for s in sent if s.filled]
+        if on == days[1]:
+            halt.call(root, night, "stopped")
+    bought, sold = (f"{d:%Y%m%d}-inc_board trend blend-VUSA" for d in (days[0], falls))
+    want: dict[date, list[tuple[str, int]]] = {on: [] for on in days[1:]} | {
+        days[1]: [(bought, 1)],
+        days[4]: [(sold, 1)],
+    }
+    assert done == want
+    assert broker.holdings() == broker.stops() == ()
+    assert len(halt.in_force(root)) == 1
+
+
+def test_a_buy_left_out_under_a_halt_is_named_and_not_made_once_the_halt_is_lifted(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The file made under a halt holds no made ticket: the next night's does."""
+    monkeypatch.setattr(strategy, "STRATEGIES", {})
+    _answer(home, Verdict.PASSED)
+    root, on = home / ROOT, venues.sessions("LSE", DAY + timedelta(1), DAY + timedelta(9))[0]
+    called = halt.call(root, AFTER, "stopped")
+    assert judge_handoff.main(home, _door, AFTER) == 0
+    assert "no buy of these goes: a halt is in force" in capsys.readouterr().out
+    assert not (root / judge_ticket.TICKETS).exists()
+    halt.lift(root, called, AFTER, "over")
+    vusa = next(x for x in LINES if x.symbol == "VUSA")
+    held = [Bar(d, *(Decimal(50),) * 4, 10**7) for d in (DAY, on)]
+    broker = Pretend({vusa: held}, {})
+    broker.open(on)
+    rates = {"GBP": Decimal(1), "USD": Decimal("0.8")}
+    given, room = tickets.handed(root), Settings(Decimal(234_000))
+    (one,) = day.trade(root, {vusa: held[:1]}, broker, room, on, rates, handed=given)
+    assert one.filled == 0
+    assert "a halt is in force" in str(one.reason)
+    assert broker.submitted() == ()
+    named = [b.order_id for listed in halt.morning(root, on).values() for b in listed]
+    assert one.order_id in named
 
 
 def test_one_of_the_weathers_best_five_is_handed_over_after_the_passes(
