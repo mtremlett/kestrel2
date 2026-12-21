@@ -189,3 +189,26 @@ def test_one_world_is_lived_from_its_seed_alone_and_hands_back_an_account_that_c
     crossed = [pickle.loads(pickle.dumps(a)) for a in accounts]  # noqa: S301 - our own bytes
     assert all(isinstance(a, Account) for a in crossed) and crossed == accounts
     assert night(NOW, crossed, SHORT) == replace(whole, alarms=())
+
+
+def test_the_nights_worlds_are_lived_by_spawned_processes_across_cores_and_give_the_same_night(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The 19 Dec deep night of forty worlds ran out of its time, lived one after another in one
+    process. Given cores, the worlds are lived in a pool started the one way on every machine
+    (spawn, pattern 5), and the night is the night lived one by one."""
+    import concurrent.futures as futures  # noqa: PLC0415 - the pool the command must open
+
+    opened: list[str] = []
+    real = futures.ProcessPoolExecutor.__init__
+
+    def spy(self: futures.ProcessPoolExecutor, *args: Any, **kwargs: Any) -> None:
+        context = kwargs.get("mp_context")
+        opened.append("none" if context is None else context.get_start_method())
+        real(self, *args, **kwargs)
+
+    monkeypatch.setattr(futures.ProcessPoolExecutor, "__init__", spy)
+    alone = simcity.run(tmp_path / "alone", SHORT, ROOM, RATES, NOW, worlds=(0, 1), cores=1)
+    assert opened == []  #: one core lives the worlds here, as before
+    apart = simcity.run(tmp_path / "apart", SHORT, ROOM, RATES, NOW, worlds=(0, 1), cores=2)
+    assert opened == ["spawn"] and apart == alone
