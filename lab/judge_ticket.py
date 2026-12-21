@@ -1,6 +1,8 @@
 """The paper ticket: a promoted board strategy's holding at the last close, made into the buys the
 desk's own sizing rule makes on the desk's own capital, kept once a day; nothing here can send.
 
+A strategy that passed is sized as the desk sizes its own; one on paper trial (`judge_trial`) buys
+one share a line. Neither gets one while a halt is in force or the last pre-flight was a NO-GO.
 What to hold is decided on the prices the board judged, each fund's with its dividends in; the buy
 is priced at the fund's price as traded. The board keeps no decision: each is made anew here."""
 
@@ -11,18 +13,19 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from desk import orders
-from desk.command import CAPITAL
+from desk import halt, orders
+from desk.command import CAPITAL, PREFLIGHTS
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
-from lab import judge_catalogue
+from lab import judge_catalogue, judge_trial
 from lab.judge_book import FULL
-from lab.judge_final import VERDICTS, passed_strategies
 from lab.judge_strategies import THE_FOUR, Grid
 
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
+NO_GO_WITHIN = 40  #: a pre-flight line's head: its day, then its answer
+TRIAL_SHARES = 1  #: a paper trial's buy, whatever the desk's own size would be
 
 
 def _last(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> list[Bar]:
@@ -61,6 +64,16 @@ def _decided(
     return decision
 
 
+def _stopped(root: Path) -> str | None:
+    """Why the desk in `root` buys nothing now: a halt in force, or its last pre-flight a NO-GO."""
+    if halts := halt.in_force(root):
+        return f"a halt is in force: {halts[-1].why}"
+    kept = root / PREFLIGHTS
+    lines = kept.read_text(encoding="utf-8").splitlines() if kept.exists() else []  # bounded: a day
+    newest = lines[-1] if lines else ""
+    return "the last pre-flight is NO-GO" if ": NO-GO" in newest[:NO_GO_WITHIN] else None
+
+
 def make(
     strategy: str,
     door: Callable[[Line], Sequence[Bar]],
@@ -68,13 +81,16 @@ def make(
     fx: Decimal,
     data: Path | None = None,
 ) -> tuple[orders.Order, ...]:
-    """The buys of `strategy`'s holding at the last close, sized as the desk sizes its own on each
-    fund's share of the capital (fx: pounds per dollar), each kept once in `root`; any name but
-    the board's four is refused unless it is a catalogue rule whose newest answer kept in `data`
-    (`root` unless told) is a pass."""
-    if strategy not in THE_FOUR and strategy not in passed_strategies((data or root) / VERDICTS):
+    """The buys of `strategy`'s holding at the last close, each kept once in `root`: for one whose
+    newest answer kept in `data` (`root` unless told) is a pass, sized as the desk sizes its own on
+    each fund's share of the capital (fx: pounds per dollar); for one on paper trial, one share a
+    line of that same order. Any other name is refused, and every name while buying is stopped."""
+    if why := _stopped(root):
+        raise ValueError(f"{strategy}: no paper ticket, {why}")
+    passed = strategy in judge_trial.passed(data or root)
+    if not passed and strategy not in judge_trial.on_trial(data or root):
         raise ValueError(
-            f"{strategy}: no paper ticket, its newest answer from the board is no pass"
+            f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
     funds = jb.funds()
     last = _last(door, funds)
@@ -92,6 +108,9 @@ def make(
         for fund, bar, weight in zip(funds, last, held, strict=True)
         if weight > 0
     )
+    if not passed:
+        made = tuple(replace(order, quantity=TRIAL_SHARES) for order in made)
+    tier = {} if passed else {"tier": "paper trial"}
     path = root / TICKETS
     kept: set[str] = set()
     if path.exists():
@@ -100,5 +119,6 @@ def make(
     with path.open("a", encoding="utf-8") as out:
         for order in made:
             if order.order_id not in kept:
-                out.write(json.dumps({"order": order.order_id, "shares": order.quantity}) + "\n")
+                row = {"order": order.order_id, "shares": order.quantity} | tier
+                out.write(json.dumps(row) + "\n")
     return made
