@@ -80,19 +80,21 @@ from desk.lines import TRADED
 from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
-from lab import basket, ladder_sets, trials
+from lab import basket, judge_catalogue, ladder_sets, trials
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
 from lab.progress import PLAN
-from lab.rulebook import eponymous
+from lab.rulebook import daily, eponymous
 from lab.rung import MIN_TRADES, Answer
 from lab.verdict import INCUBATE, five_checks
 from lab.verdict_parts import _keep
 
 #: The rules that may graduate to paper: the desk's five, every eponymous rule and the board's.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous()) | frozenset(EIGHT)
+#: and those the plan may name on the board's own pass alone (`Judged`): the catalogue's it judges
+JUDGEABLE = RULES | {name for name in daily() if judge_catalogue.refusal(name) is None}
 
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
@@ -194,7 +196,8 @@ NO_YEARLY_SHARPE = 0.0
 #: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
 GRADUATE, MEANT = (
     re.compile(
-        r"\{graduate: (\w+(?: \w+)*); declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"
+        r"\{graduate: (\w+(?: \w+)*(?:\[\w+=[\w.]+\])?); "
+        r"declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"
     ),
     re.compile(r"\{graduate:[^}]*\}"),
 )
@@ -207,7 +210,7 @@ def named(plan: str) -> dict[str, tuple[date, Kill]]:
         if not (said := GRADUATE.fullmatch(meant)):
             raise ValueError(f"{meant}: a graduate is named as {GRADUATE.pattern}")
         rule, day, fall, losers = said.groups()
-        if rule in found or rule not in RULES:
+        if rule in found or rule not in JUDGEABLE:
             raise ValueError(f"{rule}: named twice in the plan, or no strategy of the desk's")
         found[rule] = date.fromisoformat(day), Kill(Decimal(fall), int(losers))
     return found
@@ -272,7 +275,7 @@ class Judged:
     kill: Kill
 
     def __post_init__(self) -> None:
-        if self.strategy not in RULES:
+        if self.strategy not in JUDGEABLE:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
 
 

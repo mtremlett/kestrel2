@@ -1,0 +1,186 @@
+"""RB-376: a catalogue rule the board passes is promoted and gets its paper ticket in a process
+that never judged it; one refused, not proven or unknown gets none."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from desk import bars, orders
+from desk.command import CAPITAL
+from desk.lines import TAG, Line
+from desk.store import Bar
+from desk.strategy import Action, Decision
+from lab import (
+    history_bars,
+    judge_catalogue,
+    judge_counted,
+    judge_path,
+    judge_rates,
+    judge_ticket,
+    promotion,
+)
+from lab import judge_board as jb
+from lab.judge_book import FULL
+from lab.judge_final import VERDICTS
+
+EDGE, NO_WALK = "ema_cross", "donchian_breakout"  #: neither an author's rule nor the board's own
+SPELL, UP, DOWN = 250, 0.0016, -0.0012  #: each risky fund trends up, then down, a year each
+FX = Decimal("0.8")
+#: promotion, then the ticket, as another process does them: nothing of the board's is in it
+FRESH = """
+import sys
+from decimal import Decimal
+from pathlib import Path
+from lab import history_bars, judge_ticket, promotion
+home, name, plan = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+(one,) = promotion.graduates(plan, home)
+made = judge_ticket.make(one.strategy, history_bars.reader(home), home, Decimal("0.8"))
+print("MADE", len(made))
+"""
+
+
+def _plan(name: str) -> str:
+    return f"{{graduate: {name}; declared: {jb.FILED}; {judge_path.KILL}}}"
+
+
+@pytest.fixture(scope="module")
+def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The ten funds' dividend-in twins, a true trend in each risky one, its turns spread over the
+    funds; each fund as traded is half its twin's price."""
+    home = tmp_path_factory.mktemp("planted")
+    rng = np.random.default_rng(1)
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.SPAN))
+    days = [d for d in span if d.weekday() < 5]
+    with bars.writing(home / bars.LIVE) as opened:
+        for i, fund in enumerate(jb.funds()):
+            cash = i == len(jb.funds()) - 1
+            at = (np.arange(len(days)) + i * SPELL / 4.5) // SPELL % 2
+            drift = 0.0001 if cash else np.where(at == 0, UP, DOWN)
+            steps = rng.normal(drift, 0.001 if cash else 0.01, len(days))
+            closes = [Decimal(f"{c:.2f}") for c in 100 * np.exp(np.cumsum(steps))]
+            for line, share in ((replace(fund, symbol=fund.symbol + TAG), 1), (fund, 2)):
+                opened.days(
+                    line, [Bar(d, *(c / share,) * 4, 0) for d, c in zip(days, closes, strict=True)]
+                )
+    return home
+
+
+@pytest.fixture(autouse=True)
+def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
+    """The board's rungs handed over proved, each still asked for real; nothing kept before."""
+    monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
+    for kept in (VERDICTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
+        (planted / kept).unlink(missing_ok=True)
+
+
+def _judge(home: Path, name: str, counted: bool = True) -> str:
+    """The board's own command on one rule, its answer kept, its ladder counted or not."""
+    if counted:
+        judge_counted.keep(
+            home, judge_counted.mark(), judge_rates.MEASURED, (), datetime(2026, 12, 14)
+        )
+    return jb.command(history_bars.reader(home), judge_path.JUDGED, only=name, keep=home)[0]
+
+
+def _fresh(home: Path, name: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - this Python, on the words above
+        [sys.executable, "-c", FRESH, str(home), name, _plan(name)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=Path(__file__).parents[2],
+        timeout=120,
+        check=False,
+    )
+
+
+def _no_ticket(home: Path, name: str) -> None:
+    """Neither promotion's door nor the ticket's own gives it one, and nothing is written."""
+    with pytest.raises(ValueError, match=name):
+        promotion.graduates(_plan(name), home)
+    with pytest.raises(ValueError, match=f"^{name}: no paper ticket, "):
+        judge_ticket.make(name, history_bars.reader(home), home, FX)
+    assert not (home / judge_ticket.TICKETS).exists()
+
+
+def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_process(
+    planted: Path,
+) -> None:
+    """A rule with a true edge passes every rung; a process that never judged it promotes it and
+    makes its ticket: a buy in each fund the judged decisions hold at the last close, a ninth of
+    the capital each, sized at the fund's price as traded, each kept once."""
+    row = _judge(planted, EDGE)
+    assert f"{jb.FINAL}{jb.PASSED}; judged" in row, row
+    door = history_bars.reader(planted)
+    twins = [list(door(replace(f, symbol=f.symbol + TAG))) for f in jb.funds()]
+    held = judge_catalogue.decided(EDGE, twins)[-1]
+    room = orders.Settings(CAPITAL * (FULL // 9) / FULL, holdings=1)
+    want = {}
+    for fund, weight in zip(jb.funds(), held, strict=True):
+        if weight:
+            last = door(fund)[-1]
+            buy = Decision(EDGE, fund.symbol, last.day, Action.BUY)
+            order = orders.size(buy, fund, last.close, FX, room, {})
+            want[order.order_id] = order.quantity
+    assert 0 < len(want) < len(jb.funds()) - 1, "the plant must hold some funds and not others"
+    for _ in range(2):
+        ran = _fresh(planted, EDGE)
+        assert (ran.returncode, ran.stdout.split()) == (0, ["MADE", str(len(want))]), ran.stderr
+    kept = (planted / judge_ticket.TICKETS).read_text(encoding="utf-8").splitlines()
+    assert len(kept) == len(want)
+    assert {json.loads(k)["order"]: json.loads(k)["shares"] for k in kept} == want
+
+
+def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:
+    row = _judge(planted, NO_WALK)
+    assert f"{jb.FINAL}refused by walk; judged" in row, row
+    _no_ticket(planted, NO_WALK)
+
+
+def test_a_catalogue_rule_a_ladder_not_proven_judged_gets_no_ticket_even_if_passed_before(
+    planted: Path,
+) -> None:
+    """UNPROVEN, though no rung refused it, gives none; nor does an older pass beneath it."""
+    assert jb.PASSED in _judge(planted, EDGE).rpartition(jb.FINAL)[2]
+    (planted / judge_counted.KEPT_COUNTS).unlink()
+    row = _judge(planted, EDGE, counted=False)
+    assert f"{jb.FINAL}{jb.UNPROVEN}, none refused" in row, row
+    _no_ticket(planted, EDGE)
+
+
+@pytest.mark.parametrize("name", ["no_such_rule", "mansfield_rs_momentum", EDGE])
+def test_a_rule_unknown_unfed_or_never_judged_gets_no_ticket(planted: Path, name: str) -> None:
+    _no_ticket(planted, name)
+
+
+def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
+    planted: Path,
+) -> None:
+    """Decided on one day's dividend-in close and priced on another's is no ticket."""
+    _judge(planted, EDGE)
+    door = history_bars.reader(planted)
+
+    def behind(line: Line) -> Sequence[Bar]:
+        return door(line)[:-1] if line.symbol.endswith(TAG) else door(line)
+
+    with pytest.raises(ValueError, match=f"{EDGE}: no paper ticket, .* another day"):
+        judge_ticket.make(EDGE, behind, planted, FX)
+
+
+def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:
+    """Each catalogue rule the funds can feed, its settings in its name or not; one they cannot
+    feed, and that no author's or the board's own table holds, is refused."""
+    for name in jb.askable()[4:]:
+        assert list(promotion.named(_plan(name))) == [name]
+    with pytest.raises(ValueError, match="no strategy of the desk's"):
+        promotion.named(_plan("no_such_rule"))
