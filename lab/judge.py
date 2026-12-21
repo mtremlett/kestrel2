@@ -189,9 +189,9 @@ def sent_on(
 ) -> object | None:
     """A strategy passed or sent to the paper trial goes on only when its daily account, lived once
     in the desk's own engine on the same prices (`judge_parity`), agrees to the penny every day;
-    else the first day that differs is named with both accounts' pence; a refused one goes
-    nowhere."""
-    if final.verdict is judge_final.Verdict.REFUSED:
+    else the first day that differs is named with both accounts' pence; a refused one, or
+    one from a ladder not proven, goes nowhere."""
+    if final.verdict not in (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL):
         return None
     seen = judge_parity.compare(closes, weights, CAPITAL, costs, open_, splits, desk_charged)
     if seen.first is not None:

@@ -105,11 +105,12 @@ class Vault:
 
 
 class Verdict(Enum):
-    """The three answers."""
+    """The three answers, and the board's word for any of them from a ladder not proven."""
 
     PASSED = "passed"
     PAPER_TRIAL = "paper trial"
     REFUSED = "refused"
+    UNPROVEN = "unproven"  #: the ladder's pass rates not counted since a rung last changed
 
 
 class Said(NamedTuple):
@@ -160,11 +161,13 @@ def record(
     said: Mapping[str, Said],
     at: datetime,
     code_sha: str | None = None,
+    ladder: str | None = None,
 ) -> bool:
     """THE ONE WRITER of a strategy's final answer: one line of `VERDICTS` under `data`
     (`strategy`, `verdict`, `judged`, each rung's pass or fail, luck's figure and mark, the size,
-    the code's hash). Written only when the newest line says another answer, other rungs or
-    another luck figure or mark, so a re-run under newer code adds nothing; True when written."""
+    the code's hash, and the code mark of the `ladder` that gave it, when told). Written only when
+    the newest line says another answer, other rungs or another luck figure or mark, so a re-run
+    under newer code adds nothing; True when written."""
     path = data / VERDICTS
     rungs = {name: "pass" if one.passed else "fail" for name, one in sorted(said.items())}
     luck = said.get(LUCK)
@@ -179,6 +182,7 @@ def record(
     if mine and {key: mine[-1].get(key) for key in row} == row:
         return False
     row |= {"judged": at.isoformat(), "size": got.size, "code_sha": code_sha}
+    row |= {} if ladder is None else {"ladder": ladder}
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:
         out.write(json.dumps(row) + "\n")

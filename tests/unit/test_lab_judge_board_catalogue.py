@@ -20,6 +20,7 @@ from lab import judge_board as jb
 from lab import (
     judge_book,
     judge_catalogue,
+    judge_counted,
     judge_luck,
     judge_strategies,
     judge_tries,
@@ -41,6 +42,7 @@ Grid = NDArray[np.int64]
 def _given(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """The board's rungs handed over proved, and no catalogue rule left registered."""
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
+    monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
     yield
     judge_strategies.REGISTERED.clear()
 
