@@ -46,7 +46,6 @@ from lab import (
     judge_strategies,
     judge_tries,
     ladder_epon,
-    rulebook,
     universe,
 )
 from lab.judge_book import FULL
@@ -161,9 +160,9 @@ def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> 
 def askable() -> tuple[str, ...]:
     """Every name the board can be asked, each once: the four, then the rules of EPON's own plan the
     funds can feed, then every other such rule of the catalogue, by name."""
-    fed = {name for name in rulebook.daily() if judge_catalogue.refusal(name) is None}
+    fed = judge_catalogue.fed()
     epon = (name for name in ladder_epon.eponymous() if name in fed)
-    return tuple(dict.fromkeys((*THE_FOUR, *epon, *sorted(fed))))
+    return tuple(dict.fromkeys((*THE_FOUR, *epon, *fed)))
 
 
 def _is_rule(only: str | None) -> bool:
@@ -456,7 +455,8 @@ def command(
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`)."""
-    if only is not None and only not in THE_FOUR and only not in rulebook.daily():
+    unknown = judge_catalogue.Lacks.UNKNOWN.value
+    if only is not None and _is_rule(only) and judge_catalogue.refusal(only) == unknown:
         raise Refused(
             f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
         )

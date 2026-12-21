@@ -86,7 +86,7 @@ from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
 from lab.progress import PLAN
-from lab.rulebook import daily, eponymous
+from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
 from lab.verdict import INCUBATE, five_checks
 from lab.verdict_parts import _keep
@@ -94,7 +94,7 @@ from lab.verdict_parts import _keep
 #: The rules that may graduate to paper: the desk's five, every eponymous rule and the board's.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous()) | frozenset(EIGHT)
 #: and those the plan may name on the board's own pass alone (`Judged`): the catalogue's it judges
-JUDGEABLE = RULES | {name for name in daily() if judge_catalogue.refusal(name) is None}
+JUDGEABLE = RULES | frozenset(judge_catalogue.fed())
 
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
