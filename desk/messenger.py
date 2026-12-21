@@ -67,7 +67,7 @@ SILENT = (
     "🚨 DESK SILENT\n{} message, {:%a %d %b}: owed by {:%H:%M} UK, not on the delivery record "
     "at {:%H:%M}\nThe watcher is checking the desk's supervisor and will start it through its task"
 )
-LATE = "🕒 {} message came late, not missing: sent {:%H:%M} UK, owed by {:%H:%M}"
+CAME_LATE = "🕒 {} message came late, not missing: sent {:%H:%M} UK, owed by {:%H:%M}"
 CLEAR = (
     "✅ Ready for today (paper)\nGateway answered · account check clean · kill switch off, drilled"
 )
@@ -401,7 +401,7 @@ def watch(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     for d, name, _ in owed:
         if name in taken and f"silence {name}" in taken:
             came = venues.uk_time(datetime.fromisoformat(taken[name]))
-            send(root, now, f"late {name}", LATE.format(d.name.title(), came, d.owed), post)
+            send(root, now, f"late {name}", CAME_LATE.format(d.name.title(), came, d.owed), post)
     return tuple(
         send(root, now, f"silence {name}", SILENT.format(d.name.title(), at, d.owed, at), post)
         for d, name, at in owed
