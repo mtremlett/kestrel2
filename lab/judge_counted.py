@@ -18,11 +18,15 @@ from typing import NamedTuple
 
 from lab import judge_book, judge_rung
 
-COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
-SHOWN = 12  #: the characters of a mark said in a row
-JOINED = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
-OWN = ("judge", "worlds", "stress")  #: a ladder file's name starts so: `stress` names the crashes
-NOT_OWN = frozenset(  #: the strategies judged and the count: a change to these moves no rung
+KEPT_COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
+MARK_SHOWN = 12  #: the characters of a mark said in a row
+JOIN_FILES = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
+LADDER_STEMS = (
+    "judge",
+    "worlds",
+    "stress",
+)  #: a ladder file's name starts so: `stress` names the crashes
+NOT_LADDER = frozenset(  #: the strategies judged and the count: a change to these moves no rung
     {"judge_strategies", "judge_sources", "judge_rates", "judge_counted"}
 )
 
@@ -55,19 +59,22 @@ def sources(start: Iterable[str], follow: Callable[[str], bool] = _any) -> list[
 
 def _own(stem: str) -> bool:
     """Whether a `lab` file is part of the ladder itself."""
-    return stem.startswith(OWN) and stem not in NOT_OWN
+    return stem.startswith(LADDER_STEMS) and stem not in NOT_LADDER
 
 
 def files() -> tuple[Path, ...]:
     """The ladder's own files, each once: what the mark is a digest of."""
-    start = (*(m.__name__ for m in judge_rung.modules()), *JOINED)
+    start = (*(m.__name__ for m in judge_rung.modules()), *JOIN_FILES)
     return tuple(sorted(set(sources(start, _own))))
 
 
 def digest(paths: Iterable[Path]) -> str:
     """The files by name and text, with the costs every rung charges."""
-    text = "".join(f"{p.name}\n{p.read_text(encoding='utf-8')}\0" for p in paths)
-    return hashlib.sha256((text + repr(judge_book.Costs())).encode()).hexdigest()
+    whole = hashlib.sha256(repr(judge_book.Costs()).encode())
+    for path in paths:
+        text = path.read_text(encoding="utf-8")  # bounded: one source file
+        whole.update(f"{path.name}\n{text}\0".encode())
+    return whole.hexdigest()
 
 
 @cache
@@ -89,7 +96,7 @@ class Standing(NamedTuple):
 
     def words(self) -> str:
         """The row's words for its ladder."""
-        return f"; ladder {self.ladder[:SHOWN]} " + (self.why or "counted inside its bands")
+        return f"; ladder {self.ladder[:MARK_SHOWN]} " + (self.why or "counted inside its bands")
 
 
 def keep(
@@ -101,7 +108,7 @@ def keep(
 ) -> None:
     """THE ONE WRITER of a count: the ladder it counted, each kind's passes and trials or better,
     and every band it missed, one line under `data`."""
-    path = data / COUNTS
+    path = data / KEPT_COUNTS
     path.parent.mkdir(parents=True, exist_ok=True)
     row = {"ladder": ladder, "rates": rates, "faults": list(faults), "counted": at.isoformat()}
     with path.open("a", encoding="utf-8") as out:
@@ -112,8 +119,8 @@ def standing(data: Path | None) -> Standing:
     """Whether the ladder as it is now is proven by the newest count of it kept under `data`; with
     no folder no count can be read, so it is not."""
     ladder, last = mark(), None
-    if data is not None and (data / COUNTS).exists():
-        with (data / COUNTS).open(encoding="utf-8") as lines:
+    if data is not None and (data / KEPT_COUNTS).exists():
+        with (data / KEPT_COUNTS).open(encoding="utf-8") as lines:
             for row in map(json.loads, lines):
                 last = row if row["ladder"] == ladder else last
     if last is None:

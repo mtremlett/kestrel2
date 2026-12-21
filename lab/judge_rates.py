@@ -105,12 +105,16 @@ def tell(finals: judge.Finals) -> Iterator[str]:
         )
 
 
-ASKED = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)  #: rungs counted
+COUNTED_RUNGS = (
+    judge_final.LUCK,
+    judge_final.SURVIVAL,
+    *judge_final.STRATEGY_RUNGS,
+)  #: rungs counted
 
 
 def unasked() -> str:
     """The rungs of the ladder this count never asks, said beside its figures."""
-    left = sorted({r.name for r in judge.WRITTEN} - set(ASKED))
+    left = sorted({r.name for r in judge.WRITTEN} - set(COUNTED_RUNGS))
     return f"rungs this count does not ask: {', '.join(left) or 'none'}"
 
 
@@ -121,7 +125,7 @@ def kept(data: Path, ladder: str, finals: judge.Finals, faults: list[str]) -> st
         raise SystemExit("not kept: a file of the ladder changed while it was counted")
     rates = {kind: judge.counts(got)[:2] for kind, got in finals.items()}
     judge_counted.keep(data, ladder, rates, faults, datetime.now())
-    return f"kept for ladder {ladder[: judge_counted.SHOWN]}"
+    return f"kept for ladder {ladder[: judge_counted.MARK_SHOWN]}"
 
 
 def main(argv: list[str]) -> int:

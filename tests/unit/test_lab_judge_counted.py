@@ -94,7 +94,9 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     prove nothing; the rungs the count does not ask are named."""
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
-    assert judge_rates.main(["measured"]) == 0 and not (tmp_path / judge_counted.COUNTS).exists()
+    assert (
+        judge_rates.main(["measured"]) == 0 and not (tmp_path / judge_counted.KEPT_COUNTS).exists()
+    )
     with monkeypatch.context() as moved:
         moved.setattr(judge_counted, "digest", lambda _: "another")
         with pytest.raises(SystemExit, match="changed while it was counted"):
@@ -107,5 +109,7 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
     assert "edge-1.0 misses its bands: passed 143" in judge_counted.standing(tmp_path).why
-    row = json.loads((tmp_path / judge_counted.COUNTS).read_text(encoding="utf-8").splitlines()[0])
+    row = json.loads(
+        (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
+    )
     assert row["rates"]["edge-0.7"] == [79, 148] and row["faults"] == []
