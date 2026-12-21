@@ -132,7 +132,7 @@ def test_a_rules_row_is_the_same_whichever_rule_is_judged_before_it_and_however_
     """Asked alone, after another that scores high, after one that scores low, and before it, all
     answers kept in one folder: one row, and one kept line of figures and marks."""
     _others(monkeypatch, {})
-    monkeypatch.setattr(judge_results, "FIGURES", {})
+    monkeypatch.setattr(judge_results, "RUNG_FIGURES", {})
     said = set()
     for n, (score, order) in enumerate(
         ((OVER, (RULE,)), (OVER, (OTHER, RULE)), (NONE, (OTHER, RULE)), (OVER, (RULE, OTHER)))

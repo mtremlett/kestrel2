@@ -129,7 +129,7 @@ def _crash(h: Holdings, marks: Marks) -> Figure:
 
 #: each rung's figure, and its words: what it is, and how it must stand to its mark. Luck's, the
 #: walk's and survival's are the final judge's own, handed over with the answer.
-FIGURES: dict[str, Callable[[Holdings, Marks], Figure]] = {
+RUNG_FIGURES: dict[str, Callable[[Holdings, Marks], Figure]] = {
     "span": _span,
     "costs": _costs,
     "years": _years,
@@ -140,7 +140,7 @@ FIGURES: dict[str, Callable[[Holdings, Marks], Figure]] = {
     "market": _market,
     "crash": _crash,
 }
-WORDS = {
+RUNG_WORDS = {
     "span": "sessions no fund has, at most",
     "costs": "pence a day at double costs, over",
     "luck": "errors above nothing, at least",
@@ -165,8 +165,8 @@ def figures(
     for rung in up:
         one = said[rung.name]
         figure, mark = one.figure, one.mark
-        if rung.name in FIGURES:
-            figure, mark = FIGURES[rung.name](h, dict(rung.marks))
+        if rung.name in RUNG_FIGURES:
+            figure, mark = RUNG_FIGURES[rung.name](h, dict(rung.marks))
         told = None if figure is None or not np.isfinite(figure) else round(float(figure), 6)
         out[rung.name] = [one.passed, told, mark]
     return out
@@ -208,7 +208,7 @@ def _rung(name: str, answer: list[Any]) -> str:
     if mark is None:
         return f"{name} (figure not kept)"
     said = "nothing to read" if figure is None else f"{figure:.4g}"
-    return f"{name} {said} ({WORDS.get(name, 'mark')} {mark:.4g})"
+    return f"{name} {said} ({RUNG_WORDS.get(name, 'mark')} {mark:.4g})"
 
 
 def line(row: Mapping[str, Any]) -> str:

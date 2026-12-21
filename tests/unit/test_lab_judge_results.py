@@ -40,10 +40,10 @@ def _closes(seed: int, drift: float) -> tuple[NDArray[np.int64], tuple[date, ...
 def test_every_rungs_told_figure_stands_to_its_mark_as_the_rung_itself_answers() -> None:
     """On markets that rise, wander and fall, one fund of the last stopped dead, each
     figure is on the side of its mark the rung's own answer says, both answers seen for most."""
-    assert set(judge_results.WORDS) == {r.name for r in jb.BOARD_RUNGS}
+    assert set(judge_results.RUNG_WORDS) == {r.name for r in jb.BOARD_RUNGS}
     final = {judge_final.LUCK, judge_final.WALK, judge_final.SURVIVAL}
-    assert set(judge_results.FIGURES) == set(judge_results.WORDS) - final
-    seen: dict[str, set[bool]] = {name: set() for name in judge_results.FIGURES}
+    assert set(judge_results.RUNG_FIGURES) == set(judge_results.RUNG_WORDS) - final
+    seen: dict[str, set[bool]] = {name: set() for name in judge_results.RUNG_FIGURES}
     for seed, drift in ((1, 0.0006), (2, 0.0), (3, -0.0006)):
         closes, days = _closes(seed, drift)
         if seed == 3:
@@ -54,7 +54,7 @@ def test_every_rungs_told_figure_stands_to_its_mark_as_the_rung_itself_answers()
                     continue
                 h = Holdings(strategy, closes, days)
                 yes = jb._asked(strategy, rung, closes, days)
-                figure, mark = judge_results.FIGURES[rung.name](h, dict(rung.marks))
+                figure, mark = judge_results.RUNG_FIGURES[rung.name](h, dict(rung.marks))
                 assert yes == _meets(rung.name, figure, mark), (rung.name, figure, mark)
                 seen[rung.name].add(yes)
     assert {n for n, answers in seen.items() if len(answers) == 2} >= {"costs", "years", "alive"}
