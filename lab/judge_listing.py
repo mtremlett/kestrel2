@@ -14,7 +14,7 @@ from typing import NamedTuple
 from desk.grimes import GRIMES
 from desk.intraday import ZOO_RULES
 from desk.strategy import WIRING
-from lab import intraday, judge_board, judge_catalogue, rulebook
+from lab import intraday, judge_board, judge_catalogue, rulebook, variants
 from lab.judge_catalogue import Lacks
 from lab.judge_strategies import EIGHT
 
@@ -36,7 +36,7 @@ class Listed(NamedTuple):
     def line(self) -> str:
         """The rule's line."""
         if self.lacks is None:
-            return f"{self.name}: judged"
+            return f"{self.name}: judged{judge_catalogue.label(self.name)}"
         return f"{self.name}: refused, {self.why}; needs {FED_BY[self.lacks]}"
 
 
@@ -69,10 +69,12 @@ def told() -> tuple[str, ...]:
     every = listing()
     classes = Counter(one.lacks for one in every if one.lacks)
     left = sum(classes.values())
+    settings = len({v.spec.name for v in variants.family(rulebook.specs())})
     return (
         f"LISTED {len(every)}: judged {len(every) - left}, refused {left}",
         *(one.line() for one in every),
         *(f"{n} {kind.name.lower()}: needs {FED_BY[kind]}" for kind, n in classes.most_common()),
+        f"SETTINGS {settings}: the catalogue's filed settings, each counted as a try, none listed",
     )
 
 

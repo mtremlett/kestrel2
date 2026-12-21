@@ -94,7 +94,8 @@ from lab.verdict_parts import _keep
 #: The rules that may graduate to paper: the desk's five, every eponymous rule and the board's.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous()) | frozenset(EIGHT)
 #: and those the plan may name on the board's own pass alone (`Judged`): the catalogue's it judges
-JUDGEABLE = RULES | frozenset(judge_catalogue.fed())
+#: save a machinery test, never promoted by his ruling whatever the board says of it
+JUDGEABLE = RULES | {n for n in judge_catalogue.fed() if not judge_catalogue.machinery_test(n)}
 
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
@@ -203,6 +204,12 @@ GRADUATE, MEANT = (
 )
 
 
+def _no_test(rule: str) -> None:
+    """Refuse a machinery test by name, with its label."""
+    if judge_catalogue.machinery_test(rule):
+        raise ValueError(f"{rule}: never promoted, {judge_catalogue.NOT_EVIDENCE}")
+
+
 def named(plan: str) -> dict[str, tuple[date, Kill]]:
     """The graduates the plan names, each once, with the day and kill condition written there."""
     found: dict[str, tuple[date, Kill]] = {}
@@ -210,6 +217,7 @@ def named(plan: str) -> dict[str, tuple[date, Kill]]:
         if not (said := GRADUATE.fullmatch(meant)):
             raise ValueError(f"{meant}: a graduate is named as {GRADUATE.pattern}")
         rule, day, fall, losers = said.groups()
+        _no_test(rule)
         if rule in found or rule not in JUDGEABLE:
             raise ValueError(f"{rule}: named twice in the plan, or no strategy of the desk's")
         found[rule] = date.fromisoformat(day), Kill(Decimal(fall), int(losers))
@@ -275,6 +283,7 @@ class Judged:
     kill: Kill
 
     def __post_init__(self) -> None:
+        _no_test(self.strategy)
         if self.strategy not in JUDGEABLE:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
 

@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from desk.grimes import GRIMES
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import judge_board as jb
@@ -156,6 +157,7 @@ def test_a_grimes_setup_and_one_of_the_other_four_get_a_row_from_every_rung_and_
         assert row.startswith(f"{name}: ") and jb.FINAL in row, row
         assert all(f"{r.name} yes" in row or f"{r.name} no" in row for r in jb.BOARD_RUNGS), row
         assert f"luck yes (mark {mark})" in row or f"luck no (mark {mark})" in row, row
+        assert ("; machinery test, not evidence" in row) == (name in GRIMES), row
     (said,) = jb.command(door, RAN, only="zoo_gap_fade_5m")
     assert said.startswith("zoo_gap_fade_5m: skipped, ") and "bars of minutes" in said
     with pytest.raises(jb.Refused, match="no_such_rule: no such strategy"):

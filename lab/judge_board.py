@@ -672,7 +672,8 @@ def _told(
             rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
             verdict = one.final.verdict.value
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
-    return {name: ladder.words() + one.words() for name, one in told.items()}
+    label = judge_catalogue.label  #: a machinery test's own words, or none
+    return {name: label(name) + ladder.words() + one.words() for name, one in told.items()}
 
 
 def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:

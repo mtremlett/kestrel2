@@ -3,8 +3,9 @@ what they made, after every cost, could reach the A-GATE's percent a day (NS-04,
 
 THE COUNT. Read from the new ladder's saved verdicts alone (`judge_final.VERDICTS`, its one writer
 `record` and one reader `passed_strategies`); nothing the old ladder wrote is read (13 Dec).
-A strategy counts once, by its newest row, and only when that says passed: never a paper trial
-or a refusal. No file, none passed. Three reviewed ones are asked before paper (`NEEDED`).
+A strategy counts once, by its newest row, and only when that says passed: never a paper trial,
+a refusal or a machinery test's (`judge_catalogue.machinery_test`). No file, none
+passed. Three reviewed ones are asked before paper (`NEEDED`).
 
 THE NUMBER (his ruling O233, 4 Dec: "measure each strategy by its percentage return"). Each
 passed rule is given with the pounds it made after every cost over a number of trading days
@@ -33,6 +34,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from desk.command import CAPITAL
+from lab import judge_catalogue
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.ladder_table import NL
 
@@ -129,7 +131,7 @@ def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
         sys.stderr.write(f"takes no argument, got: {' '.join(argv)}" + NL)
         return 2
     path = Path(env["KESTREL2_DATA"]) / VERDICTS
-    passed = passed_strategies(path)
+    passed = tuple(n for n in passed_strategies(path) if not judge_catalogue.machinery_test(n))
     cleared = reviewed(path.with_suffix(".reviewed"))
     sys.stdout.write(_say("new ladder", passed, cleared, passed))
     return 0

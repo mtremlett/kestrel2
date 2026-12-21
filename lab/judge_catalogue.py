@@ -37,6 +37,22 @@ Grid = NDArray[np.int64]
 STANDS_FOR = {"SPY": 0}
 
 
+#: said of Grimes's ten wherever they are shown: his 22 Nov ruling (docs/DECISIONS.md) has them
+#: "never A-GATE, never promoted"; the board may judge them, and only his words lift the label
+NOT_EVIDENCE = "machinery test, not evidence"
+
+
+def machinery_test(name: str) -> bool:
+    """Whether the rule is a machinery test by his ruling: judged and shown, never promoted, given
+    a paper ticket or counted for the A-GATE, whatever the board says of it."""
+    return name in GRIMES
+
+
+def label(name: str) -> str:
+    """The label a rule's row carries, or nothing."""
+    return f"; {NOT_EVIDENCE}" if machinery_test(name) else ""
+
+
 class Unfed(ValueError):
     """A rule the funds' daily bars cannot feed: skipped by name, never a fault inside the rule."""
 

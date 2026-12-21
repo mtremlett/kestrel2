@@ -18,7 +18,14 @@ from desk import venues
 from desk.grimes import GRIMES
 from desk.store import Bar
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_catalogue_tries, judge_listing, judge_strategies, rulebook
+from lab import (
+    judge_catalogue,
+    judge_catalogue_tries,
+    judge_listing,
+    judge_strategies,
+    rulebook,
+    variants,
+)
 from lab.judge_book import FULL
 from lab.judge_catalogue import Lacks
 
@@ -110,7 +117,11 @@ def test_the_listing_says_how_many_are_judged_and_what_each_class_left_needs() -
     )
     assert set(left) == {Lacks.MINUTES, Lacks.OPENS, Lacks.MARKET, Lacks.WIRING}
     assert lines[: len(every)] == [one.line() for one in every]
-    assert len(lines) == len(every) + len(left)
+    settings = {v.spec.name for v in variants.family(rulebook.specs())}
+    assert len(lines) == len(every) + len(left) + 1
+    assert lines[-1].startswith(f"SETTINGS {len(settings)}: ") and "counted as a try" in lines[-1]
+    assert settings <= {one.rule for one in judge_catalogue_tries.tried()}
+    assert "ag07_anti: judged; machinery test, not evidence" in lines
 
 
 def test_each_of_grimess_ten_is_taken_and_counted_as_a_try_and_no_refused_rule_is() -> None:

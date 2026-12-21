@@ -85,6 +85,8 @@ def make(
     newest answer kept in `data` (`root` unless told) is a pass, sized as the desk sizes its own on
     each fund's share of the capital (fx: pounds per dollar); for one on paper trial, one share a
     line of that same order. Any other name is refused, and every name while buying is stopped."""
+    if judge_catalogue.machinery_test(strategy):
+        raise ValueError(f"{strategy}: no paper ticket, {judge_catalogue.NOT_EVIDENCE}")
     if why := _stopped(root):
         raise ValueError(f"{strategy}: no paper ticket, {why}")
     passed = strategy in judge_trial.passed(data or root)
