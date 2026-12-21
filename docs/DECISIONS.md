@@ -3772,3 +3772,8 @@ Unused allowance comes back out: when the listed cards have landed, the limits f
 Options: delete first (holds finished work); raise by the need (chosen); no limit (refused). The 50-line function limit stays.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
+## 2026-12-21 - The best five of each market weather go on paper trial (RB-384)
+His words, 21 Dec 2026, typed to the runner seat #987: "yes, build RB-384, five per regime into the paper trial." RB-384's terms: ranked by each one's own luck figure, one share a line, even when luck is under its mark; survival, crash and costs never waived; planted no-edge strategies stay 0 of 200.
+Measured on seeds 200-399: with those three stops alone, no strategy of no skill gets in (0 of 200), but 145 of 200 that only ride the market do. With the market rung a fourth stop, 0 of 200 of each. Options: the three as written, which breaks his 0 of 200, or the fourth beside them, which lets in fewer than his words allow. The second is built: stricter than the row. The runner seat reports he was told, and that he typed at 20:27 UTC the same day: "week reset: open all lanes at the runner's normal cap, use Fable for design and review, pace three days, plan as in RB-391", whose plan names the top five.
+The weather is `lab.weather.trend`, up or down, the one layer the desk's verdicts read. No place is filled for its own sake, and a figure at or under nothing takes none.
+Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market_rung
