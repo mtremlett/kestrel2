@@ -58,6 +58,7 @@ from desk import (
     rounds,
     running,
     running_notes,
+    running_parts,
     supervisor,
     venues,
 )
@@ -193,11 +194,13 @@ def _switch(root: Path, now: datetime) -> str:
 
 
 def _account(root: Path, now: datetime, door: paper.Door) -> str:
+    left = running_parts.order_test_leftovers(root, now)  #: the step's own clear-up, first
     found = clearance.check(root, now, door).found or ()
     if wide := clearance.account_wide(found):
         raise ValueError(f"it is not the desk's book: {'; '.join(wide)}")
     parked = sorted({line for f in found if (line := clearance.line_of(f))})
-    return "it is the desk's book" + (f", but {', '.join(parked)} parked alone" if parked else "")
+    said = f", but {', '.join(parked)} parked alone" if parked else ""
+    return "it is the desk's book" + said + (f"; cancelled {'; '.join(left)}" if left else "")
 
 
 def _prices(desk: Desk, today: date) -> str:
