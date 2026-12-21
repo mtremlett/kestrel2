@@ -20,7 +20,6 @@ from numpy.typing import NDArray
 
 from lab import judge_book, judge_luck
 
-DAYS_A_YEAR = judge_luck.DAYS_A_YEAR
 LAST_YEARS = 5  #: how many whole years are read together
 LATEST_FIRST = (1, 7)  #: a whole year's first day is no later than this month and day
 EARLIEST_LAST = (12, 24)  #: and its last day no earlier than this
@@ -105,8 +104,8 @@ def changed(got: Read) -> float | None:
     now, old = got.last_five, got.before
     if now is None or old is None or now.errors is None or old.errors is None:
         return None
-    if old.days < DAYS_A_YEAR:
+    if old.days < judge_luck.DAYS_A_YEAR:
         return None
-    new_years, old_years = now.days / DAYS_A_YEAR, old.days / DAYS_A_YEAR
+    new_years, old_years = now.days / judge_luck.DAYS_A_YEAR, old.days / judge_luck.DAYS_A_YEAR
     gap = now.errors / sqrt(new_years) - old.errors / sqrt(old_years)
     return gap / sqrt(1 / new_years + 1 / old_years)

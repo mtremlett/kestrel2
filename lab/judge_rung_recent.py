@@ -95,7 +95,7 @@ def lately(world: World, marks: dict[str, float]) -> bool:
     return passes(read(sign_book(world)[0], dates(world.returns.shape[1])[1:], plain), marks)
 
 
-RECENT = Rung("recent", RECENT_MARKS, lately, RECENTLY)
+RECENT_RUNG = Rung("recent", RECENT_MARKS, lately, RECENTLY)
 
 
 def placed() -> Placed:
@@ -109,4 +109,4 @@ def placed() -> Placed:
     }
     weak = " [weak: refuses or shrinks, never a proof]"
     owns = {world: "recent" for world, answer in answers.items() if not answer.passes}
-    return Placed(11, RECENT, answers, owns, weak)
+    return Placed(11, RECENT_RUNG, answers, owns, weak)

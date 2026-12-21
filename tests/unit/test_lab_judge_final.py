@@ -242,7 +242,8 @@ def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_giv
 ):
     """At a true 0.7, a book the walk alone refuses in range, and one survival and the walk refuse
     in range, are each the paper trial; survival's figure reaches its mark exactly when it passes;
-    with no size named it is refused by name, whatever its figure; no edge in 200 reaches a trial."""
+    with no size named it is refused by name, whatever its figure; no edge in 200 reaches
+    a trial."""
     trial = judge_final.Verdict.PAPER_TRIAL
     assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
     assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)

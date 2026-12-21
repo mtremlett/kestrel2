@@ -44,6 +44,7 @@ from lab import (
     judge_results,
     judge_rung,
     judge_strategies,
+    judge_trial,
     judge_tries,
     ladder_epon,
     rulebook,
@@ -552,7 +553,7 @@ def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
-    marks = (("own-merit", judge_tries.FLOOR_MARK), ("many-tries", mark))
+    marks = (("own-merit", judge_trial.OWN_MARK), ("many-tries", mark))
     each = ", ".join(
         f"{kind} mark {m:.2f} {'cleared' if got.figure >= m else 'not cleared'}"
         for kind, m in marks
