@@ -28,12 +28,12 @@ def state(root: Path) -> str | None:
     return f"go flat since {h.at:%H:%M}" if (h := called(root)) else None
 
 
-def step(root: Path, broker: Broker, room: Settings, now: datetime) -> list[str]:
+def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool = True) -> list[str]:
     """One step: a flag calls the halt; then each line held on an open venue is sold. A line not
     sold is named; after two the broker is silent on, no more are asked."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
-    if called(root) is None:
+    if called(root) is None or not sell:
         return []
     lines, said, silent = {line.symbol: line for line in TRADED}, [], 0
     for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
