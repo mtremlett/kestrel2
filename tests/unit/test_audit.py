@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
@@ -12,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, collector
+from desk import audit, bars, collector, listing
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import Bar
@@ -81,6 +82,43 @@ def test_a_canary_close_apart_from_its_second_source_is_red_naming_both(tmp_path
     _canary_store(tmp_path / "none", {})
     with pytest.raises(audit.Unknown, match="no second opinion for 2026-12-08"):
         audit.canary(tmp_path / "none", DAY)
+
+
+def test_a_canary_close_in_pence_is_read_in_the_unit_the_broker_lists_its_line_in(
+    tmp_path: Path,
+) -> None:
+    """21 Dec 2026: SGLN's 5534 pence beside the store's 55.39 pounds halted buying. By the
+    broker's kept unit it agrees, as VUAG in pounds does; a store a hundred times out, a pounds
+    line told in pence, or a pence line with no kept unit stays RED."""
+    kept = tmp_path / "desk" / listing.KEPT / "2026-12-08.json"
+    kept.parent.mkdir(parents=True)
+    row = {"contract": "1", "exchange": "LSEETF", "steps": [["0", "0.01"]]}
+    rows = {"SGLN": row | {"magnifier": 100}, "VUAG": row | {"magnifier": 1}}
+    kept.write_text(json.dumps(rows), encoding="utf-8")
+    _canary_store(tmp_path, {"SGLN": "5534", "VUAG": "110.68"})
+
+    def store(symbol: str, close: str) -> None:
+        line = next(x for x in LINES if x.symbol == symbol)
+        with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
+            held.days(line, [Bar(DAY, *(Decimal(close),) * 4, 1000)])
+
+    store("SGLN", "55.39")
+    store("VUAG", "110.64")
+    assert audit.canary(tmp_path, DAY) == "canary green: 2 lines agree on 2026-12-08"
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as db, db:
+        db.execute("UPDATE fact SET value = '11068' WHERE subject = 'VUAG'")
+    with pytest.raises(audit.Broken, match=r"^canary RED: VUAG 2026-12-08 store \S+ against"):
+        audit.canary(tmp_path, DAY)
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as db, db:
+        db.execute("UPDATE fact SET value = '110.68' WHERE subject = 'VUAG'")
+        db.execute("UPDATE fact SET value = '55.34' WHERE subject = 'SGLN'")
+    with pytest.raises(audit.Broken, match=r"^canary RED: SGLN 2026-12-08 store 55\.39"):
+        audit.canary(tmp_path, DAY)
+    kept.unlink()
+    with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as db, db:
+        db.execute("UPDATE fact SET value = '5534' WHERE subject = 'SGLN'")
+    with pytest.raises(audit.Broken, match=r"^canary RED: SGLN 2026-12-08 store 55\.39"):
+        audit.canary(tmp_path, DAY)
 
 
 def test_a_second_audit_with_nothing_changed_reads_no_lines_bars(
