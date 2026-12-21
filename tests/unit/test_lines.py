@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from desk import lines
 from desk.lines import (
     ADJUSTED,
     FUNDS,
@@ -31,7 +32,6 @@ from desk.lines import (
     Line,
     held,
     named_duty,
-    require_traded,
     valid_isin,
 )
 
@@ -132,17 +132,9 @@ def test_the_lines_record_what_a_second_source_confirmed() -> None:
 
 def test_spy_and_qqq_are_price_references_never_traded_lines() -> None:
     assert {line.symbol for line in REFERENCE} == LEAVING
-    traded = [require_traded(line) for line in LINES if line not in REFERENCE]
-    assert traded and all(line.retail for line in traded), "a retail customer can buy each"
-    for line in LINES:
-        if line.symbol in LEAVING:
-            with pytest.raises(ValueError, match=f"{line.symbol}: a reference series"):
-                require_traded(line)
-        else:
-            assert require_traded(line) is line
+    assert not any(x.retail for x in (*REFERENCE, *ADJUSTED))
+    assert all(x.retail for x in LINES if x not in REFERENCE)
     assert [a.symbol for a in ADJUSTED] == [f"{r.symbol}-ADJUSTED" for r in REFERENCE]
-    with pytest.raises(ValueError, match="SPY-ADJUSTED: a reference series"):
-        require_traded(ADJUSTED[0])
 
 
 def test_every_traded_line_has_an_isin_with_a_good_check_digit() -> None:
@@ -240,7 +232,6 @@ def test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_w
 def test_one_ticker_listed_twice_with_different_facts_is_refused_by_name() -> None:
     import pytest
 
-    from desk import lines
     from lab import universe
 
     untaxed = lines.Line("ZZZ", "LSE", "GBP", 1, lines.NO_TAX)
@@ -272,3 +263,17 @@ def test_no_data_module_of_the_desk_but_the_master_builds_a_line() -> None:
                 builders.append(f"{name}:{node.lineno}")
     assert builders == [], f"lines built outside the master: {builders}"
     assert [held(v, "ZZZZ").currency for v in ("US", "LSE")] == ["USD", "GBP"]
+
+
+def test_no_code_reads_a_tickers_facts_from_its_name_and_a_planted_reading_is_named() -> None:
+    """UNI-06: a ticker's facts come from reference data, never its name."""
+    root = Path(__file__).resolve().parents[2]
+    found = [
+        f
+        for p in sorted([*root.glob("desk/*.py"), *root.glob("lab/*.py")])
+        for f in lines.reads_a_name(p.read_text(encoding="utf-8"), p.name)
+    ]
+    assert found == []
+    planted = "def lev(line):\n    return 3 if line.symbol[0] == '3' else 1\n"
+    named = lines.reads_a_name(planted, "planted.py")
+    assert named and "planted.py:2" in named[0]
