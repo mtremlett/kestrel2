@@ -3758,3 +3758,8 @@ Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
 His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
+
+## 2026-12-21 - A paper trial by a strategy's own merit gets a one-share ticket (RB-382)
+His words, 21 Dec 2026, typed to the runner seat #987: "yes, loosen the luck rung to the per-strategy mark with a paper trial tier, as in RB-382". RB-382's terms: a strategy whose luck figure clears its own mark (3.16) and fails only the mark raised by how many rules were tried trades one share a line, a machinery test like the zoo, never one survival or the walk refused.
+Options: every PAPER TRIAL (from a figure of 2, the walk's and survival's near misses with it), or luck's alone from its own mark. The second is what he approved. No mark or verdict moves; a trial is no graduate and counts for no A-GATE. A pass and a trial alike now need an answer of the ladder as it is, counted, and neither gets a ticket under a halt or a NO-GO pre-flight.
+Check: tests/unit/test_lab_judge_trial.py::test_any_other_answer_gets_no_ticket

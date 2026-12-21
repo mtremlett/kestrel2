@@ -3,7 +3,7 @@
 import ast
 import importlib
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,8 +13,10 @@ from desk.lines import TAG
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
+from lab import judge_counted, judge_final, judge_results
 from lab.judge_book import FULL
 
+FOUND = datetime(2026, 12, 21)
 NEVER_SENT = {"desk.broker", "desk.paper", "desk.book", "desk.live", "desk.placing"}
 
 
@@ -43,6 +45,11 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
     planted = {fund.symbol: bars(i, traded) for i, fund in enumerate(funds)}
     planted |= {fund.symbol + TAG: bars(i, rise) for i, fund in enumerate(funds)}
     fx = Decimal("0.8")
+    judge_counted.keep(tmp_path, judge_counted.mark(), {}, (), FOUND)
+    passed = judge_final.Final(judge_final.Verdict.PASSED, (), None)
+    for name in ("dual momentum", "trend blend", "ten-month average"):
+        judge_final.record(tmp_path, name, passed, {}, FOUND)
+        judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
     made = judge_ticket.make("dual momentum", lambda line: planted[line.symbol], tmp_path, fx)
     again = judge_ticket.make("dual momentum", lambda line: planted[line.symbol], tmp_path, fx)
     developed, last = funds[1], planted[funds[1].symbol][-1]
