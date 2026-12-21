@@ -777,3 +777,22 @@ def test_two_and_ten_minute_bars_begun_late_are_built_from_the_older_one_minute_
     assert rolled and min(rolled).date() <= began, "no roll reached back to the older bars"
     first = store_fill.firsts(rig.home)["US", "MMM"]
     assert (first["2m"], first["10m"]) == (began, began)
+
+
+def test_two_and_ten_minute_bars_held_only_as_deep_as_the_one_minute_are_asked_back_to_their_own_sources_depth(  # noqa: E501
+    tmp_path: Path,
+) -> None:
+    """The one-minute source holds 30 days, the 2m and 10m sources 60: a roll never reaches them."""
+    today, key, due = date(2026, 12, 21), ("US", "MMM"), date(2026, 12, 18)
+    month, furthest = today - timedelta(30), today - timedelta(60)
+    rig = Rig(tmp_path)
+    seen = {key: {span: (due, True) for span in ("1m", "2m", "five-minute", "10m", "daily")}}
+
+    def asked(two_and_ten: date) -> dict[str, date | None]:
+        first = {"1m": month, "2m": two_and_ten, "five-minute": furthest, "10m": two_and_ten}
+        notes: dict[str, dict[str, str]] = {"quiet": {}, "asked": {}}
+        wants = store_fill.owed(seen, {"US": due}, rig.given(), notes, today, {key: first})
+        return {want.frame: want.since for want in wants if want.frame != "roll"}
+
+    assert asked(furthest) == {}  # each as deep as its source: nothing is owed
+    assert asked(month) == {"2m": furthest, "10m": furthest}
