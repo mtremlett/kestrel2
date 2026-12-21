@@ -345,6 +345,8 @@ def _live(life: _Life) -> None:
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()
         else:
+            if life.planted == NO_FAULT:  #: the weekend's break: shares no scenario put there
+                life.pretend.inject(life.begun(on)[0].symbol, 1)
             life.live(on)
     census.now(RECKONING)
     records, fills, reached = life.records, book.fills(life.desk), pretend.submitted()

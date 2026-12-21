@@ -23,7 +23,7 @@ the book the broker's and no order left working. CALIBRATION: the rungs' pass ra
 night's noise worlds, which is lab/ work the desk may not import: the line says it was not run.
 LIFECYCLE: every order the stress replay sent, counted by where it ended; a stuck one is red.
 ROUND TRIP: each order type sent once on a fresh pretend broker; one ending otherwise is red.
-BREAKS: on a weekend each of the three gap-night promises is planted wrong in turn in world 0,
+BREAKS: on a weekend each gap-night promise and the book's agreement is broken in turn in world 0,
 and the line says how many were planted and caught; a weekday says the breaks are not due.
 A red deep run ends on one more line, `Red because:`, naming every cause."""
 
@@ -64,7 +64,7 @@ NO_CALIBRATION = (
     "Calibration: NOT RUN - the rungs' pass rate on noise worlds is lab/ work and the desk "
     "may not import lab/; the rungs lane owes it."
 )
-BROKEN_ON_PURPOSE = (SELLS_AT_OPEN, RECORDED, HALTS)  #: each a weekend plants wrong
+BROKEN_ON_PURPOSE = (SELLS_AT_OPEN, RECORDED, HALTS, simcity.NO_FAULT)  #: a weekend plants each
 OFF_DAY = "Breaks: not due - the deliberate breaks run on a weekend."
 DEEP = ("Stress:", "Calibration:", "Round trip:", "Breaks:")  #: each is on every deep line
 DEEP_RECORD = dict(command.JOB_RECORDS)["the last deep run"]  #: read by the pre-flight
@@ -178,8 +178,8 @@ def breaks_told(
     rates: Mapping[str, Decimal],
     now: datetime,
 ) -> str:
-    """THE WEEKEND'S BREAKS: world 0 lived once more on a scratch folder for each gap-night
-    promise, that promise planted wrong; each must turn red, else it judges nothing."""
+    """THE WEEKEND'S BREAKS: world 0 lived once more on a scratch folder for each promise of
+    BROKEN_ON_PURPOSE, that promise planted wrong; each must turn red, else it judges nothing."""
     missed = []
     for promise in BROKEN_ON_PURPOSE:
         with TemporaryDirectory() as scratch:
