@@ -620,19 +620,13 @@ def hover(
         for c in every
         if c.line.symbol not in apart
     ]
-    behind = sorted(
-        {
-            n.split("/")[0] + "/" + n.split("/")[-1]
-            for n, _, w in cells
-            if w and w.kind is not Kind.GAP
-        }
-    )
     bad = [(name, line, why) for name, line, why in cells if why]
+    behind = sorted(
+        {f"{n.split('/')[0]}/{n.split('/')[-1]}" for n, _, w in bad if w.kind is not Kind.GAP}
+    )
     gap = sum(why.kind is Kind.GAP for _, _, why in bad)
     first = next((b for b in bad if b[1].symbol in GOLDEN), bad[0]) if bad else None
-    worst = (
-        f"{first[0]} ({TREAT[first[2].kind].label}): {first[2]}" if first else "none"
-    )  # a golden line's fault leads
+    worst = f"{first[0]} ({TREAT[first[2].kind].label}): {first[2]}" if first else "none"
     share = 100 * (len(cells) - len(bad)) // max(len(cells), 1)
     said = f"data quality: {share}% fresh, {len(bad) - gap} faults, {gap} gaps, worst {worst}"
     said += f"; stale spans {', '.join(behind)}" if behind else ""
@@ -720,11 +714,17 @@ def exit_code(said: Finding) -> int:
 def run(home: Path, now: datetime, local: backfill.Ask | None = None) -> int:
     """THE QUALITY JOB over every line of the database in home: the monitor with the broker, the
     archive and (when given) a local daily source; its one line printed, 0 only when green.
-    It watches every polled line, a studied one too; only the record run stays on the traded."""
+    It watches every polled line, a studied one too; only the record run stays on the traded.
+    A red record is run again, its red line kept; a green one is not asked."""
+    ask = backfill._broker(home, now)
+    try:
+        command._record(home, dict(command.JOB_RECORDS)["the quality record"])
+    except ValueError:
+        record_run(home, ask, now)
     said = monitor(
         home / keeper.HOT,
         POLLED_LINES,
-        backfill._broker(home, now),
+        ask,
         backfill._archive,
         now,
         (
