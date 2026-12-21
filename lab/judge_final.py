@@ -196,6 +196,17 @@ def passed_strategies(path: Path) -> tuple[str, ...]:
     return tuple(name for name, said in newest.items() if said is Verdict.PASSED)
 
 
+def trial_sizes(path: Path) -> dict[str, float]:
+    """The strategies whose newest saved answer is a PAPER TRIAL, each with the size its survival
+    rung named; one saved with no size is left out, never given one."""
+    newest = {str(row["strategy"]): row for row in _rows(path)}
+    return {
+        name: float(str(row["size"]))
+        for name, row in newest.items()
+        if Verdict(row["verdict"]) is Verdict.PAPER_TRIAL and row.get("size") is not None
+    }
+
+
 def _near(s: Said) -> bool:
     """A refusal by a figure from `TRIAL_FLOOR` to its own mark (one at or over it is too good)."""
     return s.figure is not None and s.mark is not None and TRIAL_FLOOR <= s.figure < s.mark
