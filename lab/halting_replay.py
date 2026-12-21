@@ -81,7 +81,7 @@ def _order_test(data: Path, session: date) -> str:
         then = Path(folder) / home
         then.mkdir(parents=True)
         for tape in (data / home).glob("trades-*-*-*.csv"):
-            if "".join(tape.stem.split("-")[2:4]) <= f"{morning:%Y%m%d%H%M}":
+            if "".join(tape.stem.split("-")[-2:]) <= f"{morning:%Y%m%d%H%M}":
                 (then / tape.name).touch()
         return command._tested(Path(folder) / command.ROOT, morning.date())
 
@@ -114,7 +114,9 @@ def fingerprint(name: str) -> str:
     """The code and figures a check answers by, and what of it halts, as one short key."""
     code = REPLAYS[name].code()
     halts = [red for red in command.REDS if red.partition(":")[0] == name]
-    parts = [inspect.getsource(x) if callable(x) else repr(x) for x in (*code, halts)]
+    parts = [
+        inspect.getsource(x) if callable(x) else repr(x) for x in (*code, command.halts, halts)
+    ]
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 
@@ -131,13 +133,11 @@ def sessions(data: Path, now: datetime) -> tuple[date, ...]:
 
 
 def answer(name: str, data: Path, session: date) -> tuple[str, str]:
-    """GREEN, RED or UNKNOWN as the pre-flight's own list judges it, and the check's words."""
+    """GREEN, RED if the desk's own rule halts buying on it, else UNKNOWN, and its words."""
     try:
         return GREEN, REPLAYS[name].ask(data, session)
     except command.NAMED as why:
-        said = f"{name}: {type(why).__name__}: {why}"
-        late = isinstance(why, command.Stale | audit.Unknown)
-        return RED if not late and said.startswith(command.REDS) else UNKNOWN, str(why)
+        return RED if command.halts(name, why) else UNKNOWN, str(why)
 
 
 def reasons(kept: dict[str, Any], name: str) -> dict[str, str]:

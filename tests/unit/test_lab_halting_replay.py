@@ -114,6 +114,24 @@ def test_each_check_is_asked_as_of_the_next_trading_morning(data: Path) -> None:
     assert _states(data, command.CANARY)[PENCE] == "UNKNOWN"
 
 
+def test_a_stale_answer_is_red_in_the_replay_exactly_when_the_desk_halts_on_it(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The replay asks the desk's one rule (`command.halts`), which the pre-flight halts by. A
+    stale deep run, though in REDS by name, halts nothing: UNKNOWN. Were the rule to halt on it,
+    the replay says RED and the record is refused with no reason."""
+    name, day = "the last deep run", DAYS[-2]
+    assert name in command.REDS
+    assert not command.halts(name, command.Stale("old"))
+    assert not command.halts(command.CANARY, audit.Unknown("no second opinion"))
+    assert command.halts(name, ValueError("RED"))
+    assert halting_replay.answer(name, data, day)[0] == "UNKNOWN"
+    monkeypatch.setattr(command, "halts", lambda *_: True)
+    assert halting_replay.answer(name, data, day)[0] == "RED"
+    wrong = halting_replay.faults(halting_replay.replay(data, NOW, {})[1])
+    assert f"{name} {day}: RED with no reason written" in wrong
+
+
 def test_a_red_is_refused_until_explained_and_again_when_the_code_changes(
     data: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
