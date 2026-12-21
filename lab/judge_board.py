@@ -215,7 +215,6 @@ def _rung_files() -> dict[str, ModuleType]:
 RUNG_FILES = _rung_files()
 BOARD_RUNGS: tuple[judge.Rung, ...] = (
     *judge.WRITTEN,
-    *(f.BOARD_RUNG for f in RUNG_FILES.values() if hasattr(f, "BOARD_RUNG")),
     judge_board_crash.BOARD_CRASH,
 )
 
@@ -233,11 +232,9 @@ def _up() -> tuple[judge.Rung, ...]:
 
 
 def _stands(rung: judge.Rung) -> bool:
-    """Whether a rung's planted answers are all right; a rung file's own `proved`, if it has one."""
+    """Whether a rung's planted answers are all right."""
     if rung.name == "crash":
         return judge_board_crash.proved(rung.marks)
-    if hasattr(RUNG_FILES.get(rung.name), "proved"):
-        return bool(RUNG_FILES[rung.name].proved(rung.marks))
     return bool(judge.standing((rung,), judge.DOOR_COLUMNS))
 
 
@@ -318,7 +315,8 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
     ("rank 252", 252.0),
 )
 #: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
-#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them
+#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them;
+#: the market's as frozen on its own strategy markets, filed 21 Dec
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("span", (("lacked", 0.0),)),
     ("costs", (("floor", 0.0),)),
@@ -330,6 +328,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("walk", (("mark", 3.16),)),
     ("command", (("refused", 0.0),)),
     ("chance", (("beaten", 0.99),)),
+    ("market", (("left", 2.0),)),
 )
 
 

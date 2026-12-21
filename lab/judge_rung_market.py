@@ -1,17 +1,19 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
 market's share, and again after its own lines held equally, must each stand 2 widened errors above
-nothing, both read on the days the lines are judged. Its column is frozen in `sided()`."""
+nothing, both read on the days the lines are judged. Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 
 from lab import judge_book, judge_market
 from lab.judge_holdings import Holdings
-from lab.judge_rung import Answer, Rung, Sided
+from lab.judge_rung import Answer, Placed, Rung
+from lab.judge_rung_luck import sign_book
 from lab.worlds import SIDE_SWING, SWING, YEAR, StrategyMarket, World, strategy_market
 
 MARKET_MARKS = (
@@ -79,12 +81,6 @@ def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]
     )
 
 
-def passes(kind: str, seeds: range) -> int:
-    """How many of the markets of `seeds` of a planted kind the rung passes."""
-    marks = dict(MARKET_MARKS)
-    return sum(earns(judged(*planted(s, kind)), marks) for s in seeds)
-
-
 def stands_holdings(
     book: judge_book.Book, closes: NDArray[np.int64], marks: dict[str, float]
 ) -> bool:
@@ -98,31 +94,51 @@ def stands_holdings(
     return earns(judge_market.read(own, over[:, 0], lines), marks)
 
 
-def proved(marks: tuple[tuple[str, float], ...]) -> bool:
-    """Whether the marks are the column's and every planted strategy market of the column is given
-    its frozen answer often enough."""
-    frozen, answers = sided().column
-    return marks == frozen and all(
-        (got if a.passes else a.markets - got) / a.markets >= a.rate
-        for kind, a in answers.items()
-        for got in (passes(kind, range(a.markets)),)
-    )
+@dataclass(frozen=True, kw_only=True)
+class Strategy(World):
+    """A planted strategy as a world of its ten lines, with its own book and the market beside."""
+
+    sm: StrategyMarket
+    join: int  #: the first judged day of line 3
 
 
-def _no_world(world: World, marks: dict[str, float]) -> bool:
-    """The rung is proved on strategy markets (`proved`), never asked of a planted world."""
-    raise NotImplementedError("market: proved on its strategy markets, not on a world")
+@dataclass(frozen=True)
+class Planted:
+    """The rung's own planted market of one kind of strategy: the door asks it by seed."""
+
+    kind: str
+
+    def __call__(self, seed: int) -> Strategy:
+        """The seed's strategy of this kind, on its lines."""
+        sm, join = planted(seed, self.kind)
+        swing, prices = np.full(len(sm.book), SWING), np.exp(np.cumsum(sm.lines, axis=1))
+        return Strategy(sm.lines, swing, (), prices, sm=sm, join=join)
 
 
-BOARD_RUNG = Rung("market", MARKET_MARKS, _no_world)
+def stands(world: World, marks: dict[str, float]) -> bool:
+    """The rung as the door asks it: a planted strategy on its own book; any other market on the
+    luck rung's yesterday-sign book, beside the market's lines held equally."""
+    if isinstance(world, Strategy):
+        return earns(judged(world.sm, world.join), marks)
+    book, _ = sign_book(world)
+    lines = world.returns[:, 1:]
+    held = [judge_market.Line(r, 0, lines.shape[1] - 1) for r in lines]
+    return earns(judge_market.read(book, lines.mean(axis=0), held), marks)
 
 
-def sided() -> Sided:
-    """This rung's column, fixed beforehand on seeds 0-199 (a ride passed 2, a double and a holder
-    0, a true 1.0 with a link of 0.3 passed 154, the same after a line's rise or fall)."""
-    answers = {k: Answer(False, 0.95, 200) for k in MARKET_KINDS if not k.startswith("edge")}
-    answers |= {k: Answer(True, 0.7, 200) for k in MARKET_KINDS if k.startswith("edge")}
-    return Sided("yardstick", (MARKET_MARKS, answers), {"ride": "market"})
+STRATEGY_RUNG = Rung(
+    "market", MARKET_MARKS, stands, {f"strategy-{k}": Planted(k) for k in MARKET_KINDS}
+)
+
+
+def placed() -> Placed:
+    """This rung, its place, its column fixed beforehand on seeds 0-199 (a ride passed 2, a double
+    and a holder 0, a true 1.0 with a link of 0.3 passed 154, the same after a line's rise or fall)
+    and the markets it owns: the ride, and every kind it must refuse."""
+    edge, ride = Answer(True, 0.7, 200), Answer(False, 0.95, 200)
+    answers = {f"strategy-{k}": edge if k.startswith("edge") else ride for k in MARKET_KINDS}
+    owns = {"ride": "market"} | {w: "market" for w, a in answers.items() if not a.passes}
+    return Placed(10, STRATEGY_RUNG, answers, owns)
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:

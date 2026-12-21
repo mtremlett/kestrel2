@@ -287,7 +287,7 @@ class Wrong(NamedTuple):
 
 
 class Night(NamedTuple):
-    """A night: markets planned and judged, wrong answers, right count by rung and market."""
+    """A night: markets planned and judged, wrong answers, right count by market and rung."""
 
     planned: int
     judged: int

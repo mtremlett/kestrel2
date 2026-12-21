@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from lab import judge_book, judge_market, judge_rung_market
+from lab import judge, judge_book, judge_market, judge_rung_market
 from lab.judge_planted import PLANTED_CAPITAL, planted_market
 from lab.worlds import YEAR
 
@@ -59,5 +59,10 @@ def test_a_planted_edge_left_after_its_line_is_the_planted_sharpe_and_a_ride_is_
         book.append(m.book.returns.mean() / m.book.returns.std() * np.sqrt(YEAR))
     assert abs(np.mean(left) - 1.0) < 0.1, f"left after the line {np.mean(left):.2f}, not 1.0"
     assert abs(np.mean(book) - 1.0) < 0.1, f"book {np.mean(book):.2f}, not 1.0"
-    assert judge_rung_market.passes("rides", range(30)) <= 2
-    assert judge_rung_market.passes("double", range(30)) == 0
+    assert (
+        sum(judge.right(judge_rung_market.STRATEGY_RUNG, "strategy-rides", s) for s in range(30))
+        >= 28
+    )
+    assert all(
+        judge.right(judge_rung_market.STRATEGY_RUNG, "strategy-double", s) for s in range(30)
+    )
