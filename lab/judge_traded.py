@@ -70,7 +70,8 @@ class Traded:
     pounds: float  #: the London lines in pounds, as traded, at the desk's London costs
     doubled: float  #: the same with every cost doubled, a year, not compounded
     currency: float  #: how the dollar moved against the pound, a year
-    clears: bool  #: the costs rung's own question: a gain with every cost doubled
+    clears: bool  #: the costs rung's question: a gain with every cost doubled, whole and as its
+    #: tenth-size probe, on which a trade's least commission weighs ten times more
     first: date
     last: date
 
@@ -113,7 +114,10 @@ def _held(lines: Sequence[Line], door: Door) -> list[Sequence[Bar]]:
     """Each line's bars, refused by name when it has none, too few, or stops before the others."""
     every = []
     for line in lines:
-        bars = door(line)
+        try:
+            bars = door(line)
+        except ValueError as why:  #: the door's own word for a line it lacks
+            raise _Lacks(str(why)) from why
         if len(bars) < ENOUGH:
             since = f" from {bars[0].day}" if bars else ""
             raise _Lacks(f"{line.symbol} holds {len(bars)} sessions{since}, {ENOUGH} are needed")
@@ -179,25 +183,34 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
     try:
         held = _held(lines, door)
         days = _days(held)
-        got = in_pounds(lines, held, asked(us, decided[:, kinds], days), rates)
-    except ValueError as why:  #: the door's own word for a line it lacks, or this file's
+        asks = asked(us, decided[:, kinds], days)
+        got = in_pounds(lines, held, asks, rates)
+        probe = in_pounds(lines, held, asks // judge_rung_costs.PROBE, rates)
+        if lost := [day for day in (days[0], days[-1]) if day not in rates]:
+            raise _Lacks(f"the dollar has no pound rate on {lost[0]}")
+    except _Lacks as why:
         return NotJudged(str(why))
-    known = [rates[day] for day in days if day in rates]
     marks = dict(judge_rung_costs.COSTS.marks)
     return Traded(
         dollars=_in_dollars(us, closes, decided, days[0]),
         pounds=_yearly(got, len(days)),
         doubled=got.doubled * YEAR / (judge.CAPITAL * FINE),
-        currency=float(known[-1] / known[0]) ** (YEAR / len(days)) - 1,
-        clears=judge_rung_costs.stands(got, marks),
+        currency=float(rates[days[-1]] / rates[days[0]]) ** (YEAR / len(days)) - 1,
+        clears=all(judge_rung_costs.stands(book, marks) for book in (got, probe)),
         first=days[0],
         last=days[-1],
     )
 
 
-def beside(rows: Sequence[str], door: Door, rates: Rates) -> tuple[str, ...]:
+def beside(rows: Sequence[str], door: Door, pounds: Callable[[], Rates]) -> tuple[str, ...]:
     """The board's rows, each strategy's with its figure on the traded lines after its own words;
-    a row of no strategy (simply holding, or a rule skipped) is left as it is."""
+    a row of no strategy (simply holding, or a rule skipped) is left as it is. A store without the
+    pound costs the board none of its own words: the second figure alone is NOT JUDGED."""
+    try:
+        rates = pounds()
+    except LookupError as why:
+        lacking = NotJudged(str(why)).words()
+        return tuple(f"{row}; {lacking}" if jb.FINAL in row else row for row in rows)
     out = []
     for row in rows:
         name, _, said = row.partition(": ")
@@ -211,8 +224,8 @@ def bought(
 ) -> tuple[tuple[Line, Bar, int], ...]:
     """What a paper ticket of `name` may buy: for each kind its last decision holds (`weights`), the
     London line, its last bar and the weight. Refused by name unless the figure on those lines is
-    judged and is still a gain with every cost doubled, the costs rung's own mark: the dollar
-    figure alone never makes a ticket."""
+    judged and is still a gain with every cost doubled, whole and at the costs rung's tenth: the
+    dollar figure alone never makes a ticket."""
     got = read(name, door, rates)
     if isinstance(got, NotJudged) or not got.clears:
         raise ValueError(f"{name}: no paper ticket, {got.words()}")
