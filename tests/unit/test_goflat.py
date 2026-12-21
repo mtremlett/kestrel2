@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from desk import book, goflat, halt, placing
-from desk.broker import Broker, Pretend
+from desk.broker import Broker, Fault, Pretend
 from desk.halt import OPERATOR, Stopped
 from desk.lines import LINES, TRADED
 from desk.orders import Order, Sale, Settings
@@ -166,3 +166,30 @@ def test_go_flat_sells_each_sides_shares_as_that_sides_own_order(
     theirs = {f"20261113-inc_goflat-{LINE.symbol}": -inc} if inc else {}
     ours = {f"20261113-goflat-{LINE.symbol}": -10, f"20261113-zoo_goflat-{LINE.symbol}": -1}
     assert sold == ours | theirs
+
+
+def test_go_flat_sells_the_shares_a_part_filled_sale_left_until_none_is_held(
+    tmp_path: Path,
+) -> None:
+    """The broker part-fills go flat's sale twice: each later step sells what is left under an
+    order of its own, until the line is flat, and never more than was held."""
+    room, noon = Settings(Decimal(100_000)), datetime(2026, 11, 16, 12, 5, tzinfo=UTC)
+    fri, mon = date(2026, 11, 13), date(2026, 11, 16)
+    line = next(x for x in LINES if x.venue == "LSE" and x.currency == "GBP")
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (fri, mon))
+    broker = Pretend({line: bars}, {})
+    broker.open(fri)
+    buy = Order(f"{fri:%Y%m%d}-test-{line.symbol}", line, 10, Decimal(50), Decimal(1), Decimal(45))
+    book.send(tmp_path, broker, buy, room)
+    broker.open(mon)
+    (tmp_path / goflat.FLAG).touch()
+
+    for fault in (Fault.PARTIAL, Fault.PARTIAL, None, None):
+        if fault is not None:
+            broker._faults[line.symbol] = fault
+        goflat.step(tmp_path, broker, room, noon)
+
+    sales = [f for f in book.fills(tmp_path) if f.quantity < 0]
+    assert book.positions(tmp_path) == {}
+    assert sum(f.quantity for f in sales) == -10
+    assert len({f.order_id for f in sales}) == len(sales) == 3
