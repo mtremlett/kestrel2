@@ -364,8 +364,10 @@ LONDON_PAYERS = tuple(
     next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (symbol, "LSE"))
     for symbol in ("VUSA", "ISF", "IDTL", "IWDP", "ERNS")
 )
-#: Developed shares outside the US as four older London lines (`judge_basket`), each keeping its
-#: dividends in. Kept each night; not in UNIVERSE, so no study is widened.
+#: Developed shares outside the US as four older London lines (`judge_basket`), each a fund that
+#: keeps its dividends in: iShares Core MSCI Europe (the UK in it), Core MSCI Japan IMI, MSCI Canada
+#: (its dollar line: the pound one, CSCA, has 122 days without a trade since 2022, this one 1) and
+#: Core MSCI Pacific ex-Japan. Kept each night; not in UNIVERSE, so no study is widened.
 BASKET = _lines("LSE", "SMEA SJPA") + _lines("LSE", "CCAU", currency="USD") + _lines("LSE", "CPJ1")
 LONDON_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in LONDON_PAYERS)
 #: The archive cuts its adjusted closes a hundred times too little at each dividend of a line it

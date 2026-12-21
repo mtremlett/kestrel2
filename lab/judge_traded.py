@@ -9,9 +9,10 @@ prices from this figure alone.
 
 A line that pays its dividends out is read with them in (`universe.LONDON_PAYERS`), or named when
 the store lacks them; a day priced in dollars by mistake is left out. A strategy that holds a line
-the store lacks, or with under five years of sessions, is NOT JUDGED, that line named; XMWX, too young,
-is held as four older London lines (`judge_basket`) while they stay inside a tolerance against it. The gap between the two figures is split into
-the currency, the costs and the lines' own tracking. No rung's answer and no mark is changed."""
+the store lacks, with under five years of sessions or whose prices change scale is NOT JUDGED, that
+line named. XMWX, too young, is held as four older London lines (`judge_basket`) while they stay
+inside a tolerance against it. The gap between the two figures is split into the currency, the
+costs and the lines' own tracking. No rung's answer and no mark is changed."""
 
 from __future__ import annotations
 
@@ -33,10 +34,11 @@ from lab import (
     judge_catalogue,
     judge_costs,
     judge_rung_costs,
-    judge_standin,
     universe,
+    universe_parts,
 )
 from lab import judge_board as jb
+from lab.judge_basket import Lacks
 from lab.judge_book import FULL, PPM, Costs
 from lab.judge_strategies import THE_FOUR, Grid
 from lab.judge_years import LAST_YEARS
@@ -50,17 +52,14 @@ BASKET_FOR = next(ln for ln in universe.UNIVERSE if (ln.symbol, ln.venue) == ("X
 ENOUGH = int(LAST_YEARS * YEAR)  #: the sessions a line must hold: the years the years rung reads
 FINE = 100  #: the book is kept in hundredths of a penny, so a line of 3 pounds is not rounded off
 _DOLLAR = orders.FEES[("LSE", "USD")]
-#: a London trade's costs, every line charged as the dearest is: one quoted in dollars, its least
-#: commission read as pounds, with the exchange's and clearing fees and the change of currency
+#: a London trade's costs, every line charged as the dearest is: one quoted in dollars, with the
+#: exchange's and clearing fees and the change of currency. Its least commission, 1.70 dollars, is
+#: read as 1.70 pounds on purpose: dearer than the truth, never cheaper
 LONDON_COSTS = Costs(
     commission_bp=ceil((_DOLLAR.of_value + _DOLLAR.market + orders.CONVERSION) * FULL),
     minimum=ceil((_DOLLAR.minimum + _DOLLAR.market_least + _DOLLAR.clearing) * 100),
     half_spread_bp=ceil((orders.HALF_SPREAD + orders.SLIPPAGE) * FULL),
 )
-
-
-class _Lacks(ValueError):
-    """A line this figure needs that is not held, or not for long enough."""
 
 
 @dataclass(frozen=True)
@@ -80,7 +79,7 @@ class Traded:
 
     dollars: float  #: the US funds in dollars, dividends in, at the board's costs
     pounds: float  #: the London lines in pounds, as traded, at the desk's London costs
-    doubled: float  #: the same with every cost doubled, a year, not compounded
+    doubled: float  #: the pound figure again with every cost doubled, made a year the same way
     currency: float  #: the gap's part from the pound's moves: the US funds in pounds, less dollars
     costs: float  #: its part from London's costs over the board's, on those same funds
     tracking: float  #: the rest: the London lines themselves, their closing hour and their days
@@ -105,11 +104,12 @@ class Traded:
 
 @dataclass(frozen=True)
 class Held:
-    """One London line's bars as judged, what they rest on, and how many days are its US fund's."""
+    """One London line's bars as judged, its last as traded, and what they rest on."""
 
     line: Line
     bars: Sequence[Bar]
-    notes: tuple[str, ...] = ()
+    last: Bar
+    notes: tuple[str, ...]
 
 
 def london() -> tuple[Line, ...]:
@@ -137,54 +137,50 @@ def asked(us: Sequence[date], decided: Grid, days: Sequence[date]) -> Grid:
     return np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided])[at]
 
 
-def _as_traded(line: Line, door: Door, rates: Rates) -> list[Bar]:
-    """The line's bars as traded, without the days it is priced in dollars."""
-    bars = door(line)
-    wrong = judge_standin.dollar_days(line, bars, rates)
-    return [bar for bar in bars if bar.day not in wrong]
-
-
 def _own(line: Line, door: Door, rates: Rates) -> Held:
     """The line's own bars: with its dividends in when it pays them out and the store holds them so,
     and without the days it is priced in dollars."""
-    notes: list[str] = []
     try:
         bars = door(line)
     except ValueError as why:  #: the door's own word for a line it lacks
-        raise _Lacks(str(why)) from why
+        raise Lacks(str(why)) from why
+    wrong = judge_basket.dollar_days(line, bars, rates)
+    notes = [f"{len(wrong)} days of {line.symbol} priced in dollars left out"] if wrong else []
+    if not (traded := [bar for bar in bars if bar.day not in wrong]):
+        raise Lacks(f"{line.symbol} holds no session")
+    bars = traded
     if line in universe.LONDON_PAYERS:
         try:
-            bars = door(replace(line, symbol=line.symbol + TAG, adjusted=True))
+            twin = door(replace(line, symbol=line.symbol + TAG, adjusted=True))
+            bars = [bar for bar in twin if bar.day not in wrong] or traded
         except ValueError:  #: not kept with dividends yet: as traded, and said
             notes.append(f"{line.symbol}'s dividends not counted")
-    if wrong := judge_standin.dollar_days(line, bars, rates):
-        bars = [bar for bar in bars if bar.day not in wrong]
-        notes.append(f"{len(wrong)} days of {line.symbol} priced in dollars left out")
-    return Held(line, bars, tuple(notes))
+    run = universe_parts._history(tuple(bars), line)  #: the research list's rule
+    if run.bars[-1].day != bars[-1].day:
+        cut = ", ".join(map(str, run.rescaled))
+        raise Lacks(f"{line.symbol}'s prices change scale on {cut}, so they are not one history")
+    return Held(line, run.bars, traded[-1], tuple(notes))
 
 
 def lines_of(kind: int) -> tuple[Line, ...]:
     """The London line or lines a kind is held as: its own, or the basket for the one too young."""
     line = london()[kind]
-    return judge_basket.LINES if line == BASKET_FOR else (line,)
+    return universe.BASKET if line == BASKET_FOR else (line,)
 
 
 def _pounds(held: Sequence[Held], rates: Rates) -> list[dict[date, Decimal]]:
     """Each line's closes in pounds."""
-    return [judge_standin.in_pounds(one.line, one.bars, rates) for one in held]
+    return [judge_basket.in_pounds(one.line, one.bars, rates) for one in held]
 
 
 def _basket_stands(held: Sequence[Held], door: Door, rates: Rates) -> str:
     """The note of a kind held as the basket, refused with its figures when the basket is not inside
     the tolerance against the line it stands for."""
-    own = judge_standin.in_pounds(BASKET_FOR, _own(BASKET_FOR, door, rates).bars, rates)
-    try:
-        fit = judge_standin.compare(own, judge_basket.worth(_pounds(held, rates)))
-    except judge_standin.Outside as why:
-        raise _Lacks(f"the basket for {BASKET_FOR.symbol}: {why}") from why
+    own = judge_basket.in_pounds(BASKET_FOR, _own(BASKET_FOR, door, rates).bars, rates)
+    fit = judge_basket.compare(own, judge_basket.worth(_pounds(held, rates)))
     if not fit.inside():
-        raise _Lacks(f"the basket may not stand for {BASKET_FOR.symbol}, {fit.words()}")
-    named = "+".join(one.line.symbol for one in held)
+        raise Lacks(f"the basket may not stand for {BASKET_FOR.symbol}, {fit.words()}")
+    named = "+".join(line.symbol for line in universe.BASKET)
     return f"{BASKET_FOR.symbol} held as {named}, {fit.a_year:+.2%} a year from it"
 
 
@@ -194,25 +190,21 @@ def _held(kinds: Sequence[int], door: Door, rates: Rates) -> list[list[Held]]:
     every = [[_own(line, door, rates) for line in lines_of(kind)] for kind in kinds]
     for one in (one for kind in every for one in kind):
         if len(one.bars) < ENOUGH:
-            since = f" from {one.bars[0].day}" if one.bars else ""
-            raise _Lacks(
-                f"{one.line.symbol} holds {len(one.bars)} sessions{since}, {ENOUGH} are needed"
-            )
+            short = f"{one.line.symbol} holds {len(one.bars)} sessions from {one.bars[0].day}"
+            raise Lacks(f"{short}, {ENOUGH} are needed")
     ends = {one.line.symbol: one.bars[-1].day for kind in every for one in kind}
     if ended := [name for name, day in ends.items() if day != max(ends.values())]:
-        raise _Lacks(f"{', '.join(ended)} ends before {max(ends.values())}")
+        raise Lacks(f"{', '.join(ended)} ends before {max(ends.values())}")
     return every
 
 
 def _spread(asks: Grid, held: Sequence[Sequence[Held]], days: Sequence[date], rates: Rates) -> Grid:
     """Each kind's ask as its lines': a basket's shared as its parts stand that day, so its resets
     and its every line's costs are charged in the one book."""
-    out = []
-    for ask, kind in zip(asks.T, held, strict=True):
-        if len(kind) == 1:
-            out.append(ask[:, None])
-        else:
-            out.append((ask[:, None] * judge_basket.parts(_pounds(kind, rates), days)).astype(int))
+    out = [
+        ask[:, None] * (judge_basket.parts(_pounds(kind, rates), days) if len(kind) > 1 else 1)
+        for ask, kind in zip(asks.T, held, strict=True)
+    ]
     return np.hstack(out).astype(np.int64)
 
 
@@ -230,7 +222,7 @@ def _fine(costs: Costs) -> Costs:
 def _rate(days: Sequence[date], rates: Rates) -> list[int]:
     """Each day's pounds a dollar in the book's millionths; a day with none is refused."""
     if lost := next((day for day in days if day not in rates), None):
-        raise _Lacks(f"the dollar has no pound rate on {lost}")
+        raise Lacks(f"the dollar has no pound rate on {lost}")
     return [round(rates[day] * PPM) for day in days]
 
 
@@ -270,7 +262,8 @@ def _on_us_funds(
 
 
 def _yearly(got: judge_costs.Read, days: int) -> float:
-    """The board's compounded yearly figure, of a book kept in hundredths of a penny."""
+    """The board's compounded yearly figure, of a book kept in hundredths of a penny: `got.gain` is
+    the mean gain a day (`judge_costs`), so its days are what turn it into the whole window's."""
     return jb.compounded(replace(got, gain=got.gain / FINE), days)
 
 
@@ -291,7 +284,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         got = in_pounds(lines, bars, asks, rates)
         probe = in_pounds(lines, bars, asks // judge_rung_costs.PROBE, rates)
         funds = _on_us_funds(us, closes, decided, (days[0], days[-1]), rates)
-    except _Lacks as why:
+    except Lacks as why:
         return NotJudged(str(why))
     dollars, turned, costed = funds
     pounds = _yearly(got, len(days))
@@ -299,7 +292,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
     return Traded(
         dollars=dollars,
         pounds=pounds,
-        doubled=got.doubled * YEAR / (judge.CAPITAL * FINE),
+        doubled=_yearly(replace(got, gain=got.doubled), len(days)),
         currency=turned - dollars,
         costs=costed - turned,
         tracking=pounds - costed,
@@ -331,14 +324,15 @@ def bought(
     name: str, weights: Sequence[int], door: Door, rates: Rates
 ) -> tuple[tuple[Line, Bar, int], ...]:
     """What a paper ticket of `name` may buy: for each kind its last decision holds (`weights`), the
-    London line, its last bar and the weight. Refused by name unless the figure on those lines is
-    judged and is still a gain with every cost doubled, whole and at the costs rung's tenth: the
-    dollar figure alone never makes a ticket."""
+    London line, its last bar and the weight. The bar is as the line is quoted, in `line.currency`:
+    the ticket turns a dollar one into pounds, once, as the desk sizes any order. Refused
+    by name unless the figure on those lines is judged and is still a gain with every cost doubled,
+    whole and at the costs rung's tenth: the dollar figure alone never makes a ticket."""
     got = read(name, door, rates)
     if isinstance(got, NotJudged) or not got.clears:
         raise ValueError(f"{name}: no paper ticket, {got.words()}")
     return tuple(
-        (line, _as_traded(line, door, rates)[-1], int(weight) * part // sum(parts))
+        (line, _own(line, door, rates).last, int(weight) * part // sum(parts))
         for kind, weight in enumerate(weights)
         if weight > 0
         for lines in (lines_of(kind),)

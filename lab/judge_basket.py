@@ -1,45 +1,129 @@
 """judge_basket - DEVELOPED SHARES OUTSIDE THE US AS FOUR OLDER LONDON LINES HE COULD HOLD.
 
-THE SECOND TRY, WRITTEN AS SUCH. The first, the US fund EFA standing in for XMWX, missed its
-tolerance (daily moves 0.51 against 0.60, months 0.947 against 0.95) and that tolerance stands.
-These lines, their weights, their resets and the same four tolerances (`judge_standin`) were
-committed on 21 December 2026 before the basket was measured against XMWX. It was measured
-once: 554 days both hold, 0.35% a year apart, days 0.98, months 0.999, worst month 0.38%. The lines were chosen on their fund, first day, dividends and days without a trade
-alone, no price of theirs being compared with XMWX's."""
+XMWX, that kind's own line, began in August 2024, too young to judge. What stands for it is measured
+against it on the days both hold and refused, with its figures, outside the tolerance here. THIS IS
+THE SECOND TRY: the first, the US fund EFA, missed (days 0.51, months 0.947). The four lines, their
+weights and resets, with the same tolerance, were committed (a6b67fd4, 21 December 2026) before they
+were measured, once: 554 days, 0.35% a year apart, days 0.98, months 0.999, worst month 0.38%. They
+were chosen on fund, first day, dividends and days without a trade, no price being looked at."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from operator import mul
+from statistics import median
 
 import numpy as np
 from numpy.typing import NDArray
 
-from lab import universe
+from desk.lines import Line
+from desk.store import Bar
 from lab.judge_book import FULL
+from lab.universe_parts import AGREE, YEARS
 
-#: The London lines, each a fund that keeps its dividends in: iShares Core MSCI Europe (the UK in
-#: it), iShares Core MSCI Japan IMI, iShares MSCI Canada (its dollar line: the pound one, CSCA, has
-#: 122 days without a trade since 2022, this one 1) and iShares Core MSCI Pacific ex-Japan.
-LINES = universe.BASKET
+#: THE TOLERANCE, written down on 21 December 2026 before any fund was measured by this file.
+APART_A_YEAR = 0.01  #: the most the two may differ in a year's return, either way
+FIT_A_DAY = 0.60  #: the least their daily moves agree
+APART_A_MONTH = 0.03  #: the most their returns may differ in the worst month
+#: and their monthly returns agree by at least `AGREE`, over at least `YEARS` years of months
+
+#: A day whose close is the line's price in dollars, though the line is quoted in pounds, as the
+#: archive gives a few of XMWX's (27 August 2024 to 1 April 2026): off its neighbours' middle by
+#: the day's rate to within NEAR, and by more than STEP as it stands.
+AROUND, NEAR, STEP = 5, Decimal("0.05"), Decimal("1.15")
+
 #: Each index's market value in millions of dollars in MSCI's factsheets of 30 November 2026
-#: (msci.com, documents/10199/255599): Europe, Japan, Canada (the 12.6% that MSCI World ex USA's
-#: 23,553,740.68 gives it) and Pacific ex Japan. Israel, the last 1%, has no line and is left out.
+#: (msci.com, documents/10199/255599): Europe, Japan, Canada (12.6% of MSCI World ex USA's
+#: 23,553,740.68) and Pacific ex Japan. Israel, the last 1%, has no line and is left out.
 #: One set of weights for every year: today's, not those of the years before.
-VALUES = (
-    Decimal("13310152.66"),
-    Decimal("4919607.95"),
-    Decimal("23553740.68") * Decimal("0.126"),
-    Decimal("2128835.23"),
-)
+VALUES = tuple(map(Decimal, ("13310152.66", "4919607.95", "2967771.33", "2128835.23")))
 WEIGHTS = tuple(int(value * FULL / sum(VALUES)) for value in VALUES)  #: basis points of the basket
 RESET = (3, 6, 9, 12)  #: put back to the weights at the first session of these months, as MSCI
 #: reviews its indexes each quarter; between two resets each line keeps the shares it had
 
 
 Pounds = Sequence[Mapping[date, Decimal]]  #: each line's closes in pounds, a day
+Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
+
+
+class Lacks(ValueError):
+    """A line the pound figure needs that is not held, not long enough, or may not stand."""
+
+
+@dataclass(frozen=True)
+class Fit:
+    """What stands for a London line measured against it over the days both hold, in pounds."""
+
+    days: int
+    a_year: float  #: its yearly return less the line's
+    daily: float  #: how their daily moves agree
+    monthly: float  #: how their monthly returns agree
+    worst: float  #: the widest month between them
+
+    def inside(self) -> bool:
+        """Whether every figure is inside the tolerance."""
+        return bool(
+            abs(self.a_year) <= APART_A_YEAR
+            and self.daily >= FIT_A_DAY
+            and self.monthly >= AGREE
+            and self.worst <= APART_A_MONTH
+        )
+
+    def words(self) -> str:
+        """The figures beside their tolerance."""
+        return (
+            f"{self.days} days both hold: {self.a_year:+.2%} a year apart (at most"
+            f" {APART_A_YEAR:.0%}), days agree {self.daily:.2f} (at least {FIT_A_DAY}), months"
+            f" {self.monthly:.3f} (at least {AGREE}), worst month {self.worst:.2%} apart (at most"
+            f" {APART_A_MONTH:.0%})"
+        )
+
+
+def dollar_days(line: Line, held: Sequence[Bar], rates: Rates) -> tuple[date, ...]:
+    """The days a line quoted in pounds is priced in dollars, by the rule above: to be left out as
+    if its market were shut, never turned back by a guess."""
+    if line.currency != "GBP":
+        return ()
+    found = []
+    for n, bar in enumerate(held):
+        off = bar.close / median(b.close for b in held[max(0, n - AROUND) : n + AROUND + 1])
+        if off > STEP and bar.day in rates and abs(off * rates[bar.day] - 1) < NEAR:
+            found.append(bar.day)
+    return tuple(found)
+
+
+def in_pounds(line: Line, held: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:
+    """A London line's closes in pounds; a dollar line's day with no rate is left out."""
+    if line.currency == "GBP":
+        return {bar.day: bar.close for bar in held}
+    return {bar.day: bar.close * rates[bar.day] for bar in held if bar.day in rates}
+
+
+def compare(mine: Mapping[date, Decimal], theirs: Mapping[date, Decimal]) -> Fit:
+    """One series of closes against another on every day both hold, in one currency; refused on too
+    few months to tell."""
+    days = sorted(mine.keys() & theirs.keys())
+    ends = [a for a, b in zip(days, days[1:], strict=False) if a.month != b.month] + days[-1:]
+    if len(ends) <= 12 * YEARS:
+        raise Lacks(f"only {len(days)} days both hold, {YEARS} years of months are needed")
+
+    def moves(at: Sequence[date]) -> NDArray[np.float64]:
+        prices = np.array([[float(one[day]) for day in at] for one in (theirs, mine)])
+        return np.asarray(prices[:, 1:] / prices[:, :-1] - 1, dtype=np.float64)
+
+    months = moves(ends)
+    grown = [float(one[days[-1]] / one[days[0]]) for one in (theirs, mine)]
+    yearly = [g ** (365.25 / (days[-1] - days[0]).days) - 1 for g in grown]
+    return Fit(
+        days=len(days),
+        a_year=yearly[0] - yearly[1],
+        daily=float(np.corrcoef(moves(days))[0, 1]),
+        monthly=float(np.corrcoef(months)[0, 1]),
+        worst=float(np.abs(months[0] - months[1]).max()),
+    )
 
 
 def _kept(pounds: Pounds, days: Sequence[date]) -> Iterator[tuple[list[Decimal], Decimal]]:
