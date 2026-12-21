@@ -206,11 +206,8 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     """What a step owes of a ready gateway, in the module's order; the paper account is asked
     only when something is owed. Each round and record has the check before it, the drill first."""
     root = desk.root
-    due, owed, last = (
-        rounds._pending(root, now, seen),
-        _owed(desk, now),
-        clearance.checks(root)[-1:],
-    )
+    due, owed = rounds._pending(root, now, seen), _owed(desk, now)
+    last = clearance.checks(root)[-1:]
     checked = bool(last) and last[0].at.date() == now.date() and last[0].found is not None
     checked = checked and not unrested(root, last[0])  #: a line left under no stop: tried again
     awake = venues.uk_time(now).time() >= gateway.WAKES
@@ -221,13 +218,15 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         return
     broker = _paper(desk, listings := _listed(desk, now), now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
-    _collect(desk, broker, now)
-    _stand(root, broker, now)
+    sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:
+        _collect(desk, broker, now)
+        _stand(root, broker, now)
+        sound = True
         if check and not _clean(desk, broker, listings, now):
             due, live, again = [], [], {}
     finally:  #: a check that raises never holds back go flat's halt; its sales are refused
-        if sold := goflat.step(root, broker, desk.room, now):
+        if sold := goflat.step(root, broker, desk.room, now, sell=sound):
             _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
     placed: list[book.Sent] = []  #: the step's one round list: at most paper.MAX_ORDERS sends
     for venue in due:

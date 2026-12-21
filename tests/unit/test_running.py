@@ -782,7 +782,7 @@ def test_go_flat_called_before_the_days_first_check_sells_on_that_same_step(
 ) -> None:
     desk, now, sold = _desk(tmp_path)[0], MON.replace(hour=9, minute=5), list[datetime]()
 
-    def flat(r: Path, *a: Any) -> None:
+    def flat(r: Path, *a: Any, **_: Any) -> None:
         clearance.require(r, a[-1], "goflat", "IITU")  # refused: raises, and nothing is sold
         sold.append(a[-1])
 
