@@ -26,7 +26,7 @@ from lab import (
     rung_watch,
 )
 from lab.judge_final import Verdict
-from lab.known_answers import PER_KIND, Answer, Answers, Prices
+from lab.known_answers import BOOKS_A_KIND, Answer, Answers, Prices
 
 ASKED = tuple(rung.name for rung in judge_board.BOARD_RUNGS)
 EDGE = known_answers.WORTH
@@ -44,11 +44,11 @@ def market() -> Prices:
 def _as_stated() -> Answers:
     """Every kind answered just as stated: each rung refuses its fewest, the most books pass."""
     out: Answers = {}
-    for kind, stated in known_answers.STATED.items():
+    for kind, stated in known_answers.SAID_BEFOREHAND.items():
         books = []
-        for n in range(PER_KIND):
+        for n in range(BOOKS_A_KIND):
             refused = tuple(r for r in ASKED if n < stated.refuses.get(r, (0, 0))[0])
-            passed = n >= PER_KIND - stated.passes[1]
+            passed = n >= BOOKS_A_KIND - stated.passes[1]
             verdict = Verdict.PASSED if passed else Verdict.REFUSED
             books.append(Answer(verdict, refused, ASKED, EDGE.get(kind, 0.3)))
         out[kind] = tuple(books)
@@ -69,7 +69,7 @@ def test_a_book_peeks_as_often_as_told_and_holds_its_share_a_spell_at_a_time(
     peeking holds about half of them; cash is never held, and a book is the same on a longer day."""
     closes = market.closes
     seen, coin = (known_answers.planted(closes, p, 7) for p in (1.0, 0.0))
-    assert set(np.unique(seen)) == {0, known_answers.SHARE} and not seen[:, -1].any()
+    assert set(np.unique(seen)) == {0, known_answers.BOOK_SHARE} and not seen[:, -1].any()
     moves = np.diff(np.log(closes), axis=0)
     held = np.vstack([seen[:1] * 0, seen[:-1]])[:-1] > 0
     over = moves[:, :-1] - moves[:, -1:]
@@ -105,10 +105,10 @@ def test_a_true_edge_passes_what_a_coin_toss_does_not_and_neither_is_kept_counte
     assert coin.verdict is Verdict.REFUSED
     assert judge_tries.count(judge_catalogue_tries.tried()) == before
     assert known_answers.mark() == luck == judge_tries.mark(before)
-    assert known_answers.NAME not in judge_strategies.REGISTERED
-    assert known_answers.NAME not in judge_board.askable()
+    assert known_answers.BOOK_NAME not in judge_strategies.REGISTERED
+    assert known_answers.BOOK_NAME not in judge_board.askable()
     with pytest.raises(ValueError, match="no paper ticket"):
-        judge_ticket.make(known_answers.NAME, lambda _: [], tmp_path, Decimal("0.8"), tmp_path)
+        judge_ticket.make(known_answers.BOOK_NAME, lambda _: [], tmp_path, Decimal("0.8"), tmp_path)
     assert not list(tmp_path.rglob("*"))
 
 
@@ -123,7 +123,7 @@ def test_a_book_that_faults_leaves_no_name_behind(
     monkeypatch.setattr(judge_board, "extend", broken)
     with pytest.raises(RuntimeError, match="rung"):
         known_answers.ask(market, 3.16, ("no-skill", 100))
-    assert known_answers.NAME not in judge_strategies.REGISTERED
+    assert known_answers.BOOK_NAME not in judge_strategies.REGISTERED
 
 
 def test_neither_module_is_in_the_ladders_code_mark() -> None:
@@ -142,7 +142,7 @@ def test_what_was_stated_is_green_and_each_fault_is_red_by_name() -> None:
     for kind in EDGE:
         for rung in ASKED:
             most = known_answers._band(kind, rung)[1]
-            if most < PER_KIND:
+            if most < BOOKS_A_KIND:
                 bad = good | {kind: _refusing(good[kind], rung, most + 1)}
                 assert any(
                     f.startswith(f"{rung} refuses true edges: {most + 1} of")
@@ -177,7 +177,7 @@ def test_each_rung_has_one_line_with_what_was_stated_and_a_strange_count_is_said
         line for line in known_answers.tell(good | {"no-skill": let}) if line.startswith("chance: ")
     )
     assert "no-skill 0 (18-20, NOT AS STATED)" in chance
-    assert known_answers._band("edge-1.3", "a rung to come") == (0, known_answers.SPARE)
+    assert known_answers._band("edge-1.3", "a rung to come") == (0, known_answers.FEW_REFUSED)
 
 
 def test_the_prices_are_the_funds_with_dividends_from_the_last_funds_first_day() -> None:

@@ -6,11 +6,10 @@ judged at. Each risky fund is held or not in spells of a month: a book peeks at 
 just often enough to earn a known yearly Sharpe after costs, or never peeks and tosses a coin.
 `lab.judge_rates` counts made-up markets; this asks on the prices real strategies are judged on.
 
-What each rung should say is `STATED`, written on 21 Dec from that day's diagnosis (RB-383) before
-these seeds were ever asked. RED: a rung refuses more books with a true edge than stated, fewer of
-them pass than stated, a book earns something else than was planted, or a book of no skill passes or
-reaches a paper trial. It keeps nothing: no answer, no try counted, no name left behind, so none of
-its books can be promoted or given a ticket. It is no part of the ladder's code mark."""
+`SAID_BEFOREHAND` was written on 21 Dec from RB-383's diagnosis, before these seeds were asked. RED:
+a rung refuses more true edges than stated, too few of them pass, a book earns something else than
+was planted, or a book of no skill passes or reaches a paper trial. No answer is kept, no try
+counted and no name left behind, so no planted book can be promoted or given a ticket."""
 
 from __future__ import annotations
 
@@ -30,23 +29,16 @@ from numpy.typing import NDArray
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import (
-    history_bars,
-    judge_board,
-    judge_catalogue_tries,
-    judge_final,
-    judge_strategies,
-    judge_tries,
-)
+from lab import history_bars, judge_board, judge_catalogue_tries, judge_strategies, judge_tries
 from lab.judge_book import FULL
-from lab.judge_final import Verdict
+from lab.judge_final import Silent, Verdict
 from lab.judge_holdings import Holdings
 from lab.worlds import YEAR
 
-NAME = "known answer"  #: the name a planted book is asked under: no strategy's and no rule's
+BOOK_NAME = "known answer"  #: the name a planted book is asked under: no strategy's and no rule's
 SPELL = 20  #: sessions a fund is held, or not, at a time
-RISKY = judge_strategies.KINDS - 1  #: the funds a book may hold; the last is cash
-SHARE = FULL // RISKY  #: of the account in each fund held, as a catalogue rule holds it
+FUNDS_HELD = judge_strategies.KINDS - 1  #: the funds a book may hold; the last is cash
+BOOK_SHARE = FULL // FUNDS_HELD  #: of the account in each fund held, as a catalogue rule holds it
 PEEKS = {  #: a kind of book -> how often it knows the coming spell, as the diagnosis found it
     "edge-1.0": 0.285,
     "edge-1.3": 0.379,
@@ -55,41 +47,32 @@ PEEKS = {  #: a kind of book -> how often it knows the coming spell, as the diag
 }
 WORTH = {"edge-1.0": 1.0, "edge-1.3": 1.3, "edge-1.5": 1.5}  #: the yearly Sharpe each plants
 WORTH_WITHIN = 0.15  #: how far the books' mean Sharpe may stand from what was planted
-PER_KIND = 20  #: books a kind
-SEEDS = range(100, 100 + PER_KIND)  #: never the diagnosis's own, 0-9
+BOOKS_A_KIND = 20  #: books a kind
+SEEDS = range(100, 100 + BOOKS_A_KIND)  #: never the diagnosis's own, 0-9
 WORKERS = 3
-BELOW_NORMAL = 0x4000  #: Windows' BELOW_NORMAL_PRIORITY_CLASS
 Job = tuple[str, int]
 
 
 class Stated(NamedTuple):
-    """What was said beforehand of one kind, of `PER_KIND` books: the fewest and most each rung
-    refuses (one not named refuses at most `SPARE`), and the fewest and most that pass them all."""
+    """Of `BOOKS_A_KIND` books, the fewest and most a rung refuses, and that pass them all."""
 
-    refuses: Mapping[str, tuple[int, int]]
+    refuses: Mapping[str, tuple[int, int]]  #: a rung not named: none to `FEW_REFUSED`
     passes: tuple[int, int]
 
 
-SPARE = 2  #: a rung that refused none of the diagnosis's 60 books may refuse this many here
+FEW_REFUSED = 2  #: a rung that refused none of the diagnosis's books may refuse this many
 #: Of the diagnosis's 30 books at 1.0, market refused 24, crash 5, luck 2 and 6 passed; of 30 at
 #: 1.5 the walk stopped 11 as too good to be true, crash 1, and 19 passed; of 10 at 1.3 crash
 #: refused 2 and 8 passed. Each widened by about two spreads. It asked no coin tosses: theirs is
 #: from what simply holding the nine funds earned (Sharpe 0.40, luck 1.81, walk 2.32).
-STATED = {
+SAID_BEFOREHAND = {
     "edge-1.0": Stated({"market": (10, 20), "crash": (0, 8), "luck": (0, 5)}, (0, 9)),
     "edge-1.3": Stated({"crash": (0, 8), "market": (0, 3)}, (11, 20)),
     "edge-1.5": Stated({"walk": (0, 12), "crash": (0, 4)}, (8, 20)),
     "no-skill": Stated(
-        {
-            "luck": (17, 20),
-            "survival": (17, 20),
-            "walk": (14, 20),
-            "chance": (18, 20),
-            "market": (18, 20),
-            "costs": (0, 20),
-            "years": (0, 20),
-            "crash": (0, 20),
-        },
+        dict.fromkeys(("costs", "years", "crash"), (0, 20))
+        | dict.fromkeys(("chance", "market"), (18, 20))
+        | {"luck": (17, 20), "survival": (17, 20), "walk": (14, 20)},
         (0, 0),
     ),
 }
@@ -103,10 +86,10 @@ class Prices(NamedTuple):
 
 
 class Answer(NamedTuple):
-    """What the board said of one planted book, and the yearly Sharpe the book truly earned."""
+    """What the board said of one planted book, every rung that refused it, and its own Sharpe."""
 
     verdict: Verdict
-    refused: tuple[str, ...]  #: every rung that said no
+    refused: tuple[str, ...]
     asked: tuple[str, ...]
     sharpe: float
 
@@ -118,8 +101,7 @@ def prices(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> Pric
     read = {line.symbol: list(door(line)) for line in lines}
     start = max(bars[0].day for bars in read.values())
     whole = {symbol: [b for b in bars if b.day >= start] for symbol, bars in read.items()}
-    days = tuple(b.day for b in whole[lines[0].symbol])
-    return Prices(judge_board._whole(whole, lines), days)
+    return Prices(judge_board._whole(whole, lines), tuple(b.day for b in whole[lines[0].symbol]))
 
 
 def planted(closes: NDArray[np.int64], peek: float, seed: int) -> NDArray[np.int64]:
@@ -128,15 +110,14 @@ def planted(closes: NDArray[np.int64], peek: float, seed: int) -> NDArray[np.int
     toss of a coin. The book holds a decision from the next close; a day more moves no older one."""
     moves = np.log(closes[1:] / closes[:-1])
     over = moves - moves[:, -1:]
-    sessions = len(closes)
-    out = np.zeros(closes.shape, dtype=np.int64)
-    for fund in range(RISKY):
+    out, sessions = np.zeros(closes.shape, dtype=np.int64), len(closes)
+    for fund in range(FUNDS_HELD):
         rng = np.random.default_rng((seed, fund))
         for start in range(-int(rng.integers(SPELL)), sessions, SPELL):
             first, end = max(start, 0), min(start + SPELL, sessions)
             rises = over[first + 1 : end + 1, fund].sum() > 0
             peeks, heads = rng.random() < peek, rng.random() < 0.5
-            out[first:end, fund] = SHARE * int(rises if peeks else heads)
+            out[first:end, fund] = BOOK_SHARE * int(rises if peeks else heads)
     return out
 
 
@@ -150,19 +131,19 @@ def ask(on: Prices, luck: float, job: Job) -> Answer:
     nothing handed a folder to keep it in; the book's name is taken away again whatever happens."""
     kind, seed = job
     judge_board._ladder_whole()
-    judge_strategies.register(NAME, on.closes, planted(on.closes, PEEKS[kind], seed))
+    judge_strategies.register(BOOK_NAME, on.closes, planted(on.closes, PEEKS[kind], seed))
     try:
         up = judge_board._marked(judge_board.BOARD_RUNGS, luck)
         rung = partial(judge_board._asked, closes=on.closes, days=on.days)
-        kept = judge_board.extend({}, up, rung, judge_board.FILED, names=(NAME,))
-        if NAME not in kept:
+        kept = judge_board.extend({}, up, rung, judge_board.FILED, names=(BOOK_NAME,))
+        if BOOK_NAME not in kept:
             raise judge_board.Hung(f"{kind} {seed}: not answered in {judge_board.HUNG_AFTER:g}s")
-        got = judge_board.answered(NAME, up, kept[NAME], on.closes)
-        gains = Holdings(NAME, on.closes, on.days).own_book()[0].returns
+        got = judge_board.answered(BOOK_NAME, up, kept[BOOK_NAME], on.closes)
+        gains = Holdings(BOOK_NAME, on.closes, on.days).own_book()[0].returns
     finally:
-        judge_strategies.REGISTERED.pop(NAME, None)
+        judge_strategies.REGISTERED.pop(BOOK_NAME, None)
     if got.final is None:
-        raise judge_final.Silent(f"no answer from {', '.join(got.to_come)}")
+        raise Silent(f"no answer from {', '.join(got.to_come)}")
     refused = tuple(name for name, said in got.said.items() if not said.passed)
     sharpe = float(gains.mean() / gains.std() * YEAR**0.5)
     return Answer(got.final.verdict, refused, tuple(got.said), sharpe)
@@ -182,20 +163,16 @@ def answers(on: Prices, luck: float, seeds: range = SEEDS, mapper: Mapper = map)
 
 
 def _band(kind: str, rung: str) -> tuple[int, int]:
-    return STATED[kind].refuses.get(rung, (0, SPARE))
-
-
-def _refusals(got: Sequence[Answer], rung: str) -> int:
-    return sum(rung in a.refused for a in got)
+    return SAID_BEFOREHAND[kind].refuses.get(rung, (0, FEW_REFUSED))
 
 
 def _edge_faults(kind: str, got: Sequence[Answer]) -> Iterator[str]:
     """What is wrong with the answers to books that have a true edge."""
     for rung in got[0].asked:
-        no, most = _refusals(got, rung), _band(kind, rung)[1]
+        no, most = sum(rung in a.refused for a in got), _band(kind, rung)[1]
         if no > most:
             yield f"{rung} refuses true edges: {no} of {len(got)} {kind} books, at most {most}"
-    passed, least = sum(a.verdict is Verdict.PASSED for a in got), STATED[kind].passes[0]
+    passed, least = sum(a.verdict is Verdict.PASSED for a in got), SAID_BEFOREHAND[kind].passes[0]
     if passed < least:
         yield f"only {passed} of {len(got)} {kind} books pass, at least {least}"
     earned = float(np.mean([a.sharpe for a in got]))
@@ -204,12 +181,12 @@ def _edge_faults(kind: str, got: Sequence[Answer]) -> Iterator[str]:
 
 
 def faults(got: Answers) -> tuple[str, ...]:
-    """Every reason for RED; none is green. A kind not asked `PER_KIND` times is one."""
+    """Every reason for RED; none is green. A kind not asked `BOOKS_A_KIND` times is one."""
     out = []
     for kind in PEEKS:
         books = got.get(kind, ())
-        if len(books) != PER_KIND:
-            out.append(f"{kind}: {len(books)} books asked, not {PER_KIND}")
+        if len(books) != BOOKS_A_KIND:
+            out.append(f"{kind}: {len(books)} books asked, not {BOOKS_A_KIND}")
         elif kind in WORTH:
             out += _edge_faults(kind, books)
         elif through := [a for a in books if a.verdict is not Verdict.REFUSED]:
@@ -218,23 +195,21 @@ def faults(got: Answers) -> tuple[str, ...]:
 
 
 def _told(no: int, band: tuple[int, int]) -> str:
-    low, high = band
-    said = f"{low}-{high}" + ("" if low <= no <= high else ", NOT AS STATED")
-    return f"{no} ({said})"
+    said = "" if band[0] <= no <= band[1] else ", NOT AS STATED"
+    return f"{no} ({band[0]}-{band[1]}{said})"
 
 
 def tell(got: Answers) -> Iterator[str]:
-    """A plain line a rung: the books of each kind it refused, beside what was stated; then what
-    each kind earned and how many passed; then the verdict."""
-    yield f"Books refused of {PER_KIND} a kind (what was stated beforehand):"
+    """A plain line a rung, then a kind: what happened beside what was stated; then the verdict."""
+    yield f"Books refused of {BOOKS_A_KIND} a kind (what was stated beforehand):"
     for rung in next(iter(got.values()))[0].asked:
-        each = (f"{k} {_told(_refusals(a, rung), _band(k, rung))}" for k, a in got.items())
-        yield f"{rung}: " + ", ".join(each)
+        no = {kind: sum(rung in a.refused for a in books) for kind, books in got.items()}
+        yield f"{rung}: " + ", ".join(f"{k} {_told(n, _band(k, rung))}" for k, n in no.items())
     for kind, books in got.items():
         said = [a.verdict for a in books]
         yield (
             f"{kind} books: yearly Sharpe {np.mean([a.sharpe for a in books]):.2f}; "
-            f"passed {_told(said.count(Verdict.PASSED), STATED[kind].passes)}, "
+            f"passed {_told(said.count(Verdict.PASSED), SAID_BEFOREHAND[kind].passes)}, "
             f"paper trial {said.count(Verdict.PAPER_TRIAL)}, "
             f"refused {said.count(Verdict.REFUSED)}"
         )
@@ -246,14 +221,13 @@ def quiet() -> None:
     """A worker's start: below normal priority, so the desk's own work goes first."""
     if sys.platform == "win32":
         import ctypes
+        from subprocess import BELOW_NORMAL_PRIORITY_CLASS
 
         kernel = ctypes.windll.kernel32
         kernel.GetCurrentProcess.restype = ctypes.c_void_p
         here = ctypes.c_void_p(kernel.GetCurrentProcess())
-        if not kernel.SetPriorityClass(here, BELOW_NORMAL):
+        if not kernel.SetPriorityClass(here, BELOW_NORMAL_PRIORITY_CLASS):
             raise ctypes.WinError()
-    else:
-        os.nice(10)
 
 
 def main(argv: list[str]) -> int:
