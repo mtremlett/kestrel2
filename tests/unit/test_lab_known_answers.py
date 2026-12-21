@@ -271,30 +271,86 @@ def test_the_morning_line_is_green_only_on_last_nights_run_of_this_ladder(
         code = answers_watch.main(["morning"], tmp_path, now)
         return code, capsys.readouterr().out
 
-    assert line() == (1, "KNOWN ANSWERS NOT RUN, last run never\n")
+    assert line() == (2, "KNOWN ANSWERS NOT RUN, last run never\n")
     known_answers.keep(tmp_path, judge_counted.mark(), (), NIGHT)
     assert line() == (0, "KNOWN ANSWERS GREEN, last run 2026-12-22 04:30 UTC\n")
     for off in (NIGHT + timedelta(days=1), NIGHT - timedelta(minutes=1)):
-        assert line(off) == (1, "KNOWN ANSWERS NOT RUN, last run 2026-12-22 04:30 UTC\n")
+        assert line(off) == (2, "KNOWN ANSWERS NOT RUN, last run 2026-12-22 04:30 UTC\n")
     known_answers.keep(tmp_path, "another ladder", (), NIGHT)
     code, said = line()
-    assert code == 1 and said.startswith("KNOWN ANSWERS NOT RUN") and "has changed since" in said
+    assert code == 2 and said.startswith("KNOWN ANSWERS NOT RUN") and "has changed since" in said
 
 
-def test_a_rung_that_refused_every_real_strategy_turns_the_line_red(
+ALIKE = {"luck": False, "costs": True}
+BY = {"luck": True, "costs": True}
+
+
+def _morning(home: Path, capsys: pytest.CaptureFixture[str], day: int) -> tuple[int, str]:
+    """The 07:15 read `day` days after the first, its planted books answered that night."""
+    known_answers.keep(home, judge_counted.mark(), (), NIGHT + timedelta(days=day))
+    code = answers_watch.main(["morning"], home, READ + timedelta(days=day))
+    return code, capsys.readouterr().out
+
+
+def test_a_rung_that_refused_every_real_strategy_is_a_look_never_green_nor_red(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Though the planted books were all answered as stated; one strategy let by clears it."""
-    known_answers.keep(tmp_path, judge_counted.mark(), (), NIGHT)
-    no, yes = {"luck": False, "costs": True}, {"luck": True, "costs": True}
-    _kept(tmp_path, {"a": no, "b": no}, judge_counted.mark())
-    assert answers_watch.main(["morning"], tmp_path, READ) == 1
-    assert capsys.readouterr().out == (
-        "KNOWN ANSWERS RED, last run 2026-12-22 04:30 UTC; "
-        "look at this rung: luck refused every one of 2 real strategies\n"
+    """It has a code of its own, names rung and count, and goes when one strategy gets by."""
+    _kept(tmp_path, {"a": ALIKE, "b": ALIKE}, judge_counted.mark())
+    code, said = _morning(tmp_path, capsys, 0)
+    assert code == answers_watch.LOOK_EXITS["LOOK"] and code not in (0, 1, 2)
+    assert said == (
+        "KNOWN ANSWERS LOOK, last run 2026-12-22 04:30 UTC; look at real strategies' answers: "
+        "luck refused every one of 2 (TELL: the first day)\n"
     )
-    _kept(tmp_path, {"b": yes}, judge_counted.mark())
-    assert answers_watch.main(["morning"], tmp_path, READ) == 0
+    _kept(tmp_path, {"b": BY}, judge_counted.mark())
+    assert _morning(tmp_path, capsys, 1) == (
+        0,
+        "KNOWN ANSWERS GREEN, last run 2026-12-23 04:30 UTC\n",
+    )
+
+
+def test_a_look_is_told_the_first_day_on_a_change_and_once_a_week(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every other day it is still LOOK, with when it was told; a second read of a day says the
+    same as the first; the plain command tells no one, so it keeps nothing."""
+
+    def tells(day: int) -> str:
+        code, said = _morning(tmp_path, capsys, day)
+        assert code == 3
+        return said.rpartition("(")[2].removesuffix(")\n")
+
+    _kept(tmp_path, {"a": ALIKE}, judge_counted.mark())
+    assert answers_watch.main([], tmp_path, READ) == 2 and capsys.readouterr()
+    assert not (tmp_path / answers_watch.LOOKS_TOLD).exists()
+    assert [tells(day) for day in (0, 0, 1, 6)] == [
+        *("TELL: the first day",) * 2,
+        *("told 2026-12-22",) * 2,
+    ]
+    assert [tells(day) for day in (7, 8)] == ["TELL: a week since it was told", "told 2026-12-29"]
+    _kept(tmp_path, {"a": ALIKE | {"walk": False}}, judge_counted.mark())
+    assert [tells(day) for day in (9, 10)] == ["TELL: the rungs changed", "told 2026-12-31"]
+    _kept(tmp_path, {"a": BY}, judge_counted.mark())
+    assert _morning(tmp_path, capsys, 11)[0] == 0
+    _kept(tmp_path, {"a": ALIKE}, judge_counted.mark())
+    assert tells(12) == "TELL: the first day"
+
+
+@pytest.mark.parametrize("faults", [("chance lets books of no skill by",), ()])
+def test_a_look_never_hides_a_red_or_a_night_not_run(
+    faults: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both hold: the word and the exit are the worse one's, and the look is still in the line."""
+    _kept(tmp_path, {"a": ALIKE}, judge_counted.mark())
+    known_answers.keep(tmp_path, judge_counted.mark(), faults, NIGHT)
+    late = READ if faults else READ + timedelta(days=1)
+    code = answers_watch.main(["morning"], tmp_path, late)
+    said = capsys.readouterr().out
+    assert code == (1 if faults else 2)
+    assert said.startswith(f"KNOWN ANSWERS {'RED' if faults else 'NOT RUN'}, last run 2026-12-22")
+    assert all(f"look at this rung: {fault}" in said for fault in faults)
+    assert "luck refused every one of 1 (TELL: the first day)" in said
 
 
 def _kept(data: Path, rows: dict[str, dict[str, bool]], ladder: str) -> None:
@@ -317,7 +373,7 @@ def test_the_watch_names_a_rung_that_answers_every_real_strategy_alike(
     new = {"luck": False, "costs": True, "alive": True}
     _kept(tmp_path, {"a": new | {"years": False}, "b": new | {"years": True}}, judge_counted.mark())
     _kept(tmp_path, {"c": {"luck": False, "costs": True, "years": True}}, "before")
-    assert answers_watch.main([], tmp_path) == 1
+    assert answers_watch.main([], tmp_path) == 2
     assert capsys.readouterr().out.splitlines()[:-1] == [
         "3 real strategies' newest answers read, 2 from the ladder as it is now",
         "alive: passed every one of 2, as it should: it reads the funds alone",
@@ -330,5 +386,5 @@ def test_the_watch_names_a_rung_that_answers_every_real_strategy_alike(
 def test_the_watch_says_so_when_no_strategy_has_been_judged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert answers_watch.main([], tmp_path) == 1
+    assert answers_watch.main([], tmp_path) == 2
     assert capsys.readouterr().out.startswith("0 real strategies' newest answers read, 0 from")
