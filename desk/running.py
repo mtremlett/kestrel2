@@ -33,6 +33,7 @@ import sqlite3
 import sys
 from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from desk import (
@@ -108,11 +109,8 @@ def _clean(
     if left := order_test_leftovers(desk.root, now):
         _note(desk.root, now, "order test leftovers", LEFTOVERS.format("; ".join(left)))
     found = clearance.check(desk.root, now, desk.door).found or ()
-    if found and (
-        did := recover(
-            desk.root, broker, listings, now.date(), desk.door, lambda: _collect(desk, broker, now)
-        )
-    ):
+    again = partial(_collect, desk, broker, now)  #: the ledger takes the recovery's fills
+    if found and (did := recover(desk.root, broker, listings, now.date(), desk.door, again)):
         _note(desk.root, now, RECOVERED, PUT_RIGHT.format("; ".join(did)))
         found = clearance.check(desk.root, now, desk.door).found or ()
     if wide := clearance.account_wide(found):
@@ -244,33 +242,29 @@ def _say(desk: Desk, now: datetime, known: Known) -> None:
         rsi_alarm.tell(root, desk.hot, now, post)
     except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as refused:  # a shut door
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
-    faults: list[Exception] = []
+    told: list[Callable[[], object]] = [
+        partial(messenger.morning, root, now, known, post, desk.room.capital),
+        partial(messenger.idle, root, now, post),
+        partial(messenger.fills, root, now, post),
+        partial(messenger.evening, root, now, known, post),
+    ]
     if known.state is State.HIS:
-        since = local - timedelta(hours=gateway.WAKES.hour)
-        _turn(faults, messenger.send, root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
-    _turn(faults, messenger.morning, root, now, known, post, desk.room.capital)
-    _turn(faults, messenger.idle, root, now, post)
-    _turn(faults, messenger.fills, root, now, post)
-    _turn(faults, messenger.evening, root, now, known, post)
-    if desk.mail:
-        _turn(faults, messenger.summary, root, now, desk.mail)
+        gate = f"gateway {local - timedelta(hours=gateway.WAKES.hour):%Y-%m-%d}"
+        told.insert(0, partial(messenger.send, root, now, gate, known.words, post))
+    told += [partial(messenger.summary, root, now, desk.mail)] if desk.mail else []
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
-        _turn(faults, messenger.remind, root, now, post)
+        told.append(partial(messenger.remind, root, now, post))
         for note in (n for n in notes(root) if now - n.at < DAY and n.what.split()[0] != ZOO_NOTE):
             when = f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}"
-            _turn(faults, messenger.send, root, now, when, note.words, post)
-    if faults:
-        raise faults[0]
-
-
-def _turn(faults: list[Exception], tell: Callable[..., object], *what: object) -> None:
-    """One message in its own turn: a fault is kept for after the rest; a door shut twice is
-    left."""
-    if sum(isinstance(f, messenger.Undelivered) for f in faults) < 2:
-        try:
-            tell(*what)
+            told.append(partial(messenger.send, root, now, when, note.words, post))
+    faults: list[Exception] = []  #: one that cannot be made or sent holds back no other
+    for tell in (t for t in told if sum(isinstance(f, messenger.Undelivered) for f in faults) < 2):
+        try:  #: a door shut twice is knocked on no more
+            tell()
         except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as fault:
             faults.append(fault)
+    if faults:
+        raise faults[0]
 
 
 def _where(fault: BaseException) -> str:
