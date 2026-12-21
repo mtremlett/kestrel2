@@ -328,14 +328,15 @@ def _tested(root: Path, today: date) -> str:
     return said
 
 
+def halts(name: str, why: Exception) -> bool:
+    """Whether a probe's error halts buying: one of REDS, never a Stale or Unknown one (O365)."""
+    late = isinstance(why, Stale | audit.Unknown)
+    return not late and f"{name}: {type(why).__name__}: {why}".startswith(REDS)
+
+
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
-    """THE MORNING'S PRE-FLIGHT: whether the desk is ready for today, and its one line. Each
-    thing a morning step leans on is asked in turn and named, ready or not; none stops the next.
-    The drill and the day's check go on the desk's record, as a step's would. No order is sent,
-    and nothing is put right: that is a step's. A NO-GO (a red record, a broken price database,
-    closes apart from a second source, his phone unheard, no order test since the last trading
-    day) halts buying as the pre-flight; the next whose CLEARS pass lifts that halt alone, though
-    another is NOT READY (O365: no key, a busy database, no second opinion), which halts none."""
+    """THE MORNING'S PRE-FLIGHT: each thing a step leans on asked and named in one line, no order
+    sent. A NO-GO (`halts`) halts buying; the next whose CLEARS pass lifts that halt alone."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         (PHONE, lambda: _phone(root, env, now)),
@@ -353,15 +354,14 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         (CANARY, lambda: audit.canary(root.parent, _last(today))),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
-    ready, wrong, late = list[str](), list[str](), list[str]()
+    ready, wrong, red = list[str](), list[str](), False
     for name, probe in probes:
         try:
             ready.append(f"{name}: {probe()}")
         except NAMED as why:
             wrong.append(f"{name}: {type(why).__name__}: {why}")
-            late += [wrong[-1]] * isinstance(why, Stale | audit.Unknown)
+            red |= halts(name, why)
     head = f"PREFLIGHT {today:%a %d %b}: "
-    red = any(w.startswith(name) for w in wrong if w not in late for name in REDS)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
     if {said.partition(":")[0] for said in ready} >= set(CLEARS):
