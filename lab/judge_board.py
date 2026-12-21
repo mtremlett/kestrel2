@@ -718,6 +718,10 @@ if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> |
             only=sys.argv[1] if len(sys.argv) > 1 else None,
             keep=data,
         )
+        from lab import judge_traded  #: it reads this board, so it is read when told
+
+        pounds = partial(history_bars.pounds, data)
+        got = judge_traded.beside(got, history_bars.reader(data), pounds)
     except Refused as why:
         sys.exit(f"refused: {why}")
     sys.stdout.write(chr(10).join(got) + chr(10))
