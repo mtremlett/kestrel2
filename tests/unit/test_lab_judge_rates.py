@@ -50,6 +50,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     monkeypatch.setattr(judge_final, "market_of", lambda _: Said(True))
+    monkeypatch.setattr(judge_final, "_trades", lambda _: 225)  #: luck alone refuses a lone buy
     loose = judge_rates.one(("ride", 200))
     assert loose.verdict is not Verdict.REFUSED
     #: one no-edge strategy reaching the trial, never passing, is a miss of its own

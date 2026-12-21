@@ -15,27 +15,14 @@ from enum import Enum
 from operator import attrgetter
 
 from desk.lines import Line
-from desk.orders_parts import (
-    BROKER as BROKER,
-)
-from desk.orders_parts import (
-    CONVERSION as CONVERSION,
-)
-from desk.orders_parts import (
-    FEES as FEES,
-)
-from desk.orders_parts import (
-    HALF_SPREAD as HALF_SPREAD,
-)
-from desk.orders_parts import (
-    QUOTED as QUOTED,
-)
-from desk.orders_parts import (
-    SLIPPAGE as SLIPPAGE,
-)
-from desk.orders_parts import (
-    STOP_SLIPS as STOP_SLIPS,
-)
+from desk.orders_parts import BROKER as BROKER
+from desk.orders_parts import CONVERSION as CONVERSION
+from desk.orders_parts import FEES as FEES
+from desk.orders_parts import HALF_SPREAD as HALF_SPREAD
+from desk.orders_parts import QUOTED as QUOTED
+from desk.orders_parts import SLIPPAGE as SLIPPAGE
+from desk.orders_parts import STOP_SLIPS as STOP_SLIPS
+from desk.orders_parts import _Fee
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
 from desk.orders_size import HOLDINGS as HOLDINGS
@@ -56,6 +43,7 @@ from desk.risk import AtRisk, Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
+Schedule = Mapping[tuple[str, str], _Fee]  #: the broker's fees by a line's venue and currency
 moves = daily_moves  #: the daily returns the correlation gate reads (orders_parts2)
 
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may
@@ -89,6 +77,7 @@ class Settings:
     open_risk: Decimal = Decimal("0.03")
     holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
     lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
+    fees: Schedule | None = None  #: the broker's fees a buy is sized under; None is today's (FEES)
 
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:
@@ -217,16 +206,22 @@ def leg_of(order_id: str, shares: int) -> Leg:
 
 
 def charges(
-    line: Line, leg: Leg, shares: int, price: Decimal, fx: Decimal, quoted: bool = False
+    line: Line,
+    leg: Leg,
+    shares: int,
+    price: Decimal,
+    fx: Decimal,
+    quoted: bool = False,
+    fees: Schedule | None = None,
 ) -> Charges:
     """THE ONE COST MODEL: every cost of one leg of shares at a price, in pounds at fx. The
     broker's commission, with the regulators' fees on a sale; the spread and the slippage
     assumed (quoted: the line's own quoted half spread and as much again, a line without one
     refused by name); the conversion of the money moved, on a line not in pounds; and the UK tax the
-    line states, on a purchase."""
+    line states, on a purchase. fees: the broker's schedule, today's (FEES) when None."""
     if shares <= 0:
         raise ValueError(f"{line.symbol}: {shares} shares {leg.value}; the leg says which side")
-    value, fee = shares * price, FEES[line.venue, line.currency]
+    value, fee = shares * price, (FEES if fees is None else fees)[line.venue, line.currency]
     commission = max(fee.minimum, fee.per_share * shares + fee.of_value * value)
     if fee.cap is not None:
         commission = min(commission, fee.cap * value)
@@ -291,8 +286,8 @@ def size(
     #: gap up never makes a holding cost more than its room.
     counted = max(price, market or price)
 
-    space = room(line, settings)
-    fits = most(space, counted * fx, lambda quantity: cost(replace(order(quantity), price=counted)))
+    space, fees = room(line, settings), settings.fees
+    fits = most(space, counted * fx, lambda n: cost(replace(order(n), price=counted), fees))
     if fits == 0:
         raise Refused(f"{order_id}: one share costs more than the room of {space} pounds")
     at_risk = None if bars is None else risk_cap(risk, settings, counted - stop, fx)
@@ -372,11 +367,11 @@ def strategy_of(order_id: str) -> str:
     return parts[1]
 
 
-def cost(order: Order) -> Decimal:
+def cost(order: Order, fees: Schedule | None = None) -> Decimal:
     """The pounds the order takes at its price: its value, the broker's commission, the UK
     tax, and on a line not in pounds the conversion of them all. The spread and the slippage
     are what its fill loses against that price: they are counted in its profit, not here."""
-    paid = charges(order.line, Leg.BUY, order.quantity, order.price, order.fx)
+    paid = charges(order.line, Leg.BUY, order.quantity, order.price, order.fx, fees=fees)
     value = order.quantity * order.price * order.fx
     return value + paid.commission + paid.currency + paid.uk_taxes
 
@@ -429,9 +424,9 @@ def gate(
         raise Refused(f"{order.order_id}: {len(held)} holdings already, at most {settings.lines}")
     whole = replace(order, quantity=order.quantity + held.get(symbol, 0))
     _liquid(whole, traded)
-    if cost(whole) > room(order.line, settings):
+    if (pounds := cost(whole, settings.fees)) > room(order.line, settings):
         raise Refused(
-            f"{order.order_id}: {cost(whole)} pounds for {whole.quantity} shares, counted "
+            f"{order.order_id}: {pounds} pounds for {whole.quantity} shares, counted "
             f"{order.line.leverage} times for what it controls, is over a fifth of the "
             f"capital of {settings.capital}"
         )

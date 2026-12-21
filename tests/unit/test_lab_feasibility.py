@@ -153,6 +153,7 @@ def test_the_judges_final_answer_is_written_once_and_counted_by_the_a_gate(
         "strategy": "trend",
         "verdict": "passed",
         "rungs": {"luck": "pass", "walk": "pass"},
+        "luck": [None, None],
         "judged": "2026-12-20T18:00:00",
         "size": 1.5,
         "code_sha": "abc",

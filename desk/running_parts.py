@@ -40,7 +40,7 @@ def order_test_leftovers(root: Path, now: datetime) -> list[str]:
     """Shares a died order test (conformance) left held are booked to its own book from its kept
     trail (`conformance_parts.booked`), never the desk's; then what it left resting on a line its
     own book does not hold is cancelled through the client that placed it. Each said; nothing is
-    sent to buy or sell, nor asked where no test ran or one may be going; a failed link is said."""
+    sent to buy or sell, nor asked where no test ran or one may be going."""
     from desk import conformance_parts  # imports the command, which imports the desk's step
 
     beside = root.parent / clearance.BESIDE
@@ -82,23 +82,20 @@ def recover(
 ) -> tuple[str, ...]:
     """AFTER A RESTART: what a desk that died part-way through an order left at the broker,
     put right by the order's own rules (desk/placing.py), each thing done named. Every order
-    of the desk's own still working is cancelled: what `place` did not see filled is never
-    left working. The ledger takes (`collect`) the fills the broker made meanwhile. Then each
-    line with a stop of the desk's own open on it, now or before that cancel (the broker ends
-    a buy's stop with the buy), if its shares at the broker are the book's, is left under the one
-    stop due (_due, Paper.settle). A line whose shares are not the book's is left as it is,
-    for the day's check to name; so is one held under no stop at all and no level
-    kept in the book; one with a level kept is given its newest buy's stop back. The zoo's
-    shares, under stops of its own (paper.ZOO_CLIENT), are no part of the desk's: never given a
-    second stop, and the desk's is for the shares those stops do not cover. Zoo shares held
-    with no stop are given the zoo's newest buy's stop back, for those shares only (_zoo). A line
-    whose stop the broker would not rest or cancel is said so (_each) and every other line is put
-    right; one with an order adrift is left, lest two stops sell twice. Nothing is done while the
-    kill switch is on, or undrilled."""
+    of the desk's own still working is cancelled; one the broker refuses is its own line's
+    fault (_refused), the rest put right. Each line whose shares at the broker are the book's
+    is left under the one stop due (_due), any other as it is; the zoo's shares keep their own
+    stops (_zoo). A line whose stop the broker would not rest is said so (_each). Nothing is
+    done while the kill switch is on, or undrilled."""
     if book.killed(root) or not kill.drilled(root, today):
         return ()
     before = paper.read(door)
-    did = [f"cancelled {name}, left working" for name in book.cancel_all(root, broker, today)]
+    try:
+        ended, refused = book.cancel_all(root, broker, today), tuple[str, ...]()
+    except placing.NotCancelled as err:  #: its own line's fault, kept apart (_refused)
+        ended, refused = err.cancelled, err.refused
+    did = [f"cancelled {name}, left working" for name in ended]
+    held_up = [o for o in before.orders if o.ref in refused]
     collect()
     held, account = book.positions(root), paper.read(door)
     #: the desk's own buys, newest last: the zoo's stops are its own side's, never re-made here
@@ -109,6 +106,9 @@ def recover(
     owing = dict[str, Callable[[Sequence[str]], str]]()  #: by line, its one stop to be
     for listed in listings.values():
         if isinstance(listed, Listing) and (symbol := listed.line.symbol) not in adrift:
+            if stuck := [o.ref for o in held_up if o.contract == listed.contract]:
+                owing[symbol] = partial(_refused, stuck)
+                continue
             shares, stops = placing.on(account, listed, door)
             was = placing.on(before, listed, door)[1]
             if shares != held.get(symbol, 0):  #: the broker's whole line is not the book's
@@ -116,12 +116,16 @@ def recover(
             zoo, bare = _zoo(root, broker, account, listed, door, kept)
             shares = paper.uncovered(account, listed.contract, shares, paper.ZOO_CLIENT, HELD)
             shares = max(shares - bare, Decimal(0))
-            #: the stop the book kept a level for (R-MONEY-30); none: no buy of the desk's
             lost = f"{newest[symbol]}-stop" if symbol in newest else ""
             back = (lost, kept[lost]) if lost in kept else None
             desk = partial(_one, broker, listed, shares, stops, was, bought, back)
             owing[symbol] = partial(_both, desk, zoo, sum(o.left for o in stops) <= shares)
     return (*did, *_told_once(root, today, owing))
+
+
+def _refused(stuck: list[str], _silent: Sequence[str]) -> str:
+    """A line whose order the broker would not cancel: no stop beside it, said by _each."""
+    raise placing.NotCancelled(f"its cancel refused: {stuck}", refused=stuck)
 
 
 def _zoo(
@@ -133,8 +137,7 @@ def _zoo(
     kept: Mapping[str, Decimal],
 ) -> tuple[Callable[[], str] | None, Decimal]:
     """The zoo's lost stop on a line, ready to be put back, and the shares it is for: the zoo's
-    own of those held (book.own, so a sale under any id is counted), where no zoo stop is held and
-    a level was kept for the newest zoo buy."""
+    own held (book.own), where no zoo stop is held and a level was kept for its newest buy."""
     symbol = listed.line.symbol
     shares = Decimal(book.own(root, book.positions(root), book.Side.ZOO).get(symbol, 0))
     bought = [f for f in book.fills(root) if f.symbol == symbol and f.quantity > 0]
@@ -162,7 +165,7 @@ def _both(
     silent: Sequence[str],
 ) -> str:
     """The desk's side of a line settled, then the zoo's lost stop put back: never beside a desk
-    stop left for more than the desk's shares (not fits), which could sell the zoo's twice."""
+    stop for more than the desk's shares (not fits), which could sell the zoo's twice."""
     done = desk(silent)
     if zoo is None or not (done or fits):
         return done
@@ -174,8 +177,8 @@ def _both(
 def _told_once(
     root: Path, today: date, owing: Mapping[str, Callable[[Sequence[str]], str]]
 ) -> Iterator[str]:
-    """Each line's recovery, the lines the broker never answered for at the last step asked
-    last (so the lines behind them are reached), and a refusal told then not told again."""
+    """Each line's recovery, lines the broker never answered for at the last step asked last, and
+    a refusal told then not told again."""
     owed = _pending(root, today)
     asked = dict(sorted(owing.items(), key=lambda item: owed.get(item[0], (False, ""))[0]))
     said = list(_each(asked))
@@ -185,20 +188,15 @@ def _told_once(
     return iter([w for w in said if UNRESTED not in w or w not in told])
 
 
-def _pieces(words: str) -> list[str]:
-    """What one recovery note said, line by line."""
-    before, after = PUT_RIGHT.split("{}")
-    return words.removeprefix(before).removesuffix(after).split("; ")
-
-
 def _pending(root: Path, day: date) -> dict[str, tuple[bool, str]]:
     """The lines the day's recoveries said NOT left under their stop and never since said left,
     each with whether the broker never answered for it and the words said of it since its last
-    'left' note (so a refusal told once is still owed, and one after a recovery is told anew)."""
+    'left' note (a refusal told once is still owed; one after a recovery is told anew)."""
     pending = dict[str, tuple[bool, str]]()
     for note in notes(root):
         if (note.what, note.at.date()) == (RECOVERED, day):
-            for piece in _pieces(note.words):
+            pre, post = PUT_RIGHT.split("{}")
+            for piece in note.words.removeprefix(pre).removesuffix(post).split("; "):
                 symbol, _, said = piece.partition(" ")
                 if said.startswith(UNRESTED):
                     silent = tuple(f"{UNRESTED}: {k.__name__}(" for k in _silent_kinds())
@@ -219,8 +217,7 @@ def _one(
     silent: Sequence[str],
 ) -> str:
     """One line left under the one stop due (_due), in words; none: it is left as it is. kept is
-    the stop the book kept for its newest buy: its name and its level. The broker silent on
-    two lines already (silent) is not asked: each silence is the step's time."""
+    the stop the book kept for its newest buy. Silent on two lines (silent): not asked."""
     back = placing.Stop(shares, listed.floor(kept[1]), kept[0]) if kept else None
     for due in _due(shares, stops, was, bought, back):
         if len(silent) > 1:
@@ -246,8 +243,7 @@ def _each(owing: Mapping[str, Callable[[Sequence[str]], str]]) -> Iterator[str]:
 
 def unrested(root: Path, last: Check) -> bool:
     """Whether the day's newest recovery could NOT leave a line under its one stop and the newest
-    check (anyone's) still names one: then the next step checks and recovers again, though no
-    round is due."""
+    check still names one: then the next step recovers again, though no round is due."""
     return bool(last.found) and bool(_pending(root, last.at.date()))
 
 

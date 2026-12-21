@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -11,8 +12,10 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from desk.lines import Line
 from desk.store import Bar
-from lab import judge, judge_board
+from lab import cell, judge, judge_board, judge_final
+from lab import judge_board as jb
 from lab.judge_book import Costs
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR
@@ -155,3 +158,45 @@ def test_a_new_start_with_the_store_proves_no_rung_on_its_planted_markets_again_
         assert "years" in start(), "a market given another owner is proved against again"
     finally:
         _fresh_process()
+
+
+RUN = date(2026, 12, 21)
+LUCK = judge_final.LUCK
+
+
+def test_a_kept_answer_names_the_code_that_gave_it_and_the_luck_figure_and_mark_it_was_judged_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A strategy the board judges is kept with the version of the code that judged it and its luck
+    figure beside the mark asked; the same answer at the same mark adds nothing, whatever the
+    code; the same answer at a higher mark is a new line, and the newest line is the one read."""
+    monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
+    days = [d for d in (date(2015, 1, 1) + timedelta(n) for n in range(2200)) if d.weekday() < 5]
+    rng = np.random.default_rng(3)
+    lines = jb.funds()
+    prices = {
+        ln.symbol: 100 * np.exp(np.cumsum(rng.normal(0.0002, 0.001 if i == 9 else 0.01, len(days))))
+        for i, ln in enumerate(lines)
+    }
+
+    def door(line: Line) -> list[Bar]:
+        closes = prices[line.symbol]
+        return [Bar(d, *(Decimal(f"{c:.2f}"),) * 4, 0) for d, c in zip(days, closes, strict=True)]
+
+    row = jb.rows(door, lines, RUN, only="trend blend", keep=tmp_path)[0]
+    path = tmp_path / judge_final.VERDICTS
+    (kept,) = (json.loads(text) for text in path.read_text(encoding="utf-8").splitlines())
+    assert kept["code_sha"] == cell.code_version(module="lab.judge_board")
+    figure, mark = kept["luck"]
+    assert mark == 3.16 and f"luck figure {figure:.2f} (mark {mark})" in row
+
+    got = judge_final.Final(judge_final.Verdict.PASSED, (), 0.2)
+    at, home = datetime(2026, 12, 21), tmp_path / "again"
+    first = {LUCK: judge_final.Said(True, 4.5, 3.16)}
+    raised = {LUCK: judge_final.Said(True, 4.5, 3.9)}
+    assert judge_final.record(home, "planted", got, first, at, "one")
+    assert not judge_final.record(home, "planted", got, first, at, "two")
+    assert judge_final.record(home, "planted", got, raised, at, "two")
+    again = (home / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(text)["luck"] for text in again] == [[4.5, 3.16], [4.5, 3.9]]
+    assert judge_final.passed_strategies(home / judge_final.VERDICTS) == ("planted",)
