@@ -17,7 +17,17 @@ import pytest
 from desk import archive, store, venues
 from desk import bars as database
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, WATCHED, Line
+from desk.lines import (
+    CURRENCY,
+    LINES,
+    NO_TAX,
+    POLLED_LINES,
+    POUND,
+    STAMP_DUTY,
+    STUDIED,
+    WATCHED,
+    Line,
+)
 from desk.store import Bar
 from lab import universe
 
@@ -66,12 +76,7 @@ def test_a_ticker_that_is_also_a_trading_line_is_the_masters_own_line() -> None:
     #: GLD left the master for a London line: research's GLD is a ticker of its own again
     assert ("GLD", "US") not in master and "GLD" in {line.symbol for line in universe.ETFS}
     assert all(line is master[line.symbol, line.venue] for line in shared)
-    assert universe._lines("LSE", "GBP", "AAPL")[0] is not master["AAPL", "US"]
-    for currency, entry in (("USD", "AMD:3"), ("GBP", "AMD")):
-        with pytest.raises(ValueError, match="AMD: the research list and the instrument master"):
-            universe._lines("US", currency, entry)
-    with pytest.raises(ValueError, match="ISF: the research list and the instrument master"):
-        universe._lines("LSE", "GBP", "ISF", STAMP_DUTY)
+    assert universe._lines("LSE", "AAPL")[0] is not master["AAPL", "US"]
 
 
 def test_a_watched_ticker_in_the_research_list_is_the_masters_own_line() -> None:
@@ -90,7 +95,7 @@ def test_only_a_fund_built_to_multiply_its_market_is_leveraged_and_says_by_how_m
         **dict.fromkeys(("SSO", "QLD"), 2),
     }
     with pytest.raises(ValueError, match="invalid literal"):
-        universe._lines("US", "USD", "SOXL:")
+        universe._lines("US", "SOXL:")
 
 
 def test_one_symbol_is_two_companies_so_each_venue_keeps_its_own_series(tmp_path: Path) -> None:
@@ -455,3 +460,15 @@ def test_a_ticker_held_by_the_research_list_and_the_master_with_other_facts_is_n
     assert held.symbol in found[0] and "currency" in found[0]
     levered = replace(held, leverage=held.leverage + 2)
     assert any("leverage" in f for f in universe.disagreements((levered,), POLLED_LINES))
+
+
+def test_a_research_line_takes_the_masters_facts_and_its_venues_currency_never_its_own_typed_copy() -> (  # noqa: E501
+    None
+):
+    """A ticker the master holds is the master's line whatever is typed; one it does not hold
+    takes its venue's currency from the master's table, none typed."""
+    held = next(line for line in POLLED_LINES if line.venue == "LSE")
+    other = "USD" if held.currency == "GBP" else "GBP"
+    assert universe._lines("LSE", f"{held.symbol}:3", currency=other) == (held,)
+    (plain,) = universe._lines("US", "ZZZQ")
+    assert plain.currency == CURRENCY["US"] and plain.leverage == 1
