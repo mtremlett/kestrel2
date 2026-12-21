@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -23,6 +23,7 @@ class Standing:
     week_loss: Decimal  #: since the week's open
     new_lines: int
     fall: Decimal = Decimal(0)  #: pounds the book stands below its highest point (0 at it)
+    unjudged: date | None = None  #: the last session, when its loss was never worked out
 
     def __post_init__(self) -> None:
         if min(self.day_loss, self.week_loss, self.fall) < 0 or self.new_lines < 0:
@@ -45,7 +46,9 @@ AtRisk = Mapping[str, Decimal | Unrated]
 
 def loss_limit(standing: Standing, capital: Decimal, day: Decimal, week: Decimal) -> str | None:
     """Which loss limit the book has reached (its loss at or past that share of the capital),
-    in words, or None while it is under both."""
+    in words, or None while it is under both. A last session with no figure is past it (RB-370)."""
+    if standing.unjudged is not None:
+        return f"a day-loss limit no one can judge: {standing.unjudged} has no profit figure"
     for name, lost, share, when in (
         ("day", standing.day_loss, day, "in the last session"),
         ("week", standing.week_loss, week, "this week"),

@@ -199,16 +199,14 @@ def _unreached(
 def _alert(root: Path, day: date, settings: Settings, tell: book.Tell | None) -> None:
     """ON PAPER A LOSS LIMIT REACHED IS TOLD TO HIM (halt.drawdown): the buys still go, the gate
     having refused them if the limit is past; recorded once for the day. A LOSS NOBODY WORKED OUT
-    (the guarded session's record with no profit for the desk) is told unjudged, never as none."""
-    at = datetime.combine(day, time(), UTC)
-    words = [halt.drawdown(root, at, standing(root, day), settings)]
-    kept = records(root)[-7:]  #: the guarded session is at the tail: a day never reads them all
-    session = _guarded_session(day, kept)
-    if any(r.day == session and r.profit is None and r.own is None for r in kept):
-        why = f"the record of {session} has no profit figure for the desk"
-        words.append(f"DRAWDOWN ALERT: the day's loss limit cannot be judged: {why}.")
-    if any(words) and tell is not None:
-        tell(f"drawdown {day}", " ".join(filter(None, words)))
+    (the guarded session's record with no profit for the desk) is told, its buys refused."""
+    if (stand := standing(root, day)).unjudged:
+        why = f"the record of {stand.unjudged} has no profit figure for the desk"
+        words = f"DRAWDOWN ALERT: the day's loss limit cannot be judged, no buy goes: {why}."
+    else:
+        words = halt.drawdown(root, datetime.combine(day, time(), UTC), stand, settings) or ""
+    if words and tell is not None:
+        tell(f"drawdown {day}", words)
 
 
 def _barred(d: Decision) -> book.Sent:
@@ -263,7 +261,7 @@ class Loss:
     pounds: Decimal
 
 
-def _guarded_session(day: date, losses: Sequence[Loss | Record]) -> date:
+def _guarded_session(day: date, losses: Sequence[Loss]) -> date:
     """The session the day limit guards: today's when its record is kept, else the last day
     before it that a traded line's venue was open (risk.Standing.day_loss, 'the last published
     session'; the one calendar, venues.sessions). Only a loss dated it counts, and only the
@@ -276,14 +274,13 @@ def _guarded_session(day: date, losses: Sequence[Loss | Record]) -> date:
 
 
 def standing(root: Path, day: date, zoo: bool = False) -> Standing:
-    """WHERE THE BOOK STANDS AGAINST ITS LOSS AND ORDER-RATE LIMITS when the day opens
-    (canon B1, risk.loss_limit): the day's loss is the pounds lost on the guarded session
-    (_guarded_session; 0 when it gained, was withheld or has no record), the week's the net
-    pounds lost over the records of day's own ISO week, and the new lines the lines first bought
-    today. THE ZOO STANDS APART
-    (orders.is_zoo, his 22 Nov ruling): the desk's standing leaves out the zoo's part of each
-    record (Record.zoo: its costs and open trades too) and its lines, and the zoo's own (zoo)
-    counts them alone, so neither spends the other's."""
+    """WHERE THE BOOK STANDS AGAINST ITS LOSS AND ORDER-RATE LIMITS when the day opens (canon B1,
+    risk.loss_limit): the day's loss is the pounds lost on the guarded session (_guarded_session;
+    0 when it gained or has no record; withheld, it is unjudged and no buy goes), the week's the
+    net pounds lost over the records of day's own ISO week, and the new lines the lines first
+    bought today. THE ZOO STANDS APART (orders.is_zoo, his 22 Nov ruling): the desk's standing
+    leaves out the zoo's part of each record (Record.zoo) and its lines; the zoo's own counts them
+    alone, so neither spends the other's."""
     fills = book.fills(root)
     kept = records(root)
     old = any(True for r in kept if r.own is None and r.zoo is None)  #: only these need the trips
@@ -294,6 +291,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
             break
         this += [Loss(r.day, -_part(r, zoo, made))] if on == iso else []
     session = _guarded_session(day, this)
+    bare = {r.day for r in kept[-7:] if r.profit is None and (r.zoo if zoo else r.own) is None}
     lost = sum((n.pounds for n in this if n.day == session), Decimal(0))
     week = sum((n.pounds for n in this), Decimal(0))
     bought = {
@@ -306,6 +304,7 @@ def standing(root: Path, day: date, zoo: bool = False) -> Standing:
         max(week, Decimal(0)),
         len(bought),
         _fall(root, day, kept, zoo, made),
+        session if session in bare & {n.day for n in this} else None,  #: this week's, as the loss
     )
 
 
@@ -359,9 +358,7 @@ def _part(r: Record, zoo: bool, made: Mapping[date, Decimal]) -> Decimal:
     if zoo or r.own is not None:
         part = r.zoo if zoo else r.own
         return Decimal(0) if part is None else part
-    return (
-        Decimal(0) if r.profit is None else r.profit - (r.zoo or Decimal(0))
-    )  #: its opening failed
+    return Decimal(0) if r.profit is None else r.profit - (r.zoo or Decimal(0))
 
 
 def rate_owed(
