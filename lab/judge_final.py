@@ -246,22 +246,34 @@ def walk_of(strategy: PlantedMarket) -> Said:
     fifth held at the setting chosen on the years before, the years joined at the luck mark
     raised by every setting tried; its figure (none if unread) and that mark said beside."""
     got = _walked(strategy)
-    tries = [judge_tries.Try("setting", (("n", s),)) for s in HOLDS]
+    settings = HOLDS if _plants(strategy) else (0,)
+    tries = [judge_tries.Try("setting", (("n", s),)) for s in settings]
     mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     figure = read.figure if isinstance(read, judge_luck.Read) else None
     return Said(figure is not None and figure >= mark, figure, mark)
 
 
+def _plants(strategy: PlantedMarket) -> bool:
+    """Whether the strategy holds exactly the planted rule, which brings settings."""
+    return bool(np.array_equal(strategy.weights, _held(strategy.closes, HELD)))
+
+
+def _own(strategy: PlantedMarket) -> judge_walk.Strategy:
+    """A strategy that is not the planted rule: what it holds each day, whatever the setting."""
+    return lambda closes, _setting: strategy.weights[: len(closes)]
+
+
 def _walked(strategy: PlantedMarket) -> judge_walk.Walk:
-    """The walk over the strategy's own closes: each year after the fifth at the setting chosen
-    on the years before."""
+    """The walk over the strategy's own closes: each year after the fifth held as the strategy
+    holds it, the planted rule alone at the setting chosen on the years before."""
     years = len(strategy.closes) // YEAR
     windows = tuple(
         judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR)
         for y in range(judge_rung_walk.OWN_YEARS, years)
     )
-    return judge_walk.walk(strategy.closes, _held, HOLDS, windows, BOOK_PENCE, judge_book.Costs())
+    rule, settings = (_held, HOLDS) if _plants(strategy) else (_own(strategy), (0,))
+    return judge_walk.walk(strategy.closes, rule, settings, windows, BOOK_PENCE, judge_book.Costs())
 
 
 def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: float) -> Said:
@@ -293,7 +305,7 @@ def answer(
     whose luck figure is under `TRIAL_FLOOR` (or stopped), or that the market rung refuses, is
     refused there alone: no later rung could lift it to a trial. The luck mark rises with `tries`,
     the rules searched to find this one."""
-    book, trades = strategy.book, len(strategy.book.returns) // PERIOD * 3
+    book, trades = strategy.book, _trades(strategy)
     marks = dict(judge_rung_luck.LUCK.marks)
     marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
     got = judge_luck.read(book, 0.0, trades, marks["mark"])
@@ -310,6 +322,19 @@ def answer(
     survival = Said(kept.passes, kept.figure, kept.mark, kept.size)
     said = asked(strategy, crashes, kept.size or 0.0)
     return final((LUCK, SURVIVAL, *STRATEGY_RUNGS), {**said, LUCK: luck, SURVIVAL: survival})
+
+
+def _entries(strategy: PlantedMarket) -> int:
+    """The times the strategy went from holding nothing to holding: its own trades, as made."""
+    on = strategy.weights[:, 0] != 0
+    return int(on[0]) + int(np.count_nonzero(on[1:] & ~on[:-1]))
+
+
+def _trades(strategy: PlantedMarket) -> int:
+    """The trades luck is told of: three to each entry of a rule that trades again and again (the
+    count the frozen rates were read on), a lone entry one trade only."""
+    entries = _entries(strategy)
+    return entries * 3 if entries > 1 else entries
 
 
 def asked(
