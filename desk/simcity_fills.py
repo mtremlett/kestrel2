@@ -117,8 +117,7 @@ def replay(
             found += _one(f, name, before, stops, own, holders, sized, fx)
             found += _moved(f, archive, stops, rules)
             holders.setdefault(f.symbol, name)
-        if orders.is_zoo(f.order_id):
-            zoo = _with(zoo, f)
+        zoo = _with(zoo, f) if orders.is_zoo(f.order_id) else zoo
         held = _with(held, f)
     return tuple(found)
 

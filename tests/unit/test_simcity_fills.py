@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, book, day, intraday, orders, restop, venues
+from desk import bars, book, command, day, intraday, keeper, orders, restop, simcity_fills, venues
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
@@ -103,7 +103,7 @@ def test_a_buy_sized_under_an_earlier_fee_schedule_replays_under_the_fees_of_its
     today = dict(orders.FEES)
     dearer = {k: replace(f, minimum=f.minimum + 40) for k, f in today.items()}
     monkeypatch.setattr(orders, "FEES", dearer)
-    fills, stops = _lived(tmp_path)
+    fills, stops = _lived(tmp_path / command.ROOT)
     monkeypatch.setattr(orders, "FEES", today)
     told = replay(STORE, CLEAN, fills, stops, ROOM, RATES)
     assert any(m.field == "size" for m in told)  #: under today's fees, the old buys read wrong
@@ -117,6 +117,12 @@ def test_a_buy_sized_under_an_earlier_fee_schedule_replays_under_the_fees_of_its
     (first, fixed), (since, tiered) = sorted(SCHEDULES.items(), key=lambda dated: dated[0])
     assert (first, since) == (date.min, date(2026, 12, 5)) and tiered == today
     assert {fixed["LSE", money].minimum for money in RATES} == {Decimal(3)}
+    #: and the command itself replays the ledger by its table: with these months' fees in it, clean
+    monkeypatch.setattr(keeper, "saved", lambda *_: (CLEAN, ()))
+    monkeypatch.setattr(command, "rates", lambda *_: RATES)
+    monkeypatch.setattr(simcity_fills, "STOP_RULES", Rules())
+    monkeypatch.setattr(simcity_fills, "SCHEDULES", {date.min: dearer})
+    assert simcity_fills.main({"KESTREL2_DATA": str(tmp_path)}) == 0
 
 
 def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
