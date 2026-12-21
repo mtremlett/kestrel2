@@ -3,7 +3,9 @@ words in docs/DECISIONS.md): who is in, who entered or left since the last run, 
 figures, and its paper result so far.
 
 The weather is the desk's own first layer (`lab.weather.trend`: US shares over their
-200-day mean, or not, a day under the label known at the close before it). A strategy is ranked in a
+200-day mean, or not, a day under the label known at the close before it). The weather now, which
+says whose turn it is, is read at the last finished session (`judge_fresh`); every figure stays on
+the board's own frozen prices. A strategy is ranked in a
 weather by its own luck figure there: its own daily book over that weather's days alone. Luck under
 its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: survival,
 crash and costs, and the market rung, for a strategy that only rides the market clears the other
@@ -36,6 +38,7 @@ from lab import (
     judge_catalogue,
     judge_counted,
     judge_final,
+    judge_fresh,
     judge_luck,
     judge_results,
     judge_strategies,
@@ -119,13 +122,19 @@ def ranked(
     return days[-1], said[days[-1]], out
 
 
-def rank(data: Path, door: Door, at: datetime) -> dict[str, Any]:
-    """One run: the answers kept in `data` ranked, and the run's one row added; the row."""
+def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dict[str, Any]:
+    """One run: the answers kept in `data` ranked on `door`'s prices, and the run's one row added;
+    the row. Its day and the weather now are the last of `fresh`, when given."""
     sound = judge_trial.sound(data)
     out = {name: why_out(row) for name, row in sound.items()}
     stale = "no full answer of the ladder as it is now, counted"
     out |= {name: stale for name in judge_results.newest(data) if name not in sound}
     day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
+    if fresh:
+        shares = judge_board.funds()[0]
+        said = weather.trend(fresh(replace(shares, symbol=shares.symbol + TAG)))
+        day = max(said)
+        now = said[day]
     row = {
         "at": at.isoformat(),
         "day": day.isoformat(),
@@ -206,14 +215,15 @@ def told(
     return head, *said, "NEAREST TO A PLACE:", *_nearest(rows, row["out"])
 
 
-def main(data: Path, door: Door, at: datetime) -> int:
+def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int:
     """Rank, keep the run and print the note."""
     last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
-    row = rank(data, door, at)
+    row = rank(data, door, at, fresh)
     sys.stdout.write("\n".join(told(row, last, data, data / ROOT)) + "\n")
     return 0
 
 
 if __name__ == "__main__":
     home = Path(os.environ["KESTREL2_DATA"])
-    raise SystemExit(main(home, history_bars.reader(home), datetime.now(UTC)))
+    at = datetime.now(UTC)
+    raise SystemExit(main(home, history_bars.reader(home), at, judge_fresh.reader(home, at)))
