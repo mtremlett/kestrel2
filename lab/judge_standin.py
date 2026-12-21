@@ -12,8 +12,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from statistics import median
 
 import numpy as np
+from numpy.typing import NDArray
 
 from desk import venues
 from desk.lines import Line
@@ -25,6 +27,11 @@ APART_A_YEAR = 0.01  #: the most the two may differ in a year's return, either w
 FIT_A_DAY = 0.60  #: the least their daily moves agree: New York closes four and a half hours later
 APART_A_MONTH = 0.03  #: the most their returns may differ in the worst month
 #: and their monthly returns agree by at least `AGREE`, over at least `YEARS` years of months
+
+#: A day whose close is the line's price in dollars, though the line is quoted in pounds, as the
+#: archive gives a few of XMWX's (27 August 2024 to 1 April 2026): off its neighbours' middle by
+#: the day's rate to within NEAR, and by more than STEP as it stands.
+AROUND, NEAR, STEP = 5, Decimal("0.05"), Decimal("1.15")
 
 Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
 
@@ -62,8 +69,21 @@ class Fit:
         )
 
 
+def dollar_days(line: Line, held: Sequence[Bar], rates: Rates) -> tuple[date, ...]:
+    """The days a line quoted in pounds is priced in dollars, by the rule above: to be left out as
+    if its market were shut, never turned back by a guess."""
+    if line.currency != "GBP":
+        return ()
+    found = []
+    for n, bar in enumerate(held):
+        off = bar.close / median(b.close for b in held[max(0, n - AROUND) : n + AROUND + 1])
+        if off > STEP and bar.day in rates and abs(off * rates[bar.day] - 1) < NEAR:
+            found.append(bar.day)
+    return tuple(found)
+
+
 def _in_its_money(line: Line, fund: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:
-    """The fund's closes in the line's currency on London's sessions; a day with no rate has none."""
+    """The fund's closes in the line's currency on London's sessions, none on a day with no rate."""
     london = set(venues.sessions(line.venue, fund[0].day, fund[-1].day))
     if line.currency == "USD":
         return {bar.day: bar.close for bar in fund if bar.day in london}
@@ -78,9 +98,9 @@ def measure(line: Line, held: Sequence[Bar], fund: Sequence[Bar], rates: Rates) 
     if len(ends) <= 12 * YEARS:
         raise Outside(f"only {len(days)} days both hold, {YEARS} years of months are needed")
 
-    def moves(at: Sequence[date]) -> np.ndarray[tuple[int, int], np.dtype[np.float64]]:
+    def moves(at: Sequence[date]) -> NDArray[np.float64]:
         prices = np.array([[float(one[day]) for day in at] for one in (theirs, mine)])
-        return prices[:, 1:] / prices[:, :-1] - 1
+        return np.asarray(prices[:, 1:] / prices[:, :-1] - 1, dtype=np.float64)
 
     months = moves(ends)
     grown = [float(one[days[-1]] / one[days[0]]) for one in (theirs, mine)]

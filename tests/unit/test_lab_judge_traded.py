@@ -5,6 +5,7 @@ from __future__ import annotations
 import runpy
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -16,7 +17,7 @@ from desk import orders
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.venues import sessions
-from lab import history_bars, judge_kept
+from lab import history_bars, judge_kept, judge_standin
 from lab import judge_board as jb
 from lab import judge_traded as jt
 from lab.judge_book import FULL
@@ -39,10 +40,11 @@ def _years(day: date) -> float:
 
 
 def _planted(
-    fall: float, begins: dict[str, date] | None = None, rising: int = 1
+    fall: float, begins: dict[str, date] | None = None, rising: int = 1, apart: float = 0.0
 ) -> tuple[Door, Rates]:
     """The first `rising` kinds up 6% a year in dollars, the others flat, and a dollar that loses
-    `fall` a year against the pound; each London line is its US fund's worth, in its currency."""
+    `fall` a year against the pound; each London line is its US fund's worth, in its currency, but
+    XMWX, which grows `apart` a year more than its fund."""
     rates = {
         d: Decimal(str(round(0.8 * (1 - fall) ** _years(d), 8)))
         for d in (FIRST + timedelta(n) for n in range((LAST - FIRST).days + 1))
@@ -54,9 +56,27 @@ def _planted(
         held[us.symbol + TAG] = _bars(days, [100 * yearly ** _years(d) for d in days])
         days = sessions("LSE", (begins or {}).get(london.symbol, LISTED), LAST)
         pounds = [float(rates[d]) if london.currency == "GBP" else 1.0 for d in days]
+        if london.symbol == "XMWX":
+            yearly += apart
         worth = [100 * yearly ** _years(d) * r for d, r in zip(days, pounds, strict=True)]
         held[london.symbol] = _bars(days, worth)
-    return lambda line: held[line.symbol], rates
+    return _door(held), rates
+
+
+def _door(held: dict[str, list[Bar]]) -> Door:
+    """The price door on these bars: a line it lacks is refused by name, as the store's is."""
+
+    def door(line: Line) -> Sequence[Bar]:
+        if line.symbol not in held:
+            raise ValueError(f"{line.symbol}: no bar held")
+        return held[line.symbol]
+
+    return door
+
+
+def _changed(door: Door, line: str, bars: list[Bar]) -> Door:
+    """The same door with one line's bars put in place of its own, or added."""
+    return lambda asked: bars if asked.symbol == line else door(asked)
 
 
 def test_a_dollar_edge_the_currency_eats_is_seen_beside_it_and_gets_no_ticket() -> None:
@@ -67,11 +87,12 @@ def test_a_dollar_edge_the_currency_eats_is_seen_beside_it_and_gets_no_ticket() 
     assert isinstance(eaten, jt.Traded)
     assert eaten.dollars == pytest.approx(0.06, abs=0.004)
     assert eaten.pounds == pytest.approx(1.06 * 0.93 - 1, abs=0.004)
-    assert eaten.currency == pytest.approx(-0.07, abs=0.002)
+    assert eaten.currency == pytest.approx(1.06 * 0.93 - 1.06, abs=0.004)
+    assert abs(eaten.costs) < 0.002 and abs(eaten.tracking) < 0.002
     said = eaten.words()
     assert said.index("in dollars") < said.index("in pounds")
     assert f"{eaten.dollars:.2%}" in said and f"{eaten.pounds:.2%}" in said
-    assert f"the dollar moved {eaten.currency:.2%}" in said and orders.BROKER in said
+    assert f"currency {eaten.currency * 100:+.2f}, costs" in said and orders.BROKER in said
     with pytest.raises(ValueError, match=f"{HOLDS}: no paper ticket.*in pounds"):
         jt.bought(HOLDS, WHOLE, door, rates)
     door, rates = _planted(fall=0.0)
@@ -109,7 +130,7 @@ def test_a_line_with_no_or_too_short_a_history_is_not_judged_by_name_and_gets_no
     """Never filled in: the row names the line and why, and no ticket is made of it; a strategy
     that never holds that line is judged without it."""
     late = date(2023, 1, 3)
-    whole, rates = _planted(0.0, {"XMWX": late}, rising=2)
+    whole, rates = _planted(0.0, {"XMWX": late}, rising=2, apart=0.03)
 
     def without(line: Line) -> Sequence[Bar]:
         if line.symbol == "XMWX":
@@ -124,6 +145,82 @@ def test_a_line_with_no_or_too_short_a_history_is_not_judged_by_name_and_gets_no
         with pytest.raises(ValueError, match="ten-month average: no paper ticket.*NOT JUDGED"):
             jt.bought("ten-month average", WHOLE, door, rates)
         assert isinstance(jt.read(HOLDS, door, rates), jt.Traded)  #: US shares alone
+
+
+def test_a_us_fund_stands_in_only_inside_the_tolerance_and_says_how_many_sessions() -> None:
+    """XMWX begun in 2023, its US fund the same worth: judged, near the figure its own whole history
+    gives, and the row says the sessions that are the fund's. One that grows 3% a year faster than
+    its fund is refused with that figure, never let in."""
+    late, name = date(2023, 1, 3), "ten-month average"
+    door, rates = _planted(0.05, {"XMWX": late}, rising=2)
+    got = jt.read(name, door, rates)
+    own = jt.read(name, *_planted(0.05, rising=2))
+    assert isinstance(got, jt.Traded) and isinstance(own, jt.Traded)
+    assert got.pounds == pytest.approx(own.pounds, abs=0.001) and got.first == own.first
+    before = len(sessions("LSE", got.first, late)) - 1
+    said = [note for note in got.notes if note.startswith("STAND-IN")]
+    assert len(said) == 1 and not any("STAND-IN" in note for note in own.notes)
+    count = int(said[0].split()[1])
+    assert (
+        before - 40 <= count <= before and "sessions of XMWX" in said[0] and said[0] in got.words()
+    )
+    far = jt.read(name, *_planted(0.05, {"XMWX": late}, rising=2, apart=0.03))
+    assert isinstance(far, jt.NotJudged) and "-2.8" in far.why and "at most 1%" in far.why
+
+
+def test_a_paying_lines_dividends_are_counted_or_said_not_to_be() -> None:
+    """VUSA paying 2% a year out: read as traded the row says its dividends are not counted; with
+    its dividends in, the figure is that 2% higher and nothing is said."""
+    door, rates = _planted(0.0)
+    vusa = door(jt.london()[0])
+    paid = [replace(b, close=b.close * Decimal(0.98 ** _years(b.day))) for b in vusa]
+    without = _changed(door, "VUSA", paid)
+    low = jt.read(HOLDS, without, rates)
+    full = jt.read(HOLDS, _changed(without, "VUSA" + TAG, list(vusa)), rates)
+    assert isinstance(low, jt.Traded) and isinstance(full, jt.Traded)
+    assert low.notes == ("VUSA's dividends not counted",) and full.notes == ()
+    assert full.pounds - low.pounds == pytest.approx(0.021, abs=0.002)
+
+
+def test_a_day_priced_in_dollars_is_left_out_and_a_real_fall_is_not() -> None:
+    """One close of a pound line given in dollars, as the archive gives XMWX's of 22 December 2025:
+    left out and said, the figure as without it, even on the last day, which prices a ticket. A
+    real 10% day stays."""
+    door, rates = _planted(0.0)
+    line, clean = jt.london()[0], list(door(jt.london()[0]))
+    wrong = list(clean)
+    for n in (0, 700, len(clean) - 1):
+        wrong[n] = replace(clean[n], close=clean[n].close / rates[clean[n].day])
+    assert judge_standin.dollar_days(line, wrong, rates) == tuple(
+        clean[n].day for n in (0, 700, len(clean) - 1)
+    )
+    assert judge_standin.dollar_days(jt.london()[2], wrong, rates) == ()  #: quoted in dollars
+    fell = [
+        replace(b, close=b.close * Decimal("0.9")) if n > 700 else b for n, b in enumerate(clean)
+    ]
+    assert judge_standin.dollar_days(line, fell, rates) == ()
+    middle = _changed(door, "VUSA", [*clean[:700], wrong[700], *clean[701:]])
+    got, true = jt.read(HOLDS, middle, rates), jt.read(HOLDS, door, rates)
+    assert isinstance(got, jt.Traded) and isinstance(true, jt.Traded)
+    assert got.pounds == pytest.approx(true.pounds, abs=0.0005)
+    assert "1 days of VUSA priced in dollars left out" in got.words()
+
+
+def test_the_gap_is_split_into_currency_costs_and_tracking_that_add_up_to_it() -> None:
+    """A dollar losing 5% a year and an XMWX that grows 1% a year more than its fund: the currency
+    takes its own share, the line's tracking gives its own, and the three are the whole gap."""
+    door, rates = _planted(0.05, rising=2, apart=0.01)
+    got = jt.read("ten-month average", door, rates)
+    assert isinstance(got, jt.Traded)
+    gap = got.pounds - got.dollars
+    assert got.currency + got.costs + got.tracking == pytest.approx(gap, abs=1e-12)
+    assert got.currency < -0.005 and got.costs < 0 < got.tracking
+    for name, part in (
+        ("currency", got.currency),
+        ("costs", got.costs),
+        ("tracking", got.tracking),
+    ):
+        assert f"{name} {part * 100:+.2f}" in got.words()
 
 
 def test_the_boards_row_keeps_its_own_words_and_takes_the_traded_lines_after_them() -> None:
