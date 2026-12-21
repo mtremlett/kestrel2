@@ -29,8 +29,8 @@ from lab.worlds import (
 )
 
 __all__ = ["CAPITAL"]  #: `BOOK_PENCE` under the name the board reads
-PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
-PLANTED |= judge_rung.planted() | {"ride": Plant(None, ride=True)}  #: a rung plants its own
+PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}
+PLANTED |= judge_rung.planted()  #: and none, and only the ride: a rung file plants its own
 PLANTED |= {
     f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED + FALSE
 }  #: and one fault a market, each its own row

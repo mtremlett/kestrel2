@@ -14,7 +14,7 @@ from lab import judge_book, judge_market
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
-from lab.worlds import SIDE_SWING, SWING, YEAR, StrategyMarket, World, strategy_market
+from lab.worlds import SIDE_SWING, SWING, YEAR, Plant, StrategyMarket, World, strategy_market
 
 MARKET_MARKS = (
     ("left", 2.0),
@@ -129,6 +129,11 @@ def stands(world: World, marks: dict[str, float]) -> bool:
 STRATEGY_RUNG = Rung(
     "market", MARKET_MARKS, stands, {f"strategy-{k}": Planted(k) for k in MARKET_KINDS}
 )
+
+
+def plants() -> dict[str, Plant]:
+    """The market with no edge, only its own rise, planted from here alone."""
+    return {"ride": Plant(None, ride=True)}
 
 
 def placed() -> Placed:
