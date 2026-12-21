@@ -30,7 +30,18 @@ from pathlib import Path
 
 from desk import archive, bars, store
 from desk.bars import Source
-from desk.lines import LINES, NO_TAX, POLLED_LINES, POUND, STAMP_DUTY, STUDIED, TAG, Line, one_each
+from desk.lines import (
+    CURRENCY,
+    LINES,
+    NO_TAX,
+    POLLED_LINES,
+    POUND,
+    STAMP_DUTY,
+    STUDIED,
+    TAG,
+    Line,
+    one_each,
+)
 from desk.store import Bar, Parked
 from lab import universe_history
 from lab.universe_parts import BROAD as BROAD
@@ -43,26 +54,23 @@ from lab.universe_parts import read as read
 from lab.universe_parts import stand as _stand
 
 
-def _lines(venue: str, currency: str, symbols: str, tax: Decimal = NO_TAX) -> tuple[Line, ...]:
+def _lines(
+    venue: str, symbols: str, tax: Decimal = NO_TAX, currency: str | None = None
+) -> tuple[Line, ...]:
     """Each ticker as a line, a fund's leverage after a colon, its UK tax its list's. One the
-    desk also trades is the instrument master's own line, so its facts have one home; the two
-    may not disagree."""
+    master holds is the master's own line, whatever is typed; another takes its venue's currency
+    from the master's table unless given one, a London fund quoted in dollars."""
     master = {(line.symbol, line.venue): line for line in POLLED_LINES}
     made = []
     for entry in symbols.split():
         symbol, colon, leverage = entry.partition(":")
-        line = Line(symbol, venue, currency, int(leverage) if colon else 1, tax)
-        known = master.get((symbol, venue), line)
-        facts = (line.currency, line.leverage, line.uk_tax)
-        if (known.currency, known.leverage, known.uk_tax) != facts:
-            raise ValueError(f"{symbol}: the research list and the instrument master disagree")
-        made.append(known)
+        line = Line(symbol, venue, currency or CURRENCY[venue], int(leverage) if colon else 1, tax)
+        made.append(master.get((symbol, venue), line))
     return tuple(made)
 
 
 SP500 = _lines(
     "US",
-    "USD",
     """
     MMM AOS ABT ABBV ACN ADBE AMD AES AFL A APD ABNB AKAM ALB ARE ALGN ALLE LNT ALL GOOGL GOOG
     MO AMZN AMCR AEE AEP AXP AIG AMT AWK AMP AME AMGN APH ADI AON APA APO AAPL AMAT APP APTV
@@ -92,7 +100,6 @@ SP500 = _lines(
 )
 NASDAQ100 = _lines(
     "US",
-    "USD",
     """
     ADBE AMD ABNB ALNY GOOGL GOOG AMZN AEP AMGN ADI AAPL AMAT APP ARM ASML ALAB ADSK ADP AXON
     BKR BKNG AVGO CDNS CTAS CSCO CCEP CMCSA CEG CPRT CRWV COST CRWD CSX DDOG DXCM FANG DASH EXC
@@ -106,7 +113,6 @@ NASDAQ100 = _lines(
 #: (US-listed equities only; a class written 'BF B' there is BF-B here): what the S&P lists lack.
 RUSSELL = _lines(
     "US",
-    "USD",
     """
     AADX AAOI ABAT ABEO ABOS ABSI ABUS ABX ACCO ACDC ACEL ACHR ACIC ACNB ACR ACRE ACRS ACTG ACU
     ADCT ADPT ADTN ADV AEBI AEHR AEVA AFRI AFRM AGEN AGIO AGL AGM AHRT AI AII AIOT AIP AIRJ AIRO
@@ -201,7 +207,6 @@ NO_DEFINITION = "no security definition at the broker, 29 Nov"
 RETIRED = {sym: NO_DEFINITION for sym in ("IAD", "JMGI", "BLFS", "CWEN-A", "TCBI")}
 FTSE350 = _lines(
     "LSE",
-    "GBP",
     """
     III ABDN ADM AAF ALW AAL ANTO ABF AZN AUTO AV BAB BA BBY BARC BTRW BP BATS BLND BT-A BNZL
     BRBY CNA CCEP CCH CCC CTEC CRDA DCC DGE DPLM EZJ EDV EXPN FCIT FRES GAW GLEN GSK HLN HLMA
@@ -222,14 +227,13 @@ FTSE350 = _lines(
     SMWH WIX WIZZ WKP WWH XPP XPS YNGA ZIG
     """,
     STAMP_DUTY,
-) + _lines("LSE", "USD", "BPCR CPG MNTN RTW", STAMP_DUTY)
+) + _lines("LSE", "BPCR CPG MNTN RTW", STAMP_DUTY, currency="USD")
 #: The 200 with the highest median value traded a day over sixty sessions to 12 November 2026,
 #: from a field of 330 plain funds and funds built to make two or three times their market's
 #: daily move. Not in the field: a fund that moves against its market (a line's leverage is
 #: one or more), one whose multiple has changed, one on a single share, one tracking volatility.
 ETFS = _lines(
     "US",
-    "USD",
     """
     SPY QQQ SOXL:3 IWM VOO IVV SOXX TQQQ:3 HYG GLD LQD TLT EWY SGOV XLE IBIT GDX XLF DIA RSP
     XLV XLK XBI EEM XLI EFA EWZ VTI MUB XLU AGG KRE VTEB XLP SPYM BIL IEF SLV VCIT IGV QQQM IEMG
@@ -249,7 +253,6 @@ ETFS = _lines(
 #: only, like the lists above; a ticker on two lists is one line.
 MIDCAP400 = _lines(
     "US",
-    "USD",
     """
     AA AAL AAON ACI ACM ADC AEIS AFG AGCO AGNC AHR AIT ALGM ALK ALLY ALSN ALV AM AMG AMH AMKR AN
     ANF APG APPF AR ARMK ARW ARWR ASB ASH ATI ATR AVAV AVNT AVT AVTR AXTA AYI BAH BBWI BC BCO
@@ -274,7 +277,6 @@ MIDCAP400 = _lines(
 )
 SMALLCAP600 = _lines(
     "US",
-    "USD",
     """
     AAMI AAP AAT ABCB ABG ABM ABR ACA ACAD ACHC ACIW ACLS ACMR ACT ADAM ADEA ADIG ADMA ADNT ADT
     ADUS AEO AESI AGNT AGO AGX AGYS AHCO AIN AIR AKR ALG ALGT ALHC ALKS ALRM AMN AMPH AMR AMRX
@@ -312,9 +314,9 @@ SMALLCAP600 = _lines(
 )
 #: London's yardstick, the iShares FTSE 100, which the ladder sets a London line beside: studied,
 #: never traded here (it is also a trading line, so the instrument master's own line).
-YARDSTICKS = _lines("LSE", "GBP", "ISF")
-BROADS = _lines("US", "USD", "EWU DBC") + _lines("LSE", "GBP", "VUSA SGLN IWDP ERNS XMWX")
-BROADS += _lines("LSE", "USD", "IDTL EIMI CBU7 CMOD")
+YARDSTICKS = _lines("LSE", "ISF")
+BROADS = _lines("US", "EWU DBC") + _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
+BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = one_each(
     SP500, NASDAQ100, MIDCAP400, SMALLCAP600, RUSSELL, FTSE350, ETFS, YARDSTICKS, BROADS
