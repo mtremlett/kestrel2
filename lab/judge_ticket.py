@@ -76,6 +76,20 @@ def _stopped(root: Path) -> str | None:
     return "the last pre-flight is NO-GO" if ": NO-GO" in newest[:NO_GO_WITHIN] else None
 
 
+def _keep(root: Path, made: Sequence[orders.Order], tier: dict[str, str]) -> None:
+    """Add each order to the tickets kept in `root`, with its tier; one already there is left."""
+    path = root / TICKETS
+    kept: set[str] = set()
+    if path.exists():
+        with path.open(encoding="utf-8") as rows:
+            kept = {json.loads(row)["order"] for row in rows}
+    with path.open("a", encoding="utf-8") as out:
+        for order in made:
+            if order.order_id not in kept:
+                row = {"order": order.order_id, "shares": order.quantity} | tier
+                out.write(json.dumps(row) + "\n")
+
+
 def make(
     strategy: str,
     door: Callable[[Line], Sequence[Bar]],
@@ -117,15 +131,5 @@ def make(
     )
     if not passed:
         made = tuple(replace(order, quantity=TRIAL_SHARES) for order in made)
-    tier = {} if passed else {"tier": "paper trial"}
-    path = root / TICKETS
-    kept: set[str] = set()
-    if path.exists():
-        with path.open(encoding="utf-8") as rows:
-            kept = {json.loads(row)["order"] for row in rows}
-    with path.open("a", encoding="utf-8") as out:
-        for order in made:
-            if order.order_id not in kept:
-                row = {"order": order.order_id, "shares": order.quantity} | tier
-                out.write(json.dumps(row) + "\n")
+    _keep(root, made, {} if passed else {"tier": "paper trial"})
     return made
