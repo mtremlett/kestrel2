@@ -77,3 +77,26 @@ def test_a_short_cell_is_named_with_the_fills_last_ask_of_it_or_that_none_was_ma
     assert "ISF/1h (" in said and "fill: asked and refused on 2026-11-17: pacing violation" in said
     assert "fill: asked and answered no bar on 2026-11-17: none given" in said
     assert "fill: not asked since 2026-11-16" in said
+
+
+def test_a_span_fresh_at_its_end_but_begun_weeks_after_its_source_is_told_too_shallow(
+    tmp_path: Path,
+) -> None:
+    now, one = datetime.combine(date(2026, 11, 17), time(), UTC), Decimal(600)
+    path, newest = tmp_path / bars.LIVE, datetime(2026, 11, 16, 20, 58, tzinfo=UTC)
+    # sixty days back is Friday 18 September: SPY's first bar is as deep as its source goes
+    begun = {"SPY": date(2026, 9, 18), "QQQ": date(2026, 11, 9)}
+    days = (date(2026, 9, 1), date(2026, 9, 18), date(2026, 11, 9), date(2026, 11, 16))
+    with bars.writing(path, bars.Source.IBKR) as held:
+        for symbol, first in begun.items():
+            line = audit.line_of("US", symbol)
+            held.days(line, [Bar(day, one, one + 1, one - 1, one, 1000) for day in days])
+            ends = (datetime.combine(first, time(15), UTC), newest)
+            held.timed(line, "2m", [Timed("2m", at, one, one, one, one, 5) for at in ends])
+
+    said, _ = store_hot.report(path, now)
+
+    assert "0 of 4 held cells short" in said  # every newest bar is there; only the depth is not
+    assert "1 of 2 short spans too shallow (2m 1)" in said
+    assert "QQQ/2m (from 2026-11-09, its source holds 2026-09-18)" in said
+    assert "SPY/2m" not in said
