@@ -44,7 +44,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeVar
 
-from desk import command, day, keeper, simcity, supervisor
+from desk import command, day, keeper, simcity, simcity_night, supervisor
 from desk.broker import Pretend
 from desk.lines import TRADED, YARDSTICK, Line
 from desk.orders import Order, Sale, Settings
@@ -363,6 +363,7 @@ def _lived(
     cores = os.cpu_count() or 1 if argv == ["--full"] else 1
     if argv == ["--full"]:
         worlds = full_block(now)
+        simcity_night.seeded(root, root / DEEP_RECORD)
     night = within(
         PER_WORLD * len(worlds),
         "the worlds",
