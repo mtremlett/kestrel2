@@ -54,7 +54,8 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert {s for _, s in seen} == set(range(200, 400)) and judge_rates.missed(finals) == []
     told = list(judge_rates.tell(finals))
     assert told[0] == (
-        "edge-1.0: passed 149, paper trial 18, refused 33 of 200; refusals by rung: luck 33, walk 18"
+        "edge-1.0: passed 149, paper trial 18, refused 33 of 200; "
+        "refusals by rung: luck 33, walk 18"
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
