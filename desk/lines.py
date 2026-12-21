@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -19,7 +20,6 @@ NO_TAX, STAMP_DUTY, IRISH_DUTY = Decimal(0), Decimal("0.005"), Decimal("0.01")
 #: registered anywhere else (Jersey, say, whose register may sit in or out of the UK) has no
 #: named duty, and is refused until it has (`named_duty`, data-stamp-duty-named).
 SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
-
 
 #: Each London line's kind, the key to the table above (NS-05): a `fund` is exempt by regulation
 #: (the issuer's UCITS fund); a `note` is an exchange-traded product, debt of an issuer outside
@@ -281,7 +281,6 @@ LINES = tuple(
 #: callers that still take them from there (conformance, the Mansfield rule) move to this.
 REFERENCE = tuple(line for line in LINES if line.retail is False)
 
-
 #: Five more US lines, watched and never traded (not in LINES, so no caller can buy, rank or
 #: rehearse them): the polled round needs 27 lines to reach its floor (desk.keeper.POLLED).
 WATCHED = tuple(
@@ -438,7 +437,6 @@ _UNNAMED = [line.symbol for line in POLLED_LINES if line.uk_tax != named_duty(li
 if _UNNAMED:
     raise ValueError(f"{', '.join(_UNNAMED)}: a UK tax on a purchase not the one it is named")
 
-
 #: The pound in dollars at the archive, kept as a reference series (never traded), and the band
 #: its close must lie in, in dollars, to be trusted (R-PAPER-22). The pound stood above two dollars
 #: in 2007 (the archive's own closes), so the band is one to three: a pence figure or the dollar's
@@ -452,13 +450,14 @@ TAG = "-ADJUSTED"  #: ends the symbol of a reference series' dividend-adjusted t
 ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG, adjusted=True) for line in REFERENCE)
 
 
-def require_traded(line: Line) -> Line:
-    """The line, if the desk or the lab may trade it; a reference series is refused."""
-    if line in REFERENCE or line in ADJUSTED:
-        raise ValueError(f"{line.symbol}: a reference series, which no retail customer can buy")
-    return line
-
-
 #: What "simply holding the market" means, the one yardstick the desk's profit is set beside
 #: (AG-04): VUAG, the S&P 500 in pounds with its dividends kept in, where SPY stood.
 YARDSTICK = next(line for line in LINES if line.symbol == "VUAG")
+
+
+def reads_a_name(text: str, where: str) -> list[str]:
+    """`where:line` of each row that indexes or tests the letters of a symbol (UNI-06)."""
+    reads = re.compile(r"\b(symbol|ticker)(\[|\.(startswith|endswith)\()")
+    return [
+        f"{where}:{i}: a symbol read" for i, r in enumerate(text.splitlines(), 1) if reads.search(r)
+    ]
