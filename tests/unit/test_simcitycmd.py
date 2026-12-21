@@ -243,7 +243,7 @@ def test_a_red_full_night_writes_red_on_the_deep_record_and_a_green_one_its_word
     for turn, (broken, stressed, stuck, red) in enumerate(nights, 1):
         deep = (stressed, simcitycmd.Lifecycle(1, 0, 0, stuck))
         monkeypatch.setattr(
-            simcity, "run", lambda *a, b=broken: replace(lived(*a), census={}, broken=b)
+            simcity, "run", lambda *a, b=broken: replace(lived(*a[:6]), census={}, broken=b)
         )
         monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
         code = simcitycmd.main(["--full"], env, lambda: NOW)
@@ -288,7 +288,7 @@ def test_a_red_deep_run_ends_by_naming_what_turned_it_red(
         monkeypatch.setattr(
             simcity,
             "run",
-            lambda *a, b=broken, c=alarms: replace(lived(*a), census={}, broken=b, alarms=c),
+            lambda *a, b=broken, c=alarms: replace(lived(*a[:6]), census={}, broken=b, alarms=c),
         )
         deep = ("Stress: all kept.", simcitycmd.Lifecycle(1, 0, 0, stuck))
         monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
@@ -310,7 +310,7 @@ def test_every_order_type_makes_its_round_trip_through_the_pretend_broker(
     assert simcitycmd.round_trip(SHORT).endswith("BROKEN: a cancel ended otherwise.")
     lived, kept = simcity.run, ("Stress: all kept.", simcitycmd.Lifecycle(1, 0, 0, 0))
     monkeypatch.setattr(simcity, "WORLDS", range(1))
-    monkeypatch.setattr(simcity, "run", lambda *a: replace(lived(*a), census={}, broken=()))
+    monkeypatch.setattr(simcity, "run", lambda *a: replace(lived(*a[:6]), census={}, broken=()))
     monkeypatch.setattr(simcitycmd, "stress", lambda *_: kept)
     assert simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
     assert "BROKEN: a cancel" in capsys.readouterr().out

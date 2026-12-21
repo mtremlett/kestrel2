@@ -9,9 +9,12 @@ from __future__ import annotations
 import csv
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, localcontext
+from itertools import repeat
+from multiprocessing import get_context
 from pathlib import Path
 from random import Random
 from shutil import rmtree
@@ -133,13 +136,14 @@ def run(
     at: datetime,
     worlds: Sequence[int] = WORLDS,
     planted: str = "",
+    cores: int = 1,
 ) -> Night:
     """THE ONE COMMAND. In each world a desk that holds nothing lives every session of the
     archive after the yardstick's first, on a book of its own thrown away; the night's one
     record is added to those kept under root, dated at, and given back. Red or green, it is
     kept. worlds are the numbers of the worlds to live: one alone is that world again. A world
     in which the desk refuses to go on ends there, and is a promise broken.
-    planted: the gap promise made wrong, for a weekend's break."""
+    planted: the gap promise made wrong, for a weekend's break. cores: spawned processes."""
     if at.utcoffset() != timedelta(0):
         raise ValueError(f"SimCity's night at {at}: not a time in UTC")
     path, rows = root / NIGHTS, [list(HEADER)]
@@ -151,9 +155,15 @@ def run(
     accounts, seed = list[Account](), None
     nights = begun(root, at, len(worlds))
     try:
-        for seed in worlds:
-            folder = root / "worlds" / str(seed)
-            accounts.append(live_world(folder, archive, room, rates, seed, planted))
+        if cores > 1:
+            folders = [root / "worlds" / str(s) for s in worlds]
+            args = (folders, *(repeat(x) for x in (archive, room, rates)), worlds, repeat(planted))
+            with ProcessPoolExecutor(cores, mp_context=get_context("spawn")) as pool:
+                accounts = list(pool.map(live_world, *args))
+        else:
+            for seed in worlds:
+                folder = root / "worlds" / str(seed)
+                accounts.append(live_world(folder, archive, room, rates, seed, planted))
         made = night(at, accounts, archive)
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
@@ -295,29 +305,19 @@ def _late_world(life: _Life, late: _Late, planted: bool) -> list[str]:
 
 def _ask_zoo(market: Archive) -> set[tuple[str, str]]:
     """Every daily zoo rule asked of every line over its days, each pair asked."""
-    asked = set[tuple[str, str]]()
-    for name, rule in intraday.ZOO_DAILY.items():
-        for line, bars in market.items():
-            with localcontext(strategy.ARITHMETIC):
+    with localcontext(strategy.ARITHMETIC):
+        for name, rule in intraday.ZOO_DAILY.items():
+            for line, bars in market.items():
                 strategy._run(name, rule(), line.symbol, bars, False, None)
-            asked.add((name, line.symbol))
-    return asked
+    return {(name, line.symbol) for name in intraday.ZOO_DAILY for line in market}
 
 
 def _row(night: Night) -> tuple[object, ...]:
     """The night's one line of the nights kept."""
     said = ("; ".join(names) for names in (night.idle, night.bare, night.broken))
     money = (night.deaths, night.withheld, night.trips, night.profit, night.market)
-    verdict = "GREEN" if night.green else "RED"
-    return (
-        night.at.isoformat(),
-        verdict,
-        night.worlds,
-        night.days,
-        *night.met.values(),
-        *money,
-        *said,
-    )
+    head = (night.at.isoformat(), "GREEN" if night.green else "RED", night.worlds, night.days)
+    return (*head, *night.met.values(), *money, *said)
 
 
 def _live(life: _Life) -> None:

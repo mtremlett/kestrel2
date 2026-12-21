@@ -360,12 +360,13 @@ def _lived(
     room = Settings(command.CAPITAL)
     rates = command.rates(Path(env["KESTREL2_DATA"]), now.date())
     worlds = soak(Path(env["KESTREL2_DATA"]), now) if argv == ["--soak"] else QUICK
+    cores = os.cpu_count() or 1 if argv == ["--full"] else 1
     if argv == ["--full"]:
         worlds = full_block(now)
     night = within(
         PER_WORLD * len(worlds),
         "the worlds",
-        lambda: simcity.run(root, saved, room, rates, now, worlds),
+        lambda: simcity.run(root, saved, room, rates, now, worlds, "", cores),
     )
     block = f" Soak: seeds {worlds[0]}-{worlds[-1]}." if argv == ["--soak"] else ""
     if argv == ["--full"]:
