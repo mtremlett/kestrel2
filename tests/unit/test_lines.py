@@ -132,6 +132,8 @@ def test_the_lines_record_what_a_second_source_confirmed() -> None:
 
 def test_spy_and_qqq_are_price_references_never_traded_lines() -> None:
     assert {line.symbol for line in REFERENCE} == LEAVING
+    assert not any(x.retail for x in (*REFERENCE, *ADJUSTED))
+    assert all(x.retail for x in LINES if x not in REFERENCE)
     assert [a.symbol for a in ADJUSTED] == [f"{r.symbol}-ADJUSTED" for r in REFERENCE]
 
 
