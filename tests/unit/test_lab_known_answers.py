@@ -14,6 +14,7 @@ import pytest
 from desk.lines import TAG
 from desk.store import Bar
 from lab import (
+    answers_watch,
     judge_board,
     judge_catalogue_tries,
     judge_counted,
@@ -23,7 +24,6 @@ from lab import (
     judge_ticket,
     judge_tries,
     known_answers,
-    rung_watch,
 )
 from lab.judge_final import Verdict
 from lab.known_answers import BOOKS_A_KIND, Answer, Answers, Prices
@@ -129,7 +129,7 @@ def test_a_book_that_faults_leaves_no_name_behind(
 def test_neither_module_is_in_the_ladders_code_mark() -> None:
     """A change to this check never makes the ladder's pass rates uncounted."""
     names = {file.stem for file in judge_counted.files()}
-    assert names and not names & {"known_answers", "rung_watch"}
+    assert names and not names & {"known_answers", "answers_watch"}
 
 
 def test_what_was_stated_is_green_and_each_fault_is_red_by_name() -> None:
@@ -216,7 +216,7 @@ def test_the_watch_names_a_rung_that_answers_every_real_strategy_alike(
     new = {"luck": False, "costs": True, "alive": True}
     _kept(tmp_path, {"a": new | {"years": False}, "b": new | {"years": True}}, judge_counted.mark())
     _kept(tmp_path, {"c": {"luck": False, "costs": True, "years": True}}, "before")
-    assert rung_watch.main([], tmp_path) == 0
+    assert answers_watch.main([], tmp_path) == 0
     assert capsys.readouterr().out.splitlines() == [
         "3 real strategies' newest answers read, 2 from the ladder as it is now",
         "alive: passed every one of 2, as it should: it reads the funds alone",
@@ -229,5 +229,5 @@ def test_the_watch_names_a_rung_that_answers_every_real_strategy_alike(
 def test_the_watch_says_so_when_no_strategy_has_been_judged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert rung_watch.main([], tmp_path) == 0
+    assert answers_watch.main([], tmp_path) == 0
     assert capsys.readouterr().out.startswith("0 real strategies' newest answers read, 0 from")

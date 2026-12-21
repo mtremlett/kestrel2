@@ -1,10 +1,10 @@
-"""rung_watch - HAS A RUNG SAID THE SAME THING TO EVERY REAL STRATEGY? `python -m lab.rung_watch`
+"""answers_watch - HAS A RUNG SAID THE SAME THING TO EVERY REAL STRATEGY? (RB-385)
 
-Reads the newest kept answer of every strategy the board has judged and says a plain line a rung:
-how many it refused, and in capitals when it refused EVERY one or passed every one, for then either
-the strategies are alike or the rung is at fault (RB-385). It reports: it judges no strategy, no
-rung is asked, and nothing is written. Whether the rung still knows a true edge is
-`lab.known_answers`' question."""
+`python -m lab.answers_watch` reads the newest kept answer of every strategy the board has judged
+and says a plain line a rung: how many it refused, and in capitals when it refused EVERY one or
+passed every one, for then either the strategies are alike or the rung is at fault. It reports: it
+judges no strategy, no rung is asked, and nothing is written. Whether the rung still knows a true
+edge is `lab.known_answers`' question."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def told(rows: Mapping[str, Mapping[str, Any]], ladder: str) -> Iterator[str]:
 def main(argv: list[str], data: Path) -> int:
     """The watch's lines on the answers kept under `data`; it never fails on what it finds."""
     if argv:
-        raise SystemExit(f"python -m lab.rung_watch takes nothing, not {' '.join(argv)}")
+        raise SystemExit(f"python -m lab.answers_watch takes nothing, not {' '.join(argv)}")
     lines = told(judge_results.newest(data), judge_counted.mark())
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
