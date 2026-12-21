@@ -33,7 +33,7 @@ def test_a_run_settles_only_its_own_markets_leftovers_and_the_others_never_bar_i
         symbol, shares = sale.line.symbol, sale.quantity
         sent.append(symbol)
         book._record(root, [Fill(f"s{symbol}", sale.order_id, symbol, -shares, Decimal(1), monday)])
-        return SimpleNamespace(filled=shares)
+        return SimpleNamespace(filled=shares, reason=None)
 
     monkeypatch.setattr(book, "send", send)
     monkeypatch.setattr(book, "collect", lambda *_, **__: None)
