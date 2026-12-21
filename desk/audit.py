@@ -17,7 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import lines, store, store_parts, store_scope, venues
+from desk import lines, listing, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
 from desk.collector import PRICE
 from desk.lines import LINES, Line
@@ -182,7 +182,10 @@ def canary(data: Path, day: date) -> str:
     """Each line the collector priced for `day` (its `fact` rows of kind price) set beside the
     store's daily close: all within `store.AGREE` is one green line with the count; one apart
     raises `Broken` naming the line and both prices; no second opinion, or a line with no store
-    close, raises `Unknown`, never green."""
+    close, raises `Unknown`, never green. A source's price is read in the unit the broker's
+    newest kept listing gives the line (100: pence), or in its currency if none is kept."""
+    kept = [x for x in (data / "desk" / listing.KEPT).glob("*.json") if x.stem <= str(day)]
+    listed = listing._load(max(kept), LINES)[1] if kept else {}
     with closing(
         sqlite3.connect(f"{(data / HISTORY).as_uri()}?mode=ro", uri=True, timeout=WAIT)
     ) as db:
@@ -197,7 +200,7 @@ def canary(data: Path, day: date) -> str:
         held = _close_of(data, symbol, day)
         if held is None:
             blind.append(symbol)
-        elif abs(Decimal(value) / held - 1) > AGREE:
+        elif abs(Decimal(value) / getattr(listed.get(symbol), "magnifier", 1) / held - 1) > AGREE:
             red.append(f"{symbol} {day} store {held} against {source} {value}")
     if red:
         raise Broken(f"canary RED: {'; '.join(red)}")
