@@ -64,6 +64,7 @@ class Lacks(Enum):
     OPENS = "it is held {}, not from one close to a later one"
     MARKET = "it reads {} bars, not a fund's own"
     WIRING = "it is kept to test the desk's wiring, never a candidate"
+    FROZEN = "it is of the frozen strategy list and {}"
     UNKNOWN = "no rule of the desk is called so"
 
 

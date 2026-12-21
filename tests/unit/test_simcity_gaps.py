@@ -159,3 +159,16 @@ def test_each_gap_promise_turns_red_under_its_own_planted_break(
         night = simcity.run(root, SHORT, ROOM, RATES, NOW, (0, 1), planted=plant)
         red = {p for p in gap if any(p in b for b in night.broken)}
         assert red == {plant}, f"{plant!r} planted wrong turned {red or 'nothing'} red"
+
+
+def test_a_weekend_break_of_the_books_agreement_turns_its_promise_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A book apart from the broker's on a day no fault was planted is seen red when a weekend
+    plants it, and the same world unplanted is not red for it."""
+    monkeypatch.setattr(simcity, "EVENTS", ((THROUGH, _through),))
+    promise = simcity.NO_FAULT
+    plain = simcity.run(tmp_path / "plain", SHORT, ROOM, RATES, NOW, (0,))
+    assert not [b for b in plain.broken if promise in b], "a kept world was red"
+    night = simcity.run(tmp_path / "broken", SHORT, ROOM, RATES, NOW, (0,), planted=promise)
+    assert [b for b in night.broken if promise in b], "the planted break turned nothing red"

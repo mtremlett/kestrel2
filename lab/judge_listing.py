@@ -14,7 +14,7 @@ from typing import NamedTuple
 from desk.grimes import GRIMES
 from desk.intraday import ZOO_RULES
 from desk.strategy import WIRING
-from lab import intraday, judge_board, judge_catalogue, rulebook, variants
+from lab import intraday, judge_board, judge_catalogue, rulebook, search_door, variants
 from lab.judge_catalogue import Lacks
 from lab.judge_strategies import EIGHT
 
@@ -22,6 +22,7 @@ FED_BY = {  #: what would feed each class of rule the board refuses
     Lacks.MINUTES: "a judge on bars of minutes, and years of such bars for the funds",
     Lacks.OPENS: "a judge's book that prices each fund's open as well as its close",
     Lacks.MARKET: "the market's own series, for Zweig the exchange's daily shares up and down",
+    Lacks.FROZEN: "the frozen list's own one run (`search_run`)",
     Lacks.WIRING: "nothing: it is not to be judged",
 }
 
@@ -42,11 +43,20 @@ class Listed(NamedTuple):
 
 def written() -> dict[str, object]:
     """Every rule the desk has written, by name, with its class; the board's eight, written as
-    functions, have none. The zoo's daily rules are these under other names."""
+    functions, have none, nor has the frozen list's, a file each. The zoo's daily rules are
+    these under other names."""
     every: dict[str, object] = dict.fromkeys(EIGHT)
     for home in (rulebook.rules(), GRIMES, WIRING, ZOO_RULES, intraday.RULES):
         every.update(home)
-    return every
+    return every | dict.fromkeys(search_door.names())
+
+
+def _lacks(name: str) -> tuple[Lacks, str] | None:
+    """The class of reason the board does not list the rule and its words, or None."""
+    if name not in search_door.names():
+        return judge_catalogue.lacks(name)
+    why = search_door.refusal(name) or "waits for that list's run"
+    return Lacks.FROZEN, Lacks.FROZEN.value.format(why.removeprefix("it "))
 
 
 def listing(names: Iterable[str] | None = None) -> tuple[Listed, ...]:
@@ -57,7 +67,7 @@ def listing(names: Iterable[str] | None = None) -> tuple[Listed, ...]:
     judged = [Listed(name) for name in taken if name in every]
     refused = []
     for name in sorted(set(every) - set(taken)):
-        why = judge_catalogue.lacks(name)
+        why = _lacks(name)
         if why is None or why[0] not in FED_BY:
             raise ValueError(f"{name}: neither judged by the board nor refused with a reason")
         refused.append(Listed(name, *why))

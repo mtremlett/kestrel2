@@ -46,6 +46,7 @@ from lab import (
     judge_strategies,
     judge_tries,
     ladder_epon,
+    search_door,
     universe,
 )
 from lab.judge_book import FULL
@@ -171,14 +172,22 @@ def _is_rule(only: str | None) -> bool:
 
 
 def _catalogue(
-    only: str | None, funds: Sequence[Sequence[Bar]], closes: NDArray[np.int64]
+    only: str | None,
+    funds: Sequence[Sequence[Bar]],
+    closes: NDArray[np.int64],
+    days: tuple[date, ...],
 ) -> str | None:
     """A catalogue rule asked by name (RB-351): its decisions on the funds' bars are set where
-    `held` reads them; a rule the funds cannot feed is named and skipped, with its reason."""
+    `held` reads them, a rule of the frozen list's (`search_door`) made with the sessions' days; a
+    rule the funds cannot feed is named and skipped, with its reason."""
     if only is None or not _is_rule(only):
         return None
     try:
-        judge_strategies.register(only, closes, judge_catalogue.decided(only, funds))
+        if only in search_door.names():
+            made = search_door.decided(only, closes, days)
+        else:
+            made = judge_catalogue.decided(only, funds)
+        judge_strategies.register(only, closes, made)
     except judge_catalogue.Unfed as why:
         return f"{only}: skipped, {why}"
     return None
@@ -222,12 +231,12 @@ def rows(
     read = {ln.symbol: list(door(ln)) for ln in lines}  #: each line read once
     store = None if _is_rule(only) else store  #: a rule's code and bars are in no kept key
     closes = _whole(read, lines)
-    if skipped := _catalogue(only, [read[ln.symbol] for ln in lines], closes):
+    days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
+    if skipped := _catalogue(only, [read[ln.symbol] for ln in lines], closes, days):
         return (skipped,)
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
     up = _marked(proved, mark)
-    days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     ask = partial(_asked, closes=closes, days=days)
     names = tuple(THE_FOUR) if only is None else (only,)
     kept = extend(
@@ -456,7 +465,8 @@ def command(
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`)."""
     unknown = judge_catalogue.Lacks.UNKNOWN.value
-    if only is not None and _is_rule(only) and judge_catalogue.refusal(only) == unknown:
+    known = only is None or not _is_rule(only) or only in search_door.names()
+    if not known and judge_catalogue.refusal(str(only)) == unknown:
         raise Refused(
             f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
         )
@@ -719,6 +729,10 @@ if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> |
             only=sys.argv[1] if len(sys.argv) > 1 else None,
             keep=data,
         )
+        from lab import judge_traded  #: it reads this board, so it is read when told
+
+        pounds = partial(history_bars.pounds, data)
+        got = judge_traded.beside(got, history_bars.reader(data), pounds)
     except Refused as why:
         sys.exit(f"refused: {why}")
     sys.stdout.write(chr(10).join(got) + chr(10))

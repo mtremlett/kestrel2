@@ -171,6 +171,8 @@ def test_a_machinery_test_the_board_passes_is_shown_and_never_promoted_ticketed_
         _none(tmp_path, "machinery test, not evidence", name)
         with pytest.raises(ValueError, match=f"^{name}: never promoted, machinery test"):
             promotion.graduates(plan, tmp_path)
+        with pytest.raises(ValueError, match=f"^{name}: never promoted, machinery test"):
+            promotion.on_trial(plan.replace("graduate", "incubate"), tmp_path)
         assert judge_results.main([name], tmp_path) == 0
         shown = capsys.readouterr().out
         assert shown.startswith(f"{name}: {verdict.value.upper()}")

@@ -24,6 +24,7 @@ from lab import (
     judge_listing,
     judge_strategies,
     rulebook,
+    search_door,
     variants,
 )
 from lab.judge_book import FULL
@@ -94,7 +95,10 @@ def test_every_rule_written_in_the_code_is_judged_or_refused_with_its_reason() -
     assert judged == set(jb.askable())
     for name in set(listed) - judged:
         assert listed[name].why and listed[name].lacks in judge_listing.FED_BY
-        assert judge_catalogue.refusal(name) == listed[name].why
+        if listed[name].lacks is not Lacks.FROZEN:
+            assert judge_catalogue.refusal(name) == listed[name].why
+    frozen = {name for name, one in listed.items() if one.lacks is Lacks.FROZEN}
+    assert frozen == set(search_door.names()) and len(frozen) == 9
 
 
 def test_a_rule_neither_judged_nor_refused_stops_the_listing_by_name(
@@ -115,7 +119,7 @@ def test_the_listing_says_how_many_are_judged_and_what_each_class_left_needs() -
     assert head == f"LISTED {len(every)}: judged {len(every) - sum(left.values())}, " + (
         f"refused {sum(left.values())}"
     )
-    assert set(left) == {Lacks.MINUTES, Lacks.OPENS, Lacks.MARKET, Lacks.WIRING}
+    assert set(left) == {Lacks.MINUTES, Lacks.OPENS, Lacks.MARKET, Lacks.WIRING, Lacks.FROZEN}
     assert lines[: len(every)] == [one.line() for one in every]
     settings = {v.spec.name for v in variants.family(rulebook.specs())}
     assert len(lines) == len(every) + len(left) + 1
