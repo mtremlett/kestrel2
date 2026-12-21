@@ -9,6 +9,7 @@ from pathlib import Path
 
 from desk import orders
 from desk.command import CAPITAL
+from desk.lines import TAG
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
@@ -22,21 +23,25 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
 ) -> None:
     """Dual momentum on a planted year where US shares beat cash and developed shares beat both
     holds developed shares: its ticket is one buy of that fund, the very order the desk's own
-    sizing makes, kept once in the desk's root however often it is asked, and nothing that sends."""
+    sizing makes, kept once in the desk's root however often it is asked, and nothing that sends.
+    RB-378: that year is each fund's with its dividends in, the prices the board judges on; as
+    traded, developed shares fall and would never be held, and only price the buy."""
     judge_ticket = importlib.import_module("lab.judge_ticket")
     funds = jb.funds()
     days = [d for d in (date(2025, 9, 1) + timedelta(n) for n in range(420)) if d.weekday() < 5]
     rise = {0: Decimal("0.2"), 1: Decimal("0.6")}  #: US shares, developed shares; the rest flat
+    traded = {0: Decimal("0.1"), 1: Decimal("-0.3")}
     n = len(days) - 1
 
-    def bars(i: int) -> list[Bar]:
+    def bars(i: int, rise: dict[int, Decimal]) -> list[Bar]:
         out: list[Bar] = []
         for k, d in enumerate(days):
             close = (100 * (1 + rise.get(i, Decimal(0)) * k / n)).quantize(Decimal("0.01"))
             out.append(Bar(d, close, close, close, close, 0))
         return out
 
-    planted = {fund.symbol: bars(i) for i, fund in enumerate(funds)}
+    planted = {fund.symbol: bars(i, traded) for i, fund in enumerate(funds)}
+    planted |= {fund.symbol + TAG: bars(i, rise) for i, fund in enumerate(funds)}
     fx = Decimal("0.8")
     made = judge_ticket.make("dual momentum", lambda line: planted[line.symbol], tmp_path, fx)
     again = judge_ticket.make("dual momentum", lambda line: planted[line.symbol], tmp_path, fx)
@@ -58,6 +63,9 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
         )
         for f in funds[:2]
     )
+    named = judge_ticket.make("ten-month average", lambda ln: planted[ln.symbol], tmp_path, fx)
+    assert [orders.strategy_of(o.order_id) for o in named] == ["ten month average"] * len(named)
+    assert [o.line for o in named] == list(funds[:2])  #: RB-379: its hyphens never split an id
     source = Path(str(judge_ticket.__file__)).read_text(encoding="utf-8")
     imported: set[str] = set()
     for node in ast.walk(ast.parse(source)):

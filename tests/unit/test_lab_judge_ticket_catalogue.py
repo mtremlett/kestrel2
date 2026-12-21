@@ -180,7 +180,12 @@ def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
 def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:
     """Each catalogue rule the funds can feed, its settings in its name or not; one they cannot
     feed, and that no author's or the board's own table holds, is refused."""
-    for name in jb.askable()[4:]:
+    names = {*jb.askable(), *promotion.JUDGEABLE}
+    assert {"asset-class ranking", "ten-month average"} <= names  #: RB-379: named with hyphens
+    for name in sorted(names):
         assert list(promotion.named(_plan(name))) == [name]
     with pytest.raises(ValueError, match="no strategy of the desk's"):
         promotion.named(_plan("no_such_rule"))
+    for odd in ("ten--month average", "-ten-month average", "ten-month average-"):
+        with pytest.raises(ValueError, match="a graduate is named as"):
+            promotion.named(_plan(odd))

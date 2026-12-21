@@ -41,6 +41,7 @@ from lab import (
     judge_counted,
     judge_final,
     judge_luck,
+    judge_results,
     judge_rung,
     judge_strategies,
     judge_tries,
@@ -233,7 +234,7 @@ def rows(
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
-    told = _told(up, kept, closes, keep, judged)
+    told = _told(up, kept, closes, days, keep, judged)
     return (
         *(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
@@ -542,12 +543,20 @@ def remembered(
 
 
 def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
-    """The luck rung's figure beside its one mark, or why the book has nothing to judge."""
+    """The luck rung's figure beside the mark it is judged at, or why the book has nothing to
+    judge; then its two marks, a strategy's own merit's (one rule tried) and the many tries', and
+    which of them the figure clears. Told, never judged by."""
     book, trades = Holdings(name, closes, ()).own_book()
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
-    return f"; luck figure {got.figure:.2f} (mark {mark})"
+    marks = (("own-merit", judge_tries.FLOOR_MARK), ("many-tries", mark))
+    each = ", ".join(
+        f"{kind} mark {m:.2f} {'cleared' if got.figure >= m else 'not cleared'}"
+        for kind, m in marks
+    )
+    odd = ", but stopped as too good to be true" if RUNG_FILES["luck"].too_good(book) else ""
+    return f"; luck figure {got.figure:.2f} (mark {mark}); {each}{odd}"
 
 
 NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own close, its place
@@ -643,13 +652,14 @@ def _told(
     up: tuple[judge.Rung, ...],
     kept: Kept,
     closes: NDArray[np.int64],
+    days: tuple[date, ...],
     keep: Path | None,
     judged: date,
 ) -> dict[str, str]:
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
-    With `keep`, each answer is kept once by its one writer, a strategy with none yet keeping
-    nothing."""
+    With `keep`, each answer is kept once by its one writer, and each rung's figure beside its
+    mark by `judge_results`' own, a strategy with none yet keeping nothing."""
     ladder = judge_counted.standing(keep)
     told = {name: answered(name, up, cells, closes) for name, cells in kept.items()}
     if not ladder.proven:
@@ -659,6 +669,9 @@ def _told(
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
             judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder)
+            rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
+            verdict = one.final.verdict.value
+            judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
     return {name: ladder.words() + one.words() for name, one in told.items()}
 
 

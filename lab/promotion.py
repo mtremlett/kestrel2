@@ -196,7 +196,7 @@ NO_YEARLY_SHARPE = 0.0
 #: A graduate as the plan names it, its kill condition beside it; and any line meaning to.
 GRADUATE, MEANT = (
     re.compile(
-        r"\{graduate: (\w+(?: \w+)*(?:\[\w+=[\w.]+\])?); "
+        r"\{graduate: (\w+(?:[ -]\w+)*(?:\[\w+=[\w.]+\])?); "
         r"declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"
     ),
     re.compile(r"\{graduate:[^}]*\}"),
