@@ -674,3 +674,6 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 
 - 21 Dec, grid-week restart ruling (his standing words: "please always go with recommended to avoid waiting for me to attend"): same as 20 Dec. Options: do it here, or leave it to runner ops. Taken: runner ops, since the job is in the runner's folder and the wait is in docs/PLAN.md, both outside the claim. BLOCKED for the lane: C:\Users\mtrem\PYTHON\kestrel2_runner (the job), docs/PLAN.md (the date).
 - 21 Dec, grid-trawl-winner-own-trades: `lab/trawl_trades.py` makes a winner's trades from its cell over the line's whole stored history; one home for the cell run, so no second trade maker.
+
+- 21 Dec: grid-week's restart (clone brought to main, wait re-dated to restart + 7 days) is runner ops; by his standing ruling "always go with recommended" it is taken as recommended and left to the runner, which this lane may not touch or edit PLAN for. Options: restart now (chosen) or leave held.
+- 21 Dec: `lab/trawl_books.py` makes a trawl winner's daily book from its trades (held buy..sale exclusive, open to the last day), through the one book `judge_book.run`; the next step wires it as `judge_trawl`'s `BookOf`.
