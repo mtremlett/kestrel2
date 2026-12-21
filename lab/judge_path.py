@@ -107,7 +107,7 @@ STRATEGY = "dual momentum"  #: the one real strategy of the board's four the mar
 SEED, FIRST, SPAN = 1, date(2006, 1, 2), 5675  #: days to mid-2021: every named crash inside
 DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
 #: the night after the planted market's last session: when its ticket is made
-AFTER = datetime.combine(FIRST + timedelta(SPAN), datetime.min.time(), UTC)
+PLANTED_NIGHT = datetime.combine(FIRST + timedelta(SPAN), datetime.min.time(), UTC)
 SPELL, SPELLS = 1000, (0.0015, -0.0007)  #: up, then down, four years each: an edge in the order
 #: of days chance sees (rising alike, chance passed 0 seeds of 10; walk and chance pass 11 of 11)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
@@ -203,14 +203,14 @@ def promoted(home: Path) -> None:
 def ticket(home: Path) -> None:
     """A paper ticket made, never sent, for the promoted candidate by the desk's own rule."""
     name = candidate(home).strategy
-    read = judge_fresh.reader(home, AFTER)
+    read = judge_fresh.reader(home, PLANTED_NIGHT)
 
     def twin(line: Line) -> Sequence[Bar]:
         """The planted store holds only the dividend-in twins: they stand in for the funds too."""
         return read(replace(line, symbol=line.symbol.removesuffix(TAG) + TAG))
 
     try:
-        made = judge_ticket.make(name, twin, home, PLANTED_FX, now=AFTER)
+        made = judge_ticket.make(name, twin, home, PLANTED_FX, now=PLANTED_NIGHT)
     except ValueError as why:
         raise Broken(f"no paper ticket for the promoted {name}: {why}", FILE_A_ROW) from why
     if not made:
