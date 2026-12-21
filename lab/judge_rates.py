@@ -1,11 +1,11 @@
 """judge_rates - THE WHOLE LADDER'S FROZEN BANDS, `python -m lab.judge_rates`: how often the one
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
-trial or better, on 200 planted markets of 25 years of each kind. Measured on seeds 0-199 (18 Dec,
-his 09:05 word, O460: "re-measure the marks on the full seven-rung ladder, using planted markets
-only, before any real price is seen"), frozen two binomial spreads either side before any real price
-is read, and never moved without his words. They were measured on six rungs asked of the planted
-book alone; since RB-377 the planted strategy is put on the board's ten lines and every rung is
-asked, one try made, by the board's own path. Span, alive, command and stress read whole live lines
+trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
+either side of what seeds 0-399 gave, never moved without his words: his 21 Dec "yes, accept the
+RB-377 bands and merge it" (seeds 400-599, not used to make them, fell inside every one). Those of
+18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
+strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
+path. Span, alive, command and stress read whole live lines
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
 and a miss names the rung that refused most; `measured` counts seeds 0-199 again. The deep count is
 kept under KESTREL2_DATA beside the ladder's code mark (`judge_counted`), so the board knows which
@@ -50,23 +50,24 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-MEASURED = {  #: of seeds 0-199, 18 Dec: (PASSED, the paper trial or better)
-    "edge-1.0": (163, 195),
-    "edge-0.7": (79, 148),
-    "edge-0.4": (9, 40),
+OF_400 = {  #: of seeds 0-399, 21 Dec, every rung asked: (PASSED, the paper trial or better)
+    "edge-1.0": (298, 334),
+    "edge-0.7": (130, 205),
+    "edge-0.4": (14, 50),
     "none": (0, 0),
     "ride": (0, 0),
 }
+MEASURED = {kind: (p // 2, t // 2) for kind, (p, t) in OF_400.items()}  #: the same, of `PER_KIND`
 Band = tuple[int, int]  #: the fewest and the most of `PER_KIND`
 
 
-def band(count: int, of: int = PER_KIND) -> Band:
+def band(count: float, of: int = PER_KIND) -> Band:
     """A measured count widened two binomial spreads either side, inside 0 and `of`."""
     spread = 2 * math.sqrt(count * (of - count) / of)
     return max(0, math.floor(count - spread)), min(of, math.ceil(count + spread))
 
 
-BANDS = {kind: (band(p), band(t)) for kind, (p, t) in MEASURED.items()}  #: (PASSED, trial+)
+BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
 
 
 def _lines(seed: int) -> NDArray[np.int64]:
