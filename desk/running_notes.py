@@ -46,6 +46,9 @@ class Desk:
     mail: Mail | None = None  #: the email door, if his SMTP_ settings are set
     #: The intraday rules the desk may trade, as `intraday.RULES`: none until one passes the ladder.
     rules: Rules = field(default_factory=lambda: intraday.RULES)
+    #: The intraday lines whose latest bar the store lacks, asked of the broker as a round begins,
+    #: each refusal in words (keeper_live.asked_for_round); None (a pretend day): never asked.
+    fresh: Callable[[Sequence[Line], datetime], Sequence[str]] | None = None
     zoo: bool = False  #: whether the zoo's rules trade on paper too (ZOO_ON): OFF unless set
 
     def __post_init__(self) -> None:

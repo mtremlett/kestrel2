@@ -49,8 +49,10 @@ from desk import (
     gateway,
     halt,
     keeper,
+    keeper_live,
     kill,
     listing,
+    live,
     messenger,
     paper,
     placing,
@@ -157,6 +159,11 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
         home / keeper.HOT,
         partial(_venues_apart, root, home),  #: the master's every traded line, a venue at a time
         paper.Door(paper.DESK),
+        fresh=partial(
+            keeper_live.asked_for_round,
+            home / keeper.HOT,
+            ask=live.minutes(home, home / keeper.HOT, clients=live.INTRADAY_CLIENTS),
+        ),
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
 
@@ -500,7 +507,8 @@ def rehearse(
     )
     door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
-    desk = replace(desk, door=door, zoo=(root / ZOO_ON).exists())  #: the desk's switch, rehearsed
+    #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
+    desk = replace(desk, door=door, fresh=None, zoo=(root / ZOO_ON).exists())
     failed, stopped, unrun = _live(desk, moments, clock)
     wrong = _ending(desk, on, now, found, before, door)
     if wrong:

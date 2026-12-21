@@ -29,6 +29,8 @@ MINUTE_CLIENT = 230  #: the keeper's `--live` minute round's own client id
 #: the `--live` round's two lines ask side by side, one client id each: its own and one more
 MINUTE_CLIENTS = (MINUTE_CLIENT, 240)
 GREEN_CLIENT = 231  #: the runner's greenkeeper's own client id (its `CLIENT` reads this)
+#: the intraday round's own question of its lines' newest minutes: lines side by side, one id each
+INTRADAY_CLIENTS = (260, 261, 262, 263, 264, 265)
 STREAM_CLIENT = 233  #: the resident keeper's (`--stream`) trade streams' own client id
 #: a polled round's own client ids by its minutes (two conversations as one id are refused): its
 #: lines ask side by side, one id each, so a slow history farm costs the round a few waits

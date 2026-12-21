@@ -5,6 +5,7 @@ NOT EVIDENCE OF AN EDGE (CANON B6, his 22 Nov ruling); and the zoo's hour for hi
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -13,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 from desk import book, day, intraday, placing, restop, trend, venues
+from desk.bars import NoRound
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED, Line
 from desk.orders import (
@@ -59,6 +61,37 @@ def _latest(
         if made and made[-1].start + 2 * length > now:
             bars[symbol] = made
     return bars
+
+
+def _due(venue: str, now: datetime, name: str, span: intraday.Span) -> dict[str, Line]:
+    """The venue's lines a rule decides on now, none before the session's first bar can have
+    ended."""
+    if now < venues.hours(venue, now.date()).open + timedelta(minutes=span.value):
+        return {}
+    return {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
+
+
+def _freshened(desk: Desk, venue: str, now: datetime) -> None:
+    """THE BAR IS ASKED FOR BEFORE IT IS DECIDED ON (RB-371, 21 December: the keeper and the step
+    run on clocks of their own, and a round needs the bar that ended under one span ago, so on most
+    rounds the keeper had not yet asked for it). Each due line without it is asked of the
+    broker once, for every rule together; a line still without it is left out as before, and the
+    broker's words are on the record under the zoo's counts. No stale bar is ever let in."""
+    if desk.fresh is None:
+        return
+    owed: dict[Line, None] = {}
+    for name, make in _rules(desk).items():
+        lines = _due(venue, now, name, make().span)
+        got = _latest(desk, lines, make().span, now)
+        owed.update((line, None) for symbol, line in lines.items() if symbol not in got)
+    if not owed:
+        return
+    try:
+        told = "; ".join(desk.fresh([*owed], now))
+    except (OSError, ValueError, sqlite3.Error, NoRound) as why:  # the stops are still moved
+        told = f"{type(why).__name__}: {why}"
+    if told:
+        _note(desk.root, now, f"{ZOO_NOTE} counts {venue} {now:%H%M} asked", f"Not given: {told}.")
 
 
 def _restop(
@@ -129,6 +162,7 @@ def _intraday(
     the broker, shared by its venues: capped at MAX_ORDERS."""
     book.record_rates(desk.root, now.date(), desk.rates(now.date()))
     _unquoted(desk, venue, now)
+    _freshened(desk, venue, now)
     said: dict[bool, list[str]] = {False: [], True: []}  #: the desk's rules' words; the zoo's
     for name, make in _rules(desk).items():
         machine = name in intraday.ZOO_RULES

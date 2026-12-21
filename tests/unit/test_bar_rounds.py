@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import ClassVar
 from unittest.mock import Mock
@@ -17,12 +18,16 @@ from test_running import FLAT_, MON, _desk, _step
 
 from desk import (
     bar_rounds,
+    bars,
     book,
     command,
     day,
     handpark,
     intraday,
+    keeper,
+    keeper_live,
     kill,
+    live,
     paper,
     rounds,
     running,
@@ -35,6 +40,7 @@ from desk.intraday import Span
 from desk.lines import YARDSTICK, Line
 from desk.orders import ZOO_DAY, ZOO_ROOM, Order, is_zoo
 from desk.rollup import Candle
+from desk.spans import Five, Timed
 from desk.store import Bar
 from desk.strategy import Action
 
@@ -177,8 +183,8 @@ def test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_park
     )
     stale = {ln: s[:-3] if ln.symbol == "ISF" else s for ln, s in held(MON.date())[0].items()}
     parked = {ln: s for ln, s in held(MON.date())[0].items() if ln.symbol != "ISF"}
-    for bars in (stale, parked):
-        shut = replace(desk, held=Mock(return_value=(bars, set())))
+    for given in (stale, parked):
+        shut = replace(desk, held=Mock(return_value=(given, set())))
         said = bar_rounds._order(shut, desk.room, buy, YARDSTICK, "1-flip-VUAG", Decimal(40), {})
         assert said == want, said
         gone = bar_rounds._order(
@@ -408,3 +414,86 @@ def test_a_five_minute_round_names_each_line_with_no_fresh_bar_and_one_that_judg
             desk, Mock(), "LSE", open_ + timedelta(minutes=minutes), "zoo_flip", _Flip, []
         )
     assert len(told()) == 1 and "judged none of its 3 lines" in told()[0]
+
+
+def _late_store(hot: Path, last: datetime) -> None:
+    """The store as the keeper last left it: the yardstick's minutes and fives up to `last`."""
+    open_, price = venues.hours("LSE", last.date()).open, (Decimal(40),) * 4
+    count = (last - open_) // live.MINUTE
+    with bars.writing(hot, bars.Source.IBKR) as kept:
+        kept.timed(YARDSTICK, "1m", _minutes(open_, count))
+        fives = [open_ + n * live.BAR for n in range(count // 5)]
+        kept.five(YARDSTICK, [Five(at, *price, 5) for at in fives])
+
+
+def _minutes(first: datetime, count: int) -> tuple[Timed, ...]:
+    price = (Decimal(40),) * 4
+    return tuple(Timed("1m", first + n * live.MINUTE, *price, 1) for n in range(count))
+
+
+def test_a_round_asks_for_the_bar_the_keeper_has_not_yet_landed_and_judges_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """21 December: the keeper had asked at 09:12, the round came at 09:17:06 and needed the bar
+    that ended at 09:15, so ISF was 'no fresh bar' in 126 rounds while the keeper said one to four
+    minutes behind: both were right, on clocks of their own. The same moments, from the open."""
+    monkeypatch.setattr(intraday, "ZOO_RULES", {})
+    given, hot = _desk(tmp_path)[0], tmp_path / "late.db"
+    open_ = venues.hours("LSE", MON.date()).open
+    now = open_ + timedelta(minutes=17, seconds=6)
+    _late_store(hot, open_ + timedelta(minutes=10))
+    kill.drill(tmp_path, open_)
+    broker = Pretend({YARDSTICK: [Bar(MON.date(), *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(MON.date())
+    desk = replace(given, hot=hot, rules={"flip": _Flip})
+    assert [d for d in keeper.delays(hot, [YARDSTICK], now).values()] == [7]
+    bar_rounds._intraday(desk, broker, "LSE", now, [])  # type: ignore[arg-type]
+    said = [n.words for n in running_notes.notes(tmp_path) if "counts" in n.what]
+    assert said == ["flip: due 1, judged 0, no fresh bar: VUAG."]  # the fault, as it was told
+    assert book.positions(tmp_path).get("VUAG", 0) == 0
+    asked: list[str] = []
+
+    def ask(line: Line, when: datetime) -> tuple[Timed, ...]:
+        asked.append(line.symbol)
+        return _minutes(open_ + timedelta(minutes=10), (when - open_) // live.MINUTE - 10)
+
+    desk = replace(desk, fresh=partial(keeper_live.asked_for_round, hot, ask=ask))
+    bar_rounds._intraday(desk, broker, "LSE", now, [])  # type: ignore[arg-type]
+    assert asked == ["VUAG"] and book.positions(tmp_path)["VUAG"] > 0
+    assert book.fills(tmp_path)[0].order_id.endswith("0810B")  # the bar that ended at 08:15
+    bar_rounds._intraday(desk, broker, "LSE", now, [])  # type: ignore[arg-type]
+    assert asked == ["VUAG"]  # held now: not asked again
+
+
+@pytest.mark.parametrize("raises", [True, False])
+def test_a_line_the_broker_gives_no_new_bar_for_is_left_out_with_its_words_and_never_traded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raises: bool
+) -> None:
+    monkeypatch.setattr(intraday, "ZOO_RULES", {})
+    given, hot = _desk(tmp_path)[0], tmp_path / "late.db"
+    open_ = venues.hours("LSE", MON.date()).open
+    now = open_ + timedelta(minutes=17, seconds=6)
+    _late_store(hot, open_ + timedelta(minutes=10))
+    kill.drill(tmp_path, open_)
+
+    def ask(line: Line, _when: datetime) -> tuple[Timed, ...]:
+        raise ValueError(f"162 for {line.symbol}: another address holds the session")
+
+    def stuck(_lines: object, _now: datetime) -> list[str]:
+        raise bars.NoRound("162: no round begun")
+
+    fresh = stuck if raises else partial(keeper_live.asked_for_round, hot, ask=ask)
+    desk = replace(given, hot=hot, rules={"flip": _Flip}, fresh=fresh)
+    bar_rounds._intraday(desk, Mock(), "LSE", now, [])
+    said = [n.words for n in running_notes.notes(tmp_path) if "counts" in n.what]
+    assert len(said) == 2 and "Not given: " in said[0] and "162" in said[0]
+    assert said[1] == "flip: due 1, judged 0, no fresh bar: VUAG."
+    assert not book.fills(tmp_path)
+    early = open_ + timedelta(minutes=4)  # no bar of the session can have ended: nothing is asked
+    bar_rounds._intraday(desk, Mock(), "LSE", early, [])
+    assert len([n for n in running_notes.notes(tmp_path) if "counts" in n.what]) == 2
+
+
+def test_only_the_real_desk_asks_for_a_rounds_bars(tmp_path: Path) -> None:
+    desk = _desk(tmp_path)[0]
+    assert desk.fresh is None and command._desk(tmp_path, desk.post, tmp_path).fresh is not None

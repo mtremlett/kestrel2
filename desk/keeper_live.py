@@ -324,6 +324,25 @@ def minute_round(
     )
 
 
+def asked_for_round(
+    hot: Path, lines: Sequence[Line], now: datetime, ask: Minutes, wait: Wait = wall
+) -> list[str]:
+    """THE BARS AN INTRADAY ROUND IS ABOUT TO DECIDE ON (RB-371): its lines asked now for their
+    one-minute bars since the last held, kept as IBKR's, and their whole five-minute bars folded
+    from them, so a round never waits on the keeper's own clock; in words, each line refused or
+    whose newest bar is late. The keeper's next round puts IBKR's own five-minute bar in place."""
+    clients = len(live.INTRADAY_CLIENTS)
+    stale, none = _asked(hot, lines, now, ask, clients, MINUTE_ROUND_SECONDS, wait)
+    made = {}
+    for line in lines:
+        if opened := venues.open_at(line.venue, now):
+            made[line] = folded(line, bars.timed(hot, line, MINUTES, opened.open, now))
+    with bars.writing(hot, bars.Source.ROLLUP_1M) as kept:
+        for line, fives in made.items():
+            kept.five(line, fives)  # a moment the broker's own bar holds stays the broker's
+    return stale + [f"{symbol}: the broker has no definition for it" for symbol in none]
+
+
 def polled_round(
     hot: Path,
     lines: Sequence[Line],
