@@ -107,8 +107,9 @@ def test_a_true_edge_passes_what_a_coin_toss_does_not_and_neither_is_kept_counte
     assert known_answers.mark() == luck == judge_tries.mark(before)
     assert known_answers.BOOK_NAME not in judge_strategies.REGISTERED
     assert known_answers.BOOK_NAME not in judge_board.askable()
-    with pytest.raises(ValueError, match="no paper ticket"):
-        judge_ticket.make(known_answers.BOOK_NAME, lambda _: [], tmp_path, Decimal("0.8"), tmp_path)
+    bars = [Bar(date(2026, 12, 21), *(Decimal(100),) * 4, 0)]  #: refused by name, not for prices
+    with pytest.raises(ValueError, match="no paper ticket, its newest answer"):
+        judge_ticket.make(known_answers.BOOK_NAME, lambda _: bars, tmp_path, Decimal(1), tmp_path)
     assert not list(tmp_path.rglob("*"))
 
 
