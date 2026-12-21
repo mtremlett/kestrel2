@@ -58,6 +58,7 @@ from desk import (
     rounds,
     running,
     running_notes,
+    running_parts,
     supervisor,
     venues,
 )
@@ -120,8 +121,7 @@ def _doors(env: Mapping[str, str], root: Path, now: datetime) -> tuple[messenger
     post = _post(env)
     if not any(env.get(name, "").strip() for name in SMTP):
         return post, None
-    mail = messenger.smtp(env)
-    return messenger.with_mail(root, now, post, mail), mail
+    return messenger.with_mail(root, now, post, mail := messenger.smtp(env)), mail
 
 
 def _venues_apart(root: Path, home: Path, day: date) -> Saved:
@@ -193,11 +193,13 @@ def _switch(root: Path, now: datetime) -> str:
 
 
 def _account(root: Path, now: datetime, door: paper.Door) -> str:
+    left = running_parts.order_test_leftovers(root, now)  #: the step's own clear-up, first
     found = clearance.check(root, now, door).found or ()
     if wide := clearance.account_wide(found):
         raise ValueError(f"it is not the desk's book: {'; '.join(wide)}")
     parked = sorted({line for f in found if (line := clearance.line_of(f))})
-    return "it is the desk's book" + (f", but {', '.join(parked)} parked alone" if parked else "")
+    said = f", but {', '.join(parked)} parked alone" if parked else ""
+    return "it is the desk's book" + said + (f"; cancelled {'; '.join(left)}" if left else "")
 
 
 def _prices(desk: Desk, today: date) -> str:
@@ -209,15 +211,13 @@ def _prices(desk: Desk, today: date) -> str:
         return "no market trades today"
     if not fit:
         raise ValueError(f"no line has a bar of the session before, so no order would go: {out}")
-    left = f" (left out, parked or stale: {', '.join(out)})"
-    return f"{fit} lines to trade on" + left * bool(out)
+    return f"{fit} lines to trade on" + (f" (left out, parked or stale: {', '.join(out)})" if out else "")
 
 
 def _pound(desk: Desk, today: date) -> str:
     """The day's dollar, kept on the desk's record so the US round reads it, not the archive;
     a pound that cannot be trusted is an error here and nothing is kept."""
-    rate = desk.rates(today)
-    book.record_rates(desk.root, today, rate)
+    book.record_rates(desk.root, today, rate := desk.rates(today))
     return f"a dollar is £{rate['USD']}, kept for the day from the price store"
 
 
