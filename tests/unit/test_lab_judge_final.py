@@ -58,7 +58,7 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
         final(NAMES, silent)
     said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
     names = {"span", "costs", "luck", "years", "survival", "stress", "alive", "walk", "command"}
-    assert set(said) == names
+    assert set(said) == names | {"market"}
     assert said["luck"].figure is not None and said["survival"].size is not None
     got = final(said, said)
     assert got.verdict in (Verdict.PASSED, Verdict.PAPER_TRIAL, Verdict.REFUSED)

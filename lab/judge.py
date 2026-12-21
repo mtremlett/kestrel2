@@ -29,8 +29,8 @@ from lab.worlds import (
 )
 
 __all__ = ["CAPITAL"]  #: `BOOK_PENCE` under the name the board reads
-PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}  #: and none, and only the ride
-PLANTED |= {"none": Plant(None), "ride": Plant(None, ride=True)}
+PLANTED = {f"edge-{e}": Plant(e) for e in (1.0, 0.7, 0.4)}
+PLANTED |= {"none": Plant(None)} | judge_rung.plants()  #: and none, and each rung file's own
 PLANTED |= {
     f: Plant(None, fault=f) for f in BROKEN + HISTORY + MENDED + FALSE
 }  #: and one fault a market, each its own row
@@ -287,7 +287,7 @@ class Wrong(NamedTuple):
 
 
 class Night(NamedTuple):
-    """A night: markets planned and judged, wrong answers, right count by rung and market."""
+    """A night: markets planned and judged, wrong answers, right count by market and rung."""
 
     planned: int
     judged: int
