@@ -719,3 +719,6 @@ Ruling taken under his standing words, "always go with recommended": "runner ops
 
 ## 20 Dec: each short span's depth has one home (data-span-depth-owed-in-its-own-home)
 `desk/store_depth.py` holds 1-minute 30 days and 2-, 5-, 10- and 15-minute 60, counted in calendar days from today; five minutes is keyed `five-minute`, the store's name. This box states what is owed; nothing calls it yet, so the greenkeeper still has to read it. data-quality-broker-silence, ruled under his words "always go with recommended": as recorded above; the pattern-15 line is on main and nothing changes here.
+
+### 2026-12-21 — two- and ten-minute bars built back from the one-minute bars (DATA)
+`store_depth.owed_back` owes 2m and 10m back to the first held one-minute day (BUILT), asked as a `roll`, no vendor question. Options: ask the vendor 60 days (rejected: the bars are already held). His 20 Dec: "all tickers need to have all timeframes complete." The data-quality-broker-silence claim gap (FAILURE_PATTERNS.md) stays the coordinator's: no lane may change that file; the backfill.py/test_backfill.py reopening is a separate card, his "always go with recommended".
