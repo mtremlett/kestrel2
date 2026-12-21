@@ -4,19 +4,23 @@ final answer of every rung (`judge_final.answer`) passes, and reaches the paper 
 O460: "re-measure the marks on the full seven-rung ladder, using planted markets only, before any
 real price is seen"), frozen two binomial spreads either side before any real price is read, and
 never moved without his words. The deep count asks seeds 200-399 afresh, every one, never fewer,
-and a miss names the rung that refused most; `measured` counts seeds 0-199 again. Never cut to
-fit a fast check."""
+and a miss names the rung that refused most; `measured` counts seeds 0-199 again. The deep count is
+kept under KESTREL2_DATA beside the ladder's code mark (`judge_counted`), so the board knows which
+ladder it proves. Never cut to fit a fast check."""
 
 from __future__ import annotations
 
 import math
+import os
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime
 from multiprocessing import get_context
+from pathlib import Path
 
-from lab import judge, judge_final
+from lab import judge, judge_counted, judge_final
 from lab.judge_final import Final, Verdict
 
 RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a ride of the market
@@ -101,16 +105,39 @@ def tell(finals: judge.Finals) -> Iterator[str]:
         )
 
 
+ASKED = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)  #: rungs counted
+
+
+def unasked() -> str:
+    """The rungs of the ladder this count never asks, said beside its figures."""
+    left = sorted({r.name for r in judge.WRITTEN} - set(ASKED))
+    return f"rungs this count does not ask: {', '.join(left) or 'none'}"
+
+
+def kept(data: Path, ladder: str, finals: judge.Finals, faults: list[str]) -> str:
+    """The deep count kept beside the mark of the ladder it asked; refused when a ladder file was
+    changed while it ran, for then no one ladder was counted."""
+    if judge_counted.digest(judge_counted.files()) != ladder:
+        raise SystemExit("not kept: a file of the ladder changed while it was counted")
+    rates = {kind: judge.counts(got)[:2] for kind, got in finals.items()}
+    judge_counted.keep(data, ladder, rates, faults, datetime.now())
+    return f"kept for ladder {ladder[: judge_counted.SHOWN]}"
+
+
 def main(argv: list[str]) -> int:
-    """The deep count on every core (`measured`: on the seeds the bands were measured on): each
-    kind's counts told, each miss named; exits 1 on any."""
+    """The deep count on every core (`measured`: on the seeds the bands were measured on, never
+    kept): each kind's counts told, each miss named, the count kept; exits 1 on any miss."""
     if argv not in ([], ["measured"]):
         raise SystemExit(f"python -m lab.judge_rates [measured], not {' '.join(argv)}")
     seeds = range(PER_KIND) if argv else FRESH_SEEDS
+    data = None if argv else Path(os.environ["KESTREL2_DATA"])  #: a count with no home is refused
+    ladder = judge_counted.mark()
     with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
         finals = counted(seeds, mapper=lambda ask, jobs: pool.map(ask, jobs, chunksize=4))
     faults = missed(finals)
-    sys.stdout.write(chr(10).join([*tell(finals), *faults, "RED" if faults else "green"]) + chr(10))
+    told = [*tell(finals), unasked(), *faults, "RED" if faults else "green"]
+    told += [] if data is None else [kept(data, ladder, finals, faults)]
+    sys.stdout.write(chr(10).join(told) + chr(10))
     return 1 if faults else 0
 
 

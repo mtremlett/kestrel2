@@ -1,0 +1,123 @@
+"""judge_counted - WHICH LADDER GAVE AN ANSWER, AND WHETHER THAT LADDER'S PASS RATES WERE COUNTED.
+
+The mark is a digest of the ladder's own files: every rung's, the final judge's and what they judge
+by, never the strategies judged nor the count itself. `judge_rates` keeps each count here under the
+mark it counted; the board reads the newest one of its own mark. A ladder with no count since a
+rung last changed, or whose newest count missed a frozen band, is not proven."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime
+from functools import cache
+from pathlib import Path
+from typing import NamedTuple
+
+from lab import judge_book, judge_rung
+
+COUNTS = Path("judge", "rates.jsonl")  #: the kept counts, under KESTREL2_DATA
+SHOWN = 12  #: the characters of a mark said in a row
+JOINED = ("lab.judge_final", "lab.judge_board_crash")  #: the join, and the board's crash rung
+OWN = ("judge", "worlds", "stress")  #: a ladder file's name starts so: `stress` names the crashes
+NOT_OWN = frozenset(  #: the strategies judged and the count: a change to these moves no rung
+    {"judge_strategies", "judge_sources", "judge_rates", "judge_counted"}
+)
+
+
+def _any(_: str) -> bool:
+    """Every module is followed."""
+    return True
+
+
+def sources(start: Iterable[str], follow: Callable[[str], bool] = _any) -> list[Path]:
+    """The source files of the `lab` modules named and every `lab` module they import, in turn;
+    one whose file name `follow` declines is neither read nor followed."""
+    seen: dict[str, Path] = {}
+    todo = list(start)  #: dotted names; `lab.x` is the file x.py beside this one
+    while todo:
+        name = todo.pop()
+        stem = name.split(".")[1] if "." in name else name
+        source = Path(__file__).parent / f"{stem}.py"
+        if name in seen or not follow(stem) or not source.exists():
+            continue
+        seen[name] = source
+        tree = ast.parse(seen[name].read_text(encoding="utf-8"))  # bounded: one source file
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
+                todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+            elif isinstance(node, ast.Import):
+                todo += [a.name for a in node.names if a.name.startswith("lab")]
+    return [seen[n] for n in sorted(seen)]
+
+
+def _own(stem: str) -> bool:
+    """Whether a `lab` file is part of the ladder itself."""
+    return stem.startswith(OWN) and stem not in NOT_OWN
+
+
+def files() -> tuple[Path, ...]:
+    """The ladder's own files, each once: what the mark is a digest of."""
+    start = (*(m.__name__ for m in judge_rung.modules()), *JOINED)
+    return tuple(sorted(set(sources(start, _own))))
+
+
+def digest(paths: Iterable[Path]) -> str:
+    """The files by name and text, with the costs every rung charges."""
+    text = "".join(f"{p.name}\n{p.read_text(encoding='utf-8')}\0" for p in paths)
+    return hashlib.sha256((text + repr(judge_book.Costs())).encode()).hexdigest()
+
+
+@cache
+def mark() -> str:
+    """The code mark of the ladder this process runs, read once."""
+    return digest(files())
+
+
+class Standing(NamedTuple):
+    """The ladder an answer came from, and why its answers are not proven; proven with no why."""
+
+    ladder: str
+    why: str = ""
+
+    @property
+    def proven(self) -> bool:
+        """Its pass rates were counted since a rung last changed, inside every frozen band."""
+        return not self.why
+
+    def words(self) -> str:
+        """The row's words for its ladder."""
+        return f"; ladder {self.ladder[:SHOWN]} " + (self.why or "counted inside its bands")
+
+
+def keep(
+    data: Path,
+    ladder: str,
+    rates: Mapping[str, tuple[int, int]],
+    faults: Iterable[str],
+    at: datetime,
+) -> None:
+    """THE ONE WRITER of a count: the ladder it counted, each kind's passes and trials or better,
+    and every band it missed, one line under `data`."""
+    path = data / COUNTS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"ladder": ladder, "rates": rates, "faults": list(faults), "counted": at.isoformat()}
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(row) + "\n")
+
+
+def standing(data: Path | None) -> Standing:
+    """Whether the ladder as it is now is proven by the newest count of it kept under `data`; with
+    no folder no count can be read, so it is not."""
+    ladder, last = mark(), None
+    if data is not None and (data / COUNTS).exists():
+        with (data / COUNTS).open(encoding="utf-8") as lines:
+            for row in map(json.loads, lines):
+                last = row if row["ladder"] == ladder else last
+    if last is None:
+        return Standing(ladder, "not counted since a rung last changed")
+    if last["faults"]:
+        return Standing(ladder, "counted outside its frozen bands: " + "; ".join(last["faults"]))
+    return Standing(ladder)

@@ -7,7 +7,6 @@ refused by name, so a setting changed after a run cannot go unseen."""
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import importlib
 import inspect
@@ -39,6 +38,7 @@ from lab import (
     judge_catalogue,
     judge_catalogue_tries,
     judge_costs,
+    judge_counted,
     judge_final,
     judge_luck,
     judge_rung,
@@ -245,7 +245,7 @@ def rows(
             )
             + _luck_figure(name, closes, mark)
             + judge_board_crash.said(days)
-            + told[name].words()
+            + told[name]
             + f"; judged {judged}"
             for name in names
         ),
@@ -294,7 +294,7 @@ def _proved(store: Store) -> tuple[judge.Rung, ...]:
 
     def stands(rung: judge.Rung) -> bool:
         makers = (rung.judge.__module__, "lab.worlds", "lab.judge_inputs")
-        files = (*_sources(makers), Path(judge.__file__))
+        files = (*judge_counted.sources(makers), Path(judge.__file__))
         parts = {
             "proof": rung.name,
             "code": _code_digest(rung.name),
@@ -486,25 +486,6 @@ def command(
         raise Refused(str(why)) from why
 
 
-def _sources(start: tuple[str, ...]) -> list[Path]:
-    """The source files of the `lab` modules named and every `lab` module they import, in turn."""
-    seen: dict[str, Path] = {}
-    todo = list(start)  #: dotted names; `lab.x` is the file x.py beside this one
-    while todo:
-        name = todo.pop()
-        source = Path(__file__).parent / f"{name.split('.')[1] if '.' in name else name}.py"
-        if name in seen or not source.exists():
-            continue
-        seen[name] = source
-        tree = ast.parse(seen[name].read_text(encoding="utf-8"))  # bounded: one source file
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
-                todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
-            elif isinstance(node, ast.Import):
-                todo += [a.name for a in node.names if a.name.startswith("lab")]
-    return [seen[n] for n in sorted(seen)]
-
-
 HOLDINGS_CODE = ("lab.judge_holdings",)
 
 
@@ -514,7 +495,7 @@ def _code_digest(rung: str) -> str:
     code = ("lab.judge_board_crash",) if rung == "crash" else (f"lab.judge_rung_{rung}",)
     if rung not in _BY_CLOSES and rung not in RUNG_FILES:
         raise KeyError(f"{rung}: no file of the rung's own to ask")
-    files = _sources((*HOLDINGS_CODE, *code))
+    files = judge_counted.sources((*HOLDINGS_CODE, *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
     own = inspect.getsource(_asked)  #: the board's own part
     return _digest(text + own)
@@ -573,6 +554,7 @@ NOT_YET, EVERY = "; no verdict yet", "; passes every rung"  #: the cells' own cl
 FINAL = "; final: "  #: taken by the final judge's one answer, said last before the day
 #: a row's final words: one of these, or "refused by" and each refusing rung named
 PASSED, TRIAL, NONE_YET = "passed", "paper trial", "no answer yet, still to come: "
+UNPROVEN = "UNPROVEN"  #: said for any answer of a ladder whose rates are not counted as it is now
 
 
 class Answered(NamedTuple):
@@ -584,11 +566,19 @@ class Answered(NamedTuple):
     said: dict[str, judge_final.Said]
     to_come: tuple[str, ...]
 
+    def unproven(self) -> Answered:
+        """The same answer from a ladder not proven: no verdict, its refusing rungs still told."""
+        if self.final is None:
+            return self
+        return self._replace(final=self.final._replace(verdict=judge_final.Verdict.UNPROVEN))
+
     def words(self) -> str:
         """The row's last words: the one answer, each refusing rung named, or the rungs to come."""
         if self.final is None:
             return FINAL + NONE_YET + ", ".join(self.to_come)
         refused = ", ".join(self.final.refused)
+        if self.final.verdict is judge_final.Verdict.UNPROVEN:
+            return f"{FINAL}{UNPROVEN}, " + (f"refused by {refused}" if refused else "none refused")
         if self.final.verdict is judge_final.Verdict.PASSED:
             return FINAL + PASSED
         if self.final.verdict is judge_final.Verdict.PAPER_TRIAL:
@@ -638,16 +628,21 @@ def _told(
     closes: NDArray[np.int64],
     keep: Path | None,
     judged: date,
-) -> dict[str, Answered]:
-    """Each answered strategy's final answer; with `keep`, each kept once by its one writer, a
-    strategy with none yet keeping nothing."""
+) -> dict[str, str]:
+    """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
+    given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
+    With `keep`, each answer is kept once by its one writer, a strategy with none yet keeping
+    nothing."""
+    ladder = judge_counted.standing(keep)
     told = {name: answered(name, up, cells, closes) for name, cells in kept.items()}
+    if not ladder.proven:
+        told = {name: one.unproven() for name, one in told.items()}
     for name, one in told.items():
         if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
-            judge_final.record(keep, name, one.final, one.said, at, sha)
-    return told
+            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder)
+    return {name: ladder.words() + one.words() for name, one in told.items()}
 
 
 def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:

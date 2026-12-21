@@ -21,6 +21,7 @@ from lab import (
     judge,
     judge_book,
     judge_costs,
+    judge_counted,
     judge_final,
     judge_rung_costs,
     judge_rung_luck,
@@ -36,6 +37,8 @@ def _given() -> Iterator[None]:
     """The board's rungs, each proved by test_lab_judge.py and its proof's tests, handed over."""
     mp = pytest.MonkeyPatch()
     mp.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
+    #: the ladder counted: what an uncounted one says is test_lab_judge_counted.py's
+    mp.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
     yield
     mp.undo()
 

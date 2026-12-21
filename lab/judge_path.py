@@ -8,7 +8,7 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -17,7 +17,15 @@ import numpy as np
 from desk import bars
 from desk.lines import TAG
 from desk.store import Bar
-from lab import feasibility, history_bars, judge_final, judge_ticket, promotion
+from lab import (
+    feasibility,
+    history_bars,
+    judge_counted,
+    judge_final,
+    judge_rates,
+    judge_ticket,
+    promotion,
+)
 from lab import judge_board as jb
 
 
@@ -127,6 +135,8 @@ def board(home: Path) -> None:
     """The board judges the planted strategy on the planted market through its one price door,
     keeping its final answer in the home as its own command does; its row is said to the next."""
     plant(home)
+    ladder = judge_counted.mark()  #: the path is asked here, not the ladder's rates: count planted
+    judge_counted.keep(home, ladder, judge_rates.MEASURED, (), datetime.now())
     try:
         row = jb.command(history_bars.reader(home), JUDGED, only=STRATEGY, keep=home)[0]
     except ValueError as why:  #: the board's refusal by name
