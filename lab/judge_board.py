@@ -31,6 +31,7 @@ from numpy.typing import NDArray
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
+    cell,
     history_bars,
     judge,
     judge_board_crash,
@@ -585,7 +586,8 @@ def _told(
     for name, one in told.items():
         if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
-            judge_final.record(keep, name, one.final, one.said, at)
+            sha = cell.code_version(module="lab.judge_board")
+            judge_final.record(keep, name, one.final, one.said, at, sha)
     return told
 
 
