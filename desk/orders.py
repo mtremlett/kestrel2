@@ -22,7 +22,7 @@ from desk.orders_parts import HALF_SPREAD as HALF_SPREAD
 from desk.orders_parts import QUOTED as QUOTED
 from desk.orders_parts import SLIPPAGE as SLIPPAGE
 from desk.orders_parts import STOP_SLIPS as STOP_SLIPS
-from desk.orders_parts import Schedule as Schedule
+from desk.orders_parts import _Fee
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
 from desk.orders_size import HOLDINGS as HOLDINGS
@@ -43,6 +43,7 @@ from desk.risk import AtRisk, Exposure, Standing, fall_limit, open_risk_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
+Schedule = Mapping[tuple[str, str], _Fee]  #: the broker's fees by a line's venue and currency
 moves = daily_moves  #: the daily returns the correlation gate reads (orders_parts2)
 
 #: STP-10, the one home (R-RUNGS-11, docs/DECISIONS.md): the most of the capital one holding may

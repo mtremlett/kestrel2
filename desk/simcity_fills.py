@@ -18,7 +18,7 @@ from decimal import Decimal, localcontext
 from functools import partial
 from pathlib import Path
 
-from desk import book, command, intraday, keeper, orders, orders_parts, restop, strategy
+from desk import book, command, intraday, keeper, orders, restop, strategy
 from desk.broker import Fill
 from desk.intraday import Span
 from desk.lines import TRADED, Line
@@ -34,8 +34,13 @@ _MOMENT = re.compile(r"(\d{8})-.+-(\d{4})[BS](?:-r\d+)?")
 _RESENT = re.compile(r"-r\d+$")  #: the resend suffix of an order id
 #: The paper capital from each day on: 10,000 until his 4 Dec ruling (O233) landed on the 5th.
 CAPITALS = {date.min: Decimal(10_000), date(2026, 12, 5): command.CAPITAL}
-#: The broker's fees from each day on: the fixed plan until the Tiered one landed on the 5th.
-SCHEDULES = {date.min: orders_parts.FIXED_FEES, date(2026, 12, 5): orders.FEES}
+#: The broker's fees from each day on: until the Tiered plan landed on the 5th the FIXED one, a
+#: London line at least 3 of its own currency and no venue fees (measured on 47 fills, 3 Dec).
+_FREE = Decimal(0)
+_LEAST = replace(orders.FEES["LSE", "GBP"], minimum=Decimal(3), market=_FREE)
+_FIXED = replace(_LEAST, market_least=_FREE, clearing=_FREE)
+_LONDON = {("LSE", "GBP"): _FIXED, ("LSE", "USD"): _FIXED}
+SCHEDULES = {date.min: {**orders.FEES, **_LONDON}, date(2026, 12, 5): orders.FEES}
 
 
 @dataclass(frozen=True)

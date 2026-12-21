@@ -3,7 +3,6 @@ desk.orders: the numbers that price a leg. desk.orders gives them to its callers
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -29,8 +28,6 @@ class _Fee:
     market_least: Decimal = Decimal(0)
     clearing: Decimal = Decimal(0)
 
-
-Schedule = Mapping[tuple[str, str], _Fee]  #: the broker's fees by a line's venue and currency
 
 #: Interactive Brokers UK, IBKR Pro TIERED (his switch, from Fri 4 Dec 2026), read from its
 #: published schedule (interactivebrokers.co.uk, stocks, Europe and the LSE's fee page) on
@@ -63,10 +60,6 @@ FEES = {
         Decimal("9.79"),
     ),
 }
-#: Its FIXED plan, the desk's until 5 Dec 2026: a London line at least 3 of its own currency, no
-#: venue fees (each of 47 paper fills charged it, measured 3 Dec). Read only to replay those buys.
-_FIXED = _Fee(*_LSE, Decimal(3), None, *(Decimal(0),) * 3)
-FIXED_FEES = {**FEES, ("LSE", "GBP"): _FIXED, ("LSE", "USD"): _FIXED}
 CONVERSION = Decimal("0.0003")
 #: Set above the paper ledger's measured cost (docs/DECISIONS.md, 5 Dec):
 #: each leg loses 0.11% of its value to half the spread
