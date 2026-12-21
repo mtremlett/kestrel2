@@ -43,7 +43,6 @@ from lab import (
     judge_luck,
     judge_results,
     judge_rung,
-    judge_rung_luck,
     judge_strategies,
     judge_tries,
     ladder_epon,
@@ -556,7 +555,7 @@ def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
         f"{kind} mark {m:.2f} {'cleared' if got.figure >= m else 'not cleared'}"
         for kind, m in marks
     )
-    odd = ", but stopped as too good to be true" if judge_rung_luck.too_good(book) else ""
+    odd = ", but stopped as too good to be true" if RUNG_FILES["luck"].too_good(book) else ""
     return f"; luck figure {got.figure:.2f} (mark {mark}); {each}{odd}"
 
 
