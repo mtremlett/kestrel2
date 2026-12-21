@@ -57,7 +57,18 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
     with pytest.raises(Silent, match="years"):
         final(NAMES, silent)
     said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
-    names = {"span", "costs", "luck", "years", "survival", "stress", "alive", "walk", "command"}
+    names = {
+        "span",
+        "costs",
+        "luck",
+        "years",
+        "survival",
+        "stress",
+        "alive",
+        "walk",
+        "command",
+        "chance",
+    }
     assert set(said) == names
     assert said["luck"].figure is not None and said["survival"].size is not None
     got = final(said, said)
@@ -211,7 +222,7 @@ def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() ->
     better = (Verdict.PASSED, Verdict.PAPER_TRIAL)
     years, rates = judge_final.SHORT_YEARS, judge_final.SHORT_RATES
     for kind, (sharpe, ride) in {
-        "none": (0.0, False),
+        "flat": (0.0, False),
         "rides": (0.0, True),
         "edge": (1.0, False),
     }.items():
