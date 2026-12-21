@@ -27,7 +27,7 @@ from lab import history_bars, ladder
 from lab.judge_board import funds
 
 Door = Callable[[Line], Sequence[Bar]]
-ROUNDING = Decimal("0.005")  #: how far a fund's twin may move short of the fund itself
+TWIN_SHORT = Decimal("0.005")  #: how far a fund's twin may move short of the fund itself
 DIVIDEND = Decimal("0.10")  #: the most one session's dividend may add to it
 
 
@@ -82,7 +82,7 @@ def _fund(door: Door, fund: Line, now: datetime) -> str:
         moved.append(moves)
     traded, twin = moved
     for day, move in traded.items():
-        if not -ROUNDING <= twin[day] / move - 1 <= DIVIDEND:
+        if not -TWIN_SHORT <= twin[day] / move - 1 <= DIVIDEND:
             return f"{fund.symbol}'s dividends do not join on {day}: {twin[day] / move:.4f} times"
     return ""
 

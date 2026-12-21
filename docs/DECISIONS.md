@@ -3778,6 +3778,6 @@ Measured on seeds 200-399: with those three stops alone, no strategy of no skill
 The weather is `lab.weather.trend`, up or down, the one layer the desk's verdicts read. No place is filled for its own sake, and a figure at or under nothing takes none.
 Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market_rung
 
-## 2026-12-21 - The ticket reads fresh prices, the board stays frozen (RB-389)
-The board's prices end 13 November 2026 by design, not by a fault: `ladder.END`, set on 14 November (#198) as "one window fixed before any result ... a later end is a new set of trials, on purpose", and the store itself holds all ten funds to the last session. Options: move the end each night, which would judge every strategy again on days it has not been tried on, uncounted; or let the ticket alone read on. The second is built. Every verdict and figure stays on the frozen prices; the ticket's holding and the weather now are read fresh, to the last session New York has finished, stricter than the row's day.
-Check: tests/unit/test_lab_judge_fresh.py::test_a_ticket_is_made_on_the_last_finished_session_and_the_board_still_ends_where_it_was_frozen
+## 2026-12-21 - The ticket reads fresh prices (RB-389)
+`ladder.END` is frozen on purpose (#198). Options: move it nightly (uncounted trials), or let the ticket and the weather now read on: built.
+Check: tests/unit/test_lab_judge_fresh.py::test_a_ticket_reads_the_last_session_and_the_board_stays_frozen
