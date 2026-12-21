@@ -132,7 +132,8 @@ def owed(
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
         last = reach(got, due[key[0]])
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
-        wants = {(3, d, "roll" if s in store_depth.FROM_1M else s, d) for s, (d, _) in deep.items()}
+        reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
+        wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
         for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))

@@ -622,16 +622,18 @@ def test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_e
 ):
     """Over 200 fresh markets each, riding the market, holding only its own funds and a fund of
     twice the market are refused at the fixed rates, a true 1.0 passes."""
-    column = judge.DOOR_COLUMNS["yardstick"][1]
+    column = judge.DOOR_COLUMNS["market"][1]
     seeds = range(1000, 1200)
-    got = {k: judge_rung_market.passes(k, seeds) for k in judge_rung_market.MARKET_KINDS}
+    rung = judge_rung_market.STRATEGY_RUNG
+    asked, marks = rung.asked or {}, dict(rung.marks)
+    got = {k: sum(rung.judge(judge.lived(asked[k], s), marks) for s in seeds) for k in column}
     for kind, answer in column.items():
         share = got[kind] / answer.markets
         assert (share if answer.passes else 1 - share) >= answer.rate, (kind, got[kind])
     for kind in ("rides-up", "double-up"):
         raw = [judge_rung_market.planted(sd, kind)[0] for sd in seeds]
         luck = sum(judge_luck.stand(m.book[m.first :]) >= 2 for m in raw)
-        assert luck >= 150 and got[kind] <= 10, ("PF47 PF48: it earns on its own book", kind)
+        assert luck >= 150 and got[f"strategy-{kind}"] <= 10, ("PF47 PF48: on its own book", kind)
 
 
 def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at_the_frozen_rates() -> (  # noqa: E501 - the card names this check
