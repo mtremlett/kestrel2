@@ -91,12 +91,12 @@ class Traded:
 
     def words(self) -> str:
         """The row's words: the dollar figure, the pound one beside it, then the gap between."""
-        parts = (("currency", self.currency), ("costs", self.costs), ("tracking", self.tracking))
-        split = ", ".join(f"{name} {part * 100:+.2f}" for name, part in parts)
+        split = f"currency {self.currency * 100:+.2f}, costs {self.costs * 100:+.2f}"
         return (
             f"{self.first} to {self.last}, after costs: on the US funds in dollars"
             f" {self.dollars:.2%} a year, on the London lines in pounds {self.pounds:.2%} a year"
-            f" (doubled costs {self.doubled:.2%}); the gap in points: {split}; "
+            f" (doubled costs {self.doubled:.2%}); the gap in points: {split}, tracking"
+            f" {self.tracking * 100:+.2f}; "
             + "".join(f"{note}; " for note in self.notes)
             + f"priced by {orders.BROKER}"
         )
@@ -141,7 +141,7 @@ def _own(line: Line, door: Door, rates: Rates) -> Held:
     """The line's own bars: with its dividends in when it pays them out and the store holds them so,
     and without the days it is priced in dollars."""
     try:
-        bars = door(line)
+        bars = judge_basket.put_right(line, door(line))
     except ValueError as why:  #: the door's own word for a line it lacks
         raise Lacks(str(why)) from why
     wrong = judge_basket.dollar_days(line, bars, rates)
@@ -174,9 +174,8 @@ def _pounds(held: Sequence[Held], rates: Rates) -> list[dict[date, Decimal]]:
 
 
 def _basket_stands(held: Sequence[Held], door: Door, rates: Rates) -> str:
-    """The note of a kind held as the basket, refused with its figures when the basket is not inside
-    the tolerance against the line it stands for."""
-    own = judge_basket.in_pounds(BASKET_FOR, _own(BASKET_FOR, door, rates).bars, rates)
+    """The note of a kind held as the basket, refused with its figures outside the tolerance."""
+    (own,) = _pounds([_own(BASKET_FOR, door, rates)], rates)
     fit = judge_basket.compare(own, judge_basket.worth(_pounds(held, rates)))
     if not fit.inside():
         raise Lacks(f"the basket may not stand for {BASKET_FOR.symbol}, {fit.words()}")
@@ -185,8 +184,7 @@ def _basket_stands(held: Sequence[Held], door: Door, rates: Rates) -> str:
 
 
 def _held(kinds: Sequence[int], door: Door, rates: Rates) -> list[list[Held]]:
-    """Each kind's London line or lines, refused by name when one is lacking, too short or ends
-    before the rest."""
+    """Each kind's London line or lines, refused by name when one is too short or ends early."""
     every = [[_own(line, door, rates) for line in lines_of(kind)] for kind in kinds]
     for one in (one for kind in every for one in kind):
         if len(one.bars) < ENOUGH:
@@ -283,10 +281,9 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         asks = _spread(asked(us, decided[:, kinds], days), by_kind, days, rates)
         got = in_pounds(lines, bars, asks, rates)
         probe = in_pounds(lines, bars, asks // judge_rung_costs.PROBE, rates)
-        funds = _on_us_funds(us, closes, decided, (days[0], days[-1]), rates)
+        dollars, turned, costed = _on_us_funds(us, closes, decided, (days[0], days[-1]), rates)
     except Lacks as why:
         return NotJudged(str(why))
-    dollars, turned, costed = funds
     pounds = _yearly(got, len(days))
     marks = dict(judge_rung_costs.COSTS.marks)
     return Traded(
@@ -331,11 +328,14 @@ def bought(
     got = read(name, door, rates)
     if isinstance(got, NotJudged) or not got.clears:
         raise ValueError(f"{name}: no paper ticket, {got.words()}")
-    return tuple(
+    buys = [
         (line, _own(line, door, rates).last, int(weight) * part // sum(parts))
         for kind, weight in enumerate(weights)
         if weight > 0
         for lines in (lines_of(kind),)
         for parts in (judge_basket.WEIGHTS if len(lines) > 1 else (1,),)
         for line, part in zip(lines, parts, strict=True)
-    )
+    ]
+    if barred := [ln.symbol for ln, _, _ in buys if ln.symbol in judge_basket.ISA_UNCONFIRMED]:
+        raise ValueError(f"{name}: no paper ticket, no ISA page seen for {', '.join(barred)}")
+    return tuple(buys)

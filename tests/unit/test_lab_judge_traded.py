@@ -61,7 +61,16 @@ def _planted(
             by = yearly + (apart if london.symbol in young else 0.0)
             worth = [100 * by ** _years(d) * r for d, r in zip(days, pounds, strict=True)]
             held[london.symbol] = _bars(days, worth)
+            if london.symbol == "SMEA":
+                held["SMEA"] = [_times(b, 0.01) for b in held["SMEA"]]
     return _door(held), rates
+
+
+def _times(bar: Bar, by: float) -> Bar:
+    """SMEA's bar as the archive gives it: `by` of its price up to the recorded day."""
+    if bar.day > judge_basket.HUNDREDTH_TO:
+        return bar
+    return Bar(bar.day, *(bar.close * Decimal(str(by)),) * 4, bar.volume)
 
 
 def _door(held: dict[str, list[Bar]]) -> Door:
@@ -135,15 +144,15 @@ def test_a_line_with_no_or_too_short_a_history_is_not_judged_by_name_and_gets_no
     """Never filled in: the row names the line and why, and no ticket is made of it; a strategy
     that never holds that line is judged without it."""
     late = date(2023, 1, 3)
-    whole, rates = _planted(0.0, {"SMEA": late}, rising=2)
+    whole, rates = _planted(0.0, {"SJPA": late}, rising=2)
 
     def without(line: Line) -> Sequence[Bar]:
-        if line.symbol == "SMEA":
-            raise ValueError("SMEA: no bar held")
+        if line.symbol == "SJPA":
+            raise ValueError("SJPA: no bar held")
         return whole(line)
 
-    short = f"SMEA holds {len(sessions('LSE', late, LAST))} sessions from {late}"
-    for door, why in ((whole, short), (without, "SMEA: no bar held")):
+    short = f"SJPA holds {len(sessions('LSE', late, LAST))} sessions from {late}"
+    for door, why in ((whole, short), (without, "SJPA: no bar held")):
         got = jt.read("ten-month average", door, rates)  #: it holds both that rise
         assert isinstance(got, jt.NotJudged)
         assert "in pounds NOT JUDGED" in got.words() and why in got.words()
@@ -164,7 +173,38 @@ def test_a_young_line_is_held_as_its_basket_only_inside_the_tolerance() -> None:
     assert "may not stand for XMWX" in far.why and "+2.8" in far.why and "at most 1%" in far.why
 
 
-def test_a_basket_is_kept_as_shares_between_resets_and_a_ticket_buys_its_four_lines() -> None:
+def test_smea_is_put_right_by_its_recorded_units_and_no_other_line_is() -> None:
+    """The archive's own closes: a hundredth of its pounds, then euros, then pounds. The first are
+    put right, the euros left out, the last kept; a raw history already right is refused, not
+    multiplied into a gain."""
+    raw = {
+        date(2011, 8, 4): 0.2,  #: before the record begins
+        date(2023, 11, 24): 0.60075,
+        date(2023, 11, 27): 68.8472,
+        date(2024, 4, 24): 74.0,
+        date(2024, 4, 25): 63.5,
+        date(2025, 10, 24): 95.0,
+        date(2026, 11, 13): 90.29,
+    }
+    bars = _bars(list(raw), list(raw.values()))
+    smea, sjpa = universe.BASKET[:2]
+    right = judge_basket.put_right(smea, bars)
+    assert [(str(b.day), float(b.close)) for b in right] == [
+        ("2023-11-24", 60.075),
+        ("2024-04-25", 63.5),
+        ("2026-11-13", 90.29),
+    ]
+    assert [float(b.close) for b in bars] == list(raw.values())  #: the raw ones untouched
+    assert judge_basket.put_right(sjpa, bars) is bars
+    door, rates = _planted(0.0, rising=2)
+    pounds = _changed(door, "SMEA", [_times(b, 100) for b in door(smea)])
+    got = jt.read("ten-month average", pounds, rates)
+    assert isinstance(got, jt.NotJudged) and "may not stand for XMWX" in got.why
+
+
+def test_a_basket_is_kept_as_shares_between_resets_and_a_ticket_buys_its_four_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Europe doubles in one April night and the rest stand still: it is left at its larger part
     until June's first session, then put back to its weight. A ticket buys the four at theirs."""
     days = [date(2025, 4, 1), date(2025, 4, 2), date(2025, 5, 30), date(2025, 6, 2)]
@@ -179,7 +219,11 @@ def test_a_basket_is_kept_as_shares_between_resets_and_a_ticket_buys_its_four_li
     assert float(worth[days[1]] / worth[days[0]]) == pytest.approx(1 + weight[0])
 
     door, rates = _planted(0.0, rising=2)
-    buys = jt.bought("ten-month average", [0, FULL // 9] + [0] * (KINDS - 2), door, rates)
+    asks = [0, FULL // 9] + [0] * (KINDS - 2)
+    with pytest.raises(ValueError, match="no paper ticket, no ISA page seen for SJPA, CCAU"):
+        jt.bought("ten-month average", asks, door, rates)
+    monkeypatch.setattr(judge_basket, "ISA_UNCONFIRMED", frozenset())
+    buys = jt.bought("ten-month average", asks, door, rates)
     assert [line.symbol for line, _, _ in buys] == ["SMEA", "SJPA", "CCAU", "CPJ1"]
     assert [w for _, _, w in buys] == [int(FULL // 9 * w) for w in weight]
 

@@ -31,19 +31,23 @@ APART_A_MONTH = 0.03  #: the most their returns may differ in the worst month
 #: and their monthly returns agree by at least `AGREE`, over at least `YEARS` years of months
 
 #: A day whose close is the line's price in dollars, though the line is quoted in pounds, as the
-#: archive gives a few of XMWX's (27 August 2024 to 1 April 2026): off its neighbours' middle by
-#: the day's rate to within NEAR, and by more than STEP as it stands.
+#: archive gives seven of XMWX's: off its neighbours' middle by the day's rate, within NEAR.
 AROUND, NEAR, STEP = 5, Decimal("0.05"), Decimal("1.15")
+
+#: SMEA's units in the archive, each day set against the issuer's NAV in euros (ishares.com, read
+#: 21 December 2026) and the ECB's pound rate: a hundredth of its pounds up to 24 November 2023
+#: (0.60075 beside 59.99); euros from the 27th (68.8472, the NAV to the cent) to 24 April 2024 and
+#: on 24 October 2025; else pounds (90.29 beside 90.33). Before 5 August 2011 the three are mixed.
+SMEA_FROM, HUNDREDTH_TO = date(2011, 8, 5), date(2023, 11, 24)
+EUROS = ((date(2023, 11, 27), date(2024, 4, 24)), (date(2025, 10, 24), date(2025, 10, 24)))
+ISA_UNCONFIRMED = frozenset({"SJPA", "CCAU"})  #: no issuer's page seen to say so: no ticket yet
 
 #: Each index's market value in millions of dollars in MSCI's factsheets of 30 November 2026
 #: (msci.com, documents/10199/255599): Europe, Japan, Canada (12.6% of MSCI World ex USA's
-#: 23,553,740.68) and Pacific ex Japan. Israel, the last 1%, has no line and is left out.
-#: One set of weights for every year: today's, not those of the years before.
+#: 23,553,740.68) and Pacific ex Japan. No line for Israel, 1%. Today's, for every year.
 VALUES = tuple(map(Decimal, ("13310152.66", "4919607.95", "2967771.33", "2128835.23")))
 WEIGHTS = tuple(int(value * FULL / sum(VALUES)) for value in VALUES)  #: basis points of the basket
-RESET = (3, 6, 9, 12)  #: put back to the weights at the first session of these months, as MSCI
-#: reviews its indexes each quarter; between two resets each line keeps the shares it had
-
+RESET = (3, 6, 9, 12)  #: put back to them at these months' first session, as MSCI reviews
 
 Pounds = Sequence[Mapping[date, Decimal]]  #: each line's closes in pounds, a day
 Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
@@ -65,34 +69,39 @@ class Fit:
 
     def inside(self) -> bool:
         """Whether every figure is inside the tolerance."""
-        return bool(
-            abs(self.a_year) <= APART_A_YEAR
-            and self.daily >= FIT_A_DAY
-            and self.monthly >= AGREE
-            and self.worst <= APART_A_MONTH
-        )
+        near = abs(self.a_year) <= APART_A_YEAR and self.worst <= APART_A_MONTH
+        return near and self.daily >= FIT_A_DAY and self.monthly >= AGREE
 
     def words(self) -> str:
         """The figures beside their tolerance."""
-        return (
-            f"{self.days} days both hold: {self.a_year:+.2%} a year apart (at most"
-            f" {APART_A_YEAR:.0%}), days agree {self.daily:.2f} (at least {FIT_A_DAY}), months"
-            f" {self.monthly:.3f} (at least {AGREE}), worst month {self.worst:.2%} apart (at most"
-            f" {APART_A_MONTH:.0%})"
-        )
+        near = f"{self.a_year:+.2%} a year apart (at most {APART_A_YEAR:.0%}), days agree"
+        fits = f"{self.daily:.2f} (at least {FIT_A_DAY}), months {self.monthly:.3f} (at least"
+        worst = f"{AGREE}), worst month {self.worst:.2%} apart (at most {APART_A_MONTH:.0%})"
+        return f"{self.days} days both hold: {near} {fits} {worst}"
 
 
 def dollar_days(line: Line, held: Sequence[Bar], rates: Rates) -> tuple[date, ...]:
     """The days a line quoted in pounds is priced in dollars, by the rule above: to be left out as
     if its market were shut, never turned back by a guess."""
-    if line.currency != "GBP":
-        return ()
-    found = []
-    for n, bar in enumerate(held):
-        off = bar.close / median(b.close for b in held[max(0, n - AROUND) : n + AROUND + 1])
-        if off > STEP and bar.day in rates and abs(off * rates[bar.day] - 1) < NEAR:
-            found.append(bar.day)
-    return tuple(found)
+    near = (held[max(0, n - AROUND) : n + AROUND + 1] for n in range(len(held)))
+    off = {b.day: b.close / median(o.close for o in by) for b, by in zip(held, near, strict=True)}
+    dear = {day: by for day, by in off.items() if by > STEP and line.currency == "GBP"}
+    return tuple(
+        day for day, by in dear.items() if day in rates and abs(by * rates[day] - 1) < NEAR
+    )
+
+
+def put_right(line: Line, held: Sequence[Bar]) -> Sequence[Bar]:
+    """SMEA's bars in pounds by the record above, a day in euros left out; any other line's as they
+    are. The store keeps the raw ones; if they are ever restated, the change of scale refuses it."""
+    if line.symbol != "SMEA":
+        return held
+    return [
+        Bar(b.day, b.open * by, b.high * by, b.low * by, b.close * by, b.volume)
+        for b in held
+        if b.day >= SMEA_FROM and not any(first <= b.day <= last for first, last in EUROS)
+        for by in (100 if b.day <= HUNDREDTH_TO else 1,)
+    ]
 
 
 def in_pounds(line: Line, held: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:

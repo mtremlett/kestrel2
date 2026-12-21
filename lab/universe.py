@@ -357,22 +357,18 @@ FUNDS_SCORED = tuple(
 #: Each scored fund again with its dividends in, kept under its own name beside the price as traded.
 FUNDS_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in FUNDS_SCORED)
 
-#: The London lines of BROAD that pay their dividends out, by their issuers' pages read 21 December
-#: 2026 (Vanguard's for VUSA, iShares' for ISF, IDTL and IWDP; ERNS by the 28 payments the archive
-#: holds, its page not found). The rest accumulate or, SGLN, are metal: nothing to put back.
+#: BROAD's London lines that pay their dividends out, by their issuers' pages read 21 December 2026
+#: (ERNS by the 28 payments the archive holds, its page not found). The rest keep them in.
 LONDON_PAYERS = tuple(
-    next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (symbol, "LSE"))
-    for symbol in ("VUSA", "ISF", "IDTL", "IWDP", "ERNS")
+    ln for ln in UNIVERSE if ln.venue == "LSE" and ln.symbol in "VUSA ISF IDTL IWDP ERNS".split()
 )
-#: Developed shares outside the US as four older London lines (`judge_basket`), each a fund that
-#: keeps its dividends in: iShares Core MSCI Europe (the UK in it), Core MSCI Japan IMI, MSCI Canada
-#: (its dollar line: the pound one, CSCA, has 122 days without a trade since 2022, this one 1) and
-#: Core MSCI Pacific ex-Japan. Kept each night; not in UNIVERSE, so no study is widened.
+#: `judge_basket`'s four iShares funds, dividends kept in: Europe with the UK, Japan, Canada (in
+#: dollars: its pound line CSCA has 122 days without a trade since 2022, this one 1) and Pacific
+#: without Japan. Kept each night; not in UNIVERSE, so no study is widened.
 BASKET = _lines("LSE", "SMEA SJPA") + _lines("LSE", "CCAU", currency="USD") + _lines("LSE", "CPJ1")
 LONDON_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in LONDON_PAYERS)
-#: The archive cuts its adjusted closes a hundred times too little at each dividend of a line it
-#: quotes in pence (ISF's 55 and IWDP's 51, read 21 December 2026: 99.1 to 100.6 times, against 1.00
-#: for the payers it quotes in pounds or dollars). A step under LEAST_CUT is only its rounding.
+#: The archive cuts its adjusted closes a hundred times too little at each dividend of a line quoted
+#: in pence (99.1 to 100.6 times on 106 payments, 21 December 2026); under LEAST_CUT is rounding.
 PENCE_PAID = frozenset({"ISF", "IWDP"})
 PENCE_CUT, LEAST_CUT = 100, Decimal("0.00001")
 
@@ -387,9 +383,8 @@ def _paid_in_pence(traded: Sequence[Bar], adjusted: Sequence[Bar]) -> tuple[Bar,
     for bar in reversed(both):
         cut = 1 - (ratio := given[bar.day] / bar.close) / after
         by, after = by * (1 - PENCE_CUT * cut if cut > LEAST_CUT else 1), ratio
-        out.append(
-            Bar(bar.day, bar.open * by, bar.high * by, bar.low * by, bar.close * by, bar.volume)
-        )
+        o, h, lo, c = (price * by for price in (bar.open, bar.high, bar.low, bar.close))
+        out.append(Bar(bar.day, o, h, lo, c, bar.volume))
     return tuple(reversed(out))
 
 
@@ -398,17 +393,14 @@ def keep_scored_adjusted(
 ) -> str:
     """Take each scored fund's, and each paying London line's, dividend-adjusted history whole from
     the archive, in one answer, and restate it at root under its twin's name, never in place of the
-    traded one. A fund the archive refuses is named, and the others are kept. Says nothing when all
-    are kept."""
+    traded one. A fund the archive refuses is named; with none refused, nothing is said."""
     whole = functools.partial(ask, since=archive.REFERENCE_SINCE)
 
     def dividends_in(line: Line, day: date) -> tuple[Bar, ...]:
         """The line's answer; a pence line's put right by its answer as traded."""
-        if (own := line.symbol.removesuffix(TAG)) not in PENCE_PAID:
-            return whole(line, day)
-        return _paid_in_pence(
-            whole(replace(line, symbol=own, adjusted=False), day), whole(line, day)
-        )
+        answer, own = whole(line, day), replace(line, symbol=line.symbol.removesuffix(TAG))
+        pence = own.symbol in PENCE_PAID
+        return _paid_in_pence(whole(replace(own, adjusted=False), day), answer) if pence else answer
 
     answers = archive.gather((*FUNDS_ADJUSTED, *LONDON_ADJUSTED), day, dividends_in)
     refused = []
@@ -547,8 +539,7 @@ def nightly(
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     if whole:
         said += keep_scored_adjusted(data, day, whole)
-        for line, park in keep(data / bars.LIVE, day, BASKET, ask).items():
-            said += f"; {line.symbol} parked: {park.reason}"
+        keep(data / bars.LIVE, day, BASKET, ask)  #: a fault in one is said where it is judged
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
