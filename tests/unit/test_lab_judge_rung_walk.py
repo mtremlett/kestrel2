@@ -25,13 +25,13 @@ def marks() -> dict[str, float]:
     return dict(judge_rung_walk.WALK_MARKS)
 
 
+@pytest.mark.parametrize(("edge", "least", "most"), [(1.0, 165, WORLDS), (0.0, 0, 2)])
 def test_the_walk_mark_lets_a_true_edge_through_at_the_frozen_rate_and_no_edge_no_more_than_luck(
-    marks: dict[str, float],
+    marks: dict[str, float], edge: float, least: int, most: int
 ) -> None:
     """Over 25 years (20 not chosen on) a true 1.0 passes in 165 of 200 or more and no edge in 2 of
     200 at most (the luck rung's own false passes), at the luck rung's own mark, never lowered:
     the walk is shown every year after the fifth, so a true edge's figure grows with them."""
     assert marks["mark"] == 3.16 and judge_rung_walk.OWN_YEARS == 5
-    true = sum(judge_rung_walk.fitted(market(s, 1.0), marks) for s in range(WORLDS))
-    none = sum(judge_rung_walk.fitted(market(s, 0.0), marks) for s in range(WORLDS))
-    assert true >= 165 and none <= 2, (true, none)
+    passed = sum(judge_rung_walk.fitted(market(s, edge), marks) for s in range(WORLDS))
+    assert least <= passed <= most, (edge, passed)

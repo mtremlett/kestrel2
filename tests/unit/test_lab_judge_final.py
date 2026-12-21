@@ -68,6 +68,7 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
         "walk",
         "command",
         "chance",
+        "market",
     }
     assert set(said) == names
     assert said["luck"].figure is not None and said["survival"].size is not None
