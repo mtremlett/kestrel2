@@ -80,7 +80,7 @@ def test_settle_never_leaves_its_own_held_line_without_a_stop(
 
     def send(_root: Path, _broker: object, order: Sale, _room: object) -> SimpleNamespace:
         sent.append(order)
-        return SimpleNamespace(order_id=order.order_id, filled=GOT[0])
+        return SimpleNamespace(order_id=order.order_id, reason=None, filled=GOT[0])
 
     GOT = [33]
     monkeypatch.setattr(book, "send", send)
@@ -112,7 +112,7 @@ def test_settle_sells_its_own_leftover_on_a_day_not_yet_checked(
         clearance.require(at, MON, order.order_id)  # the desk's gate, as placing.Paper asks it
         held.clear()
         reads["account"] = paper.Account((), ())
-        return SimpleNamespace(order_id=order.order_id, filled=33)
+        return SimpleNamespace(order_id=order.order_id, reason=None, filled=33)
 
     monkeypatch.setattr(book, "send", send)
     door = paper.Door(223)
@@ -198,7 +198,7 @@ def test_a_share_the_broker_holds_with_no_book_and_no_stop_is_booked_from_its_ow
         clearance.require(at, MON, order.order_id)
         reads["account"] = paper.Account((), ())
         book._record(at, [Fill("s1", order.order_id, "VUAG", -486, Decimal(99), MON.date())])
-        return SimpleNamespace(order_id=order.order_id, filled=486)
+        return SimpleNamespace(order_id=order.order_id, reason=None, filled=486)
 
     monkeypatch.setattr(book, "send", send)
     door = paper.Door(223)
@@ -253,7 +253,7 @@ def test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account
         clearance.require(at, MON, order.order_id)
         held.clear()
         reads["account"] = paper.Account((), ())
-        return SimpleNamespace(order_id=order.order_id, filled=1372)
+        return SimpleNamespace(order_id=order.order_id, reason=None, filled=1372)
 
     monkeypatch.setattr(book, "send", send)
     door = paper.Door(223)

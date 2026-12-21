@@ -235,7 +235,8 @@ def settle(
         order = Sale(order_id_of(name), line, held[line.symbol], session=name.day)
         try:
             sold = book.send(root, broker, order, ROOM)
-            done.append(f"{order.order_id}: sold {sold.filled} of {order.quantity} {line.symbol}")
+            said = f"{order.order_id}: sold {sold.filled} of {order.quantity} {line.symbol}"
+            done.append(f"{said}: {sold.reason}" if sold.reason else said)
         except (
             Stopped,
             Refused,

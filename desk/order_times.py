@@ -1,10 +1,8 @@
-"""order_times - WHEN THE BROKER DID WHAT WITH AN ORDER AT THE MARKET: for each order the desk
-sends, the moment it was sent, the moment the broker first reports it PreSubmitted or
-Submitted, each fill's moment and size, and the moment the desk cancelled it, all UTC to the
-millisecond. They are read off the messages the desk already reads (the wire is watched,
-nothing is asked) and kept beside the day's orders, in `order_times.csv` under the desk's
-root, one row per event under the order's id, so the wait an order is given
-(paper.FILL_SECONDS) is set from them."""
+"""order_times - WHEN THE BROKER DID WHAT WITH AN ORDER AT THE MARKET: when each order the desk
+sends was sent, first reported PreSubmitted or Submitted, filled (each fill, its size) and
+cancelled, UTC to the millisecond, a row an event in `order_times.csv` under the desk's root
+(paper.FILL_SECONDS is set from it), the broker's own words beside it in `order_words.csv`. Read
+off the messages the desk already reads: the wire is watched, nothing is asked."""
 
 from __future__ import annotations
 
@@ -16,7 +14,7 @@ from typing import BinaryIO, NamedTuple
 
 from desk import paper, reports
 
-TIMES = "order_times.csv"
+TIMES, WORDS = "order_times.csv", "order_words.csv"  #: WORDS: each new state, why held, news
 COLUMNS = ("order_id", "event", "at", "shares")
 FILLED_SHARES = 19  #: where a fill message names its size
 
@@ -29,6 +27,7 @@ class Times:
         self._clock, self._client = clock, str(client)
         self._number: str | None = None
         self.rows = list[tuple[str, str, str]]()
+        self.words = dict[str, str]()  #: what the broker said while it was at the market: when
 
     def note(self, event: str, shares: str = "") -> None:
         """Take down an event at this moment."""
@@ -43,6 +42,9 @@ class Times:
         """Take down what a message of the gateway says of the order, if it does."""
         if self._number is None:
             return
+        if (news := fields[0] == paper.NEWS) or fields[:2] == [paper.STATUS, self._number]:
+            told = fields[2:5] if news else fields[2:3] + fields[10:11]
+            self.words.setdefault(" ".join(told).strip(), self._clock().isoformat())
         if fields[0] == paper.STATUS and len(fields) == 12 and fields[1] == self._number:
             first = all(event != "accepted" for event, _, _ in self.rows)
             if fields[9] == self._client and fields[2] in reports.HELD and first:
@@ -64,6 +66,8 @@ class Times:
             if fresh:
                 writer.writerow(COLUMNS)
             writer.writerows((order_id, *row) for row in self.rows)
+        with (root / WORDS).open("a", newline="", encoding="utf-8") as out:
+            csv.writer(out).writerows((order_id, at, said) for said, at in self.words.items())
 
 
 class _Watched:
@@ -96,8 +100,7 @@ def _utc(path: Path, number: int, moment: str) -> datetime:
 
 
 def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
-    """Each event's earliest moment per order, UTC, read once from the day's record; an order
-    with none of an event is absent from it. No record raises."""
+    """Each event's earliest moment per order, UTC; one with none is absent. No record raises."""
     firsts: dict[str, dict[str, datetime]] = {event: {} for event in events}
     path = root / TIMES
     with path.open(encoding="utf-8", newline="") as file:
@@ -117,8 +120,7 @@ def _firsts(root: Path, *events: str) -> dict[str, dict[str, datetime]]:
 
 
 def first_fills(root: Path) -> dict[str, datetime]:
-    """Each order's first fill moment, UTC, read back from the day's record under the desk's
-    root; an order with no fill is absent, never given a moment. No record raises."""
+    """Each order's first fill moment, UTC; one with no fill is absent. No record raises."""
     return _firsts(root, "fill")["fill"]
 
 
@@ -130,8 +132,7 @@ class Waits(NamedTuple):
 
 
 def waits(root: Path) -> Waits:
-    """How long each kept order waited from sent to its first fill; an order sent and never
-    filled is named, never given a time. No record raises."""
+    """Each kept order's wait from sent to first fill, the unfilled named. No record raises."""
     found = _firsts(root, "sent", "fill")
     sent, filled = found["sent"], found["fill"]
     return Waits(
