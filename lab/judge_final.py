@@ -331,10 +331,10 @@ def _entries(strategy: PlantedMarket) -> int:
 
 
 def _trades(strategy: PlantedMarket) -> int:
-    """The trades luck is told of: three to each entry of a rule that trades again and again (the
-    count the frozen rates were read on), a lone entry one trade only."""
+    """The trades luck is told of: the strategy's own entries as made; the planted rule alone is
+    told three to each entry, the count the frozen rates were read on."""
     entries = _entries(strategy)
-    return entries * 3 if entries > 1 else entries
+    return entries * 3 if _plants(strategy) else entries
 
 
 def asked(

@@ -24,3 +24,14 @@ def test_a_strategy_is_walked_and_counted_on_its_own_holdings_never_the_planted_
     ), f"held only on the losing days, yet walked at {wrong.figure:.2f}, the planted rule's figure"
     once = judge_final.answer(holding(days >= 1), [], 0)
     assert once.refused == ("luck",), f"one trade in 25 years refused by {once.refused}"
+
+
+def test_a_strategy_that_bought_twice_is_told_two_trades_the_planted_rule_three_each() -> None:
+    """Only the planted rule carries the frozen rates' count; any other strategy is told its own."""
+    planted = planted_market(3, 1.0)
+    days = np.arange(len(planted.closes))
+    on = (days < 100) | ((days >= 200) & (days < 300))
+    weights = np.where(on, judge_book.TAKEN, 0).astype(np.int64)[:, None]
+    book = judge_book.run(planted.closes, weights, PLANTED_CAPITAL, judge_book.Costs())
+    assert judge_final._trades(PlantedMarket(planted.closes, weights, book)) == 2
+    assert judge_final._trades(planted) == 75 * 3
