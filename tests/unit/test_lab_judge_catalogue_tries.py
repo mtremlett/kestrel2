@@ -1,6 +1,6 @@
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_tries, rulebook, variants
+from lab import judge_book, judge_luck, judge_tries, rulebook, search_door, variants
 from lab.judge_strategies import EIGHT
 
 
@@ -14,6 +14,7 @@ def test_a_catalogue_rules_luck_mark_counts_every_rule_and_setting_and_193_rules
 
     book = rulebook.specs()
     known = {*book, *rulebook.daily(), *(v.spec.name for v in variants.family(book)), *EIGHT}
+    known |= set(search_door.names())  #: the frozen list's, run or not
     tried = judge_tries.count(judge_catalogue_tries.tried())
     assert tried == len(known) > 800
     again = judge_catalogue_tries.tried(("searched_rule[n=3]", "searched_rule[n=3]", EIGHT[0]))
