@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from desk import eponymous_connors
-from desk.eponymous_connors import decide, decide_percent_b
+from desk.eponymous_connors import ConnorsPercentB, decide
 from desk.store import Bar
 from desk.strategy import Action
 
@@ -24,6 +24,15 @@ def _bars(closes: list[int]) -> list[Bar]:
 def _trades(closes: list[int]) -> dict[int, Action]:
     got = decide({"X": _bars(closes)})
     return {n: d.action for n, d in enumerate(got) if d.action is not Action.HOLD}
+
+
+def _percent_b_trades(closes: list[int]) -> dict[int, Action]:
+    """The days the %b rule turns, stepped bar by bar after each close."""
+    rule, holding, turns = ConnorsPercentB(), False, dict[int, Action]()
+    for n, bar in enumerate(_bars(closes)):
+        if (wants := rule.step(bar, holding)) != holding:
+            turns[n], holding = Action.BUY if wants else Action.SELL, wants
+    return turns
 
 
 def test_buys_the_dip_in_an_uptrend_and_sells_above_the_five_day_average() -> None:
@@ -47,13 +56,9 @@ def test_percent_b_buys_after_three_low_days_and_sells_over_point_eight() -> Non
     # running, above the 200-day average): BUY on day 202. 285 -> 0.375, 295 -> 0.694: held.
     # 300 -> 0.824, over 0.8: SELL on day 205.
     closes = [*range(100, 300), 280, 275, 270, 285, 295, 300, 310]
-    got = decide_percent_b({"X": _bars(closes)})
-    assert {n: d.action for n, d in enumerate(got) if d.action is not Action.HOLD} == {
-        202: Action.BUY,
-        205: Action.SELL,
-    }
-    two_low = decide_percent_b({"X": _bars([*range(100, 300), 280, 275, 285])})
-    assert all(d.action is Action.HOLD for d in two_low)  # only two low days: no buy
+    assert _percent_b_trades(closes) == {202: Action.BUY, 205: Action.SELL}
+    two_low = _percent_b_trades([*range(100, 300), 280, 275, 285])
+    assert not two_low  # only two low days: no buy
 
 
 def test_declares_no_holding_period_and_says_why() -> None:

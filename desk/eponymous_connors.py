@@ -112,16 +112,6 @@ class ConnorsPercentB:
         return self._long.full and close > self._long.mean() and self._low_days >= RUN
 
 
-def decide_percent_b(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """The %b rule's decision for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            d
-            for symbol, series in bars.items()
-            for d in _run("connors_percent_b", ConnorsPercentB(), symbol, series)
-        )
-
-
 def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
     """The rule's decision for every line and every day the bars cover."""
     with localcontext(ARITHMETIC):
