@@ -20,7 +20,7 @@ from desk.venues import sessions
 from lab import history_bars, judge_costs, judge_kept
 from lab import judge_board as jb
 from lab import judge_traded as jt
-from lab.judge_book import FULL
+from lab.judge_book import FULL, Costs
 from lab.judge_strategies import KINDS
 
 FIRST, LAST = date(2016, 1, 4), date(2025, 12, 31)
@@ -81,6 +81,10 @@ def test_a_dollar_edge_the_currency_eats_is_seen_beside_it_and_gets_no_ticket() 
     assert still.pounds == pytest.approx(still.dollars, abs=0.004)
     vusa = jt.london()[0]
     assert jt.bought(HOLDS, WHOLE, door, rates) == ((vusa, door(vusa)[-1], FULL),)
+    eimi = jt.london()[2]  #: quoted in dollars, and handed over so, its line saying it
+    halves = [FULL // 2, 0, FULL // 2] + [0] * (KINDS - 3)
+    _, (line, bar, weight) = jt.bought(HOLDS, halves, door, rates)
+    assert (line, line.currency, bar, weight) == (eimi, "USD", door(eimi)[-1], FULL // 2)
 
 
 def test_a_line_priced_in_dollars_and_one_in_pounds_are_each_converted_once() -> None:
@@ -159,13 +163,79 @@ def test_a_gain_the_least_commission_eats_at_the_rungs_tenth_size_gets_no_ticket
 
     name = "ten-month average"
     got = jt.read(name, door, rates)
-    assert isinstance(got, jt.Traded) and got.doubled > 0.005 and not got.clears
+    assert isinstance(got, jt.Traded) and 0 < got.doubled < got.pounds < 0.02 and not got.clears
     assert f"doubled costs {got.doubled:.2%}" in got.words()
     with pytest.raises(ValueError, match=f"{name}: no paper ticket"):
         jt.bought(name, WHOLE, door, rates)
     monkeypatch.setattr(jt, "LONDON_COSTS", replace(jt.LONDON_COSTS, minimum=0))
     free = jt.read(name, door, rates)
     assert isinstance(free, jt.Traded) and free.clears
+
+
+def test_every_printed_figure_is_the_one_worked_by_hand(monkeypatch: pytest.MonkeyPatch) -> None:
+    """US shares bought once on the window's first day and kept to its last: each figure is the last
+    close over the first, less what the one purchase cost, made a year. With no costs, doubling
+    them changes nothing, so the doubled figure is the pound figure."""
+    door, rates = _planted(0.07)
+    vusa, vti = door(jt.london()[0]), door(replace(jb.funds()[0], symbol="VTI" + TAG))
+    vti = [bar for bar in vti if bar.day >= LISTED]
+
+    def yearly(bars: Sequence[Bar], cost: float) -> float:
+        whole = float(bars[-1].close / bars[0].close) * (1 - cost)
+        return float(whole ** (252 / len(bars)) - 1)
+
+    def close(figure: float) -> object:
+        return pytest.approx(figure, abs=0.0006)  #: a year's share of the daily top-ups' floors
+
+    got = jt.read(HOLDS, door, rates)
+    assert isinstance(got, jt.Traded)
+    schedule = Costs(commission_bp=9, minimum=187, half_spread_bp=22)
+    assert (
+        schedule == jt.LONDON_COSTS
+    )  #: 0.05% + 0.0045% + 0.03%, up; 1.70 + 0.11 + 0.06; 2 x 0.11%
+    assert (got.first, got.last) == (vusa[0].day, vusa[-1].day) == (LISTED, LAST)
+    assert got.dollars == close(yearly(vti, 0.0010))  #: the board's 0.05% and 0.05%
+    assert got.pounds == close(yearly(vusa, 0.0031))  #: London's 0.09% and 0.22%
+    assert got.doubled == close(yearly(vusa, 0.0062)) and got.doubled < got.pounds
+    move = float(rates[LAST] / rates[LISTED]) ** (252 / len(vusa)) - 1
+    assert got.currency == pytest.approx(move, abs=1e-12)
+
+    monkeypatch.setattr(jt, "LONDON_COSTS", Costs(0, 0, 0))
+    free = jt.read(HOLDS, door, rates)
+    assert isinstance(free, jt.Traded)
+    assert free.doubled == free.pounds == pytest.approx(yearly(vusa, 0), abs=1e-5)
+    assert free.words() == (
+        f"2017-02-01 to 2025-12-31, after costs: on the US funds in dollars {got.dollars:.2%} a"
+        f" year, on the London lines in pounds {yearly(vusa, 0):.2%} a year (doubled costs"
+        f" {yearly(vusa, 0):.2%}, dividends not counted, the dollar moved {move:.2%} a year"
+        f" against the pound), priced by {orders.BROKER}"
+    )
+
+
+def test_one_purchase_is_charged_londons_costs_to_the_penny_and_twice_them_doubled() -> None:
+    """Half of a million pounds bought at one close, at 1 pound a share or at 1.25 dollars and 0.80
+    pounds a dollar: 450 pounds of commission and 1,100 of spread and slippage, no more."""
+    day, half = date(2025, 7, 1), np.array([[FULL // 2]], dtype=np.int64)
+    for line, price in ((jt.london()[0], 1.0), (jt.london()[2], 1.25)):
+        got = jt.in_pounds([line], [_bars([day], [price])], half, {day: Decimal("0.8")})
+        assert (got.gain, got.doubled) == (-1_550 * 100 * jt.FINE, -3_100 * 100 * jt.FINE)
+
+
+def test_both_figures_stop_on_the_last_london_day() -> None:
+    """The US funds hold two more years, up a half: the dollar figure does not take them in."""
+    door, rates = _planted(0.0)
+    end = date(2023, 12, 29)
+
+    def ended(line: Line) -> Sequence[Bar]:
+        bars = door(line)
+        if line.venue == "LSE":
+            return [bar for bar in bars if bar.day <= end]
+        up = Decimal("1.5") if line.symbol == "VTI" + TAG else Decimal(1)
+        return [replace(b, close=b.close * up) if b.day > end else b for b in bars]
+
+    got = jt.read(HOLDS, ended, rates)
+    assert isinstance(got, jt.Traded) and got.last == end
+    assert got.dollars == pytest.approx(0.06, abs=0.002)
 
 
 def test_only_a_lack_is_not_judged_and_a_fault_in_the_code_is_loud(

@@ -38,8 +38,9 @@ Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
 ENOUGH = int(LAST_YEARS * YEAR)  #: the sessions a line must hold: the years the years rung reads
 FINE = 100  #: the book is kept in hundredths of a penny, so a line of 3 pounds is not rounded off
 _DOLLAR = orders.FEES[("LSE", "USD")]
-#: a London trade's costs, every line charged as the dearest is: one quoted in dollars, its least
-#: commission read as pounds, with the exchange's and clearing fees and the change of currency
+#: a London trade's costs, every line charged as the dearest is: one quoted in dollars, with the
+#: exchange's and clearing fees and the change of currency. Its least commission, 1.70 dollars, is
+#: read as 1.70 pounds on purpose: dearer than the truth, never cheaper
 LONDON_COSTS = Costs(
     commission_bp=ceil((_DOLLAR.of_value + _DOLLAR.market + orders.CONVERSION) * FULL),
     minimum=ceil((_DOLLAR.minimum + _DOLLAR.market_least + _DOLLAR.clearing) * 100),
@@ -68,7 +69,7 @@ class Traded:
 
     dollars: float  #: the US funds in dollars, dividends in, at the board's costs
     pounds: float  #: the London lines in pounds, as traded, at the desk's London costs
-    doubled: float  #: the same with every cost doubled, a year, not compounded
+    doubled: float  #: the pound figure again with every cost doubled, made a year the same way
     currency: float  #: how the dollar moved against the pound, a year
     clears: bool  #: the costs rung's question: a gain with every cost doubled, whole and as its
     #: tenth-size probe, on which a trade's least commission weighs ten times more
@@ -158,17 +159,19 @@ def in_pounds(
     return judge_costs.read(closes, asks, capital, _fine(LONDON_COSTS), rate, closes > 0)
 
 
-def _in_dollars(us: Sequence[date], closes: Grid, decided: Grid, start: date) -> float:
-    """The board's own dollar figure from `start`, a year: its costs, its next-close trading."""
+def _in_dollars(us: Sequence[date], closes: Grid, decided: Grid, first: date, last: date) -> float:
+    """The board's own dollar figure from `first` to `last`, a year: its costs, its next-close
+    trading."""
     held = np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided[:-1]])
-    on: NDArray[np.bool_] = np.array([day >= start for day in us])
+    on: NDArray[np.bool_] = np.array([first <= day <= last for day in us])
     capital = judge.CAPITAL * FINE
     got = judge_costs.read(closes[on] * FINE, held[on], capital, _fine(Costs()))
     return _yearly(got, int(on.sum()))
 
 
 def _yearly(got: judge_costs.Read, days: int) -> float:
-    """The board's compounded yearly figure, of a book kept in hundredths of a penny."""
+    """The board's compounded yearly figure, of a book kept in hundredths of a penny: `got.gain` is
+    the mean gain a day (`judge_costs`), so its days are what turn it into the whole window's."""
     return jb.compounded(replace(got, gain=got.gain / FINE), days)
 
 
@@ -192,9 +195,9 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         return NotJudged(str(why))
     marks = dict(judge_rung_costs.COSTS.marks)
     return Traded(
-        dollars=_in_dollars(us, closes, decided, days[0]),
+        dollars=_in_dollars(us, closes, decided, days[0], days[-1]),
         pounds=_yearly(got, len(days)),
-        doubled=got.doubled * YEAR / (judge.CAPITAL * FINE),
+        doubled=_yearly(replace(got, gain=got.doubled), len(days)),
         currency=float(rates[days[-1]] / rates[days[0]]) ** (YEAR / len(days)) - 1,
         clears=all(judge_rung_costs.stands(book, marks) for book in (got, probe)),
         first=days[0],
@@ -223,9 +226,10 @@ def bought(
     name: str, weights: Sequence[int], door: Door, rates: Rates
 ) -> tuple[tuple[Line, Bar, int], ...]:
     """What a paper ticket of `name` may buy: for each kind its last decision holds (`weights`), the
-    London line, its last bar and the weight. Refused by name unless the figure on those lines is
-    judged and is still a gain with every cost doubled, whole and at the costs rung's tenth: the
-    dollar figure alone never makes a ticket."""
+    London line, its last bar and the weight. The bar is as the line is quoted, in `line.currency`:
+    the ticket turns a dollar one into pounds, once, as the desk sizes any order. Refused
+    by name unless the figure on those lines is judged and is still a gain with every cost doubled,
+    whole and at the costs rung's tenth: the dollar figure alone never makes a ticket."""
     got = read(name, door, rates)
     if isinstance(got, NotJudged) or not got.clears:
         raise ValueError(f"{name}: no paper ticket, {got.words()}")
