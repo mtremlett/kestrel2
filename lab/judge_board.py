@@ -36,12 +36,15 @@ from lab import (
     judge,
     judge_board_crash,
     judge_book,
+    judge_catalogue,
+    judge_catalogue_tries,
     judge_costs,
     judge_final,
     judge_luck,
     judge_rung,
     judge_strategies,
     judge_tries,
+    rulebook,
     universe,
 )
 from lab.judge_book import FULL
@@ -153,6 +156,26 @@ def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> 
     return World(moves, np.full(len(sessions), np.nanstd(moves)), (), prices)
 
 
+def _catalogue(only: str | None, funds: Sequence[Sequence[Bar]]) -> str | None:
+    """A catalogue rule asked by name (RB-351): its decisions on the funds' bars are set where
+    `held` reads them; a rule the funds cannot feed is named and skipped, with its reason."""
+    if only is None or only in THE_FOUR:
+        return None
+    try:
+        judge_strategies.CATALOGUE[only] = judge_catalogue.decided(only, funds)
+    except ValueError as why:
+        return f"{only}: skipped, {why}"
+    return None
+
+
+def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[judge_tries.Try]:
+    """The tries a luck mark counts: a catalogue rule's mark counts every rule and setting ever
+    tried, never only the four's."""
+    if only is None or only in THE_FOUR:
+        return tries
+    return (*tries, *judge_catalogue_tries.tried([only]))
+
+
 def rows(
     door: Callable[[Line], Sequence[Bar]],
     lines: Sequence[Line],
@@ -172,6 +195,12 @@ def rows(
     `lines` are the ten kinds' lines, cash last; one left out, or lacking a session, is refused."""
     _ladder_whole()
     read = {ln.symbol: list(door(ln)) for ln in lines}  #: each line read once
+    skipped = _catalogue(only, [read[ln.symbol] for ln in lines])
+    if skipped:
+        return (skipped,)
+    store = (
+        store if only is None or only in THE_FOUR else None
+    )  #: a rule's code is not in a kept answer's key
     world = judge.mend(real_world(lambda ln: read[ln.symbol], lines))
     if world.prices.shape[0] != len(lines) or np.isnan(world.prices).any():
         raise ValueError(f"the board needs all {len(lines)} lines whole on one set of sessions")
@@ -407,8 +436,11 @@ def command(
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`)."""
-    if only is not None and only not in THE_FOUR:
-        raise Refused(f"{only}: no such strategy, the list has {', '.join(THE_FOUR)}")
+    if only is not None and only not in THE_FOUR and only not in rulebook.daily():
+        raise Refused(
+            f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
+        )
+    tries = _tried_with(only, tries)
     _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})

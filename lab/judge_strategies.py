@@ -184,6 +184,11 @@ def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
+CATALOGUE: dict[
+    str, Grid
+] = {}  #: a catalogue rule's decisions a day by kind, set by `judge_board.rows`
+
+
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision (given `dates`, a month-end rule's last
     month-end decision), the first day nothing. Without `dates` the first four decide daily until
@@ -201,6 +206,12 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         )
     if name in THE_FOUR:
         decided = THE_FOUR[name](closes)
+    elif name in CATALOGUE:  #: a catalogue rule's own decisions, put here by the board (RB-351)
+        decided = CATALOGUE[name]
+        if decided.shape != closes.shape:
+            raise ValueError(
+                f"{name}: its decisions are {decided.shape}, the closes {closes.shape}"
+            )
     elif (
         dates is None
         or dates.shape != (len(closes),)
@@ -210,7 +221,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         raise ValueError(f"{name}: needs the sessions' own days, one a close, rising")
     else:
         decided = OTHER_FOUR[name](closes, dates)
-    if dates is not None and SOURCES[name].our_timing == MONTH_TURN:
+    if dates is not None and name in SOURCES and SOURCES[name].our_timing == MONTH_TURN:
         decided = _at_month_ends(decided, dates)
     return np.vstack([np.zeros((1, KINDS), dtype=np.int64), decided[:-1]])
 
