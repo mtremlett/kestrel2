@@ -16,9 +16,10 @@ from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from desk import audit, bars, keeper, quality, venues
+from desk import audit, bars, keeper, quality, store_depth, store_fill, venues
 from desk.lines import TRADED, WATCHED
 from desk.quality_kinds import GOLDEN, UNPRICED_SESSIONS, Finding, Kind
+from desk.spans import DAILY
 
 FILL_NOTES = "greenkeeper-store.json"  #: what the store fill kept of each ask, beside the store
 
@@ -61,6 +62,27 @@ def _asked(notes: dict[str, dict[str, dict[str, str]]], cell: str, session: date
     return f"not asked since {session}"
 
 
+def _shallow(live: Path, now: datetime) -> str:
+    """The short spans whose first held bar is later than the furthest day their source holds
+    (a listing later than that day judged from its first daily bar), counted by span and the
+    first few named with both days; told, never a failure. A weekend is no shortfall."""
+    total, late, named = 0, Counter[str](), []
+    for (venue, symbol), got in sorted(store_fill.firsts(live.parent, (DAILY,)).items()):
+        daily, known = got.pop(DAILY, None), venue in venues.RULES
+        total += len(got) if known else 0
+        owed = store_depth.owed_back(got, now.date()) if known else {}
+        for span, (furthest, held) in sorted(owed.items()):
+            start = max(furthest, daily) if daily else furthest
+            if start < held and venues.sessions(venue, start, held - timedelta(1)):
+                late[span] += 1
+                named.append(f"{symbol}/{span} (from {held}, its source holds {start})")
+    if not late:
+        return ""
+    counts = ", ".join(f"{s} {n}" for s, n in sorted(late.items()))
+    shown = ", ".join(named[:5])
+    return f"; {sum(late.values())} of {total} short spans too shallow ({counts}): {shown}"
+
+
 def report(live: Path, now: datetime) -> tuple[str, bool]:
     """The store's one line and whether it is hot: cells short by span, the first few named with
     what the store fill last did about each, the lines listed apart with their reasons."""
@@ -98,6 +120,7 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         + (f" ({', '.join(f'{s} {n}' for s, n in sorted(by_span.items()))})" if by_span else "")
         + (f"; first: {', '.join(first)}" if first else "")
         + (f"; {empty} empty" if empty else "")
+        + _shallow(live, now)
         + "".join(f"; apart: {y}, {w}" for y, w in sorted(apart.items()))
     )
     return said, not by_span
