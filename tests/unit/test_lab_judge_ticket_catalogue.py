@@ -146,7 +146,7 @@ def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_proc
 
 def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:
     row = _judge(planted, NO_WALK)
-    assert f"{jb.FINAL}refused by walk; judged" in row, row
+    assert f"{jb.FINAL}refused by luck, walk; judged" in row, row  #: both, as too good to be true
     _no_ticket(planted, NO_WALK)
 
 
