@@ -408,3 +408,27 @@ def test_a_five_minute_round_names_each_line_with_no_fresh_bar_and_one_that_judg
             desk, Mock(), "LSE", open_ + timedelta(minutes=minutes), "zoo_flip", _Flip, []
         )
     assert len(told()) == 1 and "judged none of its 3 lines" in told()[0]
+
+
+@pytest.mark.parametrize("zoo", [False, True])
+def test_a_five_minute_buy_on_a_line_whose_trade_is_not_known_is_refused_at_the_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, zoo: bool
+) -> None:
+    """RB-388: the desk's rule and the zoo's alike, the line's saved daily bars showing no trade."""
+    desk, today = _desk(tmp_path)[0], MON.date()
+    open_ = venues.hours("LSE", today).open
+    kill.drill(tmp_path, open_)
+    broker = Pretend({YARDSTICK: [Bar(today, *(Decimal(40),) * 4, 1)]}, {})
+    broker.open(today)
+    if zoo:
+        monkeypatch.setattr(intraday, "ZOO_RULES", {"zoo_flip": _Flip})
+    archive, parked = desk.held(today)
+    still = {ln: tuple(replace(b, volume=0) for b in bars) for ln, bars in archive.items()}
+    live = replace(desk, zoo=zoo, rules={} if zoo else {"flip": _Flip})
+    idle = replace(live, held=lambda _: (still, parked))
+    at = open_ + timedelta(minutes=5)
+    bar_rounds._intraday(idle, broker, "LSE", at, [])  # type: ignore[arg-type]
+    assert book.positions(tmp_path) == {}
+    assert "1% of the" in running_notes.notes(tmp_path)[-1].words
+    bar_rounds._intraday(live, broker, "LSE", at, [])  # type: ignore[arg-type]
+    assert book.positions(tmp_path)["VUAG"] >= 1  #: the same bar, its trade known
