@@ -65,10 +65,6 @@ found this; driving it against a real mistake found it in ninety seconds.
 **Decided.** `requirements.txt` is the only list of dependencies. Three to begin with:
 ruff, mypy, pytest.
 
-**Why.** They were briefly written down twice, in `requirements.txt` and in a
-`pyproject.toml` extra, which is two homes for one fact. GitHub's check installs the one
-list and does not build the project, because nothing imports it as an installed package.
-
 ---
 
 ## 2026-11-13 — the seven scenes are approved
@@ -78,8 +74,6 @@ with the operator's approval.
 
 **His words.** In chat, Friday 13 November 2026, about 11:55 UK time, answering that the
 seven scenes were waiting on his approval: "i approve all."
-
-**What follows.** The next step in the plan is to write them as failing tests.
 
 ---
 
@@ -96,11 +90,6 @@ always green, and a guard forbids marking any test as expected to fail. Without 
 rule, seven honest failing scenes would turn main red until phase 2, and nothing could
 merge. With it, a scene can only be "failing" in one way — the desk is not built yet —
 and that list of unbuilt parts is kept by name in `docs/STATUS.md`.
-
-**The evidence.** Driven in a throwaway copy against six deliberate violations, each
-caught: a scene failing on a wrong answer; the plan publishing 1 of 7 with none passing;
-a scene passing that the plan did not record; a scene file that would not load; the
-plan's number deleted; a scene crashing in its own setup. The untouched tree is green.
 
 **The cost.** It trusts the error's name: a test raising NotImplementedError itself would
 count as unbuilt. Recorded in `docs/STATUS.md`. This change touches a guard
@@ -3765,7 +3754,7 @@ Options: every PAPER TRIAL (from a figure of 2, the walk's and survival's near m
 Check: tests/unit/test_lab_judge_trial.py::test_any_other_answer_gets_no_ticket
 
 ## 2026-12-21 - A judged strategy's ticket goes down the desk's own order path (RB-388)
-His words, 21 Dec 2026, typed to the runner seat #987: "i expect a list of strategies that i can paper trade by tomorrow morning", and those of RB-382 above. Options: a new sender (a second road to the broker, refused), the desk's own side at the desk's size, or the incubation's side, whose limits stand (two lines open, 250 pounds each). The third is built, one share a line even for a pass, as a full-size pass there would stand outside the desk's five holdings. The desk buys the London twin of each United States fund, on lines it trades already; no line is added. A buy also needs today's pre-flight, the desk's own loss inside its limits, a ticket of the last close and the very answer it was made on; a sale needs none of these. The 1% liquidity limit, asked until now only when a buy was sized, is asked again by the gate on the send path of a ticket and of the desk's own buys.
+His words, 21 Dec 2026, typed to the runner seat #987: "i expect a list of strategies that i can paper trade by tomorrow morning". Options: a new sender (a second road to the broker, refused), the desk's own side at its full size, or the incubation's side and limits (two lines open, 250 pounds each). The third is built, one share a line even for a pass; the desk buys the London twin of each US fund, on lines it trades already. The 1% liquidity limit, asked until now only when a buy was sized, is asked of every trading round's buy at the gate.
 Check: tests/unit/test_tickets_door.py::test_a_ticket_reaches_the_paper_account_whole_as_one_share_under_its_stop
 ## 2026-12-21 - The size limits rise by the need: desk/ 30,700 to 32,301, lab/ 30,000 to 31,928, a file 800 to 876
 His words, Mon 21 Dec 2026, typed to chat seat #992: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale." They cover size only: `product_lines` and `lab_lines` for `3-money-paper`, and `max_lines_per_file`. Beside them, Thu 17 Dec 2026: "if it is justified you can auto-increase the limit."; Sun 20 Dec 2026: "grow this if necessary. we are still in development phase."; Mon 21 Dec 2026: "drain all the cards".
