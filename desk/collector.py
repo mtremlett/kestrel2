@@ -5,7 +5,9 @@ be bought back (BIC-06, DAT-01). Four kinds of fact land in the one store (the l
 of desk.bars): a PRICE second opinion on each US line's last session (Massive, Tiingo; EODHD one
 London line a day), MACRO series (FRED, BLS, BEA, EIA), EARNINGS dates (Finnhub) and NEWS with
 the moment each was published (Finnhub, Marketaux, GNews). Every answer is also kept raw and
-timestamped, under its source and subject.
+timestamped, under its source and subject. A PRICE is kept as the vendor told it and, beside
+that, turned once into its line's currency by the unit the broker lists the line in; one whose
+unit is not known is refused by name, and `prices` is the only reader of either (RB-362).
 
 A key is read from the environment as <NAME>_API_KEY and goes into an address and nowhere
 else: nothing prints or stores an address. A source with no key is skipped, saying which; one
@@ -19,6 +21,7 @@ import csv
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 from collections.abc import Callable, Iterator, Mapping
@@ -28,11 +31,11 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from http.client import HTTPException
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desk import bars
+from desk import bars, listing
 from desk.bars_parts import named
 from desk.lines import LINES
 
@@ -44,19 +47,14 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS fact (kind TEXT NOT NULL, source TEXT NOT NULL,"
     " subject TEXT NOT NULL, at TEXT NOT NULL, value TEXT NOT NULL,"
     " PRIMARY KEY (kind, source, subject, at, value)) WITHOUT ROWID",
+    # a price fact in its line's currency, beside the fact's own words (told) and their unit
+    "CREATE TABLE IF NOT EXISTS price (subject TEXT NOT NULL, source TEXT NOT NULL,"
+    " at TEXT NOT NULL, told TEXT NOT NULL, unit INTEGER NOT NULL, close TEXT NOT NULL,"
+    " PRIMARY KEY (subject, source, at, told)) WITHOUT ROWID",
 )
-SERIES = (
-    "DGS10",
-    "DGS2",
-    "T10Y2Y",
-    "VIXCLS",
-    "VXVCLS",
-    "BAMLH0A0HYM2",
-    "FEDFUNDS",
-    "CPIAUCSL",
-    "UNRATE",
-)
+SERIES = "DGS10 DGS2 T10Y2Y VIXCLS VXVCLS BAMLH0A0HYM2 FEDFUNDS CPIAUCSL UNRATE".split()
 BLS_SERIES = ("CUUR0000SA0", "LNS14000000", "CES0000000001")  #: CPI, unemployment, payrolls
+A_PRICE = re.compile(r"\d+(\.\d+)?")  #: a price as a vendor writes one; nought is none
 AHEAD = timedelta(days=14)  #: how far ahead earnings dates are asked for
 US = tuple(line.symbol for line in LINES if line.venue == "US")
 LONDON = tuple(line.symbol for line in LINES if line.venue == "LSE")
@@ -71,6 +69,17 @@ class Fact:
     subject: str
     at: str
     value: str
+
+
+class Price(NamedTuple):
+    """A vendor's close of a day: as told, the unit that is in, and in the line's currency."""
+
+    subject: str
+    source: str
+    at: str
+    told: str
+    unit: int
+    close: Decimal
 
 
 @dataclass(frozen=True)
@@ -114,7 +123,7 @@ def _tiingo(key: str, day: date) -> Iterator[tuple[str, str]]:
         yield symbol, f"{address}&endDate={day}&token={key}"
 
 
-def _tiingo_read(symbol: str, answer: Any, _: date) -> Iterator[Fact]:
+def _tiingo_read(symbol: str, answer: Any, _: date) -> Iterator[Fact]:  # EODHD's shape too
     for row in answer:
         yield Fact(PRICE, symbol, row["date"][:10], str(row["close"]))
 
@@ -124,11 +133,6 @@ def _eodhd(key: str, day: date) -> Iterator[tuple[str, str]]:
     symbol = LONDON[day.toordinal() % len(LONDON)]
     address = f"https://eodhd.com/api/eod/{symbol}.LSE?fmt=json&from={day}&to={day}"
     yield symbol, f"{address}&api_token={key}"
-
-
-def _eodhd_read(symbol: str, answer: Any, _: date) -> Iterator[Fact]:
-    for row in answer:
-        yield Fact(PRICE, symbol, row["date"], str(row["close"]))
 
 
 def _alpha(key: str, day: date) -> Iterator[tuple[str, str]]:
@@ -202,70 +206,48 @@ def _earnings_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
             yield Fact(EARNINGS, row["symbol"], row["date"], row.get("hour") or "")
 
 
-def _alpha_earnings(key: str, _: date) -> Iterator[tuple[str, str]]:
-    address = "https://www.alphavantage.co/query?function=EARNINGS_CALENDAR&horizon=3month"
-    yield "calendar", f"{address}&apikey={key}"
+def _page(subject: str, address: str) -> Callable[[str, date], Iterator[tuple[str, str]]]:
+    """A question that is the same every day: its subject and its address, the key put last."""
+    return lambda key, _day: iter([(subject, address + key)])
 
 
 def _csv(body: bytes) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(body.decode("utf-8"))))
 
 
-def _alpha_earnings_read(_: str, answer: Any, day: date) -> Iterator[Fact]:
+def _reports_read(_: str, answer: Any, day: date) -> Iterator[Fact]:
     for row in answer:  # a rate-limit note comes as JSON: no symbol column, so a loud KeyError
         if row["symbol"] in US and row["reportDate"] <= str(day + AHEAD):
             yield Fact(EARNINGS, row["symbol"], row["reportDate"], "")
 
 
-def _finnhub_news(key: str, _: date) -> Iterator[tuple[str, str]]:
-    yield "general", f"https://finnhub.io/api/v1/news?category=general&token={key}"
+def _news(name: str, at: str, rows: str, title: str = "title") -> Callable[..., Iterator[Fact]]:
+    """The reader of a vendor's news: where its answer keeps the moment, rows and words."""
+    return lambda _subject, answer, _day: (
+        Fact(NEWS, name, _utc(row[at]), row[title]) for row in (answer[rows] if rows else answer)
+    )
 
 
-def _finnhub_news_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
-    for row in answer:
-        yield Fact(NEWS, "finnhub", _utc(row["datetime"]), row["headline"])
-
-
-def _marketaux(key: str, _: date) -> Iterator[tuple[str, str]]:
-    yield "all", f"https://api.marketaux.com/v1/news/all?language=en&api_token={key}"
-
-
-def _marketaux_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
-    for row in answer["data"]:
-        yield Fact(NEWS, "marketaux", _utc(row["published_at"]), row["title"])
-
-
-def _gnews(key: str, _: date) -> Iterator[tuple[str, str]]:
-    address = "https://gnews.io/api/v4/top-headlines?category=business&lang=en"
-    yield "business", f"{address}&apikey={key}"
-
-
-def _gnews_read(_: str, answer: Any, _day: date) -> Iterator[Fact]:
-    for row in answer["articles"]:
-        yield Fact(NEWS, "gnews", _utc(row["publishedAt"]), row["title"])
-
-
+_REPORTS = "https://www.alphavantage.co/query?function=EARNINGS_CALENDAR&horizon=3month&apikey="
+_reports = _page("calendar", _REPORTS)
+_finnhub = _page("general", "https://finnhub.io/api/v1/news?category=general&token=")
+_market = _page("all", "https://api.marketaux.com/v1/news/all?language=en&api_token=")
+_GNEWS = "https://gnews.io/api/v4/top-headlines?category=business&lang=en&apikey="
+_gnews = _page("business", _GNEWS)
 SOURCES = (
     Source("massive", "MASSIVE", PRICE, _massive, _massive_read),
     Source("tiingo", "TIINGO", PRICE, _tiingo, _tiingo_read),
-    Source("eodhd", "EODHD", PRICE, _eodhd, _eodhd_read),
+    Source("eodhd", "EODHD", PRICE, _eodhd, _tiingo_read),
     Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read),
     Source("fred", "FRED", MACRO, _fred, _fred_read),
     Source("bls", "BLS", MACRO, _bls, _bls_read),
     Source("eia", "EIA", MACRO, _eia, _eia_read),
     Source("bea", "BEA", MACRO, _bea, _bea_read),
     Source("finnhub", "FINNHUB", EARNINGS, _earnings, _earnings_read),
-    Source(
-        "alphavantage-earnings",
-        "ALPHAVANTAGE",
-        EARNINGS,
-        _alpha_earnings,
-        _alpha_earnings_read,
-        _csv,
-    ),
-    Source("finnhub-news", "FINNHUB", NEWS, _finnhub_news, _finnhub_news_read),
-    Source("marketaux", "MARKETAUX", NEWS, _marketaux, _marketaux_read),
-    Source("gnews", "GNEWS", NEWS, _gnews, _gnews_read),
+    Source("alphavantage-earnings", "ALPHAVANTAGE", EARNINGS, _reports, _reports_read, _csv),
+    Source("finnhub-news", "FINNHUB", NEWS, _finnhub, _news("finnhub", "datetime", "", "headline")),
+    Source("marketaux", "MARKETAUX", NEWS, _market, _news("marketaux", "published_at", "data")),
+    Source("gnews", "GNEWS", NEWS, _gnews, _news("gnews", "publishedAt", "articles")),
 )
 NAMES = tuple(dict.fromkeys(source.key for source in SOURCES))
 
@@ -297,6 +279,35 @@ def _keep(
                     "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
                     (fact.kind, source.name, fact.subject, fact.at, fact.value),
                 )
+
+
+def _priced(store: sqlite3.Connection, root: Path, day: date) -> tuple[list[Price], list[str]]:
+    """The day's price facts in their lines' currencies: as entered, or, if not entered yet,
+    turned here by the unit the broker lists the line in; and each one refused, by name."""
+    made = store.execute("SELECT 1 FROM sqlite_master WHERE name = 'price'").fetchone()
+    rows = store.execute("SELECT * FROM price WHERE at = ?", (str(day),)) if made else ()
+    entered = {row[:4]: row[4] for row in rows}
+    facts = "SELECT subject, source, at, value FROM fact WHERE kind = ? AND at = ? ORDER BY 1, 2"
+    units = listing.units(root / "desk", day, LINES)
+    priced, refused = list[Price](), list[str]()
+    for fact in store.execute(facts, (PRICE, str(day))):
+        subject, source, at, told = fact
+        unit = entered.get(fact, units.get(subject))
+        close = Decimal(told if A_PRICE.fullmatch(told) else 0)
+        if unit and close:
+            priced.append(Price(subject, source, at, told, unit, close / unit))
+        else:
+            why = "it is no price" if unit else "the broker's unit for the line is not known"
+            refused.append(f"{subject} {at}: {source}'s {told} refused: {why}")
+    return priced, refused
+
+
+def prices(root: Path, day: date) -> tuple[list[Price], list[str]]:
+    """THE ONE READER OF A VENDOR'S PRICE: every second opinion on a day's closes, each in its
+    line's currency, and the refusals by name. Reads only: a missing store is loud."""
+    address = (root / bars.HISTORY).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(address, uri=True, timeout=bars.WAIT)) as store:
+        return _priced(store, root, day)
 
 
 def _disagreements(root: Path, now: datetime) -> list[str]:
@@ -342,16 +353,17 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 failed.append(f"{source.name}: {wait}")
             except HTTPError as refusal:  # its status only: the url holds the key
                 failed.append(f"{source.name}: HTTP {refusal.code}")
-            except (
-                OSError,
-                HTTPException,
-                ValueError,
-                KeyError,
-                TypeError,
-                sqlite3.Error,
-            ) as fault:
+            except (OSError, HTTPException, ValueError, KeyError, TypeError, sqlite3.Error) as err:
                 # the fault's words may hold the address, and so the key: only its kind is told
-                failed.append(f"{source.name}: {type(fault).__name__}")
+                failed.append(f"{source.name}: {type(err).__name__}")
+        try:
+            with named(file, bars.WAIT), store:
+                priced, refused = _priced(store, root, day)
+                rows = [(*one[:5], str(one.close)) for one in priced]
+                store.executemany("INSERT OR IGNORE INTO price VALUES (?, ?, ?, ?, ?, ?)", rows)
+                failed += refused
+        except (bars.StoreWait, ValueError) as fault:  # the facts are kept: `prices` turns them
+            failed.append(f"prices not entered: {fault}")
     failed.extend(_disagreements(root, now))
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
     return int(not kept)
@@ -378,14 +390,9 @@ def _answers(root: Path, kind: str, moment: datetime) -> Iterator[tuple[str, str
             yield name, fetched, fact
 
 
-def _told_by(root: Path, kind: str, moment: datetime) -> Iterator[Fact]:
-    """The facts of `_answers`, alone."""
-    return (fact for _, _, fact in _answers(root, kind, moment))
-
-
 def known(root: Path, symbol: str, moment: datetime) -> tuple[date, ...]:
     """The line's earnings dates as the collector knew them at a moment (BIC-06)."""
-    told = {f.at for f in _told_by(root, EARNINGS, moment) if f.subject == symbol}
+    told = {f.at for _, _, f in _answers(root, EARNINGS, moment) if f.subject == symbol}
     return tuple(sorted(date.fromisoformat(at) for at in told))
 
 
@@ -393,7 +400,8 @@ def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decima
     """A macro series as the collector knew it at a moment (REG-07): each dated value from the
     raw answers fetched at or before then, a revision by the latest such fetch; FRED's '.' (no
     value) is never read, so no zero. A monthly series' 'YYYY-MM' is dated its first day."""
-    held = {f.at: Decimal(f.value) for f in _told_by(root, MACRO, moment) if f.subject == series}
+    facts = (f for _, _, f in _answers(root, MACRO, moment) if f.subject == series)
+    held = {f.at: Decimal(f.value) for f in facts}
     return tuple(
         sorted(
             (date.fromisoformat(f"{at}-01" if len(at) == 7 else at), v) for at, v in held.items()
