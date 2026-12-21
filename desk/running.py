@@ -1,36 +1,31 @@
 """running - THE DESK UNATTENDED, AND RECOVERED AFTER A RESTART. One step (`step`) does
 whatever the desk owes at the moment it is given, each thing once; whoever keeps the desk
 alive asks for a step every few minutes. A step remembers nothing: what is done is on the
-desk's records, what is not is done by the next, so a desk that died restarts by a step.
+records, what is not is done by the next, so a desk that died restarts by a step.
 
 THE CRASH WATCH'S LOOK (watch.look) is made first at every step, whatever the gateway says:
-it halts buying on a crash, and till it has read a venue's first bar it holds that round.
-A look that fails holds every round; the rest is done, and the failure raised after.
+it halts buying on a crash and holds a venue's round till its first bar is read. A look that
+fails holds every round; the rest is done, and the failure raised after.
 
 What a step owes, in this order, and only of a gateway that says it is ready:
 - THE LEDGER brought up to date with the broker's fills, at each step while a market is open.
-- THE KILL SWITCH'S DRILL (`_drill`), once each day (UTC), at its first step with anything
-  below to do: no order goes on a day the switch was not seen to work. A drill that broke a
-  promise fails the step, and the next drills again.
+- THE KILL SWITCH'S DRILL (`_drill`), once a day (UTC): no order goes on a day it failed.
 - THE DAY'S CHECK (clearance.check), from the hour he wakes, and before each round and record.
-  First, orders an order test left resting are cancelled (order_test_leftovers).
-  When it names anything, what a dead desk left at the broker is put right (`recover`) and
-  the account checked again. Still not clean, no order goes, he is told.
+  Test orders left resting are cancelled first; what it names is put right (`recover`)
+  and checked again; not clean, no order goes.
 - THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades: the money
   path's own day (day.trade), on the bars saved before today. The send path asks the broker
-  of every order first, so a round begun twice sends nothing twice; an order refused in it
-  is not sent later.
-- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own: each intraday rule at each whole
-  bar of its span, through the same check, gate, stops and records (none trade yet); with the
-  paper switch (ZOO_ON) the zoo's rules too, one share each, said to be a MACHINERY TEST,
-  NOT EVIDENCE OF AN EDGE (CANON B6, his 22 Nov ruling).
+  of every order first, so a round begun twice sends nothing twice. A store fault in one
+  market's round is told after the others are made; a lost link ends the step.
+- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own: each intraday rule at each
+  whole bar, by the same check, gate, stops and records; with ZOO_ON the zoo's rules too, one
+  share each: a MACHINERY TEST, NOT EVIDENCE OF AN EDGE (CANON B6).
 - THE DAY'S RECORD (day.publish), once every market that traded has its closes kept
-  (keeper.HELD) and the price store has readied the day (else it waits, he is told
-  once); a session the desk missed gets its own first.
+  (keeper.HELD) and the price store has readied the day (else he is told once); a missed
+  session gets its own first.
 
 Then, whatever happened, he is told through the desk's one voice (desk/messenger.py): the
-morning and evening messages, a gateway to look at, his weekly login and each thing on the
-record (`notes`). A step that fails raises to its asker; the next tries again."""
+morning and evening messages, a gateway to look at, his login, each note. A failed step raises."""
 
 from __future__ import annotations
 
@@ -100,8 +95,7 @@ UNASKED = Known(State.UNWELL, gateway.UNWELL.format("the desk's knock on it fail
 
 
 def _collect(desk: Desk, broker: placing.Paper, now: datetime) -> None:
-    """The ledger takes the broker's fills, the day's rates kept first so that a stop sold past
-    the gap limit is found whichever caller reads it, and buying is halted (book.collect)."""
+    """The ledger takes the broker's fills, the day's rates first; may halt buying (collect)."""
     book.record_rates(desk.root, now.date(), desk.rates(now.date()))
     book.collect(desk.root, broker, TRADED, desk.room, lambda n, w: _note(desk.root, now, n, w))
 
@@ -109,9 +103,8 @@ def _collect(desk: Desk, broker: placing.Paper, now: datetime) -> None:
 def _clean(
     desk: Desk, broker: placing.Paper, listings: Mapping[str, Listing | Unlisted], now: datetime
 ) -> bool:
-    """The day's check, run now: is the paper account the desk's book? What it names is put
-    right (recover) and checked again; what it still names he is told, and no order goes.
-    Before it, what an order test left resting is cancelled, and said."""
+    """The day's check: is the paper account the desk's book? What it names is put right
+    (recover) and checked again; what it still names he is told, and no order goes."""
     if left := order_test_leftovers(desk.root, now):
         _note(desk.root, now, "order test leftovers", LEFTOVERS.format("; ".join(left)))
     found = clearance.check(desk.root, now, desk.door).found or ()
@@ -131,8 +124,7 @@ def _clean(
 
 
 def down_since(root: Path, known: Known, now: datetime) -> datetime | None:
-    """When the paper Gateway went down, if it is down (not ready, not its daily restart): the
-    first moment it was found so, kept in a mark at root until it answers again."""
+    """When the paper Gateway went down, if it is: the first moment found so, kept at root."""
     mark = root / DOWN_MARK
     if known.state not in (State.HIS, State.UNWELL):
         mark.unlink(missing_ok=True)
@@ -143,10 +135,8 @@ def down_since(root: Path, known: Known, now: datetime) -> datetime | None:
 
 
 def _owed(desk: Desk, now: datetime) -> list[date]:
-    """The sessions whose record is owed now, oldest first: each since the last record (with
-    none yet, since the ledger's first fill, or today), today's only once every venue that
-    traded today is past its auction and the price store's door serves it (desk.held): a
-    store not yet readied leaves the record owed, and he is told once what it lacks."""
+    """The sessions whose record is owed, oldest first: each since the last record, today's only
+    once every venue that traded is past its auction and the store serves it (desk.held)."""
     root, today = desk.root, now.date()
     kept = day.records(root)
     first = min((fill.day for fill in book.fills(root)), default=today)
@@ -167,9 +157,8 @@ def _owed(desk: Desk, now: datetime) -> list[date]:
 
 
 def _drill(root: Path, now: datetime) -> None:
-    """THE DAY'S DRILL of the kill switch (kill.drill), unless one made today is on its
-    record (the desk unattended asks for today's own). One that broke a promise is that
-    error, in his words."""
+    """THE DAY'S DRILL of the kill switch (kill.drill), unless today's is on its record; a
+    drill that broke a promise is that error, in his words."""
     if (Switch.DRILLED, now.date()) not in {(to, at.date()) for at, to, _ in book.switch(root)}:
         try:
             kill.drill(root, now)
@@ -178,9 +167,8 @@ def _drill(root: Path, now: datetime) -> None:
 
 
 def _stand(root: Path, broker: placing.Paper, now: datetime) -> None:
-    """The step's first duties at a ready gateway: a halt in force (the look's or his) takes
-    the working buys down, then the day's drill. A cancel the broker refuses is told, naming the
-    orders refused and those that ended, and the drill still runs."""
+    """The step's first duties: a halt in force takes the working buys down (a refused cancel
+    is told, naming the orders), then the day's drill."""
     if halt.in_force(root) and (answer := broker.cancel_answer()).why:
         _note(
             root,
@@ -197,9 +185,21 @@ def _paper(desk: Desk, listings: Mapping[str, Listing | Unlisted], now: datetime
 
 
 def _listed(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
-    """Each line the master trades (lines.TRADED) as the paper broker lists it today, so an order
-    on any of them can be placed."""
+    """Each line the master trades (lines.TRADED) as the paper broker lists it today."""
     return listing.kept(desk.root, now, TRADED, desk.door)
+
+
+def _made(
+    desk: Desk, broker: placing.Paper, due: list[str], now: datetime, placed: list[book.Sent]
+) -> sqlite3.Error | None:
+    """Each due market's round; a store fault is returned to be told, a lost link raises."""
+    stuck = None
+    for venue in due:
+        try:
+            rounds._round(desk, broker, venue, now, step=placed)
+        except sqlite3.Error as failed:
+            stuck = stuck or failed
+    return stuck
 
 
 def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
@@ -229,8 +229,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         if sold := goflat.step(root, broker, desk.room, now, sell=sound):
             _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
     placed: list[book.Sent] = []  #: the step's one round list: at most paper.MAX_ORDERS sends
-    for venue in due:
-        rounds._round(desk, broker, venue, now, step=placed)
+    stuck = _made(desk, broker, due, now, placed)
     for venue, symbols in again.items():  #: once more, the same check, gate and send
         rounds._round(desk, broker, venue, now, symbols, placed)
     for venue in live:  #: the intraday rounds, after the day's own, their orders due today
@@ -238,6 +237,8 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     for on in owed:  #: a missed session's rates are kept first, as its own day would have
         book.record_rates(root, on, desk.rates(on))
         day.publish(root, desk.held(on + DAY)[0], broker, desk.room, on)
+    if stuck:
+        raise stuck
 
 
 def _say(desk: Desk, now: datetime, known: Known) -> None:
