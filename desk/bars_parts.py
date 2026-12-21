@@ -20,7 +20,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from statistics import median_low
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from desk import venues
 from desk.bars_schema import SCHEMA
@@ -143,18 +143,76 @@ class StoreWait(sqlite3.OperationalError):
     """A wait for a store's lock reached its limit: the waiter, the database, the seconds."""
 
 
-def _tag(file: Path) -> Path:
-    """The tag a job leaves beside a database it holds, cleared before it lets go."""
-    return file.with_name(file.name + ".holder")
+def _tag(file: Path, kind: str = "holder") -> Path:
+    """The tag a job leaves beside a database it holds, cleared before it lets go; the one it
+    leaves as it closes the store (`Store.close`) is a file of its own, never the holder's."""
+    return file.with_name(f"{file.name}.{kind}")
 
 
 def holder(file: Path) -> str:
-    """Who the tag beside a database says holds it, or that none is tagged."""
+    """Who the tags beside a database say holds it, the writer before the job closing it, or
+    that none is tagged."""
+    for kind in ("holder", "closer"):
+        with suppress(FileNotFoundError), _tag(file, kind).open(encoding="utf-8") as tag:
+            if words := tag.readline().strip():
+                return words
+    return "holder unknown"
+
+
+def _me(doing: str) -> str:
+    return f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} {doing}"
+
+
+def _refused(refusal: sqlite3.OperationalError) -> str:
+    """SQLite's words, and the kind of hold where it says one: SQLITE_BUSY_RECOVERY is another
+    opener reading back the log of a job that was killed, a hold no tag can name."""
+    kind = getattr(refusal, "sqlite_errorname", None) or "SQLITE_BUSY"
+    return f"{refusal}" if kind in ("SQLITE_BUSY", "SQLITE_ERROR") else f"{refusal}, {kind}"
+
+
+#: the bytes of a write-ahead log its closer empties first: SQLite's own checkpoint mark (1,000
+#: pages); under it a log is a moment's copy
+LOG = 4 << 20
+
+
+class Store(sqlite3.Connection):
+    """A connection to a store's database that never leaves the log to SQLite's own last close
+    (RB-357). The last to close a store in WAL mode copies the whole log into it and holds the
+    FILE as it does: every opener, a read-only one too, is told 'database is locked', and the
+    round's tag has gone by then (21 December 02:55: three jobs in one second, 'holder unknown').
+    SQLite copies the log at each commit too, but never past a read still open (the audit's, the
+    greenkeeper's), so it is long exactly when a long read ends, and the reader may close last.
+    So a long log is copied first as SQLite's PASSIVE checkpoint does it, readers and writers
+    going on beside it, and what is left to the close is tagged with who closes."""
+
+    def __init__(self, database: Path, *given: Any, **named: Any) -> None:
+        super().__init__(database, *given, **named)
+        self.file = database
+
+    def close(self) -> None:
+        if not _long(self.file):
+            super().close()
+            return
+        with suppress(sqlite3.Error):  # a store this cannot copy is closed as it always was
+            if self.in_transaction:
+                self.rollback()
+            self.execute("PRAGMA wal_checkpoint(PASSIVE)")
+        tag = _tag(self.file, "closer")
+        with suppress(OSError):  # a courtesy to the next waiter, as `holding`'s is
+            tag.write_text(_me("closing it, its log copied in"), encoding="utf-8")
+        try:
+            super().close()
+        finally:
+            with suppress(OSError):
+                tag.unlink(missing_ok=True)
+
+
+def _long(file: Path) -> bool:
+    """Whether the database's write-ahead log is over LOG bytes."""
     try:
-        with _tag(file).open(encoding="utf-8") as tag:
-            return tag.readline().strip() or "holder unknown"
-    except FileNotFoundError:
-        return "holder unknown"
+        return file.with_name(file.name + "-wal").stat().st_size > LOG
+    except OSError:  # no log: nothing to copy
+        return False
 
 
 @contextmanager
@@ -168,10 +226,11 @@ def holding(
     try:
         take()
     except sqlite3.OperationalError as refusal:
-        raise StoreWait(f"{file}: {what}: {refusal} (held by: {holder(file)})") from refusal
-    words = f"pid {os.getpid()} job {Path(sys.argv[0]).stem or 'unknown'} source {source}"
+        raise StoreWait(
+            f"{file}: {what}: {_refused(refusal)} (held by: {holder(file)})"
+        ) from refusal
     with suppress(OSError):  # a courtesy to the next waiter: the lock holds without it
-        _tag(file).write_text(words, encoding="utf-8")
+        _tag(file).write_text(_me(f"source {source}"), encoding="utf-8")
     try:
         yield
     finally:
@@ -194,5 +253,5 @@ def named(file: Path, seconds: float) -> Iterator[None]:
         waiter = f"pid {os.getpid()} ({Path(sys.argv[0]).name or 'python'})"
         raise StoreWait(
             f"{waiter} waited {seconds} seconds for {file}, held by another "
-            f"({holder(file)}): {refusal}"
+            f"({holder(file)}): {_refused(refusal)}"
         ) from refusal

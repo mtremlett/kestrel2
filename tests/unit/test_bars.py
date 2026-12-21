@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, bars_read, bars_schema
+from desk import audit, bars, bars_parts, bars_read, bars_schema
 from desk.bars import Five, Source
 from desk.bars_form import form
 from desk.bars_schema import MARK_ALL
@@ -778,3 +778,63 @@ def test_a_store_whose_bar_table_has_drifted_is_refused_by_name_before_a_round_b
         one.execute("ALTER TABLE bar DROP COLUMN volume")
     with pytest.raises(ValueError, match=rf"{history.name}.*volume"), bars.writing(store):
         pass
+
+
+def test_the_last_to_close_a_store_copies_its_long_log_in_beside_every_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """21 December, 02:55: three jobs in one second were told 'database is locked (holder
+    unknown)', a read-only one among them. A read left open keeps SQLite from copying the log at a
+    commit, and the last to close then copies it all, holding the file from everyone."""
+    monkeypatch.setattr(bars_parts, "LOG", 64 << 10)
+    store = tmp_path / bars.HISTORY
+    tagged: list[str] = []
+    write = Path.write_text
+
+    def seen(path: Path, words: str, **how: str) -> int:
+        tagged.extend([words] if path.name.endswith(".closer") else [])
+        return write(path, words, **how)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "write_text", seen)
+    with closing(sqlite3.connect(store, isolation_level=None)) as beside:  # so none here is last
+        beside.execute("PRAGMA journal_mode = WAL")
+        beside.execute("CREATE TABLE pad (words TEXT)")
+        reader = bars.opened(store, reader=True)
+        reader.execute("BEGIN")
+        assert reader.execute("SELECT count(*) FROM pad").fetchone() == (0,)
+        beside.execute("INSERT INTO pad VALUES (?)", ("x" * (1 << 20),))
+        beside.execute("PRAGMA wal_checkpoint(PASSIVE)")
+        assert store.stat().st_size < 1 << 20  # the open read keeps the log from being copied
+        reader.close()
+        assert store.stat().st_size > 1 << 20  # copied before the close, no lock on the file
+        assert beside.execute("SELECT count(*) FROM pad").fetchone() == (1,)
+    assert tagged == [
+        f"pid {os.getpid()} job {Path(sys.argv[0]).stem} closing it, its log copied in"
+    ]
+    assert bars.holder(store) == "holder unknown"  # the tag went with the close
+
+
+def test_a_wait_for_a_store_being_closed_names_who_closes_it_to_the_audit_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bars, "WAIT", 0.01)
+    monkeypatch.setattr(audit, "WAIT", 0.01)
+    live = tmp_path / bars.LIVE
+    with bars.writing(live) as round_:
+        round_.days(US, [])
+        round_.five(US, [])
+    store = bars.files(live)[bars.DAILY]
+    with closing(sqlite3.connect(store, isolation_level=None)) as last:
+        last.execute("PRAGMA locking_mode = EXCLUSIVE")  # as SQLite's own last close holds it
+        last.execute("BEGIN IMMEDIATE")
+        store.with_name(store.name + ".closer").write_text("pid 7 job greenkeeper closing it")
+        for ask in (lambda: bars.opened(store), lambda: audit.audit(live)):
+            with pytest.raises(bars.StoreWait, match=r"held by another \(pid 7 job greenkeeper"):
+                ask()
+
+
+def test_the_wait_names_a_killed_jobs_log_being_read_back() -> None:
+    refusal = sqlite3.OperationalError("database is locked")
+    assert bars_parts._refused(refusal) == "database is locked"
+    refusal.sqlite_errorname = "SQLITE_BUSY_RECOVERY"
+    assert bars_parts._refused(refusal) == "database is locked, SQLITE_BUSY_RECOVERY"

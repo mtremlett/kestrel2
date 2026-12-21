@@ -33,12 +33,14 @@ from typing import Any
 
 from desk import bars_read
 from desk.bars_form import barred, entered, restated
-from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, drifted, named
+from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, drifted
 from desk.bars_parts import READ as READ
+from desk.bars_parts import Store as Store
 from desk.bars_parts import StoreWait as StoreWait
 from desk.bars_parts import checked as checked
 from desk.bars_parts import holder as holder
 from desk.bars_parts import holding as holding
+from desk.bars_parts import named as named
 from desk.bars_read import HISTORY as HISTORY
 from desk.bars_read import LIVE as LIVE
 from desk.bars_read import OFF_IBKR as OFF_IBKR
@@ -76,7 +78,7 @@ def opened(file: Path, reader: bool = False) -> sqlite3.Connection:
     marked days alone: keeper_live.roll). A reader's writes nothing and takes no write lock, so
     it reads at once whoever holds or migrates the store (WAL never makes a reader wait), unless
     the store lacks a table the read itself goes through: only then does it gain them."""
-    one = sqlite3.connect(file, timeout=WAIT, isolation_level=None)
+    one = sqlite3.connect(file, timeout=WAIT, isolation_level=None, factory=Store)
     try:
         with named(file, WAIT):
             names = {name for (name,) in one.execute("SELECT name FROM sqlite_master")}

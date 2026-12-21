@@ -582,7 +582,7 @@ def roll(hot: Path, since: datetime = EPOCH) -> str:
         with closing(bars.opened(file)):
             pass
     rows: list[Any] = []
-    with closing(sqlite3.connect(long, timeout=bars.WAIT)) as dst:
+    with closing(sqlite3.connect(long, timeout=bars.WAIT, factory=bars.Store)) as dst:
         if dst.execute(bars.MADE).fetchone() is None:  # a first roll makes the long database
             with dst:
                 for table in bars.SCHEMA:
