@@ -45,3 +45,22 @@ def test_only_the_writers_read_prices_from_outside_the_two_databases() -> None:
 
 def test_every_writer_exists() -> None:
     assert sorted(w for w in WRITERS if not (ROOT / w).is_file()) == []
+
+
+#: The collector's facts read by their table: a vendor's price there is in the vendor's own unit.
+FACTS = re.compile(r"\b(FROM|JOIN|INTO)\s+(fact|price)\b", re.IGNORECASE)
+
+
+def test_a_vendors_price_is_read_only_through_the_reader_that_knows_its_unit() -> None:
+    """Pounds and pence, once and for all (RB-362): a vendor's price leaves the collector by
+    `collector.prices` alone, in its line's currency. Any other line that reads the table of facts
+    names another kind of fact on it, and none reads the table of prices."""
+    strays = [
+        f"{name}:{number}: {line.strip()}"
+        for folder in ("desk", "lab")
+        for path in sorted((ROOT / folder).rglob("*.py"))
+        if (name := path.relative_to(ROOT).as_posix()) != "desk/collector.py"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if FACTS.search(line) and "kind = 'macro'" not in line
+    ]
+    assert not strays, f"a vendor's price read with no unit: {strays}. Use collector.prices."

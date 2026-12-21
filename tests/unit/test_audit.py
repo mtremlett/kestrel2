@@ -89,7 +89,7 @@ def test_a_canary_close_in_pence_is_read_in_the_unit_the_broker_lists_its_line_i
 ) -> None:
     """21 Dec 2026: SGLN's 5534 pence beside the store's 55.39 pounds halted buying. By the
     broker's kept unit it agrees, as VUAG in pounds does; a store a hundred times out, a pounds
-    line told in pence, or a pence line with no kept unit stays RED."""
+    line told in pence stays RED, and with no kept unit a price is refused by name, RED too."""
     kept = tmp_path / "desk" / listing.KEPT / "2026-12-08.json"
     kept.parent.mkdir(parents=True)
     row = {"contract": "1", "exchange": "LSEETF", "steps": [["0", "0.01"]]}
@@ -117,7 +117,9 @@ def test_a_canary_close_in_pence_is_read_in_the_unit_the_broker_lists_its_line_i
     kept.unlink()
     with closing(sqlite3.connect(tmp_path / bars.HISTORY)) as db, db:
         db.execute("UPDATE fact SET value = '5534' WHERE subject = 'SGLN'")
-    with pytest.raises(audit.Broken, match=r"^canary RED: SGLN 2026-12-08 store 55\.39"):
+    with pytest.raises(
+        audit.Broken, match=r"^canary RED: SGLN 2026-12-08: tiingo's 5534 refused: "
+    ):
         audit.canary(tmp_path, DAY)
 
 

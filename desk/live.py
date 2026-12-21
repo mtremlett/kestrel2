@@ -12,13 +12,14 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from desk import bars, listing, paper, venues
 from desk.bars import Five
+from desk.history import scaled
 from desk.lines import POLLED_LINES, TRADED, Line
 from desk.spans import Timed
 
@@ -149,15 +150,8 @@ def _asker(
             got = _answered(line, one, mine, size, newest, history or newest, reach(line, now))
         finally:
             free.put(mine)
-        scale = one.magnifier
         out = tuple(
-            replace(
-                b,
-                open=b.open / scale,
-                high=b.high / scale,
-                low=b.low / scale,
-                close=b.close / scale,
-            )
+            scaled(b, one.magnifier)
             for b in got
             if b.start + size.bar <= now
             and (session := venues.open_at(line.venue, b.start))
