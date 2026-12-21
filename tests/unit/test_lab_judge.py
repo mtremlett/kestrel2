@@ -220,7 +220,7 @@ def test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny() -> Non
     weights[1:8, 0], weights[2:11, 1], sat[3, 0], closes[3, 0], splits[5, 1] = 4000, 4000, 0, 1, 2
     final = [judge_final.Final(v, (), None) for v in _V]  #: line 0 shut on day 3, line 1 split
     got = [judge.sent_on(f, closes, weights, f.verdict.name.lower, sat, splits) for f in final]
-    assert got == ["passed", "paper_trial", None]
+    assert got == ["passed", "paper_trial", None, None]  #: refused, and unproven: sent nowhere
     for left in ({"costs": judge_book.Costs(0, 0, 0)}, {"desk_charged": False}):
         with pytest.raises(ValueError, match="day 1: the ladder's .*p, the desk's .*p, 11 of 12"):
             judge.sent_on(
