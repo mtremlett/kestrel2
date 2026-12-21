@@ -161,10 +161,12 @@ def test_the_brokers_own_words_of_an_order_are_kept_beside_its_times(tmp_path: P
     for said in (state, state, [*state[:2], "Submitted", *state[3:10], "", "0"]):
         at.heed(said)
     at.heed(["3", "40", "Inactive", *state[3:]])
+    at.heed(["4", "2", "40", "201", "another order's refusal"])
+    at.heed(["4", "2", "-1", "2104", "a price farm's news, no order's"])
     at.heed(["4", "2", "41", "399", "Order held until the market opens"])
     at.keep(tmp_path, "one-VUSA")
     with (tmp_path / order_times.WORDS).open(encoding="utf-8") as file:
         kept = [(row[0], row[2]) for row in csv.reader(file)]
-    words = ("PreSubmitted locate", "Submitted", "41 399 Order held until the market opens")
+    words = ("PreSubmitted locate", "Submitted", "399 Order held until the market opens")
     assert kept == [("one-VUSA", said) for said in words]
     assert [event for event, _, _ in _rows(tmp_path)] == ["sent", "accepted"]

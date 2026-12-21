@@ -20,8 +20,7 @@ FILLED_SHARES = 19  #: where a fill message names its size
 
 
 class Times:
-    """The events of one order, as they happen: sent, accepted (the first time only), each
-    fill, cancelled. Rows are (event, UTC moment, shares or an empty word)."""
+    """One order's events, as they happen. Rows: (event, UTC moment, shares or an empty word)."""
 
     def __init__(self, clock: Callable[[], datetime], client: int) -> None:
         self._clock, self._client = clock, str(client)
@@ -42,9 +41,10 @@ class Times:
         """Take down what a message of the gateway says of the order, if it does."""
         if self._number is None:
             return
-        if (news := fields[0] == paper.NEWS) or fields[:2] == [paper.STATUS, self._number]:
-            told = fields[2:5] if news else fields[2:3] + fields[10:11]
-            self.words.setdefault(" ".join(told).strip(), self._clock().isoformat())
+        news = fields[0] == paper.NEWS and fields[2:3] == [self._number]
+        if news or fields[:2] == [paper.STATUS, self._number]:
+            told = " ".join(fields[3:5] if news else fields[2:3] + fields[10:11]).strip()
+            self.words.setdefault(told, self._clock().isoformat(timespec="milliseconds"))
         if fields[0] == paper.STATUS and len(fields) == 12 and fields[1] == self._number:
             first = all(event != "accepted" for event, _, _ in self.rows)
             if fields[9] == self._client and fields[2] in reports.HELD and first:
