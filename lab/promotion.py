@@ -81,7 +81,7 @@ from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
 from lab import basket, judge_catalogue, ladder_sets, trials
-from lab.judge_final import VERDICTS, passed_strategies
+from lab.judge_final import VERDICTS, passed_strategies, trial_sizes
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
@@ -214,6 +214,45 @@ def named(plan: str) -> dict[str, tuple[date, Kill]]:
             raise ValueError(f"{rule}: named twice in the plan, or no strategy of the desk's")
         found[rule] = date.fromisoformat(day), Kill(Decimal(fall), int(losers))
     return found
+
+
+@dataclass(frozen=True)
+class Trial:
+    """A strategy the new ladder put on paper trial: its own small line, apart from the desk's
+    rules, at the size its survival rung named. Never a graduate, never counted as passed."""
+
+    rule: str
+    size: float
+    declared: date
+    kill: Kill
+
+    @property
+    def strategy(self) -> str:
+        """Its name on the book: its own line."""
+        return INC + self.rule
+
+
+TRIAL = re.compile(
+    r"\{incubate: (\w+(?:[ -]\w+)*(?:\[\w+=[\w.]+\])?); "
+    r"declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"
+)
+
+
+def on_trial(plan: str, home: Path) -> tuple[Trial, ...]:
+    """The strategies the plan names for trial (`{incubate: ...}`, kill condition written first),
+    each on its newest kept PAPER TRIAL answer: one without it is refused by name."""
+    sizes, trials_, seen = trial_sizes(home / VERDICTS), [], set[str]()
+    for meant in re.findall(r"\{incubate:[^}]*\}", plan):
+        if not (said := TRIAL.fullmatch(meant)):
+            raise ValueError(f"{meant}: a trial is named as {TRIAL.pattern}")
+        rule, day, fall, losers = said.groups()
+        if rule in seen or rule not in sizes:
+            raise ValueError(f"{rule}: named twice, or its newest answer is no paper trial")
+        seen.add(rule)
+        trials_.append(
+            Trial(rule, sizes[rule], date.fromisoformat(day), Kill(Decimal(fall), int(losers)))
+        )
+    return tuple(trials_)
 
 
 def graduate(plan: str, row: Mapping[str, Any], register: int) -> Candidate:
