@@ -1,4 +1,4 @@
-"""RB-382: a paper trial by a strategy's own merit gets a ticket of one share a line; no other
+"""RB-382 and RB-407: every paper trial gets a ticket of one share a line; no other
 answer short of a pass gets one, and nothing does under a halt or a NO-GO pre-flight."""
 
 from __future__ import annotations
@@ -88,10 +88,9 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
 @pytest.mark.parametrize(
     ("verdict", "refused", "luck"),
     [
-        (Verdict.PAPER_TRIAL, ("luck",), 3.15),  #: short of its own mark
-        (Verdict.PAPER_TRIAL, ("survival",), 4.5),
-        (Verdict.PAPER_TRIAL, ("walk",), 4.5),
-        (Verdict.PAPER_TRIAL, ("luck", "survival"), 3.5),
+        (Verdict.REFUSED, ("luck",), 1.99),  #: under the trial's floor
+        (Verdict.REFUSED, ("survival",), 4.5),  #: no size keeps it inside the limit
+        (Verdict.REFUSED, ("market",), 4.5),
         (Verdict.REFUSED, ("costs",), 4.5),
         (Verdict.UNPROVEN, (), 4.5),
         (Verdict.UNPROVEN, ("luck",), 3.5),
@@ -107,6 +106,21 @@ def test_any_other_answer_gets_no_ticket(
     _answer(tmp_path, verdict, refused, luck)
     assert judge_trial.on_trial(tmp_path) == judge_trial.passed(tmp_path) == ()
     _none(tmp_path, "no pass and no trial")
+
+
+@pytest.mark.parametrize(
+    ("refused", "luck"),
+    [(("luck",), 2.0), (("survival",), 4.5), (("chance",), 4.5), (("luck", "survival"), 2.5)],
+)
+def test_luck_and_survival_set_the_size_of_a_paper_trial_and_never_more_than_one_share(
+    tmp_path: Path, refused: tuple[str, ...], luck: float
+) -> None:
+    """His 21 Dec rulings (RB-407 a and b): a strategy they refuse buys one share a line where a
+    pass would buy more, and is never told as passed."""
+    _count(tmp_path)
+    _answer(tmp_path, Verdict.PAPER_TRIAL, refused, luck)
+    assert judge_trial.passed(tmp_path) == ()
+    assert [o.quantity for o in _make(tmp_path)] == [1, 1]
 
 
 @pytest.mark.parametrize("verdict", [Verdict.PASSED, Verdict.PAPER_TRIAL])

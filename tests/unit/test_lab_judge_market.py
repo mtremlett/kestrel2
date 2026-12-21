@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from math import floor, sqrt
+from statistics import pstdev
 
 import numpy as np
 import pytest
 
 from lab import judge_book, judge_market
 
-N = 300
+N = 600
 
 
 def _world(seed: int) -> tuple[list[float], list[float], list[list[float]], list[tuple[int, int]]]:
@@ -18,7 +19,7 @@ def _world(seed: int) -> tuple[list[float], list[float], list[list[float]], list
     rng = np.random.default_rng(seed)
     market = rng.normal(0.0003, 0.01, N)
     book = 0.5 * market + rng.normal(0.0004, 0.005, N)
-    spans = [(0, N - 1), (60, N - 1), (120, 250)]
+    spans = [(0, N - 1), (60, N - 1), (120, 500)]
     lines = []
     for first, _ in spans:
         row = 0.8 * market + rng.normal(0.0002, 0.006, N)
@@ -53,8 +54,23 @@ def _separate(world: tuple, judged_only: bool = True) -> tuple[float, float, flo
         on = [
             r[t] for r, (a, z) in zip(lines, spans, strict=True) if a <= t <= z or not judged_only
         ]
-        rest.append(book[t] - sum(on) / len(on))
-    return link, _errors([b - link * m for b, m in zip(book, market, strict=True)]), _errors(rest)
+        rest.append(sum(on) / len(on))
+    return (
+        link,
+        _errors([b - link * m for b, m in zip(book, market, strict=True)]),
+        _errors(_equal(book, rest)),
+    )
+
+
+def _equal(book: list[float], holding: list[float]) -> list[float]:
+    """The book less the holding, the riskier of the two mixed with cash to the other's risk, by
+    the 252 days before each day."""
+    out = []
+    for t in range(252, len(book)):
+        mine, theirs = pstdev(book[t - 252 : t]), pstdev(holding[t - 252 : t])
+        least = min(mine, theirs)
+        out.append(book[t] * least / mine - holding[t] * least / theirs)
+    return out
 
 
 def _read(world: tuple, judged_only: bool = True) -> judge_market.Read:  # type: ignore[type-arg]
@@ -103,3 +119,60 @@ def test_a_read_that_cannot_be_made_or_a_line_off_the_books_days_is_named() -> N
         judge_market.read(book, moving, [judge_market.Line(np.zeros(N), 5, N - 1)])
     with pytest.raises(ValueError, match="line 0"):
         judge_market.read(book, moving, [judge_market.Line(np.zeros(N - 1), 0, N - 2)])
+
+
+DAYS = 5040  #: twenty years
+
+
+def _asked(book: np.ndarray, holding: np.ndarray) -> judge_market.Read | judge_market.Nothing:  # type: ignore[type-arg]
+    """A book beside a holding that is both its market and its one line."""
+    line = judge_market.Line(holding, 0, len(holding) - 1)
+    return judge_market.read(judge_book.Book((), book), holding, [line])
+
+
+def _rising(seed: int) -> np.ndarray:  # type: ignore[type-arg]
+    """A holding's days over cash: a yearly Sharpe of about 0.8 at 16% risk."""
+    return np.asarray(np.random.default_rng(seed).normal(0.0005, 0.01, DAYS))
+
+
+@pytest.mark.parametrize("exposure", [0.1, 0.5, 1.0, 2.0, 3.0])
+def test_the_holding_at_any_steady_exposure_comes_out_at_nothing(exposure: float) -> None:
+    """Held beside cash or with borrowed money: nothing left; after any charge, below nothing."""
+    for seed in range(5):
+        holding = _rising(seed)
+        assert isinstance(_asked(exposure * holding, holding), judge_market.Nothing)
+        charged = _asked(
+            exposure * holding - 0.00002 * (np.arange(DAYS) % 21 == 0), holding
+        )  #: two hundredths of a hundredth a month
+        assert isinstance(charged, judge_market.Read)
+        assert charged.after_lines_errors < 0
+
+
+def test_a_steadier_book_with_true_skill_stands_and_one_with_none_does_not() -> None:
+    """At half the holding's risk a yearly Sharpe of 2 earns about what the holding does, and
+    stands; with no edge, or the holding's own Sharpe, none of 20 does."""
+    stood = {0.0: 0, 0.8: 0, 2.0: 0}
+    for sharpe in stood:
+        for seed in range(20):
+            own = np.random.default_rng([seed, 1]).normal(sharpe * 0.005 / 252**0.5, 0.005, DAYS)
+            got = _asked(own, _rising(seed))
+            assert isinstance(got, judge_market.Read)
+            stood[sharpe] += got.after_lines_errors >= 2.0
+    assert stood[2.0] >= 16
+    assert stood[0.0] == 0
+    assert stood[0.8] <= 2
+
+
+def test_the_scale_of_a_day_reads_only_the_days_before_it() -> None:
+    """Later days changed, no earlier day's comparison moves; days before the book first moves and
+    the year that sets its scale are not judged."""
+    rng = np.random.default_rng(3)
+    holding, book = _rising(3), rng.normal(0.0002, 0.005, DAYS)
+    book[:300] = 0.0
+    kept = judge_market.at_equal_risk(book, holding)
+    assert len(kept) == DAYS - 300 - judge_market.SCALE_DAYS
+    later, wild = book.copy(), holding.copy()
+    later[3000:] *= 7
+    wild[3000:] *= 3
+    cut = 3000 - 300 - judge_market.SCALE_DAYS
+    assert np.array_equal(judge_market.at_equal_risk(later, wild)[:cut], kept[:cut])

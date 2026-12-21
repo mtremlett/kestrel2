@@ -1,15 +1,14 @@
 """judge_trial - WHO MAY HAVE A PAPER TICKET, AND AT WHAT SIZE: `passed` at the desk's own size, and
 `on_trial` at one share a line, a machinery test like the zoo.
 
-On trial (RB-382, his 21 Dec words in docs/DECISIONS.md) is a kept answer PAPER TRIAL that luck
-alone refused, its luck figure at or over the strategy's own mark and short only of the one raised
-by how many rules were tried. A paper trial the walk or survival refused, or one short of its own
-mark, is told as before and gets no ticket. Both read an answer only from the ladder as it is now,
-its pass rates counted; no mark and no verdict is made here."""
+On trial is every kept answer PAPER TRIAL (his 21 Dec rulings, RB-407 in docs/DECISIONS.md: "luck
+sets paper size not entry", survival the size "for one-share paper trials"): luck or chance short of
+its mark but over the trial's floor, or survival refusing at a size it names. One share a line, and
+nothing larger until every rung, survival with them, passes. Both read an answer only from the
+ladder as it is now, its pass rates counted; no mark and no verdict is made here."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -43,15 +42,6 @@ def passed(data: Path) -> tuple[str, ...]:
     return tuple(_said(data, judge_final.Verdict.PASSED))
 
 
-def _own_merit(rungs: Mapping[str, Any]) -> bool:
-    """Luck alone refused, at a figure that clears the strategy's own mark."""
-    if [name for name, answer in rungs.items() if not answer[0]] != [judge_final.LUCK]:
-        return False
-    figure = rungs[judge_final.LUCK][1]
-    return figure is not None and float(figure) >= OWN_MARK
-
-
 def on_trial(data: Path) -> tuple[str, ...]:
-    """The strategies on paper trial by their own merit: one share a line."""
-    trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
-    return tuple(name for name, row in trial.items() if _own_merit(row["rungs"]))
+    """The strategies on paper trial: one share a line."""
+    return tuple(_said(data, judge_final.Verdict.PAPER_TRIAL))

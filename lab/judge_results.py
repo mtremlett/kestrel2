@@ -29,6 +29,8 @@ from lab import (
     judge_rung_chance,
     judge_rung_command,
     judge_rung_crash,
+    judge_rung_market,
+    judge_rung_recent,
     judge_rung_stress,
     judge_years,
 )
@@ -105,15 +107,25 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 
 
 def _market(h: Holdings, marks: Marks) -> Figure:
-    """The lower of what is left after the market's share and after every fund held equally."""
-    moves = h.closes[1:] / h.closes[:-1] - 1
-    over = moves - moves[:, -1:]
-    lines = [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
-    own = judge_book.Book((), h.own_book()[0].returns[1:])
-    got = judge_market.read(own, over[:, 0], lines)
+    """The lower of what is left after the market's share and beside every fund held equally at the
+    same risk."""
+    got = judge_rung_market.beside(h.own_book()[0], h.closes)
     if not isinstance(got, judge_market.Read):
         return None, marks["left"]
     return float(min(got.after_market_errors, got.after_lines_errors)), marks["left"]
+
+
+def _recent(h: Holdings, marks: Marks) -> Figure:
+    """How far past the nearest plain yardstick; or, when that is what refuses, how far from the
+    years before, or how many of the last five years were up."""
+    got = judge_rung_recent.own(h)
+    if got is None:
+        return None, marks["up"]
+    if got.up < marks["up"]:
+        return float(got.up), marks["up"]
+    if got.changed is None or got.changed <= marks["same"]:
+        return got.changed, marks["same"]
+    return got.plain, marks["plain"]
 
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
@@ -138,6 +150,7 @@ RUNG_FIGURES: dict[str, Callable[[Holdings, Marks], Figure]] = {
     "command": _command,
     "chance": _chance,
     "market": _market,
+    "recent": _recent,
     "crash": _crash,
 }
 RUNG_WORDS = {
@@ -148,10 +161,11 @@ RUNG_WORDS = {
     "survival": "errors, at least",
     "stress": "worst five-day fall held, at most",
     "alive": "funds that stopped moving, at most",
-    "walk": "errors on years not chosen on, at least",
+    "walk": "errors after the fifth year, told alone where nothing was chosen, beside",
     "command": "funds refused, at most",
     "chance": "share of shuffled histories beaten, over",
     "market": "errors left beyond the market, at least",
+    "recent": "errors past the plain yardsticks, or what refused of the last five years, at least",
     "crash": "worst fall in a named crash, at most",
 }
 

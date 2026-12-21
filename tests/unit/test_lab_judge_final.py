@@ -43,13 +43,15 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
     refusing rung; a silent rung a named fault; one planted market through every rung."""
     assert final(NAMES, _all()) == (Verdict.PASSED, (), 0.25)
     trial = final(NAMES, _all(luck=Said(False, 2.5, 3.16)))
-    assert trial == (Verdict.PAPER_TRIAL, ("luck",), 0.25)
+    part = judge_final.weight(Said(False, 2.5, 3.16))  #: his 21 Dec "luck sets paper size"
+    assert 0.1 < part < 1
+    assert trial == (Verdict.PAPER_TRIAL, ("luck",), 0.25 * part)
     low = final(NAMES, _all(luck=Said(False, 1.9, 3.16)))
     assert low.verdict is Verdict.REFUSED and low.refused == ("luck",)
     stopped = final(NAMES, _all(luck=Said(False, 4.0, 3.16)))
     assert stopped.verdict is Verdict.REFUSED  # too good: stopped, never a trial
     two = final(NAMES, _all(luck=Said(False, 2.5, 3.16), years=Said(False)))
-    assert two == (Verdict.REFUSED, ("luck", "years"), 0.25)
+    assert two == (Verdict.REFUSED, ("luck", "years"), 0.25 * part)
     none = final(NAMES, _all(survival=Said(False)))
     assert none == (Verdict.REFUSED, ("survival",), None)
     silent = _all()
@@ -69,6 +71,7 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
         "command",
         "chance",
         "market",
+        "recent",
     }
     assert set(said) == names
     assert said["luck"].figure is not None and said["survival"].size is not None
@@ -157,10 +160,12 @@ def test_a_book_only_luck_refuses_at_a_figure_from_two_to_its_mark_is_given_the_
     base["survival"] = Said(True, size=0.25)
     for fig in (2.0, 2.9):
         said = {**base, "luck": Said(False, fig, 3.16)}
-        assert final(names, said) == (Verdict.PAPER_TRIAL, ("luck",), 0.25)
+        part = judge_final.weight(said["luck"])
+        assert final(names, said) == (Verdict.PAPER_TRIAL, ("luck",), 0.25 * part)
     for other in judge_final.STRATEGY_RUNGS:
         said = {**base, "luck": Said(False, 2.5, 3.16), other: Said(False)}
-        assert final(names, said) == (Verdict.REFUSED, ("luck", other), 0.25)
+        part = judge_final.weight(said["luck"])
+        assert final(names, said) == (Verdict.REFUSED, ("luck", other), 0.25 * part)
     under = final(names, {**base, "luck": Said(False, 1.99, 3.16)})
     assert under.verdict is Verdict.REFUSED and under.refused == ("luck",)
     for seed in range(4):
@@ -182,7 +187,8 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
         said = {**base, walk: Said(False, fig, 3.16)}
         assert final(names, said) == (Verdict.PAPER_TRIAL, (walk,), 0.25)
     both = {**base, "luck": Said(False, 2.5, 3.16), walk: Said(False, 2.4, 3.16)}
-    assert final(names, both) == (Verdict.PAPER_TRIAL, ("luck", walk), 0.25)
+    part = judge_final.weight(both["luck"])
+    assert final(names, both) == (Verdict.PAPER_TRIAL, ("luck", walk), 0.25 * part)
     for weak in (Said(False, 1.99, 3.16), Said(False)):
         got = final(names, {**base, walk: weak})
         assert got.verdict is Verdict.REFUSED and got.refused == (walk,)
@@ -192,12 +198,51 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
     assert told.figure is not None and told.mark is not None and told.mark >= 3.16
 
 
+def test_survival_or_chance_refusing_sets_a_small_trial_and_never_a_pass() -> None:
+    """His 21 Dec rulings (RB-407 b and d): survival refusing at a size it names is a paper trial,
+    with no size it still refuses; chance from luck's own trial floor is a trial, under it not; the
+    market, the recent years and every other rung stay a stop whatever figure they carry."""
+    names = (*NAMES, "chance", "market", "recent", "crash")
+    base = {**_all(), **{n: Said(True) for n in names[len(NAMES) :]}}
+    kept = {**base, "survival": Said(False, 0.5, 3.0, 0.2)}
+    assert final(names, kept) == (Verdict.PAPER_TRIAL, ("survival",), 0.2)
+    for size in (None, 0.0, float("nan")):
+        got = final(names, {**base, "survival": Said(False, 2.5, 3.0, size)})
+        assert got.verdict is Verdict.REFUSED, size
+    shuffled = {**base, "chance": Said(False, 2.1, 2.33)}
+    assert final(names, shuffled).verdict is Verdict.PAPER_TRIAL
+    assert final(names, {**base, "chance": Said(False, 1.9, 2.33)}).verdict is Verdict.REFUSED
+    for stop in ("costs", "years", "market", "recent", "crash"):
+        got = final(names, {**base, stop: Said(False, 2.5, 3.0, 0.2)})
+        assert got == (Verdict.REFUSED, (stop,), 0.25), stop
+
+
+def test_no_figure_ever_makes_a_size_larger_than_the_one_survival_names() -> None:
+    """Luck's weight and the recent years are parts of one: over every figure, mark and part, the
+    size never rises over survival's, and a figure that is no number is no trial and no size."""
+    nan = float("nan")
+    names = ("luck", "survival", "recent")
+    for passed in (True, False):
+        for figure in (None, nan, -3.0, 1.99, 2.0, 3.0, 3.87, 9.0, float("inf")):
+            for share in (0.0, 0.5, 1.0, 7.0):
+                luck = Said(passed, figure, 3.87)
+                said = {"luck": luck, "survival": Said(True, size=0.3)}
+                got = final(names, {**said, "recent": Said(True, share=share)})
+                assert got.size is not None and 0 <= got.size <= 0.3, (figure, share)
+                if not passed and (figure is None or not 2.0 <= figure < 3.87):
+                    assert got.verdict is Verdict.REFUSED and got.size == 0
+    weights = [judge_final.weight(Said(False, f, 3.87)) for f in (2.0, 2.5, 3.0, 3.8)]
+    assert weights == sorted(weights) and weights[0] == pytest.approx(0.1)
+    blank = {**_all(), "survival": Said(True, size=nan)}
+    assert final(NAMES, blank).size is None
+
+
 def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (  # noqa: E501 - the card names this check
     None
 ):
     """At a true 0.7, a book the walk alone refuses in range, and one survival and the walk refuse
     in range, are each the paper trial; survival's figure reaches its mark exactly when it passes;
-    under 2, or with no figure (no size), it is refused by name; no edge in 200 reaches a trial."""
+    with no size named it is refused by name, whatever its figure; no edge in 200 reaches a trial."""
     trial = judge_final.Verdict.PAPER_TRIAL
     assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
     assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)
@@ -211,7 +256,7 @@ def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_giv
     base = {n: Said(True) for n in names}
     for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
         got = final(names, {**base, "survival": weak})
-        assert got.verdict is (trial if weak.figure == 2.5 else Verdict.REFUSED)
+        assert got.verdict is (trial if weak.size else Verdict.REFUSED)  #: his 21 Dec (RB-407 b)
         assert got.refused == ("survival",)
     assert not any(judge_final.answer_on_one_market(s, 0.0).verdict is trial for s in range(200))
 

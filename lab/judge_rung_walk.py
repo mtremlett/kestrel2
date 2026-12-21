@@ -1,7 +1,8 @@
 """judge_rung_walk - the walk-forward rung of the new ladder: each year after the fifth of a market
 of settings taken on the years before it alone, the years joined passed only at the luck mark raised
 by every setting tried. Placed after the alive rung, its column frozen in `placed()`, asked on its
-own markets of settings; a strategy's holdings are walked at its one setting, which is no proof."""
+own markets of settings; a strategy's holdings are walked at its one setting, no proof and so no
+second refusal for luck."""
 
 from __future__ import annotations
 
@@ -94,7 +95,8 @@ WALK = Rung("walk", WALK_MARKS, judged, {f"settings-{k}": Settings(k) for k in (
 def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
     """A strategy's own closes walked at its one setting: each year after the fifth held as the
     strategy decides on the days before it, the years joined read at the rung's mark; the figure
-    (none if unread, or too few years) and the mark."""
+    (none if unread, too few years, too good, or what it held was decided on later days) and the
+    mark."""
     years = len(h.closes) // YEAR
     if years <= OWN_YEARS:
         return None, marks["mark"]
@@ -107,6 +109,11 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
         return judge_strategies.held(h.name, closes)
 
     got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs())
+    whole = h.held()
+    if any(
+        (rule(h.closes[: w.end], 1)[w.start :] != whole[w.start : w.end]).any() for w in windows
+    ):
+        return None, marks["mark"]
     said = judge_luck.read(got.joined, 0.0, len(got.steps), marks["mark"])
     stopped = too_good(got.joined)  #: too good to be true: never a pass or a trial
     return (said.figure if isinstance(said, judge_luck.Read) and not stopped else None), marks[
@@ -115,9 +122,11 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's holdings: its years not chosen on, joined, at the mark."""
-    figure, mark = read(h, marks)
-    return figure is not None and figure >= mark
+    """This rung asked of a strategy's holdings. Nothing was chosen, so the years after the fifth
+    are luck's own days again and their figure is told, never judged by (his 21 Dec "chance and walk
+    stop repeating luck"); what is still asked is that they can be read at all: enough years,
+    moving, not too good, and each held as the days before it decide."""
+    return read(h, marks)[0] is not None
 
 
 def placed() -> Placed:

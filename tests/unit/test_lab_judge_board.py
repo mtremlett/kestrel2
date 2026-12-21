@@ -410,28 +410,34 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         assert row.count(jb.FINAL) == 1 and "no verdict yet" not in row, row
         assert row.removesuffix(f"; judged {RUN}").rpartition(jb.FINAL)[2].startswith("refused by ")
     assert f"{jb.FINAL}refused by costs, " in built.rows["idle"]
-    assert f"{jb.FINAL}refused by crash" in built.rows["strong"]  #: its crashes untested
+    #: its crashes untested; and the first fund here rises with no risk at all, so at equal risk
+    #: nothing beats the 200-day rule on it (the recent rung)
+    assert f"{jb.FINAL}refused by recent, crash" in built.rows["strong"]
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     closes, up = built.closes(), jb.BOARD_RUNGS
+    days = tuple(DAYS[-len(closes) :])
     later = {**judge.OWNER, "later-world": "later"}  #: every rung stands: one planted to come
     monkeypatch.setattr(judge, "OWNER", later)
     to_come = sorted((set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - {"crash"})
     to_come = [n for n in to_come if n not in {r.name for r in up}]
     assert to_come, "the test needs a rung still to come"
     every = {r.name: jb.Cell(True, RUN) for r in up}
-    waits = jb.answered("strong", up, every, closes)
+    waits = jb.answered("strong", up, every, closes, days)
     assert waits.final is None and list(waits.to_come) == to_come
     assert waits.words() == f"{jb.FINAL}{jb.NONE_YET}{', '.join(to_come)}"
     high = tuple(r._replace(marks=(("mark", 8.0),)) if r.name == "luck" else r for r in up)
     shy = every | {"luck": jb.Cell(False, RUN)}  #: its figure 5.99 from 2 to the mark 8
-    assert jb.answered("strong", high, shy, closes).final is None, "no trial while rungs come"
-    assert jb.answered("strong", up, shy, closes).words() == f"{jb.FINAL}refused by luck"
+    assert jb.answered("strong", high, shy, closes, days).final is None, "no trial while rungs come"
+    assert jb.answered("strong", up, shy, closes, days).words() == f"{jb.FINAL}refused by luck"
     monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
     monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
-    whole = jb.answered("strong", up, every, closes)
+    whole = jb.answered("strong", up, every, closes, days)
     assert whole.final is not None and whole.words() == jb.FINAL + jb.PASSED
-    assert whole.final.size == whole.said["survival"].size and whole.to_come == ()
-    trial = jb.answered("strong", high, shy, closes).words()
+    assert (
+        whole.final.size == whole.said["survival"].size * whole.said["recent"].share
+        and whole.to_come == ()
+    )
+    trial = jb.answered("strong", high, shy, closes, days).words()
     assert trial == f"{jb.FINAL}{jb.TRIAL} (short of the mark: luck)"
     monkeypatch.undo()
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)

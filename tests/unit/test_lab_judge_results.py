@@ -15,7 +15,10 @@ from lab.judge_final import Final, Said, Verdict
 from lab.judge_holdings import Holdings
 
 DAY = date(2026, 12, 21)
-OVER, AT_LEAST = {"costs", "years", "chance"}, {"market"}  #: the rest must be at most their mark
+OVER, AT_LEAST = (
+    {"costs", "years", "chance"},
+    {"market", "recent"},
+)  #: the rest must be at most their mark
 
 
 def _meets(name: str, figure: float | None, mark: float) -> bool:

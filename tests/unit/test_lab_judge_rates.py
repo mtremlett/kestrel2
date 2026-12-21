@@ -57,10 +57,12 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "edge-1.0: passed 149, paper trial 18, refused 33 of 200; "
         "refusals by rung: luck 33, walk 18"
     )
-    #: the market rung loosened, the real ladder lets a ride of the market through: red
+    #: the market and recent rungs, which each refuse it, both loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
-    assert ride.verdict is Verdict.REFUSED and ride.refused == ("market",)
+    assert ride.verdict is Verdict.REFUSED and ride.refused == ("market", "recent")
     monkeypatch.setattr(jb.RUNG_FILES["market"], "holdings", lambda *_: True)
+    assert judge_rates.one(("ride", 204)).refused == ("recent",)
+    monkeypatch.setattr(jb.RUNG_FILES["recent"], "holdings", lambda *_: True)
     loose = judge_rates.one(("ride", 204))
     assert loose.verdict is Verdict.PASSED
     #: one no-edge strategy reaching the trial, never passing, is a miss of its own

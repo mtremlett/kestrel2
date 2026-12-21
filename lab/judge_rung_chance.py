@@ -4,6 +4,8 @@ with no edge is refused. Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 
+from statistics import NormalDist
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -39,8 +41,8 @@ def chance(world: World, marks: dict[str, float]) -> bool:
     return stands(world.returns, marks)
 
 
-def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy: its holdings' gain beats more than the mark's share of the
+def _beaten(h: Holdings) -> int:
+    """How many of `ORDERINGS` a strategy beats: its holdings' gain against the
     same holdings' gains on its days' moves in shuffled order (a close of nothing moves nothing),
     from the first day it holds anything (its days before, a look-back filling, bet nothing);
     holdings whose gain no order of days changes are left to the market rung."""
@@ -53,7 +55,20 @@ def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     got = float((held * moves).mean())
     shuffled = [float((held * moves[rng.permutation(len(moves))]).mean()) for _ in range(ORDERINGS)]
     tied = np.isclose(shuffled, got, rtol=1e-9, atol=0.0)  #: an order no shuffle changes: a ride's
-    return float(np.mean((np.array(shuffled) < got) | tied)) > marks["beaten"]  #: the market rung's
+    return int(np.count_nonzero((np.array(shuffled) < got) | tied))  #: the market rung's
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy: more than the mark's share of its shuffles beaten."""
+    return _beaten(h) / ORDERINGS > marks["beaten"]
+
+
+def read(h: Holdings, marks: dict[str, float]) -> tuple[float, float]:
+    """The same answer in the errors luck is told in, and its mark in them (his 21 Dec "chance ...
+    stop repeating luck"): the final judge gives a trial from the floor luck's own trial has. The
+    strategy counts as one of the orders drawn, so beating every one is never read as certain."""
+    errors = NormalDist().inv_cdf
+    return errors(max(1, _beaten(h)) / (ORDERINGS + 1)), errors(marks["beaten"])
 
 
 CHANCE_RUNG = Rung("chance", (("beaten", 0.99),), chance, CHANCED)

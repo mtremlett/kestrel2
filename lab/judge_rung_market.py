@@ -1,6 +1,7 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
-market's share, and again after its own lines held equally, must each stand 2 widened errors above
-nothing, both read on the days the lines are judged. Its column is frozen in `placed()`."""
+market's share, and again beside its own lines held equally at the same risk
+(`judge_market.at_equal_risk`), must each stand 2 widened errors above nothing, both read on the
+days the lines are judged. Its column is frozen in `placed()`."""
 
 from __future__ import annotations
 
@@ -73,7 +74,7 @@ def judged(sm: StrategyMarket, join: int) -> judge_market.Read | judge_market.No
 
 def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
     """The market rung on a read: what is left after the market's share and after the lines held
-    equally each stands `left` errors above nothing; a read that cannot be made is a refusal."""
+    equally each stands `left` errors above nothing, a read that cannot be made is a refusal."""
     return (
         isinstance(got, judge_market.Read)
         and got.after_market_errors >= marks["left"]
@@ -81,17 +82,17 @@ def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]
     )
 
 
-def stands_holdings(
-    book: judge_book.Book, closes: NDArray[np.int64], marks: dict[str, float]
-) -> bool:
-    """The rung on a strategy's own daily book, the cash fund's gain already off it, beside the
-    funds' closes: the first fund is the market, all of them held equally the yardstick, each
+def beside(
+    book: judge_book.Book, closes: NDArray[np.int64]
+) -> judge_market.Read | judge_market.Nothing:
+    """The market read of a strategy's own daily book, the cash fund's gain already off it, beside
+    the funds' closes: the first fund is the market, all of them held equally the yardstick, each
     read with the cash fund's (the last column's) gain off too."""
     moves = closes[1:] / closes[:-1] - 1
     over = moves - moves[:, -1:]
     lines = [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
     own = judge_book.Book((), book.returns[1:])
-    return earns(judge_market.read(own, over[:, 0], lines), marks)
+    return judge_market.read(own, over[:, 0], lines)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -148,4 +149,4 @@ def placed() -> Placed:
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings: its book past the market's."""
-    return stands_holdings(h.own_book()[0], h.closes, marks)
+    return earns(beside(h.own_book()[0], h.closes), marks)
