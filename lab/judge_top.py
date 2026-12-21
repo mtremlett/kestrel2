@@ -19,16 +19,14 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from desk import book
+from desk import tickets
 from desk.command import ROOT
-from desk.lines import TAG, TRADED, Line
-from desk.orders import strategy_of
+from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     history_bars,
@@ -156,13 +154,11 @@ def on_trial(data: Path, day: date) -> tuple[str, ...]:
 
 def paper(root: Path, name: str) -> str:
     """The strategy's paper result so far on the desk's own ledger, after every cost."""
-    said = name.replace("-", " ")  #: as its order's id carries it
-    bought = [f for f in book.fills(root) if strategy_of(f.order_id) == said]
-    if not bought:
+    got = tickets.record(root, name)
+    if not got.trades and not got.held:
         return "paper result: no fill yet"
-    trips = [t for t in book.round_trips(root, TRADED) if strategy_of(t.buy.order_id) == said]
-    made = sum((t.profit for t in trips), Decimal(0))
-    return f"paper result: {made:+.2f} pounds after costs on {len(trips)} closed trades"
+    now = f"; holds now {', '.join(f'{n} {s}' for s, n in got.held.items())}" if got.held else ""
+    return f"paper result: {got.pounds:+.2f} pounds after costs on {got.trades} closed trades{now}"
 
 
 def _near(row: Mapping[str, Any]) -> tuple[int, float]:

@@ -14,7 +14,7 @@ import pytest
 
 from desk import bars, book, command, day, intraday, keeper, orders, restop, simcity_fills, venues
 from desk.broker import Fill, Pretend
-from desk.lines import YARDSTICK
+from desk.lines import TRADED, YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
 from desk.rollup import Candle
 from desk.simcity_fills import SCHEDULES, Mismatch, Rules, replay
@@ -312,3 +312,26 @@ def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_se
     nowhere = {**mine, f"{buy.order_id}-stop": level + Decimal("0.00005")}
     found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
     assert [m.field for m in found] == ["stop move"]
+
+
+def test_a_judged_strategys_share_replays_apart_from_the_desks_and_a_wrong_one_is_named(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-388: its share spends no room of the desk's and its own size, line and stop are proved;
+    go flat's sale of it leaves the desk's holdings as they were."""
+    fills, stops = lived
+    oid, at = f"{CLEAN_FIRST:%Y%m%d}-inc_board trend blend-VUSA", Decimal(50)
+    line = next(x for x in TRADED if x.symbol == "VUSA")
+    buy = Fill("t1", oid, "VUSA", 1, at, CLEAN_FIRST)
+    out = Fill("t2", f"{CLEAN_FIRST:%Y%m%d}-goflat-VUSA", "VUSA", -1, at, CLEAN_FIRST)
+    due = stop_under(line, at)
+
+    def said(one: Fill, **kept: Decimal) -> list[str]:
+        sold = replace(out, symbol=one.symbol, quantity=-one.quantity)
+        levels = {**stops, **{f"{oid}-{k}": v for k, v in kept.items()}}
+        return [m.field for m in replay(STORE, CLEAN, [one, sold, *fills], levels, ROOM, RATES)]
+
+    assert said(buy, stop=due) == said(buy) == said(buy, stop=due + 1, trail=due + 1) == []
+    assert said(buy, stop=due - 1) == said(buy, stop=due + 1) == ["stop"]
+    assert said(replace(buy, symbol="VTI")) == ["rule"]
+    assert "size" in said(replace(buy, quantity=2), stop=due)

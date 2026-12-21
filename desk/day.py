@@ -19,6 +19,7 @@ from desk import (
     incubation,
     restop,
     strategy,
+    tickets,
     trend,
     venues,
 )
@@ -190,13 +191,14 @@ def trade(
     incubating: Sequence[incubation.Incubated] = (),
     market: Mapping[str, Sequence[Bar]] | None = None,
     judged: list[Judged] | None = None,
+    handed: tickets.Handed | None = None,
 ) -> tuple[book.Sent, ...]:
     """The day's orders, after the market opens: each rule's decision on the session before, its
     position read from the book; the sales first, then each buy sized from the book after the send
     before it. A line sold this morning is not bought again today. A line the book is not the
     broker's on is refused its buy, and its sale where shares differ. rates: pounds per unit. Every
     signal has its answer, each not filled whole on the morning's list (halt.morning). Strangers are
-    sold first, if set. A strategy in killed buys nothing. The zoo after, then the INCUBATE rules.
+    sold first, if set. A strategy in killed buys nothing. The zoo after, INCUBATE, then handed.
     live: prices. step: the round's. market: index bars, never traded. judged: gets the Judged."""
     if lost := _stand_down(root, archive, broker, settings, tell):
         return _lost_round(root, archive, day, lost)
@@ -207,8 +209,7 @@ def trade(
         _strangers(root, archive, broker, settings, day, tell, sent)
     holders = _holders(root, book.Side.DESK)  #: the desk's own, apart from the zoo's (zoo-own-side)
     due = {line.symbol: line for line, bars in archive.items() if _due(line, bars, day)}
-    every = due
-    due, dropped = _priced(root, tuple(archive), due, rates, day, archive, live or {})
+    due, dropped = _priced(root, tuple(archive), every := due, rates, day, archive, live or {})
     decided = strategy.today(
         {symbol: archive[line] for symbol, line in _desks(due).items()},
         {symbol: holder for symbol, (holder, _) in holders.items() if symbol in due},
@@ -219,7 +220,8 @@ def trade(
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
         shown = (decided, due, archive, rates, sent, live, market)
         _orders(root, broker, settings, day, tell, killed, *shown)
-        _apart(zoo, incubating, root, broker, (day, tell), due, archive, rates, sent, market)
+        apart = (root, broker, (day, tell), due, archive, rates, sent)
+        _apart(zoo, incubating, *apart, market, (handed, settings, live))
     except (Crash, book.Alarm) as dead:
         _unreached(root, day, decided, sent, dead)
         raise
@@ -398,14 +400,18 @@ def _apart(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     market: Mapping[str, Sequence[Bar]] | None = None,
+    board: tuple[tickets.Handed | None, Settings, Mapping[str, Decimal] | None] | None = None,
 ) -> None:
     """The rounds that stand apart from the desk's, after its own orders: the zoo's if its switch
-    is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade)."""
+    is on (_zoo), then each INCUBATE rule handed, on its own book line (incubation.trade), then the
+    judged strategies' tickets handed (tickets.trade)."""
     if zoo:
         _zoo(root, broker, *told, due, archive, rates, sent, market)
     else:
         _stand_down_zoo(root, broker, told, archive, sent)
     incubation.trade(root, broker, told, due, archive, rates, sent, incubating, market)
+    if board is not None:
+        tickets.trade(root, broker, told, due, archive, rates, sent, board, market)
 
 
 def _stand_down(

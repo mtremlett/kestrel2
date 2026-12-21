@@ -18,7 +18,7 @@ from decimal import Decimal, localcontext
 from functools import partial
 from pathlib import Path
 
-from desk import book, command, intraday, keeper, orders, restop, strategy
+from desk import book, command, intraday, keeper, orders, restop, strategy, tickets
 from desk.broker import Fill
 from desk.intraday import Span
 from desk.lines import TRADED, Line
@@ -98,8 +98,13 @@ def replay(
     and broker's fees (`capitals`, `fees`, from each day on) and pound (`kept`), where given."""
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
     zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
+    board = dict[str, int]()  #: the judged strategies', apart from both
     for f in fills:
         name = orders.strategy_of(f.order_id)
+        flat = name == "goflat" and board.get(f.symbol, 0) and not held.get(f.symbol)
+        if name.startswith(tickets.FRONT) or flat:  #: a judged strategy's, apart from the rest
+            found, board = found + _ticket(f, stops), _with(board, f)
+            continue
         sized, fx = _of_day(f.day, room, rates, capitals, kept, fees)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
@@ -125,6 +130,22 @@ def replay(
         zoo = _with(zoo, f) if orders.is_zoo(f.order_id) else zoo
         held = _with(held, f)
     return tuple(found)
+
+
+def _ticket(f: Fill, stops: Mapping[str, Decimal]) -> list[Mismatch]:
+    """A judged strategy's buy (desk.tickets): its decision is the board's, not the desk's, so what
+    is proved again is the desk's part: a line it trades, one share, its stop 10% under its fill
+    or since raised to the trail, never lower."""
+    if f.quantity <= 0:
+        return []
+    line = next((x for x in TRADED if x.symbol == f.symbol), None)
+    if line is None:
+        return _differs(f, "rule", f.symbol, "no line the desk trades")
+    if f.quantity != tickets.SHARES:
+        return _differs(f, "size", f.quantity, tickets.SHARES)
+    level, due = stops.get(f"{f.order_id}-stop"), orders.stop_under(line, f.price)
+    raised = level is not None and level > due and f"{f.order_id}-trail" in stops
+    return [] if level in (None, due) or raised else _differs(f, "stop", level, due)
 
 
 def _with(held: Mapping[str, int], f: Fill) -> dict[str, int]:
