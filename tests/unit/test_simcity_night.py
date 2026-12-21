@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pickle
+from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import replace
-from datetime import UTC, date, datetime
+from dataclasses import fields, replace
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,11 +15,12 @@ from typing import Any, cast
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import book, intraday, orders, simcity, simcity_night, simcity_world
-from desk.broker import Fill
+from desk import book, command, intraday, kill, orders, simcity, simcity_night, simcity_world
+from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
+from desk.halt import Stopped
 from desk.lines import YARDSTICK
-from desk.orders import Charges, Order
+from desk.orders import Charges, Order, Sale, Settings
 from desk.simcity_census import Census
 
 
@@ -111,6 +113,99 @@ def test_a_finding_that_is_new_or_doubled_since_last_night_turns_the_night_red_b
     assert simcity_night.past(tmp_path / "none") == []
 
 
+APART = "book not the broker's, CRASH"
+
+
+def _night(at: str, count: int, seeds: str, verdict: str | None = "RED") -> Any:
+    return simcity_night.Past(at, 40, verdict, {APART: count}, seeds)
+
+
+def test_a_night_is_compared_with_the_last_night_of_the_same_worlds_and_a_real_rise_is_still_red() -> (  # noqa: E501 - the check name is fixed
+    None
+):
+    """RB-352: worlds 0-39 were set beside 40-79 and came out DOUBLED. Beside their own last
+    night the same count is no rise; a real rise or a new break on them still is."""
+    nights = [_night("2026-12-18", 16, "0-39"), _night("2026-12-19", 5, "40-79")]
+
+    def red(count: int, seeds: str, **more: int) -> tuple[str, ...]:
+        rows = {k: simcity_night.Finding(n, 19) for k, n in {APART: count, **more}.items()}
+        return simcity_night.alarms(rows, 40, nights, seeds)
+
+    assert red(16, "0-39") == red(31, "0-39") == ()
+    assert red(32, "0-39") == (f"DOUBLED: {APART} (was 16, now 32, first world 19)",)
+    assert red(16, "0-39", broke=1) == ("NEW: broke (1, first world 19)",)
+    assert red(10, "40-79") == (f"DOUBLED: {APART} (was 5, now 10, first world 19)",)
+
+
+def test_worlds_with_no_night_of_their_own_are_judged_as_strictly_as_before() -> None:
+    """No red turns green for want of a night: worlds never lived before, or lived only by a
+    night that died, stay beside the last night of as many, and a dead night is still red."""
+    rows = {APART: simcity_night.Finding(16, 19)}
+    others = [_night("2026-12-18", 16, ""), _night("2026-12-19", 5, "40-79")]
+    assert simcity_night.alarms(rows, 40, others, "0-39") == simcity_night.alarms(rows, 40, others)
+    assert simcity_night.alarms(rows, 40, others, "0-39")[0].startswith("DOUBLED")
+    dead = [*others, _night("2026-12-20", 0, "0-39", None)]
+    lost, rise = simcity_night.alarms(rows, 40, dead, "0-39")
+    assert "ended with no verdict" in lost and rise.startswith("DOUBLED")
+
+
+def test_a_night_kept_before_worlds_were_named_learns_them_from_its_own_deep_line_alone(
+    tmp_path: Path,
+) -> None:
+    """The deep record's own line of the same minute and size names an old night's worlds. No
+    such line, or another size: never guessed. The record is only read."""
+    line = "RED: SIMCITY RED, {} UTC. It lived {} seeded worlds. Full: seeds {} of 100.\n"
+    told = (("2026-12-19 22:38", 40, "40-79"), ("2026-12-20 03:55", 20, "80-99"))
+    record = tmp_path / command.JOB_RECORDS[0][1]
+    record.write_text("RED: SIMCITY DIED, x\n" + "".join(line.format(*x) for x in told), "utf-8")
+    was = record.read_bytes()
+    simcity_night.keep(
+        tmp_path,
+        [_night(f"2026-12-{at}:14.5+00:00", 5, "") for at in ("19T22:38", "20T03:55", "20T04:55")],
+    )
+    assert [n.seeds for n in simcity_night.past(tmp_path)] == ["range(40, 80)", "", ""]
+    assert record.read_bytes() == was
+
+
+def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_passed_in_silence(
+    tmp_path: Path,
+) -> None:
+    """RB-352: 21 Dec's worlds are lived again that night beside their own red run, so nothing is
+    new or doubled: green, and its words name each row still standing, each night until gone."""
+    row, worlds = simcity_night.Finding, range(40)
+    blank: dict[str, Any] = {f.name: () for f in fields(simcity_night.Night)}
+    blank |= {"census": {}, "weeks": {}, "met": dict.fromkeys((None, *RANDOM_FAULTS), 0)}
+    blank |= {"worlds": 40, "days": 1, "deaths": 0, "withheld": 16, "trips": 0, "at": NOW}
+
+    def lived(at: datetime, rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
+        made = simcity_night.Night(**cast("Any", blank | {"rows": rows, "alarms": ()}))
+        before = simcity_night.begun(tmp_path, at, worlds)
+        return simcity_night.ended(tmp_path, at, before, made, str(worlds))
+
+    morning = simcity_night.Past("2025-01-01T04:55", 40, "RED", {APART: 16, "left out: V": 40})
+    simcity_night.keep(tmp_path, [replace(morning, seeds="0-39")])
+    seen = {APART: row(16, 19), "left out: V": row(40, 0)}
+    for _ in range(2):  #: beside the red night, then beside the green repeat of it
+        again = lived(NOW, seen)
+        assert again.green and again.again == (APART,)
+        assert "STILL UNEXPLAINED since a red night" in again.words()
+        assert f"{APART} (16)" in again.words() and "left out: V (40)" not in again.words()
+    new = lived(NOW, {**seen, "fresh": row(1, 3)})
+    assert not new.green and new.alarms == ("NEW: fresh (1, first world 3)",)
+    assert lived(NOW, {**seen, "fresh": row(1, 3)}).again == (APART, "fresh")
+    worse = lived(NOW, {**seen, APART: row(32, 19)})
+    assert not worse.green and worse.again == (), "a row that rose is an alarm, not a repeat"
+    gone = lived(NOW, {"left out: V": row(40, 0)})
+    assert gone.green and gone.again == () and "UNEXPLAINED" not in gone.words()
+
+
+def test_a_night_keeps_its_worlds_by_number_from_its_start(tmp_path: Path) -> None:
+    simcity_night.begun(tmp_path, NOW, range(40, 80))
+    assert [(n.seeds, n.worlds, n.verdict) for n in simcity_night.past(tmp_path)] == [
+        ("range(40, 80)", 40, None)
+    ]
+
+
 def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_no_fault_is_red() -> (  # noqa: E501 - the check name is fixed
     None
 ):
@@ -128,6 +223,64 @@ def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_
     assert rows[simcity.NO_FAULT] == simcity_night.Finding(1, 2)
 
 
+class _Mute(Pretend):
+    """The one pretend account whose place meets silence for the order ids in `mute`, unheard."""
+
+    def __init__(self, archive: simcity_night.Archive, mute: frozenset[str]) -> None:
+        super().__init__(archive, {}, set())
+        self._mute = mute
+        self.silenced = False  #: a place met its silence
+
+    def place(self, order: Order | Sale) -> Report:
+        """The broker's answer to a drawn order never ends; any other is the pretend's."""
+        if order.order_id in self._mute:  #: the broker has it, fills it, and falls silent
+            super().place(order)
+            self.silenced = True
+            raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
+        return super().place(order)
+
+
+def back_to_back(
+    root: Path,
+    day: date,
+    archive: simcity_night.Archive,
+    silent: int,
+    after: Callable[[int, Pretend], None] = lambda *_: None,
+) -> list[str]:
+    """Five conformance runs one after another on one pretend account, each a buy of the archive's
+    first line then its sale, the place of run `silent` drawn silent. After each run (and `after`,
+    the world's own hand on the account) the account holds nothing the run left and the switch is
+    off, or on naming the order that pulled it; a switch so named is released, with the fault in
+    the reason, before the next run. The promises broken, none when all were kept."""
+    line = next(iter(archive))
+    broker = _Mute(archive, frozenset({f"c{silent}"}))
+    broker.open(day)
+    broke = list[str]()
+    for run in range(1, 7):  #: the sixth is only the last run's end
+        left = [*broker.working(), *(s for s, _ in broker.holdings()), *dict(broker.stops())]
+        why = book.killed(root)
+        if left or (why and f"c{silent}:" not in why):
+            broke.append(f"run {run} would begin on {left or why}")
+        if run == 6:
+            break
+        if why and f"c{silent}:" in why:
+            at = datetime.combine(day, time(9), UTC)
+            kill.release(root, at, f"c{silent}: the broker's answer never ended; examined")
+        buy = Order(f"c{run}", line, 10, Decimal(50), Decimal(1), Decimal(45))
+        with suppress(book.Alarm, Stopped):
+            book.send(root, broker, buy, Settings(Decimal(10_000)))
+        for _, shares in broker.holdings():
+            sale = Sale(f"s{run}", line, shares)
+            with suppress(Stopped):  #: a book that finds the account unlike its own sells nothing
+                book.send(root, broker, sale, Settings(Decimal(10_000)))
+        if book.fills(root) != broker.fills() or broker.submitted().count(f"c{run}") > 1:
+            broke.append(f"run {run}'s answer was never heard: the book is not the broker's")
+        after(run, broker)
+    if not broker.silenced:
+        broke.append(f"the silence drawn into run {silent} was not played")
+    return broke
+
+
 def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_order_breaks_the_promise(  # noqa: E501 - the check name is fixed
     tmp_path: Path,
 ) -> None:
@@ -135,11 +288,11 @@ def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_
     silent place drawn into the second: each begins quiet; a planted leftover breaks it."""
     day = SHORT[YARDSTICK][40].day
     archive = {YARDSTICK: SHORT[YARDSTICK]}
-    assert simcity_night.back_to_back(tmp_path / "ok", day, archive, 2) == []
-    (unplayed,) = simcity_night.back_to_back(tmp_path / "none", day, archive, 9)
+    assert back_to_back(tmp_path / "ok", day, archive, 2) == []
+    (unplayed,) = back_to_back(tmp_path / "none", day, archive, 9)
     assert unplayed == "the silence drawn into run 9 was not played"
     plant = lambda run, broker: broker.inject(YARDSTICK.symbol, 5) if run == 3 else None  # noqa: E731
-    broke, *_ = simcity_night.back_to_back(tmp_path / "left", day, archive, 2, plant)
+    broke, *_ = back_to_back(tmp_path / "left", day, archive, 2, plant)
     assert broke.startswith("run 4 would begin on")
 
 
@@ -158,7 +311,7 @@ def test_a_silent_place_the_desk_never_hears_is_a_broken_promise(
         return None
 
     monkeypatch.setattr(book, "send", deaf)
-    broke = simcity_night.back_to_back(tmp_path, day, archive, 2)
+    broke = back_to_back(tmp_path, day, archive, 2)
     assert broke and broke[0].startswith("run 2's answer was never heard")
 
 
