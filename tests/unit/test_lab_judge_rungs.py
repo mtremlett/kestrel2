@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from lab import judge, judge_final, judge_rung
+from lab import judge_board as jb
 from lab.judge_rung import Answer
 from lab.worlds import Plant
 
@@ -129,3 +130,28 @@ def test_the_door_asks_the_market_rung_in_its_place_on_its_own_markets() -> None
     few = (marks, {k: a._replace(markets=3) for k, a in answers.items()})
     unread = [f for f in judge.faults(placed["market"].rung, few) if "no usable answer" in f]
     assert not unread, unread
+
+
+def test_every_rung_the_board_asks_has_its_mark_on_file_and_a_planted_edge_gets_a_final_verdict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No owning rung is left unasked, a planted edge gets one final answer from every placed rung,
+    and each rung's mark, the crash rung's too, is on file, so one moved is refused by name."""
+    asked = {r.name for r in jb.BOARD_RUNGS}
+    assert set(judge.OWNER.values()) <= asked, "a planted market's owning rung is never asked"
+    row = judge.row("edge", jb.BOARD_RUNGS, jb.BOARD_RUNGS, lambda _r: True)
+    assert "0 rungs still to come; passes every rung" in row
+    said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
+    assert set(said) == {r.name for r in judge.WRITTEN}
+    got = judge_final.final(said, said)
+    assert got.refused == tuple(n for n in said if not said[n].passed)
+    for name, file in jb.filed().items():
+        assert {rung for rung, _ in file.marks} == asked, f"{name}: a rung's mark is not on file"
+    jb.agree(jb.filed(), jb.live())
+    for moved in jb.BOARD_RUNGS:
+        marks = tuple((k, v + 0.05) for k, v in moved.marks)
+        others = tuple(r._replace(marks=marks) if r is moved else r for r in jb.BOARD_RUNGS)
+        with monkeypatch.context() as patch:
+            patch.setattr(jb, "BOARD_RUNGS", others)
+            with pytest.raises(jb.Refused, match=f"{moved.name} mark"):
+                jb.agree(jb.filed(), jb.live())

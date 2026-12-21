@@ -373,7 +373,8 @@ FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as pla
 )
 #: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
 #: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them;
-#: the market's as frozen on its own strategy markets, filed 21 Dec
+#: the market's as frozen on its own strategy markets, filed 21 Dec; the crash rung's, the most a
+#: named crash may cost, as it stood on main 21 Dec (#6496)
 FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("span", (("lacked", 0.0),)),
     ("costs", (("floor", 0.0),)),
@@ -386,6 +387,7 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
     ("command", (("refused", 0.0),)),
     ("chance", (("beaten", 0.99),)),
     ("market", (("left", 2.0),)),
+    ("crash", (("limit", 0.2),)),
 )
 
 
@@ -403,7 +405,7 @@ def live() -> dict[str, Filed]:
         ("average", float(ss.AVERAGE)),
         *((f"rank {lag}", float(lag)) for lag in ss.RANK),
     )
-    marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
+    marks = tuple((r.name, r.marks) for r in BOARD_RUNGS)
     return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
 
 
