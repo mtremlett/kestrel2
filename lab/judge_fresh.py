@@ -15,14 +15,13 @@ import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
 from desk import bars, venues
 from desk.lines import TAG, Line
-from desk.quality import _last_session as last_session
 from desk.store import JUMP, Bar
 from lab import history_bars, ladder
 from lab.judge_board import funds
@@ -30,6 +29,13 @@ from lab.judge_board import funds
 Door = Callable[[Line], Sequence[Bar]]
 ROUNDING = Decimal("0.005")  #: how far a fund's twin may move short of the fund itself
 DIVIDEND = Decimal("0.10")  #: the most one session's dividend may add to it
+
+
+def last_session(line: Line, now: datetime) -> date:
+    """The last session of the line's own exchange that had ended by `now`: a half day at its early
+    close, a holiday never."""
+    days = venues.sessions(line.venue, now.date() - timedelta(10), now.date())
+    return max(day for day in days if venues.hours(line.venue, day).auction <= now)
 
 
 def reader(home: Path, now: datetime) -> Door:

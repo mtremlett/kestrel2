@@ -111,7 +111,7 @@ def _no_ticket(home: Path, name: str) -> None:
     """Neither promotion's door nor the ticket's own gives it one, and nothing is written."""
     with pytest.raises(ValueError, match=name):
         promotion.graduates(_plan(name), home)
-    with pytest.raises(ValueError, match=f"^{name}: no paper ticket, "):
+    with pytest.raises(ValueError, match=f"^{name}: no paper ticket, its newest answer from"):
         judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.PLANTED_NIGHT)
     assert not (home / judge_ticket.TICKETS).exists()
 
