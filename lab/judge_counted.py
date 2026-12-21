@@ -57,6 +57,11 @@ def sources(start: Iterable[str], follow: Callable[[str], bool] = _any) -> list[
     return [seen[n] for n in sorted(seen)]
 
 
+def landed() -> tuple[str, ...]:
+    """Every rung whose file is in `lab/`, by name: what a count must have asked."""
+    return tuple(m.__name__.removeprefix("lab.judge_rung_") for m in judge_rung.modules())
+
+
 def _own(stem: str) -> bool:
     """Whether a `lab` file is part of the ladder itself."""
     return stem.startswith(LADDER_STEMS) and stem not in NOT_LADDER
@@ -105,12 +110,15 @@ def keep(
     rates: Mapping[str, tuple[int, int]],
     faults: Iterable[str],
     at: datetime,
+    asked: Iterable[str] | None = None,
 ) -> None:
     """THE ONE WRITER of a count: the ladder it counted, each kind's passes and trials or better,
-    and every band it missed, one line under `data`."""
+    every band it missed and the rungs it asked (none told: every landed one), one line under
+    `data`."""
     path = data / KEPT_COUNTS
     path.parent.mkdir(parents=True, exist_ok=True)
     row = {"ladder": ladder, "rates": rates, "faults": list(faults), "counted": at.isoformat()}
+    row["asked"] = sorted(landed() if asked is None else asked)
     with path.open("a", encoding="utf-8") as out:
         out.write(json.dumps(row) + "\n")
 
@@ -125,6 +133,10 @@ def standing(data: Path | None) -> Standing:
                 last = row if row["ladder"] == ladder else last
     if last is None:
         return Standing(ladder, "not counted since a rung last changed")
+    if left := sorted(
+        set(landed()) - set(last.get("asked", ()))
+    ):  #: a count before RB-377 says none
+        return Standing(ladder, f"counted without asking {', '.join(left)}")
     if last["faults"]:
         return Standing(ladder, "counted outside its frozen bands: " + "; ".join(last["faults"]))
     return Standing(ladder)

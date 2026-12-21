@@ -1,9 +1,15 @@
 """The whole ladder's frozen bands (rungs-judge-ladder-passes-true-edges-at-frozen-rates)."""
 
+import types
+
+import numpy as np
 import pytest
 
-from lab import judge_final, judge_rates
-from lab.judge_final import Final, Said, Verdict
+from lab import judge, judge_board_crash, judge_counted, judge_final, judge_rates, judge_strategies
+from lab import judge_board as jb
+from lab.judge_final import Final, Verdict
+from lab.judge_holdings import Holdings
+from lab.judge_planted import planted_market
 
 
 def _at_measured(job: tuple[str, int]) -> Final:
@@ -34,7 +40,9 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert bands["none"] == bands["ride"] == ((0, 0), (0, 0))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
-    assert bands["edge-1.0"] == ((152, 174), (190, 200)) and bands["edge-0.4"][0] == (3, 15)
+    assert bands["edge-1.0"] == ((136, 162), (156, 178))
+    assert bands["edge-0.7"] == ((51, 79), (88, 117))
+    assert bands["edge-0.4"] == ((1, 13), (15, 35))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -46,13 +54,15 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert {s for _, s in seen} == set(range(200, 400)) and judge_rates.missed(finals) == []
     told = list(judge_rates.tell(finals))
     assert told[0] == (
-        "edge-1.0: passed 163, paper trial 32, refused 5 of 200; refusals by rung: walk 32, luck 5"
+        "edge-1.0: passed 149, paper trial 18, refused 33 of 200; "
+        "refusals by rung: luck 33, walk 18"
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
-    monkeypatch.setattr(judge_final, "market_of", lambda _: Said(True))
-    monkeypatch.setattr(judge_final, "_trades", lambda _: 225)  #: luck alone refuses a lone buy
-    loose = judge_rates.one(("ride", 200))
-    assert loose.verdict is not Verdict.REFUSED
+    ride = judge_rates.one(("ride", 204))
+    assert ride.verdict is Verdict.REFUSED and ride.refused == ("market",)
+    monkeypatch.setattr(jb.RUNG_FILES["market"], "holdings", lambda *_: True)
+    loose = judge_rates.one(("ride", 204))
+    assert loose.verdict is Verdict.PASSED
     #: one no-edge strategy reaching the trial, never passing, is a miss of its own
     trial = Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)
     assert judge_rates.missed({**finals, "none": (trial, *finals["none"][1:])}) == [
@@ -68,5 +78,64 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none",
         "ride",
     ]
-    assert "passed 0 (frozen 3-15)" in judge_rates.missed(finals)[0]
+    assert "passed 0 (frozen 1-13)" in judge_rates.missed(finals)[0]
     assert judge_rates.missed(finals)[0].endswith("refused most by walk")
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_the_count_asks_every_rung_the_board_asks_and_a_rung_added_is_counted_or_red(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A planted answer holds every rung of the board, each read off the answer itself; a rung
+    added to the board is asked of every planted market at once; one that cannot be asked, or one
+    landed that the board leaves out, stops the count by name and is never answered for."""
+    said = judge_rates.answered("edge-1.0", 200).said
+    assert tuple(said) == tuple(r.name for r in jb.BOARD_RUNGS) and len(said) >= 12
+    assert judge_rates.unasked(said) == () and set(said) == set(judge_counted.landed())
+    assert judge_rates.one(("edge-1.0", 200)).verdict is Verdict.PASSED
+    short = [name for name in said if name != "years"]
+    assert judge_rates.unasked(short) == ("years",)
+    #: a new rung, refusing everything: the count's own answer is refused by it
+    asked: list[Holdings] = []
+    added = judge.Rung("added", (("mark", 1.0),), lambda *_: False)
+    monkeypatch.setattr(jb, "BOARD_RUNGS", (*jb.BOARD_RUNGS, added))
+    assert judge_rates.unasked(said) == ("added",)
+    with pytest.raises(NotImplementedError, match="added"):
+        judge_rates.one(("edge-1.0", 200))
+
+    def refuses(h: Holdings, _: dict[str, float]) -> bool:
+        asked.append(h)
+        return False
+
+    monkeypatch.setitem(jb.RUNG_FILES, "added", types.SimpleNamespace(holdings=refuses))
+    assert judge_rates.one(("edge-1.0", 200)).refused == ("added",)
+    assert [h.name for h in asked] == [judge_rates.ON_BOARD]
+    #: a landed rung the board leaves out is refused by name
+    monkeypatch.setattr(jb, "BOARD_RUNGS", jb.BOARD_RUNGS[1:-1])
+    with pytest.raises(jb.Refused, match="span"):
+        judge_rates.one(("edge-1.0", 200))
+
+
+def test_the_board_is_handed_the_planted_strategy_as_it_was_planted() -> None:
+    """The planted line first, whole but for its one fall inside the 2008 crash, held on the days
+    it was planted to be held; its book keeps the planted book's days outside the fall; every
+    named crash is tested, on New York's own sessions; cash, last, pays next to nothing."""
+    market = planted_market(200, 0.7)
+    closes, days = judge_rates.on_board("edge-0.7", 200)
+    assert closes.shape == (6300, judge_strategies.KINDS) and len(set(days)) == 6300
+    crashes = judge_board_crash.named(days)
+    assert len(crashes) == 4 and all(c.first > judge_board_crash.WARM for c in crashes)
+    book = Holdings(judge_rates.ON_BOARD, closes, days)
+    held = book.held()
+    assert (held[1:, 0] == market.weights[1:, 0]).all() and not held[:, 1:].any()
+    kept = closes[:, 0] / market.closes[:, 0]
+    fell = np.flatnonzero(np.diff(kept) < -1e-3)
+    assert crashes[0].first < fell[0] and fell[-1] < crashes[0].last
+    assert kept[0] == 1 and kept[-1] == pytest.approx(1 - judge_final.CRASH_FALL, abs=1e-3)
+    assert held[fell, 0].all(), "the fall is of a held spell"
+    gains = book.own_book()[0].returns
+    calm = np.setdiff1d(np.arange(2, 6300), np.arange(fell[0], fell[-1] + 2))
+    assert gains[calm] == pytest.approx(market.book.returns[calm], abs=3e-4)
+    assert 0 < closes[-1, -1] / closes[0, -1] - 1 < 0.02
+    ride, _ = judge_rates.on_board("ride", 200)
+    assert (ride[:, 0] == judge_final.riding(200).closes[:, 0]).all()

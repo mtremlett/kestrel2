@@ -91,7 +91,7 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
 ) -> None:
     """The count's own command: green, the ladder is proven; red, it is not, by the newest count;
     a ladder file changed while it ran, nothing is kept; the seeds the bands were measured on
-    prove nothing; the rungs the count does not ask are named."""
+    prove nothing; the rungs it asked are said and kept."""
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
     assert (
@@ -104,12 +104,37 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     assert not judge_counted.standing(tmp_path).proven
     assert judge_rates.main([]) == 0 and judge_counted.standing(tmp_path).proven
     said = capsys.readouterr().out
-    assert "rungs this count does not ask: alive, chance, command, span, stress, years" in said
+    assert "rungs asked: span, " in said and "not asked by this count" not in said
     assert f"kept for ladder {judge_counted.mark()[:12]}" in said
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
-    assert "edge-1.0 misses its bands: passed 143" in judge_counted.standing(tmp_path).why
+    assert "edge-1.0 misses its bands: passed 129" in judge_counted.standing(tmp_path).why
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [79, 148] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [65, 102] and row["faults"] == []
+    assert row["asked"] == sorted(judge_counted.landed())
+
+
+def test_a_count_that_asked_fewer_rungs_than_stand_proves_no_ladder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A green count of six rungs, and one kept before the rungs asked were, leave the ladder not
+    proven and name what was not asked; the count's own command is red when it leaves one out."""
+    ladder, rates = judge_counted.mark(), judge_rates.MEASURED
+    six = tuple(n for n in judge_counted.landed() if n not in ("chance", "years"))
+    judge_counted.keep(tmp_path, ladder, rates, (), AT, six)
+    assert judge_counted.standing(tmp_path).why == "counted without asking chance, years"
+    path = tmp_path / judge_counted.KEPT_COUNTS
+    old = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({k: old[k] for k in old if k != "asked"}) + "\n", encoding="utf-8")
+    assert judge_counted.standing(tmp_path).why.startswith("counted without asking alive, chance")
+    judge_counted.keep(tmp_path, ladder, rates, (), AT)
+    assert judge_counted.standing(tmp_path).proven
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals())
+    said = {n: judge_final.Said(True) for n in six}
+    part = jb.Answered(Final(Verdict.PASSED, (), 0.3), said, ())
+    monkeypatch.setattr(judge_rates, "answered", lambda *_: part)
+    assert judge_rates.main([]) == 1
+    assert "years" in judge_counted.standing(tmp_path).why

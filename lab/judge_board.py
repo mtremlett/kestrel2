@@ -226,7 +226,7 @@ def rows(
         return (skipped,)
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
-    up = tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in proved)
+    up = _marked(proved, mark)
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     ask = partial(_asked, closes=closes, days=days)
     names = tuple(THE_FOUR) if only is None else (only,)
@@ -620,6 +620,23 @@ def _said(name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64]) 
     luck = judge_luck.read(book, 0.0, trades, marks["mark"])
     figure = luck.figure if isinstance(luck, judge_luck.Read) else None
     return judge_final.Said(answer, figure, marks["mark"])
+
+
+def _marked(rungs: Iterable[judge.Rung], mark: float) -> tuple[judge.Rung, ...]:
+    """The rungs, luck's at the mark its tries raise it to."""
+    return tuple(r._replace(marks=(("mark", mark),)) if r.name == "luck" else r for r in rungs)
+
+
+def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> Answered:
+    """Every rung of `BOARD_RUNGS` asked of one strategy's holdings, one try made, and joined, each
+    by the same hands as a row of the board (`extend`, `_asked`, `answered`): what the count of the
+    ladder's pass rates asks (`judge_rates`), so a rung added to the board is counted at once."""
+    _ladder_whole()
+    up = _marked(BOARD_RUNGS, judge_tries.mark(1))
+    kept = extend({}, up, partial(_asked, closes=closes, days=days), FILED, names=(name,))
+    if name not in kept:
+        raise Hung(f"{name}: not answered in {HUNG_AFTER:g}s")
+    return answered(name, up, kept[name], closes)
 
 
 def _told(
