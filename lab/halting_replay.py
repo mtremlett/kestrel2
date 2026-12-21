@@ -28,7 +28,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from desk import audit, bars, command, venues
+from desk import audit, bars, collector, command, listing, venues
 from desk.lines import TRADED
 from desk.running_notes import VENUES
 from desk.store import AGREE
@@ -98,7 +98,14 @@ class Replay:
 REPLAYS = {
     command.CANARY: Replay(
         lambda data, session: audit.canary(data, session),
-        lambda: (audit.canary, audit._close_of, AGREE),
+        lambda: (
+            audit.canary,
+            audit._close_of,
+            AGREE,
+            collector.prices,
+            collector._priced,
+            listing.units,
+        ),
     ),
     command.ORDER_TEST: Replay(_order_test, lambda: (command._tested, command._last)),
     **{

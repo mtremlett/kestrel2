@@ -61,8 +61,9 @@ def data(tmp_path: Path) -> Path:
     listings = tmp_path / "desk" / listing.KEPT
     listings.mkdir(parents=True)
     row = {"contract": "1", "exchange": "LSEETF", "steps": [["0", "0.01"]]}
-    rows = {"SGLN": row | {"magnifier": 100}, "VUAG": row | {"magnifier": 1}}
-    (listings / f"{PENCE}.json").write_text(json.dumps(rows), encoding="utf-8")
+    for day, unit in ((DAYS[0], 1), (PENCE, 100)):  # SGLN listed in pounds, then in pence
+        rows = {"SGLN": row | {"magnifier": unit}, "VUAG": row | {"magnifier": 1}}
+        (listings / f"{day}.json").write_text(json.dumps(rows), encoding="utf-8")
     tapes = tmp_path / command.RECORD_HOMES["trades"]
     tapes.mkdir()
     for day in DAYS:
