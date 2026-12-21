@@ -1,9 +1,12 @@
 """judge_rates - THE WHOLE LADDER'S FROZEN BANDS, `python -m lab.judge_rates`: how often the one
-final answer of every rung (`judge_final.answer`) passes, and reaches the paper trial or better, on
-200 planted markets of 25 years of each kind. Measured on seeds 0-199 (18 Dec, his 09:05 word,
-O460: "re-measure the marks on the full seven-rung ladder, using planted markets only, before any
-real price is seen"), frozen two binomial spreads either side before any real price is read, and
-never moved without his words. The deep count asks seeds 200-399 afresh, every one, never fewer,
+final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
+trial or better, on 200 planted markets of 25 years of each kind. Measured on seeds 0-199 (18 Dec,
+his 09:05 word, O460: "re-measure the marks on the full seven-rung ladder, using planted markets
+only, before any real price is seen"), frozen two binomial spreads either side before any real price
+is read, and never moved without his words. They were measured on six rungs asked of the planted
+book alone; since RB-377 the planted strategy is put on the board's ten lines and every rung is
+asked, one try made, by the board's own path. Span, alive, command and stress read whole live lines
+here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
 and a miss names the rung that refused most; `measured` counts seeds 0-199 again. The deep count is
 kept under KESTREL2_DATA beside the ladder's code mark (`judge_counted`), so the board knows which
 ladder it proves. Never cut to fit a fast check."""
@@ -16,12 +19,27 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime
+from datetime import date, datetime
 from multiprocessing import get_context
 from pathlib import Path
 
-from lab import judge, judge_counted, judge_final
+import numpy as np
+from numpy.typing import NDArray
+
+from desk import venues
+from lab import (
+    judge,
+    judge_board,
+    judge_board_crash,
+    judge_counted,
+    judge_final,
+    judge_strategies,
+)
 from lab.judge_final import Final, Verdict
+from lab.judge_planted import FIRST_CLOSE, PERIOD, PLANTED_YEARS, planted_market
+from lab.worlds import LAST_YEAR, SWING, YEAR
+
+ON_BOARD = "planted strategy"  #: the name its holdings are asked under, no strategy's or rule's
 
 RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a ride of the market
     "edge-1.0": (1.0, False),
@@ -51,13 +69,63 @@ def band(count: int, of: int = PER_KIND) -> Band:
 BANDS = {kind: (band(p), band(t)) for kind, (p, t) in MEASURED.items()}  #: (PASSED, trial+)
 
 
-def one(job: tuple[str, int]) -> Final:
-    """The whole ladder's answer for one kind's planted strategy on one seed's market, crash
-    named; a ride's book is the market's own."""
-    kind, seed = job
+def _lines(seed: int) -> NDArray[np.int64]:
+    """The board's nine other lines beside the planted one, in whole pence: eight risky lines of
+    ordinary days and no drift, each its own; and cash, which pays a penny in a hundred pounds a
+    quarter, so what the board takes off for cash leaves the Sharpe planted as it is."""
+    days, risky = PLANTED_YEARS * YEAR, judge_strategies.KINDS - 2
+    draws = np.random.default_rng((seed, 1)).standard_normal((days, risky))  #: never the line's own
+    noise = FIRST_CLOSE * np.exp(np.cumsum(SWING * draws - SWING**2 / 2, axis=0))
+    cash = FIRST_CLOSE + np.arange(days)[:, None] // (YEAR // 4)
+    return np.hstack([np.rint(noise).astype(np.int64), cash])
+
+
+def _fallen(closes: NDArray[np.int64], days: tuple[date, ...]) -> NDArray[np.int64]:
+    """The planted line's own fall (`judge_final.crashed`: `CRASH_FALL` over `CRASH_DAYS` sessions
+    of a held spell) put inside the first crash the board names, the 2008 one, as the board reads
+    the crashes it names on their days and no other."""
+    crash = judge_board_crash.named(days)[0]
+    first = math.ceil(crash.first / PERIOD) * PERIOD + 2
+    if not judge_board_crash.WARM < first < first + judge_final.CRASH_DAYS <= crash.last:
+        raise ValueError(f"{crash.name}: no held spell of the planted market inside it")
+    fall = np.clip((np.arange(len(closes)) - first) / (judge_final.CRASH_DAYS - 1), 0, 1)
+    return np.rint(closes * (1 - judge_final.CRASH_FALL * fall)[:, None]).astype(np.int64)
+
+
+def _days(sessions: int) -> tuple[date, ...]:
+    """New York's own last `sessions` sessions to the end of `LAST_YEAR`: a market on made-up days
+    lacks the one session of a named flash crash, and the board reads that crash as untested."""
+    first, last = date(LAST_YEAR - PLANTED_YEARS, 1, 1), date(LAST_YEAR, 12, 31)
+    return venues.sessions("US", first, last)[-sessions:]
+
+
+def on_board(kind: str, seed: int) -> tuple[NDArray[np.int64], tuple[date, ...]]:
+    """One kind's planted strategy on one seed, as the board is handed a strategy: ten lines' whole
+    closes on New York's sessions of 25 whole years, the planted line first, cash last, and the
+    holdings kept under `ON_BOARD` where the board reads a rule's own decisions."""
     sharpe, ride = RATE_KINDS[kind]
-    strategy, named = judge_final.crashed(seed, sharpe)
-    return judge_final.answer(judge_final.riding(seed) if ride else strategy, named, seed)
+    market = judge_final.riding(seed) if ride else planted_market(seed, sharpe)
+    days = _days(len(market.closes))
+    line = market.closes if ride else _fallen(market.closes, days)
+    closes = np.hstack([line, _lines(seed)])
+    decided = np.zeros(closes.shape, dtype=np.int64)  #: held from the close after it is decided
+    decided[:-1, 0], decided[-1, 0] = market.weights[1:, 0], market.weights[-1, 0]
+    judge_strategies.register(ON_BOARD, closes, decided)
+    return closes, days
+
+
+def answered(kind: str, seed: int) -> judge_board.Answered:
+    """What every rung of the board said of one planted strategy, joined, by the board's own hands
+    (`judge_board.asked_whole`): no rung is asked here."""
+    return judge_board.asked_whole(ON_BOARD, *on_board(kind, seed))
+
+
+def one(job: tuple[str, int]) -> Final:
+    """The whole board's final answer for one kind on one seed; a rung still to come is a fault."""
+    got = answered(*job)
+    if got.final is None or got.to_come:
+        raise judge_final.Silent(f"no answer from {', '.join(got.to_come)}")
+    return got.final
 
 
 Mapper = Callable[[Callable[[tuple[str, int]], Final], list[tuple[str, int]]], Iterable[Final]]
@@ -105,26 +173,21 @@ def tell(finals: judge.Finals) -> Iterator[str]:
         )
 
 
-COUNTED_RUNGS = (
-    judge_final.LUCK,
-    judge_final.SURVIVAL,
-    *judge_final.STRATEGY_RUNGS,
-)  #: rungs counted
+def unasked(asked: Iterable[str]) -> tuple[str, ...]:
+    """The rungs the board asks, or whose file is in `lab/`, that are not among `asked`."""
+    board = {r.name for r in (*judge.WRITTEN, *judge_board.BOARD_RUNGS)}
+    return tuple(sorted((board | set(judge_counted.landed())) - set(asked)))
 
 
-def unasked() -> str:
-    """The rungs of the ladder this count never asks, said beside its figures."""
-    left = sorted({r.name for r in judge.WRITTEN} - set(COUNTED_RUNGS))
-    return f"rungs this count does not ask: {', '.join(left) or 'none'}"
-
-
-def kept(data: Path, ladder: str, finals: judge.Finals, faults: list[str]) -> str:
+def kept(
+    data: Path, ladder: str, finals: judge.Finals, faults: list[str], asked: tuple[str, ...]
+) -> str:
     """The deep count kept beside the mark of the ladder it asked; refused when a ladder file was
     changed while it ran, for then no one ladder was counted."""
     if judge_counted.digest(judge_counted.files()) != ladder:
         raise SystemExit("not kept: a file of the ladder changed while it was counted")
     rates = {kind: judge.counts(got)[:2] for kind, got in finals.items()}
-    judge_counted.keep(data, ladder, rates, faults, datetime.now())
+    judge_counted.keep(data, ladder, rates, faults, datetime.now(), asked)
     return f"kept for ladder {ladder[: judge_counted.MARK_SHOWN]}"
 
 
@@ -138,9 +201,11 @@ def main(argv: list[str]) -> int:
     ladder = judge_counted.mark()
     with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
         finals = counted(seeds, mapper=lambda ask, jobs: pool.map(ask, jobs, chunksize=4))
-    faults = missed(finals)
-    told = [*tell(finals), unasked(), *faults, "RED" if faults else "green"]
-    told += [] if data is None else [kept(data, ladder, finals, faults)]
+    asked = tuple(answered("none", seeds[0]).said)  #: read off a planted answer, never listed
+    faults = missed(finals) + [f"{rung}: not asked by this count" for rung in unasked(asked)]
+    told = [*tell(finals), f"rungs asked: {', '.join(asked)}", *faults]
+    told.append("RED" if faults else "green")
+    told += [] if data is None else [kept(data, ladder, finals, faults, asked)]
     sys.stdout.write(chr(10).join(told) + chr(10))
     return 1 if faults else 0
 
