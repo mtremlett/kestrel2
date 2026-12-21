@@ -17,7 +17,7 @@ from desk import orders
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.venues import sessions
-from lab import history_bars, judge_kept, judge_standin
+from lab import history_bars, judge_costs, judge_kept, judge_standin
 from lab import judge_board as jb
 from lab import judge_traded as jt
 from lab.judge_book import FULL
@@ -32,7 +32,7 @@ Rates = dict[date, Decimal]
 
 
 def _bars(days: Sequence[date], closes: Sequence[float]) -> list[Bar]:
-    return [Bar(d, *(Decimal(str(round(c, 4))),) * 4, 0) for d, c in zip(days, closes, strict=True)]
+    return [Bar(d, *(Decimal(str(round(c, 6))),) * 4, 0) for d, c in zip(days, closes, strict=True)]
 
 
 def _years(day: date) -> float:
@@ -228,9 +228,57 @@ def test_the_boards_row_keeps_its_own_words_and_takes_the_traded_lines_after_the
     the holding row, a row without holdings and the board's verdict words are left alone."""
     door, rates = _planted(0.07)
     rows = (f"{HOLDS}: luck no (mark 3.16); final: refused by luck; judged 2026-12-21", "holding x")
-    first, holding = jt.beside(rows, door, rates)
+    first, holding = jt.beside(rows, door, lambda: rates)
     assert first == f"{rows[0]}; {jt.read(HOLDS, door, rates).words()}"
     assert holding == rows[1]
+
+    def lacks() -> Rates:
+        raise LookupError("no pound held")
+
+    first, holding = jt.beside(rows, door, lacks)  #: the board's own words are never lost to it
+    assert first == f"{rows[0]}; on the London lines in pounds NOT JUDGED: no pound held"
+    assert holding == rows[1]
+
+
+def test_a_gain_the_least_commission_eats_at_the_rungs_tenth_size_gets_no_ticket(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two lines trimmed a little every day, each trim paying the least commission: at full size
+    the 6% a year outlasts it with every cost doubled; at the costs rung's tenth it does not, so no
+    ticket. With no least commission the same tenth still gains: that floor alone decides."""
+    whole, rates = _planted(0.0, rising=2)
+
+    def door(line: Line) -> Sequence[Bar]:  #: London in shares of under a pound, so trims are daily
+        bars = whole(line)
+        small = line.venue == "LSE"
+        return [replace(b, close=b.close / 100) for b in bars] if small else bars
+
+    name = "ten-month average"
+    got = jt.read(name, door, rates)
+    assert isinstance(got, jt.Traded) and got.doubled > 0.005 and not got.clears
+    assert f"doubled costs {got.doubled:.2%}" in got.words()
+    with pytest.raises(ValueError, match=f"{name}: no paper ticket"):
+        jt.bought(name, WHOLE, door, rates)
+    monkeypatch.setattr(jt, "LONDON_COSTS", replace(jt.LONDON_COSTS, minimum=0))
+    free = jt.read(name, door, rates)
+    assert isinstance(free, jt.Traded) and free.clears
+
+
+def test_only_a_lack_is_not_judged_and_a_fault_in_the_code_is_loud(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pound with no rate at the window's end is a named lack; a fault inside the book is not
+    dressed as one."""
+    door, rates = _planted(0.0)
+    got = jt.read(HOLDS, door, {day: rate for day, rate in rates.items() if day < LAST})
+    assert isinstance(got, jt.NotJudged) and f"no pound rate on {LAST}" in got.why
+
+    def broken(*_: object) -> None:
+        raise ValueError("a grid of another shape")
+
+    monkeypatch.setattr(judge_costs, "read", broken)
+    with pytest.raises(ValueError, match="another shape"):
+        jt.read(HOLDS, door, rates)
 
 
 def test_the_boards_own_command_prints_both_figures_on_the_strategys_one_row(

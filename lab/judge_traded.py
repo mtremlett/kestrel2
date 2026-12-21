@@ -81,7 +81,8 @@ class Traded:
     currency: float  #: the gap's part from the pound's moves: the US funds in pounds, less dollars
     costs: float  #: its part from London's costs over the board's, on those same funds
     tracking: float  #: the rest: the London lines themselves, their closing hour and their days
-    clears: bool  #: the costs rung's own question: a gain with every cost doubled
+    clears: bool  #: the costs rung's question: a gain with every cost doubled, whole and as its
+    #: tenth-size probe, on which a trade's least commission weighs ten times more
     first: date
     last: date
     notes: tuple[str, ...]  #: what the pound figure rests on beyond the lines' own prices
@@ -145,7 +146,10 @@ def _own(line: Line, door: Door, rates: Rates) -> Held:
     """The line's own bars: with its dividends in when it pays them out and the store holds them so,
     and without the days it is priced in dollars."""
     notes: list[str] = []
-    bars = door(line)
+    try:
+        bars = door(line)
+    except ValueError as why:  #: the door's own word for a line it lacks
+        raise _Lacks(str(why)) from why
     if line in universe.LONDON_PAYERS:
         try:
             bars = door(replace(line, symbol=line.symbol + TAG, adjusted=True))
@@ -268,12 +272,15 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         held = _held([int(kind) for kind in kinds], door, rates)
         lines, bars = [one.line for one in held], [one.bars for one in held]
         days = _days(bars)
-        got = in_pounds(lines, bars, asked(us, decided[:, kinds], days), rates)
+        asks = asked(us, decided[:, kinds], days)
+        got = in_pounds(lines, bars, asks, rates)
+        probe = in_pounds(lines, bars, asks // judge_rung_costs.PROBE, rates)
         funds = _on_us_funds(us, closes, decided, (days[0], days[-1]), rates)
-    except ValueError as why:  #: the door's own word for a line it lacks, or this file's
+    except _Lacks as why:
         return NotJudged(str(why))
     dollars, turned, costed = funds
     pounds = _yearly(got, len(days))
+    marks = dict(judge_rung_costs.COSTS.marks)
     return Traded(
         dollars=dollars,
         pounds=pounds,
@@ -281,16 +288,22 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         currency=turned - dollars,
         costs=costed - turned,
         tracking=pounds - costed,
-        clears=judge_rung_costs.stands(got, dict(judge_rung_costs.COSTS.marks)),
+        clears=all(judge_rung_costs.stands(book, marks) for book in (got, probe)),
         first=days[0],
         last=days[-1],
         notes=_notes(held, days),
     )
 
 
-def beside(rows: Sequence[str], door: Door, rates: Rates) -> tuple[str, ...]:
+def beside(rows: Sequence[str], door: Door, pounds: Callable[[], Rates]) -> tuple[str, ...]:
     """The board's rows, each strategy's with its figure on the traded lines after its own words;
-    a row of no strategy (simply holding, or a rule skipped) is left as it is."""
+    a row of no strategy (simply holding, or a rule skipped) is left as it is. A store without the
+    pound costs the board none of its own words: the second figure alone is NOT JUDGED."""
+    try:
+        rates = pounds()
+    except LookupError as why:
+        lacking = NotJudged(str(why)).words()
+        return tuple(f"{row}; {lacking}" if jb.FINAL in row else row for row in rows)
     out = []
     for row in rows:
         name, _, said = row.partition(": ")
@@ -304,8 +317,8 @@ def bought(
 ) -> tuple[tuple[Line, Bar, int], ...]:
     """What a paper ticket of `name` may buy: for each kind its last decision holds (`weights`), the
     London line, its last bar and the weight. Refused by name unless the figure on those lines is
-    judged and is still a gain with every cost doubled, the costs rung's own mark: the dollar
-    figure alone never makes a ticket."""
+    judged and is still a gain with every cost doubled, whole and at the costs rung's tenth: the
+    dollar figure alone never makes a ticket."""
     got = read(name, door, rates)
     if isinstance(got, NotJudged) or not got.clears:
         raise ValueError(f"{name}: no paper ticket, {got.words()}")
