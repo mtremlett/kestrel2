@@ -3758,3 +3758,12 @@ Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
 His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
+
+## 2026-12-21 - A SimCity red halts buying only for an order-path fault
+
+His words, 21 Dec 2026, 19:23 UTC, typed to the runner seat (#987): "yes, split SimCity red into order-path and simulation classes, halt buys only for order-path faults."
+Built (`desk/simcitycmd.py`, `command._deep`): a deep line opens `RED (SIMULATION): ` only when every cause of its red is one shown to be the test's own. One cause is recognised today: a night that spent its own time limit, and the next night's word that it was lost. Every other red, known or not, keeps the bare `RED: ` and is a NO-GO as before; so are the old lines, none of them edited. No world, seed or date is excused.
+Read more strictly than his words allow, as each could hide a desk fault: a count that is new or doubled beside other worlds, and the pretend broker's own round trip ending wrong, stay order-path.
+A simulation red is never READY: the line names it, his phone is sent it, and one he cannot be sent is a NO-GO. A night dead on its time proves nothing: the last finished deep run speaks for the order path, within the same 72 hours, and with none there it is a NO-GO.
+What the 21 Dec reds were (RB-352), and why they still halt: that night's rows were set beside other worlds. Replayed, world 14's CRASH, DISCONNECT day (2019-07-10) and world 5's DISCONNECT, REJECT day (2019-11-01) had the same shares in the desk's book and at the broker; SimCity's own drill made both days (a closing price withheld; a stop cancelled by hand, so world 5's line stood unprotected), and each was named for faults met on other orders that day. A label the night cannot yet tell from a real fault stays order-path.
+Check: `test_only_a_red_shown_to_be_the_tests_own_leaves_buying_on_and_it_is_named_and_told`, `test_a_deep_line_says_simulation_only_when_every_cause_is_a_night_that_spent_its_time`

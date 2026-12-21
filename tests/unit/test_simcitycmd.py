@@ -14,6 +14,7 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Any, NoReturn
+from unittest.mock import Mock
 
 import pytest
 
@@ -296,6 +297,65 @@ def test_a_red_deep_run_ends_by_naming_what_turned_it_red(
         last = capsys.readouterr().out.strip().splitlines()[-1]
         assert code == int(bool(cause))
         assert last.startswith("Red because:") == bool(cause) and cause in last, last
+
+
+def test_a_deep_line_says_simulation_only_when_every_cause_is_a_night_that_spent_its_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """His 21 Dec: a night lost to its time limit, as its own line says, is the test's; a lost
+    night with no such line, any other cause, and the two together are the order path's."""
+    lived, env = simcity.run, {"KESTREL2_DATA": str(tmp_path)}
+    record = tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
+    record.parent.mkdir()
+    spent = "RED (SIMULATION): SIMCITY DIED, 2025-11-15 23:00 UTC: Overrun: no end\n"
+    crash = "RED: SIMCITY DIED, 2025-11-16 23:00 UTC: KeyError: 'desk'\n"
+    monkeypatch.setattr(simcity, "WORLDS", range(1))
+    timed, crashed, silent = (
+        simcitycmd.simcity_night.LOST.format(f"2025-11-{at}T23:00:09+00:00") for at in (15, 16, 14)
+    )
+    for alarms, broken, stuck, head in (
+        ((timed,), (), 0, "RED (SIMULATION): SIMCITY RED"),
+        ((crashed,), (), 0, "RED: SIMCITY RED"),
+        ((silent,), (), 0, "RED: SIMCITY RED"),
+        ((timed, "NEW: book not the broker's, CRASH (1, first world 14)"), (), 0, "RED: SIMCITY"),
+        ((timed, "something no one has met before"), (), 0, "RED: SIMCITY RED"),
+        ((timed,), ("a planted promise",), 0, "RED: SIMCITY RED"),
+        ((timed,), (), 1, "RED: SIMCITY RED"),
+        ((), (), 0, "SIMCITY GREEN"),
+    ):
+        record.write_text(spent + crash, encoding="utf-8")
+        monkeypatch.setattr(
+            simcity,
+            "run",
+            lambda *a, b=broken, c=alarms: replace(lived(*a[:6]), census={}, broken=b, alarms=c),
+        )
+        deep = ("Stress: all kept.", simcitycmd.Lifecycle(1, 0, 0, stuck))
+        monkeypatch.setattr(simcitycmd, "stress", lambda *_, d=deep: d)
+        assert simcitycmd.main(["--full"], env, lambda: NOW) == int(head != "SIMCITY GREEN")
+        line = record.read_text("utf-8").splitlines()[-1]
+        assert line.startswith(head) and all(cause in line for cause in alarms), line
+        assert ("Red about the test itself" in line) == (timed in alarms)
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    ("died", "head"),
+    [
+        (simcitycmd.Overrun("no end in 1 s"), "RED (SIMULATION): SIMCITY DIED"),
+        (TimeoutError("the desk's own"), "RED: SIMCITY DIED"),
+        (KeyError("desk"), "RED: SIMCITY DIED"),
+    ],
+)
+def test_a_deep_run_dead_on_its_time_limit_alone_is_the_tests_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, died: Exception, head: str
+) -> None:
+    monkeypatch.setattr(simcitycmd, "_lived", Mock(side_effect=died))
+    with pytest.raises(type(died)):
+        simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW)
+    record = tmp_path / command.ROOT / simcitycmd.DEEP_RECORD
+    assert record.read_text("utf-8").startswith(head)
+    with pytest.raises(simcitycmd.Overrun):
+        simcitycmd.within(0.01, "a hang", lambda: threading.Event().wait(1))
 
 
 def test_every_order_type_makes_its_round_trip_through_the_pretend_broker(

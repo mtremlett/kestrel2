@@ -331,6 +331,82 @@ def test_a_deep_or_quality_record_older_than_its_cadence_is_not_ready_with_its_a
     assert not halt.in_force(tmp_path / "desk")
 
 
+CLEAN = "SIMCITY GREEN, 2026-11-14 23:00 UTC. Full: seeds 0-39 of 100."
+ORDER_RED = "RED: SIMCITY RED, 2026-11-14 23:00 UTC. Red because: book not the broker's."
+TEST_RED = "RED (SIMULATION): SIMCITY RED, 2026-11-15 23:00 UTC. Red because: night lost."
+DEAD = "RED (SIMULATION): SIMCITY DIED, 2026-11-15 23:00 UTC: Overrun: no end in 14400 s"
+
+
+@pytest.mark.parametrize(
+    ("lines", "halts"),
+    [
+        ((ORDER_RED,), True),
+        ((TEST_RED,), False),
+        ((ORDER_RED, TEST_RED), False),  #: a later finished night cleared the order path
+        ((TEST_RED, ORDER_RED), True),
+        (("RED: something no one has met before, 2026-11-15 23:00 UTC",), True),
+        (("RED (WEATHER): SIMCITY RED, 2026-11-15 23:00 UTC",), True),
+        (("RED: SIMCITY DIED, 2026-11-15 23:00 UTC: TimeoutError: old, no class",), True),
+        ((CLEAN, DEAD), False),
+        ((CLEAN, DEAD, DEAD), False),
+        ((TEST_RED, DEAD), False),
+        ((ORDER_RED, DEAD), True),
+        ((CLEAN, "RED: SIMCITY DIED, 2026-11-15 01:00 UTC: KeyError", DEAD), True),
+        ((CLEAN, "SIMCITY, words cut short", DEAD), True),
+        ((DEAD,), True),  #: no finished night at all
+        ((CLEAN.replace("11-14", "11-12"), DEAD), True),  #: finished, but past the age limit
+        ((TEST_RED.replace("11-15", "11-12"),), True),
+        (("RED (SIMULATION): SIMCITY RED, undated",), True),
+    ],
+)
+def test_only_a_red_shown_to_be_the_tests_own_leaves_buying_on_and_it_is_named_and_told(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    lines: tuple[str, ...],
+    halts: bool,
+) -> None:
+    """His 21 Dec: "split SimCity red into order-path and simulation classes, halt buys only for
+    order-path faults". Any other red is the order path's; a simulation red is never green."""
+    _world(monkeypatch)
+    desk = tmp_path / "desk"
+    desk.mkdir()
+    record = desk / "deep.record"
+    record.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    was = record.read_bytes()
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1, "a red deep run read as ready"
+    said = capsys.readouterr().out
+    assert lines[-1] in said and record.read_bytes() == was
+    assert bool(halt.in_force(desk)) == ("NO-GO" in said) == halts, said
+    told = [d.text for d in messenger.deliveries(desk) if lines[-1] in d.text]
+    assert bool(told) == ("about the test itself" in said) == (not halts), told
+
+
+def test_a_simulation_red_lifts_the_halt_an_order_path_red_called_and_one_he_has_not_heard_halts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _world(monkeypatch)
+    desk = tmp_path / "desk"
+    desk.mkdir()
+    his, record = halt.call(desk, MON, "his word"), desk / "deep.record"
+    record.write_text(f"{ORDER_RED}\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1 and len(halt.in_force(desk)) == 2
+    record.write_text(f"{ORDER_RED}\n{TEST_RED}\n", encoding="utf-8")
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1 and halt.in_force(desk) == (his,)
+    assert "NOT READY" in capsys.readouterr().out.splitlines()[-1]
+    sent = messenger.send
+
+    def deaf(root: Path, now: datetime, name: str, text: str, post: messenger.Post) -> object:
+        if name.startswith("simulation"):
+            raise messenger.Undelivered("refused, 403")
+        return sent(root, now, name, text, post)
+
+    monkeypatch.setattr(messenger, "send", deaf)
+    assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
+    assert "NO-GO. the last deep run: Undelivered" in capsys.readouterr().out
+    assert [h.by for h in halt.in_force(desk)] == [his.by, command.PREFLIGHT]
+
+
 def test_a_preflight_with_no_conformance_run_since_the_last_trading_day_is_not_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

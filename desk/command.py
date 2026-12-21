@@ -263,6 +263,14 @@ class Stale(ValueError):
     """A job record too old, or undated: NOT READY, never a NO-GO, and never a pass."""
 
 
+class Simulated(ValueError):
+    """A deep run red about the test itself alone: named, never a pass, and it halts no buying."""
+
+
+SIMULATION = (
+    "RED (SIMULATION): "  #: opens a deep line red about the test alone; a bare RED does not
+)
+DIED = "SIMCITY DIED"  #: a deep run that ended with no night: it proves nothing of the order path
 PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step asks again
 UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
@@ -299,11 +307,40 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
     when = RUN_AT.search(last)
     if when is None:
         raise Stale(f"no date on it: {last}")
-    age = now - datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
+    age = now - _at(when)
     if age > CADENCE:
         limit, hours = CADENCE // timedelta(hours=1), age.total_seconds() / 3600
         raise Stale(f"{hours:.0f} hours old, over its {limit}: {last}")
     return last
+
+
+def _deep(root: Path, env: Mapping[str, str], now: datetime) -> str:
+    """THE LAST DEEP RUN (his 21 Dec): red on the order path is an error, NO-GO, and so is every
+    red line not opened SIMULATION. One red about the test alone is Simulated once his phone has
+    it; if that run died, the last FINISHED one speaks for the order path. None within CADENCE,
+    or that one red on the order path, is an error."""
+    (_, file), _quality = JOB_RECORDS
+    path = root.parent / RECORD_HOMES[file] / file
+    lines = path.read_text("utf-8").splitlines() if path.exists() else []
+    rows = [line.strip() for line in lines if line.strip()]
+    if not rows or not rows[-1].startswith(SIMULATION):
+        return _fresh(root, file, now)
+    last, over = rows[-1], "no finished deep run speaks for the order path"
+    finished = next((x for x in reversed(rows) if not x.startswith(SIMULATION + DIED)), "")
+    if not finished.startswith(("SIMCITY GREEN", f"{SIMULATION}SIMCITY RED")):
+        raise ValueError(f"{finished or over}. Since then: {last}")
+    when = RUN_AT.search(finished)
+    if when is None or now - _at(when) > CADENCE:
+        raise ValueError(f"{over} in {CADENCE // timedelta(hours=1)} hours: {last}")
+    said = f"SimCity is red about the test itself, not the order path, so buying goes on: {last}"
+    if finished != last:
+        said += f" The order path goes by the last finished run, of {when[1]} {when[2]} UTC."
+    messenger.send(root, now, f"simulation red {now:%Y-%m-%d}", said, messenger.telegram(env))
+    raise Simulated(said)
+
+
+def _at(when: re.Match[str]) -> datetime:
+    return datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
 
 
 def _last(today: date) -> date:
@@ -335,7 +372,8 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     and nothing is put right: that is a step's. A NO-GO (a red record, a broken price database,
     closes apart from a second source, his phone unheard, no order test since the last trading
     day) halts buying as the pre-flight; the next whose CLEARS pass lifts that halt alone, though
-    another is NOT READY (O365: no key, a busy database, no second opinion), which halts none."""
+    another is NOT READY (O365: no key, a busy database, no second opinion), which halts none.
+    A deep run red about the test alone is NOT READY too, its order path clear (_deep)."""
     today, root = now.date(), desk.root
     probes: tuple[tuple[str, Callable[[], object]], ...] = (
         (PHONE, lambda: _phone(root, env, now)),
@@ -348,23 +386,25 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         (ORDER_TEST, lambda: _tested(root, today)),
         ("halts", lambda: halt.said(root, today) or "none in force"),
         (THE_CODE, lambda: _code(root, now)),
-        *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
+        (JOB_RECORDS[0][0], lambda: _deep(root, env, now)),
+        (JOB_RECORDS[1][0], lambda: _fresh(root, JOB_RECORDS[1][1], now)),
         (SUMS, lambda: audit.whole(root.parent)),
         (CANARY, lambda: audit.canary(root.parent, _last(today))),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
-    ready, wrong, late = list[str](), list[str](), list[str]()
+    ready, wrong, late, clear = list[str](), list[str](), list[str](), set[str]()
     for name, probe in probes:
         try:
             ready.append(f"{name}: {probe()}")
         except NAMED as why:
             wrong.append(f"{name}: {type(why).__name__}: {why}")
-            late += [wrong[-1]] * isinstance(why, Stale | audit.Unknown)
+            late += [wrong[-1]] * isinstance(why, Stale | Simulated | audit.Unknown)
+            clear |= {name} if isinstance(why, Simulated) else set()
     head = f"PREFLIGHT {today:%a %d %b}: "
     red = any(w.startswith(name) for w in wrong if w not in late for name in REDS)
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if {said.partition(":")[0] for said in ready} >= set(CLEARS):
+    if clear | {said.partition(":")[0] for said in ready} >= set(CLEARS):
         for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")

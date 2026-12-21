@@ -34,10 +34,11 @@ MONTH = 20  #: sessions of a line's that stay together, in their saved order, in
 
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
+LOST = "night {} ended with no verdict"  #: what the next night says of one that died
 NIGHTS_KEPT = 30  #: nights of rows kept
 #: a deep night on the deep record: its time, how many worlds it lived, and which
 TOLD = (
-    r"^(?:RED: )?SIMCITY (?:GREEN|RED), (\S+ \d\d:\d\d) UTC\. "
+    r"^(?:RED(?: \(SIMULATION\))?: )?SIMCITY (?:GREEN|RED), (\S+ \d\d:\d\d) UTC\. "
     r".*?lived (\d+) seeded .*?Full: seeds (\d+-\d+) of "
 )
 
@@ -110,7 +111,7 @@ def alarms(
     """What turns the night red beside the nights before: a night left with no verdict, a row
     that is new or has doubled since the last night of the SAME worlds by number (seeds), or,
     where none has a verdict, of as many worlds. None on a first night of its size."""
-    said = [f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None]
+    said = [LOST.format(n.at) for n in nights[-1:] if n.verdict is None]
     beside = _beside(worlds, nights, seeds)
     for key, f in rows.items() if beside else ():
         last, world = beside.rows.get(key, 0) if beside else 0, f"first world {f.first}"

@@ -263,6 +263,10 @@ def full_block(now: datetime) -> range:
     return worlds[start : start + FULL_BLOCK]
 
 
+class Overrun(TimeoutError):
+    """The night spent its own time limit: the test's fault, never shown to be the desk's."""
+
+
 def every_stack() -> str:
     """THE DUMP: every live thread by name, its whole stack, the outermost frame first."""
     names = {each.ident: each.name for each in threading.enumerate()}
@@ -289,7 +293,7 @@ def within(limit: float, phase: str, work: Callable[[], T]) -> T:
     thread.start()
     thread.join(limit)
     if thread.is_alive():
-        raise TimeoutError(
+        raise Overrun(
             f"SimCity stuck in {phase}: no end in {limit:g} s; every thread's stack, "
             f"outermost call first, the work's own thread {thread.ident}:\n{every_stack()}"
         )
@@ -314,14 +318,14 @@ def main(
     if argv == ["--more"]:
         return _more(env, now)
     try:
-        red, said = _lived(argv, env, root, now)
+        red, said, test = _lived(argv, env, root, now)
     except Exception as died:
         if argv:
-            why = f"SIMCITY DIED, {now:%Y-%m-%d %H:%M} UTC: {type(died).__name__}: {died}"
-            _keep(root, red=True, said=why)
+            why = f"{command.DIED}, {now:%Y-%m-%d %H:%M} UTC: {type(died).__name__}: {died}"
+            _keep(root, red=True, said=why, test=isinstance(died, Overrun))
         raise
     if argv:
-        _keep(root, red=red, said=said)
+        _keep(root, red=red, said=said, test=test)
     return int(red)
 
 
@@ -341,17 +345,37 @@ def _more(env: Mapping[str, str], now: datetime) -> int:
     return int(failed > 0)
 
 
-def _keep(root: Path, *, red: bool, said: str) -> None:
-    """The deep run's one line on the deep record: every break in its words a space."""
+def _keep(root: Path, *, red: bool, said: str, test: bool) -> None:
+    """The deep run's one line on the deep record: every break in its words a space. test: its
+    red is about the test alone, and the line opens so (command.SIMULATION)."""
     root.mkdir(parents=True, exist_ok=True)  #: a night dead before the folder is made says so
     with (root / DEEP_RECORD).open("a", encoding="utf-8") as kept:
-        kept.write(f"{'RED: ' if red else ''}{' '.join(said.split())}\n")
+        head = command.SIMULATION if test else "RED: "
+        kept.write(f"{head if red else ''}{' '.join(said.split())}\n")
+
+
+def _of_the_test(root: Path, causes: Sequence[str]) -> list[str]:
+    """THE CAUSES SHOWN TO BE THE TEST'S OWN (his 21 Dec): a night before this one that died on
+    its time limit, as its own line of the deep record says. Every other cause, known or not, is
+    the order path's."""
+    path = root / DEEP_RECORD
+    lines = path.read_text("utf-8").splitlines() if path.exists() else []
+    return [cause for cause in causes if any(_overran(cause, line) for line in lines)]
+
+
+def _overran(cause: str, line: str) -> bool:
+    """Whether the line keeps the death, on its time limit, of the night the cause names."""
+    head = f"{command.SIMULATION}{command.DIED}, "
+    if not line.startswith(head) or not (when := command.RUN_AT.match(line, len(head))):
+        return False
+    before, after = simcity_night.LOST.split("{}")
+    return cause.startswith(f"{before}{when[1]}T{when[2]}") and cause.endswith(after)
 
 
 def _lived(
     argv: Sequence[str], env: Mapping[str, str], root: Path, now: datetime
-) -> tuple[bool, str]:
-    """The night lived and printed: whether it is red, and all its words."""
+) -> tuple[bool, str, bool]:
+    """The night lived and printed: whether it is red, its words, and if red for the test alone."""
     saved, _parked = within(
         LIMIT,
         "reading the price store",
@@ -374,7 +398,7 @@ def _lived(
         block = f" Full: seeds {worlds[0]}-{worlds[-1]} of {len(simcity.WORLDS)}."
     print(night.words() + block)  # noqa: T201 - the command's answer to whoever asked
     if argv == []:
-        return not night.green, night.words()
+        return not night.green, night.words(), False
     deep, census = within(LIMIT, "the stress replay", lambda: stress(saved, room, rates))
     breaks = breaks_told(saved, room, rates, now) if now.weekday() >= 5 else OFF_DAY
     trip = round_trip(saved)
@@ -383,7 +407,9 @@ def _lived(
     causes += [line for line in (deep, trip, breaks) if "BROKEN" in line]
     causes += [f"{census.stuck} orders stuck working"] if census.stuck else []
     lines: tuple[str, ...] = (deep, NO_CALIBRATION, trip, breaks, census.words())
+    if test := _of_the_test(root, causes):
+        lines += (f"Red about the test itself, not the order path: {'; '.join(test)}.",)
     if causes:  #: the last line of a red run
         lines += (f"Red because: {' '.join('; '.join(causes).split())}.",)
     print(*lines, sep="\n")  # noqa: T201 - the deep run's last lines
-    return bool(causes), " ".join((night.words() + block, *lines))
+    return bool(causes), " ".join((night.words() + block, *lines)), test == causes
