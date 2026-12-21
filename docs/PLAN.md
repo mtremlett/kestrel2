@@ -1275,6 +1275,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 21 Dec, 3NVD stood with its stop cancelled and no message said so, and none told him to sell half at the gap.
       Done when: a planted account with a gap-up holding sends the sell-half message once and not at the next look; one whose stop is cancelled sends UNPROTECTED once; a raised high sends one raise-the-stop message. Model: sonnet.
       {id: money-t212-guide-in-the-watch; waits: 2026-12-24; after: money-t212-guide-dips-gap-chandelier; outcome: fl; goal: enabler; evidence: his-2026-12-21; files: desk/t212.py, desk/t212_watch.py, tests/unit/test_t212.py, tests/unit/test_t212_watch.py; check: tests/unit/test_t212_watch.py::test_a_gap_up_holding_is_told_sell_half_once_and_a_holding_with_no_stop_is_told_unprotected}
+- [ ] **URGENT day-2026-12-21: a SimCity night is set beside each world's own last night, never a night of other worlds**
+      Must be true: a night's count for each finding is compared world by world with the last night that ran that same world, so a block of worlds run for the first time is never called doubled against a night of different worlds; a finding that truly doubles in the same world still turns the night red, and a world no earlier night ran is still compared as now, so no red turns green for want of a baseline.
+      Seen failing: the paper day of 21 December did not count: the morning check was NO-GO and buying was halted, because the night of worlds 0 to 39 was set beside the night of worlds 40 to 79 and read "doubled" (9 against 37, 3 against 17, 3 against 26) on worlds no earlier night had run.
+      Done when: the test shows a night of worlds 0 to 39 whose world 3 repeats its last night's count raises no alarm beside a different block's night, and the same world at twice its count is still called doubled.
+      {id: money-simcity-night-beside-its-own-worlds; outcome: fl; goal: FL; files: desk/simcity_night.py, desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-21; check: tests/unit/test_simcity_night.py::test_a_night_is_set_beside_each_worlds_own_last_night_never_a_night_of_other_worlds}
 
 ## Phase 3 — the money path, on paper
 
