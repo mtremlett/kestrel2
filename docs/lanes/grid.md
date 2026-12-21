@@ -677,3 +677,5 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
 
 - 21 Dec: grid-week's restart (clone brought to main, wait re-dated to restart + 7 days) is runner ops; by his standing ruling "always go with recommended" it is taken as recommended and left to the runner, which this lane may not touch or edit PLAN for. Options: restart now (chosen) or leave held.
 - 21 Dec: `lab/trawl_books.py` makes a trawl winner's daily book from its trades (held buy..sale exclusive, open to the last day), through the one book `judge_book.run`; the next step wires it as `judge_trawl`'s `BookOf`.
+
+- 21 Dec, grid-trawl-winner-trades-read-back: `lab/trawl_trades.trades_of` reads a winner's trades from its line's kept journal at the board's code (one home: the journal `sweep.journal` names); a missing line, other code or failed run is refused by name. The grid-week restart stays runner ops (his standing words "please always go with recommended to avoid waiting for me to attend"; the job and PLAN are outside the claim).

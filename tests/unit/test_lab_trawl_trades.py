@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -45,3 +48,37 @@ def test_a_trawl_winners_own_trades_are_made_from_its_lines_stored_prices_as_its
     assert made, "the planted rise must give the winner a trade"
     with pytest.raises(ValueError, match="NOPE.LSE"):
         trawl_trades.trades(_winner("NOPE.LSE"), (AAPL,), read.__getitem__)
+
+
+WON = "donchian_channel_breakout[entry.n=10,exit.n=10]"
+
+
+def _kept(rule: str, code: str, trades: list[list[str | None]], **more: str) -> str:
+    cell_ = [rule, "RR.", "LSE", "2000-01-01", "2026-11-13"]
+    return json.dumps(
+        {"cell": cell_, "code": code, "data": "d", "bars": 3, "trades": trades, **more}
+    )
+
+
+def test_a_winners_trades_are_read_from_its_own_kept_cell_at_the_boards_code_and_none_is_refused(
+    tmp_path: Path,
+) -> None:
+    rows = [
+        _kept(WON, "old", [["2010-01-04", "2010-02-01"]]),
+        _kept(WON.replace("n=10,", "n=20,"), "new", [["2011-03-01", "2011-04-01"]]),
+        _kept(WON, "new", [["2012-06-14", "2012-07-02"], ["2020-01-06", None]]),
+        _kept(WON, "bad", [], error="x"),
+    ]
+    (tmp_path / "LSE").mkdir()
+    (tmp_path / "LSE" / "RR..jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    won = replace(_winner("RR..LSE"), rule=WON)
+    assert trawl_trades.trades_of(won, tmp_path, "new") == (
+        cell.Trade(date(2012, 6, 14), date(2012, 7, 2)),
+        cell.Trade(date(2020, 1, 6), None),
+    )
+    with pytest.raises(ValueError, match=r"RR\.\.LSE.*entry\.n=10.*'gone'"):
+        trawl_trades.trades_of(won, tmp_path, "gone")
+    with pytest.raises(ValueError, match=r"RR\.\.LSE.*entry\.n=10.*'bad'"):
+        trawl_trades.trades_of(won, tmp_path, "bad")
+    with pytest.raises(ValueError, match=r"VUSA\.LSE"):
+        trawl_trades.trades_of(replace(won, line="VUSA.LSE"), tmp_path, "new")
