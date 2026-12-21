@@ -1,8 +1,9 @@
 """The paper ticket: a promoted board strategy's holding at the last close, made into the buys the
 desk's own sizing rule makes on the desk's own capital, kept once a day; nothing here can send.
 
-A strategy that passed is sized as the desk sizes its own; one on paper trial (`judge_trial`) buys
-one share a line. Neither gets one while a halt is in force or the last pre-flight was a NO-GO.
+A strategy that passed is sized as the desk sizes its own; one on paper trial (`judge_trial`),
+or among the best five of the weather now (`judge_top`), buys one share a line. None gets one while
+a halt is in force or the last pre-flight was a NO-GO.
 What to hold is decided on the prices the board judged, each fund's with its dividends in; the buy
 is priced at the fund's price as traded. The board keeps no decision: each is made anew here."""
 
@@ -19,7 +20,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_trial
+from lab import judge_catalogue, judge_top, judge_trial
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
@@ -87,13 +88,14 @@ def make(
     line of that same order. Any other name is refused, and every name while buying is stopped."""
     if why := _stopped(root):
         raise ValueError(f"{strategy}: no paper ticket, {why}")
-    passed = strategy in judge_trial.passed(data or root)
-    if not passed and strategy not in judge_trial.on_trial(data or root):
+    data, funds = data or root, jb.funds()
+    last = _last(door, funds)
+    passed = strategy in judge_trial.passed(data)
+    trial = judge_trial.on_trial(data) + judge_top.on_trial(data, last[0].day)
+    if not passed and strategy not in trial:
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
-    funds = jb.funds()
-    last = _last(door, funds)
     held = _decided(strategy, door, funds, last[0].day)
     said = strategy.replace("-", " ")  #: an order's id is day-strategy-line, read by its hyphens
     made = tuple(
