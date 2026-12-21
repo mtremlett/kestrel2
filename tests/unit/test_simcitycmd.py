@@ -89,7 +89,9 @@ def test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_e
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """On a Saturday each gap-night promise and the book's agreement is planted wrong in turn in
-    one world: the line says 4 planted, 4 caught. The night's own world breaks none of them."""
+    one world: the line says 4 planted, 4 caught. The night's own world breaks none of them.
+    Each plant turning a real world red is proven in test_simcity_gaps, so here a planted night
+    answers its own promise red and only the night's own world is lived."""
     monkeypatch.setattr(simcity, "WORLDS", range(1))
     market = {**SHORT, YARDSTICK: next(iter(SHORT.values()))}  #: the yardstick among its lines
     kept = {line: tuple(bars) for line, bars in market.items()}
@@ -103,7 +105,9 @@ def test_a_weekend_plants_a_break_in_each_gap_promise_and_the_deep_line_counts_e
     monkeypatch.setattr(simcitycmd, "TRADED", tuple(market))
     nights, live = list[simcity.Night](), simcity.run
 
-    def recording(*a: Any, **k: Any) -> simcity.Night:
+    def recording(*a: Any, planted: str = "", **k: Any) -> simcity.Night:
+        if planted:
+            return replace(nights[0], broken=(planted,))
         nights.append(live(*a, **k))
         return nights[-1]
 
