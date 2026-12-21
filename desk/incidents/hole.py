@@ -27,6 +27,7 @@ def hole(life: _Life, on: date) -> None:
         return
     line, whole = held[0], life.market[held[0]]
     life.market[line] = tuple(bar for bar in whole if bar.day != on)
+    life.acts.add(("close", line.symbol, on))
     record = life.live(on)
     life.market[line] = whole  #: the record names the line owed, or a stop or sale ended it
     owed = line.symbol + day_money.NO_CLOSE_OWED in record.mismatches and record.profit is None

@@ -5,17 +5,29 @@ from __future__ import annotations
 import pickle
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import fields, replace
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime, time
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
+from random import Random
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import book, command, intraday, kill, orders, simcity, simcity_night, simcity_world
+from desk import (
+    book,
+    command,
+    day_money,
+    intraday,
+    kill,
+    orders,
+    simcity,
+    simcity_night,
+    simcity_world,
+    strategy,
+)
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
 from desk.halt import Stopped
@@ -281,6 +293,109 @@ def back_to_back(
     return broke
 
 
+def _holding(root: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, date, list[Any]]:
+    """A world seen for the first time whose desk holds 10 of one line under its stop, the book
+    the broker's own fills: the life, a call that judges an unclean day, the day, and the book."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life = simcity._Life(root, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    on = SHORT[YARDSTICK][40].day
+    life.pretend.open(on)
+    life.pretend.place(Order("o-1", YARDSTICK, 10, Decimal(50), Decimal(1), Decimal(1)))
+    kept = list(life.pretend.fills())
+    monkeypatch.setattr(book, "fills", lambda _: tuple(kept))
+    monkeypatch.setattr(book, "positions", lambda _: {YARDSTICK.symbol: 10})
+
+    def judged(*named: str) -> str:
+        return life.proof(cast("Any", SimpleNamespace(profit=None, mismatches=named)), on)
+
+    return life, judged, on, kept
+
+
+def test_a_day_is_the_drills_own_only_when_the_drill_wrote_its_act_down_and_the_shares_are_equal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His 21 Dec, "halt buys only for order-path faults": what is not shown to be the drill's is
+    not. The stop it took is; so is that day with a real mismatch on it, not; nor with no act."""
+    life, judged, _, _ = _holding(tmp_path, monkeypatch)
+    line, door = YARDSTICK.symbol, life.pretend
+    level = door.resting_stops()[line][1]
+    assert judged(line) == "the drill wrote down no act behind it", "equal, and no cause told"
+    door.cancel_stop(line)
+    assert "not by the drill" in judged(line), "the stop is gone and the drill never said so"
+    life.took(line)
+    assert judged(line) == "" == judged(line), "the drill's own, and so the day after"
+    assert judged(line, "GONE") == "the drill wrote down no act behind it", "a second line, untold"
+    door.inject(line, 5)
+    assert judged(line) == "the desk's shares are not the broker's", "a real one on the same day"
+    door.inject(line, -5)
+    door.inject("ZZZZ", 7)
+    assert judged(line) == "the desk's shares are not the broker's", "on another line"
+    door.inject("ZZZZ", -7)
+    life.kept["a promise"] = False
+    assert "promise" in judged(line)
+    del life.kept["a promise"]
+    door.put_stop_back(line, level)
+    judged(line)
+    door.cancel_stop(line)
+    assert "not by the drill" in judged(line), "a stop rested since: losing that one is not its act"
+
+
+def test_the_stop_the_drill_took_excuses_no_later_buy_and_no_order_left_or_doubled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    life, judged, _, kept = _holding(tmp_path, monkeypatch)
+    line, door = YARDSTICK.symbol, life.pretend
+    life.took(line)
+    door.cancel_stop(line)
+    assert judged(line) == ""
+    door._working["o-9"] = cast("Any", None)
+    assert "left working" in judged(line)
+    door._working.clear()
+    door._received.append("o-1")
+    assert "sent twice" in judged(line)
+    door._received.pop()
+    kept.append(replace(kept[0], execution_id="X-later", order_id="o-2"))
+    assert "not by the drill" in judged(line), "sold and bought again: that buy's stop is owed"
+    kept.clear()
+    life.took(line)
+    assert "not by the drill" in judged(line), "no buy to tie the act to: never guessed"
+
+
+def test_a_close_or_a_rate_is_the_drills_only_on_the_day_and_line_it_wrote_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    life, judged, on, kept = _holding(tmp_path, monkeypatch)
+    line, day, untold = YARDSTICK.symbol, on, "the drill wrote down no act behind it"
+    close, rate = line + day_money.NO_CLOSE_OWED, line + day_money.NO_RATE_OWED
+    fill = f"{line} {kept[0].execution_id}{day_money.NO_RATE_OWED}"
+    life.acts = {("close", line, date(2000, 1, 3)), ("rate", "XXX", day)}
+    assert judged(close) == judged(rate) == judged(fill) == untold
+    life.acts = {("close", line, day)}
+    assert judged(close) == "" and judged(rate) == untold
+    life.acts = {("rate", YARDSTICK.currency, day)}
+    assert judged(rate) == judged(fill) == "" and judged(close) == untold
+    kept[0] = replace(kept[0], day=date(2000, 1, 3))
+    assert judged(fill) == untold, "the fill's own day had its rate"
+    life.acts = {("shares", line, day)}
+    assert judged(line) == "", "shares it put there, gone by the day's end"
+
+
+def test_a_night_says_how_many_unclean_days_are_shown_to_be_the_drills_and_why_the_rest_are_not(
+    tmp_path: Path,
+) -> None:
+    """The words and the count of days agree with the worlds' own accounts, day by day."""
+    account = simcity.live_world(tmp_path / "w", SHORT, ROOM, RATES, 3)
+    assert len(account.unproved) == len(account.records)
+    unclean = [r.profit is None for r in account.records]
+    assert not any(why and not bad for why, bad in zip(account.unproved, unclean, strict=True))
+    one = replace(account, unproved=("a planted why", *[""] * (len(unclean) - 1)))
+    night = simcity.night(NOW, [replace(one, seed=5), replace(one, seed=9)], SHORT)
+    assert night.unproved == {"a planted why": simcity_night.Finding(2, 5)}
+    said = replace(night, withheld=7).words()
+    assert "Of the 7 days the book was not the broker's, 5 are shown to be the drill's own" in said
+    assert "not shown: a planted why (2, first world 5)" in said
+
+
 def test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_order_breaks_the_promise(  # noqa: E501 - the check name is fixed
     tmp_path: Path,
 ) -> None:
@@ -315,16 +430,101 @@ def test_a_silent_place_the_desk_never_hears_is_a_broken_promise(
     assert broke and broke[0].startswith("run 2's answer was never heard")
 
 
+AT_REST = "no order is left working at a day's end"  #: the load drill judges it by the next market
+
+
+@dataclass(frozen=True)
+class Drill:
+    """What the load drill came to: the zoo rules it asked, the lines it asked them of, the
+    orders answered late and each promise broken, by name."""
+
+    rules: tuple[str, ...]
+    lines: tuple[str, ...]
+    late: int
+    broken: tuple[str, ...]
+
+
+class _Late(simcity_world._Counted):
+    """The pretend broker with no drawn fault: each line's first order is answered working and
+    fills at the open of that line's next market (Pretend's lagging)."""
+
+    def __init__(self, archive: simcity_night.Archive, rng: Random) -> None:
+        super().__init__(archive, rng)
+        self._lagging = {line.symbol for line in archive}
+        self.late, self.line_of = 0, dict[str, str]()
+
+    def place(self, order: Order | Sale) -> Report:
+        self.bought[order.line.symbol] += isinstance(order, Order)
+        report = Pretend.place(self, order)
+        self.late += order.order_id in self.working()
+        self.line_of[order.order_id] = order.line.symbol
+        return report
+
+
+def load_drill(
+    root: Path,
+    archive: simcity_night.Archive,
+    room: Settings,
+    rates: simcity_world.Rates,
+    planted: bool = False,
+) -> Drill:
+    """THE LOAD DRILL (root-blocker 237): one world lived under root in which every line's first
+    order is answered late. Every daily zoo rule is asked of every line over the world's days; the
+    desk's own zoo round sends orders for its zoo lines alone. An order waiting for its line's next
+    market is expected; one still resting after it is named.
+    planted: the line of the first late order is halted, so that order never fills."""
+    life = simcity._Life(root, archive, room, rates, 0, Census(simcity.PATH))
+    life.pretend = broker_ = _Late(life.market, life.rng)
+    unfilled = _late_world(life, broker_, planted)
+    asked = _ask_zoo(life.market)
+    simcity._long_only(life)
+    broken = [words for words, kept in life.kept.items() if not kept and words != AT_REST]
+    rules, lines = ({pair[at] for pair in asked} for at in (0, 1))
+    return Drill(tuple(sorted(rules)), tuple(sorted(lines)), broker_.late, (*broken, *unfilled))
+
+
+def _late_world(life: simcity._Life, late: _Late, planted: bool) -> list[str]:
+    """The drill's world lived day by day; each order still resting after its line's next market
+    is named."""
+    waiting, unfilled = dict[str, str](), list[str]()  #: waiting: order id to its line
+    for on in sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began}):
+        late.open(on)
+        traded = {line.symbol for line, bars in life.market.items() if on in {b.day for b in bars}}
+        for order_id in [o for o, symbol in waiting.items() if symbol in traded]:
+            del waiting[order_id]
+            if order_id in late.working():
+                unfilled.append(f"{order_id}: still resting after its line's next market, {on}")
+        try:
+            life.live(on)
+        except ValueError as refusal:  #: the desk's own word that it cannot go on
+            return [*unfilled, f"the desk stops on {on}, saying: {refusal}"]
+        for order_id in set(late.working()) - waiting.keys():
+            waiting[order_id] = late.line_of[order_id]
+            if planted:
+                late.halt(waiting[order_id])
+                planted = False
+    return unfilled
+
+
+def _ask_zoo(market: simcity_night.Archive) -> set[tuple[str, str]]:
+    """Every daily zoo rule asked of every line over its days, each pair asked."""
+    with localcontext(strategy.ARITHMETIC):
+        for name, rule in intraday.ZOO_DAILY.items():
+            for line, bars in market.items():
+                strategy._run(name, rule(), line.symbol, bars, False, None)
+    return {(name, line.symbol) for name in intraday.ZOO_DAILY for line in market}
+
+
 def test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fills(
     tmp_path: Path,
 ) -> None:
     """Every line's first order is answered late; a planted order that never fills is named."""
-    drill = simcity.load_drill(tmp_path / "kept", SHORT, ROOM, RATES)
+    drill = load_drill(tmp_path / "kept", SHORT, ROOM, RATES)
     assert set(drill.rules) >= set(intraday.ZOO_DAILY)
     assert set(drill.lines) == {line.symbol for line in SHORT}
     assert drill.late > 0, "no order was ever answered late"
     assert drill.broken == (), drill.broken
-    planted = simcity.load_drill(tmp_path / "planted", SHORT, ROOM, RATES, planted=True)
+    planted = load_drill(tmp_path / "planted", SHORT, ROOM, RATES, planted=True)
     assert planted.broken, "an order that never fills was not named"
 
 

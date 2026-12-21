@@ -12,11 +12,10 @@ from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from itertools import repeat
 from multiprocessing import get_context
 from pathlib import Path
-from random import Random
 from shutil import rmtree
 from types import ModuleType
 
@@ -26,15 +25,14 @@ from desk import (
     broker,
     day,
     incidents,
-    intraday,
     kill,
     orders,
     simcity_incidents,
     strategy,
 )
-from desk.broker import RANDOM_FAULTS, Fault, Pretend, Report
+from desk.broker import RANDOM_FAULTS, Fault
 from desk.lines import Line
-from desk.orders import Order, Sale, Settings
+from desk.orders import Settings
 from desk.simcity_census import Census
 from desk.simcity_checks import THROUGH as THROUGH
 from desk.simcity_checks import _stops as _stops
@@ -53,7 +51,6 @@ from desk.simcity_night import (
 )
 from desk.simcity_world import RESTART as RESTART
 from desk.simcity_world import Rates as Rates
-from desk.simcity_world import _Counted as _Counted
 from desk.simcity_world import _Life as _Life
 from desk.simcity_world import _market as _market
 from desk.simcity_world import history as history
@@ -81,7 +78,6 @@ STOPS = "a stop is moved and a sale is weighed against the gap limit"
 KILLED = "the kill switch is pulled, released and drilled"
 NO_FAULT = "book not the broker's on a day with no fault planted"
 RECKONING, TRIPS = "the night's reckoning", "the round trips are told"
-AT_REST = "no order is left working at a day's end"  #: the load drill judges it by the next market
 
 
 def _unstopped(life: _Life, on: date) -> None:
@@ -90,10 +86,12 @@ def _unstopped(life: _Life, on: date) -> None:
     the world's first, so every world that loses a stop lives its putting back (the census)."""
     held, first = life.rng.choice(life.pretend.stops()), UNSTOPPED not in life.done
     life.done.add(UNSTOPPED)
+    life.took(held[0])
     put_back = life.pretend.lose_stop(held[0])
     life.live(on)
     if (life.rng.randrange(FORGOTTEN) or first) and held in life.pretend.holdings():
         put_back()
+        life.taken.pop(held[0], None)
 
 
 Event = incidents.Event
@@ -181,6 +179,7 @@ class Account:
     seed: int
     records: tuple[day.Record, ...]
     caused: tuple[str, ...]
+    unproved: tuple[str, ...]  #: each day's: "" when clean or shown to be the drill's own (_Life)
     met: Counter[Fault | None]
     deaths: int
     trips: int
@@ -221,6 +220,7 @@ def live_world(
         seed,
         tuple(life.records),
         tuple(life.caused),
+        tuple(life.unproved),
         life.pretend.met,
         life.deaths,
         life.trips,
@@ -232,84 +232,6 @@ def live_world(
         life.stopped,
         {part: frozenset(ran) for part, ran in census.ran.items()},
     )
-
-
-@dataclass(frozen=True)
-class Drill:
-    """What the load drill came to: the zoo rules it asked, the lines it asked them of, the
-    orders answered late and each promise broken, by name."""
-
-    rules: tuple[str, ...]
-    lines: tuple[str, ...]
-    late: int
-    broken: tuple[str, ...]
-
-
-class _Late(_Counted):
-    """The pretend broker with no drawn fault: each line's first order is answered working and
-    fills at the open of that line's next market (Pretend's lagging)."""
-
-    def __init__(self, archive: Archive, rng: Random) -> None:
-        super().__init__(archive, rng)
-        self._lagging = {line.symbol for line in archive}
-        self.late, self.line_of = 0, dict[str, str]()
-
-    def place(self, order: Order | Sale) -> Report:
-        self.bought[order.line.symbol] += isinstance(order, Order)
-        report = Pretend.place(self, order)
-        self.late += order.order_id in self.working()
-        self.line_of[order.order_id] = order.line.symbol
-        return report
-
-
-def load_drill(
-    root: Path, archive: Archive, room: Settings, rates: Rates, planted: bool = False
-) -> Drill:
-    """THE LOAD DRILL (root-blocker 237): one world lived under root in which every line's first
-    order is answered late. Every daily zoo rule is asked of every line over the world's days; the
-    desk's own zoo round sends orders for its zoo lines alone. An order waiting for its line's next
-    market is expected; one still resting after it is named.
-    planted: the line of the first late order is halted, so that order never fills."""
-    life = _Life(root, archive, room, rates, 0, Census(PATH))
-    life.pretend = broker_ = _Late(life.market, life.rng)
-    unfilled = _late_world(life, broker_, planted)
-    asked = _ask_zoo(life.market)
-    _long_only(life)
-    broken = [words for words, kept in life.kept.items() if not kept and words != AT_REST]
-    rules, lines = ({pair[at] for pair in asked} for at in (0, 1))
-    return Drill(tuple(sorted(rules)), tuple(sorted(lines)), broker_.late, (*broken, *unfilled))
-
-
-def _late_world(life: _Life, late: _Late, planted: bool) -> list[str]:
-    """The drill's world lived day by day; each order still resting after its line's next market
-    is named."""
-    waiting, unfilled = dict[str, str](), list[str]()  #: waiting: order id to its line
-    for on in sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began}):
-        late.open(on)
-        traded = {line.symbol for line, bars in life.market.items() if on in {b.day for b in bars}}
-        for order_id in [o for o, symbol in waiting.items() if symbol in traded]:
-            del waiting[order_id]
-            if order_id in late.working():
-                unfilled.append(f"{order_id}: still resting after its line's next market, {on}")
-        try:
-            life.live(on)
-        except ValueError as refusal:  #: the desk's own word that it cannot go on
-            return [*unfilled, f"the desk stops on {on}, saying: {refusal}"]
-        for order_id in set(late.working()) - waiting.keys():
-            waiting[order_id] = late.line_of[order_id]
-            if planted:
-                late.halt(waiting[order_id])
-                planted = False
-    return unfilled
-
-
-def _ask_zoo(market: Archive) -> set[tuple[str, str]]:
-    """Every daily zoo rule asked of every line over its days, each pair asked."""
-    with localcontext(strategy.ARITHMETIC):
-        for name, rule in intraday.ZOO_DAILY.items():
-            for line, bars in market.items():
-                strategy._run(name, rule(), line.symbol, bars, False, None)
-    return {(name, line.symbol) for name in intraday.ZOO_DAILY for line in market}
 
 
 def _row(night: Night) -> tuple[object, ...]:
@@ -434,7 +356,17 @@ def night(at: datetime, lives: Sequence[Account], archive: Archive) -> Night:
     left = tuple(sorted({symbol for life in lives for symbol in life.left}))
     weeks = {life.seed: tuple(r.clauses for r in life.records) for life in lives}
     head = (at, len(lives), len(records), met, sum(life.deaths for life in lives))
-    return Night(*head, *money, idle, ran, tuple(broken), left, weeks, rows)
+    return Night(
+        *(*head, *money, idle, ran, tuple(broken), left, weeks, rows), unproved=_unproved(lives)
+    )
+
+
+def _unproved(lives: Sequence[Account]) -> dict[str, Finding]:
+    """The unclean days not shown to be the drill's own, by why: their number and first world."""
+    whys = [(why, life.seed) for life in lives for why in life.unproved if why]
+    return {
+        why: Finding(n, dict(reversed(whys))[why]) for why, n in Counter(w for w, _ in whys).items()
+    }
 
 
 def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:

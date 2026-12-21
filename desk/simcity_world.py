@@ -86,6 +86,11 @@ class _Life:
         self.began = self.market[YARDSTICK][0].day if YARDSTICK in self.market else date.min
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0
+        self.taken = dict[str, str]()  #: a line whose stop the drill took: the buy it lay under
+        self.acts = set[
+            tuple[str, str, date]
+        ]()  #: what else the drill did: its kind, to what, when
+        self.unproved = list[str]()  #: each day's: why it is not shown to be the drill's (proof)
         self.caused = list[str]()  #: each day's record: the faults met that day, else its scenario
         self.kept, self.done, self.held = dict[str, bool](), set[str](), set[str]()
         self.owing = set[str]()  #: scenarios drawn, not lived yet: owed until a night lives them
@@ -107,6 +112,52 @@ class _Life:
 
     def promise(self, words: str, kept: bool) -> None:
         self.kept[words] = kept and self.kept.get(words, True)
+
+    def _bought(self, symbol: str) -> str:
+        """The line's newest buy in the desk's book, by its execution id; "" for none."""
+        buys = (f for f in reversed(book.fills(self.desk)) if f.symbol == symbol)
+        return next((f.execution_id for f in buys if f.quantity > 0), "")
+
+    def took(self, symbol: str) -> None:
+        """THE DRILL SAYS, as it does it, that it takes the stop off a line."""
+        self.taken[symbol] = self._bought(symbol)
+
+    def proof(self, record: day.Record, on: date) -> str:
+        """WHY AN UNCLEAN DAY IS NOT SHOWN TO BE THE DRILL'S OWN, "" when it is (or was clean). It
+        is only when the desk's shares are the broker's, line by line, each stop rests for them but
+        one the drill took from under that same buy and none has rested since, no order is
+        working or was sent twice, no promise is broken, and the drill wrote down the act behind
+        every line the record names. Nothing is worked out afterwards; what is not shown is not."""
+        held, mine = book.positions(self.desk), dict(self.pretend.holdings())
+        stops, sent = dict(self.pretend.stops()), self.pretend.submitted()
+        taken = {s: buy for s, buy in self.taken.items() if s not in stops and s in held}
+        self.taken = {s: buy for s, buy in taken.items() if buy and buy == self._bought(s)}
+        if record.profit is not None:
+            return ""
+        if held != mine:
+            return "the desk's shares are not the broker's"
+        if {s for s in held | stops if held.get(s) != stops.get(s)} - self.taken.keys():
+            return "a stop is missing or wrong, and not by the drill"
+        if self.pretend.working() or len(set(sent)) != len(sent):
+            return "an order is left working or was sent twice"
+        if not all(self.kept.values()):
+            return "a promise is broken in the world"
+        if not all(self._acted(m, on) for m in record.mismatches):
+            return "the drill wrote down no act behind it"
+        return ""
+
+    def _acted(self, mismatch: str, on: date) -> bool:
+        """Whether the drill wrote down its act behind a line the record names: the stop it took,
+        shares it put there that day, a close it withheld that day, or the rate of the day named
+        (a fill owed its rate is named with its id, and its day is the fill's)."""
+        symbol, _, fill = mismatch.partition(":")[0].partition(" ")
+        if mismatch.endswith(day_money.NO_CLOSE_OWED):
+            return ("close", symbol, on) in self.acts
+        if mismatch.endswith(day_money.NO_RATE_OWED):
+            on = next((f.day for f in book.fills(self.desk) if f.execution_id == fill), on)
+            money = {x.symbol: x.currency for x in self.market}
+            return ("rate", money.get(symbol, ""), on) in self.acts
+        return symbol in self.taken or ("shares", symbol, on) in self.acts
 
     def attempt(self, on: date) -> day.Record:
         """The desk's day alone, from the data saved by its end: no promise is judged on it."""
@@ -144,6 +195,7 @@ class _Life:
         faults = sorted(f.name for f, n in self.pretend.met.items() if f and n > met[f])
         self.caused.append(", ".join(faults) or scenario or "")
         self.records.append(record)
+        self.unproved.append(self.proof(record, on))
         return record
 
     def _run(self, saved: Archive, on: date) -> day.Record:

@@ -10,7 +10,7 @@ import random
 import re
 from collections.abc import Mapping, Sequence
 from contextlib import redirect_stdout, suppress
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from io import StringIO
@@ -165,6 +165,8 @@ class Night:
     weeks: Mapping[int, tuple[frozenset[Clause], ...]]
     rows: Mapping[str, Finding]  #: every finding of the night, its count and first world
     alarms: tuple[str, ...] = ()  #: the rows new or doubled since last night, and a missing verdict
+    #: the unclean days not shown to be the drill's own, by why (simcity_world._Life.proof)
+    unproved: Mapping[str, Finding] = field(default_factory=dict)
     again: tuple[str, ...] = ()  #: the rows an earlier red night left unexplained, seen again
 
     @property
@@ -194,6 +196,14 @@ class Night:
         lapsed = "; ".join(f"{c.name} {n}" for c, n in self.lapsed().items() if n)
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
+        whys = "; ".join(
+            f"{w} ({f.count}, first world {f.first})" for w, f in self.unproved.items()
+        )
+        shown = self.withheld - sum(f.count for f in self.unproved.values())
+        clauses += (
+            f" Of the {self.withheld} days the book was not the broker's, {shown} are shown "
+            f"to be the drill's own, desk and broker with the same shares; not shown: {whys or 'none'}."
+        ) * bool(self.withheld)
         worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
         if again := "; ".join(f"{k} ({self.rows[k].count})" for k in self.again):
             worse += f" STILL UNEXPLAINED since a red night, no rise and not cleared: {again}."
@@ -244,6 +254,7 @@ def _behind(life: _Life, on: date) -> None:
     stop on its own shares, as IBKR does (R-MONEY-50). The desk sells them, or names them."""
     symbol = life.rng.choice(life.begun(on)).symbol
     life.pretend.inject(symbol, life.rng.randint(1, 50))
+    life.acts.add(("shares", symbol, on))
     record = life.live(on)
     mine = [
         f.quantity for f in book.fills(life.desk) if f.order_id == f"{on:%Y%m%d}-stranger-{symbol}"

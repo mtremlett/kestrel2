@@ -43,9 +43,11 @@ def _lost(life: _Life, symbol: str, zoo: bool) -> Callable[[], None]:
     """The line's resting stop cancelled by hand: none rests for it. A hand puts it back."""
     broker = life.pretend
     level = broker.resting_stops(zoo)[symbol][1]
+    life.took(symbol)
     broker.cancel_stop(symbol, zoo)
 
     def back() -> None:
+        life.taken.pop(symbol, None)
         if dict(broker.holdings()).get(symbol) and symbol not in broker.resting_stops(zoo):
             broker.put_stop_back(symbol, level, zoo)
 

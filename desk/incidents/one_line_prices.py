@@ -85,6 +85,7 @@ def _no_rate(life: _Life, on: date) -> bool | None:
     dollars = {x for x in open_ if x.currency == "USD"}
     rates = life.rates
     life.rates = {c: r for c, r in rates.items() if c != "USD"}
+    life.acts.add(("rate", "USD", on))
     try:
         return _lived(life, on, NO_RATE, dollars, "USD")
     finally:
