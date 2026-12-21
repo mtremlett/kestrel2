@@ -82,7 +82,9 @@ def audit(path: Path) -> str:
     """Every line and ticker the store (its short database at path) holds, re-checked
     re-judged: one line of counts and faults by kind, the worst three lines named. A line
     whose held rows and whose rules' code are as the last audit left them is not read again:
-    its counts and faults are kept beside the store, in `audit_lines.json`."""
+    its counts and faults are kept beside the store, in `audit_lines.json`. The same rows are
+    judged once a run, however many spans or databases name them (21 December: 23,250 names judged
+    in three hours, of only 7,110 distinct reads, and the job was ended unfinished)."""
     keys: list[tuple[str, str, str]] = []
     for file in files(path).values():
         with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held:
@@ -90,13 +92,18 @@ def audit(path: Path) -> str:
     memory, rules = path.with_name("audit_lines.json"), _rules()
     kept = _recalled(memory, rules)
     total, kinds, worst, judged = 0, Counter[str](), Counter[str](), 0
+    read: dict[tuple[str, str, bool], list[Any]] = {}  #: what this run knows of the same rows
     for venue, symbol, span in keys:
-        name, now = f"{venue}|{symbol}|{span}", _fingerprint(path, venue, symbol, span)
-        if name not in kept or kept[name][0] != now:
-            kept[name] = [now, *_audited(path, venue, symbol, span)]
-            judged += 1
-            if judged % _SAVE_EVERY == 0:
-                _keep(memory, rules, kept)
+        name, rows = f"{venue}|{symbol}|{span}", (venue, symbol, span == FIVE)
+        if rows not in read:  # every span but the five-minute's is judged on the daily bars
+            now = _fingerprint(path, venue, symbol, span)
+            if name not in kept or kept[name][0] != now:
+                kept[name] = [now, *_audited(path, venue, symbol, span)]
+                judged += 1
+                if judged % _SAVE_EVERY == 0:
+                    _keep(memory, rules, kept)
+            read[rows] = kept[name]
+        kept[name] = read[rows]
         _, count, found = kept[name]
         total += count
         kinds.update(re.sub(r"\s+", " ", re.sub(r"[\d.:-]+", "", what)).strip() for what in found)

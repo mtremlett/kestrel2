@@ -175,3 +175,27 @@ def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_o
     audit._audited(store, "LSE", "ZZZZ", bars.DAILY)
     assert [(x.symbol, x.leverage) for x in judged] == [("3AMD", 3), ("ZZZZ", 1)]
     assert judged[0] is studied
+
+
+def test_one_lines_daily_bars_are_judged_once_however_many_spans_it_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """21 December, 12:16: the audit was ended at its three hours, a line's daily bars judged again
+    for each of the eight spans it holds beside them. One judging; the counts as they were."""
+    store, ten = tmp_path / bars.LIVE, Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(store) as round_:
+        round_.daily(LINES[0], days)
+        for span in ("1m", "10m", "1h", "4h"):
+            round_.timed(LINES[0], span, ())
+    read: list[Line] = []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    said = audit.audit(store)
+    assert read == [LINES[0]]
+    assert said.startswith("bars audit: 5 lines, 20 bars, 0 faults")
+    assert audit.audit(store) == said and read == [LINES[0]]
