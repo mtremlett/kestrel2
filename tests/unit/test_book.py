@@ -81,6 +81,19 @@ def test_each_order_sent_keeps_once_how_its_size_came_to_be(tmp_path: Path) -> N
     assert Decimal(row["at_risk"]) == 50
 
 
+def test_a_buys_size_row_keeps_the_live_price_its_shares_were_counted_at(tmp_path: Path) -> None:
+    """A buy's shares are counted at the dearer of its signal's price and the live one
+    (R-RUNNER-535); its size row keeps that price, so the fills replay can size it again."""
+    bar, live = Decimal("10.674"), Decimal("10.704")
+    gapped = Order("o-1", A, 10, bar, Decimal(1), Decimal(10), market=live)
+    book_parts2.keep_size(tmp_path, gapped)
+    book_parts2.keep_size(tmp_path, replace(gapped, order_id="o-2", market=Decimal("10.6")))
+    book_parts2.keep_size(tmp_path, replace(gapped, order_id="o-3", market=None))
+    with (tmp_path / book_parts2.SIZE_FILE).open(newline="", encoding="utf-8") as kept:
+        counted = {row["order_id"]: Decimal(row["counted"]) for row in csv.DictReader(kept)}
+    assert counted == {"o-1": live, "o-2": bar, "o-3": bar}
+
+
 def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: Path) -> None:
     broker = Pretend(WEEK, {"E": Fault.CRASH})  #: E's fill is the broker's, not yet the desk's
     broker.open(MON)

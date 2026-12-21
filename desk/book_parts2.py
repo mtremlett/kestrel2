@@ -21,7 +21,7 @@ from desk.risk import AtRisk, Unrated
 LEDGER = "ledger.csv"
 STOPS, LEVELS = "stops.csv", ("stop", "level")  #: each buy's stop level, kept as the buy goes
 SIZE_FILE = "sizes.csv"  #: how each buy's size came to be, a row an order (keep_size)
-SIZE_COLUMNS = ("order_id", "shares", "price", "rate", "stop", "cost", "at_risk")
+SIZE_COLUMNS = ("order_id", "shares", "price", "rate", "stop", "counted", "cost", "at_risk")
 COLUMNS = ("execution_id", "order_id", "symbol", "quantity", "price", "day")
 
 
@@ -123,14 +123,14 @@ def adopt(root: Path, line: Line, shares: int, price: Decimal, on: date) -> None
 
 def keep_size(root: Path, order: Order) -> None:
     """HOW A BUY'S SIZE CAME TO BE, beside the ledger (SIZ-01): its shares, price, rate, stop,
-    cost and pounds at risk at the stop. One row an order id: an id sent again, never having
-    reached the broker, has its row replaced by the figures that went."""
+    the price they were counted at (the dearer of price and live), cost and pounds at risk.
+    One row an order id: an id sent again has its row replaced by the figures that went."""
     path, rows = root / SIZE_FILE, {}
     if path.exists():
         with path.open(newline="", encoding="utf-8") as kept:
-            rows = {row[0]: row for row in list(csv.reader(kept))[1:]}
+            rows = {row[0]: [*row, row[2]][: len(SIZE_COLUMNS)] for row in list(csv.reader(kept))[1:]}
     at_stop = order.quantity * (order.price - order.stop) * order.fx
-    figures = (order.quantity, order.price, order.fx, order.stop)
+    figures = (order.quantity, order.price, order.fx, order.stop, max(order.price, order.market or 0))
     money = (pennies(cost(order)), pennies(at_stop))
     rows[order.order_id] = [str(v) for v in (order.order_id, *figures, *money)]
     keep(path, [SIZE_COLUMNS, *rows.values()])
