@@ -230,28 +230,49 @@ def test_the_morning_message_tells_the_heat_of_the_last_day_in_pounds_and_share(
 
 def test_the_morning_message_on_the_fullest_day_is_at_most_forty_lines(tmp_path: Path) -> None:
     """OPS-14, read in two minutes: every line held, each one's stop lost and to be put back,
-    everything that can stop the day stopping it, three halts, and a last day told in full."""
+    everything that can stop the day stopping it, three halts, and a last day told in full; at
+    the hour the message goes, and late."""
     names, before = [line.symbol for line in LINES], date(2026, 11, 13)
-    fills = [Fill(f"X{s}", "o", s, 10, Decimal(80), before) for s in names]
-    book._record(tmp_path, fills)
-    book.turn(tmp_path, Switch.DRILLED, MON - timedelta(days=32), "the drill")
-    book.turn(tmp_path, Switch.ON, MON - timedelta(hours=9), "his word")
     differ = tuple(f"{s}: the broker holds 10, the desk's book 0" for s in names)
-    clearance._keep(tmp_path, (Check(MON - timedelta(hours=1), differ),))
-    for by in ("the crash watch", "the audit", "the book"):
-        halt.call(tmp_path, MON - timedelta(days=2), "a price looked wrong", by)
     why = "{0}: 10 held, 0 under a stop; put back B-{0}-stop, selling 10 at 79"
     lost = [halt.Blocked(f"B-{s}-stop", halt.Blocker.BOOK, 0, why.format(s)) for s in names]
-    halt.note(tmp_path, MON.date(), lost)
     costs, none = Charges(*map(Decimal, ("1", "0", "0", "0", "0"))), Decimal(0)
     kept = day.Record(before, none, costs, none, (), none, 0, heat=Decimal(230))
-    book._write(tmp_path / day.RECORDS, [day.HEADER, day._row(kept)])
-    sent = messenger.morning(tmp_path, HALF, GONE, _posts(), CAP)
-    assert sent and "NOT ready" in sent.text and "heat £230" in sent.text
-    assert all(f"{s} 10" in sent.text and f"B-{s}-stop" in sent.text for s in names)
-    assert sent.text.count("HALT IN FORCE") == 3
-    many = len(sent.text.splitlines())
-    assert many <= 40, f"the morning message is {many} lines: he reads it in two minutes"
+    for now in (_at("2026-11-16 05:40"), HALF):
+        root = tmp_path / f"{now:%H%M}"
+        book._record(root, [Fill(f"X{s}", "o", s, 10, Decimal(80), before) for s in names])
+        book.turn(root, Switch.DRILLED, MON - timedelta(days=32), "the drill")
+        book.turn(root, Switch.ON, MON - timedelta(hours=9), "his word")
+        clearance._keep(root, (Check(now - timedelta(minutes=9), differ),))
+        for by in ("the crash watch", "the audit", "the book"):
+            halt.call(root, MON - timedelta(days=2), "a price looked wrong", by)
+        halt.note(root, MON.date(), lost)
+        book._write(root / day.RECORDS, [day.HEADER, day._row(kept)])
+        sent = messenger.morning(root, now, GONE, _posts(), CAP)
+        assert sent and "NOT ready" in sent.text and "heat £230" in sent.text
+        assert all(f"{s} 10" in sent.text and f"B-{s}-stop" in sent.text for s in names)
+        assert sent.text.count("HALT IN FORCE") == 3
+        many = len(sent.text.splitlines())
+        assert many <= 40, f"the morning message is {many} lines: he reads it in two minutes"
+
+
+@pytest.mark.parametrize("day_", ["2026-11-16", "2026-07-01"])  # winter, and summer an hour on
+@pytest.mark.parametrize("clock", ["05:49", "08:29"])
+@pytest.mark.parametrize("drilled", [True, False])
+def test_an_account_not_checked_yet_is_said_at_whatever_hour_the_morning_message_goes(
+    tmp_path: Path, day_: str, clock: str, drilled: bool
+) -> None:
+    now = _at(f"{day_} {clock}")
+    now -= venues.uk_time(now).replace(tzinfo=UTC) - now  #: the clock is his, on a UK wall
+    if drilled:
+        book.turn(tmp_path, Switch.DRILLED, now - timedelta(days=3), "the drill")
+    sent = messenger.morning(tmp_path, now, READY, _posts(), CAP)
+    assert sent and f"{clock} UK" in sent.text
+    want = f"• today's orders: not sent, the paper account has not been checked today, {day_}"
+    assert sent.text.count(want) == 1 and "Ready for today" not in sent.text
+    #: before the check's own hour, alone, it is still to come; else it is a stop like any other
+    assert ("Not checked yet" in sent.text) == (drilled and clock == "05:49")
+    assert (STOPPED in sent.text) != ("Not checked yet" in sent.text)
 
 
 @pytest.mark.parametrize(
@@ -382,16 +403,17 @@ def test_a_daily_message_not_delivered_by_its_hour_is_told_once(tmp_path: Path) 
     book._record(summer, [Fill("X1", "o", "VUSA", 2, Decimal(80), date(2026, 6, 30))])
     told = (
         f"🌅 Morning Wed 01 Jul 05:49 UK\n{STOPPED}\n• the kill switch was not drilled in the "
-        f"last 31 days\n{OFF}\n📒 Held: VUSA 2\n📅 No day on the desk's record yet"
+        f"last 31 days\n• today's orders: not sent, the paper account has not been checked "
+        f"today, 2026-07-01\n{OFF}\n📒 Held: VUSA 2\n📅 No day on the desk's record yet"
     )
     woke = messenger.morning(summer, sunny, READY, post, CAP)
-    assert woke and (woke.name, woke.number, woke.text) == ("morning 2026-07-01", 4, told)
+    assert woke and (woke.name, woke.number, woke.text) == ("morning 2026-07-01", 5, told)
     assert messenger.watch(summer, sunny + timedelta(hours=15, minutes=25), post) == ()
     (missed,) = messenger.watch(summer, sunny + timedelta(hours=15, minutes=25, seconds=1), post)
     assert missed.text == SILENT.format("Evening", "Wed 01 Jul", "21:15", "21:15")
     assert messenger.watch(summer, sunny + timedelta(hours=17), post) == (missed,)  # at any hour
     assert messenger.evening(summer, sunny + timedelta(hours=15, minutes=55), READY, post)
-    assert messenger.watch(summer, sunny + timedelta(hours=17), post) == () and post.call_count == 6
+    assert messenger.watch(summer, sunny + timedelta(hours=17), post) == () and post.call_count == 8
 
 
 @pytest.mark.parametrize("daily", [messenger.MORNING, messenger.EVENING])
@@ -399,19 +421,34 @@ def test_a_daily_message_suppressed_raises_its_alarm_within_fifteen_minutes(
     tmp_path: Path, daily: Daily
 ) -> None:
     """MSG-08, the drill: the card never goes, and a look every five minutes from its hour, at
-    any phase, has the alarm at his phone inside fifteen minutes; before its hour, none."""
+    any phase, has the alarm at his phone inside fifteen minutes; before it is owed, none."""
     due = datetime.combine(MON.date(), daily.start, UTC)  #: a UK clock is UTC on that Monday
     for phase in range(5):
         root, post, first = tmp_path / str(phase), _posts(), due + timedelta(minutes=phase)
         others = {d.name for d in (messenger.MORNING, messenger.EVENING)} - {daily.name}
         for name in others:  #: the day's other card came: the alarm can only be this one's
             messenger.send(root, MON, f"{name} {MON.date()}", "came", post)
-        assert messenger.watch(root, due - timedelta(seconds=1), post) == ()
+        owed = datetime.combine(MON.date(), daily.owed, UTC)
+        assert messenger.watch(root, owed - timedelta(seconds=1), post) == ()
         looks = [first + timedelta(minutes=5 * n) for n in range(3)]
         told = [alarm for at in looks for alarm in messenger.watch(root, at, post)]
         assert told, f"{daily.name}: silent past {looks[-1]:%H:%M}, due {due:%H:%M}"
         assert told[0].name == f"silence {daily.name} {MON.date()}"
-        assert told[0].at - due <= timedelta(minutes=15) and "DESK SILENT" in told[0].text
+        assert "DESK SILENT" in told[0].text
+
+
+def test_a_daily_message_that_comes_after_its_alarm_is_told_as_late_once(tmp_path: Path) -> None:
+    post, look, sent = _posts(), _at("2026-11-16 05:51"), _at("2026-11-16 05:58")
+    (alarm,) = messenger.watch(tmp_path, look, post)
+    assert messenger.morning(tmp_path, sent, READY, post, CAP)
+    for minute in (1, 6):  #: silent no more, and told so once
+        assert messenger.watch(tmp_path, sent.replace(hour=6, minute=minute), post) == ()
+    late = messenger.deliveries(tmp_path)[-1]
+    assert (alarm.number, late.name, post.call_count) == (1, "late morning 2026-11-16", 3)
+    assert late.text == "🕒 Morning message came late, not missing: sent 05:58 UK, owed by 05:50"
+    calm = tmp_path / "calm"  #: one that came by its hour is told nothing more
+    assert messenger.morning(calm, look.replace(minute=49), READY, post, CAP)
+    assert messenger.watch(calm, look, post) == () and post.call_count == 4
 
 
 def test_the_desk_not_trading_is_told_once_from_half_past_nine_on_a_day_with_no_fill(
