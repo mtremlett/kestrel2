@@ -184,9 +184,26 @@ def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
-CATALOGUE: dict[
-    str, Grid
-] = {}  #: a catalogue rule's decisions a day by kind, set by `judge_board.rows`
+REGISTERED: dict[str, tuple[Grid, Grid]] = {}  #: a catalogue rule -> the closes it decided on and
+#: its decisions, a day by kind: the one rule being judged (`register`)
+
+
+def register(name: str, closes: Grid, decided: Grid) -> None:
+    """Keep one catalogue rule's decisions beside the closes they were made on; the rule asked
+    before it is forgotten, so no answer outlives its own judging."""
+    if decided.shape != closes.shape:
+        raise ValueError(f"{name}: its decisions are {decided.shape}, the closes {closes.shape}")
+    REGISTERED.clear()
+    REGISTERED[name] = (closes.copy(), decided)
+
+
+def _registered(name: str, closes: Grid) -> Grid:
+    """A catalogue rule's decisions on the closes it decided on, or on their first days alone (the
+    walk asks year by year, and a decision reads no later day); any other closes are refused."""
+    seen, decided = REGISTERED[name]
+    if not np.array_equal(seen[: len(closes)], closes):
+        raise ValueError(f"{name}: decided on other closes than the {closes.shape} it is asked on")
+    return decided[: len(closes)]
 
 
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
@@ -206,12 +223,8 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         )
     if name in THE_FOUR:
         decided = THE_FOUR[name](closes)
-    elif name in CATALOGUE:  #: a catalogue rule's own decisions, put here by the board (RB-351)
-        decided = CATALOGUE[name]
-        if decided.shape != closes.shape:
-            raise ValueError(
-                f"{name}: its decisions are {decided.shape}, the closes {closes.shape}"
-            )
+    elif name in REGISTERED:  #: a catalogue rule's own decisions, put here by the board (RB-351)
+        decided = _registered(name, closes)
     elif (
         dates is None
         or dates.shape != (len(closes),)
