@@ -45,7 +45,7 @@ from desk.book import Switch
 from desk.book_parts import keep
 from desk.broker import Fill, Pretend
 from desk.clearance import Check
-from desk.lines import LINES, YARDSTICK, Line
+from desk.lines import LINES, TRADED, YARDSTICK, Line
 from desk.orders import Order, Settings
 from desk.placing_parts import Ended
 from desk.running_notes import Desk, Note
@@ -250,7 +250,7 @@ def test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell(
     assert not running._clean(desk, broker, LISTED, MON)  # the recovery's, then no order goes
     assert seen.call_count == 2
     for call in seen.call_args_list:
-        assert call.args[:4] == (tmp_path, broker, LINES, desk.room)
+        assert call.args[:4] == (tmp_path, broker, TRADED, desk.room)
         call.args[4]("gap", "words")  # the tell reaches his notes
     assert [n.what for n in running_notes.notes(tmp_path)].count("gap") == 2
     assert book.rates_kept(tmp_path)[(MON.date(), "USD")] == RATES["USD"]  # rates kept first
@@ -770,6 +770,9 @@ def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_de
         csv.writer(out).writerows(trail)
     held = (paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)), paper.Holding("DU1", "VUSA", "STK", "GBP", Decimal(1)))  # fmt: skip # noqa: E501
     monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account(held, ()))
+    monkeypatch.setattr(
+        running_parts, "_test_fills", lambda _r, _n, a, _g: ((), a)
+    )  # the broker tells today's
 
     said = running_parts.order_test_leftovers(root, datetime(2026, 12, 21, 7, 15, tzinfo=UTC))
 
