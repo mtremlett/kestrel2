@@ -146,6 +146,18 @@ def test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_chan
 
 
 def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
+    if argv == ("--preflight",):  #: green nightly records, unless a test keeps its own
+        (root / "desk").mkdir(parents=True, exist_ok=True)
+        for file, said in (
+            ("desk/deep.record", f"SIMCITY GREEN, {now:%Y-%m-%d %H:%M} UTC"),
+            ("quality.record", f"ok at {now:%Y-%m-%dT%H:%M}Z"),
+        ):
+            if not (root / file).exists():
+                (root / file).write_text(said + "\n", encoding="utf-8")
+    return _bare(root, now, *argv, **env)
+
+
+def _bare(root: Path, now: datetime, *argv: str, **env: str) -> int:
     runs = root / "conformance"  #: today's order test made, unless a test keeps London's own
     if argv == ("--preflight",) and not [*runs.glob("trades-london-*")]:
         runs.mkdir(exist_ok=True)
@@ -221,9 +233,11 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
         "and drilled today; the paper account: it is the desk's book; prices: 22 lines to trade on;"
         " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
         "the newest conformance run is 0 days old, of Mon 16 Nov; halts: none in force; the code: "
-        "commit abcdef0123 is on main, no file changed; the last deep run: not run; the quality "
-        "record: not run; the lines' checksums: 2 price databases whole; a canary bar across two "
-        "sources: canary green: 3 lines agree on 2026-11-13; "
+        "commit abcdef0123 is on main, no file changed; "
+        "the last deep run: SIMCITY GREEN, 2026-11-16 07:15 UTC; "
+        "the quality record: ok at 2026-11-16T07:15Z; "
+        "the lines' checksums: 2 price databases whole; a canary bar across two sources: "
+        "canary green: 3 lines agree on 2026-11-13; "
         + "; ".join(f"{name}: not built" for name in command.UNBUILT)
         + ".\n"
     )
