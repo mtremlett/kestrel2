@@ -1,7 +1,7 @@
 """t212 - THE ONE CLIENT FOR TRADING 212, READ-ONLY BY CONSTRUCTION (R-RUNNER-17). It reads
-an account's cash, its holdings and its order history, and nothing else: the messages it
-can send are the fixed list T212_PATHS, every one a GET, and no order, change, cancel or write
-exists in it. Two accounts: the DEMO one for paper trading and the LIVE one, his own, whose
+an account's cash, its holdings, its pending orders and its order history, and nothing else: the
+messages it can send are the fixed list T212_PATHS, every one a GET, and no order, change, cancel
+or write exists in it. Two accounts: the DEMO one for paper trading and the LIVE one, his own, whose
 holdings, prices and fills desk.t212_track reads every five minutes (his approval, 20 Dec
 2026). What it reads is shown to him and is never fed to a trading decision.
 
@@ -20,7 +20,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from functools import partial
-from http.client import HTTPSConnection
+from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
@@ -31,6 +31,7 @@ T212_PATHS = (
     "/equity/portfolio",
     "/equity/history/orders",
     "/equity/metadata/instruments",
+    "/equity/orders",
 )
 HISTORY_PAGES = 20  #: the most pages of history one reading follows
 TIMEOUT = 30  #: seconds a message may take
@@ -81,6 +82,21 @@ class Fill:
     when: datetime
 
 
+@dataclass(frozen=True)
+class Stop:
+    """A pending order to sell at a stop: its ticker, the shares it sells (above zero) and its
+    level, in the instrument's own currency."""
+
+    ticker: str
+    quantity: Decimal
+    level: Decimal
+
+
+#: The kinds of pending order Trading 212 names, and whether each is a stop. A kind not here is
+#: refused, so a stop of a new kind is never read as no stop.
+PENDING_KINDS = {"LIMIT": False, "MARKET": False, "STOP": True, "STOP_LIMIT": True}
+
+
 def authorization(side: Side, env: Mapping[str, str]) -> str:
     """The Basic header for a side from its two environment variables, or a Refused naming
     which variable is missing (never a value)."""
@@ -114,7 +130,7 @@ def fetch(address: str, headers: Mapping[str, str]) -> bytes:
         link.request("GET", f"{place.path}?{place.query}", headers=dict(headers))
         answer = link.getresponse()
         body = answer.read()  # bounded: one answer of the API, never a growing file
-    except OSError as error:
+    except (OSError, HTTPException) as error:
         raise Refused(f"Trading 212 unreachable at {place.path}: {error}") from None
     finally:
         link.close()
@@ -124,11 +140,13 @@ def fetch(address: str, headers: Mapping[str, str]) -> bytes:
 
 
 class Client:
-    """Read-only access to one account: `cash`, `holdings`, `fills` and `instruments`."""
+    """Read-only access to one account: `cash`, `holdings`, `fills`, `stops` and
+    `instruments`."""
 
     def __init__(self, side: Side, env: Mapping[str, str], wire: Wire = fetch) -> None:
         self._side, self._wire = side, wire
         self._headers = {"Authorization": authorization(side, env)}
+        self._names: dict[str, tuple[str, str]] = {}
 
     def _get(self, path: str) -> Any:
         if path.split("?")[0] not in T212_PATHS:
@@ -177,11 +195,26 @@ class Client:
         return tuple(found)
 
     def instruments(self) -> dict[str, tuple[str, str]]:
-        """Every instrument's ISIN and price currency (GBX, GBP, USD...) by its ticker."""
-        answer = self._get(T212_PATHS[3])
+        """Every instrument's ISIN and price currency (GBX, GBP, USD...) by its ticker, asked for
+        once: Trading 212 lets this long list be read once in 50 seconds."""
+        if not self._names:
+            answer = self._get(T212_PATHS[3])
+            self._names = _read(
+                T212_PATHS[3],
+                lambda: {row["ticker"]: (row["isin"], row["currencyCode"]) for row in answer},
+            )
+        return self._names
+
+    def stops(self) -> tuple[Stop, ...]:
+        """Every pending order that sells at a stop."""
+        answer = self._get(T212_PATHS[4])
         return _read(
-            T212_PATHS[3],
-            lambda: {row["ticker"]: (row["isin"], row["currencyCode"]) for row in answer},
+            T212_PATHS[4],
+            lambda: tuple(
+                Stop(row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row["stopPrice"]))
+                for row in answer
+                if PENDING_KINDS[row["type"]] and _sells(row)
+            ),
         )
 
 
@@ -191,6 +224,19 @@ def _when(text: str) -> datetime:
     if when.tzinfo is None:
         raise ValueError("a moment dated in no time zone")
     return when
+
+
+def _sells(row: Mapping[str, Any]) -> bool:
+    """An order sells when it says so, or, where no side is given, by a quantity under zero."""
+    side = row.get("side")
+    return side == "SELL" if side else Decimal(str(row["quantity"])) < 0
+
+
+def _positive(price: Any) -> Decimal:
+    level = Decimal(str(price))
+    if level <= 0:
+        raise ValueError(f"a stop at {level}")
+    return level
 
 
 def _page(answer: Mapping[str, Any]) -> list[Fill]:
