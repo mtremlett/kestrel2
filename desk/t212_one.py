@@ -302,7 +302,7 @@ class _Look:
         out = to is not None and s.price <= to
         if to is not None and out:
             at = shown(to, self.unit)
-            self.note(f"AT ITS STOP: it is {shown(s.price, self.unit)}, its stop is {at}")
+            self.note(f"AT ITS STOP: {at}, with the price {shown(s.price, self.unit)}")
         trails = to is not None and trail is not None
         if trails:
             self.note(FOLLOWS)
@@ -332,7 +332,7 @@ class _Look:
             back = "" if out else f", and came back to {price}: a stop there would have sold"
             self.note(f"At {clock(s.low[0])} UK it fell to {low}, its stop being {at}{back}")
         elif out and not now.out:
-            self.note(f"AT ITS STOP: it is {price}, its stop is {at}")
+            self.note(f"AT ITS STOP: {at}, with the price {price}")
         to = s.at if now.out else max(now.to or s.low[0], s.low[0]) if s.low else now.to
         sold = now.sold if out else ZERO
         self.now = replace(now, out=out, to=to, sold=sold)
