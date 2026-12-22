@@ -182,7 +182,8 @@ def test_the_commonest_life_is_one_message_a_change_and_silence_while_nothing_ch
     ]
     assert look(3, 9, 101, 97) == []  #: he has set it
     (third,) = look(6, 9, 104, 97)
-    assert "SELL A THIRD: 3 of your 9 shares" in third and "set a new stop at £100.00" in third
+    assert "SELL A THIRD: 3 of your 9 shares" in third and "since the open" not in third
+    assert "set a new stop at £100.00" in third
     assert look(9, 9, 103, 97) == []
     (left,) = look(12, 6, 104)
     assert _heads([left]) == ["TST £104.00: SET STOP TO £100.00 on all 6 shares"]
