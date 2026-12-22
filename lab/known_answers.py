@@ -8,7 +8,9 @@ just often enough to earn a known yearly Sharpe after costs, or never peeks and 
 
 `SAID_BEFOREHAND` was written on 21 Dec from RB-383's diagnosis, before these seeds were asked. RED:
 a rung refuses more or fewer books of any kind than stated, more or fewer true edges pass, a book
-earns something else than was planted, or a book of no skill passes or reaches a paper trial. Only
+earns something else than was planted, or a book of no skill passes or reaches a paper trial; or a
+paper ticket's prices are not those of the last finished session (`stale`; the books' own end where
+the board's are frozen). Only
 the run's day, ladder and faults are kept (`KEPT_RUNS`, read by `lab.answers_watch`): no book's
 answer is, no try counted and no name left, so no planted book can be promoted or given a ticket."""
 
@@ -36,6 +38,7 @@ from lab import (
     judge_board,
     judge_catalogue_tries,
     judge_counted,
+    judge_fresh,
     judge_strategies,
     judge_tries,
 )
@@ -44,6 +47,7 @@ from lab.judge_final import Silent, Verdict
 from lab.judge_holdings import Holdings
 from lab.worlds import YEAR
 
+NOT_FRESH = "no paper ticket can be made"  #: how the prices' fault opens, no rung's
 BOOK_NAME = "known answer"  #: the name a planted book is asked under: no strategy's and no rule's
 SPELL = 20  #: sessions a fund is held, or not, at a time
 FUNDS_HELD = judge_strategies.KINDS - 1  #: the funds a book may hold; the last is cash
@@ -222,8 +226,16 @@ def _told(no: int, band: tuple[int, int]) -> str:
     return f"{no} ({band[0]}-{band[1]}{said})"
 
 
-def tell(got: Answers) -> Iterator[str]:
-    """A plain line a rung, then a kind: what happened beside what was stated; then the verdict."""
+def stale(data: Path, now: datetime) -> tuple[str, ...]:
+    """The one fault of the prices a paper ticket reads, when they may not be bought on (RB-389)."""
+    found = judge_fresh.faults(judge_fresh.reader(data, now), now)
+    more = f" (and {len(found) - 1} more funds)" if len(found) > 1 else ""
+    return (f"{NOT_FRESH}: {found[0]}{more}",) if found else ()
+
+
+def tell(got: Answers, old: tuple[str, ...] = ()) -> Iterator[str]:
+    """A plain line a rung, then a kind: what happened beside what was stated; then the verdict,
+    with the prices' own fault, `old`, if any."""
     yield f"Books refused of {BOOKS_A_KIND} a kind (what was stated beforehand):"
     for rung in next(iter(got.values()))[0].asked:
         no = {kind: sum(rung in a.refused for a in books) for kind, books in got.items()}
@@ -236,7 +248,7 @@ def tell(got: Answers) -> Iterator[str]:
             f"paper trial {said.count(Verdict.PAPER_TRIAL)}, "
             f"refused {said.count(Verdict.REFUSED)}"
         )
-    why = faults(got)
+    why = faults(got) + old
     yield f"RED: {'; '.join(why)}" if why else "GREEN: every rung answers as stated"
 
 
@@ -261,7 +273,7 @@ def quiet() -> None:
             raise ctypes.WinError()
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], now: datetime | None = None) -> int:
     """The whole check on `WORKERS` quiet processes, its faults kept; exits 1 when it is red. A
     ladder file changed while it ran is refused and nothing kept: no one ladder was asked."""
     if argv:
@@ -270,10 +282,12 @@ def main(argv: list[str]) -> int:
     on = prices(history_bars.reader(data), judge_board.funds())
     with ProcessPoolExecutor(WORKERS, get_context("spawn"), initializer=quiet) as pool:
         got = answers(on, mark(), mapper=lambda one, jobs: pool.map(one, jobs))
-    sys.stdout.write("\n".join(tell(got)) + "\n")
+    at = now or datetime.now(UTC)
+    why = faults(got) + (old := stale(data, at))
+    sys.stdout.write("\n".join(tell(got, old)) + "\n")
     if judge_counted.digest(judge_counted.files()) != ladder:
         raise SystemExit("not kept: a file of the ladder changed while it was asked")
-    keep(data, ladder, why := faults(got), datetime.now(UTC))
+    keep(data, ladder, why, at)
     return 1 if why else 0
 
 
