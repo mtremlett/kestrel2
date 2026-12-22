@@ -23,6 +23,11 @@ class Kind(Enum):
 class Block:
     """Shown each bar with whether the position is held; says whether it fires."""
 
+    @property
+    def ready(self) -> bool:
+        """Whether a buy may be made now: a stop that could not yet guard it says no."""
+        return True
+
     def see(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar: whether the block fires."""
         raise NotImplementedError

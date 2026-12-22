@@ -120,3 +120,21 @@ def test_percent_r_stops_three_mean_ranges_under_the_price_it_paid() -> None:
     assert held(120, paid) == [False, False]
     falls = [(70, 70, 60, D(close)) for close in ("67.3", "67.2", "67.19")]
     assert held(90, paid, *falls) == [True, True, True, True, False]
+
+
+def test_nothing_is_bought_until_the_stop_from_the_price_paid_could_guard_it() -> None:
+    """Three true ranges take four bars, the first having no close before it: a rule that would buy
+    every close waits for the fourth, and the trade it then makes has its stop from its first day:
+    ranges of 2 put it 2 under the 10 paid, so 8 holds and 7 is sold."""
+    bars = [[11, 9, 10]] * 5 + [[10, 8, 8], [8, 7, 7]]
+    row = {
+        "name": "guarded",
+        "source": "made up",
+        "entry": "every_close",
+        "exit": "no_exit",
+        "stop": "stop_from_paid",
+        "filter": "no_filter",
+        "params": {"stop": {"n": 3, "k": 1}},
+        "cases": [{"bars": bars, "wants": [0, 0, 0, 1, 1, 1, 0]}],
+    }
+    assert Spec.parse(row).stop == "stop_from_paid"
