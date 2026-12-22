@@ -58,7 +58,7 @@
 "lab/judge_board_crash.py" = "the crash rung asked of a strategy's own holdings over the crashes named beforehand, a crash not traded through untested"
 "lab/judge_holdings.py" = "one strategy's own holdings as the board hands them to every rung's file: its name, closes and days, its shares held and its own book less the cash fund's gain, and its trades"
 "lab/judge_board.py" = "the new ladder's files: each strategy's settings and every rung's marks written down with their day, and a file dated on or after the strategy's first run, or missing, refused by its name"
-"lab/judge_job.py" = "the ladder job's one pass: the door's check first, then the board's own command judges every strategy of the real book on the store's prices, keeping each cell and answer under the data folder"
+"lab/judge_job.py" = "the ladder job's one pass: the door's check first, then the board's own command judges every strategy of the real book on the store's prices, keeping each cell and answer under the data folder; handed names, those alone in one start, each fund read once"
 "lab/weather.py" = "the market weather: each session's regime named from the closes known at that session's close only; first layer, the trend state against the long average"
 "lab/rung_regimes.py" = "the ladder's fifth rung: a cell's priced trades judged in two regime windows apart by the first rung's rule, and passed only when both pass; read from the tape"
 "lab/stress.py" = "the stress scenarios: a strategy's trades taken through the 2008 crash, the flash crashes and the 2020 crash, and what a black swan's overnight gap would cost it at its leverage, in pounds and never a pass"
