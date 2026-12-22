@@ -1,6 +1,6 @@
 """Known answers for the calendar windows a card may name: the dates its own test names."""
 
-from datetime import date, timedelta
+from datetime import date
 from typing import Any
 
 import pytest
@@ -100,6 +100,7 @@ def test_later_days_change_no_earlier_answer() -> None:
         ({"anchor": "W52-5"}, "W52-5"),
         ({"from": 0}, "window from"),
         ({"to": "5"}, "window to"),
+        ({"to": 251}, "window to"),
         ({"from": 5}, "before"),
         ({"days": 3}, "days"),
     ],
@@ -110,9 +111,40 @@ def test_a_window_of_unknown_parts_is_refused_by_name(change: dict[str, Any], wh
         Window.parse({**GOLD_AT_CHRISTMAS, **change})
 
 
-def test_a_missing_buying_day_is_refused_never_moved() -> None:
-    """The close a window buys at, lost from inside the days, stops it by its date."""
+@pytest.mark.parametrize(
+    ("window", "first", "last", "trades"),
+    [
+        (LAST_THREE, (2012, 10, 1), (2012, 10, 31), [((2012, 10, 26), (2012, 10, 31))]),
+        (
+            {"anchor": "10-29", "from": -2, "to": 1},
+            (2012, 10, 1),
+            (2012, 11, 9),
+            [((2012, 10, 25), (2012, 10, 31))],
+        ),
+        (GOLD_AT_CHRISTMAS, (2006, 12, 1), (2007, 1, 31), [((2006, 12, 20), (2007, 1, 3))]),
+    ],
+    ids=["storm-inside", "storm-on-the-selling-day", "mourning-on-the-selling-day"],
+)
+def test_a_closing_nobody_foresaw_never_moves_a_buy_made_before_it(
+    window: dict[str, Any], first: Any, last: Any, trades: Any
+) -> None:
+    """Sessions are counted on the calendar as it was planned: Sandy shut 29 and 30 October 2012,
+    known on the 28th, so the month's last three were bought on the 26th; a sale due on a day that
+    turned out shut is made at the next close there was."""
+    wanted = [(date(*bought), date(*sold)) for bought, sold in trades]
+    assert _trades(window, date(*first), date(*last)) == wanted
+
+
+def test_a_day_new_york_is_shut_is_refused_by_its_date() -> None:
+    """A bar on a holiday belongs to another exchange, and is never read as a day out."""
     days = venues.sessions("US", date(2026, 12, 1), date(2027, 1, 29))
-    gone = date(2026, 12, 25) - timedelta(3)
-    with pytest.raises(ValueError, match="2026-12-22"):
+    with pytest.raises(ValueError, match="2026-12-25"):
+        Window.parse(GOLD_AT_CHRISTMAS).held(tuple(sorted({*days, date(2026, 12, 25)})))
+
+
+@pytest.mark.parametrize("gone", [date(2026, 12, 22), date(2027, 1, 4)])
+def test_a_missing_trading_day_is_refused_never_moved(gone: date) -> None:
+    """The close a window buys or sells at, lost from inside the days, stops it by its date."""
+    days = venues.sessions("US", date(2026, 12, 1), date(2027, 1, 29))
+    with pytest.raises(ValueError, match=str(gone)):
         Window.parse(GOLD_AT_CHRISTMAS).held(tuple(d for d in days if d != gone))
