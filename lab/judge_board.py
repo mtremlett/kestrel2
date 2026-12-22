@@ -1,9 +1,8 @@
-"""judge_board - A STRATEGY'S SETTINGS AND MARKS, DATED BEFORE IT IS FIRST JUDGED, AND ITS ROW.
+"""judge_board - EACH STRATEGY'S ROW: EVERY RUNG'S ANSWER, THEN ITS ONE FINAL ANSWER.
 
 The board's prices are read through the ladder's one price door (`history_bars.reader`), nowhere
-else, and each row carries the day it was judged. Each strategy files its settings and every
-rung's marks with the day written; a file dated on or after the strategy's first run, or none, is
-refused by name, so a setting changed after a run cannot go unseen."""
+else, and each row carries the day it was judged. Each strategy's settings and every rung's marks
+are first held to the file written before its first run (`judge_filed`)."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ import pkgutil
 import sys
 import tempfile
 import threading
-from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -52,37 +50,18 @@ from lab import (
     universe,
 )
 from lab.judge_book import FULL
+from lab.judge_filed import FILED as FILED
+from lab.judge_filed import Filed as Filed
+from lab.judge_filed import Refused as Refused
+from lab.judge_filed import accept as accept
+from lab.judge_filed import agree as agree
+from lab.judge_filed import filed as filed
+from lab.judge_filed import live as live
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
-
-FILED = date(2026, 12, 13)  #: the day the settings and marks were filed, as on main
-
-
-class Filed(NamedTuple):
-    """One strategy's file: its settings and each rung's marks, with the day they were written."""
-
-    strategy: str
-    written: date
-    settings: tuple[tuple[str, float], ...]
-    marks: tuple[tuple[str, tuple[tuple[str, float], ...]], ...]  #: rung -> its marks
-
-
-class Refused(ValueError):
-    """A strategy whose file is missing, or dated no earlier than its first run."""
-
-
-def accept(files: dict[str, Filed], first_runs: dict[str, date]) -> dict[str, Filed]:
-    """The files of every strategy that has run, each dated before its first run, else refused."""
-    for name, ran in sorted(first_runs.items()):
-        filed = files.get(name)
-        if filed is None:
-            raise Refused(f"{name}: no settings or marks on file before its first run, {ran}")
-        if filed.written >= ran:
-            raise Refused(f"{name}: file dated {filed.written}, not before its first run, {ran}")
-    return files
 
 
 class Cell(NamedTuple):
@@ -401,71 +380,6 @@ def _figures(read: judge_costs.Read, days: int) -> str:
         f" doubled costs {read.doubled * year:.2%},"
         f" costs could rise {read.times:.1f} times"
     )
-
-
-FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as plain figures
-    ("blend 21", 21.0),
-    ("blend 63", 63.0),
-    ("blend 252", 252.0),
-    ("dual", 252.0),
-    ("average", 210.0),
-    ("rank 63", 63.0),
-    ("rank 126", 126.0),
-    ("rank 252", 252.0),
-)
-#: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
-#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them;
-#: the market's as frozen on its own strategy markets, filed 21 Dec
-FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
-    ("span", (("lacked", 0.0),)),
-    ("costs", (("floor", 0.0),)),
-    ("luck", (("mark", 3.16),)),
-    ("years", (("floor", 0.0), ("worst", -2.0))),
-    ("survival", (("limit", 0.15),)),
-    ("stress", (("most", 0.65),)),
-    ("alive", (("sessions", 252.0),)),
-    ("walk", (("mark", 3.16),)),
-    ("command", (("refused", 0.0),)),
-    ("chance", (("beaten", 0.99),)),
-    ("market", (("left", 2.0),)),
-)
-
-
-def filed() -> dict[str, Filed]:
-    """Each strategy's settings and rungs' marks as written on `FILED`, not read from the code."""
-    return {name: Filed(name, FILED, FILED_SETTINGS, FILED_MARKS) for name in THE_FOUR}
-
-
-def live() -> dict[str, Filed]:
-    """Each strategy's settings and the rungs' marks as they stand in the code now."""
-    ss = judge_strategies
-    settings = (
-        *((f"blend {lag}", float(lag)) for lag in ss.BLEND),
-        ("dual", float(ss.DUAL)),
-        ("average", float(ss.AVERAGE)),
-        *((f"rank {lag}", float(lag)) for lag in ss.RANK),
-    )
-    marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
-    return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
-
-
-def _items(file: Filed) -> Counter[tuple[str, float]]:
-    """Every setting, rung and mark of a file, each counted, so a repeat or an added rung shows."""
-    out = [(f"setting {k}", v) for k, v in file.settings]
-    for rung, marks in file.marks:
-        out.append((f"rung {rung}", 0.0))
-        out += [(f"{rung} mark {k}", v) for k, v in marks]
-    return Counter(out)
-
-
-def agree(files: dict[str, Filed], now: dict[str, Filed]) -> None:
-    """Refused, naming the strategy and setting or mark, where the code differs from its file."""
-    for name, was in files.items():
-        asked, got = _items(was), _items(now[name])
-        for key in sorted({k for k, _ in (asked - got) | (got - asked)}):
-            filed_v = next((v for k, v in sorted(asked.elements()) if k == key), None)
-            now_v = next((v for k, v in sorted(got.elements()) if k == key), None)
-            raise Refused(f"{name}: {key} is {now_v}, filed {filed_v}")
 
 
 def compounded(read: judge_costs.Read, days: int) -> float:

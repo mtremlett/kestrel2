@@ -79,5 +79,7 @@ class Once:
     def traded(self, line: Line) -> Sequence[Bar]:
         """The line's bars as traded, dividends never added back."""
         if (line, True) not in self._kept:
-            self._kept[line, True] = tuple(self._door.traded(line))  # type: ignore[attr-defined]
+            if (door := getattr(self._door, "traded", None)) is None:
+                raise ValueError("the store's door serves no prices as traded")
+            self._kept[line, True] = tuple(door(line))
         return self._kept[line, True]
