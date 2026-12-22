@@ -60,6 +60,11 @@ RULES: dict[str, tuple[Make, Line, str]] = {  # rule site -> (synthetic archive,
         "unit",
     ),
     "_priced:4": (lambda b: [*b[:-8], _scaled(b[-8], Decimal("1.7")), *b[-7:]], US, "moved from"),
+    "_opened:1": (
+        lambda b: [*(_scaled(x, Decimal(100)) for x in b[:2]), *b[2:]],
+        US,
+        "wrong unit",
+    ),
     "_unconfirmed:1": (  # newest bar, a pound-sized step: kept, told
         lambda b: [*b[:-1], _scaled(b[-1], 1 / POUND)],
         US,
@@ -196,3 +201,22 @@ def test_a_quiet_day_while_the_pound_sits_near_a_dollar_is_no_change_of_currency
     step = [*clean[:30], *(_scaled(x, 1 / POUND) for x in clean[30:])]  # IITU x0.662 still is
     assert any("unit" in f.what or "moved" in f.what
                for f in store.judge(US, step, DAY, {x.day: POUND for x in clean})[1])  # fmt: skip
+
+
+def test_a_lines_first_days_in_dollars_are_the_days_named_never_the_pound_days_after_them() -> None:
+    """XMWX, 27 and 28 August 2024 (root-blocker row 453): its first two closes are dollars, and
+    the 314 pound closes after them were named as the wrong unit instead, until the line had
+    risen a tenth. The days named are the two in dollars; every pound day after them is kept."""
+    from decimal import Decimal
+
+    from test_store import DAY, LONG, POUND, UK, _bars, _scaled
+
+    from desk import store
+
+    flat = _bars(UK, LONG)
+    risen = tuple(_scaled(b, 1 + Decimal(n) / 1000) for n, b in enumerate(flat))
+    bars = (*(_scaled(b, POUND) for b in risen[:2]), *risen[2:])
+    kept, faults, _ = store.judge(UK, bars, DAY, {b.day: POUND for b in bars})
+    named = {f.day for f in faults if store.ASTRAY in f.what}
+    assert named == {b.day for b in bars[:2]}, f"{len(named)} days named, from {min(named)}"
+    assert tuple(kept) == risen[2:]

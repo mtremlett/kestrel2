@@ -1,5 +1,6 @@
 """The one run of the frozen strategy list: the nine in order, every row kept, never twice."""
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -73,3 +74,30 @@ def test_the_one_run_asks_the_nine_in_their_order_keeps_every_row_and_is_refused
     with pytest.raises(judge_board.Refused, match="already"):
         search_run.run(ask, data)
     assert asked == list(NINE) and search_run.kept(data) == rows
+
+
+def test_the_runs_command_asks_the_board_itself_for_each_of_the_nine_and_keeps_each_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run's own command hands each rule's name to the board's one command (reached as
+    `judge_board.command`), in the list's order, with the day judged and the data folder its
+    answers are kept in, where the A-GATE reads a pass; what the board said is each rule's row,
+    and a second command is refused with nothing asked again."""
+    asked: list[tuple[date, str, Path]] = []
+    data, frozen = tmp_path / "data", tmp_path / "search_registered.toml"
+    _freeze(frozen, NINE)
+    monkeypatch.setattr(search_door, "FROZEN_CODE", frozen)
+    monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
+
+    def board(_door: object, judged: date, **told: object) -> tuple[str, ...]:
+        asked.append((judged, str(told["only"]), Path(str(told["keep"]))))
+        return (f"{told['only']}; final: REFUSED",)
+
+    monkeypatch.setattr(judge_board, "command", board)
+    rows = search_run.main(data, date(2026, 12, 22))
+    assert asked == [(date(2026, 12, 22), name, data) for name in NINE]
+    assert rows == search_run.kept(data)
+    assert [row.said for row in rows] == [(f"{name}; final: REFUSED",) for name in NINE]
+    with pytest.raises(judge_board.Refused, match="already"):
+        search_run.main(data, date(2026, 12, 23))
+    assert len(asked) == len(NINE)

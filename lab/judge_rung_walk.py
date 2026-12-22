@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_strategies, judge_tries, judge_walk
+from lab import judge_book, judge_luck, judge_tries, judge_walk
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.judge_rung_luck import TOO_GOOD, too_good
@@ -104,7 +104,7 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
 
     def rule(closes: judge_walk.Grid, _: int) -> judge_walk.Grid:
         """The strategy at its one setting, deciding on the closes known so far."""
-        return judge_strategies.held(h.name, closes)
+        return Holdings(h.name, closes, h.days[: len(closes)]).held()
 
     got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs())
     said = judge_luck.read(got.joined, 0.0, len(got.steps), marks["mark"])
