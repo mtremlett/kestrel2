@@ -11,7 +11,8 @@ from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.worlds import Plant, World
 
 PROBE = 10  #: the tenth of a day's share the probe holds
-COSTED = {"costs-3": Plant(4.4), "costs-1.5": Plant(2.2)}  #: edges that are 3 and 1.5 times costs
+#: edges that are 3 and 1.5 times the costs of the desk's table (its rate up, they are set again)
+COSTED = {"costs-3": Plant(9.2), "costs-1.5": Plant(5.05)}
 
 
 def paid(world: World) -> judge_costs.Read:
