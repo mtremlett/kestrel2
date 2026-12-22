@@ -108,10 +108,15 @@ def test_a_rule_whose_past_holdings_change_with_later_days_is_refused_by_the_wal
 def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_it_was(
     rise: float,
 ) -> None:
-    """A warm-up of a year in which the funds fell or rose 30%: the same figures, and the same
-    answer, to the last digit."""
+    """A warm-up of a year in which the funds fell or rose 30%: the same figures, to the last digit,
+    and the same answer: a yes for a rule that knows the next month, a no for a
+    ride."""
     closes, warm = _closes(0.08, 0.0, funds=3), YEAR + 1
-    asked = _asks(np.arange(len(DAYS)) >= warm - 1, closes)
+    late = np.arange(len(DAYS)) >= warm - 1
+    asked = _asks(late, closes)
+    months = closes[::21, 0]  #: asked once every 21 days, and right about the next 21
+    up = np.repeat(np.append(np.diff(months) > 0, False), 21)[: len(DAYS)]
+    knows = _asks(late & up, closes)
     other = closes.copy()
     ramp = np.exp(np.linspace(0, np.log(1 + rise), warm - 1))[:, None]
     other[: warm - 1, :-1] = np.rint(closes[: warm - 1, :-1] / ramp[::-1])
@@ -126,6 +131,9 @@ def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_
         read = told[-1]
         assert isinstance(read, judge_market.Read)
         assert figure == min(read.after_market_errors, read.after_lines_errors)
+        assert not judge_rung_market.holdings(h, {"left": 2.0})
+        judge_strategies.register(NAME, grid, knows, warm=warm)
+        assert judge_rung_market.holdings(Holdings(NAME, grid, DAYS), {"left": 2.0})
     assert told[0] == told[1]
 
 
@@ -177,17 +185,23 @@ def test_a_rule_always_in_that_moves_its_weight_by_a_coin_is_no_better_than_chan
     assert not judge_rung_chance.holdings(Holdings(NAME, closes, DAYS), rung)
 
 
-def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board() -> None:
+def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Its luck figure stands over the trial's floor and short of the raised mark: a trial, had the
-    board not stopped it as the ladder's own judge does."""
+    board not stopped it as the ladder's own judge does. With the stop taken away it is one."""
     closes = _closes(0.45, 0.0)
     judge_strategies.register(NAME, closes, _asks(np.ones(len(DAYS), dtype=bool), closes))
     luck = next(r for r in judge_board.BOARD_RUNGS if r.name == judge_final.LUCK)
     luck = luck._replace(marks=(("mark", 99.0),))
-    said = judge_board._said(NAME, luck, False, closes, DAYS)
-    assert judge_rung_luck.too_good(Holdings(NAME, closes, DAYS).own_book()[0])
     whole = {r.name: Said(True) for r in judge_board.BOARD_RUNGS}
     whole |= {"survival": Said(True, 4.0, 3.0, 0.2)}
-    near = whole | {judge_final.LUCK: Said(False, 5.0, 99.0)}
-    assert judge_final.final(near, near).verdict is Verdict.PAPER_TRIAL
-    assert judge_final.final(whole, whole | {judge_final.LUCK: said}).verdict is Verdict.REFUSED
+
+    def final() -> Verdict:
+        said = judge_board._said(NAME, luck, False, closes, DAYS)
+        return judge_final.final(whole, whole | {judge_final.LUCK: said}).verdict
+
+    assert judge_rung_luck.too_good(Holdings(NAME, closes, DAYS).own_book()[0])
+    assert final() is Verdict.REFUSED
+    monkeypatch.setattr(judge_rung_luck, "too_good", lambda _: False)
+    assert final() is Verdict.PAPER_TRIAL
