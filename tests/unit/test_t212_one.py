@@ -299,9 +299,9 @@ def test_a_new_stop_is_set_only_on_shares_no_old_one_still_covers() -> None:
     t.look("100")
     half = t.look("107", gap=GAP, dip=D("0.1"))
     assert utter(half) == (
-        "SELL HALF: 5 of your 10 shares. Do these one after another, now: 1) sell 5 shares, less any"
-        " you sold since the open; 2) cancel your stop order at £90.00; 3) set a new stop at £99.00"
-        " for the 5 shares left"
+        "SELL HALF: 5 of your 10 shares. Do these one after another, now: 1) sell 5 shares, less"
+        " any you sold since the open; 2) cancel your stop order at £90.00; 3) set a new stop at"
+        " £99.00 for the 5 shares left"
     )
     t.stops((("99", 2), ("90", 3)))
     assert "£90.00; 3) set a new stop at £99.00 for the 3 shares no stop then covers" in utter(
