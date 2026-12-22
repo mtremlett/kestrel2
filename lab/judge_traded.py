@@ -7,12 +7,12 @@ rate, each trade charged the dearest London line's costs on the desk's one sched
 stands beside the dollar one over the same days, and `bought` gives a paper ticket its lines and
 prices from this figure alone.
 
-A line that pays its dividends out (`universe.LONDON_PAYERS`) is read as traded and named: they are
-not counted, which only lowers the figure. A day priced in dollars by mistake is left out. A
-strategy that holds a line the store lacks, with under five years of sessions or whose prices change
-scale is NOT JUDGED, that line named. XMWX, too young, is held as four older London lines
-(`judge_basket`) while they stay inside a tolerance against it. The gap between the two figures is
-split into the currency, the costs and the lines' own tracking. No rung or mark is changed."""
+A line that pays its dividends out is read with them in (`universe.LONDON_PAYERS`), or named when
+the store lacks them; a day priced in dollars by mistake is left out. A strategy that holds a line
+the store lacks, with under five years of sessions or whose prices change scale is NOT JUDGED, that
+line named. XMWX, too young, is held as four older London lines (`judge_basket`) while they stay
+inside a tolerance against it. The gap between the two figures is split into the currency, the
+costs and the lines' own tracking. No rung's answer and no mark is changed."""
 
 from __future__ import annotations
 
@@ -138,7 +138,8 @@ def asked(us: Sequence[date], decided: Grid, days: Sequence[date]) -> Grid:
 
 
 def _own(line: Line, door: Door, rates: Rates) -> Held:
-    """The line's own bars as traded, without the days it is priced in dollars."""
+    """The line's own bars: with its dividends in when it pays them out and the store holds them so,
+    and without the days it is priced in dollars."""
     try:
         bars = judge_basket.put_right(line, door(line))
     except ValueError as why:  #: the door's own word for a line it lacks
@@ -147,10 +148,18 @@ def _own(line: Line, door: Door, rates: Rates) -> Held:
     notes = [f"{len(wrong)} days of {line.symbol} priced in dollars left out"] if wrong else []
     if not (traded := [bar for bar in bars if bar.day not in wrong]):
         raise Lacks(f"{line.symbol} holds no session")
+    bars = traded
     if line in universe.LONDON_PAYERS:
-        notes.append(f"{line.symbol}'s dividends not counted")
-    run = universe_parts._history(tuple(traded), line)  #: the research list's rule
-    if run.bars[-1].day != traded[-1].day:
+        try:
+            twin = door(replace(line, symbol=line.symbol + TAG, adjusted=True))
+            bars = [bar for bar in twin if bar.day not in wrong]
+        except ValueError:  #: not kept with dividends yet
+            bars = []
+        if not bars:  #: as traded, and said
+            bars = traded
+            notes.append(f"{line.symbol}'s dividends not counted")
+    run = universe_parts._history(tuple(bars), line)  #: the research list's rule
+    if run.bars[-1].day != bars[-1].day:
         cut = ", ".join(map(str, run.rescaled))
         raise Lacks(f"{line.symbol}'s prices change scale on {cut}, so they are not one history")
     return Held(line, run.bars, traded[-1], tuple(notes))

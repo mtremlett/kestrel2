@@ -366,17 +366,43 @@ LONDON_PAYERS = tuple(
 #: dollars: its pound line CSCA has 122 days without a trade since 2022, this one 1) and Pacific
 #: without Japan. Kept each night; not in UNIVERSE, so no study is widened.
 BASKET = _lines("LSE", "SMEA SJPA") + _lines("LSE", "CCAU", currency="USD") + _lines("LSE", "CPJ1")
+LONDON_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in LONDON_PAYERS)
+#: The archive cuts its adjusted closes a hundred times too little at each dividend of a line quoted
+#: in pence (99.1 to 100.6 times on 106 payments, 21 December 2026); under LEAST_CUT is rounding.
+PENCE_PAID = frozenset({"ISF", "IWDP"})
+PENCE_CUT, LEAST_CUT = 100, Decimal("0.00001")
+
+
+def _paid_in_pence(traded: Sequence[Bar], adjusted: Sequence[Bar]) -> tuple[Bar, ...]:
+    """A pence line's bars with dividends in, each dividend taken out of the days before it at its
+    true size, not the hundredth of it the archive takes; a day only one answer has is left out."""
+    given = {bar.day: bar.close for bar in adjusted}
+    both = [bar for bar in traded if bar.day in given and bar.close]
+    out: list[Bar] = []
+    after = by = given[both[-1].day] / both[-1].close if both else Decimal(1)
+    for bar in reversed(both):
+        cut = 1 - (ratio := given[bar.day] / bar.close) / after
+        by, after = by * (1 - PENCE_CUT * cut if cut > LEAST_CUT else 1), ratio
+        o, h, lo, c = (price * by for price in (bar.open, bar.high, bar.low, bar.close))
+        out.append(Bar(bar.day, o, h, lo, c, bar.volume))
+    return tuple(reversed(out))
 
 
 def keep_scored_adjusted(
     root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
 ) -> str:
-    """Take each scored fund's dividend-adjusted history whole from the archive, in one answer, and
-    restate it at root under its twin's name, never in place of the traded one. A fund the archive
-    refuses is named, and the others are kept. Says nothing when all ten are kept."""
-    answers = archive.gather(
-        FUNDS_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
-    )
+    """Take each scored fund's, and each paying London line's, dividend-adjusted history whole from
+    the archive, in one answer, and restate it at root under its twin's name, never in place of the
+    traded one. A fund the archive refuses is named; with none refused, nothing is said."""
+    whole = functools.partial(ask, since=archive.REFERENCE_SINCE)
+
+    def dividends_in(line: Line, day: date) -> tuple[Bar, ...]:
+        """The line's answer; a pence line's put right by its answer as traded."""
+        answer, own = whole(line, day), replace(line, symbol=line.symbol.removesuffix(TAG))
+        pence = own.symbol in PENCE_PAID
+        return _paid_in_pence(whole(replace(own, adjusted=False), day), answer) if pence else answer
+
+    answers = archive.gather((*FUNDS_ADJUSTED, *LONDON_ADJUSTED), day, dividends_in)
     refused = []
     for line, answer in answers.items():
         if isinstance(answer, store.Refused):

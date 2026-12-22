@@ -411,6 +411,19 @@ def test_a_month_whose_last_day_has_no_rate_is_left_out_and_an_empty_rate_table_
         universe.stand(path, day, {}, named)
 
 
+def test_a_pence_lines_dividend_is_taken_out_at_its_true_size() -> None:
+    """The archive cuts a pence line's adjusted closes a hundredth of a dividend: 5p paid on 500p
+    reads as 0.01%, and is put right to its 1%, for every day before it and none after; a step no
+    larger than the archive's own rounding is no dividend."""
+    days = [date(2026, 6, 1) + timedelta(n) for n in range(4)]
+    traded = [Bar(d, *(Decimal(5),) * 4, 7) for d in days]
+    cut = [Decimal("0.999899"), Decimal("0.9999"), Decimal(1), Decimal(1)]  # paid on the third day
+    given = [_scaled(bar, by) for bar, by in zip(traded, cut, strict=True)]
+    paid = universe._paid_in_pence(traded, given)
+    assert [bar.day for bar in paid] == days and paid[0].volume == 7
+    assert [bar.close / 5 for bar in paid] == [Decimal(x) for x in ("0.99", "0.99", "1", "1")]
+
+
 def test_the_baskets_lines_are_kept_each_night_and_one_the_archive_refuses_is_said(
     tmp_path: Path,
 ) -> None:
@@ -442,7 +455,12 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
 
     def adjusted(by: Decimal, refuse: str = "") -> Callable[..., tuple[Bar, ...]]:
         def ask(line: Line, day: date, since: date) -> tuple[Bar, ...]:
-            assert (line.symbol.endswith("-ADJUSTED"), since) == (True, archive.REFERENCE_SINCE)
+            assert since == archive.REFERENCE_SINCE
+            if (
+                line.symbol in universe.PENCE_PAID
+            ):  # RB-400: asked as traded beside, to be put right
+                return _ask(line, day)
+            assert line.symbol.endswith("-ADJUSTED")
             if line.symbol == refuse + "-ADJUSTED":
                 raise TimeoutError("the archive did not answer")
             return tuple(_scaled(bar, by) for bar in _ask(line, day))
@@ -453,6 +471,9 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     for line, twin in zip(universe.FUNDS_SCORED, universe.FUNDS_ADJUSTED, strict=True):
         assert database.daily(path, line) == traded[line]  # the price as traded, unchanged
         assert database.daily(path, twin) == tuple(_scaled(b, Decimal("0.9")) for b in traded[line])
+    for line, twin in zip(universe.LONDON_PAYERS, universe.LONDON_ADJUSTED, strict=True):
+        kept = tuple(_scaled(b, Decimal("0.9")) for b in _ask(line, DAY))  # RB-400: London's payers
+        assert twin.adjusted and twin.venue == "LSE" and database.daily(path, twin) == kept
     said = universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.8"), "GLD"))
     assert (
         said.startswith("; with dividends refused: GLD-ADJUSTED (TimeoutError")
