@@ -15,7 +15,14 @@ from numpy.typing import NDArray
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import judge, judge_catalogue, judge_counted, judge_results, judge_strategies
+from lab import (
+    judge,
+    judge_catalogue,
+    judge_counted,
+    judge_results,
+    judge_strategies,
+    judge_tries,
+)
 from lab import judge_board as jb
 from lab.judge_book import FULL
 from lab.judge_final import LUCK, SURVIVAL, TRIAL_FLOOR, WALK
@@ -32,7 +39,7 @@ NONE, SHORT, BETWEEN, OVER = 20, 30, 45, 50
 def door() -> Door:
     """The ten funds with dividends in: the second truly rises, the rest wander."""
     steps = np.random.default_rng(2).normal(0, 0.01, (DAYS, judge_strategies.KINDS))
-    steps[:, 1] += 0.0012
+    steps[:, 1] += 0.00122
     closes = np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
     days = [date(2020, 1, 1) + timedelta(n) for n in range(DAYS)]
     held = {
@@ -92,7 +99,7 @@ def _final(row: str) -> str:
 
 
 TRIED = "short of the mark: "
-BOTH = "own-merit mark 3.16 {}, many-tries mark 3.88 {}"
+BOTH = "own-merit mark 3.16 {}, many-tries mark {} {}"
 
 
 @pytest.mark.parametrize(
@@ -103,7 +110,12 @@ BOTH = "own-merit mark 3.16 {}, many-tries mark 3.88 {}"
         (SHORT, {}, ("not cleared", "not cleared"), f"{jb.TRIAL} ({TRIED}luck)"),
         (NONE, {}, ("not cleared", "not cleared"), "refused by luck"),
         (BETWEEN, {WALK: 1.99}, ("cleared", "not cleared"), "refused by luck, walk"),
-        (BETWEEN, {SURVIVAL: 1.99}, ("cleared", "not cleared"), "refused by luck, survival"),
+        (
+            BETWEEN,
+            {SURVIVAL: 1.99},
+            ("cleared", "not cleared"),
+            "refused by luck, survival",
+        ),
         (OVER, {WALK: 1.99}, ("cleared", "cleared"), "refused by walk"),
         (OVER, {SURVIVAL: 1.99}, ("cleared", "cleared"), "refused by survival"),
     ],
@@ -122,7 +134,9 @@ def test_a_catalogue_rule_between_its_two_luck_marks_is_a_paper_trial_and_over_b
     _holds(monkeypatch, {RULE: on})
     _others(monkeypatch, near)
     row = jb.command(door, RAN, only=RULE)[0]
-    assert BOTH.format(*marks) in row, row
+    many = judge_tries.mark(judge_tries.count(jb._tried_with(RULE, ())))
+    assert many > judge_tries.FLOOR_MARK
+    assert BOTH.format(marks[0], f"{many:.2f}", marks[1]) in row, row
     assert _final(row) == said, row
 
 

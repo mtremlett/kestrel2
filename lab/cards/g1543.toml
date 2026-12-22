@@ -1,6 +1,6 @@
 card = "allocation/g1543-faber-gtaa-five-asset-timing.md"
 card_sha256 = "345174b295123f6517b4850750251156cc3eb6377888a00ca593df822c8ac54e"
-variant = "our five-fund form of 10-month-average timing"
+variant = "our five-fund form of 10-month-average timing; not exactly its card: small drifts left"
 judged_from = "2013-01-01" # the card's KILL IT IF
 # DBC stands for the Goldman Sachs index and IYR for NAREIT: funds of the class, not of the index.
 lines = ["SPY", "EFA", "IEF", "DBC", "IYR"]
