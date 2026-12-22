@@ -182,8 +182,10 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     want = {f"{given.day:%Y%m%d}-inc_board {EDGE}-{s}": 1 for s in traded[: incubation.MOST_OPEN]}
     assert want and round_() == want
     assert dict(broker.holdings()) == dict(broker.stops()) == {i.split("-")[2]: 1 for i in want}
+    asked = broker.submitted()
+    assert len(asked) == len(set(asked)) == len(want)
     assert round_() == {}
-    assert len(broker.submitted()) == len(set(broker.submitted()))
+    assert broker.submitted() == asked
     kept = day.publish(root, saved, broker, orders.Settings(CAPITAL), on)
     assert kept.costs.total > 0 and kept.profit is not None and kept.profit < 0
     assert day.records(root) == (kept,)

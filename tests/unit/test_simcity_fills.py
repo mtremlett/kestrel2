@@ -4,15 +4,29 @@ a recorded size, stop or signal that differs fails naming the fill and the field
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from desk import bars, book, command, day, intraday, keeper, orders, restop, simcity_fills, venues
+from desk import (
+    bars,
+    book,
+    command,
+    day,
+    day_parts,
+    intraday,
+    keeper,
+    orders,
+    restop,
+    simcity_fills,
+    venues,
+)
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
@@ -344,6 +358,111 @@ def test_a_judged_strategys_share_replays_apart_from_the_desks_and_a_wrong_one_i
     assert said(buy, stop=at * 2, trail=at * 2) == ["stop move"]
     assert said(replace(buy, symbol="VTI")) == ["rule"]
     assert "size" in said(replace(buy, quantity=2), stop=due)
+    twice = [buy, replace(buy, execution_id="t3", order_id=oid.replace("blend", "dual"))]
+    levels = {**stops, **{f"{f.order_id}-stop": due for f in twice}}
+    (more,) = replay(STORE, CLEAN, twice, levels, ROOM, RATES)
+    assert (more.fill, more.field) == ("t3", "shares")
+
+
+#: Each plant: its fills (the id's strategy, the line, the shares), and those named, by place.
+MINE, OTHER, VUAG, RULE = "inc_board blend", "inc_board dual", YARDSTICK.symbol, "inc_rule"
+LINED = [x.symbol for x in list(CLEAN)[:3]]
+COUNTS: dict[str, tuple[list[tuple[str, str, int]], list[str]]] = {
+    "a judged strategy sells what it bought": ([(MINE, VUAG, 1), (MINE, VUAG, -1)], []),
+    "and buys again once flat": (
+        [(MINE, VUAG, 1), (MINE, VUAG, -1), (OTHER, VUAG, 1), (OTHER, VUAG, -1)],
+        [],
+    ),
+    "a judged strategy sells more than it holds": (
+        [(MINE, VUAG, 1), (MINE, VUAG, -2)],
+        ["1 shares"],
+    ),
+    "or a line it never bought": ([(MINE, VUAG, -1)], ["0 shares"]),
+    "or the desk's shares": ([("stranger", VUAG, 3), (MINE, VUAG, -1)], ["1 shares"]),
+    "it buys a second and a third share": (
+        [(MINE, VUAG, 1), (MINE, VUAG, 1), (OTHER, VUAG, 1)],
+        ["1 shares", "2 shares"],
+    ),
+    "a line past the side's two": (
+        [(MINE, LINED[0], 1), (MINE, LINED[1], 1), (OTHER, LINED[2], 1)],
+        ["2 lines"],
+    ),
+    "the zoo sells more than it holds": ([("zoo_x", VUAG, -1)], ["0 shares"]),
+    "the zoo's sale is not the desk's": (
+        [("stranger", VUAG, 3), ("zoo_x", VUAG, -1)],
+        ["1 shares"],
+    ),
+    "the desk sells more than it holds": (
+        [("stranger", VUAG, 3), ("rsi2", VUAG, -4)],
+        ["1 shares"],
+    ),
+    "an INCUBATE rule sells more than it holds": ([(RULE, VUAG, -1)], ["0 shares"]),
+    "an over-sale bought back is settled": ([("zoo_x", VUAG, -1), ("buyback", VUAG, 1)], []),
+    "a buy-back past flat": ([("zoo_x", VUAG, -1), ("buyback", VUAG, 2)], ["1 size"]),
+    "go flat of a line one side holds": ([(MINE, VUAG, 1), ("goflat", VUAG, -1)], []),
+    "go flat of a line two sides hold": (
+        [
+            ("stranger", VUAG, 3),
+            (MINE, VUAG, 1),
+            ("goflat", VUAG, -3),
+            ("inc_goflat", VUAG, -1),
+        ],
+        [],
+    ),
+    "go flat sells one side's share twice": (
+        [(MINE, VUAG, 1), ("inc_goflat", VUAG, -1), ("inc_goflat", VUAG, -1)],
+        ["2 shares"],
+    ),
+    "the zoo's shares sold under the incubation's name": (
+        [("stranger", VUAG, 1), ("inc_goflat", VUAG, -1)],
+        ["1 shares"],
+    ),
+}
+
+
+@pytest.mark.parametrize("what", COUNTS)
+def test_each_owners_shares_are_counted_after_every_fill_and_a_wrong_count_names_its_fill(
+    what: str,
+) -> None:
+    """RB-388: the desk, the zoo, an INCUBATE rule and a judged strategy each answer for their own
+    shares of a line, sales as well as buys."""
+    rows, want = COUNTS[what]
+    price = {x.symbol: CLEAN[x][0].close for x in CLEAN}
+    told = [
+        Fill(str(n), f"20240902-{who}-{at}", at, shares, price[at], CLEAN_FIRST)
+        for n, (who, at, shares) in enumerate(rows)
+    ]
+    counts, wrong = simcity_fills._Counts(), list[Mismatch]()
+    for f in told:
+        wrong += counts.add(f)
+    wrong += [m for left in counts.short.values() for m in left]
+    assert [f"{m.fill} {m.field}" for m in wrong] == want
+    total = Counter[str]()
+    for f in told:
+        total[f.symbol] += f.quantity
+    assert counts.of(*simcity_fills._Owner) == {x: n for x, n in total.items() if n}
+    sales = [f for f in told if f.quantity < 0]
+    if len(sales) == len(told):  #: the replay itself tells them, a sale having no decision
+        found = replay(STORE, CLEAN, told, {}, ROOM, RATES)
+        assert [f"{m.fill} {m.field}" for m in found] == want
+
+
+def test_the_owners_counts_add_up_to_the_brokers_own_shares_after_every_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The months lived: at each day's end the four counts together are what the broker holds."""
+    seen, publish = list[int](), day.publish
+
+    def checked(root: Path, *rest: Any) -> day_parts.Record:
+        counts = simcity_fills._Counts()
+        assert [m for f in book.fills(root) for m in counts.add(f)] == []
+        assert counts.of(*simcity_fills._Owner) == dict(rest[1].holdings())
+        seen.append(len(rest[1].holdings()))
+        return publish(root, *rest)
+
+    monkeypatch.setattr(day, "publish", checked)
+    _lived(tmp_path)
+    assert len(seen) > 50 and max(seen) >= 3
 
 
 def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept(
