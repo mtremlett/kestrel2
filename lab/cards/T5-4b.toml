@@ -1,6 +1,6 @@
 card = "reversal/T5-4b-percent-b-quantifiedstrategies-spy.md"
 card_sha256 = "8552a6908a046a6d73615720997e9cf73b59f3e50dae944cce92f37271033769"
-variant = "our SPY form, as QuantifiedStrategies prints it"
+variant = "our SPY form of the percent b pullback"
 lines = ["SPY"]
 when = "every_close"
 fill = "same_close"

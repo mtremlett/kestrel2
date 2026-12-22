@@ -1,6 +1,6 @@
 card = "trend/g72-three-moving-averages.md"
 card_sha256 = "af656e33b09fd2d3f417c6d420e8a1e6e08cd1be49c2308102437a51d1893a02"
-variant = "long only"
+variant = "our long-only SPY form of three moving averages, 3, 10 and 21 days"
 lines = ["SPY"] # the card says funds; the fund is ours
 when = "every_close"
 fill = "next_open"

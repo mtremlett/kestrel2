@@ -1,5 +1,7 @@
 card = "reversal/g2156-reversal-bar-off-20-day-low.md"
 card_sha256 = "7b908d6630eca87ba63d130c5da41b4236023f05b01fb5b29a0bec3b6cfae1d5"
+variant = "our exit on a published entry: held 6 days"
+tried = ["held 1", "held 2", "held 3", "held 4", "held 5", "held 7", "held 8", "held 9", "held 10"] # the other exit days its page's table shows
 sum = "fixed" # the author: $100k a trade
 lines = ["SPY"]
 when = "every_close"
