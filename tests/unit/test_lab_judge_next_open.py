@@ -240,3 +240,15 @@ def test_the_kept_crash_and_stress_figures_read_a_rows_whole_history_as_their_ru
         assert figure is not None and mark is not None and figure > least
         assert (figure <= mark) == judge_board._asked(NAME, rungs[name], h.closes, h.days)
     judge_strategies.REGISTERED.clear()
+
+
+def test_the_one_no_edge_market_a_scaled_walk_let_in_is_refused_by_the_walk() -> None:
+    """Seed 575, through the board's own hands: luck 2.43 and market 2.21 clear the paper trial's
+    2.0 and its walk stands at 1.85. No rung but the walk keeps it out."""
+    got = judge_rates.answered("none", 575)
+    judge_strategies.REGISTERED.clear()
+    figure = got.said["walk"].figure
+    assert figure is not None and 1.79 < figure < 2.0 <= (got.said["luck"].figure or 0)
+    assert got.final is not None and got.final.verdict is Verdict.REFUSED
+    let = got.said | {"walk": got.said["walk"]._replace(figure=2.0)}
+    assert final(NAMES, let).verdict is Verdict.PAPER_TRIAL

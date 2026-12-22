@@ -1,8 +1,8 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
 PASSED when every rung passes; the PAPER TRIAL when only luck, the walk or survival refuse, the one
-question they share asked once (RB-631, RB-502): luck's figure from 2, the walk's of a rule with one
-setting from that same 2 for the years it walked, survival a size. On paper too bad years halve the
+question they share asked at one mark (RB-631, RB-502): luck's figure from 2, the walk's from that
+same 2 however few years it walked, survival a size. On paper too bad years halve the
 size (RB-504), chance is told (RB-505) and a rung with a paper question of its own is asked it
 (RB-506, RB-507). Else REFUSED. Each refusing rung is named at its own unchanged mark, and none of
 them is ever a pass.
@@ -64,7 +64,7 @@ from lab.rung import Answer, Priced
 from lab.worlds import SWING, YEAR, World
 
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
-TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
+TRIAL_FLOOR = 2.0  #: the luck and the walk figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 TOLD_ON_PAPER = ("years", "chance")  #: the rungs whose no refuses nothing on paper
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
@@ -99,15 +99,13 @@ class Verdict(Enum):
 
 class Said(NamedTuple):
     """One rung's answer: yes or no, and what the join needs of luck, the walk and survival (each
-    its figure and mark), of survival (its size) and of a walk that chose nothing (`share`: how much
-    of luck's figure the years it walked can hold, the root of their part of all the years); and
-    whether a rung that refused says yes to the easier question it has for `paper`."""
+    its figure and mark) and of survival (its size); and whether a rung that refused says yes to the
+    easier question it has for `paper`."""
 
     passed: bool
     figure: float | None = None
     mark: float | None = None
     size: float | None = None
-    share: float = 1.0
     paper: bool = False
 
 
@@ -205,11 +203,8 @@ def _on_paper(name: str, s: Said) -> bool:
 
 
 def _near(s: Said) -> bool:
-    """A refusal by a figure from `TRIAL_FLOOR`, for the share of the years it is read on, to its
-    own mark (one at or over it is too good)."""
-    return (
-        s.figure is not None and s.mark is not None and TRIAL_FLOOR * s.share <= s.figure < s.mark
-    )
+    """A refusal by a figure from `TRIAL_FLOOR` to its own mark (one at or over it is too good)."""
+    return s.figure is not None and s.mark is not None and TRIAL_FLOOR <= s.figure < s.mark
 
 
 def costs_of(strategy: PlantedMarket) -> Said:
@@ -265,9 +260,7 @@ def walk_of(strategy: PlantedMarket) -> Said:
     mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     figure = read.figure if isinstance(read, judge_luck.Read) else None
-    chose = got.steps[0].picked
-    share = 1.0 if chose else judge_rung_walk.share(got.joined, len(strategy.closes))
-    return Said(figure is not None and figure >= mark, figure, mark, share=share)
+    return Said(figure is not None and figure >= mark, figure, mark)
 
 
 def _plants(strategy: PlantedMarket) -> bool:

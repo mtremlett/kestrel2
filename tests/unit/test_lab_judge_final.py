@@ -200,20 +200,23 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
 
 
 def test_paper_asks_luck_once_and_real_money_still_asks_every_rung() -> None:
-    """RB-631 with RB-502: for paper luck is asked at 2.0, the walk of a rule with one setting at
-    that same 2.0 for the years it walked and no second mark, and survival only for a size; each is
-    still named, none is ever a pass, and any other rung's refusal is still a refusal."""
+    """RB-631 with RB-502: for paper luck is asked at 2.0, the walk at that same plain
+    2.0, never less for the fewer years it walked (planted no-edge seed 575 came in at 1.85 of the
+    1.79 that asked), and survival only for a size; each is still named, none is ever a pass, and
+    any other rung's refusal is still a refusal."""
     names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
     base = {n: Said(True) for n in names}
     base["luck"], base["survival"] = Said(False, 2.0, 3.16), Said(False, 2.0, 4.1, 0.2)
-    share, trial = (20 / 25) ** 0.5, Verdict.PAPER_TRIAL
-    walked = Said(False, 2 * share, 3.16, share=share)
+    walked, trial = Said(False, 2.0, 3.16), Verdict.PAPER_TRIAL
     near = ("luck", "survival", "walk")
-    assert final(names, {**base, "walk": walked}) == (trial, near, 0.2)
+    for enough in (walked, walked._replace(figure=2.01)):
+        assert final(names, {**base, "walk": enough}) == (trial, near, 0.2)
+    fake = {n: Said(True) for n in names} | {"luck": Said(False, 2.43, 3.16)}
+    fake |= {"survival": Said(True, 4.0, 3.0, 0.2), "walk": Said(False, 1.85, 3.16)}
+    assert final(names, fake) == (Verdict.REFUSED, ("luck", "walk"), 0.2)
     for weak in (
         {"luck": Said(False, 1.99, 3.16)},
-        {"walk": walked._replace(figure=2 * share - 0.01)},
-        {"walk": walked._replace(share=1.0)},  #: a walk that chose among settings keeps its own
+        {"walk": walked._replace(figure=1.99)},
         {"survival": Said(False, 3.0, 4.1)},
         *({n: Said(False)} for n in ("crash", "costs", "market")),
     ):
@@ -225,9 +228,7 @@ def test_paper_asks_luck_once_and_real_money_still_asks_every_rung() -> None:
         short = {**base, "walk": walked}[one]
         assert final(names, {**passed, one: short}) == (trial, (one,), 0.2)
     ride = judge_final.walk_of(judge_final.riding(0, 25))
-    planted = judge_final.walk_of(judge_final.crashed(0, 1.0)[0])
-    assert ride.mark == 3.16 and planted.share == 1.0
-    assert ride.share == pytest.approx(share)
+    assert ride.mark == 3.16
     told = judge_final.walk_of(judge_final.crashed(0, 1.0, judge_final.SHORT_YEARS)[0])
     assert told.figure is not None and told.mark is not None and told.mark >= 3.16
 

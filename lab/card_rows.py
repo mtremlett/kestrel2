@@ -289,13 +289,13 @@ class Row:
         by date: read as no wish, it would sell what is held and buy it back unsaid."""
         if len(bars) != len(self.reads):
             raise ValueError(f"{self.name}: {len(bars)} lists of bars for {list(self.reads)}")
-        for fund, held in zip(self.reads, bars, strict=True):
+        for name, held in zip(self.reads, bars, strict=True):
             has = {bar.day for bar in held}
             if lacking := [
                 day for day in days if day not in has and (not held or day > held[0].day)
             ]:
                 raise ValueError(
-                    f"{self.name}: {fund} has no bar on {lacking[0]}, {len(lacking)} in all"
+                    f"{self.name}: {name} has no bar on {lacking[0]}, {len(lacking)} in all"
                 )
         if self.rule is None:
             at = {day: n for n, day in enumerate(days)}
