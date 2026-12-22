@@ -122,19 +122,20 @@ def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> 
 
     every = slice(None)
 
-    def cell(rung: str, at: slice = every, **trades: Any) -> bool:
-        judge_strategies.register(NAME, closes[at], asked[at], **trades)
-        return judge_board._asked(NAME, marks[rung], closes[at], days[at])
+    def cell(rung: str, grid: Any = closes, at: slice = every, **trades: Any) -> bool:
+        judge_strategies.register(NAME, grid[at], asked[at], days=days[at], **trades)
+        return judge_board._asked(NAME, marks[rung], grid[at], days[at])
 
     assert cell("crash", warm=1) and not cell("crash", warm=1, how=How(fills=dear))
     assert cell("crash", warm=crash.first) and not cell("crash", warm=crash.first + 1)
     fell = closes.copy()
     fell[crash.first + 12 :, 0] = 2500  #: three quarters lost in a night it held
-    whole = judge_strategies.Decided(fell, asked, warm=1, days=days)
     later = slice(crash.last + 1, None)
-    assert cell("stress", later) and not cell("stress", later, whole=whole)
-    survived = judge_strategies.Decided(closes, asked, warm=1, days=days)
-    assert cell("crash", later, whole=survived) and not cell("crash", later, whole=whole)
+    for grid, survives in ((closes, True), (fell, False)):
+        whole = judge_strategies.Decided(grid, asked, warm=1, days=days)
+        assert cell("stress", grid, later, warm=1)
+        assert cell("stress", grid, later, warm=1, whole=whole) is survives
+        assert cell("crash", grid, later, warm=1, whole=whole) is survives
     judge_strategies.REGISTERED.clear()
 
 
@@ -148,6 +149,9 @@ FIVE = DAYS[:5]
         ({"same_close": True, "how": How(fills=GRID)}, "decided at a close"),
         ({"how": How(fills=np.vstack([GRID, GRID]))}, "its fills are"),
         ({"decided": GRID[1:]}, "its decisions are"),
+        ({"decided": GRID - 10_001}, "must be whole"),
+        ({"how": How(fills=GRID + 0.5)}, "must be whole"),
+        ({"warm": 0}, "decides after 0 sessions"),
         ({"days": FIVE[1:]}, "one a close, rising"),
         ({"days": FIVE[::-1]}, "one a close, rising"),
     ],
@@ -162,10 +166,57 @@ def test_a_strategy_and_its_whole_history_are_refused_unless_all_they_say_is_one
         judge_strategies.register(NAME, **(plain | wrong))
     whole = judge_strategies.Decided(**(plain | wrong))
     with pytest.raises(ValueError, match=f"whole history: .*{said}"):
-        judge_strategies.register(NAME, GRID, np.zeros_like(GRID), whole=whole)
-    undated = judge_strategies.Decided(GRID, np.zeros_like(GRID))
-    with pytest.raises(ValueError, match="whole history: needs its sessions' own days"):
-        judge_strategies.register(NAME, GRID, np.zeros_like(GRID), whole=undated)
+        judge_strategies.register(NAME, **plain, whole=whole)
+    dated, bare = judge_strategies.Decided(**plain), judge_strategies.Decided(GRID, GRID * 0)
+    for days, history in ((FIVE, bare), ((), dated)):  #: neither may leave its days unsaid
+        with pytest.raises(ValueError, match="needs its sessions' own days"):
+            judge_strategies.register(NAME, GRID, GRID * 0, days=days, whole=history)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"warm": 253},
+        {"how": None},
+        {"how": How(fills=GRID, fixed=True)},
+        {"how": How(fills=GRID + 1)},
+        {"how": None, "same_close": True},
+        {"closes": GRID + 1},
+        {"decided": GRID},
+        {"days": tuple(day + timedelta(1) for day in FIVE)},
+        {"whole": judge_strategies.Decided(GRID, GRID * 0)},
+        {"closes": GRID[2:], "decided": GRID[2:] * 0, "how": How(fills=GRID[2:]), "days": FIVE[2:]},
+    ],
+)
+def test_a_whole_history_that_is_not_the_same_rule_over_the_days_before_is_refused(
+    other: dict[str, Any],
+) -> None:
+    """A crash is read on it: another warm-up, fill, close or span would answer for another rule,
+    and one that stops short would hide a fall inside the judged days."""
+    whole: dict[str, Any] = {"closes": GRID, "decided": GRID * 0, "how": How(fills=GRID)}
+    whole |= {"warm": 4, "days": FIVE}
+    later: dict[str, Any] = {"closes": GRID[2:], "decided": GRID[2:] * 0, "days": FIVE[2:]}
+    later |= {"warm": 2, "how": How(fills=GRID[2:])}
+    judge_strategies.register(NAME, **later, whole=judge_strategies.Decided(**whole))
+    with pytest.raises(ValueError, match="decided on other days"):
+        judge_board._asked(NAME, judge_board.BOARD_RUNGS[0], GRID[2:], FIVE[:3])
+    if len(other.get("closes", GRID)) < len(GRID):
+        later = whole
+    with pytest.raises(ValueError, match="not the same rule"):
+        judge_strategies.register(NAME, **later, whole=judge_strategies.Decided(**(whole | other)))
+    judge_strategies.REGISTERED.clear()
+
+
+def test_a_missing_fill_a_part_penny_close_and_one_of_the_four_are_never_registered() -> None:
+    """A fill of nothing would be read as that day's close without a word."""
+    fills = GRID.copy()
+    fills[3, 1] = 0
+    with pytest.raises(ValueError, match="no fill for line 1 on its day 3"):
+        judge_strategies.register(NAME, GRID, GRID * 0, how=How(fills=fills))
+    with pytest.raises(ValueError, match="whole pence"):
+        judge_strategies.register(NAME, GRID * 0, GRID * 0)
+    with pytest.raises(ValueError, match="one of the four"):
+        judge_strategies.register("trend blend", GRID, GRID * 0)
 
 
 def test_a_rule_that_trades_at_the_close_it_decides_on_holds_from_that_close() -> None:
