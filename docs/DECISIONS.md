@@ -3453,8 +3453,7 @@ Check: tests/guards/test_ratchets.py::test_no_file_gains_a_line_with_a_carriage_
 Check: tests/guards/test_ratchets.py::test_git_commits_lf_and_unions_only_the_append_only_docs
 
 ## 2026-12-05 - A heading inside a lane's book hides its boxes; a guard now refuses it (coordinator 735, O314)
-Found 23:0x: the 12 RUNGS boxes of chat 506's rung audit (#3396) sat under a `####` heading inside the rungs lane's book. The runner (`slots.boxes`) and `test_lanes` both end a book at its next line starting `##`, so neither saw them: RUNGS said 'nothing in its book it may start' from 22:07 and the EPON rerun's hold waited on boxes nobody could be handed. Options: (a) change the runner's and the guard's end-of-book rule to `^##?#? ` levels only (runner code, the builder's, and two readers changed in step); (b) write the audit's title as a bold line, no heading, and a guard that fails whenever an open box with a note sits outside every lane's book. Decided (b): the plan is the card's home and the coordinator's to fix; the guard catches any future cut-off whatever its cause. A tightening (a new guard), not a loosening.
-Driven red (A7): against main daf52eee's PLAN it fails naming all 12 audit boxes; green with the bold line.
+The 12 boxes of #3396 sat under a `####` heading, where neither the runner nor `test_lanes` saw them. Decided: an audit's title is a bold line, and a guard refuses an open box outside every lane's book.
 Check: tests/guards/test_lanes.py::test_no_open_box_hides_outside_its_lanes_book
 
 ## 2026-12-06 - A narrow memory gate: background jobs never start beside a running ladder under swap (his words, chat 506)
@@ -3773,3 +3772,8 @@ Options: 5 points alone (a tenth-size line could grow by half untrimmed, and the
 With it, idle money earns the cash fund's gain on no more than the account truly has idle, since a line may now stand over its ask.
 Check: tests/unit/test_lab_judge_book.py::test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once
 Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds
+
+## 2026-12-22 - Up to 2 of 200 market-riders may pass the count; no edge stays at none (RB-457, RB-471)
+His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
+Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
+Check: tests/unit/test_lab_judge_rates.py::test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red
