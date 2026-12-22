@@ -66,7 +66,7 @@ def _make(home: Path, door: judge_fresh.Door, now: datetime = MONDAY) -> list[da
     return [date.fromisoformat(json.loads(row)["order"][:10]) for row in kept]
 
 
-def test_a_ticket_reads_the_last_session_and_the_board_stays_frozen(
+def test_the_ticket_reads_on_the_board_stays_frozen(
     home: Path,
 ) -> None:
     """Friday's close on a Monday still trading; the board's door, on the same store, ends at the

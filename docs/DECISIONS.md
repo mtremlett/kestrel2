@@ -3770,6 +3770,6 @@ Measured on seeds 200-399: with those three stops alone, no strategy of no skill
 The weather is `lab.weather.trend`, up or down, the one layer the desk's verdicts read. No place is filled for its own sake, and a figure at or under nothing takes none.
 Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market_rung
 
-## 2026-12-21 - The ticket reads fresh prices (RB-389)
-`ladder.END` is frozen on purpose (#198). Options: move it nightly (uncounted trials), or let the ticket and the weather now read on: built.
-Check: tests/unit/test_lab_judge_fresh.py::test_a_ticket_reads_the_last_session_and_the_board_stays_frozen
+## 2026-12-21 - A ticket reads fresh prices (RB-389)
+`ladder.END` is frozen on purpose (#198). Options: move it (uncounted trials); a ticket alone reads on: built.
+Check: tests/unit/test_lab_judge_fresh.py::test_the_ticket_reads_on_the_board_stays_frozen
