@@ -93,7 +93,10 @@ def test_a_split_in_his_account_is_seen_by_its_shares_and_cost_and_a_trade_is_no
     before = replace(was, day=BEFORE[-1])
     after = _look("10.8", was=before, held=replace(HELD, shares=Decimal(100), cost=Decimal(9)),
                   line=known, bars=())  # fmt: skip
-    assert after.seen.split == TODAY and after.mind.stop is None and not after.seen.doubt
+    assert after.seen.split == TODAY and not after.seen.doubt
+    #: The half still stands, and its trail goes on, both in the new unit.
+    assert (after.order.kind, after.order.shares) == (Kind.HALF, D(50))
+    assert after.mind.stop == D("9.24")
 
 
 def test_a_low_between_two_looks_at_the_stop_he_was_told_is_found_with_its_time() -> None:

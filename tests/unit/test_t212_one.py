@@ -19,11 +19,11 @@ HELD = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
 GAP = Gap(AT.date(), D(100), D(106), D(110))
 
 
-def _plan(stop: str = "97", reached: int = 0) -> Plan:
+def _plan(swing: str = "97", reached: int = 0) -> Plan:
     """His agreed plan on ten shares at 100: a stop at 97, take-profits at 104, 108 and 112."""
     bar = Bar(AT.date(), *(D(100),) * 4, 1)
     tps = (D(104), D(108), D(112))
-    return Plan(HELD, bar, D(2), D(stop), D(4), tps, reached, D(0), D(0))
+    return Plan(HELD, bar, D(2), D(swing), D(4), tps, reached, D(0), D(0), D(swing))
 
 
 class Told:
@@ -197,3 +197,76 @@ def test_a_part_asked_for_lapses_with_its_day_and_that_is_said() -> None:
     late = t.look("104", day=date(2026, 12, 22))
     assert late.news and late.order.kind is Kind.SET
     assert "was not sold: that call lapses" in late.events[-1][1]
+
+
+def test_buying_more_on_a_dip_is_never_answered_by_a_call_to_sell_at_a_level_not_heard() -> None:
+    t = Told((("85", 10),))
+    t.look("100", plan=_plan("85"))
+    more = replace(HELD, shares=D(20), cost=D(94))
+    bar = Bar(AT.date(), *(D(88),) * 4, 1)  #: the plan counts a high of 112 from before the buy
+    tps = (D(103), D(112), D(121))
+    anew = Plan(more, bar, D(2), D(103), D(9), tps, 2, D(0), D(0), D(85))
+    low = (AT, D("84.90"))  #: a touch of the stop he had before the buy
+    one = t.look("88", held=more, plan=anew, low=low)
+    assert one.order.kind is Kind.SET and one.order.level == D(85)
+    assert not [w for _, w in one.events if "fell to" in w]
+    under = t.look("80", held=replace(more, shares=D(30), cost=D(89)), low=None)
+    assert under.order.kind is Kind.NOTHING and under.mind.stop is None
+    assert "NO STOP OF IT IS WATCHED" in under.troubles["over"]
+    assert not t.look("85.50").news and t.look("86").order.level == D(85)
+
+
+def test_after_the_last_take_profit_no_word_says_that_a_call_to_sell_has_ended() -> None:
+    t = Told()
+    for price in ("100", "96.9", "112", "96.9", "98.5"):  #: from the stop to the last in one look
+        one = t.look(price)
+        assert (one.order.kind is Kind.ALL) == (price != "100")
+        assert not [w for _, w in one.events if "no longer" in w]
+
+
+def test_a_sale_that_cancels_his_only_stop_always_names_one_to_set_again() -> None:
+    t = Told()
+    t.look("100", plan="no bars of it are held")
+    one = t.look("107", gap=GAP)
+    assert one.order.kind is Kind.HALF and one.mind.stop is None
+    assert utter(one).endswith("3) set a new stop at £97.00 for the 5 shares left")
+
+
+def test_two_take_profits_in_one_jump_are_one_order_for_two_thirds() -> None:
+    t = Told()
+    t.seen = replace(t.seen, held=replace(HELD, shares=D(9)))
+    t.look("100")
+    both = t.look("108")
+    assert (both.order.kind, both.order.shares) == (Kind.TWO, D(6))
+    t.held(5)  #: four of the six sold by hand
+    rest = t.look("108")
+    assert rest.news and (rest.order.kind, rest.order.shares) == (Kind.THIRD, D(2))
+
+
+def test_the_last_take_profit_passed_before_the_desk_followed_it_is_one_fact() -> None:
+    t = Told()
+    one = t.look("110", plan=_plan(reached=3))
+    assert one.order.kind is Kind.SET and one.order.level == D(108)
+    passed = "It passed its third take-profit before the desk followed it"
+    assert [w for _, w in one.events].count(passed) == 1 and not t.look("110").events
+
+
+def test_a_split_carries_a_standing_sale_into_the_new_unit() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("104").order.shares == D(10) / 3
+    day = AT.date()
+    new = replace(HELD, shares=D(100), cost=D(10))
+    tps = (D("10.4"), D("10.8"), D("11.2"))
+    plan = Plan(new, _plan().last, D(2), D("9.7"), D("0.4"), tps, 1, D(0), D(0), D("9.7"))
+    one = t.look("10.4", held=new, split=day, plan=plan, stops=())
+    assert one.news and (one.order.kind, round(one.order.shares, 6)) == (Kind.THIRD, D("33.333333"))
+
+
+def test_a_sale_that_never_reached_him_is_not_said_to_have_been_asked_for() -> None:
+    t = Told()
+    t.look("100")
+    t.look("104", delivered=False)
+    late = t.look("104", day=date(2026, 12, 22))
+    assert not [w for _, w in late.events if "asked for" in w]
+    assert "did not reach you: it is no longer due" in late.events[-1][1]
