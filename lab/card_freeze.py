@@ -41,6 +41,7 @@ def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
 ENGINE = _with_sums(
     (
         *(Path(str(m.__file__)) for m in (card_rows, card_dates, search_sums)),
+        LAB / "card_board.py",
         LAB / "spec.py",
         *sorted(LAB.glob("block*.py")),
     )
