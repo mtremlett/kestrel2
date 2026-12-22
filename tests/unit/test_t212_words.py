@@ -13,7 +13,7 @@ from desk.lines import Line
 from desk.spans import Timed
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import Holding
-from desk.t212_words import dated, said, sells
+from desk.t212_words import dated, row, said, sells, told_to_do
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
 TODAY = date(2026, 12, 21)
@@ -129,3 +129,30 @@ def test_a_doubt_and_a_low_missed_ask_him_to_look_and_name_no_trade() -> None:
 def test_a_dip_measured_on_few_sessions_says_how_many() -> None:
     short = _guide("100", [b for b in _sessions() if b.start.date() > BEFORE[5]], _stop("97"))
     assert "(of 14 sessions)" in " ".join(said(short).values())
+
+
+def test_the_tables_row_gives_one_instruction_and_never_hold_when_the_stops_were_not_read() -> None:
+    calm, plan = _sessions(), "TST: no plan"
+    got = {
+        name: row(g, plan, "age").split("\n")[0]
+        for name, g in {
+            "sell": _guide(),
+            "none": _guide("100", calm),
+            "unread": _guide("100", calm, None),
+            "tight": _guide("100", calm, _stop("96.5")),
+            "raise": _guide("100", calm, _stop("60")),
+            "hold": _guide("100", calm, _stop("70")),
+        }.items()
+    }
+    assert got["sell"].startswith("TST: SELL HALF now, 5.0000")
+    assert got["none"].startswith("TST: NO STOP")
+    assert "COULD NOT BE READ" in got["unread"]
+    assert got["tight"].startswith("TST: STOP TOO TIGHT: an ordinary dip would sell it")
+    assert got["raise"] == "TST: RAISE STOP TO £70.00"
+    assert got["hold"] == "TST: HOLD"
+    full = row(_guide("100", calm, _stop("70")), plan, "age")
+    assert "Stop £70.00, 30.0% or £300 under the price" in full and "Normal dip 16.0%" in full
+    part = row(_guide("100", calm, _stop("70", 4)), plan, "age")
+    assert "£120 under the price, on 4.0000 of 10.0000 sh" in part
+    odd = _guide("200", _gapped("200", "200"), _stop("80"))
+    assert told_to_do(odd, plan).startswith("NOT SURE")

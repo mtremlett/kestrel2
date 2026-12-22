@@ -396,3 +396,28 @@ def test_the_state_kept_in_the_old_form_is_read_so_no_fill_is_told_again(tmp_pat
     (tmp_path / "last.json").write_text(json.dumps(old, indent=1), encoding="utf-8")
     (tmp_path / "last.csv").unlink()
     assert phone.look(_client(10, 100, 80), time(10, 3)) == []
+
+
+def test_the_table_comes_before_eight_and_at_a_quarter_past_two_once_each_trading_day(
+    tmp_path: Path,
+) -> None:
+    phone = Phone(tmp_path)
+
+    def tables(client: Client, clock: time) -> list[str]:
+        return [t for t in phone.look(client, clock) if t.startswith("T212 TABLE")]
+
+    assert tables(_client(10, 100, 80), time(7, 36)) == []
+    (morning,) = tables(_client(10, 100, 80), time(7, 42))
+    assert morning.startswith("T212 TABLE morning, Mon 21 Dec 07:42 UK, 1 holding\n\nTST: ")
+    assert "Stop £80.00, 20.0% or £200 under the price" in morning and "LATE" in morning
+    assert "Normal dip 10.0%. Next target TP1 £" in morning
+    assert tables(_client(10, 100, 80), time(7, 45)) == []
+    assert tables(_client(10, 100, 80), time(14, 12)) == []
+    (afternoon,) = tables(_client(10, 100, None), time(14, 15))
+    assert "TST: NO STOP: no pending stop; set one at £" in afternoon
+    phone.day = 25
+    assert tables(_client(10, 100, 80), time(7, 42)) == []  #: Christmas Day
+
+
+def test_an_empty_account_still_gets_its_table(tmp_path: Path) -> None:
+    assert "0 holdings" in Phone(tmp_path).look(_client(0, 100), time(7, 45))[0]

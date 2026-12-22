@@ -1,7 +1,7 @@
 """t212_words - WHAT HE IS TOLD OF A HOLDING ON TRADING 212 (his 21 and 22 Dec 2026): each state of
-desk.t212_guide in words, the one sale that stands when several would, and how old the
-price is. Every price here is in pounds; only `shown` writes
-pence. No broker, no clock and no file is asked here."""
+desk.t212_guide in words, the one sale that stands when several would, how old the price is,
+and the row of the table he is sent twice a trading day. Every price here is in pounds; only
+`shown` writes pence. No broker, no clock and no file is asked here."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from decimal import ROUND_DOWN, Decimal
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
+from desk.strategy_parts import ZERO
 from desk.t212_dip import DIP_SESSIONS
 from desk.t212_guide import Guide
 from desk.t212_track import Plan, shown, state
@@ -148,3 +149,53 @@ def sells(g: Guide, plan: Plan | str) -> str:
     if g.sell:
         return "gap"
     return stands[3:6].lower() if stands.startswith("AT TP") and not g.memory.told else ""
+
+
+def told_to_do(g: Guide, plan: Plan | str) -> str:
+    """THE ONE PLAIN INSTRUCTION for a holding: what sells comes first, then a missing stop, then
+    a take-profit, then a stop badly set; HOLD only when his stops were read and none is so."""
+    u = g.held.unit
+    stands = "" if isinstance(plan, str) or g.doubt else state(plan, g.price)
+    agreed = "" if isinstance(plan, str) else shown(plan.stop, u)
+    sale = sells(g, plan)
+    tests = (
+        (bool(g.doubt), "NOT SURE: a split or a real move, so no instruction. Look in the app"),
+        (sale == "stop", f"SELL: at or under its agreed stop {agreed}"),
+        (
+            sale == "trail hit",
+            f"SELL THE REST: it fell to its trailing stop {level(g.memory.told, u)}",
+        ),
+        (sale == "gap", _half(g)),
+        (sale.startswith("tp"), stands),
+        (g.bare > ZERO, f"NO STOP: {_bare(g)}"),
+        (g.stops is None, "YOUR STOPS COULD NOT BE READ: check this one in the app"),
+        (g.tight, f"STOP TOO TIGHT: {_room(g)}"),
+        (g.rise is not None, f"RAISE STOP TO {level(g.rise or ZERO, u)}"),
+    )
+    return next((words for true, words in tests if true), "HOLD")
+
+
+def row(g: Guide, plan: Plan | str, age: str) -> str:
+    """One holding of the table he is sent twice a day: the instruction, then the numbers."""
+    h, u, stop = g.held, g.held.unit, g.stops.level if g.stops else ZERO
+    away = g.price - stop
+    where = "not read" if g.stops is None else "none pending"
+    if stop:
+        covered = h.shares - g.bare
+        where = f"{shown(stop, u)}, {away / g.price:.1%} or £{away * covered:,.0f} under the price"
+        where += f", on {covered:.4f} of {h.shares:.4f} sh" if g.bare else ""
+    if g.memory.told:
+        target = f"none: the rest trails at {level(g.memory.told, u)}"
+    elif isinstance(plan, str):
+        target = f"not planned ({plan})"
+    elif plan.reached == len(plan.tps):
+        target = "all three reached"
+    else:
+        target = f"TP{plan.reached + 1} {shown(plan.tps[plan.reached], u)}"
+    return (
+        f"{h.ticker}: {told_to_do(g, plan)}\n"
+        f"  Last {shown(g.price, u)}, {h.shares:.4f} sh\n"
+        f"  Stop {where}\n"
+        f"  Normal dip {_dip(g)}. Next target {target}\n"
+        f"  {age}"
+    )

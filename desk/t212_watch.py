@@ -6,9 +6,9 @@ one door (desk.messenger), for each thing NEW since the last look: a fill (a hol
 or gone), a price at or under its stop, a take-profit reached, an RSI or CCI entering oversold or
 overbought, or a guidance of desk.t212_guide (sell half on a gap up, raise the trailing stop, a stop
 too tight, a holding with none). A state that holds is not told again until it has cleared. Every
-message says how old its price is (his 22 Dec), and looks that keep failing are told too. Plain
-code, no model, and no order path: what it reads is told to him and never fed to a trading
-decision."""
+message says how old its price is (his 22 Dec), and looks that keep failing are told too. Twice a
+trading day he is sent the table of every holding. Plain code, no model, and no order path: what
+it reads is told to him and never fed to a trading decision."""
 
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import bars, messenger, t212
+from desk import bars, messenger, t212, venues
 from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.spans import FIVE, SPANS, Five, Timed
@@ -32,7 +32,7 @@ from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import PER_UNIT, Holding, Plan, live, plans, shown, state
-from desk.t212_words import SELL_ALL, dated, level, said, sells
+from desk.t212_words import SELL_ALL, dated, level, row, said, sells
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -48,6 +48,10 @@ BARS_BACK = (
 MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
 LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
+#: The two tables of a trading day by the UK clock (his 22 Dec: one before 08:00, one at 14:15):
+#: sent at the first look from the first hour on, and not at all from the second on.
+TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
+TABLE_ROWS = 8  #: holdings to one Telegram, which cuts a message at 4,096 characters
 MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
@@ -272,6 +276,25 @@ def _aged(key: str, words: str, looked: Mapping[str, Looked]) -> str:
     return words if one is None else f"{one.late}{words}\n{one.age}"
 
 
+def tables(looked: Mapping[str, Looked], at: datetime) -> dict[str, str]:
+    """THE TABLE OF EVERY HOLDING that is due now, by its message's name, TABLE_ROWS holdings to one
+    Telegram; none on a day London is shut or outside TABLE_HOURS' hours."""
+    local = venues.uk_time(at)
+    today = local.date()
+    due = [name for name, first, last in TABLE_HOURS if first <= local.time() < last]
+    if not due or venues.sessions("LSE", today, today) != (today,):
+        return {}
+    rows = [row(one.guide, one.plan, one.age) for one in looked.values()]
+    count = f"{len(rows)} holding{'' if len(rows) == 1 else 's'}"
+    head = f"T212 TABLE {due[0]}, {local:%a %d %b %H:%M} UK, {count}"
+    return {
+        f"t212 table {due[0]} {today} {i // TABLE_ROWS}": "\n\n".join(
+            [head, *rows[i : i + TABLE_ROWS]]
+        )
+        for i in range(0, max(len(rows), 1), TABLE_ROWS)
+    }
+
+
 def tell(
     folder: Path,
     messages: Iterable[tuple[str, str, str]],
@@ -380,6 +403,7 @@ def watch(
         if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
             is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
         is_.pop(key, None)
+    tell(folder, ((name, name, words) for name, words in tables(looked, at).items()), post, at)
     _keep(folder / "last.csv", is_)
     _keep(folder / MEMORY, {isin: asdict(one.guide.memory) for isin, one in looked.items()})
     unplanned = sum(isinstance(p, str) for p in made)
