@@ -29,7 +29,7 @@ def _meets(name: str, figure: float | None, mark: float) -> bool:
 
 def _closes(seed: int, drift: float) -> tuple[NDArray[np.int64], tuple[date, ...]]:
     """Ten kinds' closes over the path's own years: random walks, the last (cash) near still."""
-    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.SPAN))
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.PLANTED_DAYS))
     days = tuple(d for d in span if d.weekday() < 5)
     size = (len(days), judge_strategies.KINDS)
     steps = np.random.default_rng(seed).normal(drift, 0.01, size)

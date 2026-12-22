@@ -12,6 +12,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from last_year import answered
 from test_lab_judge_fresh import MONDAY
 from test_lab_judge_fresh import home as store  # noqa: F401 - the fixture, by this name
 from test_lab_judge_trial import AFTER, BLEND, _answer, _count, _door
@@ -67,12 +68,15 @@ def test_only_a_pass_or_a_trial_of_its_own_merit_is_handed_over_with_its_london_
     """An older pass beneath a newer answer hands nothing over; nor does a rule never judged."""
     _answer(home, Verdict.PASSED)
     _answer(home, verdict, refused, luck)
+    if tier == "passed":
+        answered(home, BLEND)
     assert judge_handoff.main(home, _door, AFTER) == 0
     given = tickets.handed(home / ROOT)
     assert given.day == DAY
     want = [(BLEND, tier, ("VUSA", "XMWX"))] if tier else []
     assert [(t.strategy, t.tier, t.symbols) for t in given.tickets] == want
-    assert all(t.judged == "judged in dollars only" for t in given.tickets)
+    label = "" if tier == "passed" else "; last year not seen"
+    assert all(t.judged == "judged in dollars only" + label for t in given.tickets)
     assert all(given.newest[t.strategy] == t.answer for t in given.tickets)
 
 
@@ -225,6 +229,7 @@ def test_one_of_the_weathers_best_five_is_handed_over_after_the_passes(
 ) -> None:
     _answer(home, Verdict.PASSED)
     _answer(home, Verdict.REFUSED, ("luck",), 2.0, name="dual momentum")
+    answered(home, BLEND)
     monkeypatch.setattr(judge_top, "on_trial", lambda *_: (BLEND, "dual momentum"))
     judge_handoff.hand(home, _door, AFTER)
     got = [(t.strategy, t.tier) for t in tickets.handed(home / ROOT).tickets]
