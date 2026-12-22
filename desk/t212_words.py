@@ -154,7 +154,8 @@ def sells(g: Guide, plan: Plan | str) -> str:
 
 def told_to_do(g: Guide, plan: Plan | str) -> str:
     """THE ONE PLAIN INSTRUCTION for a holding: what sells comes first, then a missing stop, then
-    a take-profit, then a stop badly set; HOLD only when his stops were read and none is so."""
+    a take-profit, then a stop badly set; HOLD only when his stops were
+    read, one of the desk's is watched, and none of it is so."""
     u = g.held.unit
     stands = "" if isinstance(plan, str) or g.doubt else state(plan, g.price)
     agreed = "" if isinstance(plan, str) else shown(plan.stop, u)
@@ -173,7 +174,9 @@ def told_to_do(g: Guide, plan: Plan | str) -> str:
         (g.tight, f"STOP TOO TIGHT: {_room(g)}"),
         (g.rise is not None, f"RAISE STOP TO {level(g.rise or ZERO, u)}"),
     )
-    return next((words for true, words in tests if true), "HOLD")
+    blind = isinstance(plan, str) and not g.memory.told  #: no stop of the desk's is watched
+    calm = "AGREED STOP NOT CHECKED: watch it in the app" if blind else "HOLD"
+    return next((words for true, words in tests if true), calm)
 
 
 def row(g: Guide, plan: Plan | str, age: str) -> str:

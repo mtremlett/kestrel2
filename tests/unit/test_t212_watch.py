@@ -7,12 +7,15 @@ from __future__ import annotations
 import csv
 import json
 import sqlite3
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from desk import bars, messenger, venues
+from desk.book_parts import keep
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
@@ -26,6 +29,7 @@ from desk.t212_watch import (
     failed,
     rsi_of,
     store_bars,
+    tell,
     watch,
     zones,
 )
@@ -229,11 +233,12 @@ def test_a_holding_that_cannot_be_planned_is_still_told_as_a_fill_and_never_as_g
             post,
             AT + timedelta(minutes=minute),
         )
-    fill, data = said  #: and what cannot be measured on a line with no prices, once
+    fill, unchecked, data = said  #: and what cannot be measured on a line with no prices, once
     assert fill.startswith(
         "PRICE AGE NOT KNOWN, T212 FILL: TST held 10.0000 sh at £100.00, now £100.00"
     )
-    assert "NOT PLANNED" in fill and "normal dip not known" in data
+    assert "NOT PLANNED" in fill and "T212 STOP NOT CHECKED: TST" in unchecked
+    assert "normal dip not known" in data
 
 
 def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path) -> None:
@@ -267,12 +272,18 @@ class Phone:
         self.said.append(text)
         return len(self.said)
 
-    def look(self, client: Client, clock: time, read: Reader | None = None) -> list[str]:
+    def look(
+        self,
+        client: Client,
+        clock: time,
+        read: Reader | None = None,
+        daily: Callable[[Line], Sequence[Bar]] | None = None,
+    ) -> list[str]:
         self.said = []
         at = datetime.combine(date(2026, 12, self.day), clock, UTC)
         calm = _bars([100, 101] * 30)
         bars = read or _fresh(lambda _l, _s: calm, at)
-        watch(self.home, client, {ISIN: LINE}, bars, lambda _l: calm, self._post, at)
+        watch(self.home, client, {ISIN: LINE}, bars, daily or (lambda _l: calm), self._post, at)
         return self.said
 
 
@@ -359,7 +370,9 @@ def test_a_price_that_may_be_a_split_gives_no_sale_and_the_trail_stands_after(
     odd = look(200, 3)
     assert [t.split(":")[0] for t in odd] == ["T212 NOT SURE"], odd
     assert look(200, 6) == []
-    hit = [t for t in look(98, 9) if "sell" in t.lower()]
+    after = look(98, 9)
+    assert any("T212 STOP CHECKED AGAIN: TST" in t for t in after), after
+    hit = [t for t in after if "sell" in t.lower()]
     assert len(hit) == 1 and "TRAIL HIT" in hit[0] and "£99.00" in hit[0], hit
 
 
@@ -436,7 +449,8 @@ def test_the_state_kept_in_the_old_form_is_read_so_no_fill_is_told_again(tmp_pat
     was = csv.reader((tmp_path / "last.csv").read_text(encoding="utf-8").splitlines())
     old = {key: json.loads(value) for key, value in was}
     (tmp_path / "last.json").write_text(json.dumps(old, indent=1), encoding="utf-8")
-    (tmp_path / "last.csv").unlink()
+    for kept in tmp_path.glob("last*.csv"):
+        kept.unlink()
     assert phone.look(_client(10, 100, 80), time(10, 3)) == []
 
 
@@ -463,3 +477,121 @@ def test_the_table_comes_before_eight_and_at_a_quarter_past_two_once_each_tradin
 
 def test_an_empty_account_still_gets_its_table(tmp_path: Path) -> None:
     assert "0 holdings" in Phone(tmp_path).look(_client(0, 100), time(7, 45))[0]
+
+
+def test_an_old_record_cut_short_is_begun_again(tmp_path: Path) -> None:
+    (tmp_path / "last.json").write_text('{"IE00', encoding="utf-8")
+    told = Phone(tmp_path).look(_client(10, 100, 80), time(10))
+    assert [t.split(":")[0] for t in told] == ["T212 FILL", "T212 DATA"]
+
+
+def _locked(_line: Line) -> Sequence[Bar]:
+    raise sqlite3.OperationalError("database is locked")
+
+
+def test_a_holding_whose_stop_cannot_be_checked_is_told_when_it_begins_and_when_it_ends(
+    tmp_path: Path,
+) -> None:
+    phone, account = Phone(tmp_path), _client(10, 100, 80)
+    phone.look(account, time(10))
+    under = _client(10, 90, 80)  #: under its stop, and the daily store locked: the look has failed
+    with pytest.raises(ValueError, match="daily bars of TST not read"):
+        phone.look(under, time(10, 3), daily=_locked)
+    (told,) = phone.said
+    assert told.startswith("T212 STOP NOT CHECKED: TST") and "locked" in told
+    with pytest.raises(ValueError, match="not read"):
+        phone.look(under, time(10, 6), daily=_locked)
+    assert phone.said == []
+    back = phone.look(under, time(10, 9))
+    assert any(t.startswith("T212 STOP CHECKED AGAIN: TST") for t in back), back
+    assert any("T212 STOP: TST £90.00" in t for t in back), back
+
+
+def test_a_locked_daily_store_still_tells_a_trailing_stop_that_is_hit(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+
+    def gapped(minute: int) -> Reader:
+        return _fresh(_calm, AT + timedelta(minutes=minute), 106, 110)
+
+    phone.look(_client(10, 107, 80), time(10), gapped(0))
+    with pytest.raises(ValueError, match="not read"):
+        phone.look(_client(10, 98, 80), time(10, 3), gapped(3), _locked)
+    assert [t for t in phone.said if "TRAIL HIT" in t and "£99.00" in t], phone.said
+
+
+def test_a_holding_the_desk_has_no_plan_for_is_told_apart_and_is_no_failed_look(
+    tmp_path: Path,
+) -> None:
+    def none(_line: Line) -> Sequence[Bar]:
+        return []
+
+    phone = Phone(tmp_path)
+    told = phone.look(_client(10, 100, 80), time(10), daily=none)
+    assert [t.split(":")[0] for t in told] == ["T212 FILL", "T212 STOP NOT CHECKED"]
+
+
+def test_a_state_file_unreadable_hides_no_sale_and_one_not_replaced_repeats_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    (tmp_path / "last.csv").write_text('{"IE00', encoding="utf-8")
+    (told,) = phone.look(_client(0, 100), time(10, 3))
+    assert told == "T212 FILL: TST no longer held"
+
+    def held_open(path: Path, rows: Iterable[Sequence[object]]) -> None:
+        if path.name == "last.csv":
+            raise PermissionError("open in another program")
+        keep(path, rows)
+
+    monkeypatch.setattr("desk.t212_watch.keep", held_open)
+    assert len(phone.look(_client(10, 100, 80), time(10, 6))) == 1
+    assert phone.look(_client(10, 100, 80), time(10, 9)) == []
+
+
+def test_a_record_lost_whole_says_a_sale_may_have_gone_untold(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    for kept in tmp_path.glob("last*.csv"):
+        kept.write_text('{"IE00', encoding="utf-8")
+    told = phone.look(_client(0, 100), time(10, 3))
+    assert len(told) == 1 and "T212 DATA" in told[0] and "sold since" in told[0]
+    assert phone.look(_client(0, 100), time(10, 6)) == []
+
+
+def test_an_empty_account_kept_in_one_copy_alone_is_not_a_sale_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+
+    def held_open(path: Path, rows: Iterable[Sequence[object]]) -> None:
+        if path.name == "last.csv":
+            raise PermissionError("open in another program")
+        keep(path, rows)
+
+    monkeypatch.setattr("desk.t212_watch.keep", held_open)
+    assert phone.look(_client(0, 100), time(10, 3)) == ["T212 FILL: TST no longer held"]
+    assert phone.look(_client(0, 100), time(10, 6)) == []
+
+
+def test_a_locked_record_of_messages_ends_no_look_and_loses_no_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phone, waits = Phone(tmp_path), list[str]()
+
+    def locked(_root: Path, _now: datetime, name: str, _text: str, _post: messenger.Post) -> None:
+        waits.append(name)
+        raise sqlite3.OperationalError("database is locked")
+
+    with monkeypatch.context() as door:
+        door.setattr("desk.t212_watch.messenger.send", locked)
+        both = [("a", "a", "words"), ("b", "b", "words")]
+        assert tell(tmp_path, both, phone._post, AT) == (0, ["a", "b"])
+        assert waits == ["a"]  #: one wait on the lock, not one for each
+        keep(tmp_path / "watch_failing.csv", [("count", "9")])
+        begun(tmp_path, phone._post, AT)  #: neither the alarm nor its end stops a look
+        ended(tmp_path, phone._post, AT)
+        phone.look(_client(10, 100, 80), time(10, 15))
+    said = phone.look(_client(10, 100, 80), time(10, 18))
+    assert [t.split(":")[0] for t in said] == ["T212 FILL"]

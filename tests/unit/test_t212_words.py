@@ -11,8 +11,10 @@ from decimal import Decimal
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
+from desk.store import Bar
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import Holding
+from desk.t212_track import plan as plan_of
 from desk.t212_words import dated, row, said, sells, told_to_do
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
@@ -70,6 +72,12 @@ def _guide(
 
 def _stop(level: str, shares: int = 10) -> Stops:
     return Stops(Decimal(level), Decimal(shares))
+
+
+def _days() -> list[Bar]:
+    """Daily bars about 100 to today, the desk's own, for a plan."""
+    first, dear = TODAY - timedelta(days=59), Decimal(100)
+    return [Bar(first + timedelta(days=i), dear, dear + 1, dear - 1, dear, 1000) for i in range(60)]
 
 
 def _said(g: Guide, kind: str) -> str:
@@ -149,7 +157,9 @@ def test_the_tables_row_gives_one_instruction_and_never_hold_when_the_stops_were
     assert "COULD NOT BE READ" in got["unread"]
     assert got["tight"].startswith("TST: STOP TOO TIGHT: an ordinary dip would sell it")
     assert got["raise"] == "TST: RAISE STOP TO £70.00"
-    assert got["hold"] == "TST: HOLD"
+    assert got["hold"] == "TST: AGREED STOP NOT CHECKED: watch it in the app"  #: never HOLD
+    made = plan_of(LINE, replace(HELD, cost=Decimal(100)), _days())
+    assert told_to_do(_guide("100", calm, _stop("70")), made) == "HOLD"
     full = row(_guide("100", calm, _stop("70")), plan, "age")
     assert "Stop £70.00, 30.0% or £300 under the price" in full and "Normal dip 16.0%" in full
     part = row(_guide("100", calm, _stop("70", 4)), plan, "age")

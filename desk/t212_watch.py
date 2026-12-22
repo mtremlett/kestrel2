@@ -52,6 +52,11 @@ LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row befo
 #: sent at the first look from the first hour on, and not at all from the second on.
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 8  #: holdings to one Telegram, which cuts a message at 4,096 characters
+#: Told when neither copy of the last look's record can be read.
+LOST = (
+    "T212 DATA: the watch lost its record of the last look: what stands is told again, and a"
+    " holding sold since then is not told: check your fills in the app"
+)
 MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
@@ -129,7 +134,11 @@ def states(
             f"T212 FILL: {h.ticker} held {h.shares:.4f} sh at {shown(h.cost, u)}, now"
             f" {shown(price, u)}; {plan}{tp}"
         )
-        if isinstance(p, str):
+        if isinstance(p, str):  #: a state of its own: his fill was told long before
+            out[f"{h.isin} unchecked"] = (
+                f"T212 STOP NOT CHECKED: {h.ticker} {shown(price, u)}: {p}. No agreed stop or"
+                " take-profit of it is watched until you are told so: watch it in the app"
+            )
             continue
         if price <= p.stop:
             out[f"{h.isin} stop"] = (
@@ -172,12 +181,16 @@ def crossings(p: Plan, price: Decimal, line: Line, read: Reader, at: datetime) -
 
 
 def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
-    """What to tell: each state new since the last look, and each holding no longer held."""
+    """What to tell: each state new since the last look, each holding no longer held, and each whose
+    stop is checked again."""
     told = {k: v for k, v in is_.items() if k not in was}
     held = {k.split()[0] for k in is_ if " held " in k}
     for k in was:
         if " held " in k and k.split()[0] not in held:
             told[k + " gone"] = f"T212 FILL: {k.split()[3]} no longer held"
+        if k.endswith(" unchecked") and k not in is_ and k.split()[0] in held:
+            name = was[k].split(": ")[1].split()[0]
+            told[k + " over"] = f"T212 STOP CHECKED AGAIN: {name}: its stop is watched again"
     return told
 
 
@@ -302,36 +315,88 @@ def tell(
     at: datetime,
 ) -> tuple[int, list[str]]:
     """Each (key, name, words) through the one door: how many went, and the keys it refused."""
-    sent, refused = 0, []
-    for key, name, words in messages:
+    sent, refused, waiting = 0, list[str](), list(messages)
+    while waiting:
+        key, name, words = waiting.pop(0)
         try:
             messenger.send(folder, at, name, words, post)
             sent += 1
         except messenger.Undelivered as err:  # reason: told again at the next look, never lost
             refused.append(key)
             sys.stdout.write(f"{key}: {err}\n")
+        except (
+            UNREAD
+        ) as err:  # reason: the record is locked: one wait, and all told at the next look
+            refused += [key, *(later for later, _, _ in waiting)]
+            sys.stdout.write(f"{key}: {err}\n")
+            break
     return sent, refused
 
 
+def _copy(path: Path) -> Path:
+    """Where the second copy of a record is kept, for when the first cannot be read or replaced."""
+    return path.with_name(f"{path.stem}.copy.csv")
+
+
+def _found(path: Path) -> list[Path]:
+    """The copies held of a record, the newest first; before 22 Dec 2026 it was one JSON file."""
+    both = [p for p in (path, _copy(path)) if p.is_file()]
+    old = path.with_suffix(".json")
+    ordered = sorted(both, key=lambda p: p.stat().st_mtime_ns, reverse=True)
+    return ordered or [old] * old.is_file()
+
+
 def _kept(path: Path) -> dict[str, Any]:
-    """A record of the watch's own, a key and its value a row; empty before its first look, or when
-    it cannot be read: then every state is told anew, never none."""
-    old = path.with_suffix(".json")  #: the form kept before 22 Dec 2026, read until the new is
-    try:
-        if not path.is_file():
-            text = old.read_text(encoding="utf-8") if old.is_file() else "{}"  # bounded: few states
-            before: dict[str, Any] = json.loads(text)
-            return before
-        with path.open(encoding="utf-8", newline="") as rows:
-            return {key: json.loads(value) for key, value in csv.reader(rows)}
-    except (ValueError, csv.Error) as err:  # reason: said here, and told anew
-        sys.stdout.write(f"{path.name} not read, begun again: {err}\n")
-        return {}
+    """A record of the watch's own, a key and its value a row: the newest copy that can be read,
+    empty before its first look or when none can."""
+    for one in _found(path):
+        try:
+            with one.open(encoding="utf-8", newline="") as rows:
+                if one.suffix == ".json":
+                    before: dict[str, Any] = json.load(rows)
+                    return before
+                return {key: json.loads(value) for key, value in csv.reader(rows)}
+        except (OSError, ValueError, csv.Error) as err:  # reason: said here, and the next is read
+            sys.stdout.write(f"{one.name} not read: {err}\n")
+    return {}
 
 
 def _keep(path: Path, what: Mapping[str, Any]) -> None:
-    """The record written whole through the desk's one keeper: a look cut short leaves the last."""
-    keep(path, [(key, json.dumps(value, default=str)) for key, value in what.items()])
+    """The record written whole, twice, through the desk's one keeper: one that is open elsewhere
+    leaves the other, so what was told is not told again. Neither written is raised."""
+    rows, failed_ = [(key, json.dumps(value, default=str)) for key, value in what.items()], []
+    for one in (path, _copy(path)):
+        try:
+            keep(one, rows)
+        except OSError as err:  # reason: the other copy stands; both lost is raised below
+            failed_.append(err)
+            sys.stdout.write(f"{one.name} not written: {err}\n")
+    if len(failed_) == 2:
+        raise failed_[0]
+
+
+def _planned(
+    held: Sequence[Holding], lines: Mapping[str, Line], daily: Callable[[Line], Sequence[Bar]]
+) -> tuple[list[Plan | str], list[str]]:
+    """Every holding's plan, and the lines whose daily bars could not be read."""
+    unread: list[str] = []
+
+    def asked(line: Line) -> Sequence[Bar]:
+        try:
+            return daily(line)
+        except UNREAD as err:
+            unread.append(line.symbol)
+            raise ValueError(f"its daily bars not read: {err}") from None
+
+    return plans(held, lines, asked), unread
+
+
+def _untold(is_: dict[str, str], was: Mapping[str, str], refused: Iterable[str]) -> None:
+    """What was refused is left as it was before, so that it is told at the next look."""
+    for key in refused:
+        if key.endswith((" gone", " over")):
+            is_[key.rsplit(" ", 1)[0]] = was[key.rsplit(" ", 1)[0]]
+        is_.pop(key, None)
 
 
 def remembered(path: Path) -> dict[str, Memory]:
@@ -360,13 +425,15 @@ def _memory(m: Mapping[str, Any]) -> Memory:
 def _news(
     was: Mapping[str, str], is_: Mapping[str, str], looked: Mapping[str, Looked], at: datetime
 ) -> list[tuple[str, str, str]]:
-    """What is new since the last look, each with its message's name and the age of its price; a new
-    trail is in its gap's own message, and stops that stay unread are told once a day."""
+    """What is new since the last look, each with its message's name and the age of its price. A new
+    trail is in its gap's own message, a stop not checked in its doubt's; stops that stay unread
+    are told once a day."""
     news = new(was, is_)
     gaps = {key.split()[0] for key in news if key.split()[1] == "gap"}
     out = []
     for key, words in news.items():
-        if key.split()[1] == "trail" and key.split()[0] in gaps:
+        isin, kind = key.split()[:2]
+        if kind == "trail" and isin in gaps or kind == "unchecked" and f"{isin} doubt" in is_:
             continue
         stamp = f"{at:%Y%m%d}" if key == "account stops unread" else f"{at:%Y%m%d%H%M}"
         out.append((key, f"t212 {key} {stamp}", _aged(key, words, looked)))
@@ -385,12 +452,14 @@ def watch(
     """ONE LOOK: read his account, work out every state, send each new one through the one door
     and keep what was delivered as the state the next look compares with. A send Telegram refused
     is left out of the kept state, so it is told at the next look. The number of holdings that
-    could not be planned (each told in its fill), so the command exits 1 on any."""
+    could not be planned (each told), so the command exits 1 on any. A daily store not read is
+    raised once all else is told and kept: such a look checked no stop, and has failed."""
     #: The stops before the holdings: one that fires in between is never told as a stop missing.
     stops, why = pending(client)
     held, now = live(client)
-    made = plans(held, lines, daily)
-    was = _kept(folder / "last.csv")
+    made, unread = _planned(held, lines, daily)
+    kept = folder / "last.csv"
+    was = _kept(kept)
     looked = looks(held, made, now, lines, read, stops, remembered(folder / MEMORY), at)
     made = [looked[h.isin].plan for h in held]  #: a plan in doubt gives no stop and no target
     trails = {
@@ -401,18 +470,19 @@ def watch(
     is_ = one_sale(
         states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
     )
+    if not was and any(p.stat().st_size for p in _found(kept)[:1]):
+        is_["account record lost"] = LOST
     sent, refused = tell(folder, _news(was, is_, looked, at), post, at)
-    for key in refused:
-        if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
-            is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
-        is_.pop(key, None)
+    _untold(is_, was, refused)
     tell(folder, ((name, name, words) for name, words in tables(looked, at).items()), post, at)
-    _keep(folder / "last.csv", is_)
+    _keep(kept, is_)
     _keep(folder / MEMORY, {isin: asdict(one.guide.memory) for isin, one in looked.items()})
     unplanned = sum(isinstance(p, str) for p in made)
     sys.stdout.write(
         f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"
     )
+    if unread:
+        raise ValueError(f"the daily bars of {', '.join(unread)} not read, so no stop was checked")
     return unplanned
 
 
@@ -426,7 +496,7 @@ def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
     _keep(folder / LOOKS_FAILED, now)
     if count >= FAILS_TOLD:
         words = (
-            f"T212 WATCH FAILED {count} looks running, so NO signal is reaching you: watch your"
+            f"T212 WATCH FAILED {count} looks running, so do NOT count on its signals: watch your"
             f" stops in the app. The last one: {why}"
         )
         name = f"t212 watch failed since {since}, {at:%Y%m%d%H}"  #: each run of failures its own
@@ -455,7 +525,7 @@ def main(home: Path, env: Mapping[str, str]) -> int:
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
     try:
         begun(folder, post, now)
-    except OSError as err:  # reason: a locked count of failures never stops the look itself
+    except UNREAD as err:  # reason: a count or a message locked never stops the look itself
         sys.stdout.write(f"{LOOKS_FAILED}: {err}\n")
     try:
         unplanned = watch(
@@ -463,7 +533,7 @@ def main(home: Path, env: Mapping[str, str]) -> int:
             t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)),
             lines,
             lambda ln, span: store_bars(home, ln, span, now),
-            lambda ln: daily_bars(home, ln),
+            lambda ln: bars.daily(home / bars.LIVE, ln),
             post,
             now,
         )
@@ -472,14 +542,6 @@ def main(home: Path, env: Mapping[str, str]) -> int:
         raise
     ended(folder, post, now)
     return int(unplanned > 0)
-
-
-def daily_bars(home: Path, line: Line) -> Sequence[Bar]:
-    """A line's daily bars; a store that cannot be read is that line's fault alone, by name."""
-    try:
-        return bars.daily(home / bars.LIVE, line)
-    except UNREAD as err:
-        raise ValueError(f"its daily bars not read: {err}") from None
 
 
 if __name__ == "__main__":
