@@ -335,3 +335,41 @@ def test_a_judged_strategys_share_replays_apart_from_the_desks_and_a_wrong_one_i
     assert said(buy, stop=due - 1) == said(buy, stop=due + 1) == ["stop"]
     assert said(replace(buy, symbol="VTI")) == ["rule"]
     assert "size" in said(replace(buy, quantity=2), stop=due)
+
+
+def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-273's sizes: ISF's 3 Dec buy, 186 recorded, replayed 187 at its bar alone; its shares
+    were counted at the live 10.704. A buy sized again at its kept counted price replays clean;
+    one with none kept is named not judged, never a wrong size; one share out is still named."""
+    fills, stops = lived
+    i = next(k for k, f in enumerate(fills) if f.quantity > 0)
+    f = fills[i]
+    line = next(x for x in CLEAN if x.symbol == f.symbol)
+    live = [b for b in CLEAN[line] if b.day < f.day][-1].close * Decimal("1.05")
+    kept = {f.order_id: live}
+    (told,) = replay(STORE, CLEAN, fills[: i + 1], stops, ROOM, RATES, counted=kept, unjudged=[])
+    assert told.field == "size" and int(told.replayed) < f.quantity, "the live price not used"
+    gapped = [*fills[:i], replace(f, quantity=int(told.replayed))]
+    assert replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted=kept, unjudged=[]) == ()
+    unjudged: list[str] = []
+    none = replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={}, unjudged=unjudged)
+    assert none == () and unjudged == [f.execution_id], "a buy with no kept price was judged"
+    short = [*fills[:i], replace(f, quantity=int(told.replayed) - 1)]
+    found = replay(STORE, CLEAN, short, stops, ROOM, RATES, counted=kept, unjudged=[])
+    assert [m.field for m in found] == ["size"], "a share out not named"
+    stopped = {**stops, f"{f.order_id}-stop": f.price * 2}
+    again = replay(STORE, CLEAN, gapped, stopped, ROOM, RATES, counted={}, unjudged=[])
+    assert [m.field for m in again] == [
+        "stop move"
+    ], "a buy with no kept price had its stop unchecked"
+    with pytest.raises(ValueError):
+        replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={})
+    shut = replace(ROOM, capital=ROOM.capital / 4)
+    refused = replay(STORE, CLEAN, gapped, stops, shut, RATES, counted={}, unjudged=[])
+    assert [m.field for m in refused] == ["refusal"], "a buy with no kept price skipped the gate"
+    resend_id = f"{f.order_id}-r1"
+    resent = [*fills[:i], replace(f, order_id=resend_id, quantity=int(told.replayed))]
+    both = {f.order_id: live / 2, resend_id: live}  #: the cancelled first send kept its own price
+    assert replay(STORE, CLEAN, resent, stops, ROOM, RATES, counted=both, unjudged=[]) == ()

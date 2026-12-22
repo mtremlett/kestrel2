@@ -22,11 +22,11 @@ from functools import partial
 from pathlib import Path
 from urllib.request import urlopen
 
-from desk import bars, venues
+from desk import bars, keeper_round, store, venues
 from desk.bars import Source
 from desk.lines import POUND, Line
 from desk.rollup import Candle
-from desk.store import Bar
+from desk.store import ASTRAY, Bar
 from lab import bills, shiller
 
 
@@ -157,14 +157,28 @@ def missing(path: Path, line: Line, until: date) -> tuple[date, ...]:
     )
 
 
-def run(path: Path, named: Iterable[Line], day: date) -> str:
-    """One line naming, for the named lines (the yardsticks), the sessions missing before day."""
+def astray(path: Path, line: Line, day: date) -> tuple[date, ...]:
+    """The days the line holds a close the store's own judgement finds in another unit (dollars or
+    pence among pounds); none for a line it holds nothing of. No bar is changed."""
+    held = bars.daily(path, line) if _held(path, line) else ()
+    _, faults, _ = store.judge(line, held, day, keeper_round.pound_closes(path))
+    return tuple(sorted({f.day for f in faults if ASTRAY in f.what} & {b.day for b in held}))
+
+
+def run(path: Path, named: Iterable[Line], day: date, london: Iterable[Line] = ()) -> str:
+    """One line naming, for the named lines (the yardsticks), the sessions missing before day,
+    and for each London line, the days its close is in another unit."""
     gaps = "".join(
         f"; {line.symbol} has no bar on {', '.join(map(str, lost))}"
         for line in named
         if (lost := missing(path, line, day))
     )
-    return f"research history{gaps}"
+    units = "".join(
+        f"; {line.symbol} has a close in another unit on {', '.join(map(str, odd))}"
+        for line in london
+        if line.venue == "LSE" and (odd := astray(path, line, day))
+    )
+    return f"research history{gaps}{units}"
 
 
 if __name__ == "__main__":
