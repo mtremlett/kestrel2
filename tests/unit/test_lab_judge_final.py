@@ -1,7 +1,9 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
-from datetime import timedelta
+import json
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -15,9 +17,12 @@ from lab import (
     judge,
     judge_book,
     judge_costs,
+    judge_counted,
     judge_crash,
     judge_final,
+    judge_results,
     judge_rung_survival,
+    judge_trial,
     ladder,
     universe,
 )
@@ -242,21 +247,52 @@ def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() ->
 
 
 def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_path: Path) -> None:
-    """A year of vault is planted: a sealed search is refused those days, the final judge reads
-    them once for a rule, and its second read is refused by name."""
-    line, close = universe.UNIVERSE[0], Decimal(10)
-    days = [ladder.END - timedelta(n) for n in range(800, -1, -1)]
+    """The last year of made-up bars, some past the window's end: a sealed door never gives one, on
+    one date for every line; it is opened for a strategy the ladder as it is now passed, once, the
+    day and the code written before a bar is given; a second time is refused by name, under any
+    code and whatever has been kept since."""
+    one, two = universe.UNIVERSE[:2]
+    close, at = Decimal(10), datetime(2026, 12, 22, tzinfo=UTC)
+    days = [ladder.END - timedelta(n) for n in range(800, -31, -1)]
     with bars.writing(tmp_path / bars.LIVE) as opened:
-        opened.days(line, [Bar(d, close, close, close, close, 0) for d in days])
-    search = history_bars.reader(tmp_path, sealed=True)
-    assert max(b.day for b in search(line)) == days[-1] - history_bars.VAULT
+        for line, its in ((one, days), (two, days[:700])):  #: the second line ended early
+            opened.days(line, [Bar(d, close, close, close, close, 0) for d in its])
+    judging, sealed_to = history_bars.reader(tmp_path, sealed=True), history_bars.SEALED_TO
+    assert sealed_to == ladder.END - history_bars.VAULT
+    assert isinstance(judging, history_bars.Daily)
+    for line in (one, two):
+        assert judging(line)[-1].day == judging.traded(line)[-1].day == sealed_to
     with pytest.raises(ValueError, match="sealed"):
         history_bars.reader(tmp_path, bars.FIVE, sealed=True)
-    vault = judge_final.Vault(history_bars.Daily(history_bars.database(tmp_path)))
-    got = vault.read("rule", line)
-    assert got and min(b.day for b in got) > days[-1] - history_bars.VAULT
-    with pytest.raises(judge_final.VaultSeen, match="rule"):
-        vault.read("rule", line)
+
+    def kept(verdict: Verdict, code: str) -> None:
+        judge_final.record(tmp_path, "a rule", judge_final.Final(verdict, (), 0.3), {}, at)
+        judge_results.keep(tmp_path, "a rule", verdict.value, {}, at.date(), code)
+
+    look, mark = partial(judge_trial.open_last_year, tmp_path, "a rule", at), judge_counted.mark()
+    refused = (Verdict.PASSED, mark, ("red",)), (Verdict.PASSED, "old", ())
+    for verdict, code, faults in (*refused, (Verdict.PAPER_TRIAL, mark, ())):
+        judge_counted.keep(tmp_path, mark, {}, faults, at)
+        kept(verdict, code)
+        with pytest.raises(judge_trial.NotEarned, match="a rule"):
+            look()
+    assert not (tmp_path / judge_trial.OPENED).exists()
+    kept(Verdict.PASSED, mark)
+    door = look()
+    (written,) = (tmp_path / judge_trial.OPENED).iterdir()
+    assert json.loads(written.read_text(encoding="utf-8")) == {
+        "strategy": "a rule",
+        "opened": at.isoformat(),
+        "code": mark,
+        "from": (sealed_to + timedelta(1)).isoformat(),
+        "to": ladder.END.isoformat(),
+    }
+    assert door(one)[-1].day == ladder.END
+    with pytest.raises(judge_trial.VaultSeen, match=f"a rule.*2026-12-22.*{mark}"):
+        look()
+    kept(Verdict.REFUSED, "newer")
+    with pytest.raises(judge_trial.VaultSeen, match="a rule"):
+        look()
 
 
 def _one_stretch(seed: int) -> PlantedMarket:

@@ -24,7 +24,8 @@ from lab.batch import Bars
 FACTS = "SELECT at, value FROM fact WHERE kind = 'macro' AND subject = ? ORDER BY at"
 HELD = "SELECT venue, symbol FROM held WHERE span = ?"
 T = TypeVar("T")
-VAULT = timedelta(days=365)  #: the last year of a line, sealed from every search and rung
+VAULT = timedelta(days=365)  #: the last year before the window's end, sealed from every judging run
+SEALED_TO = ladder.END - VAULT  #: the last day a sealed door gives: one date for every line
 READS = tuple(n for n, s in SPANS.items() if s.seconds >= SPANS[bars.FIVE].seconds)  #: 5m to 1wk
 
 
@@ -49,11 +50,12 @@ class Daily:
     """The ladder's daily door: called, a line's bars on total return (`bars.total_return`: a
     reference line's dividend-adjusted twin), as every cell reads them; `traded`, its prices as
     traded, for an author who counted on them (`reproduce.Figure.traded`). Each up to the
-    window's end (`ladder.END`); a line the store lacks is a ValueError naming it."""
+    window's end (`ladder.END`), or, sealed, to `SEALED_TO`, a year before it, which
+    `judge_trial.open_last_year` alone lifts. A line the store lacks is a ValueError naming it."""
 
     def __init__(self, path: Path, sealed: bool = False) -> None:
         self.path = path
-        self.sealed = sealed  #: True: a door for research, which never sees the vault
+        self.end = SEALED_TO if sealed else ladder.END  #: sealed: a judging run's, never the vault
         self._read = lru_cache(maxsize=4)(partial(self._held, bars.total_return))
 
     def __call__(self, line: Line) -> Sequence[Bar]:
@@ -63,16 +65,9 @@ class Daily:
         """The line's daily bars as traded, dividends never added back."""
         return self._held(bars.daily, line)
 
-    def vault(self, line: Line) -> Sequence[Bar]:
-        """The line's last twelve months, for the final judge alone (`judge_final.Vault`)."""
-        every = _named(lambda: bars.total_return(self.path, line))
-        return [bar for bar in every if every and bar.day > every[-1].day - VAULT]
-
     def _held(self, served: Callable[[Path, Line], Sequence[Bar]], line: Line) -> Sequence[Bar]:
         def read() -> list[Bar]:
-            every = served(self.path, line)
-            end = min(ladder.END, every[-1].day - VAULT) if self.sealed and every else ladder.END
-            return [bar for bar in every if bar.day <= end]
+            return [bar for bar in served(self.path, line) if bar.day <= self.end]
 
         return _named(read)
 
