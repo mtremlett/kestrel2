@@ -31,8 +31,9 @@ name: each halt of the watch's while it stands, in the fall's own words (the hal
 and so the record of why) with what was done and what was not; its lift, with every halt
 still in force; each line's emergency, once a day. A standing halt is owed its message
 whatever the market reads now, so one his phone's door did not take goes at the next look.
-A message not taken stops nothing: every one owed is tried, the look is given back all the
-same and names those not taken (Look.unsent), so a door that is down never holds a round.
+The desk's step gives a look no door: what is owed is put on the record as asked and given
+back (Look.owed), and the step sends it after its trading. Given a door, every one owed is
+tried, and the look names those not taken (Look.unsent).
 
 THE CLOCK. A bar is read once it has ended. Five minutes in which a line did not trade have
 no bar, so a line's newest bar of the session is its price for as long as its venue is heard
@@ -44,7 +45,9 @@ remembers nothing, and is one of the desk's steps: one process at a time."""
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -113,6 +116,7 @@ class Look:
     unread: Mapping[Line, str]  #: why no fall was read of a line: that line is not calm
     cash: bool = False  #: a black swan read twice while its halt stands: the sale's signal
     unsent: Mapping[str, str] = field(default_factory=dict)  #: owed, not taken: name, door's why
+    owed: Mapping[str, str] = field(default_factory=dict)  #: each message owed: name, words
 
     @property
     def blind(self) -> str | None:
@@ -314,20 +318,37 @@ def _unpark(root: Path, hot: Path, daily: Mapping[Line, Sequence[Bar]], now: dat
     handpark.release(root, WATCH, clear)
 
 
+def _tell(root: Path, now: datetime, owed: Owed, post: messenger.Post | None) -> dict[str, str]:
+    """Each message owed tried at his phone, and those it did not take with why; given no
+    door, all of them only put on the record as asked."""
+    if post is None:
+        with suppress(sqlite3.Error):
+            messenger.ask(root, now, dict(owed))
+        return {}
+    unsent = {}
+    for name, words in owed:
+        try:
+            messenger.send(root, now, name, words, post)
+        except messenger.Undelivered as refused:  #: asked again at the next look, and named
+            unsent[name] = str(refused)
+    return unsent
+
+
 def look(
     root: Path,
     hot: Path,
     daily: Mapping[Line, Sequence[Bar]],
     now: datetime,
-    post: messenger.Post,
+    post: messenger.Post | None,
     door: Door | None = None,
 ) -> Look:
     """ONE LOOK, AND WHAT IT CALLS FOR, DONE AT ONCE: the desk's records at root, the fast
     store at hot, each line's daily bars, the moment in UTC and the door to his phone. The
     halts are lifted and called before he is told anything, so a door that is down stops no
     halt; every message owed is tried, and one it did not take stays asked on the record and
-    is named in the look given back. A door to the broker, if given, lets a halt called cancel
-    the buys working there."""
+    is named in the look given back. With no door to his phone each is only asked, and a record
+    that cannot be written holds back no round: the step asks again after it, aloud.
+    A door to the broker, if given, lets a halt called cancel the buys working there."""
     seen = read(hot, daily, now)
     owed = _halts(root, hot, daily, now, door)
     standing = [called for called in halt.in_force(root) if called.by == WATCH]
@@ -350,10 +371,4 @@ def look(
             owed.append((name, f"{fall.words()} {PARK}"))
     if seen.blind:
         owed.append((f"watch {now:%Y-%m-%d %H}h blind", BLIND.format(seen.blind)))
-    unsent = {}
-    for name, words in owed:
-        try:
-            messenger.send(root, now, name, words, post)
-        except messenger.Undelivered as refused:  #: asked again at the next look, and named
-            unsent[name] = str(refused)
-    return replace(seen, cash=cash, unsent=unsent)
+    return replace(seen, cash=cash, unsent=_tell(root, now, owed, post), owed=dict(owed))

@@ -10,11 +10,11 @@ What a step owes, in this order, and only of a gateway that says it is ready:
   the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
   ROUNDS (desk/bar_rounds.py) follow; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE.
 - THE DAY'S RECORD (day.publish), once each market that traded has its closes kept.
+- HIS MESSAGES (desk/running_say.py), last: no trading waits on one, none untaken fails a step.
 """
 
 from __future__ import annotations
 
-import sqlite3
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -33,10 +33,8 @@ from desk import (
     keeper,
     kill,
     listing,
-    messenger,
     placing,
     rounds,
-    rsi_alarm,
     venues,
     watch,
 )
@@ -50,13 +48,12 @@ from desk.running_notes import (
     TROUBLE,
     UNCLEAN,
     VENUES,
-    ZOO_NOTE,
     Desk,
     _note,
-    notes,
 )
 from desk.running_parts import PUT_RIGHT, order_test_leftovers, unrested
 from desk.running_parts import recover as recover
+from desk.running_say import _say as _say
 
 LEFTOVERS = "An order test left orders resting at the paper broker, now seen to: {}."
 NOT_THE_BOOK = "The paper account is not the desk's book, so no order goes. Its check named: {}."
@@ -230,41 +227,6 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         raise stuck
 
 
-def _say(desk: Desk, now: datetime, known: Known) -> None:
-    """Everything he is owed at a moment, each under its own name and so once: a gateway that
-    is his to look at, at any hour; the morning and evening message; each fill of
-    today (messenger.fills); and, in his waking hours, his weekly login's reminder and each
-    thing the desk did in the last day (notes)."""
-    root, post, local = desk.root, desk.post, venues.uk_time(now)
-    try:
-        rsi_alarm.tell(root, desk.hot, now, post)
-    except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as refused:  # a shut door
-        _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
-    told: list[Callable[[], object]] = [
-        partial(messenger.morning, root, now, known, post, desk.room.capital),
-        partial(messenger.idle, root, now, post),
-        partial(messenger.fills, root, now, post),
-        partial(messenger.evening, root, now, known, post),
-    ]
-    if known.state is State.HIS:
-        gate = f"gateway {local - timedelta(hours=gateway.WAKES.hour):%Y-%m-%d}"
-        told.insert(0, partial(messenger.send, root, now, gate, known.words, post))
-    told += [partial(messenger.summary, root, now, desk.mail)] if desk.mail else []
-    if gateway.WAKES <= local.time() < messenger.SLEEPS:
-        told.append(partial(messenger.remind, root, now, post))
-        for note in (n for n in notes(root) if now - n.at < DAY and n.what.split()[0] != ZOO_NOTE):
-            when = f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}"
-            told.append(partial(messenger.send, root, now, when, note.words, post))
-    faults: list[Exception] = []  #: one that cannot be made or sent holds back no other
-    for tell in (t for t in told if sum(isinstance(f, messenger.Undelivered) for f in faults) < 2):
-        try:  #: a door shut twice is knocked on no more
-            tell()
-        except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as fault:
-            faults.append(fault)
-    if faults:
-        raise faults[0]
-
-
 def _where(fault: BaseException) -> str:
     """The innermost desk function on a failure's traceback, as module.function."""
     where, trace = "outside the desk", fault.__traceback__
@@ -279,7 +241,8 @@ def _where(fault: BaseException) -> str:
 def step(desk: Desk, now: datetime) -> None:
     """ONE STEP OF THE DESK UNATTENDED, at a moment in UTC: of a gateway that says it is ready,
     whatever is owed is done (_work). A step that fails goes on the record, the day's first,
-    and the error is raised all the same. Done or failed, he is then told all he is owed (_say)."""
+    and the error is raised all the same. Done or failed, he is then told all he is owed (_say),
+    the look's own among them."""
     if now.utcoffset() != timedelta(0):
         raise ValueError(f"{now} is no moment in UTC: the desk's day is kept in UTC alone")
     known, seen, unseen = UNASKED, None, None  #: the look, or the error that it failed with
@@ -291,7 +254,7 @@ def step(desk: Desk, now: datetime) -> None:
                 desk.hot,
                 desk.held(now.date())[0],
                 now,
-                desk.post,
+                None,  #: no door to his phone yet: what the look owes him is sent by _say
                 door=lambda: _paper(desk, _listed(desk, now), now),
             )
         except Exception as failed:  # noqa: BLE001 - no round goes unseen; the rest is done
@@ -300,16 +263,12 @@ def step(desk: Desk, now: datetime) -> None:
             _work(desk, now, seen)
         if unseen:
             raise unseen
-        if seen and seen.unsent:  #: his phone's door is down: the rounds ran, and it is told
-            raise messenger.Undelivered(
-                "not taken by his phone: " + "; ".join(f"{n}: {w}" for n, w in seen.unsent.items())
-            )
     except Exception as fault:
         kind = type(fault).__name__
         _note(desk.root, now, f"{TROUBLE} {kind}", FAILED.format(kind, fault, _where(fault)))
         raise
     finally:
-        _say(desk, now, known)
+        _say(desk, now, known, seen.owed if seen else None)
 
 
 if __name__ == "__main__":
