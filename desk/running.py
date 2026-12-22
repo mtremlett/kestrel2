@@ -15,7 +15,6 @@ What a step owes, in this order, and only of a gateway that says it is ready:
 
 from __future__ import annotations
 
-import sqlite3
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
