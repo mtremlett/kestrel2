@@ -234,4 +234,5 @@ def test_with_no_bars_a_price_far_from_its_last_daily_close_is_a_doubt() -> None
     assert at("85", told).order.kind is Kind.ALL
     fell = at("85", told).after(delivered=True)
     assert at("50", fell).order.kind is Kind.ALL
+    assert at("850", fell).order.kind is Kind.LOOK  #: up from it, it is no fall going on
     assert not at("100", at("50", told).after(delivered=True)).seen.doubt

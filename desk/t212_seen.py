@@ -75,7 +75,7 @@ def _split(held: Holding, line: Line | None, was: Mind, today: date) -> tuple[da
 def _far(price: Decimal, plan: Plan | str, was: Mind | None) -> bool:
     """Whether a price may be a split's where no bars tell: far from the last daily close, or about
     half his stop or less. A call to sell already made stands: that fall was seen begin."""
-    if was and was.out:
+    if was and was.out and was.stop and price <= was.stop:
         return False
     half = was.stop * HALF * (1 + NEAR_HALF) if was and was.stop else ZERO
     return price <= half or isinstance(plan, Plan) and _splits(price / plan.last.close, True)

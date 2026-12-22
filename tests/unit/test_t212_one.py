@@ -524,3 +524,23 @@ def test_a_stop_of_his_touched_since_is_looked_at_and_no_share_count_is_rounded_
     t = Told(())
     t.seen = replace(t.seen, held=replace(HELD, shares=D("9.33336")))
     assert "9.3333 shares" in utter(t.look("100"))
+
+
+def test_a_lower_stop_still_there_is_cancelled_whatever_the_one_looked_at_did() -> None:
+    t = Told((("97", 5), ("90", 5)))
+    t.look("100")
+    t.stops((("90", 5),))
+    words = utter(t.look("96.50"))
+    assert "be selling them now; 2) cancel your stop order at £90.00; 3) sell by hand" in words
+    t = Told((("104", 10),))
+    t.look("105", plan="no bars of it are held")
+    t.look("107", gap=GAP, dip=D("0.1"))
+    new = replace(HELD, shares=D(100), cost=D(10))
+    t.stops(())
+    split = t.look("10.60", split=AT.date(), held=new, gap=None)
+    assert split.order.kind is Kind.HALF and "£104.00" not in utter(split)  #: the old unit
+    t = Told((("104", 10),))
+    t.look("105", plan="no bars of it are held")
+    t.look("107", gap=GAP, dip=D("0.1"))
+    t.stops(None)
+    assert "or where yours was" not in utter(t.look("103.90"))
