@@ -160,6 +160,21 @@ def placed() -> Placed:
     return Placed(10, STRATEGY_RUNG, answers, owns)
 
 
+FEWEST = 3  #: days beside the one kept in front, under which no figure is read
+
+
+def judged_days(h: Holdings) -> slice:
+    """The strategy's days the funds are judged on: from the first it held anything, or could once
+    its warm-up was over, for a fund's rise or fall before that is none of its own. The book's day
+    before them is kept in front, as every read here takes its moves from the day before."""
+    first = int(np.argmax(h.held().any(axis=1)))  #: nothing ever held: its first day
+    return slice(max(min(h.warm - 2, first - 1), 0), None)
+
+
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings: its book past the market's."""
-    return stands_holdings(h.own_book()[0], h.closes, marks)
+    whole, days = h.own_book()[0], judged_days(h)
+    if len(whole.returns[days]) <= FEWEST:
+        return False
+    book = judge_book.Book(whole.equity[days], whole.returns[days])
+    return stands_holdings(book, h.closes[days], marks)

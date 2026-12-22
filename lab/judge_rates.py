@@ -114,7 +114,7 @@ def on_board(kind: str, seed: int) -> tuple[NDArray[np.int64], tuple[date, ...]]
     closes = np.hstack([line, _lines(seed)])
     decided = np.zeros(closes.shape, dtype=np.int64)  #: held from the close after it is decided
     decided[:-1, 0], decided[-1, 0] = market.weights[1:, 0], market.weights[-1, 0]
-    judge_strategies.register(ON_BOARD, closes, decided)
+    judge_strategies.register(ON_BOARD, closes, decided, warm=1)  #: it holds from the first day
     return closes, days
 
 

@@ -90,8 +90,11 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 
 def _market(h: Holdings, marks: Marks) -> Figure:
     """The lower of what is left after the market's share and after every fund held equally."""
-    own = judge_book.Book((), h.own_book()[0].returns[1:])
-    got, _ = judge_rung_market.at_own_risk(own, h.closes)
+    days = judge_rung_market.judged_days(h)
+    if len(h.closes[days]) <= judge_rung_market.FEWEST:
+        return None, marks["left"]
+    own = judge_book.Book((), h.own_book()[0].returns[days][1:])
+    got, _ = judge_rung_market.at_own_risk(own, h.closes[days])
     if not isinstance(got, judge_market.Read):
         return None, marks["left"]
     return float(min(got.after_market_errors, got.after_lines_errors)), marks["left"]
