@@ -11,7 +11,7 @@ from pathlib import Path
 from desk import book, halt, placing, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
-from desk.lines import TRADED, Line
+from desk.lines import TRADED
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
@@ -35,11 +35,11 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
     if called(root) is None or not sell:
         return []
-    lines, said, silent = {line.symbol: line for line in TRADED}, [], 0
+    said, silent = [], 0
     for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
         if silent < 2:
             try:
-                said += _held(root, broker, room, now, lines.get(symbol), symbol, shares)
+                said += _held(root, broker, room, now, symbol, shares)
             except TimeoutError:  # before any sale went: asked again at the next step
                 silent, said = silent + 1, said + [f"{symbol}: the broker was silent: asked again"]
         elif shares:
@@ -48,20 +48,14 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
 
 
 def _held(
-    root: Path,
-    broker: Broker,
-    room: Settings,
-    now: datetime,
-    line: Line | None,
-    symbol: str,
-    shares: int,
+    root: Path, broker: Broker, room: Settings, now: datetime, symbol: str, shares: int
 ) -> list[str]:
     """What is said of one held line: sold, or why it was not (nothing when nothing is held)."""
     if shares < 0:
         return [f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"]
     if shares == 0:
         return []
-    if line is None:
+    if (line := next((x for x in TRADED if x.symbol == symbol), None)) is None:
         return [f"{symbol}: {shares} shares held, not a traded line: not sold"]
     if not venues.open_at(line.venue, now):
         return [f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, shut"]
