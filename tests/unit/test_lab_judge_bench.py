@@ -5,6 +5,9 @@ refusing."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
 
 from lab import judge_bench, judge_counted
 
@@ -39,3 +42,25 @@ def test_the_bench_takes_a_strategy_on_its_data_gain_luck_and_market_and_tells_e
     for figure in (1.49, None):
         low = judge_bench.read(_rungs(market=[False, figure, 2.0]), 0.4)
         assert (low.on, low.why) == (False, ("market",))
+
+
+def test_what_the_door_was_told_is_kept_once_and_asked_again_of_the_newest_answer_alone(
+    tmp_path: Path,
+) -> None:
+    """The size is the final judge's own, a bad years' half as it halved it; an answer the board
+    has given since, with another rung's word, is not the one the door was asked of."""
+    rungs = _rungs(years=[False, -0.5, 0.0])
+    answer = {"verdict": "paper trial", "rungs": rungs, "ladder": "a mark"}
+    said = {"verdict": "paper trial", "size": 0.25, "ladder": "a mark", "row": "a row"}
+    for _ in range(2):
+        seat = judge_bench.keep(tmp_path, "g1", rungs, 0.4, **said)
+    assert seat.words() == "; paper bench: on, UNPROVEN"
+    assert (tmp_path / judge_bench.SEATS).read_text("utf-8").count("\n") == 1
+    again, row = judge_bench.kept(tmp_path, "g1", answer)
+    assert (again, row["size"], row["row"]) == (seat, 0.25, "a row")
+    for name, since in (("g1", answer | {"rungs": _rungs()}), ("g2", answer)):
+        with pytest.raises(ValueError, match="has not asked the bench door of its newest answer"):
+            judge_bench.kept(tmp_path, name, since)
+    judge_bench.keep(tmp_path, "g1", rungs, -0.1, **said)
+    again, _ = judge_bench.kept(tmp_path, "g1", answer)
+    assert (again.on, again.words()) == (False, "; paper bench: off, by gain, UNPROVEN")

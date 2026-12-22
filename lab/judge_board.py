@@ -30,9 +30,11 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     card_board,
+    card_freeze,
     cell,
     history_bars,
     judge,
+    judge_bench,
     judge_board_crash,
     judge_book,
     judge_catalogue,
@@ -669,6 +671,7 @@ def _told(
     told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
+    bench, cards = dict[str, str](), card_board.names()
     for name, one in told.items():
         if keep is not None and one.final is not None and not name.endswith(AT_MONTH_ENDS_TAIL):
             at = datetime.combine(judged, datetime.min.time())
@@ -677,11 +680,32 @@ def _told(
             rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
             verdict = one.final.verdict.value
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
+            if name in cards:
+                bench[name] = _seat(keep, Holdings(name, closes, days), rungs, one.final, ladder)
     label = judge_catalogue.label  #: a machinery test's own words, or none
     return {
-        name: label(name) + ladder.words() + (NOT_SEEN if unseen(days) else SEEN) + one.words()
+        name: label(name)
+        + bench.get(name, "")
+        + ladder.words()
+        + (NOT_SEEN if unseen(days) else SEEN)
+        + one.words()
         for name, one in told.items()
     }
+
+
+def _seat(
+    keep: Path,
+    h: Holdings,
+    rungs: judge_bench.Rungs,
+    got: judge_final.Final,
+    ladder: judge_counted.Standing,
+) -> str:
+    """THE PAPER BENCH'S DOOR asked of a card's answer as it is kept: with its gain after plain
+    costs, the size the final judge named, and the mark of the row judged; the row's words."""
+    gain = judge_costs.read(h.closes, h.held(), judge.CAPITAL, judge_book.Costs(), how=h.how).gain
+    said = {"verdict": got.verdict.value, "size": got.size, "ladder": ladder.ladder}
+    row = card_freeze.mark(h.name)
+    return judge_bench.keep(keep, h.name, rungs, float(gain), **said, row=row).words()
 
 
 SEEN, NOT_SEEN = "; last year seen", "; last year not seen"  #: what a row says of the sealed year
