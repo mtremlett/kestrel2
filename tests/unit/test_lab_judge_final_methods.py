@@ -44,7 +44,7 @@ METHODS: dict[str, tuple[str, ...]] = {
     "purged cross-validation": ("lab/rung_cpcv.py", "def judge", "test_lab_rung_cpcv"),
     "capacity": ("lab/rung_liquidity.py", "def judge", "test_lab_rung_liquidity"),
     "unseen lines": ("lab/transfer.py", "def study", "test_lab_transfer"),
-    "the vault": ("lab/judge_final.py", "class Vault", "test_lab_judge_final"),
+    "the vault": ("lab/judge_trial.py", "def open_last_year", "test_lab_judge_final"),
     "the filed grid": ("lab/trials.py", "def file_grid", "test_lab_trials"),
     "Holm, false discoveries, PBO": ("lab/search_pbo.py", "def tell", "test_lab_luck"),
     "Hansen's SPA": ("lab/shuffled_search.py", "def superior", "test_lab_shuffled_search"),
