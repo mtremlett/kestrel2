@@ -415,7 +415,7 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         assert row.count(jb.FINAL) == 1 and "no verdict yet" not in row, row
         assert row.removesuffix(f"; judged {RUN}").rpartition(jb.FINAL)[2].startswith("refused by ")
     assert f"{jb.FINAL}refused by costs, " in built.rows["idle"]
-    #: its crashes untested. WAITING, not settled: it read "refused by crash" alone until 22 Dec, when
+    #: crashes untested. WAITING, not settled: it read "refused by crash" alone till 22 Dec, when
     #: the market rung began to refuse it too; whether that is meant is the market rung's to answer
     assert "crash" in built.rows["strong"].rpartition(jb.FINAL)[2]
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
