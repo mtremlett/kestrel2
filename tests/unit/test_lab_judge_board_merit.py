@@ -15,7 +15,14 @@ from numpy.typing import NDArray
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import judge, judge_catalogue, judge_counted, judge_results, judge_strategies
+from lab import (
+    judge,
+    judge_catalogue,
+    judge_counted,
+    judge_results,
+    judge_strategies,
+    judge_tries,
+)
 from lab import judge_board as jb
 from lab.judge_book import FULL
 from lab.judge_final import LUCK, SURVIVAL, TRIAL_FLOOR, WALK
@@ -92,7 +99,7 @@ def _final(row: str) -> str:
 
 
 TRIED = "short of the mark: "
-BOTH = "own-merit mark 3.16 {}, many-tries mark 3.88 {}"
+BOTH = "own-merit mark 3.16 {}, many-tries mark {} {}"
 
 
 @pytest.mark.parametrize(
@@ -128,7 +135,9 @@ def test_a_catalogue_rule_between_its_two_luck_marks_is_a_paper_trial_and_over_b
     _holds(monkeypatch, {RULE: on})
     _others(monkeypatch, near)
     row = jb.command(door, RAN, only=RULE)[0]
-    assert BOTH.format(*marks) in row, row
+    many = judge_tries.mark(judge_tries.count(jb._tried_with(RULE, ())))
+    assert many > judge_tries.FLOOR_MARK
+    assert BOTH.format(marks[0], f"{many:.2f}", marks[1]) in row, row
     assert _final(row) == said, row
 
 

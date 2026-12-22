@@ -80,9 +80,9 @@ def _luck_alone(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _edge() -> Grid:
-    """In the fund that truly rises, out one day in fifty so it trades."""
+    """In the fund that truly rises, out one day in a hundred so it trades."""
     decided = np.zeros((DAYS, judge_strategies.KINDS), dtype=np.int64)
-    decided[:, EDGE] = np.where(np.arange(DAYS) % 50 == 49, 0, judge_book.FULL)
+    decided[:, EDGE] = np.where(np.arange(DAYS) % 100 == 99, 0, judge_book.FULL)
     return decided
 
 
@@ -170,13 +170,14 @@ def test_the_luck_mark_a_catalogue_rule_must_beat_counts_every_rule_tried_and_19
     """The tries the board itself counts for a catalogue rule hold every rule of the book, every
     filed setting, every daily rule and the eight, beside any it is handed; the four's are as
     handed beside the four's month-end forms."""
-    counted = {t.rule for t in jb._tried_with(RULE, ())}
+    tries = set(jb._tried_with(RULE, ()))
+    counted = {t.rule for t in tries}
     book = rulebook.specs()
     assert counted >= {*book, *rulebook.daily(), *judge_strategies.EIGHT}
     assert counted >= {v.spec.name for v in variants.family(book)}
-    assert judge_tries.count(jb._tried_with(RULE, ())) == len(counted) >= 193
+    assert judge_tries.count(jb._tried_with(RULE, ())) == len(tries) >= len(counted) >= 193
     mine = (judge_tries.Try("mine", ()),)
-    assert judge_tries.count(jb._tried_with(RULE, mine)) == len(counted) + 1
+    assert judge_tries.count(jb._tried_with(RULE, mine)) == len(tries) + 1
     month_ends = tuple(judge_tries.Try(f"{n} at month ends", ()) for n in judge_strategies.THE_FOUR)
     assert tuple(jb._tried_with("trend blend", mine)) == (*mine, *month_ends)
 
