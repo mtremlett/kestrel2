@@ -69,11 +69,7 @@ def _years(h: Holdings, marks: Marks) -> Figure:
 
 
 def _stress(h: Holdings, marks: Marks) -> Figure:
-    prices, held = h.closes.T.astype(np.float64), h.held().T > 0
-    n = judge_rung_stress.SESSIONS
-    through = np.lib.stride_tricks.sliding_window_view(held[:, :-1], n, axis=1).all(axis=2)
-    after = prices[:, n:] / prices[:, :-n]
-    return float(1 - np.fmin.reduce(after[through], initial=1.0)), marks["most"]
+    return float(1 - judge_rung_stress.worst(h)), marks["most"]
 
 
 def _alive(h: Holdings, marks: Marks) -> Figure:

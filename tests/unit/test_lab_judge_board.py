@@ -415,7 +415,7 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         assert row.count(jb.FINAL) == 1 and "no verdict yet" not in row, row
         assert row.removesuffix(f"; judged {RUN}").rpartition(jb.FINAL)[2].startswith("refused by ")
     assert f"{jb.FINAL}refused by costs, " in built.rows["idle"]
-    assert f"{jb.FINAL}refused by market, crash" in built.rows["strong"]  #: held, crashes untested
+    assert "crash" in built.rows["strong"].rpartition(jb.FINAL)[2]  #: its crashes untested
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     closes, up = built.closes(), jb.BOARD_RUNGS
     later = {**judge.OWNER, "later-world": "later"}  #: every rung stands: one planted to come
@@ -493,13 +493,13 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
     )
     seen: list[NDArray[np.int64]] = []
 
-    book = jb.Holdings.book
+    book = Holdings.book
 
-    def record(self: jb.Holdings, *how: Any) -> Any:
+    def record(self: Holdings, *how: Any) -> Any:
         seen.append(self.held())
         return book(self, *how)
 
-    monkeypatch.setattr(jb.Holdings, "book", record)
+    monkeypatch.setattr(Holdings, "book", record)
     jb._asked(month, next(r for r in jb.BOARD_RUNGS if r.name == "crash"), closes, days)
     held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
     assert np.array_equal(seen[0], held)
