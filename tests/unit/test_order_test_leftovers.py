@@ -14,7 +14,17 @@ from test_conformance import _plan
 from test_day import DAYS, MARKET, ROOM
 from test_reports import CENT
 
-from desk import book, clearance, day, day_parts, listing, paper, reports, running_parts
+from desk import (
+    book,
+    clearance,
+    conformance_parts,
+    day,
+    day_parts,
+    listing,
+    paper,
+    reports,
+    running_parts,
+)
 from desk.broker import Fill, Pretend
 from desk.lines import LINES, YARDSTICK
 from desk.listing import Listing
@@ -141,12 +151,46 @@ def test_a_clean_runs_booked_buy_never_explains_a_stray_share(
     assert record.mismatches == ("NVDA",)
 
 
-def test_a_broker_silent_on_its_fills_is_said_and_the_step_goes_on(
+def _stopped(client: str) -> paper.Account:
+    """One NVDA held under the stop of the order test's buy."""
+    one = paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(1))
+    stop = paper.Resting(
+        "9", "7", client, "DU1", "NVDA", "SELL", Decimal(1), "STP", "5", f"{BUY}-stop",
+        "PreSubmitted", Decimal(1), Decimal(45),
+    )  # fmt: skip
+    return paper.Account((one,), (stop,))
+
+
+@pytest.mark.parametrize("filled", [False, True])
+def test_a_share_stood_in_for_and_since_sold_never_explains_a_later_stray_share(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, filled: bool
+) -> None:
+    """A dead run's share, booked from its resting stop, is that run's buy: once a later run has
+    sold it, the buy's row in the trail (accepted, or filled) explains no share of the desk's."""
+    tests, rows = tmp_path / clearance.BESIDE, [(BUY, "sent", ""), (BUY, "accepted", "")]
+    rows += [(BUY, "fill", "1")] if filled else []
+    _trail(tmp_path, *rows)
+    door = paper.Door(232)
+    assert conformance_parts.booked(tests, _stopped("232"), door, ON) != ()
+    assert [f.order_id for f in book.fills(tests)] == [BUY]
+    sale = "20250203-conf8us2101-NVDA"
+    book._record(tests, [Fill("s", sale, "NVDA", -1, AT, ON)])
+    record = _evening(monkeypatch, tmp_path, 0, 0, 1, ())
+    assert record.mismatches == ("NVDA",)
+    _trail(tmp_path, *rows, (sale, "sent", ""), (sale, "accepted", ""), (sale, "fill", "1"))
+    assert (
+        conformance_parts.booked(tests, paper.Account(_stopped("232").holdings, ()), door, ON) == ()
+    )
+
+
+def test_a_broker_silent_on_its_fills_is_said_and_nothing_is_guessed_until_it_answers(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    (tmp_path / clearance.BESIDE).mkdir()
-    one = (paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(1)),)
-    monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account(one, ()))
+    """A share guessed at while the broker was silent would be booked again once its real fill was
+    told, and its stop's sale never: it waits, said, for the next step."""
+    tests = tmp_path / clearance.BESIDE
+    tests.mkdir()
+    monkeypatch.setattr(paper, "whole", lambda *_, **__: _stopped("232"))
 
     def silent(*_: object, **__: object) -> None:
         raise TimeoutError("30 s")
@@ -154,6 +198,21 @@ def test_a_broker_silent_on_its_fills_is_said_and_the_step_goes_on(
     monkeypatch.setattr(listing, "kept", silent)
     said = running_parts.order_test_leftovers(tmp_path / "desk", EVENING)
     assert said == ["the order tests' fills were not read: 30 s"]
+    assert book.fills(tests) == ()
+    told: Told = (("232", BUY, 1), ("232", f"{BUY}-stop", -1))  # it answers after the stop sold
+    assert _evening(monkeypatch, tmp_path, 0, 0, 0, told).mismatches == ()
+
+
+def test_shares_that_moved_while_the_fills_were_read_are_judged_on_the_account_as_it_is_now(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / clearance.BESIDE).mkdir()
+    reads = iter([_stopped("232"), paper.Account((), ())])
+    monkeypatch.setattr(paper, "whole", lambda *_, **__: next(reads))
+    monkeypatch.setattr(listing, "kept", lambda *_, **__: {})
+    monkeypatch.setattr(reports, "read", lambda *_, **__: ())
+    assert running_parts.order_test_leftovers(tmp_path / "desk", EVENING) == []
+    assert book.fills(tmp_path / clearance.BESIDE) == ()
 
 
 def test_an_order_test_never_buys_more_than_one_share(monkeypatch: pytest.MonkeyPatch) -> None:

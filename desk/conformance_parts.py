@@ -93,7 +93,7 @@ SALE_ID = re.compile(r"conf[2589]")
 RUN_OF = re.compile(r"(\d{8})-\w*?conf\d([a-z]+\d+)-")  #: a run's own day and stamp in an order id
 
 
-ONE_SHARE_BUY = re.compile(r"(?:zoo_)?conf[134]")  #: the steps that buy one share
+ONE_SHARE_BUY = re.compile(r"(?:zoo_)?conf[14]")  #: the steps that buy one share
 
 
 def _died_buying(rows: list[dict[str, str]], symbol: str, today: date) -> list[Fill]:
@@ -119,10 +119,10 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as src:
-        written = {f.order_id for f in book.fills(root)}
-        every = [r for r in csv.DictReader(src) if r["order_id"] not in written]
+        every = list(csv.DictReader(src))
+    written = {f.order_id for f in book.fills(root)}
     if died := _died_buying(every, symbol, today):
-        return died
+        return [f for f in died if f.order_id not in written]
     rows = [r for r in every if r["event"] == "fill" and r["shares"]]
     own = [r for r in rows if "conf" in r["order_id"] and r["order_id"].endswith(f"-{symbol}")]
     runs = [m.groups() for r in own if (m := RUN_OF.search(r["order_id"]))]
@@ -145,7 +145,7 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
                     today,
                 )
             )
-    return kept
+    return [f for f in kept if f.order_id not in written]
 
 
 def unbooked(root: Path, account: paper.Account) -> dict[str, Decimal]:
@@ -167,8 +167,9 @@ def booked(
     known line that is in no book (unbooked) is booked to the order tests' own (RB-571). The tests'
     own fills still told (told), bought or sold, are taken where they come to exactly those shares,
     on a line the desk holds as well. Else, on a line no book holds, shares under a sell stop of
-    the door's own client are one stand-in fill at its level (the buy's price is no longer known),
-    or the run's own kept trail. Anything else, or a short, is left: the desk's check names it."""
+    the door's own client are one stand-in fill of that stop's buy, at its level (the buy's price is
+    no longer known), or the run's own kept trail. Anything else, or a short, is left: the desk's
+    check names it."""
     mine, desk = book.positions(root), book.positions(root.parent / DESK)
     seen = {f.execution_id for f in book.fills(root)}
     stops = [
@@ -203,7 +204,7 @@ def booked(
             book._record(root, kept)
             said.append(f"{symbol}: {gap} held, booked from this run's own kept fills")
             continue
-        name = f"{today:%Y%m%d}-conf0-{symbol}-orphan"
+        name = covers[0].ref.removesuffix("-stop") if covers else ""  #: the buy: booked once
         level = covers[0].level or Decimal(0) if covers else Decimal(0)
         stand = Fill(f"orphan-{today:%Y%m%d}-{symbol}", name, symbol, int(gap), level, today)
         book._record(root, real if whole else [stand])
