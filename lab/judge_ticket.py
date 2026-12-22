@@ -65,8 +65,11 @@ def _decided(
     return decision
 
 
-def _stopped(root: Path) -> str | None:
-    """Why the desk in `root` buys nothing now: a halt in force, or its last pre-flight a NO-GO."""
+def _stopped(root: Path, strategy: str) -> str | None:
+    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, a halt is
+    in force, or the last pre-flight is a NO-GO."""
+    if judge_catalogue.machinery_test(strategy):
+        return judge_catalogue.NOT_EVIDENCE
     if halts := halt.in_force(root):
         return f"a halt is in force: {halts[-1].why}"
     kept = root / PREFLIGHTS
@@ -86,7 +89,7 @@ def make(
     newest answer kept in `data` (`root` unless told) is a pass, sized as the desk sizes its own on
     each fund's share of the capital (fx: pounds per dollar); for one on paper trial, one share a
     line of that same order. Any other name is refused, and every name while buying is stopped."""
-    if why := _stopped(root):
+    if why := _stopped(root, strategy):
         raise ValueError(f"{strategy}: no paper ticket, {why}")
     data, funds = data or root, jb.funds()
     last = _last(door, funds)
