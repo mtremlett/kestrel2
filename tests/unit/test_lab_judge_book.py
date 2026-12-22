@@ -52,12 +52,16 @@ def _market(seed: int) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
 
 
 def _plain(
-    closes: NDArray[np.int64], held: NDArray[np.int64], hard: Hard | None = None
+    closes: NDArray[np.int64],
+    held: NDArray[np.int64],
+    hard: Hard | None = None,
+    opens: NDArray[np.int64] | None = None,
 ) -> list[int]:
     """The account worked by hand: shares as dictionaries, money as exact fractions of a pound; a
     unit's pounds each day at that day's rate, a shut market's last close, a split's new shares; a
     line is traded when what it is asked changed since it last could be, or it is 5 points of the
-    account, or a quarter of what it is asked, away from it."""
+    account, or a quarter of what it is asked, away from it. With `opens` a line that sat trades at
+    its open, or its close where it has none, and the day still ends at the closes."""
     shares: dict[int, int] = {}
     asked: dict[int, Fraction | int] = {}
     cash = Fraction(CAPITAL)
@@ -69,7 +73,11 @@ def _plain(
                 seen[i] = int(closes[day][i])
             shares[i] = shares.get(i, 0) * (1 if hard is None else int(hard.splits[day][i]))
         rate = {i: 1_000_000 if hard is None else int(hard.rates[day][i]) for i in seen}
-        px = {i: seen[i] * rate[i] // 1_000_000 for i in seen}
+        end = {i: seen[i] * rate[i] // 1_000_000 for i in seen}
+        px = dict(end)
+        for i in end:
+            if opens is not None and opens[day][i] and (hard is None or hard.open[day][i]):
+                px[i] = int(opens[day][i]) * rate[i] // 1_000_000
         worth = cash + sum(n * px.get(i, 0) for i, n in shares.items())
         for i in px:
             shut = hard is not None and not hard.open[day][i]
@@ -85,7 +93,7 @@ def _plain(
                 fee += (size * 5 / 10_000).quantize(1, ROUND_HALF_UP)
                 cash -= move + int(fee)
             shares[i] = want
-        out.append(int(cash + sum(n * px.get(i, 0) for i, n in shares.items())))
+        out.append(int(cash + sum(n * end.get(i, 0) for i, n in shares.items())))
     return out
 
 
@@ -137,11 +145,14 @@ def test_an_account_fully_invested_keeps_back_what_its_trades_cost_on_any_day() 
 
 
 def _book(
-    closes: NDArray[np.int64], held: NDArray[np.int64], hard: Hard | None = None
+    closes: NDArray[np.int64],
+    held: NDArray[np.int64],
+    hard: Hard | None = None,
+    how: judge_book.How | None = None,
 ) -> judge_book.Book:
-    """The book of the holdings, on the hard days if given."""
-    extra = (hard.rates, hard.open, hard.splits) if hard else ()
-    return judge_book.run(closes, held, CAPITAL, judge_book.Costs(), *extra)
+    """The book of the holdings, on the hard days if given, traded as `how` says."""
+    rates, sat, splits = (hard.rates, hard.open, hard.splits) if hard else (None, None, None)
+    return judge_book.run(closes, held, CAPITAL, judge_book.Costs(), rates, sat, splits, how)
 
 
 def test_the_book_is_right_across_currencies_holidays_splits_deaths_and_copies() -> None:
@@ -266,3 +277,72 @@ def test_drift_alone_never_takes_a_line_past_its_band_nor_the_account_past_the_w
     held = np.array([[5_000, 0], [5_000, 5_000]], dtype=np.int64)
     book = judge_book.run(closes, held, CAPITAL, judge_book.Costs(0, 0, 0))
     assert book.held[1] == (4_618, 5_450)  #: half of 10,900 pounds each
+
+
+def _priced(
+    opens: list[int], closes: list[int], asks: list[int], fixed: bool = False
+) -> judge_book.Book:
+    """One line's book without costs, traded at its opens and marked at its closes."""
+    grids = (np.array(row, dtype=np.int64)[:, None] for row in (opens, closes, asks))
+    fills, ends, held = grids
+    how = judge_book.How(fills, fixed)
+    return judge_book.run(ends, held, CAPITAL, judge_book.Costs(0, 0, 0), how=how)
+
+
+def test_a_decision_made_at_a_close_trades_at_the_next_open_and_the_day_ends_at_its_close() -> None:
+    """Half of 10,000 pounds bought at an open of 80p is 6,250 shares, worth 100p each at that
+    day's close, sold at the next open of 90p; a day with no open trades at its close. On 20
+    seeded markets, on easy and hard days, the book is the separate calculation's to the penny."""
+    book = _priced([100, 80, 90, 95], [100, 100, 120, 70], [0, 5_000, 0, 0])
+    assert book.held == ((0,), (6_250,), (0,), (0,))
+    assert book.equity == (1_000_000, 1_125_000, 1_062_500, 1_062_500)
+    none = _priced([0, 0, 90, 95], [100, 100, 120, 70], [0, 5_000, 0, 0])
+    assert none.held[1] == (5_000,) and none.equity[2] == 950_000
+    for seed in range(20):
+        closes, held = _market(seed)
+        rng = np.random.default_rng(1_000 + seed)
+        opens = (closes * rng.uniform(0.97, 1.03, closes.shape)).astype(np.int64)
+        opens[rng.random(closes.shape) < 0.01] = 0
+        for hard in (None, _hard(seed, closes)):
+            ends, days = (closes, None) if hard is None else hard
+            got = _book(ends, held, days, judge_book.How(opens))
+            assert list(got.equity) == _plain(ends, held, days, opens), seed
+
+
+def test_a_fill_at_the_open_sees_no_later_price_and_one_at_the_close_changes_nothing() -> None:
+    """Later prices, that same day's close among them, move no holding; fills that are the closes
+    give the book that says nothing of fills, on hard days too; `days` cuts the fills alike."""
+    closes, held = _market(3)
+    opens = closes + 1
+    later, how = closes.copy(), judge_book.How(opens)
+    later[150:] *= 3
+    first, second = (
+        judge_book.run(c, held, CAPITAL, judge_book.Costs(), how=how) for c in (closes, later)
+    )
+    assert first.held[:151] == second.held[:151] and first.equity[:150] == second.equity[:150]
+    ends, hard = _hard(3, closes)
+    said, today = _book(ends, held, hard, judge_book.How(ends)), _book(ends, held, hard)
+    assert (said.equity, said.held) == (today.equity, today.held)
+    part = slice(0, 100)
+    cut = judge_book.run(closes[part], held[part], CAPITAL, judge_book.Costs(), how=how.days(part))
+    assert cut.equity == first.equity[:100]
+    with pytest.raises(ValueError, match="one grid"):
+        judge_book.run(closes, held, CAPITAL, judge_book.Costs(), how=how.days(part))
+
+
+def test_a_fixed_sum_is_the_same_money_each_trade_and_never_touched_between() -> None:
+    """Half of the starting 10,000 pounds each trade: 5,000 shares at 100p, left alone as they
+    treble (the banded book trims), and again 5,000 pounds, not half of the grown account; when too
+    little is left for the whole sum it buys what the money pays for, and a line held is not cut
+    to pay for another."""
+    prices, asks = [100, 200, 300, 100, 100], [5_000, 5_000, 0, 5_000, 5_000]
+    fixed = _priced(prices, prices, asks, fixed=True)
+    assert [h[0] for h in fixed.held] == [5_000, 5_000, 0, 5_000, 5_000]
+    assert [h[0] for h in _priced(prices, prices, asks).held] == [5_000, 3_750, 0, 9_375, 9_375]
+    poor = _priced([100, 50, 100, 100], [100, 50, 100, 100], [10_000, 0, 10_000, 10_000], True)
+    assert [h[0] for h in poor.held] == [10_000, 0, 4_999, 4_999]  #: a penny kept back
+    closes = np.array([[100, 100], [50, 100], [50, 100]], dtype=np.int64)
+    held = np.array([[5_000, 0], [5_000, 5_000], [5_000, 5_000]], dtype=np.int64)
+    held[1:, 1] = 5_000
+    paid = judge_book.run(closes, held, CAPITAL, judge_book.Costs(), how=judge_book.How(None, True))
+    assert paid.held[1][0] == 5_000 and 4_900 < paid.held[1][1] < 5_000
