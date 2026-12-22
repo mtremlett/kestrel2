@@ -740,7 +740,8 @@ _BY_CLOSES = {"crash": _crash}  #: rungs the board asks by its own hand
 
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
-    strategy is refused, never answered for it."""
+    strategy is refused, never answered for it, and so is a registered rule on other days."""
+    judge_strategies.on_its_days(name, days)
     if rung.name in _BY_CLOSES:
         return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
     if rung.name not in RUNG_FILES:

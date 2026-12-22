@@ -206,30 +206,37 @@ REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), 
 ALL_HISTORY = " over its whole history"  #: a name's tail for that same rule's `whole`
 
 
-def _sound(name: str, rule: Decided, dated: bool = False) -> Decided:
-    """The rule on grids of its own that no later change reaches, or a refusal: its closes are whole
-    pence, its decisions and its fills one grid with them and no fill missing, it does not decide
-    at a close and trade earlier that day, and its days, told or asked for (`dated`), are one a
-    close, rising."""
-    if rule.closes.ndim != 2 or rule.closes.dtype != np.int64 or (rule.closes < 1).any():
-        raise ValueError(f"{name}: closes must be whole pence, a day by line: {rule.closes.shape}")
-    grids: dict[str, Grid | None] = {"decisions": rule.decided, "fills": None}
-    if rule.how is not None:
-        grids["fills"] = rule.how.fills
-    for what, grid in grids.items():
-        if grid is not None and grid.shape != rule.closes.shape:
-            raise ValueError(f"{name}: its {what} are {grid.shape}, the closes {rule.closes.shape}")
-    fills = grids["fills"]
-    if fills is not None and not (fills > 0).all():
-        day, line = np.argwhere(~(fills > 0))[0]
+def _whole_grids(name: str, rule: Decided) -> None:
+    """Refused unless the closes are whole pence, and the decisions and any fills whole numbers on
+    one grid with them, a fill for every line every day."""
+    fills = None if rule.how is None else rule.how.fills
+    closes = rule.closes
+    if closes.ndim != 2 or closes.dtype != np.int64 or (closes < 1).any():
+        raise ValueError(f"{name}: closes must be whole pence, a day by line: {closes.shape}")
+    for what, grid in (("decisions", rule.decided), ("fills", fills)):
+        if grid is not None and grid.shape != closes.shape:
+            raise ValueError(f"{name}: its {what} are {grid.shape}, the closes {closes.shape}")
+        if grid is not None and (grid.dtype != np.int64 or (grid < 0).any()):
+            raise ValueError(f"{name}: its {what} must be whole and none under nothing")
+    if fills is not None and (fills == 0).any():
+        day, line = np.argwhere(fills == 0)[0]
         raise ValueError(f"{name}: no fill for line {line} on its day {day}")
-    if rule.same_close and fills is not None:
-        raise ValueError(f"{name}: decided at a close, it cannot trade that day at another price")
-    if (rule.days or dated) and (
-        len(rule.days) != len(rule.closes) or list(rule.days) != sorted(set(rule.days))
-    ):
+
+
+def _sound(name: str, rule: Decided, dated: bool = False) -> Decided:
+    """The rule on grids of its own that no later change reaches, or a refusal: its grids are whole,
+    it does not decide at a close and trade earlier that day, it waits a session at least, and its
+    days, told or asked for (`dated`), are one a close, rising."""
+    _whole_grids(name, rule)
+    how, days = rule.how, rule.days
+    if how is not None and how.fills is not None:
+        if rule.same_close:
+            raise ValueError(f"{name}: decided at a close, it cannot trade that day at another")
+        how = replace(how, fills=how.fills.copy())
+    if rule.warm < 1:
+        raise ValueError(f"{name}: no rule decides after {rule.warm} sessions")
+    if (days or dated) and (len(days) != len(rule.closes) or list(days) != sorted(set(days))):
         raise ValueError(f"{name}: needs its sessions' own days, one a close, rising")
-    how = rule.how if rule.how is None or fills is None else replace(rule.how, fills=fills.copy())
     return rule._replace(closes=rule.closes.copy(), decided=rule.decided.copy(), how=how)
 
 
@@ -244,7 +251,8 @@ def _one_rule(name: str, rule: Decided, whole: Decided) -> None:
     if (
         not all(np.array_equal(a, b) for a, b in zip(ours, theirs, strict=True))
         or rule.same_close != whole.same_close
-        or (rule.days and rule.days != whole.days[before:])
+        or rule.days != whole.days[before:]
+        or whole.whole is not None
         or rule.warm != max(1, whole.warm - before)
     ):
         raise ValueError(f"{name}: its whole history is not the same rule over the days before")
@@ -253,10 +261,12 @@ def _one_rule(name: str, rule: Decided, whole: Decided) -> None:
 def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     """Keep one rule's decisions beside the closes they were made on, and how it `trades`
     (`Decided`'s own names); the rule asked before it is forgotten, so no answer outlives its own
-    judging."""
+    judging. The grid's last line is the cash fund, as the ten kinds' is: `Holdings.own_book` pays
+    idle money its gain."""
     if name in THE_FOUR:
         raise ValueError(f"{name}: one of the four decides for itself and is never registered")
-    rule = _sound(name, Decided(closes, decided, **trades))
+    told = Decided(closes, decided, **trades)
+    rule = _sound(name, told, dated=told.whole is not None)
     if rule.whole is not None:
         whole = _sound(name + ALL_HISTORY, rule.whole, dated=True)
         _one_rule(name, rule, whole)
@@ -265,6 +275,14 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     REGISTERED[name] = rule
     if rule.whole is not None:
         REGISTERED[name + ALL_HISTORY] = rule.whole
+
+
+def on_its_days(name: str, days: tuple[date, ...]) -> None:
+    """Refused when a registered rule that told its days is asked on others: its crashes are found
+    by them."""
+    rule = REGISTERED.get(name)
+    if rule is not None and rule.days and rule.days != days:
+        raise ValueError(f"{name}: decided on other days than the {len(days)} it is asked on")
 
 
 def _registered(name: str, closes: Grid) -> Grid:

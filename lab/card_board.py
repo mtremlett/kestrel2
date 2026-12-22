@@ -63,12 +63,13 @@ class Fed:
 
     def trades(self) -> dict[str, Any]:
         """How it trades, by the names `judge_strategies.Decided` has for it."""
-        return {"same_close": self.same_close, "how": self.how, "warm": self.warm}
+        told = {"same_close": self.same_close, "how": self.how, "warm": self.warm}
+        return told | {"days": self.days}
 
     def register(self, name: str) -> None:
         """Put the row where every rung reads the strategy judged, its whole history beside."""
         whole = self.whole and judge_strategies.Decided(
-            self.whole.closes, self.whole.decided, **self.whole.trades(), days=self.whole.days
+            self.whole.closes, self.whole.decided, **self.whole.trades()
         )
         judge_strategies.register(name, self.closes, self.decided, **self.trades(), whole=whole)
 
