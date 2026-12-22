@@ -17,7 +17,7 @@ from test_lab_rung import POUND, SHAPE, TEN_K, _bars
 from desk import strategy
 from desk.lines import LINES
 from desk.store import Bar
-from lab import cell, grid, published, published_spec, published_tables, rulebook, rung, trawl
+from lab import cell, grid, published, published_spec, published_tables, rulebook, rung, transfer
 from lab.cell import Cell
 from lab.published import Published
 
@@ -188,7 +188,7 @@ def test_a_ratio_rules_proof_is_handed_a_feed_of_ones(monkeypatch: pytest.Monkey
 
 def test_every_ranged_row_of_the_grid_is_proven_on_its_worked_trades() -> None:
     specs = rulebook.specs()
-    ranged = [n for n in trawl.daily_rows(specs) if specs[n].ranges]
+    ranged = [n for n in transfer.daily_rows(specs) if specs[n].ranges]
     failed = []
     for name in ranged:
         try:

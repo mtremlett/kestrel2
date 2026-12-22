@@ -47,7 +47,6 @@ from lab import (
     rulebook,
     rung,
     sweep,
-    trawl,
 )
 from lab.batch import Bars, Failed
 from lab.cell import Cell
@@ -55,7 +54,7 @@ from lab.plateau import Grid, Setting
 from lab.published_epon import EPONYMOUS_PUBLISHED
 from lab.reproduce import Reproduction
 from lab.rung import Rates, Verdict
-from lab.spec import Spec
+from lab.spec import Reads, Spec
 from lab.universe import UNIVERSE, WATCHLIST
 
 LABEL = "PRE-REVIEW"
@@ -122,11 +121,18 @@ def families() -> tuple[Family, ...]:
     return tuple(made)
 
 
+def daily_rows(book: Mapping[str, Spec]) -> dict[str, Spec]:
+    """The book's rows the one daily door names and that read their own line's prices; a rule on
+    other bars (a ratio, a breadth) is never run or counted on share prices."""
+    door = rulebook.daily()
+    return {n: s for n, s in book.items() if s.name in door and s.reads is Reads.OWN}
+
+
 def _gridded() -> dict[str, Mapping[tuple[str, str], Any]]:
     """Each daily catalogue row with settings, its chain grid; an order rule is no chain grid."""
     book = rulebook.specs()
     gridded = {}
-    for name, row in trawl.daily_rows(book).items():  # own prices only: never a ratio on shares
+    for name, row in daily_rows(book).items():  # own prices only: never a ratio on shares
         if grid := (rulebook.ranges(row) if not row.order and name not in STRATEGIES else {}):
             gridded[name] = grid
     return gridded

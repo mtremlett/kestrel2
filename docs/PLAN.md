@@ -1908,13 +1908,13 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       {id: grid-judge-worlds-crash; outcome: ag; evidence: his-2026-12-13, LAD-01; after: grid-judge-crash-read, grid-judge-worlds-market; files: lab/worlds.py, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_worlds.py::test_a_planted_crash_costs_what_it_was_asked_to_and_a_late_strategy_holds_nothing_in_it}
 
 - [x] **The trawl's board step pools each line into every setting's book and lets the line's results go, keeping only where its journal is**
-      {id: grid-trawl-board-pools-line-by-line; outcome: ag; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_step_keeps_only_each_lines_journal_path_after_pooling_it}
+      {id: grid-trawl-board-pools-line-by-line; outcome: ag; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The trawl's board is written from the winners' lines read back from their journals, the same file as before**
-      {id: grid-trawl-board-rereads-winners; outcome: ag; evidence: job-trawl; after: grid-trawl-board-pools-line-by-line; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_read_back_from_the_winners_journals_is_the_same_file}
+      {id: grid-trawl-board-rereads-winners; outcome: ag; evidence: job-trawl; after: grid-trawl-board-pools-line-by-line; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **Twenty strategies each keep a pretend account of their own on his tickers, shown on one board each day**
       {id: grid-twenty-shadow-books; outcome: ag; evidence: his-2026-12-13, STR-05; after: rungs-judge-power-curve-deleted; files: lab/shadow.py, manifest/grid.toml, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_twenty_strategies_each_keep_their_own_account_and_no_order_leaves_the_machine}
 - [x] **The grid's pooled row is judged by the ladder's five checks, never by a stricter bar of its own** (LAD-03)
-      {id: grid-pooled-row-by-the-five-checks; outcome: ag; evidence: his-2026-12-12; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_planted_edge_wins_pooled_by_the_five_checks_and_no_edge_never_does}
+      {id: grid-pooled-row-by-the-five-checks; outcome: ag; evidence: his-2026-12-12; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The catalogue may be a folder of files, one a set, so two lanes adding strategies never edit the same one**
       {id: grid-catalogue-reads-a-folder; outcome: ag; evidence: his-2026-12-12; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_catalogue_is_read_from_every_file_of_its_folder_and_a_row_named_twice_is_refused}
 - [x] **The transfer study fits on his held lines, so its pass can finish**
@@ -1978,18 +1978,18 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-trawl-combos; files: lab/presets.py, tests/unit/test_lab_presets.py; after: grid-trawl-presets, rungs-trawl-combo-spec; waits: 2026-12-03; check: tests/unit/test_lab_presets.py::test_combos_are_three_to_five_filters_under_the_budget}
 - [x] TRAWL, the pass: `python -m lab.trawl <preset>` runs every row of the spec book at its preset's (#2981; remains: stop overlays have no run of their own, non-daily spans wait on the cell reading Timed bars)
       (LAD-12, BT-08, BT-04). Gate: a two-row, two-line fixture pass enters every setting as a trial before
-      {id: grid-trawl-pass; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-cell-span, grid-trawl-presets; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_enters_every_setting_as_a_trial_before_it_runs}
+      {id: grid-trawl-pass; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-cell-span, grid-trawl-presets; waits: 2026-12-03}
 - [x] TRAWL, progress and ETA: (#3001; remains: runner ops restart the grid week job, outside the claim) each pass logs cells done, cells per second, and the hours left for each
       only if exhaustive needs more than a weekend on the CPU (LAD-10). Gate: a fixture pass
-      {id: grid-trawl-eta; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl.py::test_a_pass_reports_cells_per_second_and_its_eta}
+      {id: grid-trawl-eta; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-pass; waits: 2026-12-03}
 - [x] TRAWL, the board, ticker by ticker: (#2994; remains: callers feeding a pass's journals into surfaces, folds and the engine re-run) `lab/trawl_board.py` reads a pass's cells. Each is judged after
       engine and must match. The board writes `trawl-winners.json` for the ladder (BT-10, LAD-04, LAD-08,
       BT-08, B2). Gate: a planted lone peak is refused, its plateau's centre wins
-      {id: grid-trawl-board; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-pass; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_lone_peak_is_never_a_winner_and_the_plateau_centre_is}
+      {id: grid-trawl-board; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-pass; waits: 2026-12-03}
 - [x] TRAWL, the board, generic: (#3013; remains: a caller must pass a walk, the engine re-run on the pooled surface and the whole family count) one setting per rule and span judged on all its lines pooled, one Sharpe
       for the rule over its universe (LAD-03), beside the ticker-specific winners, each kind labelled
       (STR-20). Gate: a setting that wins on one line only is ticker-specific, never generic
-      {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_trawl_board.py::test_a_setting_winning_on_one_line_is_never_generic}
+      {id: grid-trawl-generic; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; after: grid-trawl-board; waits: 2026-12-03}
 - [x] TRAWL, auto-tune to 95%: the workers' memory ceiling is 95% of the PC's memory, and every core works at
       {id: grid-trawl-tune95; files: lab/tune.py, tests/unit/test_lab_tune.py; waits: 2026-12-03; check: tests/unit/test_lab_tune.py::test_the_ceiling_is_95_percent_and_load_never_stops_the_pass}
 - [x] His 22 held lines on the grid (O157, O158 b): the grid's specs take each of his 22 held lines by every daily
@@ -2000,9 +2000,9 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **The transfer study names its day, code and run**
       {id: grid-transfer-dated; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen}
 - [x] **A finished trawl pass reads back as each row's surface on each line** (LAD-04)
-      {id: grid-trawl-surfaces; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_finished_pass_reads_back_as_each_rows_surface_on_each_line}
+      {id: grid-trawl-surfaces; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The trawl pass writes the board the ladder reads**
-      {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces; check: tests/unit/test_lab_trawl.py::test_a_finished_pass_writes_the_board_the_ladder_reads}
+      {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces}
 
 - [x] The chain turns every line of EPON's table into variants, not just the desk's 22, so one research line never stops
       {id: grid-chain-research-lines; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set}
@@ -2011,7 +2011,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       catalogue-only row on every `rules()` call and `rule()` (:106) calls `rules()`; `rule('connors_double_7') is
       {id: grid-rulebook-one-class; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_catalogue_rule_asked_twice_is_one_class_read_once}
 - [x] The trawl's board reads each line's journal once for all its rows, not once per row (speed-up, pattern 26):
-      {id: grid-board-journal-once; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_reads_each_lines_journal_once_whatever_its_rows}
+      {id: grid-board-journal-once; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py}
 - [x] A transfer score that could not be judged keeps its reason in words in the study, never a bare NONE (pattern 10):
       {id: grid-transfer-says-why; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_score_that_could_not_be_judged_keeps_its_reason_in_words}
 - [x] The pass sizes its spare threads by the desk's one UK clock, not its own sum for summer time (canon B3, pattern 8):
@@ -2026,7 +2026,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **A cell's key takes in the rates it was priced with**
       {id: grid-key-holds-rates; after: grid-same-day-nights; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_cells_key_changes_with_the_rates_it_was_priced_with}
 - [x] **The trawl's board holds each rule's generic setting** (LAD-03 STR-20)
-      {id: grid-board-writes-generic; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_holds_each_rows_generic_setting_beside_its_lines}
+      {id: grid-board-writes-generic; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A kept journal row is read back by the batch alone**
       {id: grid-batch-record-door; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_row_reads_back_as_the_record_its_cell_ran}
 - [x] **The transfer study fits each catalogue row's settings**
@@ -2036,45 +2036,45 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **The fast grid is driven at its edges**
       {id: grid-parity-edge-series; files: lab/grid.py, tests/unit/test_lab_grid.py; check: tests/unit/test_lab_grid.py::test_on_flat_runs_and_huge_prices_the_grid_holds_what_the_desk_holds_or_refuses}
 - [x] **The board reads a pass one way**
-      {id: grid-board-reads-batch-door; after: grid-batch-record-door; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_kept_cell_reads_back_on_the_board_as_the_batch_ran_it}
+      {id: grid-board-reads-batch-door; after: grid-batch-record-door; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **A pass that dies still leaves its line**
       {id: grid-tune-logs-failed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_that_raises_still_logs_its_line_and_its_error}
 - [x] **The chain's report counts its own variants**
       {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
 - [x] **The trawl takes only the rows the one daily door hands it**
-      {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_five_minute_rule_never_enters_the_trawls_daily_plan}
+      {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A journal names a cell's timeframe, so an hourly result is never a daily one** (BT-04 LAD-13)
       {id: grid-journal-names-span; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_daily_and_an_hourly_cell_of_one_rule_are_two_journal_rows}
 - [x] **A variant asked by name is one class, its book read once**
       {id: grid-rulebook-variant-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_a_thousand_asks_for_a_variant_read_the_book_once_and_give_one_class}
 - [x] **The trawl plans its pass once**
-      {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_runs_the_plan_it_is_handed_made_once}
+      {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A worker loads the cell in a fraction of a second**
       {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
 - [x] **The chain takes only the rows the one daily door hands it**
       {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_five_minute_row_is_never_chained}
 - [x] **A board refused for a pair written twice names that pair**
-      {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_with_a_pair_twice_is_refused_naming_that_pair}
+      {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The rulebook builds a row's rule by the row's own maker**
       {id: grid-rulebook-made-by-spec; after: rungs-spec-declares-span; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_the_daily_door_leaves_out_a_row_on_five_minute_bars}
 - [x] **The transfer study scores each setting on each line once**
       {id: grid-transfer-scores-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_setting_on_each_line_once}
 - [x] **A line whose worker died never stops the trawl's board**
-      {id: grid-board-past-died-line; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_line_whose_worker_died_is_a_named_fault_and_the_board_is_written}
+      {id: grid-board-past-died-line; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A worker holds one line's prices at a time, never every line it has met**
       {id: grid-cell-memo-one-line; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_data_memo_holds_only_the_last_lines_bars}
 - [x] **The board for the whole store is written in seconds**
-      {id: grid-board-counts-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_board_of_a_hundred_thousand_pairs_is_written_in_seconds}
+      {id: grid-board-counts-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The trawl's board proves each rule once, not once per line**
-      {id: grid-board-proves-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_asks_each_rows_proof_once_whatever_its_lines}
+      {id: grid-board-proves-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **The transfer study reads each line's bars and journal once**
       {id: grid-transfer-line-once; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_asks_each_line_once_for_all_its_settings}
 - [x] **The trawl never runs a ratio row on share prices**
-      {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_ratio_or_breadth_row_never_enters_the_trawls_plan}
+      {id: grid-trawl-own-prices-only; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A transfer row names how many settings its fit was picked from**
       {id: grid-transfer-names-its-trials; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_fitted_row_names_how_many_settings_it_was_picked_from}
 - [x] **The board chooses each line's plateau once**
-      {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_lines_winner_chooses_its_plateau_once}
+      {id: grid-board-chooses-once; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **A line's prices are made once for the desk's five rules, never once per rule**
       {id: grid-cell-prices-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_lines_prices_are_made_once_for_all_five_rules}
 - [x] **A pass killed outright is named by the next pass, never left silent**
@@ -2090,7 +2090,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **A chain cut off before its page is chained again, never read as done**
       {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
 - [x] **The board never judges a cell kept under other code**
-      {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_cell_kept_under_other_code_is_named_never_judged}
+      {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **A changed pinned dependency changes every cell's code version** (BT-04)
       {id: grid-code-version-pins; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_a_changed_pinned_dependency_changes_the_code_version}
 - [x] **Two passes never share the PC at once**
@@ -2104,9 +2104,9 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **A set's chain names the code that made it**
       {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
 - [x] **The trawl's board names the code that made it**
-      {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_the_board_names_the_code_that_made_it}
+      {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The generic row of a rule the first rung cannot judge says so**
-      {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_generic_row_of_a_rule_the_first_rung_cannot_judge_names_why}
+      {id: grid-generic-names-unproven; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A garbled line in a pass's journal is refused naming the journal and its line**
       {id: grid-batch-garbled-line-named; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_garbled_journal_line_is_refused_naming_the_journal_and_its_line}
 - [x] **A held-lines pass refused because the folder is taken names the pass that holds it**
@@ -2116,17 +2116,17 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **The transfer study fits on all 23 of his held lines, his London ones too**
       {id: grid-transfer-lines-from-history; outcome: ag; evidence: ladder-transfer-2026-12-11-run-3bf0babe, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; after: grid-transfer-published-rules-only; check: tests/unit/test_lab_transfer.py::test_the_study_takes_his_held_lines_from_the_history_database_never_the_csv_folder}
 - [x] **The trawl asks his held lines and its rules' declared lines only, so its first pass can finish and set TRAWL has a board to judge**
-      {id: grid-trawl-held-lines; outcome: ag; evidence: his-2026-12-10, LAD-04; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_asks_the_declared_lines_and_his_held_lines_only}
+      {id: grid-trawl-held-lines; outcome: ag; evidence: his-2026-12-10, LAD-04; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **The transfer study names each of his held lines it could not fit on, never drops it silently**
       {id: grid-transfer-names-unheld-fit-lines; outcome: ag; evidence: ladder-transfer-2026-12-12-run-188333c1, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_held_line_the_store_lacks_is_named_in_the_study_never_dropped}
 - [x] **Every setting of the full grid is run under each of three stops, on every ticker it tries, not only counted under them** (BT-08)
-      {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_every_stop_a_setting_is_counted_under_is_run}
+      {id: grid-trawl-runs-its-stops; outcome: ag; evidence: his-2026-12-12, LAD-12; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The full grid is run on every ticker the store holds, and a setting is judged on all of them together**
-      {id: grid-trawl-every-ticker; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_the_trawl_takes_every_held_line_a_share_a_pass_and_pools_its_verdict}
+      {id: grid-trawl-every-ticker; outcome: ag; evidence: his-2026-12-12; after: grid-trawl-runs-its-stops; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The search a winner came from is run again on shuffled history**
       {id: grid-search-shuffled; outcome: ag; evidence: his-2026-12-12; files: lab/shuffled_search.py, manifest/grid.toml, tests/unit/test_lab_shuffled_search.py; check: tests/unit/test_lab_shuffled_search.py::test_a_search_over_noise_is_matched_often_and_a_planted_edge_hardly_ever}
 - [x] **The board says beside each winner how often luck's search did as well**
-      {id: grid-board-says-lucks-search; outcome: ag; evidence: his-2026-12-12; after: grid-search-shuffled; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_only_a_winner_is_given_its_share_of_shuffled_searches_and_no_answer_moves}
+      {id: grid-board-says-lucks-search; outcome: ag; evidence: his-2026-12-12; after: grid-search-shuffled; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py}
 - [x] **A cell can hold a short-term rule: the two intraday rules' names are known to it on an intraday span, and only there**
       {id: grid-cell-takes-intraday-names; outcome: ag; evidence: his-2026-12-12, LAD-01; files: lab/intraday_names.py, lab/cell.py, manifest/grid.toml, tests/unit/test_lab_intraday_names.py; check: tests/unit/test_lab_intraday_names.py::test_a_cell_takes_an_intraday_rules_name_on_an_intraday_span_and_only_there}
 - [x] **The chain widens only the rules their set did not fail**
@@ -2149,7 +2149,7 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **Strategies that pass are combined into one book weighted by how much each moves and how little they move together, and the book is judged by the same ladder**
       {id: grid-passing-strategies-one-book; outcome: ag; evidence: his-2026-12-17; files: lab/judge_together.py, tests/unit/test_lab_judge_together.py; check: tests/unit/test_lab_judge_together.py::test_two_weak_uncorrelated_edges_judge_better_as_one_book_than_either}
 - [x] **The trawl's board pools each setting as running totals and its daily book, and asks the luck test from them, so the pool holds no line's trades**
-      {id: grid-trawl-pool-running-totals; outcome: ag; evidence: job-trawl; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl_board.py::test_a_settings_pool_gives_the_boards_figures_from_running_totals_and_stays_one_size}
+      {id: grid-trawl-pool-running-totals; outcome: ag; evidence: job-trawl; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The eight strategies are one closed list, and a ninth, or a changed setting, is counted as one more trial before it is judged**
       {id: grid-judge-eight-closed-list; outcome: ag; evidence: his-2026-12-13, LAD-01; files: lab/judge_strategies.py, tests/unit/test_lab_judge_strategies.py; check: tests/unit/test_lab_judge_strategies.py::test_the_eight_are_one_closed_list_and_a_ninth_raises_the_count}
 - [x] **A check's unit tests run in sixteen shares, balanced on the seconds main measured, so GitHub's whole check ends in about three minutes**
@@ -2171,13 +2171,13 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **The Supertrend rule for the leveraged lines is written as two plain holdings: one that enters only above the 200-bar average and leaves by a chandelier, and the plain flip beside it**
       {id: grid-shadow-supertrend-two-holdings-recut; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: lab/shadow_supertrend.py, manifest/grid.toml, tests/unit/test_lab_shadow_supertrend.py; check: tests/unit/test_lab_shadow_supertrend.py::test_a_rise_is_held_by_both_a_fall_by_neither_and_a_bounce_in_a_fall_by_the_plain_flip_alone}
 - [x] **The trawl's board uses the same memory for twelve lines as for eighteen, so a pass over every held line ends in a written board**
-      {id: grid-trawl-board-flat-past-ten-lines; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_the_boards_peak_memory_is_the_same_for_twelve_lines_as_for_eighteen}
+      {id: grid-trawl-board-flat-past-ten-lines; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The Supertrend rule for the leveraged lines is written as two plain holdings: one that enters only above the 200-bar average and leaves by a chandelier, and the plain flip beside it**
       {id: grid-shadow-supertrend-two-holdings-held; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: lab/shadow_supertrend.py, manifest/grid.toml, tests/unit/test_lab_shadow_supertrend.py; check: tests/unit/test_lab_shadow_supertrend.py::test_a_rise_is_held_by_both_a_fall_by_neither_and_a_bounce_in_a_fall_by_the_plain_flip_alone}
 - [x] **Each of the two Supertrend holdings keeps its own pretend £5,000 account on a leveraged line, filled at the next bar's open with every cost taken**
       {id: grid-shadow-supertrend-accounts; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: lab/shadow_supertrend.py, tests/unit/test_lab_shadow_supertrend.py; check: tests/unit/test_lab_shadow_supertrend.py::test_each_supertrend_holding_keeps_its_own_pretend_account_filled_at_the_next_open_with_every_cost}
 - [x] **The trawl's board judges each kept cell once and works out each setting's spread in the same pass, so a whole trawl's board step does half the judging it does today**
-      {id: grid-trawl-board-judges-each-cell-once; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py; check: tests/unit/test_lab_trawl.py::test_the_board_judges_each_kept_cell_once_and_pools_its_spread_from_running_totals}
+      {id: grid-trawl-board-judges-each-cell-once; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The nightly shadow board lists both Supertrend books on every studied leveraged line, kept on its stored hour bars**
       {id: grid-shadow-board-lists-supertrend-books; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/shadow.py, lab/shadow_supertrend.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_the_days_board_lists_both_supertrend_books_on_each_studied_leveraged_line_from_its_hour_bars}
 - [x] **A studied line whose hour bars stop before the day is named as left out, and every other line's Supertrend books still show**
@@ -2187,27 +2187,27 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **Each week five of the fifty shadow rules are named as the ones on one-share paper orders, and ten weeks name all fifty, each once**
       {id: grid-shadow-five-rotate-weekly-recut; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: lab/shadow.py, tests/unit/test_lab_shadow.py; check: tests/unit/test_lab_shadow.py::test_five_of_the_fifty_take_one_share_paper_orders_each_week_and_ten_weeks_take_every_one_once}
 - [x] **The wide search's board step says, line by line, how long it spent judging, pooling and shuffling, so its hours can be found and cut**
-      {id: grid-trawl-board-says-its-time; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_board_step_says_each_lines_seconds_of_judging_pooling_and_shuffling}
+      {id: grid-trawl-board-says-its-time; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **The wide search says when its planning begins and ends, so hours spent before the first cell are seen and not mistaken for a dead run**
-      {id: grid-trawl-planning-says-where-it-is; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_pass_says_on_stderr_when_planning_begins_and_ends_before_any_worker_starts}
+      {id: grid-trawl-planning-says-where-it-is; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **Each night every strategy is asked for its signals, and one that fires nothing or crashes three nights running is red by name**
       {id: grid-nightly-emission-smoke; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, manifest/grid.toml, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_a_strategy_silent_or_crashing_three_nights_running_is_red_by_name}
 - [x] **The wide search's board says how many it refused for each cause, so hundreds refused for one reason are seen at once**
-      {id: grid-trawl-board-counts-its-causes; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_say_how_many_were_refused_by_each_cause}
+      {id: grid-trawl-board-counts-its-causes; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **The nightly strategy check is run by one command on the stored daily prices, and names the silent, the crashed and the red**
       {id: grid-nightly-emission-on-stored-prices; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/emission.py, tests/unit/test_lab_emission.py; check: tests/unit/test_lab_emission.py::test_the_nights_command_asks_every_daily_rule_on_stored_prices_and_names_the_red}
 - [x] **A trading rule written outside the places strategies live is found and named**
       {id: grid-no-rule-outside-its-home; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_no_trading_rule_is_written_outside_the_places_strategies_live}
 - [x] **The wide search's board says why the first rung cannot judge a rule, so hundreds of refusals show their cause**
-      {id: grid-trawl-board-names-why-unjudged; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_the_boards_counts_name_why_the_first_rung_cannot_judge}
+      {id: grid-trawl-board-names-why-unjudged; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A wide search's board step stopped part-way takes up at the line it reached, so hours of judging are never done twice**
-      {id: grid-trawl-board-takes-up-where-stopped; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, lab/trawl_resume.py, manifest/grid.toml, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_board_stopped_part_way_takes_up_at_the_line_it_reached}
+      {id: grid-trawl-board-takes-up-where-stopped; outcome: ag; goal: AG; evidence: job-trawl; files: lab/trawl.py, lab/trawl_resume.py, manifest/grid.toml, tests/unit/test_lab_trawl.py}
 - [x] **The grid's weekly log says which version of the code each pass ran on, so a kept result can be traced to the code that made it**
       {id: grid-pass-log-names-its-code; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_the_weeks_log_names_the_commit_each_pass_ran_on}
 - [x] **No test file is bigger than one share of GitHub's check: a file heavier than a share is split by its tests across the shares, so the slowest share stops setting the whole check's time**
       {id: grid-check-heavy-file-split-by-tests; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: check.py, tests/unit/test_check.py; check: tests/unit/test_check.py::test_a_file_heavier_than_a_share_is_split_by_its_tests_so_no_share_runs_a_quarter_over_the_mean}
 - [x] **A wide search's winner is believed only when it beats simply holding its own line by Hansen's test, otherwise it is refused by name, written in the room the old variant maker frees**
-      {id: grid-trawl-winner-beats-holding-recut; outcome: ag; goal: AG; evidence: his-2026-12-17; after: grid-sweep-pass-calls-no-variant-maker; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py; check: tests/unit/test_lab_trawl.py::test_a_board_winner_that_does_not_beat_holding_its_line_by_hansens_test_is_refused}
+      {id: grid-trawl-winner-beats-holding-recut; outcome: ag; goal: AG; evidence: his-2026-12-17; after: grid-sweep-pass-calls-no-variant-maker; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py}
 - [x] **The grid's daily pass builds no variants for the stopped old ladder; the variant maker stays only for the ladder sets and the tests that still use it**
       {id: grid-sweep-pass-calls-no-variant-maker; outcome: ag; goal: enabler; evidence: his-2026-12-17; files: lab/sweep.py, tests/unit/test_lab_sweep.py; check: tests/unit/test_lab_sweep.py::test_a_grid_pass_calls_no_variant_maker_and_still_writes_its_count}
 - [x] **Each strategy its author ran at month-end, given its days, changes what it holds only at a month's turn**
@@ -2219,13 +2219,13 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **Every strategy in the book that crashes or never buys on planted prices is named, with its error or "never bought", so a dead strategy is seen before it is judged or traded** (STR-08)
       {id: grid-every-rule-fires-or-is-named; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_each_rule_that_crashes_or_never_buys_on_planted_bars_is_named_and_no_other}
 - [x] **Each winner of the wide search has its own trades made again from its line's stored prices, exactly as its search cell made them, so its daily account can be built and judged on the new ladder**
-      {id: grid-trawl-winner-own-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_trades.py, manifest/grid.toml, tests/unit/test_lab_trawl_trades.py; check: tests/unit/test_lab_trawl_trades.py::test_a_trawl_winners_own_trades_are_made_from_its_lines_stored_prices_as_its_cell_made_them}
+      {id: grid-trawl-winner-own-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_trades.py, manifest/grid.toml, tests/unit/test_lab_trawl_trades.py}
 - [x] **Each winner of the wide search gets a daily account made from its own trades on its line's stored prices, so the new ladder can judge a real winner and not only a planted one**
-      {id: grid-trawl-winner-book-from-its-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_books.py, manifest/grid.toml, tests/unit/test_lab_trawl_books.py; check: tests/unit/test_lab_trawl_books.py::test_a_trawl_winners_trades_become_its_daily_book_held_from_each_buy_to_its_sale_with_the_named_crashes}
+      {id: grid-trawl-winner-book-from-its-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_books.py, manifest/grid.toml, tests/unit/test_lab_trawl_books.py}
 - [x] **Each winner of the wide search has its own trades read back from that search's kept results, so its daily account can be made from what it really did**
-      {id: grid-trawl-winner-trades-read-back; outcome: ag; goal: AG; files: lab/trawl_trades.py, manifest/grid.toml, tests/unit/test_lab_trawl_trades.py; evidence: his-2026-12-19; check: tests/unit/test_lab_trawl_trades.py::test_a_winners_trades_are_read_from_its_own_kept_cell_at_the_boards_code_and_none_is_refused}
+      {id: grid-trawl-winner-trades-read-back; outcome: ag; goal: AG; files: lab/trawl_trades.py, manifest/grid.toml, tests/unit/test_lab_trawl_trades.py; evidence: his-2026-12-19}
 - [x] **Each winner of the wide search is given its answer by the new ladder, made from the trades its search really kept and its line's stored prices, and a winner that cannot be read is named while the others are still judged**
-      {id: grid-trawl-winners-judged-from-their-kept-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_judged.py, manifest/grid.toml, tests/unit/test_lab_trawl_judged.py; check: tests/unit/test_lab_trawl_judged.py::test_each_trawl_winner_is_judged_from_its_own_kept_trades_and_one_unread_is_named}
+      {id: grid-trawl-winners-judged-from-their-kept-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_judged.py, manifest/grid.toml, tests/unit/test_lab_trawl_judged.py}
 
 ### The rungs lane's book
 
@@ -2535,7 +2535,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-spec-declares-span; after: money-five-minute-bar; files: lab/spec.py, lab/variants.py, tests/unit/test_lab_spec.py, tests/unit/test_lab_variants.py; check: tests/unit/test_lab_spec.py::test_a_row_naming_five_minute_bars_makes_a_rule_declaring_them}
       {id: rungs-trawl-combo-spec; files: lab/spec.py, tests/unit/test_lab_spec.py; after: rungs-trawl-range-form; waits: 2026-12-03; check: tests/unit/test_lab_spec.py::test_a_row_of_three_filters_buys_only_when_all_hold}
       {id: rungs-trawl-mtf; files: lab/block_daily.py, lab/blocks.py, lab/fast.py, lab/catalogue.toml, tests/unit/test_lab_block_daily.py; after: rungs-trawl-bars-span, rungs-trawl-block-ema; waits: 2026-12-03; check: tests/unit/test_lab_block_daily.py::test_an_hour_never_reads_its_own_days_close}
-      {id: rungs-trawl-ladder-set; files: lab/ladder_set_trawl.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_set_trawl.py; after: grid-trawl-board; waits: 2026-12-03; check: tests/unit/test_lab_ladder_set_trawl.py::test_a_trawl_winner_enters_the_ladder_with_its_trial_count}
+      {id: rungs-trawl-ladder-set; files: lab/ladder_set_trawl.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_set_trawl.py; after: grid-trawl-board; waits: 2026-12-03}
 - [x] **HAND SIGNALS, the levels**
       {id: rungs-hand-levels; files: lab/hand_signals.py, tests/unit/test_lab_hand_signals.py, lab/stop_rules.py, manifest/rungs.toml; check: tests/unit/test_lab_hand_signals.py::test_a_buy_names_its_stop_and_three_targets_by_its_atr}
 - [x] **HAND SIGNALS, the door**
