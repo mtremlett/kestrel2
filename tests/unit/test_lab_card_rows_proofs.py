@@ -57,6 +57,8 @@ def test_each_row_trades_its_cards_own_fund_and_vti_never_stands_for_spy() -> No
     named |= dict.fromkeys(["g724", "g2343", "g2344", "g2715"], ["GLD"]) | {"g2389": ["IEF"]}
     named |= dict.fromkeys(["g1543", "T5-3"], ["SPY", "EFA", "IEF", "DBC", "IYR"])
     named |= {"g1405": ["SPY", "GLD"]}
+    named |= {"g2346": ["GLD"], "g3473b": ["EEM"]} | dict.fromkeys(["g2390", "g673"], ["TLT"])
+    named |= dict.fromkeys(["g2706", "g3053"], ["SPY"])
     assert {card: funds[card] for card in named} == named
 
 
