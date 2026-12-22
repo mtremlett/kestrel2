@@ -83,7 +83,8 @@ def test_a_next_open_line_is_charged_its_fall_from_its_own_fill_to_its_own_sale(
 
 
 def test_a_next_open_line_held_on_through_a_fall_from_close_to_close_is_refused() -> None:
-    """Opens that jump back up each morning hide no fall a held line's closes truly had."""
+    """Opens that never move hide no fall a held line's closes truly had."""
     closes = [10_000] * 7 + [9000, 7000, 5000, 4000, 3000] + [3000] * 4
-    fills = np.column_stack([np.full(len(closes), 10_000)] * 2)
+    #: its opens lose nothing, and from an open to the fifth close it keeps 60%
+    fills = np.column_stack([np.full(len(closes), 5000)] * 2)
     assert not _asked(closes, How(fills=fills), slice(4, 15))[0]

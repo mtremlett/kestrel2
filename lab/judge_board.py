@@ -260,7 +260,7 @@ def rows(
             else _cells(name, up, kept[name])
             + _costed(name, closes, days)
             + _luck_figure(name, closes, days, mark)
-            + judge_board_crash.said(days)
+            + _untested(Holdings(name, closes, days).whole)
             + told[name]
             + f"; judged {judged}"
             for name in names
@@ -271,21 +271,23 @@ def rows(
 
 def _costed(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> str:
     """One strategy's cost figures, on the holdings it makes on its own days."""
-    held = Holdings(name, closes, days).held()
-    read = judge_costs.read(closes, held, judge.CAPITAL, judge_book.Costs())
+    h = Holdings(name, closes, days)
+    read = judge_costs.read(closes, h.held(), judge.CAPITAL, judge_book.Costs(), how=h.how)
     return _figures(read, len(closes))
 
 
 def _rung_files() -> dict[str, ModuleType]:
-    """Every rung's own file the board can ask of a strategy's holdings, by its rung's name: each
-    `lab/judge_rung_<name>.py` with a `holdings`, found, never named."""
+    """Every rung's own file by its rung's name: each `lab/judge_rung_<name>.py`, found, never
+    named."""
     found = (n for _, n, _ in pkgutil.iter_modules([str(Path(__file__).parent)]))
     rungs = sorted(n for n in found if n.startswith("judge_rung_"))
     files = (importlib.import_module(f"lab.{n}") for n in rungs)
-    return {f.__name__.removeprefix("lab.judge_rung_"): f for f in files if hasattr(f, "holdings")}
+    return {f.__name__.removeprefix("lab.judge_rung_"): f for f in files}
 
 
-RUNG_FILES = _rung_files()
+EVERY_FILE = _rung_files()
+#: those the board can ask of a strategy's holdings
+RUNG_FILES = {name: file for name, file in EVERY_FILE.items() if hasattr(file, "holdings")}
 BOARD_RUNGS: tuple[judge.Rung, ...] = (
     *judge.WRITTEN,
     judge_board_crash.BOARD_CRASH,
@@ -524,7 +526,7 @@ def _code_digest(rung: str) -> str:
         raise KeyError(f"{rung}: no file of the rung's own to ask")
     files = judge_counted.sources((*HOLDINGS_CODE, *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
-    own = inspect.getsource(_asked)  #: the board's own part
+    own = inspect.getsource(_asked) + inspect.getsource(_crash)  #: the board's own part
     return _digest(text + own)
 
 
@@ -748,12 +750,22 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+def _untested(h: Holdings) -> str:
+    """The row's words for the named crashes its strategy's whole history cannot test."""
+    return judge_board_crash.said(h.days, h.warm)
+
+
+def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
+    """The crash rung of a strategy's own book, at the price it trades at, once its own warm-up is
+    over."""
+    h = Holdings(name, closes, days).whole
+    book, named = h.book(judge.CAPITAL, judge_book.Costs()), judge_board_crash.named(h.days, h.warm)
+    rung = EVERY_FILE["crash"]
+    return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
+
+
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
-_BY_CLOSES = {  #: rungs the board asks by its own hand
-    "crash": lambda name, closes, days, _: judge_board_crash.stands(
-        Holdings(name, closes, days).held(), closes, days
-    ),
-}
+_BY_CLOSES = {"crash": _crash}  #: rungs the board asks by its own hand
 
 
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
@@ -763,7 +775,9 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
         return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
     if rung.name not in RUNG_FILES:
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
-    return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
+    h = Holdings(name, closes, days)
+    h = h.whole if rung.name == "stress" else h  #: a fall is a fall, whenever; a gain is not
+    return bool(RUNG_FILES[rung.name].holdings(h, dict(rung.marks)))
 
 
 NOT_KEPT = (
