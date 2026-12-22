@@ -18,7 +18,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -323,31 +323,15 @@ def remembered(path: Path) -> dict[str, Memory]:
 
 
 def _memory(m: Mapping[str, Any]) -> Memory:
-    return Memory(
-        day=date.fromisoformat(m["day"]),
-        sure=m["sure"],
-        half=m["half"],
-        out=m["out"],
-        gap=date.fromisoformat(m["gap"]) if m["gap"] else None,
-        over=date.fromisoformat(m["over"]) if m["over"] else None,
-        split=date.fromisoformat(m["split"]) if m["split"] else None,
-        doubt=m["doubt"],
-        steps=tuple((datetime.fromisoformat(at), Decimal(x)) for at, x in m["steps"]),
-        **{
-            k: Decimal(m[k])
-            for k in (
-                "start",
-                "base",
-                "high",
-                "told",
-                "stop",
-                "fair",
-                "done",
-                "shares",
-                "cost",
-            )
-        },
-    )
+    """A memory from its record, each field read as the class names its kind."""
+    read: dict[str, Callable[[Any], Any]] = {
+        "Decimal": Decimal,
+        "date": date.fromisoformat,
+        "date | None": lambda x: date.fromisoformat(x) if x else None,
+    }
+    whole = {f.name: read.get(str(f.type), lambda x: x)(m[f.name]) for f in fields(Memory)}
+    steps = tuple((datetime.fromisoformat(at), Decimal(x)) for at, x in m["steps"])
+    return Memory(**whole | {"steps": steps})
 
 
 def _news(
