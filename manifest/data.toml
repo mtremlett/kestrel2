@@ -12,6 +12,7 @@
 "desk/daily_local.py" = "a local file of daily bars as a backfill source: a reader outside desk/ hands plain bars in (desk/ reads no price file), one line's day answered, a file it cannot find refused by its name"
 "desk/quality_kinds.py" = "the kinds of a quality finding in one closed list, each with what follows: asked of a source, quiet, the word it wakes by"
 "desk/quality.py" = "the data quality monitor: each line's daily bars audited against the venue calendar and the store's own checks, every gap backfilled through desk/backfill.py, audited again, one line printed: green, or what stays red and why"
+"desk/quality_listed.py" = "the London lines whose price unit no kept broker listing gives, each named by symbol with the words no listing kept, read from the kept answers and never asked of the broker"
 "desk/quality_rolloff.py" = "old research files rolled off the drive: a byte-identical duplicate deleted, every other file only listed, or checked row by row against the store"
 "desk/rollup.py" = "the one builder of the coarser intraday timeframes from the finest bars: session-aligned per venue, no bar across a session break, a partial interval never written, each bar marked rollup:<from>"
 "desk/store.py" = "the one price store and its one writer: bars cleaned on entry, bad lines parked"

@@ -1,5 +1,7 @@
 """A strategy's own book against the cash hurdle: idle money is paid what the hurdle takes off."""
 
+from datetime import date, timedelta
+
 import numpy as np
 import pytest
 from numpy.typing import NDArray
@@ -80,3 +82,33 @@ def test_a_rarely_invested_book_with_no_edge_is_still_refused_by_luck(seed: int)
     got = judge_luck.read(book, 0.0, trades, 3.16)
     assert isinstance(got, judge_luck.Read)
     assert got.figure < 3.16
+
+
+def _held(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> NDArray[np.int64] | str:
+    """The holdings the board makes, or the words it was refused with."""
+    try:
+        return Holdings(name, closes, days).held()
+    except ValueError as fault:
+        return str(fault)
+
+
+def test_each_of_the_four_is_held_at_its_authors_month_ends_under_its_own_name_and_daily_under_its_old(  # noqa: E501 - the check is named by the card
+) -> None:
+    days = tuple(
+        d for d in (date(2020, 1, 1) + timedelta(n) for n in range(1100)) if d.weekday() < 5
+    )
+    moves = np.random.default_rng(7).normal(0.0004, 0.01, (len(days), judge_strategies.KINDS))
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    dates = np.array(days, dtype="datetime64[D]")
+    month = dates.astype("datetime64[M]")
+    first_session = np.r_[True, month[1:] != month[:-1]]
+    for name in judge_strategies.THE_FOUR:
+        daily = Holdings(name, closes, days).held()
+        assert np.array_equal(daily, judge_strategies.held(name, closes)), name
+        monthly = _held(f"{name} at month ends", closes, days)
+        assert not isinstance(monthly, str), f"{name}: its month-end form was refused: {monthly}"
+        assert np.array_equal(monthly, judge_strategies.held(name, closes, dates)), name
+        moved = (np.diff(monthly, axis=0) != 0).any(axis=1)
+        assert moved.any() and not moved[~first_session[1:]].any(), name
+        with pytest.raises(ValueError, match="at month ends"):
+            Holdings(f"{name} at month ends", closes, ()).held()

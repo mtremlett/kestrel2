@@ -350,3 +350,27 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     resent = [*fills[:i], replace(f, order_id=resend_id, quantity=int(told.replayed))]
     both = {f.order_id: live / 2, resend_id: live}  #: the cancelled first send kept its own price
     assert replay(STORE, CLEAN, resent, stops, ROOM, RATES, counted=both, unjudged=[]) == ()
+
+
+def test_a_london_buy_made_before_the_fee_changed_replays_on_the_fee_of_its_day(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-273's sizes: IB1T's 16 Nov buy, 385 recorded, replayed 386 on today's Tiered fee; it
+    was sized on the fee of its day, at least 3 pounds an order. A London buy one share short at
+    a room a pound over today's cost is named under today's fee and clean under its day's; one
+    share out is still named."""
+    fills, stops = lived
+    london = {x.symbol for x in CLEAN if x.venue == "LSE"}
+    f = next(f for f in fills if f.quantity > 0 and f.symbol in london)
+    line = next(x for x in CLEAN if x.symbol == f.symbol)
+    close = [b for b in CLEAN[line] if b.day < f.day][-1].close
+    today = orders.cost(orders.Order("o", line, f.quantity, close, Decimal(1), close / 2))
+    room = replace(ROOM, capital=(today + 1) * ROOM.holdings * line.leverage)
+    short = replace(f, quantity=f.quantity - 1)
+    told = replay(STORE, CLEAN, [short], stops, room, RATES)
+    assert [(m.field, m.replayed) for m in told] == [("size", str(f.quantity))]
+    rules = Rules(tiered=date(2026, 12, 5))
+    assert replay(STORE, CLEAN, [short], stops, room, RATES, rules=rules) == ()
+    out = replace(f, quantity=f.quantity - 2)
+    found = replay(STORE, CLEAN, [out], stops, room, RATES, rules=rules)
+    assert [m.field for m in found] == ["size"], "a share out not named"

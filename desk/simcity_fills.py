@@ -49,6 +49,9 @@ class Rules:
 
     zoo_atr: date = date.min  #: a zoo buy rests 2 ATR under, the floor before it (money-zoo-stops)
     lock: date = date.min  #: a raised desk stop may be the gain's lock (STP-03)
+    tiered: date = (
+        date.min
+    )  #: the Tiered fee's first day: a London buy before it paid the fixed one
 
 
 UNDATED = Rules()  #: today's rules on every day
@@ -101,7 +104,7 @@ def replay(
     zoo = dict[str, int]()  #: the zoo's own shares by line
     for f in fills:
         name = orders.strategy_of(f.order_id)
-        sized, fx = _of_day(f.day, room, rates, capitals, kept, fees)
+        sized, fx = _of_day(f.day, room, rates, capitals, kept, fees, rules)
         if f.quantity > 0 and name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
             found += _zoo_daily(f, name, before, stops, zoo, sized, fx, read or {}, rules)
@@ -165,12 +168,15 @@ def _of_day(
     capitals: Mapping[date, Decimal] | None,
     kept: Mapping[tuple[date, str], Decimal] | None,
     fees: Mapping[date, Schedule] | None,
+    rules: Rules = UNDATED,
 ) -> tuple[Settings, Mapping[str, Decimal]]:
     """The room and pounds a buy of `day` was sized with; a day with no rate kept raises."""
     if capitals is not None:
         room = replace(room, capital=capitals[max(d for d in capitals if d <= day)])
     if fees is not None:
         room = replace(room, fees=fees[max(d for d in fees if d <= day)])
+    elif day < rules.tiered:
+        room = replace(room, fees={**(room.fees or orders.FEES), **_LONDON})
     if kept is not None:
         rates = {currency: rate for (on, currency), rate in kept.items() if on == day}
     return room, rates
