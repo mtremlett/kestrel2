@@ -146,13 +146,45 @@ def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> 
     judge_strategies.REGISTERED.clear()
 
 
-def test_a_decision_at_the_close_is_never_filled_at_that_days_open() -> None:
-    """It would buy at a price already gone when it decided."""
-    closes = np.full((5, 2), 10_000, dtype=np.int64)
-    with pytest.raises(ValueError, match="decided at a close"):
-        judge_strategies.register(
-            NAME, closes, np.zeros_like(closes), same_close=True, how=How(fills=closes)
-        )
+GRID = np.full((5, 2), 10_000, dtype=np.int64)
+FIVE = DAYS[:5]
+
+
+@pytest.mark.parametrize(
+    ("wrong", "said"),
+    [
+        ({"same_close": True, "how": How(fills=GRID)}, "decided at a close"),
+        ({"how": How(fills=np.vstack([GRID, GRID]))}, "its fills are"),
+        ({"decided": GRID[1:]}, "its decisions are"),
+        ({"days": FIVE[1:]}, "one a close, rising"),
+        ({"days": FIVE[::-1]}, "one a close, rising"),
+    ],
+)
+def test_a_strategy_and_its_whole_history_are_refused_unless_all_they_say_is_one_grid(
+    wrong: dict[str, Any], said: str
+) -> None:
+    """A fill earlier than the decision it follows, opens of other days, or days that put a named
+    crash on other sessions: refused of the rule, and of the whole history its falls are read on."""
+    plain: dict[str, Any] = {"closes": GRID, "decided": np.zeros_like(GRID), "days": FIVE}
+    with pytest.raises(ValueError, match=said):
+        judge_strategies.register(NAME, **(plain | wrong))
+    whole = judge_strategies.Decided(**(plain | wrong))
+    with pytest.raises(ValueError, match=f"whole history: .*{said}"):
+        judge_strategies.register(NAME, GRID, np.zeros_like(GRID), whole=whole)
+    undated = judge_strategies.Decided(GRID, np.zeros_like(GRID))
+    with pytest.raises(ValueError, match="whole history: needs its sessions' own days"):
+        judge_strategies.register(NAME, GRID, np.zeros_like(GRID), whole=undated)
+
+
+def test_a_rule_that_trades_at_the_close_it_decides_on_holds_from_that_close() -> None:
+    """Any other holds from the session after."""
+    asked = np.zeros_like(GRID)
+    asked[2, 0] = FULL
+    for same, day in ((True, 2), (False, 3)):
+        judge_strategies.register(NAME, GRID, asked, same_close=same)
+        held = judge_strategies.held(NAME, GRID)
+        assert np.flatnonzero(held[:, 0]).tolist() == [day]
+    judge_strategies.REGISTERED.clear()
 
 
 def test_a_crash_inside_a_strategys_own_warm_up_is_kept_as_untested() -> None:

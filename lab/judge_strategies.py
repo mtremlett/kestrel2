@@ -205,15 +205,32 @@ REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), 
 ALL_HISTORY = " over its whole history"  #: a name's tail for that same rule's `whole`
 
 
+def _sound(name: str, rule: Decided, dated: bool = False) -> Decided:
+    """The rule on closes of its own that no later change reaches, or a refusal: its decisions and
+    its fills are one grid with its closes, it does not decide at a close and trade earlier that
+    day, and its days, told or asked for (`dated`), are one a close, rising."""
+    grids: dict[str, Grid | None] = {"decisions": rule.decided, "fills": None}
+    if rule.how is not None:
+        grids["fills"] = rule.how.fills
+    for what, grid in grids.items():
+        if grid is not None and grid.shape != rule.closes.shape:
+            raise ValueError(f"{name}: its {what} are {grid.shape}, the closes {rule.closes.shape}")
+    if rule.same_close and grids["fills"] is not None:
+        raise ValueError(f"{name}: decided at a close, it cannot trade that day at another price")
+    if (rule.days or dated) and (
+        len(rule.days) != len(rule.closes) or list(rule.days) != sorted(set(rule.days))
+    ):
+        raise ValueError(f"{name}: needs its sessions' own days, one a close, rising")
+    return rule._replace(closes=rule.closes.copy())
+
+
 def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     """Keep one rule's decisions beside the closes they were made on, and how it `trades`
     (`Decided`'s own names); the rule asked before it is forgotten, so no answer outlives its own
     judging."""
-    if decided.shape != closes.shape:
-        raise ValueError(f"{name}: its decisions are {decided.shape}, the closes {closes.shape}")
-    rule = Decided(closes.copy(), decided, **trades)
-    if rule.same_close and rule.how is not None and rule.how.fills is not None:
-        raise ValueError(f"{name}: decided at a close, it cannot trade that day at another price")
+    rule = _sound(name, Decided(closes, decided, **trades))
+    if rule.whole is not None:
+        rule = rule._replace(whole=_sound(name + ALL_HISTORY, rule.whole, dated=True))
     REGISTERED.clear()
     REGISTERED[name] = rule
     if rule.whole is not None:
