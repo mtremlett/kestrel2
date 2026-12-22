@@ -201,10 +201,17 @@ def _catalogue(
 
 def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[judge_tries.Try]:
     """The tries a luck mark counts: a catalogue rule's mark counts every rule and setting ever
-    tried, never only the four's."""
-    if only is None or not _is_rule(only):
+    tried, never only the four's; the four at their month ends are tries too, each a second
+    backtest of its strategy."""
+    if only is None:
         return tries
-    return (*tries, *judge_catalogue_tries.tried([only]))
+    month_ends = [f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR]
+    if not _is_rule(only):
+        return (
+            *tries,
+            *(judge_tries.Try(n, ()) for n in month_ends if only.endswith(AT_MONTH_ENDS_TAIL)),
+        )
+    return (*tries, *judge_catalogue_tries.tried([only, *month_ends]))
 
 
 def _whole(read: dict[str, list[Bar]], lines: Sequence[Line]) -> NDArray[np.int64]:
@@ -620,7 +627,7 @@ def answered(
     up: tuple[judge.Rung, ...],
     cells: dict[str, Cell],
     closes: NDArray[np.int64],
-    days: tuple[date, ...] = (),
+    days: tuple[date, ...],
 ) -> Answered:
     """The final judge asked of one strategy's row: each rung's kept answer, with luck's and
     survival's figure and mark (and survival's size) read beside as the final judge reads them.

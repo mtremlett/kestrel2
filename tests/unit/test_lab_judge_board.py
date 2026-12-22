@@ -420,19 +420,24 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     to_come = [n for n in to_come if n not in {r.name for r in up}]
     assert to_come, "the test needs a rung still to come"
     every = {r.name: jb.Cell(True, RUN) for r in up}
-    waits = jb.answered("strong", up, every, closes)
+    waits = jb.answered("strong", up, every, closes, tuple(DAYS[-len(closes) :]))
     assert waits.final is None and list(waits.to_come) == to_come
     assert waits.words() == f"{jb.FINAL}{jb.NONE_YET}{', '.join(to_come)}"
     high = tuple(r._replace(marks=(("mark", 8.0),)) if r.name == "luck" else r for r in up)
     shy = every | {"luck": jb.Cell(False, RUN)}  #: its figure 5.99 from 2 to the mark 8
-    assert jb.answered("strong", high, shy, closes).final is None, "no trial while rungs come"
-    assert jb.answered("strong", up, shy, closes).words() == f"{jb.FINAL}refused by luck"
+    assert (
+        jb.answered("strong", high, shy, closes, tuple(DAYS[-len(closes) :])).final is None
+    ), "no trial while rungs come"
+    assert (
+        jb.answered("strong", up, shy, closes, tuple(DAYS[-len(closes) :])).words()
+        == f"{jb.FINAL}refused by luck"
+    )
     monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
     monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
-    whole = jb.answered("strong", up, every, closes)
+    whole = jb.answered("strong", up, every, closes, tuple(DAYS[-len(closes) :]))
     assert whole.final is not None and whole.words() == jb.FINAL + jb.PASSED
     assert whole.final.size == whole.said["survival"].size and whole.to_come == ()
-    trial = jb.answered("strong", high, shy, closes).words()
+    trial = jb.answered("strong", high, shy, closes, tuple(DAYS[-len(closes) :])).words()
     assert trial == f"{jb.FINAL}{jb.TRIAL} (short of the mark: luck)"
     monkeypatch.undo()
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
@@ -481,3 +486,6 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
     jb._asked(month, jb.BOARD_RUNGS[-1], closes, days)
     held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
     assert np.array_equal(seen[0], held)
+    assert not np.array_equal(seen[0], judge_strategies.held("trend blend", closes))
+    counted = {t.rule for t in jb._tried_with(month, ())}
+    assert {f"{n} at month ends" for n in judge_strategies.THE_FOUR} == counted
