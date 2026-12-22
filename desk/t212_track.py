@@ -199,11 +199,12 @@ def shown(value: Decimal, unit: str) -> str:
 
 
 def _sizing(p: Plan) -> str:
-    """The line on what to sell: every share once TP3 is reached or the stop is at the close."""
+    """What stands at risk, a fact and no instruction: that is desk.t212_one's alone."""
     why = "TP3 reached" if p.reached == len(p.tps) else "its stop is at or over the close"
     if p.reached == len(p.tps) or p.stop >= p.last.close:
-        return f"  SELL ALL {p.sell:.4f} sh: {why}"
-    return f"  lost at the stop £{p.risk:,.0f}; to lose £{MANUAL_RISK:,.0f}, sell {p.sell:.4f} sh"
+        return f"  its plan is at an end: {why}"
+    over = f"{p.sell:.4f} sh over what would lose £{MANUAL_RISK:,.0f}"
+    return f"  lost at the stop £{p.risk:,.0f}; {over}"
 
 
 def live(client: t212.Client) -> tuple[list[Holding], dict[str, Decimal]]:
@@ -223,16 +224,14 @@ def live(client: t212.Client) -> tuple[list[Holding], dict[str, Decimal]]:
 def state(p: Plan, price: Decimal) -> str:
     """Where a price stands against a plan: under its stop, or the highest take-profit it is at."""
     if price <= p.stop:
-        return "AT OR UNDER ITS STOP: sell"
+        return "AT OR UNDER ITS STOP"
     hit = sum(price >= tp for tp in p.tps)
     if len(p.tps) in (hit, p.reached):
-        return "AT TP3: sell all"
+        return "AT TP3, its last"
     if hit > p.reached:
-        return f"AT TP{hit}: sell {('a third', 'two thirds')[hit - p.reached - 1]}, lift the stop"
+        return f"AT TP{hit}, not yet counted as taken"
     return (
-        f"TP{p.reached} taken: hold to TP{p.reached + 1}"
-        if p.reached
-        else "between its stop and TP1"
+        f"TP{p.reached} taken, TP{p.reached + 1} next" if p.reached else "between its stop and TP1"
     )
 
 

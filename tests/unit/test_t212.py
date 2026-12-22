@@ -22,7 +22,6 @@ READS = {
     "fills",
     "instruments",
     "stops",
-    "pending_kinds",
 }  #: the client's whole public surface, held here
 ANSWERS = {
     "/equity/account/cash": {"free": 90.5, "total": 100},
