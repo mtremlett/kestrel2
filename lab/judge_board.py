@@ -661,7 +661,8 @@ def _said(
         got = survival.read(book, survival.SURVIVAL_SEED, per, limit=marks["limit"])
         return judge_final.Said(answer, got.figure, got.mark, got.size)
     luck = judge_luck.read(book, 0.0, trades, marks["mark"])
-    figure = luck.figure if isinstance(luck, judge_luck.Read) else None
+    stopped = RUNG_FILES["luck"].too_good(book)  #: too good to be true: never a trial
+    figure = luck.figure if isinstance(luck, judge_luck.Read) and not stopped else None
     return judge_final.Said(answer, figure, marks["mark"])
 
 
