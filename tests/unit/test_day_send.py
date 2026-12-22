@@ -158,7 +158,8 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
     """Each refusal planted once: the daily round, the zoo and the five-minute round give the
-    same words and blocker for it, so a check one round gains and another lacks turns red."""
+    same words and blocker for it, so a check one round gains and another lacks turns red; the
+    trend and index filters alone are the zoo's and the round's, never the daily five's."""
     falling = [replace(FLAT_[0], close=Decimal(300 - n)) for n in range(200)]
     desk = _desk(tmp_path, VUAG=falling)[0] if case == "trend" else _desk(tmp_path)[0]
     line, today = YARDSTICK, MON.date()
@@ -179,7 +180,7 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
     d = Decision("flip", "VUAG", today, Action.BUY)
     price, name = (Decimal(40), Decimal(1)), order_id_of(d)
     daily = day._buy(tmp_path, Pretend({}, {}), d, line, price, desk.room, today, None,
-                     bars=by_symbol["VUAG"], by_symbol=by_symbol)  # fmt: skip
+                     bars=by_symbol["VUAG"])  # fmt: skip
     zd = Decision("zoo_flip", "VUAG", today, Action.BUY)
     zoo = day_zoo._zoo_buy(tmp_path, Pretend({}, {}), zd, line, price, by_symbol["VUAG"], today,
                            None, [], {"GBP": Decimal(1)}, by_symbol)  # fmt: skip
@@ -188,11 +189,11 @@ def test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_
     five = bar_rounds._order(
         desk, desk.room, buy, line, name, Decimal(40), book.positions(tmp_path)
     )
-    words = {(s.reason or "").split(": ", 1)[-1] for s in (daily, zoo)} | {
-        str(five).split(": ", 1)[-1]
-    }
+    filtered = case in ("trend", "index")  #: the five name no such filter (his 18 Dec): not theirs
+    said = (zoo,) if filtered else (daily, zoo)
+    words = {(s.reason or "").split(": ", 1)[-1] for s in said} | {str(five).split(": ", 1)[-1]}
     assert len(words) == 1 and "not sent" in words.pop(), (daily, zoo, five)
-    assert daily.blocker is zoo.blocker and daily.blocker is not None
+    assert zoo.blocker is not None and (daily.blocker is zoo.blocker) is not filtered, daily
 
 
 def test_a_line_sold_this_morning_is_refused_in_one_set_of_words_on_the_sides_each_round_counts(
