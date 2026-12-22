@@ -180,6 +180,15 @@ def _listed(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
     return listing.kept(desk.root, now, TRADED, desk.door)
 
 
+def _listed_or_flat(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
+    """The listings; if they cannot be read, go flat's halt is still called, nothing is sold."""
+    try:
+        return _listed(desk, now)
+    except Exception:  #: the fault is the step's own, raised once the halt stands
+        goflat.step(desk.root, _paper(desk, {}, now), desk.room, now, sell=False)
+        raise
+
+
 def _made(
     desk: Desk, broker: placing.Paper, due: list[str], now: datetime, placed: list[book.Sent]
 ) -> sqlite3.Error | None:
@@ -207,7 +216,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     check = bool(due or owed or live or again) or (awake and not checked)
     if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
         return
-    broker = _paper(desk, listings := _listed(desk, now), now)
+    broker = _paper(desk, listings := _listed_or_flat(desk, now), now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:
