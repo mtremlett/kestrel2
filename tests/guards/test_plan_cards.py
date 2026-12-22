@@ -116,6 +116,10 @@ def test_each_card_file_is_one_box_of_its_lane() -> None:
     plan = ROOT / "docs" / "PLAN.md"
     cap = int(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))["max_bytes_per_card"])
     assert _faults(plan.read_text(encoding="utf-8"), files(plan), cap) == {}
+    ignored = ["git", "check-ignore", "--no-index", "docs/cards/data/1-x.md"]
+    ignored += ["data/x.md", "docs/cards/data/x.db"]
+    said = subprocess.run(ignored, cwd=ROOT, capture_output=True, text=True, check=False).stdout  # noqa: S603
+    assert said.split() == ignored[-2:], "git keeps the DATA lane's cards, never the market data"
     book = "### The data lane's book\n<!-- cards: data -->\n### The grid lane's book\n"
     good, box = "docs/cards/data/1-data-x.md", "- [x] X\n      {id: data-x; files: a.py}\n"
     planted = {

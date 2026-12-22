@@ -9,6 +9,10 @@ __pycache__/
 # records are not ours to publish. Test fixtures live in tests/fixtures/ and are tiny,
 # synthetic and committed on purpose.
 data/
+# the DATA lane's plan cards are words, not data: its .md files alone (O637)
+!/docs/cards/data/
+/docs/cards/data/*
+!/docs/cards/data/*.md
 *.parquet
 *.csv
 !tests/fixtures/**

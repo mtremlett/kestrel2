@@ -7,7 +7,8 @@ lane's cards in the marker's place, by <seq> and then id, so a box moved to a fi
 its readers parse byte for byte as it was. With no card file and no marker the plan is the file.
 Every reader of the plan reads it here (`test_no_module_reads_the_plan_but_through_render`).
 
-    python -m lab.plan_cards <lane>    move the lane's finished boxes to files, or change nothing
+    python -m lab.plan_cards <lane> [<id> ...]    move the lane's finished boxes to files, the
+                                                  ids named left where they are
 """
 
 from __future__ import annotations
@@ -17,14 +18,14 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 
 PLAN, CARDS = "docs/PLAN.md", "docs/cards"
 CARD = re.compile(rf"{CARDS}/([a-z]+)/(\d+)-([a-z0-9-]+)\.md")
 MARKER = re.compile(r"^<!-- cards: ([a-z]+) -->\n", re.MULTILINE)
-BOX = re.compile(r"[ \t]*- \[[ x]\] ")
-NOTE = re.compile(r"\{id:\s*([a-z0-9-]+)")
+BOX_LINE = re.compile(r"[ \t]*- \[[ x]\] ")
+BOX_ID = re.compile(r"\{id:\s*([a-z0-9-]+)")
 
 
 def render(index: str, cards: Mapping[str, str]) -> str:
@@ -110,16 +111,18 @@ def pieces(plan: str) -> list[str]:
     """The plan cut whole: each box with its indented lines one piece, any other line its own."""
     cut: list[str] = []
     for line in plan.splitlines(keepends=True):
-        if cut and line[:1] in (" ", "\t") and line.strip() and BOX.match(cut[-1]):
+        if cut and line[:1] in (" ", "\t") and line.strip() and BOX_LINE.match(cut[-1]):
             cut[-1] += line
         else:
             cut.append(line)
     return cut
 
 
-def move(index: str, lane: str, cards: Mapping[str, str], cap: int) -> tuple[str, dict[str, str]]:
+def move(
+    index: str, lane: str, cards: Mapping[str, str], cap: int, leave: Collection[str] = ()
+) -> tuple[str, dict[str, str]]:
     """PLAN.md's text without the lane's finished boxes, and each as a new card, in their order.
-    A box stays that has no id, holds an open part, or is over `cap` bytes. Refused whole unless
+    A box stays that has no id or one in `leave`, holds an open part, or is over `cap` bytes. Refused whole unless
     the plan then read holds every piece it held, no more and no fewer, to the letter."""
     book = re.search(rf"^### The {lane} lane's book.*\n(?:(?!##).*\n)*", index, re.MULTILINE)
     if book is None:
@@ -127,9 +130,9 @@ def move(index: str, lane: str, cards: Mapping[str, str], cap: int) -> tuple[str
     mine = [int(card[2]) for path in cards if (card := CARD.fullmatch(path)) and card[1] == lane]
     kept, moved, marker = list[str](), dict[str, str](), f"<!-- cards: {lane} -->\n"
     for piece in pieces(book[0]):
-        note = NOTE.search(piece)
+        note = BOX_ID.search(piece)
         done = piece.startswith("- [x] ") and "- [ ] " not in piece and piece.endswith("\n")
-        if not done or note is None or len(piece.encode()) > cap:
+        if not done or note is None or note[1] in leave or len(piece.encode()) > cap:
             kept.append(piece)
             continue
         if not moved and marker not in book[0]:
@@ -144,12 +147,15 @@ def move(index: str, lane: str, cards: Mapping[str, str], cap: int) -> tuple[str
 
 
 def main(argv: list[str]) -> int:
-    """`python -m lab.plan_cards <lane>` in a checkout: the lane's finished boxes, moved."""
-    if len(argv) != 1:
-        sys.exit("usage: python -m lab.plan_cards <lane>")
-    plan, budget = Path(PLAN), json.loads(Path("BUDGET.json").read_text("utf-8"))  # bounded: ours
+    """`python -m lab.plan_cards <lane> [<id> ...]` in a checkout: its finished boxes, moved."""
+    if not argv:
+        sys.exit("usage: python -m lab.plan_cards <lane> [<id to leave> ...]")
+    plan, budget = (
+        Path(PLAN),
+        json.loads(Path("BUDGET.json").read_text("utf-8")),
+    )  # bounded: one small file
     index = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
-    after, moved = move(index, argv[0], files(plan), int(budget["max_bytes_per_card"]))
+    after, moved = move(index, argv[0], files(plan), int(budget["max_bytes_per_card"]), argv[1:])
     for path, text in {**moved, PLAN: after}.items():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_bytes(text.encode())

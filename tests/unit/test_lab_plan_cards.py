@@ -136,6 +136,7 @@ def test_a_lanes_finished_boxes_move_to_files_and_nothing_is_lost(
     assert after == "### The data lane's book\n\n" + marker + "".join(stay) + other
     again, more = plan_cards.move(after.replace(stay[0], done.format("data-o")), "data", moved, 200)
     assert list(more) == [folder + "00003-data-o.md"] and again.count(marker) == 1
+    assert list(plan_cards.move(plan, "data", {}, 200, ["data-a"])[1].values()) == [second]
     assert counted.ticked(plan, plan_cards.render(after, moved)).total == 0, "a move is no tick"
     with pytest.raises(ValueError, match="not moved"):  # a line that would join the box above it
         plan_cards.move(plan.replace("prose\n", marker + "      loose\n"), "data", {}, 200)
