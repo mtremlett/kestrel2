@@ -54,7 +54,9 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
     stopped = final(NAMES, _all(luck=Said(False, 4.0, 3.16)))
     assert stopped.verdict is Verdict.REFUSED  # too good: stopped, never a trial
     two = final(NAMES, _all(luck=Said(False, 2.5, 3.16), years=Said(False)))
-    assert two == (Verdict.REFUSED, ("luck", "years"), 0.25)
+    assert two == (Verdict.PAPER_TRIAL, ("luck", "years"), 0.125)  #: bad years halve it on paper
+    hard = final(NAMES, _all(luck=Said(False, 2.5, 3.16), costs=Said(False)))
+    assert hard == (Verdict.REFUSED, ("costs", "luck"), 0.25)
     none = final(NAMES, _all(survival=Said(False)))
     assert none == (Verdict.REFUSED, ("survival",), None)
     silent = _all()
