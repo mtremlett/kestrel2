@@ -11,13 +11,20 @@ import pytest
 from numpy.typing import NDArray
 
 from lab import (
+    judge_board,
     judge_book,
+    judge_final,
     judge_luck,
+    judge_market,
+    judge_results,
     judge_rung_chance,
+    judge_rung_luck,
+    judge_rung_market,
     judge_rung_walk,
     judge_strategies,
 )
 from lab.judge_book import FULL, How
+from lab.judge_final import Said, Verdict
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE
 from lab.worlds import YEAR
@@ -97,6 +104,63 @@ def test_a_rule_whose_past_holdings_change_with_later_days_is_refused_by_the_wal
         judge_rung_walk.read(Holdings("trend blend", closes, DAYS), {"mark": 3.16})
 
 
+@pytest.mark.parametrize("rise", [-0.3, 0.3])
+def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_it_was(
+    rise: float,
+) -> None:
+    """A warm-up of a year in which the funds fell or rose 30%: the same figures, and the same
+    answer, to the last digit."""
+    closes, warm = _closes(0.08, 0.0, funds=3), YEAR + 1
+    asked = _asks(np.arange(len(DAYS)) >= warm - 1, closes)
+    other = closes.copy()
+    ramp = np.exp(np.linspace(0, np.log(1 + rise), warm - 1))[:, None]
+    other[: warm - 1, :-1] = np.rint(closes[: warm - 1, :-1] / ramp[::-1])
+    told = []
+    for grid in (closes, other):
+        judge_strategies.register(NAME, grid, asked, warm=warm)
+        h = Holdings(NAME, grid, DAYS)
+        days = judge_rung_market.judged_days(h)
+        own = judge_book.Book((), h.own_book()[0].returns[days][1:])
+        told.append(judge_rung_market.at_own_risk(own, grid[days])[0])
+        figure = judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0]
+        read = told[-1]
+        assert isinstance(read, judge_market.Read)
+        assert figure == min(read.after_market_errors, read.after_lines_errors)
+    assert told[0] == told[1]
+
+
+def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_days_too() -> None:
+    """A twenty-day rule on the year's warm-up all are given: its bad first year is its own."""
+    noise = np.random.default_rng(3).normal(0, 0.004, len(DAYS))
+    noise[21:YEAR] -= noise[21:YEAR].mean() + 0.005  #: two thirds lost in the first year it trades
+    noise[YEAR:] += 0.0006 - noise[YEAR:].mean()
+    market = np.random.default_rng(4).normal(0.0003, 0.01, len(DAYS))
+    moves = np.column_stack([market, noise, np.zeros(len(DAYS))])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[20:, 1] = FULL * 9 // 10
+    judge_strategies.register(NAME, closes, asked)
+    h = Holdings(NAME, closes, DAYS)
+    assert h.warm > 250 and judge_rung_market.judged_days(h).start == 20
+    late = judge_book.Book((), h.own_book()[0].returns[h.warm - 1 :])
+    read = judge_rung_market.at_own_risk(late, closes[h.warm - 2 :])[0]
+    assert judge_rung_market.earns(read, {"left": 2.0}), "read late, it would stand"
+    assert not judge_rung_market.stands_holdings(h.own_book()[0], closes, {"left": 2.0})
+    assert not judge_rung_market.holdings(h, {"left": 2.0})
+    figure = judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0]
+    assert figure is not None and figure < 2.0
+
+
+def test_a_history_inside_the_warm_up_is_refused_by_the_market_rung_with_no_figure() -> None:
+    closes = _closes(0.08, 0.0)[:200]
+    for days in (200, 2):  #: nothing held yet, and too few days to read at all
+        part = closes[:days]
+        judge_strategies.register(NAME, part, np.zeros_like(part), warm=200)
+        h = Holdings(NAME, part, DAYS[:days])
+        assert not judge_rung_market.holdings(h, {"left": 2.0})
+        assert judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0] is None
+
+
 @pytest.mark.parametrize("opens", [False, True])
 def test_a_rule_always_in_that_moves_its_weight_by_a_coin_is_no_better_than_chance(
     opens: bool,
@@ -111,3 +175,19 @@ def test_a_rule_always_in_that_moves_its_weight_by_a_coin_is_no_better_than_chan
     judge_strategies.register(NAME, closes, asked.astype(np.int64), warm=1, how=how)
     rung = dict(judge_rung_chance.CHANCE_RUNG.marks)
     assert not judge_rung_chance.holdings(Holdings(NAME, closes, DAYS), rung)
+
+
+def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board() -> None:
+    """Its luck figure stands over the trial's floor and short of the raised mark: a trial, had the
+    board not stopped it as the ladder's own judge does."""
+    closes = _closes(0.45, 0.0)
+    judge_strategies.register(NAME, closes, _asks(np.ones(len(DAYS), dtype=bool), closes))
+    luck = next(r for r in judge_board.BOARD_RUNGS if r.name == judge_final.LUCK)
+    luck = luck._replace(marks=(("mark", 99.0),))
+    said = judge_board._said(NAME, luck, False, closes, DAYS)
+    assert judge_rung_luck.too_good(Holdings(NAME, closes, DAYS).own_book()[0])
+    whole = {r.name: Said(True) for r in judge_board.BOARD_RUNGS}
+    whole |= {"survival": Said(True, 4.0, 3.0, 0.2)}
+    near = whole | {judge_final.LUCK: Said(False, 5.0, 99.0)}
+    assert judge_final.final(near, near).verdict is Verdict.PAPER_TRIAL
+    assert judge_final.final(whole, whole | {judge_final.LUCK: said}).verdict is Verdict.REFUSED
