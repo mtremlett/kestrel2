@@ -128,7 +128,9 @@ def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> 
         dear[crash.first + buy + 1, 0] = 20_000  #: bought at an open twice its close
     marks = {r.name: r for r in judge_board.BOARD_RUNGS}
 
-    def cell(rung: str, at: slice = slice(None), **trades: Any) -> bool:
+    every = slice(None)
+
+    def cell(rung: str, at: slice = every, **trades: Any) -> bool:
         judge_strategies.register(NAME, closes[at], asked[at], **trades)
         return judge_board._asked(NAME, marks[rung], closes[at], days[at])
 
