@@ -53,9 +53,13 @@ LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row befo
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 8  #: holdings to one Telegram, which cuts a message at 4,096 characters
 #: Told when neither copy of the last look's record can be read.
-LOST = (
+RECORD_LOST = (
     "T212 DATA: the watch lost its record of the last look: what stands is told again, and a"
     " holding sold since then is not told: check your fills in the app"
+)
+UNSENT, TRIES = "unsent.csv", 3  #: messages owed, and the refusals after which a look stops asking
+ROW_MARK = (
+    ""  #: the key of the first row of each record, so that one of no bytes is known as cut short
 )
 MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
@@ -316,21 +320,39 @@ def tell(
 ) -> tuple[int, list[str]]:
     """Each (key, name, words) through the one door: how many went, and the keys it refused."""
     sent, refused, waiting = 0, list[str](), list(messages)
-    while waiting:
+    while waiting and len(refused) < TRIES:
         key, name, words = waiting.pop(0)
         try:
             messenger.send(folder, at, name, words, post)
             sent += 1
-        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
+        except messenger.Undelivered as err:  # reason: kept and sent at a later look, never lost
             refused.append(key)
             sys.stdout.write(f"{key}: {err}\n")
-        except (
-            UNREAD
-        ) as err:  # reason: the record is locked: one wait, and all told at the next look
-            refused += [key, *(later for later, _, _ in waiting)]
+        except UNREAD as err:  # reason: the record is locked: one wait, and all kept for later
+            refused.append(key)
             sys.stdout.write(f"{key}: {err}\n")
             break
-    return sent, refused
+    return sent, [*(key for key, _, _ in waiting), *refused]
+
+
+def send(
+    folder: Path, fresh: Sequence[tuple[str, str, str]], post: messenger.Post, at: datetime
+) -> tuple[int, int]:
+    """What could not be sent before, each with the time it was of, then what is new: how many went,
+    and how many are still owed, kept with their time so that none is lost when its state clears."""
+    owed = _kept(folder / UNSENT)
+    late = [
+        (
+            name,
+            name,
+            f"SENT LATE, of {venues.uk_time(datetime.fromisoformat(of)):%a %d %b %H:%M} UK, {w}",
+        )
+        for name, (of, w) in owed.items()
+    ]
+    sent, refused = tell(folder, [*late, *((name, name, w) for _, name, w in fresh)], post, at)
+    owed |= {name: [at.isoformat(), w] for _, name, w in fresh}
+    _keep(folder / UNSENT, {name: owed[name] for name in refused})
+    return sent, len(refused)
 
 
 def _copy(path: Path) -> Path:
@@ -346,25 +368,34 @@ def _found(path: Path) -> list[Path]:
     return ordered or [old] * old.is_file()
 
 
-def _kept(path: Path) -> dict[str, Any]:
+def _held(path: Path) -> dict[str, Any] | None:
     """A record of the watch's own, a key and its value a row: the newest copy that can be read,
-    empty before its first look or when none can."""
+    None when none can. One of no bytes was cut short: a record of nothing still holds its mark."""
     for one in _found(path):
         try:
             with one.open(encoding="utf-8", newline="") as rows:
                 if one.suffix == ".json":
                     before: dict[str, Any] = json.load(rows)
                     return before
-                return {key: json.loads(value) for key, value in csv.reader(rows)}
+                found = {key: json.loads(value) for key, value in csv.reader(rows)}
+            if found:
+                return {key: value for key, value in found.items() if key != ROW_MARK}
+            sys.stdout.write(f"{one.name} not read: it holds nothing\n")
         except (OSError, ValueError, csv.Error) as err:  # reason: said here, and the next is read
             sys.stdout.write(f"{one.name} not read: {err}\n")
-    return {}
+    return None
+
+
+def _kept(path: Path) -> dict[str, Any]:
+    """The same record, empty before its first look or when no copy can be read."""
+    return _held(path) or {}
 
 
 def _keep(path: Path, what: Mapping[str, Any]) -> None:
     """The record written whole, twice, through the desk's one keeper: one that is open elsewhere
     leaves the other, so what was told is not told again. Neither written is raised."""
-    rows, failed_ = [(key, json.dumps(value, default=str)) for key, value in what.items()], []
+    marked = {ROW_MARK: 1, **what}
+    rows, failed_ = [(key, json.dumps(value, default=str)) for key, value in marked.items()], []
     for one in (path, _copy(path)):
         try:
             keep(one, rows)
@@ -384,19 +415,11 @@ def _planned(
     def asked(line: Line) -> Sequence[Bar]:
         try:
             return daily(line)
-        except UNREAD as err:
-            unread.append(line.symbol)
+        except UNREAD as err:  #: bars never held are no failure of this look: told once, as no plan
+            unread.extend([line.symbol] * (not isinstance(err, LookupError)))
             raise ValueError(f"its daily bars not read: {err}") from None
 
     return plans(held, lines, asked), unread
-
-
-def _untold(is_: dict[str, str], was: Mapping[str, str], refused: Iterable[str]) -> None:
-    """What was refused is left as it was before, so that it is told at the next look."""
-    for key in refused:
-        if key.endswith((" gone", " over")):
-            is_[key.rsplit(" ", 1)[0]] = was[key.rsplit(" ", 1)[0]]
-        is_.pop(key, None)
 
 
 def remembered(path: Path) -> dict[str, Memory]:
@@ -450,16 +473,18 @@ def watch(
     at: datetime,
 ) -> int:
     """ONE LOOK: read his account, work out every state, send each new one through the one door
-    and keep what was delivered as the state the next look compares with. A send Telegram refused
-    is left out of the kept state, so it is told at the next look. The number of holdings that
-    could not be planned (each told), so the command exits 1 on any. A daily store not read is
-    raised once all else is told and kept: such a look checked no stop, and has failed."""
+    and keep it as the state the next look compares with. A send refused is kept with its time and
+    sent at a later look. The number of holdings that
+    could not be planned (each told), so the command exits 1 on any. A daily store not read, or
+    a message not delivered, is raised once all else is told and kept: such a look has failed."""
     #: The stops before the holdings: one that fires in between is never told as a stop missing.
     stops, why = pending(client)
     held, now = live(client)
     made, unread = _planned(held, lines, daily)
     kept = folder / "last.csv"
-    was = _kept(kept)
+    was = _held(kept)
+    lost = was is None and any(p.stat().st_size for p in _found(kept))
+    was = was or {}
     looked = looks(held, made, now, lines, read, stops, remembered(folder / MEMORY), at)
     made = [looked[h.isin].plan for h in held]  #: a plan in doubt gives no stop and no target
     trails = {
@@ -470,19 +495,23 @@ def watch(
     is_ = one_sale(
         states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
     )
-    if not was and any(p.stat().st_size for p in _found(kept)[:1]):
-        is_["account record lost"] = LOST
-    sent, refused = tell(folder, _news(was, is_, looked, at), post, at)
-    _untold(is_, was, refused)
-    tell(folder, ((name, name, words) for name, words in tables(looked, at).items()), post, at)
+    if lost:
+        is_["account record lost"] = RECORD_LOST
+    sent, owed = send(folder, _news(was, is_, looked, at), post, at)
+    due = ((name, name, words) for name, words in tables(looked, at).items())
+    owed += len(tell(folder, due, post, at)[1])  #: asked again, made anew, while it is due
     _keep(kept, is_)
     _keep(folder / MEMORY, {isin: asdict(one.guide.memory) for isin, one in looked.items()})
     unplanned = sum(isinstance(p, str) for p in made)
     sys.stdout.write(
         f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"
     )
-    if unread:
-        raise ValueError(f"the daily bars of {', '.join(unread)} not read, so no stop was checked")
+    bad = [f"the daily bars of {', '.join(unread)} not read: their stops not checked"] * bool(
+        unread
+    )
+    bad += [f"{owed} message{'s' * (owed > 1)} not delivered"] * bool(owed)
+    if bad:
+        raise ValueError("; ".join(bad))
     return unplanned
 
 

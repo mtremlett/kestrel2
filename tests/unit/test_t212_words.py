@@ -17,7 +17,7 @@ from desk.t212_track import Holding
 from desk.t212_track import plan as plan_of
 from desk.t212_words import dated, row, said, sells, told_to_do
 
-LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
+LINE = Line("TST", "LSE", "GBP", 3, isin="GB00BH4HKS39")
 TODAY = date(2026, 12, 21)
 BEFORE = venues.sessions("LSE", date(2026, 11, 23), date(2026, 12, 18))  #: twenty sessions
 HELD = Holding(LINE.isin or "", "TST", Decimal(10), Decimal(90), date(2026, 12, 1), "GBP")
