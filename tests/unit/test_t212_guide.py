@@ -13,6 +13,7 @@ from desk.lines import Line
 from desk.spans import Timed
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import Holding
+from desk.t212_words import said
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="GB00BH4HKS39")
 TODAY = date(2026, 12, 21)
@@ -274,3 +275,18 @@ def test_a_stop_set_where_he_was_told_is_never_then_too_tight() -> None:
     kept = guide(HELD, Decimal(99), LINE, calm, _stop("84"), None, none.memory, AT)
     assert not kept.tight
     assert guide(HELD, Decimal(99), LINE, calm, _stop("90"), None, kept.memory, AT).tight
+
+
+def test_a_gap_up_says_sell_half_and_trail_the_rest_under_the_high_by_the_funds_own_measured_dip() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    before = _guide("100", _sessions(), at=AT.replace(hour=7))
+    now = _guide(was=before.memory)
+    words = said(now)[f"{LINE.isin} gap 2026-12-21"]
+    assert "opened £106.00, 6.0% over its last close £100.00" in words
+    assert "SELL HALF now, 5 of your 10 shares. Then set the stop on the rest at £92.40" in words
+    assert _guide(seen=_gapped("104.9")).gap is None  #: under 5% is no gap up
+    assert _guide(held=replace(HELD, since=TODAY)).gap is None  #: bought after it opened
+    sold = _guide(was=now.memory, held=replace(HELD, shares=Decimal(5)))
+    assert sold.sell == 0 and sold.memory.told == Decimal("92.40")  #: never half of the half
+    assert "less any you have already sold" in said(_guide())[f"{LINE.isin} gap 2026-12-21"]
