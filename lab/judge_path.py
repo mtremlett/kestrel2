@@ -25,6 +25,7 @@ from lab import (
     judge_fresh,
     judge_rates,
     judge_ticket,
+    judge_trial,
     promotion,
 )
 from lab import judge_board as jb
@@ -142,6 +143,9 @@ def board(home: Path) -> None:
     judge_counted.keep(home, ladder, judge_rates.MEASURED, (), datetime.now())
     try:
         row = jb.command(history_bars.reader(home), JUDGED, only=STRATEGY, keep=home)[0]
+        opened = judge_trial.open_last_year(home, STRATEGY, datetime.now())
+        again = jb.command(opened, JUDGED, only=STRATEGY, keep=home)
+        jb.keep_last_year(home, STRATEGY, again, JUDGED)
     except ValueError as why:  #: the board's refusal by name
         raise Broken(f"the board refused the planted market: {why}", FILE_A_ROW) from why
     (home / ROW).write_text(row, encoding="utf-8")

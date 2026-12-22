@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,11 +33,11 @@ Door = Callable[[Line], Sequence[Bar]]
 TWIN = dict(BROAD.values())  #: a kind's United States fund -> its London one
 
 
-def _judged(_name: str) -> str:
+def _judged(name: str, whole: Collection[str]) -> str:
     """What the strategy was judged in, said on its ticket. THE ONE PLACE a strategy's London pound
     figure is to be asked before its ticket goes (`judge_traded.bought`, #6508): not yet in force,
-    so every ticket says the board judged it in dollars only."""
-    return tickets.DOLLARS
+    so every ticket says the board judged it in dollars only, and whether its last year is seen."""
+    return tickets.DOLLARS + ("" if name in whole else "; last year not seen")
 
 
 def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
@@ -57,7 +57,7 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
         real = (name for name in names if not judge_catalogue.machinery_test(name))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
-    rows = []
+    rows, whole = [], judge_trial.last_years(data)
     for name, tier in tier_of.items():
         if no_buys:
             held = zip(funds, judge_ticket._decided(name, door, funds, day), strict=True)
@@ -67,7 +67,7 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
             wanted = [buy.line for buy in judge_ticket.make(name, door, root, fx, data, now)]
         lines = [TWIN[line.symbol] for line in wanted]
         row = {"strategy": name, "tier": tier, "symbols": lines, "answer": sound[name]}
-        rows.append(row | {"judged": _judged(name)})
+        rows.append(row | {"judged": _judged(name, whole)})
     return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}
 
 
