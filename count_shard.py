@@ -6,10 +6,24 @@ from multiprocessing import Pool
 
 from lab import judge_board as jb
 from lab import judge_rates as r
-from lab import judge_results
+from lab import judge_book, judge_planted, judge_results
 from lab.judge_holdings import Holdings
 
 r.RATE_KINDS["edge-0.8"] = (0.8, False)
+
+# LIKE FOR LIKE: the markets exactly as main plants them (edges after 10 points a leg), the ladder charging the desk's 28.
+_NEW, _DRIFT = judge_book.Costs, judge_planted._drift
+
+
+def _as_main_plants(sharpe: float) -> float:
+    judge_book.Costs = lambda: _NEW(5, 100, 5)
+    try:
+        return _DRIFT(sharpe)
+    finally:
+        judge_book.Costs = _NEW
+
+
+judge_planted._drift = _as_main_plants
 
 
 def one(job: tuple[str, int]) -> dict[str, object]:
