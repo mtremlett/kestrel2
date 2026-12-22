@@ -1,0 +1,237 @@
+"""Contract tests for desk.t212_one: one instruction for a holding at a look, and each way the
+messages contradicted each other on 22 Dec 2026, one small life each. The thousands of random
+lives are tests/unit/test_t212_lives.py."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+from desk.store import Bar
+from desk.t212_dip import Gap
+from desk.t212_one import Kind, Mind, One, Seen, decide
+from desk.t212_track import Holding, Plan
+
+AT, D = datetime(2026, 12, 21, 10, 0, tzinfo=UTC), Decimal
+HELD = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
+GAP = Gap(AT.date(), D(100), D(106), D(110))
+
+
+def _plan(swing: str = "97", reached: int = 0) -> Plan:
+    """His agreed plan on ten shares at 100: a stop at 97, take-profits at 104, 108 and 112."""
+    bar = Bar(AT.date(), *(D(100),) * 4, 1)
+    tps = (D(104), D(108), D(112))
+    return Plan(HELD, bar, D(2), D(swing), D(4), tps, reached, D(0), D(0), D(swing))
+
+
+class Told:
+    """One holding looked at every three minutes; each look is told unless said."""
+
+    def __init__(self, stops: tuple[tuple[str, int], ...] | None = (("97", 10),)) -> None:
+        self.seen = Seen(AT, AT.date(), HELD, D(100), None, _plan())
+        self.mind: Mind | None = None
+        self.stops(stops)
+
+    def stops(self, stops: tuple[tuple[str, int], ...] | None) -> None:
+        his = None if stops is None else tuple((D(at), D(n)) for at, n in stops)
+        self.seen = replace(self.seen, stops=his)
+
+    def look(self, price: str, delivered: bool = True, **new: object) -> One:
+        at = self.seen.at + timedelta(minutes=3)
+        self.seen = replace(self.seen, at=at, price=D(price), **new)  # type: ignore[arg-type]
+        one = decide(self.seen, self.mind)
+        self.mind = one.after(delivered or not one.news)
+        return one
+
+    def held(self, shares: int) -> None:
+        self.seen = replace(self.seen, held=replace(self.seen.held, shares=D(shares)))
+
+
+def test_a_price_a_penny_either_side_of_the_agreed_stop_is_one_call_to_sell() -> None:
+    t = Told()
+    assert t.look("100").order.kind is Kind.NOTHING
+    first = t.look("96.90")
+    assert first.news and first.order.kind is Kind.ALL
+    for price in ("97.05", "96.95", "97.80"):
+        again = t.look(price)
+        assert again.order.kind is Kind.ALL and not again.news
+    back = t.look("98.10")
+    assert back.news and back.order.kind is Kind.NOTHING
+    assert "BACK OVER ITS STOP £97.00" in back.events[0][1]
+
+
+def test_a_stop_of_his_over_the_one_that_counts_is_never_asked_to_come_down() -> None:
+    t = Told((("104", 10),))
+    one = t.look("106", gap=replace(GAP, day=date(2026, 12, 18)), dip=D("0.1"))
+    assert one.mind.stop == D(99) and one.order.kind is Kind.NOTHING and one.mind.near
+    half = t.look("120", gap=Gap(AT.date(), D(110), D(118), D(120)))
+    assert half.order.level == D(108) and half.order.kind is Kind.HALF
+    t = Told((("104", 10),))
+    t.look("105", plan="no bars of it are held")
+    assert t.look("107", gap=GAP, dip=D("0.1")).order.level == D(104)  #: his own, the higher
+
+
+def test_a_gap_up_with_no_normal_dip_promises_no_trail_and_keeps_the_agreed_plan() -> None:
+    t = Told()
+    t.look("100")
+    one = t.look("107", gap=GAP, missing=(("dip", "normal dip not known: 3 sessions held"),))
+    assert one.order.kind is Kind.HALF and not one.mind.trails
+    assert not [w for _, w in one.events if "follows the price up" in w]
+    t.held(5)
+    t.stops((("99", 5),))
+    top = t.look("112.5")
+    assert top.order.kind is Kind.ALL  #: its take-profits do still come
+
+
+def test_a_third_is_asked_for_at_each_of_two_take_profits_and_all_at_the_last() -> None:
+    t = Told()
+    t.seen = replace(t.seen, held=replace(HELD, shares=D(9)))
+    t.look("100")
+    one = t.look("104")
+    assert (one.order.kind, one.order.shares, one.order.level) == (Kind.THIRD, D(3), D(100))
+    assert t.look("103").news is False  #: a price that falls back takes nothing back
+    t.held(6)
+    t.stops((("100", 6),))
+    t.look("104")
+    two = t.look("108.2")
+    assert (two.order.kind, two.order.shares, two.order.level) == (Kind.THIRD, D(3), D(104))
+    t.held(3)
+    t.stops((("104", 3),))
+    assert t.look("108").order.kind is Kind.NOTHING
+    assert t.look("112").order.kind is Kind.ALL and t.look("105.5").order.kind is Kind.ALL
+
+
+def test_a_level_that_did_not_reach_him_is_told_again_and_never_sells_by_itself() -> None:
+    t = Told()
+    t.look("100")
+    lost = t.look("103", delivered=False, plan=_plan("101"))
+    assert lost.order.level == D(101) and t.mind is not None and t.mind.stop == D(97)
+    fell = t.look("100.5")  #: under a level he never saw, over the one he has
+    assert fell.order.kind is Kind.NOTHING and fell.mind.stop == D(97)
+    assert t.look("103").order.level == D(101)
+
+
+def test_a_touch_that_did_not_reach_him_is_told_late_below_what_is_true_now() -> None:
+    t = Told()
+    t.look("100")
+    t.look("96.5", delivered=False)
+    one = t.look("99")
+    assert one.news and one.order.kind is Kind.NOTHING
+    assert [w.split(":")[0] for _, w in one.events] == ["AT ITS STOP", "BACK OVER ITS STOP £97.00"]
+    low = t.look("99", low=(AT + timedelta(minutes=10), D("96.9")))
+    assert low.news and "a stop there would have sold" in low.events[0][1]
+
+
+def test_a_split_in_doubt_gives_no_instruction_and_forgets_nothing() -> None:
+    t = Told()
+    t.look("100")
+    odd = t.look("160", doubt="the price went to 1.6 times its last")
+    assert odd.news and odd.order.kind is Kind.LOOK and "£97.00" in odd.troubles["doubt"]
+    assert not t.look("90", doubt="the price went to 1.6 times its last").news
+    after = t.look("100", doubt="")
+    assert after.news and after.mind.stop == D(97) and "signals are back" in after.events[-1][1]
+
+
+def test_a_lost_first_message_never_brings_back_the_stop_of_a_holding_he_sold() -> None:
+    for delivered in (True, False):
+        t, day = Told(), date(2026, 12, 23)
+        t.look("100")
+        assert t.look("96.90").order.kind is Kind.ALL  #: he sells it all, and buys it again later
+        t.seen = replace(t.seen, at=AT + timedelta(days=2), day=day, plan=_plan("90"))
+        t.stops(())
+        held = replace(HELD, cost=D("97.5"), since=day)
+        assert t.look("97.50", delivered, held=held).order.level == D(90)
+        again = t.look("97.50")
+        assert (again.order.kind, again.mind.stop, again.mind.out) == (Kind.SET, D(90), False)
+
+
+def test_a_split_in_doubt_never_moves_the_price_a_call_to_sell_was_told_at() -> None:
+    t = Told()
+    t.look("100")
+    t.look("96.90")
+    assert t.look("160", doubt="a jump").order.kind is Kind.LOOK
+    assert t.look("100", doubt="").order.kind is Kind.NOTHING
+
+
+def test_after_a_buy_under_his_stop_no_high_from_before_it_lifts_the_new_one() -> None:
+    t = Told()
+    t.look("100")
+    t.look("107", gap=replace(GAP, high=D(120)))  #: its normal dip is not known: nothing trails
+    more, far = replace(HELD, shares=D(20), cost=D("98.45")), (D(130), D(140), D(150))
+    t.look("96.90", held=more, plan=replace(_plan("90"), tps=far))
+    t.look("100", dip=D("0.05"))
+    assert t.look("116").mind.stop == D(90)
+
+
+def test_a_part_sale_not_named_while_a_split_is_in_doubt_was_never_told() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("104", delivered=False).mind.ask is not None
+    t.look("104", doubt="a jump")
+    assert t.mind is not None and t.mind.ask is not None and not t.mind.ask.told
+
+
+def test_where_only_the_lift_of_a_stop_is_over_the_price_the_stop_without_it_is_watched() -> None:
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    one = t.look("99", plan=_plan("90", reached=1))  #: lifted to 100, his buy
+    assert (one.order.kind, one.order.level, one.troubles) == (Kind.SET, D(90), {})
+    assert t.look("89").order.kind is Kind.ALL
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    none = t.look("90.50", plan=_plan("90", reached=1))
+    assert none.mind.stop is None and "£90.00 is no use now" in none.troubles["over"]
+
+
+def test_a_holding_bought_again_and_first_seen_in_doubt_has_nothing_of_the_old_one() -> None:
+    for split in (None, date(2026, 12, 22)):
+        t, day = Told(()), date(2026, 12, 23)
+        t.look("100")
+        assert t.look("112").order.kind is Kind.ALL
+        t.seen = replace(t.seen, at=AT + timedelta(days=2), day=day, split=split)
+        held = replace(HELD, shares=D(5), cost=D(60), since=day)
+        odd = t.look("61", held=held, doubt="a jump")
+        assert odd.order.kind is Kind.LOOK and "its stop is still" not in odd.troubles["doubt"]
+        clear = t.look("61", doubt="", plan=replace(_plan("55"), tps=(D(65), D(70), D(75))))
+        assert (clear.order.kind, clear.order.level, clear.order.shares) == (Kind.SET, D(55), D(5))
+
+
+def test_half_on_a_gap_up_is_of_what_he_held_as_the_day_began_over_a_split_too() -> None:
+    for sold, half in ((0, 10), (2, 8), (5, 5)):
+        t, day = Told(), date(2026, 12, 22)
+        t.look("100")
+        t.held(10 - sold)
+        t.look("100")
+        t.stops(())
+        t.seen = replace(t.seen, at=AT + timedelta(days=1), day=day, split=day)
+        held, gap = (
+            replace(HELD, shares=D(20 - 2 * sold), cost=D(50)),
+            Gap(day, D(50), D(53), D(53)),
+        )
+        one = t.look("53", held=held, gap=gap, plan=replace(_plan("48"), tps=(D(60), D(70), D(80))))
+        assert (one.order.kind, one.order.shares) == (Kind.HALF, D(half))
+
+
+def test_what_did_not_reach_him_is_owed_once_however_often_it_is_tried() -> None:
+    t = Told()
+    t.look("96.90", delivered=False)
+    t.look("96.80", delivered=False)
+    words = [w for _, w in t.look("96.70").events]
+    assert len([w for w in words if "AT ITS STOP" in w]) == 1
+    t.look("100", doubt="a jump")
+    t.look("100", doubt="", delivered=False)
+    t.look("100", delivered=False)
+    assert [w for _, w in t.look("100").events].count("Its signals are back") == 1
+
+
+def test_a_buy_before_his_day_begins_is_new_once_and_a_risen_stop_waits_for_no_lift() -> None:
+    t = Told(())
+    t.seen = replace(t.seen, day=date(2026, 12, 18), held=replace(HELD, since=AT.date()))
+    assert t.look("100").news and not t.look("100").news
+    t.look("101.5", plan=_plan("90", reached=1), day=AT.date())
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    assert t.look("99", plan=_plan("90", reached=1)).mind.stop == D(90)
+    assert t.look("99", plan=_plan("95", reached=1)).mind.stop == D(95)  #: the lift is to 100
+    assert t.look("102", plan=_plan("95", reached=1)).mind.stop == D(100)

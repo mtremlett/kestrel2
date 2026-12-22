@@ -126,15 +126,16 @@ def test_the_streak_counts_clean_runs_in_a_row_and_resets_on_a_fault(tmp_path: P
 
 
 def test_a_market_open_with_no_run_begun_for_two_rounds_is_said_as_a_fault(tmp_path: Path) -> None:
-    _plant(tmp_path, [(US, "us", CLEAN), (US, "london", CLEAN.replace("us:", "london:"))])
-    assert "FAULT" not in tape.told(tmp_path, US + 2 * tape.EVERY - timedelta(seconds=1))
-    late = tape.told(tmp_path, US + 2 * tape.EVERY)
-    assert "🚨 Conformance FAULT: no UK run begun for 30 minutes while its market is open" in late
-    assert "no US run begun" in late
+    before = US - timedelta(days=3)  #: Friday's runs: Monday's are owed from their own hour
+    _plant(tmp_path, [(before, "us", CLEAN), (before, "london", CLEAN.replace("us:", "london:"))])
+    late = tape.told(tmp_path, US.replace(minute=30))
+    assert "🚨 Conformance FAULT: no UK run begun for 360 minutes while its market is open" in late
+    assert "no US run begun for 30 minutes" in late
+    assert "no US run" not in tape.told(tmp_path, US.replace(minute=29))
     assert "FAULT" not in tape.told(tmp_path, US.replace(hour=14, minute=50)), "a desk round"
     assert "FAULT" not in tape.told(tmp_path, US.replace(hour=22)), "both markets shut"
     _plant(tmp_path, [])
-    morning = US.replace(hour=9, minute=29)  #: London's runs begin at 09:00 UK
+    morning = US.replace(hour=9, minute=59)  #: London's run is owed from 09:30 UK
     assert "no UK run" not in tape.told(tmp_path, morning)
     assert "no UK run begun for 30 minutes" in tape.told(tmp_path, morning + timedelta(minutes=1))
 
