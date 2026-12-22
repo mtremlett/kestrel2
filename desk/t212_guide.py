@@ -17,7 +17,7 @@ from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.strategy_parts import ZERO
-from desk.t212_dip import HALF_HOUR, Gap, gap_up, normal_dip, one_unit, whole
+from desk.t212_dip import HALF_HOUR, Gap, gap_up, normal_dip, one_unit, steady, whole
 from desk.t212_track import Holding
 
 SPLIT_LEAST, SAME_PAID = Decimal("1.2"), Decimal("0.0005")  #: five for four, to 0.05%
@@ -52,6 +52,8 @@ class Memory:
     cost: Decimal = ZERO  #: their cost, which only a buy or a split moves
     split: date | None = None  #: the day his account showed a split
     doubt: str = ""  #: why no instruction is given: the rest then stays as it was before
+    plan: Decimal = ZERO  #: the agreed stop, as he was told it
+    taken: int = 0  #: the take-profits of that plan he was told of, each once
     stop: Decimal = ZERO  #: his highest pending stop, and
     fair: Decimal = ZERO  #: the highest level one dip under a price since that stop was first seen
 
@@ -67,7 +69,9 @@ class Guide:
     gap: Gap | None
     sell: Decimal  #: shares to sell for half to be gone after today's gap; 0 when none
     stops: Stops | None
-    aim: Decimal | None  #: where the stop should sit, None when not known or not under the price
+    aim: (
+        Decimal | None
+    )  #: where to set a stop: the one that counts, one dip under when none is known
     memory: Memory
     missing: tuple[str, ...]  #: what could not be measured, and why
     agreed: Decimal | None = None  #: the agreed stop of desk.t212_track
@@ -81,7 +85,7 @@ class Guide:
     @property
     def hit(self) -> bool:
         """The price is at or under the trailing stop: the rest is to be sold."""
-        return self.memory.out and not self.doubt
+        return self.memory.out and not self.doubt and self.memory.told > 0
 
     @property
     def bare(self) -> Decimal:
@@ -97,11 +101,21 @@ class Guide:
         return self.price > self.stops.level > self.memory.fair
 
     @property
-    def rise(self) -> Decimal | None:
-        """The level his pending stop should be raised to, None when within a STOP_STEP."""
-        if self.stops is None or not self.stops.level or self.aim is None or self.hit:
-            return None
-        return self.aim if self.aim >= self.stops.level * (1 + STOP_STEP) else None
+    def counts(self) -> Decimal:
+        """THE ONE STOP THAT COUNTS for the holding, as he was told it, 0 when none is known: the
+        trailing one after a gap up, else the agreed one. Every message takes its number here."""
+        return self.memory.told or self.memory.plan
+
+    @property
+    def fallen(self) -> bool:
+        """The price is at or under the agreed stop, no trailing one having taken its place."""
+        return self.memory.out and not self.doubt and not self.memory.told
+
+    @property
+    def low(self) -> bool:
+        """His own pending stop, as last read, is a STOP_STEP or more under the one that counts."""
+        own = self.memory.stop
+        return own > ZERO and own * (1 + STOP_STEP) <= self.counts
 
 
 def _split(held: Holding, was: Memory, today: date) -> date | None:
@@ -165,14 +179,30 @@ def _judged(now: Memory, was: Memory | None, stops: Stops | None, under: Decimal
     before = ZERO
     if was is not None and (was.stop == stops.level or ZERO < stops.level <= was.fair):
         before = was.fair if was.stop or was.day == now.day else ZERO
-    return replace(now, stop=stops.level, fair=max(under, now.told, before))
+    return replace(now, stop=stops.level, fair=max(under, now.told or now.plan, before))
 
 
-def _raised(now: Memory, high: Decimal, dip: Decimal, price: Decimal, at: datetime) -> Memory:
+def _agreed(
+    now: Memory, was: Memory | None, held: Holding, agreed: Decimal | None, price: Decimal
+) -> Memory:
+    """The memory with the agreed stop as he was told it: raised by a STOP_STEP or more to a level
+    under the price, never lowered, begun anew by a buy, which moves the cost. After a gap up it
+    stays where it was: the plan's own lifts there are what sold him out on an ordinary dip."""
+    same = was is not None and abs(was.cost - held.cost) <= held.cost * SAME_PAID
+    kept, taken = (was.plan, was.taken) if was is not None and same else (ZERO, 0)
+    rises = kept * (1 + STOP_STEP) <= (agreed or ZERO) < price and not now.out
+    if agreed is None or kept and not rises:
+        return replace(now, plan=kept, taken=taken)
+    return replace(now, plan=kept if kept and now.gap is not None else agreed, taken=taken)
+
+
+def _raised(
+    now: Memory, high: Decimal, dip: Decimal, price: Decimal, at: datetime, least: Decimal
+) -> Memory:
     """The trailing stop one normal dip under the high: raised by a new high alone, never by a dip
     measured anew, and only to a level under the price, or it is tried again at the next look: he
     is never told to sell at a level he was not given."""
-    trail = high * (1 - dip)
+    trail = max(high * (1 - dip), least)  #: it never starts under the stop he was told
     if now.told and not (high > now.high and trail >= now.told * (1 + STOP_STEP)):
         return replace(now, high=high)
     if trail >= price:
@@ -192,13 +222,15 @@ def _crossed(now: Memory, seen: Sequence[Timed]) -> tuple[Timed, Decimal] | None
     return found
 
 
-def _hit(now: Memory, price: Decimal, shares: Decimal, agreed: Decimal) -> Memory:
-    """Whether the price is at the trailing stop he was told, until it is a STOP_STEP over it; at a
-    stop, half is no longer asked for. After a gap the trail alone is his stop."""
-    out = price < now.told * (1 + STOP_STEP) if now.out else ZERO < now.told >= price
-    base, done = shares if out and not now.out else now.base, now.told if out else now.done
-    half = now.half or price <= (now.told or agreed) and now.gap == now.day
-    return replace(now, out=out, base=base, done=done, half=half)
+def _hit(now: Memory, price: Decimal, shares: Decimal) -> Memory:
+    """Whether the price is at the stop that counts, until it is a STOP_STEP over it; half is then
+    no longer asked for. At a trailing one, the shares held and the level told are kept."""
+    stop = now.told or now.plan
+    out = price < stop * (1 + STOP_STEP) if now.out else ZERO < stop >= price
+    now = replace(now, half=now.half or out and now.gap == now.day)
+    if not out or not now.told:
+        return replace(now, out=out)
+    return replace(now, out=out, base=now.base if now.out else shares, done=now.told)
 
 
 def guide(
@@ -219,7 +251,7 @@ def guide(
     if line is None:
         missing.append("normal dip not known: not a line the desk keeps prices for")
     else:
-        read = bool(seen)
+        read, seen = bool(seen), steady(seen)
         seen, found = one_unit(line, seen, price, held.since, split, at)
         doubt = found if read else found or doubt  #: unread, a doubt stands
         days = whole(line, seen, today)
@@ -238,14 +270,17 @@ def guide(
         was, why = replace(was, doubt=doubt), tuple(missing)
         return Guide(held, price, dip, sessions, None, ZERO, stops, None, was, why, agreed)
     now = _gapped(_remembered(held, line, was, at), gap, held)
+    first = was is None or not was.plan  #: then a trail starts of itself, under no older stop
+    now = _agreed(now, was, held, agreed, price)
     if now.gap is not None and dip is not None:
-        now = _raised(now, max(now.high, gap.high if gap else ZERO, price), dip, price, at)
+        high = max(now.high, gap.high if gap else ZERO, price)
+        now = _raised(now, high, dip, price, at, ZERO if first else now.plan)
     under = price * (1 - dip) if dip is not None else ZERO
     now = _judged(now, was, stops, under)
-    now = _hit(replace(now, doubt=doubt), price, held.shares, agreed or ZERO)
-    #: The lower of the two: an agreed stop nearer than one dip would only be TOO TIGHT.
-    known = [now.told] if now.told else [x for x in (agreed, under) if x]
-    aim = next((x for x in sorted(known)[:1] if x < price and not doubt), None)
+    now = _hit(replace(now, doubt=doubt), price, held.shares)
+    aim = next(
+        (x for x in (now.told or now.plan or under,) if ZERO < x < price and not doubt), None
+    )
     sell = held.shares - now.base / 2 if now.gap == today and not now.half else ZERO
     low = None if now.out else _crossed(now, seen)
     return Guide(

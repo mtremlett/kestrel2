@@ -10,7 +10,7 @@ from desk.lines import Line
 from desk.spans import Timed
 from desk.t212_words import dated
 
-LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
+LINE = Line("TST", "LSE", "GBP", 3, isin="GB00BH4HKS39")
 TODAY = date(2026, 12, 21)
 AT = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)
 

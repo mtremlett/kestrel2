@@ -14,7 +14,7 @@ from desk.spans import Timed
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import Holding
 
-LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
+LINE = Line("TST", "LSE", "GBP", 3, isin="GB00BH4HKS39")
 TODAY = date(2026, 12, 21)
 BEFORE = venues.sessions("LSE", date(2026, 11, 23), date(2026, 12, 18))  #: twenty sessions
 HELD = Holding(LINE.isin or "", "TST", Decimal(10), Decimal(90), date(2026, 12, 1), "GBP")
@@ -72,15 +72,15 @@ def test_after_a_gap_up_half_is_to_go_and_the_rest_trails_one_normal_dip_under_t
 
 def test_the_trail_only_rises_and_by_one_per_cent_or_more_at_a_time() -> None:
     first = _guide(stops=_stop("80"))
-    assert first.rise == Decimal("92.40")
+    assert first.low and first.counts == Decimal("92.40")
     lower = _guide("100", _gapped(high="106"), _stop("80"), first.memory)
     assert lower.memory.told == first.memory.told  #: a lower high never lowers the stop
     little = _guide("108", _gapped(high="110.5"), _stop("92.4"), first.memory)
-    assert little.memory.told == first.memory.told and little.rise is None
+    assert little.memory.told == first.memory.told and not little.low
     raised = _guide("112", _gapped(high="115"), _stop("92.4"), first.memory)
-    assert raised.rise == Decimal("96.60")
+    assert raised.low and raised.counts == Decimal("96.60")
     hit = _guide("92", stops=_stop("80"), was=first.memory)
-    assert hit.hit and hit.rise is None and hit.aim is None
+    assert hit.hit and hit.aim is None
 
 
 def test_a_stop_nearer_than_one_normal_dip_is_too_tight_and_no_stop_is_unprotected() -> None:
@@ -100,7 +100,7 @@ def test_a_jump_that_may_be_a_split_is_never_a_gap_up_and_gives_no_instruction()
     for seen, price in ((_gapped("200", "200"), "200"), (_gapped("1000", "1000"), "1000")):
         odd = _guide(price, seen, _stop("80"))  #: two for one, ten for one: nothing recorded
         assert odd.gap is None and odd.doubt and not odd.sell and odd.aim is None
-        assert not odd.tight and odd.rise is None
+        assert not odd.tight and not odd.low
         assert "a gap up or a share split" in odd.doubt
         assert _guide(price, (), _stop("80"), odd.memory).doubt  #: bars unread: still in doubt
     day = date(2026, 12, 22)  #: a gap up the day after is no instruction either, still in doubt
@@ -202,6 +202,20 @@ def test_a_gap_up_not_known_never_hides_the_dip_or_the_other_way_round() -> None
     assert _guide(seen=few).sell == 5 and "dip not known" in _guide(seen=few).missing[0]
 
 
+def test_one_bar_far_off_both_its_neighbours_moves_no_trail_and_crosses_none() -> None:
+    first = _guide(stops=_stop("80")).memory
+    after = _at(TODAY, time(9, 9), "110", "110", "110", "110")
+    for wild in ("11000", "1.1"):
+        bad = _at(TODAY, time(9, 7), wild, wild, wild, wild)
+        clean, odd = (
+            _guide(
+                "112", [*_gapped(high="115"), *more], _stop("80"), first, at=AT.replace(minute=20)
+            )
+            for more in ([after], [bad, after])
+        )
+        assert odd == clean and odd.low and odd.counts == Decimal("96.60") and odd.crossed is None
+
+
 def test_a_day_with_no_bar_yet_is_told_only_once_trading_has_run_half_an_hour() -> None:
     for clock, told in ((time(7), False), (time(8, 20), False), (time(8, 31), True)):
         got = _guide("100", _sessions(), at=datetime.combine(TODAY, clock, UTC))
@@ -235,7 +249,7 @@ def test_a_trail_is_only_ever_hit_at_a_level_he_was_told() -> None:
     late = _guide("95", _gapped(high="116"), _stop("92.4"), first.memory)  #: 97.44, over the price
     assert not late.hit and late.memory.told == Decimal("92.40")
     again = _guide("99", _gapped(high="116"), _stop("92.4"), late.memory)
-    assert again.rise == Decimal("97.44")  #: told once the price is over it
+    assert again.low and again.counts == Decimal("97.44")  #: told once the price is over it
     unheard = _guide("92")
     assert not unheard.hit and not unheard.memory.told
 
