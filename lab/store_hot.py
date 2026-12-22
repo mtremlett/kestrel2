@@ -83,6 +83,43 @@ def _shallow(live: Path, now: datetime) -> str:
     return f"; {sum(late.values())} of {total} short spans too shallow ({counts}): {shown}"
 
 
+def _middle(live: Path) -> str:
+    """The short timeframes with sessions missing between their first and newest bar, counted
+    by span and the first few named with how many and the first; a session the line has no
+    daily bar for is no hole. Told, never a failure."""
+    days: dict[tuple[str, str, str], set[date]] = defaultdict(set)
+    sql = (  # a daily bar's `at` is its day's ordinal, an intraday one's its epoch seconds
+        "SELECT venue, symbol, span, CASE WHEN span = ? THEN at ELSE at / 86400 + ? END AS day"
+        " FROM bar WHERE span IN (%s) GROUP BY 1, 2, 3, 4"
+    )
+    origin = date(1970, 1, 1).toordinal()
+    spans = (DAILY, *store_depth.HELD_BACK)
+    for name in (bars.LIVE, bars.HISTORY):
+        with closing(sqlite3.connect(f"{(live.parent / name).as_uri()}?mode=ro", uri=True)) as db:
+            for venue, symbol, span, day in db.execute(
+                sql % ",".join("?" * len(spans)), (DAILY, origin, *spans)
+            ):
+                days[(venue, symbol, span)].add(date.fromordinal(day))
+    total, late, named = 0, Counter[str](), []
+    for (venue, symbol, span), held in sorted(days.items()):
+        if span == DAILY or venue not in venues.RULES:
+            continue
+        total += 1
+        traded = days.get((venue, symbol, DAILY), set())
+        gone = [
+            d for d in venues.sessions(venue, min(held), max(held)) if d not in held and d in traded
+        ]
+        if gone:
+            late[span] += 1
+            named.append(f"{symbol}/{span} ({len(gone)} missing, first {gone[0]})")
+    if not late:
+        return ""
+    counts = ", ".join(f"{s} {n}" for s, n in sorted(late.items()))
+    shown = ", ".join(named[:5])
+    n = sum(late.values())
+    return f"; {n} of {total} short spans with sessions missing mid-history ({counts}): {shown}"
+
+
 def report(live: Path, now: datetime) -> tuple[str, bool]:
     """The store's one line and whether it is hot: cells short by span, the first few named with
     what the store fill last did about each, the lines listed apart with their reasons."""
@@ -121,6 +158,7 @@ def report(live: Path, now: datetime) -> tuple[str, bool]:
         + (f"; first: {', '.join(first)}" if first else "")
         + (f"; {empty} empty" if empty else "")
         + _shallow(live, now)
+        + _middle(live)
         + "".join(f"; apart: {y}, {w}" for y, w in sorted(apart.items()))
     )
     return said, not by_span

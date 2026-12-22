@@ -141,10 +141,11 @@ def waits(root: Path) -> Waits:
     )
 
 
-def wordless(root: Path) -> tuple[str, ...]:
-    """Each order sent and never filled with none of the broker's words kept beside it, in the
-    order sent: a stall nobody can explain, named the day it happens. No times record raises; a
-    day kept before the broker's words were (#6485) has none kept, so its unfilled are named."""
+def wordless(root: Path, since: datetime | None = None) -> tuple[str, ...]:
+    """Each order sent (from SINCE, if given) and never filled with none of the broker's words kept
+    beside it, in the order sent: a stall nobody can explain, named the day it happens. No times
+    record raises; a day kept before the broker's words were (#6485) has none kept, so its unfilled
+    are named."""
     found = _firsts(root, "sent", "fill")
     sent, filled = found["sent"], found["fill"]
     words = root / WORDS
@@ -152,5 +153,6 @@ def wordless(root: Path) -> tuple[str, ...]:
     if words.exists():
         with words.open(encoding="utf-8", newline="") as file:
             told = {fields[0] for fields in csv.reader(file) if fields}
-    unsaid = (o for o in sent if o not in filled and o not in told)
+    known = filled.keys() | told
+    unsaid = (o for o in sent if o not in known and sent[o] >= (since or sent[o]))
     return tuple(sorted(unsaid, key=sent.__getitem__))
