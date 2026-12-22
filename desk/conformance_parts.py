@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import random
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
@@ -23,7 +24,6 @@ from desk.command import ROOT as DESK
 from desk.halt import Blocker, Stopped
 from desk.lines import LINES, REFERENCE, Line
 from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
-from desk.orders_size import risk_cap
 from desk.placing_parts import OVER, cancel
 from desk.running_notes import DAY
 from desk.store import Bar
@@ -36,7 +36,7 @@ def known() -> tuple[Line, ...]:
 
 
 TRIGGER = "the stop triggered"  #: the step whose real side is IBKR's own stop firing
-BOUGHT = "a buy of the desk's size, a part fill if given"  #: its real fill is the pretend's too
+BOUGHT = "a second market buy, for the stop to sell"  #: its real fill is the pretend's too
 FAILED, UNTRIED = "FAILED, ", "not tried: an earlier step failed"
 SKIPPED = "SKIPPED, the link dropped: "  #: a step cut short by link news
 NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfilled, its sale
@@ -64,7 +64,7 @@ class Plan:
     refusal: Decision  #: a buy of a line no retail customer may buy: the gate refuses it
     first: Order  #: one share of the line
     sale: Sale  #: of that share
-    second: Order  #: the line at the desk's own size
+    second: Order  #: one more share of the line, its stop made to sell it
     stamp: str  #: the run's own minute: an id told apart from every earlier run's of the day
     zoo: Order  #: one share of the line, a zoo rule's buy (IDTL, 4 Dec): its stop is restopped
     zoo_sale: Sale  #: of that share, once its stop is moved
@@ -93,7 +93,7 @@ SALE_ID = re.compile(r"conf[2589]")
 RUN_OF = re.compile(r"(\d{8})-\w*?conf\d([a-z]+\d+)-")  #: a run's own day and stamp in an order id
 
 
-ONE_SHARE_BUY = re.compile(r"(?:zoo_)?conf[14]")  #: the steps that buy one share
+ONE_SHARE_BUY = re.compile(r"(?:zoo_)?conf[134]")  #: the steps that buy one share
 
 
 def _died_buying(rows: list[dict[str, str]], symbol: str, today: date) -> list[Fill]:
@@ -112,12 +112,15 @@ def _died_buying(rows: list[dict[str, str]], symbol: str, today: date) -> list[F
 
 def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     """The fills of a conformance buy of the line that the run's own saved record (order_times.csv)
-    holds, as fills at an unknown price (0), for a run that died before its book was written."""
+    holds, as fills at an unknown price (0), for a run that died before its book was written. An
+    order the run's book has a fill of explains nothing more: its stop's sale is never in the
+    trail, so a clean run's buy would pass for a stray share of the desk's."""
     path = root / order_times.TIMES
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as src:
-        every = list(csv.DictReader(src))
+        written = {f.order_id for f in book.fills(root)}
+        every = [r for r in csv.DictReader(src) if r["order_id"] not in written]
     if died := _died_buying(every, symbol, today):
         return died
     rows = [r for r in every if r["event"] == "fill" and r["shares"]]
@@ -145,15 +148,27 @@ def _kept_fills(root: Path, symbol: str, today: date) -> list[Fill]:
     return kept
 
 
+def unbooked(root: Path, account: paper.Account) -> dict[str, Decimal]:
+    """Each known line's shares at the broker beyond the desk's book and the order tests' (below
+    none: fewer), where they differ."""
+    held, gaps = Counter[str](book.summed(root)), dict[str, Decimal]()
+    held.update(book.summed(root.parent / DESK))
+    for x in known():
+        shares = sum((h.shares for h in account.holdings if h.name == paper.own(x)), Decimal(0))
+        if gap := shares - held[x.symbol]:
+            gaps[x.symbol] = gap
+    return gaps
+
+
 def booked(
     root: Path, account: paper.Account, door: paper.Door, today: date, told: Sequence[Fill] = ()
 ) -> tuple[str, ...]:
-    """BEFORE THE RUN SETTLES: the shares of a known line that the broker holds under a sell stop
-    of the door's own client, which neither this run's book nor the desk's records hold (a run
-    whose buy timed out left them, 15 Dec), are booked to the run's own book from the broker's
-    word, so the settling sale takes them: its own fills of the line where it still tells them,
-    else one stand-in fill at the stop's level (the buy's price is no longer known). Shares under
-    no such stop, or a short, are never booked."""
+    """BEFORE THE RUN SETTLES, AND BEFORE THE DESK'S CHECK AND RECORD: what the broker holds of a
+    known line that is in no book (unbooked) is booked to the order tests' own (RB-571). The tests'
+    own fills still told (told), bought or sold, are taken where they come to exactly those shares,
+    on a line the desk holds as well. Else, on a line no book holds, shares under a sell stop of
+    the door's own client are one stand-in fill at its level (the buy's price is no longer known),
+    or the run's own kept trail. Anything else, or a short, is left: the desk's check names it."""
     mine, desk = book.positions(root), book.positions(root.parent / DESK)
     seen = {f.execution_id for f in book.fills(root)}
     stops = [
@@ -163,33 +178,36 @@ def booked(
         if o.state not in OVER and o.level is not None
     ]
     said = list[str]()
-    for x, h in ((x, h) for x in known() for h in account.holdings if h.name == paper.own(x)):
-        covers = [o for o in stops if o.symbol == x.symbol]
-        if x.symbol in {*mine, *desk} or h.shares <= 0:
-            continue
+    for symbol, gap in unbooked(root, account).items():
+        covers = [o for o in stops if o.symbol == symbol]
         real = [
             f
             for f in told
-            if f.symbol == x.symbol and "conf" in f.order_id and f.execution_id not in seen
+            if f.symbol == symbol and "conf" in f.order_id and f.execution_id not in seen
         ]
-        if sum(f.quantity for f in real) != h.shares:
-            real = []  #: fills that do not net to the shares held are no word of them: stand in
-        if sum(o.left for o in covers) < h.shares and not real:
-            kept = _kept_fills(root, x.symbol, today)
-            if sum(f.quantity for f in kept) != h.shares:
+        whole = sum(f.quantity for f in real) == gap  #: else they are no word of these shares
+        alone = symbol not in {*mine, *desk}
+        if whole and not (alone and gap > 0):
+            book._record(root, real)
+            said += [
+                f"{symbol} settled from the broker's fills: {f.order_id} {f.quantity:+}"
+                for f in real
+            ]
+            continue
+        if not alone or gap <= 0:
+            continue
+        if sum(o.left for o in covers) < gap and not whole:
+            kept = _kept_fills(root, symbol, today)
+            if sum(f.quantity for f in kept) != gap:
                 continue  #: no stop and no run's own fills: not ours, left and named by the check
             book._record(root, kept)
-            said.append(f"{x.symbol}: {h.shares} held, booked from this run's own kept fills")
+            said.append(f"{symbol}: {gap} held, booked from this run's own kept fills")
             continue
-        name = f"{today:%Y%m%d}-conf0-{x.symbol}-orphan"
+        name = f"{today:%Y%m%d}-conf0-{symbol}-orphan"
         level = covers[0].level or Decimal(0) if covers else Decimal(0)
-        stand = Fill(
-            f"orphan-{today:%Y%m%d}-{x.symbol}", name, x.symbol, int(h.shares), level, today
-        )
-        book._record(root, real or [stand])
-        said.append(
-            f"{x.symbol}: {h.shares} held under this run's own stop, booked from the broker"
-        )
+        stand = Fill(f"orphan-{today:%Y%m%d}-{symbol}", name, symbol, int(gap), level, today)
+        book._record(root, real if whole else [stand])
+        said.append(f"{symbol}: {gap} held under this run's own stop, booked from the broker")
     return tuple(said)
 
 
@@ -328,12 +346,6 @@ def _drawable(line: Line, today: date, fx: Decimal, home: Path) -> tuple[Bar, De
     return bar, live
 
 
-def _held_to_risk(whole: Order) -> Order:
-    """The room's shares, held to the open risk the gate counts (ROOM.open_risk of the capital)."""
-    cap = risk_cap(ROOM.open_risk, ROOM, whole.price - whole.stop, whole.fx)
-    return replace(whole, quantity=min(whole.quantity, cap))
-
-
 def _found(
     lines: Sequence[Line], today: date, fx: Mapping[str, Decimal], home: Path
 ) -> dict[Line, tuple[Bar, Decimal]]:
@@ -354,8 +366,8 @@ def _found(
 
 def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     """The seed's other draws: the order of the steps and how many times the zoo stop is moved. The
-    desk-size buy and its fall stay last (its size counts any share held, and the fall moves the
-    market a day on, past a rate); a sale never comes before its buy, so no share is left bare."""
+    second buy and its fall stay last (the fall moves the market a day on, past a rate); a sale
+    never comes before its buy, so no share is left bare."""
     slots = [0, 1, 1, 2, 2]
     rng.shuffle(slots)
     moves = rng.choice((1, 2))
@@ -396,14 +408,14 @@ def plan(
         decision = _named(line, today, name + its)
         return size(decision, line, bars[line].close, fx[line.currency], ROOM, {}, found[line][1])
 
-    first = replace(sized("conf1"), quantity=1)
+    first = replace(sized("conf1"), quantity=1)  #: ONE SHARE each, never the desk's size (O661)
     named = _named(line, today, f"conf2{its}")
     sale = Sale(order_id_of(named), line, 1, session=named.day)
     refusal = _named(refused, today, "conf0" + its)
     gone = _named(line, today, f"zoo_conf5{its}")
     zoo_sale = Sale(order_id_of(gone), line, 1, session=gone.day)
     zoo = replace(sized("zoo_conf4"), quantity=1)
-    second = _held_to_risk(sized("conf3"))
+    second = replace(sized("conf3"), quantity=1)
     never = (found[line][1] / 2).quantize(Decimal("0.01"))  #: half the market: it cannot fill
     rest = replace(sized("conf6"), quantity=1, limit=never) if 4 in draw else None
     return Plan(today, refusal, first, sale, second, stamp, zoo, zoo_sale, draw, moves, rest)
