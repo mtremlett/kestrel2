@@ -50,9 +50,9 @@ from lab import (
     universe,
 )
 from lab.judge_book import FULL
-from lab.judge_holdings import Holdings
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 from lab.judge_kept import Store
-from lab.judge_strategies import THE_FOUR, held
+from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
 
@@ -163,12 +163,18 @@ def askable() -> tuple[str, ...]:
     funds can feed, then every other such rule of the catalogue, by name."""
     fed = judge_catalogue.fed()
     epon = (name for name in ladder_epon.eponymous() if name in fed)
-    return tuple(dict.fromkeys((*THE_FOUR, *epon, *fed)))
+    month_ends = (f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR)
+    return tuple(dict.fromkeys((*THE_FOUR, *month_ends, *epon, *fed)))
+
+
+def rules() -> tuple[str, ...]:
+    """The names askable that are rules, not a form of one of the four at its month ends."""
+    return tuple(n for n in askable() if not n.endswith(AT_MONTH_ENDS_TAIL))
 
 
 def _is_rule(only: str | None) -> bool:
     """Whether one name is asked and it is a catalogue rule's, not one of the four's."""
-    return only is not None and only not in THE_FOUR
+    return only is not None and only.removesuffix(AT_MONTH_ENDS_TAIL) not in THE_FOUR
 
 
 def _catalogue(
@@ -195,10 +201,13 @@ def _catalogue(
 
 def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[judge_tries.Try]:
     """The tries a luck mark counts: a catalogue rule's mark counts every rule and setting ever
-    tried, never only the four's."""
-    if only is None or not _is_rule(only):
-        return tries
-    return (*tries, *judge_catalogue_tries.tried([only]))
+    tried, never only the four's; the four at their month ends are tries too, each a second
+    backtest of its strategy, counted whatever is asked: the whole board, a daily form or its
+    month-end one."""
+    month_ends = [f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR]
+    if not _is_rule(only):
+        return (*tries, *(judge_tries.Try(n, ()) for n in month_ends))
+    return (*tries, *judge_catalogue_tries.tried([str(only), *month_ends]))
 
 
 def _whole(read: dict[str, list[Bar]], lines: Sequence[Line]) -> NDArray[np.int64]:
@@ -248,11 +257,8 @@ def rows(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
             if name not in kept
             else _cells(name, up, kept[name])
-            + _figures(
-                judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
-                len(closes),
-            )
-            + _luck_figure(name, closes, mark)
+            + _costed(name, closes, days)
+            + _luck_figure(name, closes, days, mark)
             + judge_board_crash.said(days)
             + told[name]
             + f"; judged {judged}"
@@ -260,6 +266,13 @@ def rows(
         ),
         _holding(closes) + f"; judged {judged}",
     )
+
+
+def _costed(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> str:
+    """One strategy's cost figures, on the holdings it makes on its own days."""
+    held = Holdings(name, closes, days).held()
+    read = judge_costs.read(closes, held, judge.CAPITAL, judge_book.Costs())
+    return _figures(read, len(closes))
 
 
 def _rung_files() -> dict[str, ModuleType]:
@@ -491,8 +504,10 @@ def command(
         lacks = sorted(sessions - {b.day for b in got})
         if lacks:
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
+    month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
-        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
+        board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
+        return (*board, f"{only}: {NOT_KEPT}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
@@ -552,11 +567,11 @@ def remembered(
     return keep
 
 
-def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
+def _luck_figure(name: str, closes: NDArray[np.int64], days: tuple[date, ...], mark: float) -> str:
     """The luck rung's figure beside the mark it is judged at, or why the book has nothing to
     judge; then its two marks, a strategy's own merit's (one rule tried) and the many tries', and
     which of them the figure clears. Told, never judged by."""
-    book, trades = Holdings(name, closes, ()).own_book()
+    book, trades = Holdings(name, closes, days).own_book()
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
@@ -606,14 +621,18 @@ class Answered(NamedTuple):
 
 
 def answered(
-    name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell], closes: NDArray[np.int64]
+    name: str,
+    up: tuple[judge.Rung, ...],
+    cells: dict[str, Cell],
+    closes: NDArray[np.int64],
+    days: tuple[date, ...],
 ) -> Answered:
     """The final judge asked of one strategy's row: each rung's kept answer, with luck's and
     survival's figure and mark (and survival's size) read beside as the final judge reads them.
     Refused at once when a rung refuses with no route to a trial; passed or put on trial only when
     no rung is still to come (one the door names, or the judge writes, that the board does not
     ask); else no answer yet."""
-    said = {r.name: _said(name, r, cells[r.name].answer, closes) for r in up}
+    said = {r.name: _said(name, r, cells[r.name].answer, closes, days) for r in up}
     owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
     got = judge_final.final(said, said)
     if owed and got.verdict is not judge_final.Verdict.REFUSED:
@@ -621,16 +640,18 @@ def answered(
     return Answered(got, said, tuple(sorted(owed)))
 
 
-def _said(name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64]) -> judge_final.Said:
+def _said(
+    name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64], days: tuple[date, ...]
+) -> judge_final.Said:
     """One rung's kept answer as the final judge takes it."""
     marks = dict(rung.marks)
     if rung.name == judge_final.WALK:  #: its own file's read: the figure a trial is read from
         return judge_final.Said(
-            answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, ()), marks)
+            answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, days), marks)
         )
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
-    book, trades = Holdings(name, closes, ()).own_book()
+    book, trades = Holdings(name, closes, days).own_book()
     if rung.name == judge_final.SURVIVAL:  #: its own file's read, found as the board finds it
         survival = RUNG_FILES[rung.name]
         per = survival.per_year(trades, book)
@@ -655,7 +676,7 @@ def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) ->
     kept = extend({}, up, partial(_asked, closes=closes, days=days), FILED, names=(name,))
     if name not in kept:
         raise Hung(f"{name}: not answered in {HUNG_AFTER:g}s")
-    return answered(name, up, kept[name], closes)
+    return answered(name, up, kept[name], closes, days)
 
 
 def _told(
@@ -669,13 +690,14 @@ def _told(
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
     With `keep`, each answer is kept once by its one writer, and each rung's figure beside its
-    mark by `judge_results`' own, a strategy with none yet keeping nothing."""
+    mark by `judge_results`' own, a strategy with none yet keeping nothing, nor a month-end form
+    of the four, which no reader of kept answers knows (`NOT_KEPT`)."""
     ladder = judge_counted.standing(keep)
-    told = {name: answered(name, up, cells, closes) for name, cells in kept.items()}
+    told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
     for name, one in told.items():
-        if keep is not None and one.final is not None:
+        if keep is not None and one.final is not None and not name.endswith(AT_MONTH_ENDS_TAIL):
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
             judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder)
@@ -700,7 +722,7 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
 _BY_CLOSES = {  #: rungs the board asks by its own hand
     "crash": lambda name, closes, days, _: judge_board_crash.stands(
-        held(name, closes), closes, days
+        Holdings(name, closes, days).held(), closes, days
     ),
 }
 
@@ -715,6 +737,23 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
 
 
+NOT_KEPT = (
+    "not kept: a month-end form is ranked, ticketed and counted toward the A-GATE only as its"
+    " daily strategy"
+)
+NOT_TRADED = "traded beside: not read, the desk trades the four's daily decisions, never these"
+
+
+def beside_traded(
+    only: str | None, got: tuple[str, ...], beside: Callable[[tuple[str, ...]], tuple[str, ...]]
+) -> tuple[str, ...]:
+    """The board's rows with the traded lines' figure `beside` reads, except for a month-end form
+    of the four, whose rows say why they have none: the desk's traded decisions are daily ones."""
+    if only is not None and only.endswith(AT_MONTH_ENDS_TAIL):
+        return (*got, f"{only}: {NOT_TRADED}")
+    return beside(got)
+
+
 if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> | --names]`
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
         every = askable()
@@ -722,17 +761,19 @@ if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> |
         sys.exit(0)
     try:
         data = Path(os.environ["KESTREL2_DATA"])
+        reader = history_bars.reader(data)
+        only = sys.argv[1] if len(sys.argv) > 1 else None
         got = command(
-            history_bars.reader(data),
+            reader,
             date.today(),
             store=Store(data / "judge_kept"),
-            only=sys.argv[1] if len(sys.argv) > 1 else None,
+            only=only,
             keep=data,
         )
         from lab import judge_traded  #: it reads this board, so it is read when told
 
         pounds = partial(history_bars.pounds, data)
-        got = judge_traded.beside(got, history_bars.reader(data), pounds)
+        got = beside_traded(only, got, partial(judge_traded.beside, door=reader, pounds=pounds))
     except Refused as why:
         sys.exit(f"refused: {why}")
     sys.stdout.write(chr(10).join(got) + chr(10))

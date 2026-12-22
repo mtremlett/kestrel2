@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 from test_running import MON, _desk
 
-from desk import book, gateway, goflat, kill, placing, running
+from desk import book, day, gateway, goflat, kill, placing, running
 from desk.broker import Fill
 
 
@@ -64,3 +64,27 @@ def test_go_flat_halts_buying_on_a_step_whose_listings_cannot_be_read_and_sells_
     assert goflat.called(tmp_path), "the flag is there and buying is not halted"
     assert cancel.called, "the working buys were not cancelled"
     assert not sale.called, "a sale went on a step whose listings could not be read"
+
+
+def test_go_flat_halts_buying_on_a_step_whose_day_records_cannot_be_read_and_sells_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Day records that cannot be read still leave go flat's halt called: buying halted, the
+    working buys cancelled, nothing sold, and the records' own error raised."""
+    ready = gateway.Known(gateway.State.READY, "ready")
+    monkeypatch.setattr(gateway, "known", Mock(return_value=ready))
+    monkeypatch.setattr(running, "_listed", Mock(return_value={}))
+    cancel, sale = Mock(return_value=()), Mock()
+    monkeypatch.setattr(placing.Paper, "cancel", cancel)
+    monkeypatch.setattr(book, "send", sale)
+    desk = _desk(tmp_path)[0]
+    book._record(tmp_path, [Fill("e1", "20261112-r-IITU", "IITU", 3, Decimal(36), MON.date())])
+    (tmp_path / goflat.FLAG).touch()
+    monkeypatch.setattr(day, "records", Mock(side_effect=ValueError("not the desk's records")))
+
+    with pytest.raises(ValueError, match="not the desk's records"):  # still the step's own fault
+        running.step(desk, MON)
+
+    assert goflat.called(tmp_path), "the flag is there and buying is not halted"
+    assert cancel.called, "the working buys were not cancelled"
+    assert not sale.called, "a sale went on a step whose day records could not be read"

@@ -15,13 +15,18 @@ SCHEDULE = judge_book.Costs(commission_bp=5, minimum=100, half_spread_bp=10)
 
 def _plain_gain(closes: NDArray[np.int64], held: NDArray[np.int64], times: int) -> int:
     """The account's mean daily gain worked by hand, each of the three costs `times` its schedule:
-    shares as dictionaries, money in whole pence, pounds, markets always open."""
+    shares as dictionaries, money in whole pence, pounds, markets always open; a line whose ask
+    stands is left alone inside 5 points of the account, or a quarter of its ask."""
     shares = [0] * closes.shape[1]
+    asked = [0.0] * closes.shape[1]
     cash = CAPITAL
     for day, price in enumerate(closes):
         worth = cash + sum(n * int(p) for n, p in zip(shares, price, strict=True))
         for i, p in enumerate(price):
-            want = int(worth * int(held[day][i]) / 10_000 / int(p))
+            ask = int(held[day][i]) / 10_000
+            near = abs(shares[i] * int(p) / worth - ask) <= min(0.05, ask / 4)
+            want = shares[i] if ask == asked[i] and near else int(worth * ask / int(p))
+            asked[i] = ask
             size = abs(Decimal((want - shares[i]) * int(p)))
             if size:
                 fee = (size * SCHEDULE.commission_bp * times / 10_000).quantize(1, ROUND_HALF_UP)
@@ -57,7 +62,7 @@ def test_the_gain_read_with_every_cost_doubled_equals_the_separate_calculation_t
         ):
             assert judge_costs.read(closes, held, CAPITAL, part).doubled != got.doubled, seed
         assert got.times == 0.0, days
-    rising = (10_000 * 1.0002 ** np.arange(200)).astype(np.int64).reshape(200, 1)
+    rising = (10_000 * 1.00021 ** np.arange(200)).astype(np.int64).reshape(200, 1)
     steady = np.full((200, 1), 900, dtype=np.int64)
     book = judge_costs.read(rising, steady, CAPITAL, SCHEDULE)
     near = [_plain_gain(rising, steady, int(book.times) + f) for f in (0, 1)]

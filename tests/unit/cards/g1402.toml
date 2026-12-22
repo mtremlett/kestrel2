@@ -1,0 +1,17 @@
+card = "momentum-rank/g1402-etf-bond-rotation.md"
+card_sha256 = "666622a1e9be261fe1fe06cfb18e6d82f99fceebc399e132d06698a6558df28f"
+lines = ["JNK", "TLT", "IEF", "TIP", "SHY"] # the author's basket 2, which the card runs
+when = "month_end"
+score = { months = 3 }
+pick = { top = 1 }
+fill = "next_open"
+
+# The card's three-month gains: +2, +5, +1, 0, +0.5% holds TLT; -3, -6, -2, -1, +0.3% holds SHY.
+[[cases]]
+first = "2019-01"
+closes.JNK = [100, 100, 90, 102, 97]
+closes.TLT = [100, 100, 100, 105, 94]
+closes.IEF = [100, 100, 100, 101, 98]
+closes.TIP = [100, 100, 100, 100, 99]
+closes.SHY = [100, 100, 100, 100.5, 100.3]
+wants = ["TLT", "SHY"]

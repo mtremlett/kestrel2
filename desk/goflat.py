@@ -11,10 +11,11 @@ from pathlib import Path
 from desk import book, halt, placing, venues
 from desk.broker import Broker
 from desk.halt import Halt, Stopped
-from desk.lines import TRADED, Line
+from desk.lines import TRADED
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
+UNKNOWN = "may have been sent; the broker is silent, so whether it took it is unknown"
 DAYS = timedelta(days=9)  #: how far back the venue's calendar is asked for its session before
 
 
@@ -29,39 +30,30 @@ def state(root: Path) -> str | None:
 
 
 def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool = True) -> list[str]:
-    """One step: a flag calls the halt; then each line held on an open venue is sold. A line not
-    sold is named; after two the broker is silent on, no more are asked."""
+    """One step: a flag calls the halt, each held line is sold; a line not sold is named."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
     if called(root) is None or not sell:
         return []
-    lines, said, silent = {line.symbol: line for line in TRADED}, [], 0
-    for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
-        if silent < 2:
+    said: list[str] = []
+    for symbol, shares in sorted((s, n) for s, n in book.positions(root).items() if n):
+        if sum("silent" in t for t in said) < 2:  # the broker's silence: two strikes, no more asked
             try:
-                said += _held(root, broker, room, now, lines.get(symbol), symbol, shares)
+                said += _held(root, broker, room, now, symbol, shares)
             except TimeoutError:  # before any sale went: asked again at the next step
-                silent, said = silent + 1, said + [f"{symbol}: the broker was silent: asked again"]
-        elif shares:
+                said.append(f"{symbol}: the broker was silent: asked again")
+        else:
             said.append(f"{symbol}: not asked, the broker is silent: asked again at the next step")
     return said
 
 
 def _held(
-    root: Path,
-    broker: Broker,
-    room: Settings,
-    now: datetime,
-    line: Line | None,
-    symbol: str,
-    shares: int,
+    root: Path, broker: Broker, room: Settings, now: datetime, symbol: str, shares: int
 ) -> list[str]:
     """What is said of one held line: sold, or why it was not (nothing when nothing is held)."""
     if shares < 0:
         return [f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"]
-    if shares == 0:
-        return []
-    if line is None:
+    if (line := next((x for x in TRADED if x.symbol == symbol), None)) is None:
         return [f"{symbol}: {shares} shares held, not a traded line: not sold"]
     if not venues.open_at(line.venue, now):
         return [f"{symbol}: {shares} shares held on {venues.SPOKEN[line.venue]}, shut"]
@@ -89,4 +81,12 @@ def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
         filled = book.send(root, broker, sale, room).filled
     except (Stopped, Refused, placing.Unprotected) as refused:
         return str(refused)
+    except TimeoutError:  # silent after the send: told as gone when the broker holds the sale
+        try:
+            held = broker.report(sale.order_id)
+        except TimeoutError:
+            return f"{sale.order_id}: {UNKNOWN}"
+        if held is None:
+            raise
+        return f"{sale.order_id}: sent and taken by the broker, which then stopped answering"
     return f"{sale.order_id}: {filled} of {sale.quantity} shares sold"

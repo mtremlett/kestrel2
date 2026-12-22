@@ -2,7 +2,8 @@
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
 either side of what seeds 0-399 gave, never moved without his words: his 21 Dec "yes, accept the
-RB-377 bands and merge it" (seeds 400-599, not used to make them, fell inside every one). Those of
+RB-377 bands and merge it" (seeds 400-599, not used to make them, fell inside every one). The ride's
+alone is his ruling of 22 Dec (`RIDES`). Those of
 18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
 strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
 path. Span, alive, command and stress read whole live lines
@@ -67,7 +68,9 @@ def band(count: float, of: int = PER_KIND) -> Band:
     return max(0, math.floor(count - spread)), min(of, math.ceil(count + spread))
 
 
+RIDES: Band = (0, 2)  #: rides let through, passed or on trial: his words of 22 Dec (DECISIONS)
 BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
+BANDS["ride"] = (RIDES, RIDES)  #: no edge stays at exactly none
 
 
 def _lines(seed: int) -> NDArray[np.int64]:
