@@ -80,7 +80,7 @@ from desk.lines import TRADED
 from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
-from lab import basket, judge_catalogue, ladder_sets, trials
+from lab import basket, judge_catalogue, ladder_sets, search_door, trials
 from lab.judge_final import VERDICTS, passed_strategies, trial_sizes
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
@@ -94,8 +94,10 @@ from lab.verdict_parts import _keep
 #: The rules that may graduate to paper: the desk's five, every eponymous rule and the board's.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous()) | frozenset(EIGHT)
 #: and those the plan may name on the board's own pass alone (`Judged`): the catalogue's it judges
-#: save a machinery test, never promoted by his ruling whatever the board says of it
-JUDGEABLE = RULES | {n for n in judge_catalogue.fed() if not judge_catalogue.machinery_test(n)}
+#: and the frozen strategy list's (`search_door`), save a machinery test, never promoted by his
+#: ruling whatever the board says of it
+_FED = (*judge_catalogue.fed(), *search_door.names())
+JUDGEABLE = RULES | {n for n in _FED if not judge_catalogue.machinery_test(n)}
 
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
