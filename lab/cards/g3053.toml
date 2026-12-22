@@ -1,6 +1,7 @@
 card = "calendar/g3053-even-weeks-of-the-fed-cycle.md"
 card_sha256 = "256286e857cc362ebf83ff4e4675743d39696d22a8d143a40c860ecaf21444ff"
-variant = "the working paper's even weeks; the card pays idle money the three-month bill rate, the board reads gains over cash and pays idle money nothing in pounds"
+variant = "the working paper's even weeks; the card pays idle money the three-month bill rate, the board reads gains over SHY's and pays idle money nothing in pounds; its first judged trade is joined late, bought on 2 January 2014 and not on 30 December 2013"
+tried = ["week 0 alone", "week 2 alone", "week 4 alone", "week 6 alone", "odd weeks alone", "even weeks long, odd weeks short"] # the paper's Table 3, always holding left out
 judged_from = "2014-01-01" # the card's KILL IT IF
 lines = ["SPY"]
 when = { window = { anchor = "even_fed_days", from = -1, to = 1 } }

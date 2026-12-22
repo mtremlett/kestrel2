@@ -14,7 +14,7 @@ import pytest
 from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_board, card_freeze, card_rows, judge_book
+from lab import card_board, card_freeze, card_rows, judge_book, judge_catalogue_tries
 from lab.judge_holdings import Holdings
 
 FREE = judge_book.Costs(0, 0, 0)
@@ -238,10 +238,41 @@ def test_a_session_its_fund_lacks_stops_the_row_by_date(name: str) -> None:
         door.held = whole
 
 
-def test_what_a_card_pays_idle_money_and_the_board_does_not_is_said_beside_its_answer() -> None:
-    """g3053's bills, and whose bet g2346's Christmas is, stand in the words of the row's answer."""
-    assert "idle money the three-month bill rate" in card_board.read("g3053", _any("g3053")).said
-    assert "g2715's bet again" in card_board.read("g2346", _any("g2346")).said
+TOLD = {  #: a row: what its answer must say beside its figures, and the tries it counts for
+    "g2390": ("judged on years its author had already seen", 6),
+    "g673": ("our 0.5%, next-open form", 4),
+    "g2346": ("g2715's bet again", 10),
+    "g3053": (
+        "over SHY's and pays idle money nothing in pounds; its first judged trade is joined",
+        7,
+    ),
+    "g2706": (
+        "no trade in September 2001, when that one was shut without warning, which helps it",
+        6,
+    ),
+    "g3473b": ("two of the card's own three kill tests, new days against full and 28 shifted", 8),
+}
+
+
+@pytest.mark.parametrize("name", TOLD)
+def test_what_would_make_a_pass_worth_less_is_said_beside_the_answer(name: str) -> None:
+    """In the words the board prints, with every version its card or its source shows a try."""
+    words, tries = TOLD[name]
+    assert words in card_board.read(name, _any(name)).said
+    assert sum(one.rule == name for one in judge_catalogue_tries.tried()) == tries
+
+
+def test_the_even_weeks_first_judged_trade_is_joined_late_as_its_row_says() -> None:
+    """Judged from 2 January 2014, day 11 of a run bought on 30 December: bought that day, sold on
+    the 6th."""
+    fed, held = _judged("g3053", _any("g3053"))
+    shares = [day[0] for day in held.book(10**8, FREE).held]
+    assert fed.days[0] == date(2014, 1, 2) and shares[0] and shares[1]
+    assert not shares[fed.days.index(date(2014, 1, 6))]
+    whole = held.whole
+    before = [day[0] for day in whole.book(10**8, FREE).held]
+    assert before[whole.days.index(date(2013, 12, 30))]
+    assert not before[whole.days.index(date(2013, 12, 27))]
 
 
 def test_each_row_carries_the_card_its_second_reader_confirmed_and_waits_for_the_freeze() -> None:

@@ -1,6 +1,7 @@
 card = "calendar/g2346-gold-cultural-holidays.md"
 card_sha256 = "af3862af851399b86fe647c72771643be0ba030aae566c6f182b6e0460f5e1f5"
 variant = "our dates for gold around Christmas, Eid al-Fitr, Lunar New Year and Diwali; its Christmas days, a quarter of all, are g2715's bet again"
+tried = ["Christmas alone, in at D-2", "Eid alone, in at D-2", "Lunar New Year alone, in at D-2", "Diwali alone, in at D-2", "Christmas alone, in at D-3", "Eid alone, in at D-3", "Lunar New Year alone, in at D-3", "Diwali alone, in at D-3", "all four, in at D-3"] # what the author shows beside it: each holiday alone and all four, his two entries
 judged_from = "2005-01-03" # the card's own first year
 lines = ["GLD"]
 when = { window = { anchor = "gold_holidays", from = -2, to = 3 } }
