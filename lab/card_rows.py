@@ -230,11 +230,8 @@ class Row:
             )
         if not isinstance(when, str):
             _only("when", when, {"window"})
-        alone = "each" in raw or not isinstance(when, str)
-        if alone and (
-            parts := raw.keys() & (CHOICE if isinstance(when, str) else {*CHOICE, "each"})
-        ):
-            raise ValueError(f"a window or each holds its own lines and takes no {sorted(parts)}")
+        if parts := _idle_parts(raw):
+            raise ValueError(f"a window or each holds its own lines and takes no {parts}")
         score = Score.parse(raw["score"]) if "score" in raw else None
         pick, other = raw.get("pick", {"top": len(lines), "of": raw["lines"]}), raw.get("else")
         _only("pick", pick, {"top"}, {"of", "ties"})
@@ -375,6 +372,14 @@ class Row:
             )
             if round(float(got), 4) != score:
                 raise ValueError(f"{which} scores {fund} {got:.4f}, not {score}")
+
+
+def _idle_parts(raw: Mapping[str, Any]) -> list[str]:
+    """The parts that choose among funds, in a row whose window or `each` leaves nothing to choose;
+    a window has no use for `each` either."""
+    if not isinstance(raw["when"], str):
+        return sorted(raw.keys() & {*CHOICE, "each"})
+    return sorted(raw.keys() & CHOICE) if "each" in raw else []
 
 
 def _ties(pick: Mapping[str, Any]) -> bool:
