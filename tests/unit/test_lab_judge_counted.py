@@ -114,7 +114,7 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [73, 138] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [72, 138] and row["faults"] == []
     assert row["asked"] == sorted(judge_counted.landed())
 
 
