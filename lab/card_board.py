@@ -15,6 +15,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from decimal import Decimal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,7 +33,13 @@ Grid = NDArray[np.int64]
 Series = dict[str, Sequence[Bar]]  #: a fund -> its bars, oldest first
 MARKET, CASH = "SPY", "SHY"
 WAITS, UNCONFIRMED, UNFROZEN = "WAITS DATA, ", "NOT CONFIRMED, ", "NOT FROZEN, "
-FILLED = {"same_close": "that close", "next_open": "the next open", "next_close": "the next close"}
+TRADED_AT = {
+    "same_close": "that close",
+    "next_open": "the next open",
+    "next_close": "the next close",
+}
+OPENS_AGREE = Decimal("0.02")  #: two sources' opens of one day differ by up to 0.015; a fund's
+#: dividends, left out of its opens, by far more
 
 
 class Waits(ValueError):
@@ -93,8 +100,9 @@ def read(name: str, door: Door) -> Fed:
         np.column_stack([*(_pence(whole[f], days, of) for f in lines[:-1]), cash[n]])
         for n, of in enumerate(("close", "open"))
     )
-    if row.fill == "next_open" and (opens < 1).any():
-        raise Waits(f"{WAITS}it trades at the next open, and an open is not held")
+    if row.fill == "next_open":
+        for fund in row.lines:
+            _opens(fund, whole[fund], _bars(door, fund, False))
     return Fed(
         closes=closes,
         days=days,
@@ -104,6 +112,19 @@ def read(name: str, door: Door) -> Fed:
         warm=max(1, row.warm + 1 - (len(history) - len(days))),
         said=_said(row, days),
     )
+
+
+def _opens(fund: str, whole: Sequence[Bar], traded: Sequence[Bar]) -> None:
+    """Refused unless every open with dividends in is held, inside its day, and stands to its close
+    as the traded open does to the traded close: one adjusted on another scale is a false price."""
+    at = {bar.day: bar for bar in traded}
+    for bar in whole:
+        if bar.open <= 0 or not bar.low <= bar.open <= bar.high:
+            raise Waits(f"{WAITS}{fund} has no open inside its day on {bar.day}")
+        if (raw := at.get(bar.day)) is None:
+            continue
+        if abs((bar.open * raw.close) / (bar.close * raw.open) - 1) > OPENS_AGREE:
+            raise Waits(f"{WAITS}{fund}'s open on {bar.day} is not adjusted as its close is")
 
 
 def _how(row: Row, opens: Grid) -> How | None:
@@ -121,7 +142,7 @@ def _said(row: Row, days: Sequence[date]) -> str:
     prices = str(row.says["prices"]).replace("_", " ")
     return (
         f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on prices"
-        f" {prices}, traded at {FILLED[row.fill]}, gains with dividends"
+        f" {prices}, traded at {TRADED_AT[row.fill]}, gains with dividends"
         + ("; the same sum each trade" if row.says.get("sum") else "")
     )
 

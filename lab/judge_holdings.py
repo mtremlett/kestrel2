@@ -33,7 +33,7 @@ class Holdings(NamedTuple):
     def warm(self) -> int:
         """The sessions it needs before its first decision."""
         rule = judge_strategies.REGISTERED.get(self.name)
-        return judge_strategies.WARM if rule is None else rule.warm
+        return judge_strategies.WARM_UP if rule is None else rule.warm
 
     def book(self, capital: int, costs: judge_book.Costs) -> judge_book.Book:
         """Its one daily book: every rung that needs one asks for it here, so none can judge a

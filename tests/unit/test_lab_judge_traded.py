@@ -290,7 +290,7 @@ def test_the_boards_own_command_prints_both_figures_on_the_strategys_one_row(
     door, rates = _planted(0.07)
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(sys, "argv", ["judge_board", HOLDS])
-    monkeypatch.setattr(history_bars, "reader", lambda _, sealed: door)
+    monkeypatch.setattr(history_bars, "reader", lambda _, **_sealed: door)
     monkeypatch.setattr(history_bars, "pounds", lambda _: rates)
     monkeypatch.setattr(
         judge_kept.Store, "keep", lambda *_: judge_kept.Piece(b"0", judge_kept.Came.GIVEN, "")

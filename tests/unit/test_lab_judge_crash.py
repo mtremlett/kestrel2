@@ -77,13 +77,25 @@ def test_a_five_per_cent_fall_on_a_grown_account_reads_five_per_cent() -> None:
     assert rung.passes("crash-15", range(5), 1.0) == 5
 
 
-def test_a_crash_is_read_from_the_highest_value_before_it_not_the_day_before() -> None:
-    """An account that peaked at 5x, drifted to 4x before the named days and then fell to 3.2x
-    has fallen 36% from its highest value: refused."""
+def test_a_fall_that_ended_before_a_named_crash_is_not_charged_to_it_and_one_inside_it_still_fails() -> (  # noqa: E501 - the check is named by the card
+    None
+):
+    """An account that rose 30%, fell 21.5% from that high and then stood still through the named
+    days lost nothing in the crash: survived. One that fell 21% inside the named days: refused."""
     from lab import judge_rung_crash as rung
 
-    path = [*np.linspace(CAPITAL, 5 * CAPITAL, 30), *np.linspace(5 * CAPITAL, 4 * CAPITAL, 30)]
-    path += [*np.linspace(4 * CAPITAL, 3.2 * CAPITAL, 31), *([3.2 * CAPITAL] * 109)]
-    book = judge_book.Book(tuple(int(x) for x in path), np.zeros(200))
     named = [judge_crash.Crash("planted", 60, 90)]
-    assert rung.read(book, CAPITAL, named) is rung.Verdict.FAILED
+    before = [
+        *np.linspace(CAPITAL, 1.3 * CAPITAL, 30),
+        *np.linspace(1.3 * CAPITAL, 1.02 * CAPITAL, 30),
+        *([1.02 * CAPITAL] * 140),
+    ]
+    inside = [
+        *([CAPITAL] * 60),
+        *np.linspace(CAPITAL, 0.79 * CAPITAL, 31),
+        *([0.79 * CAPITAL] * 109),
+    ]
+    fell_before = judge_book.Book(tuple(int(x) for x in before), np.zeros(200))
+    fell_inside = judge_book.Book(tuple(int(x) for x in inside), np.zeros(200))
+    assert rung.read(fell_before, CAPITAL, named) is rung.Verdict.SURVIVED
+    assert rung.read(fell_inside, CAPITAL, named) is rung.Verdict.FAILED

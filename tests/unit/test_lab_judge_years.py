@@ -8,7 +8,7 @@ from math import prod, sqrt
 import numpy as np
 import pytest
 
-from lab import judge_book, judge_years
+from lab import judge_book, judge_results, judge_rung_years, judge_years
 
 
 def _weekdays(start: date, end: date) -> tuple[date, ...]:
@@ -78,3 +78,17 @@ def test_a_year_with_a_hole_is_a_part_year_and_five_years_must_follow_each_other
     got = judge_years.read(_book([0.0, 0.001] * (len(kept) // 2) + [0.0] * (len(kept) % 2)), kept)
     assert not {y.year: y.whole for y in got.years}[2022]
     assert got.whole == 5 and got.last_five is None
+
+
+def test_bad_years_halve_the_size_on_paper_and_the_table_says_so() -> None:
+    """A years no halves the size survival named (none named stays none), a yes leaves it; the
+    table still names years among what real money refuses, and says what it does on paper."""
+    sized = judge_rung_years.sized
+    assert sized(0.3, stood=False) == 0.15 and sized(0.3, stood=True) == 0.3
+    assert sized(None, stood=False) is None
+    rungs = {"years": [False, -2.5, -2.0], "luck": [True, 4.0, 3.16]}
+    row = {"strategy": "s", "verdict": "paper trial", "rungs": rungs, "judged": "2026-12-22"}
+    said = judge_results.line(row)
+    assert "FAILED ON years -2.5" in said and "on paper it halves the size" in said
+    good = row | {"rungs": {"years": [True, 1.0, 0.0]}}
+    assert "halves" not in judge_results.line(good)

@@ -133,6 +133,65 @@ def test_each_fund_judged_alone_holds_its_fixed_share_and_a_tie_keeps_what_it_wa
         Row.parse("g1543", EACH | {"score": {"months": 3}})
 
 
+def test_funds_judged_alone_at_quarter_ends_are_not_asked_in_between() -> None:
+    """`when` is a setting like any other: SPY falls under its mean in April, a quarter's first."""
+    raw = deepcopy(EACH) | {"when": "quarter_end"}
+    raw["cases"][0]["closes"] = {"SPY": [100, 100, 110, 90, 90, 80], "IEF": [100] * 6}
+    raw["cases"][0]["wants"] = ["", "", "SPY", "SPY", "SPY", ""]
+    assert Row.parse("g1543", raw)
+    with pytest.raises(ValueError, match="case 0 holds"):
+        Row.parse("g1543", raw | {"when": "month_end"})
+
+
+def test_a_tie_goes_to_the_fund_held_unless_the_card_gives_it_to_the_first_listed() -> None:
+    """Both gain a tenth in the third month; IEF alone had gained by the second."""
+    raw: dict[str, Any] = {
+        "card": "momentum-rank/made-up.md",
+        "card_sha256": "0",
+        "lines": ["SPY", "IEF"],
+        "when": "month_end",
+        "fill": "same_close",
+        "score": {"months": 1},
+        "pick": {"top": 1},
+        "cases": [
+            {
+                "first": "2019-01",
+                "closes": {"SPY": [100, 100, 200], "IEF": [100, 200, 400]},
+                "wants": ["", "IEF", "IEF"],
+            }
+        ],
+    }
+    assert Row.parse("tie", raw).keeps is True  #: SPY doubled, and so did IEF, held
+    listed = raw | {"pick": {"top": 1, "ties": "listed"}}
+    with pytest.raises(ValueError, match="case 0 holds"):
+        Row.parse("tie", listed)
+    listed["cases"] = [{**raw["cases"][0], "wants": ["", "IEF", "SPY"]}]
+    assert Row.parse("tie", listed).keeps is False
+    with pytest.raises(ValueError, match="ties"):
+        Row.parse("tie", raw | {"pick": {"top": 1, "ties": "lots"}})
+
+
+def test_a_window_may_count_the_sessions_held_and_not_those_planned() -> None:
+    """New York shut without warning on 2 January 2007: the third session held is the 5th, the third
+    planned the 4th, the day before counting back from the turn the same in both."""
+    window = {"anchor": "month_end", "from": -2, "to": 3}
+    raw: dict[str, Any] = {
+        "card": "calendar/made-up.md",
+        "card_sha256": "0",
+        "lines": ["SPY"],
+        "when": {"window": {**window, "counts": "held"}},
+        "fill": "same_close",
+        "cases": [
+            {"from": "2006-12-15", "to": "2007-01-19", "trades": ["2006-12-28", "2007-01-05"]}
+        ],
+    }
+    assert Row.parse("turn", raw)
+    with pytest.raises(ValueError, match="2007-01-04"):
+        Row.parse("turn", raw | {"when": {"window": window}})
+    with pytest.raises(ValueError, match="counts"):
+        Row.parse("turn", raw | {"when": {"window": {**window, "counts": "guessed"}}})
+
+
 def test_the_cards_own_blocks_are_in_the_one_list_a_row_may_name() -> None:
     """A part written for a card is of no use while the spec book cannot find it."""
     assert {"fresh_low", "outside_run", "low_turns_up"} <= set(BLOCKS)

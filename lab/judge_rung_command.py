@@ -94,10 +94,18 @@ def commands(world: World, marks: dict[str, float]) -> bool:
     return len(left_out(world)) <= marks["refused"]
 
 
-def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+def used(h: Holdings) -> list[int]:
+    """The lines a strategy's answer rests on: each it held on any day, the market (the first) and
+    cash (the last). A bad line among the others is refused alone, not the strategy (RB-507)."""
+    held = np.flatnonzero((h.held() > 0).any(axis=0))
+    return sorted({0, h.closes.shape[1] - 1} | {int(c) for c in held})
+
+
+def holdings(h: Holdings, marks: dict[str, float], paper: bool = False) -> bool:
     """This rung asked of a strategy's closes, each line on traded prices: a close of nothing is a
-    session the line lacks."""
-    prices = np.where(h.closes > 0, h.closes, np.nan).T.astype(np.float64)
+    session the line lacks. For a `paper` trial, only of the lines it `used`."""
+    closes = h.closes[:, used(h)] if paper else h.closes
+    prices = np.where(closes > 0, closes, np.nan).T.astype(np.float64)
     blank = np.zeros_like(prices)
     return commands(World(returns=blank, swing=blank[0], falls=(), prices=prices), marks)
 
