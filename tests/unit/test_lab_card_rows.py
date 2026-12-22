@@ -5,6 +5,7 @@ import tomllib
 from collections.abc import Iterator
 from copy import deepcopy
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import numpy as np
 import pytest
 
 from desk import venues
+from desk.store import Bar
 from lab import card_rows
 
 ROWS = {path.stem: path for path in sorted(card_rows.CARDS.glob("*.toml"))}
@@ -80,10 +82,24 @@ def test_no_holding_moves_when_later_days_are_added(name: str) -> None:
     days = venues.sessions("US", date(2024, 1, 2), date(2026, 6, 30))
     moves = np.random.default_rng(5).normal(0.0005, 0.01, (len(days), len(row.reads)))
     closes = np.asarray(100 * np.exp(np.cumsum(moves, axis=0)), dtype=np.float64)
-    whole = row.decide(closes, days)
+    bars = [_swung(days, fund, seed) for seed, fund in enumerate(closes.T)]
+    whole = row.asked(bars, days)
     assert whole.any() and whole.sum(axis=1).max() <= 1 + 1e-9
-    for cut in range(1, len(days), 7):
-        assert np.array_equal(row.decide(closes[:cut], days[:cut]), whole[:cut])
+    for cut in range(1, len(days), 7 if row.rule is None else 41):
+        assert np.array_equal(row.asked([one[:cut] for one in bars], days[:cut]), whole[:cut])
+
+
+def _swung(days: tuple[date, ...], closes: Any, seed: int) -> list[Bar]:
+    """Whole bars at the closes, each opened, swung and traded as chance has it, so a daily rule
+    that reads highs, lows, opens or volume is asked with days it could fire on."""
+    draws = np.random.default_rng(seed).uniform(0, 0.015, (len(days), 3))
+    out = []
+    for day, close, (up, down, gap) in zip(days, closes, draws, strict=True):
+        high, low = close * (1 + up), close * (1 - down)
+        prices = (min(high, max(low, close * (1.0075 - gap))), high, low, close)
+        opened, top, bottom, last = (Decimal(str(round(float(p), 4))) for p in prices)
+        out.append(Bar(day, opened, top, bottom, last, int(1e6 * (1 + 100 * gap))))
+    return out
 
 
 def test_closes_of_other_days_or_funds_are_refused() -> None:

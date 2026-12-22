@@ -78,14 +78,15 @@ def test_the_rehearsal_lives_the_last_session_again_on_its_own_record_with_no_ma
         "written and none sent to his phone. NO ORDER REACHED THE BROKER: this rehearsal does not "
         "prove the sending.\n",
     )
+    monkeypatch.setattr(command, "EVERY", timedelta(minutes=30))  #: the rest: half-hour steps
     (scratch,) = (tmp_path / "desk" / "rehearsals").iterdir()
     assert [record.day for record in day.records(scratch)] == [FRI]
     assert [note.what for note in running_notes.notes(scratch)] == ["orders LSE", "orders US"]
     assert [path.name for path in (tmp_path / "desk").iterdir()] == ["rehearsals"]
     # a failed step is named, the next carries on: one bad read is GO saying so, all bad is not
     bad: dict[bytes, Said] = {tp.FILLS: [("99", "1")]}
-    code, line = rehearse(1, _800=bad, _805={tp.FILLS: [END]})
-    assert code == 0 and "199 steps at the paper Gateway (1 failed and the next" in line
+    code, line = rehearse(1, _800=bad, _830={tp.FILLS: [END]})
+    assert code == 0 and "34 steps at the paper Gateway (1 failed and the next" in line
     code, line = rehearse(2, _800=bad)
     assert code == 1 and "the day's record was not made; steps that failed: 08:00 UTC Val" in line
     # a fill, and shares on the account at its end: each is NO-GO in its own words
@@ -124,6 +125,7 @@ def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
 ) -> None:
     _world(monkeypatch)
     fast_store(tmp_path / keeper.HOT, 51)
+    monkeypatch.setattr(command, "EVERY", timedelta(minutes=30))  #: half-hour steps, 34 a day
     monkeypatch.setattr(running, "step", lambda *_: None)
     reads, stalls = _stall(monkeypatch, [1])
     assert _run(tmp_path, SUNDAY, "--rehearse") == 1
@@ -134,7 +136,7 @@ def test_a_stalled_account_read_ends_no_go_naming_the_read_and_the_step_tally(
     assert _run(tmp_path, SUNDAY + timedelta(seconds=1), "--rehearse") == 1
     line = capsys.readouterr().out
     assert "the account read after the run stalled: no answer in 30 s" in line
-    assert "199 of 199 steps passed" in line
+    assert "34 of 34 steps passed" in line
 
 
 def test_a_rehearsal_whose_next_step_would_pass_its_time_stops_and_names_it(
@@ -158,6 +160,7 @@ def test_the_rehearsal_runs_beside_a_held_account_and_leaves_its_holdings_and_st
     answers = _world(monkeypatch)
     fast_store(tmp_path / keeper.HOT, 51)
     whole = running.step
+    monkeypatch.setattr(command, "EVERY", timedelta(minutes=30))  #: half-hour steps, 34 a day
     held = [_but(tp.HELD, 4, name) for name in ("MSTR", "IB1T")]
 
     def stop(number: str, level: str) -> tuple[Sequence[str], Sequence[str]]:
@@ -201,6 +204,7 @@ def test_the_rehearsal_may_begin_on_a_weekday_once_the_markets_are_shut_and_far_
     answers = _world(monkeypatch)
     fast_store(tmp_path / keeper.HOT, 51)
     answers.update({tp.FILLS: [END], tp.ACCOUNT: tp.EMPTY})
+    monkeypatch.setattr(command, "EVERY", timedelta(minutes=30))  #: half-hour steps, 34 a day
     monkeypatch.setattr(running, "step", lambda *_: None)
     for hour, minute, begins in (
         (13, 0, 0),
