@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -102,6 +102,18 @@ def test_a_break_is_excused_by_its_own_record_alone() -> None:
     assert "a gap up or a share split" in _doubt(older, _seen("200", "200"), "200")
     #: Trading 212 changed his account a day after the recorded one: the same split
     assert _doubt(line(friday), _seen(), "108", split=TODAY) == ""
+
+
+def test_a_doubt_ends_when_his_account_has_shown_no_split_for_some_days() -> None:
+    seen = _seen("155", "155")
+    for days, doubted in ((0, True), (5, True), (6, False)):
+        kept, doubt = one_unit(LINE, seen, Decimal(155), SINCE, None, AT + timedelta(days=days))
+        assert bool(doubt) is doubted
+        assert len(kept) == (1 if doubted else 61)  #: a real move: the bars before it count again
+    later = AT + timedelta(days=6)
+    assert one_unit(LINE, seen, Decimal(155), SINCE, TODAY, later)[1]  #: his account showed one
+    kept, doubt = one_unit(LINE, _seen("1000", "1000"), Decimal(1000), SINCE, None, later)
+    assert doubt == "" and len(kept) == 1  #: ten times over is no market's move: another unit
 
 
 def test_a_jump_from_before_he_bought_is_no_doubt_of_his() -> None:
