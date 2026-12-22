@@ -24,6 +24,7 @@ HALF_HOUR = timedelta(minutes=30)
 GAP_UP = Decimal("0.05")  #: an open this share or more over the last close is a gap up (his 21 Dec)
 MAY_SPLIT = Decimal("1.5")  #: a rise this many times over may be a consolidation: DOUBT
 HALF, NEAR_HALF = Decimal("0.5"), Decimal("0.1")  #: two for one, within a tenth
+JUMPED = "times its last"  #: the words of a doubt that only bars can end
 SAME_SPLIT = timedelta(days=5)  #: his account may show a recorded split some days off its date
 
 
@@ -94,6 +95,22 @@ def gap_up(
     return None, unknown
 
 
+def steady(seen: Sequence[Timed]) -> list[Timed]:
+    """The bars less any one APART times off both the bar before it and the one after: a bad print,
+    which no split is, for a split lasts."""
+
+    def off(bar: Timed, beside: Timed) -> bool:
+        ends = (bar.high / beside.close, bar.low / beside.close)
+        return any(not 1 / Decimal(APART) < x < APART for x in ends)
+
+    last = len(seen) - 1
+    return [
+        bar
+        for i, bar in enumerate(seen)
+        if not (0 < i < last and off(bar, seen[i - 1]) and off(bar, seen[i + 1]))
+    ]
+
+
 def _splits(times: Decimal, overnight: bool) -> bool:
     """A price this many times its last may be a split: a rise of MAY_SPLIT, a fall of APART times,
     or, from one session to the next, a fall to about a half, which two for one is."""
@@ -128,7 +145,7 @@ def one_unit(
             continue
         elif _splits(opened / close, was < day):
             move = "a gap up" if opened > close else "a crash"
-            told = f"the price went to {opened / close:.2f} times its last on {day}: {move} or a"
+            told = f"the price went to {opened / close:.2f} {JUMPED} on {day}: {move} or a"
             his = day > since or i == len(seen)  #: after he bought, the price now always so
             first, jump = i, f"{told} share split" if his else ""
     return seen[first:], shown or jump

@@ -21,6 +21,7 @@
 "desk/t212_track.py" = "his own Trading 212 holdings from his exported history: each one's agreed stop under its last swing low, R, three take-profits, the stage reached and the shares to sell to hold a set risk; no broker asked, no model"
 "desk/t212_words.py" = "how old the price is in what he is told of a Trading 212 holding, said first when late; no broker, clock or file asked"
 "desk/t212_dip.py" = "what a fund's own one-minute bars say for his Trading 212 stops: its normal dip, its latest gap up, and whether a jump may be a share split; no broker, clock or file asked"
+"desk/t212_seen.py" = "a Trading 212 holding's whole state at a look, measured from its one-minute bars and his account for the one instruction; no broker, clock or file asked"
 "desk/t212_one.py" = "the one instruction for a holding of his on Trading 212, from its whole state at a look: a closed list, the most urgent first, and what the next look must know; no broker, clock or file asked"
 "desk/t212_watch.py" = "his Trading 212 account watched every few minutes: one Telegram, through the one door, for each new fill, stop, take-profit, or RSI(14) or CCI(20) past its line on 5m, 15m, 1h, 4h and daily bars; no order path, no model"
 "desk/orders_stop.py" = "the order's stop levels: 10% under the price, the desk's one ATR, the zoo rule's 2 ATR level and a buy's stop from its bars or a rule's level; desk.orders gives them to its callers"
