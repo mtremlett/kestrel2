@@ -451,7 +451,8 @@ def _plan_anew(now: Mind) -> Mind:
 def _split(was: Mind, s: Seen) -> Mind:
     """The mind over a split: his stops and the one he was told go, and what is reckoned in shares
     or in highs is carried in the new unit, so that a sale asked for still stands."""
-    h, up = s.held, was.cost / s.held.cost
+    h = s.held
+    up = was.cost / h.cost if was.cost and h.cost else h.shares / was.shares
     ask = was.ask
     if ask is not None:
         ask = replace(ask, leaves=ask.leaves * up, base=ask.base * up)
@@ -537,13 +538,117 @@ def _told(s: Seen, order: Order, now: Mind, was: Mind | None) -> tuple[Order, bo
 
 
 def count(shares: Decimal) -> str:
-    """A number of shares as he reads it: no more decimals than it has, four at most."""
-    text = (
-        f"{shares:.4f}".rstrip("0").rstrip(".") if shares >= Decimal("0.0001") else "under 0.0001"
-    )
+    """A number of shares as he reads it: no more decimals than it has, four at most, cut down so
+    that it is never more than he holds."""
+    cut = shares.quantize(Decimal("0.0001"), ROUND_DOWN)
+    text = f"{cut:f}".rstrip("0").rstrip(".") if cut else "under 0.0001"
     return f"{text} share{'' if text == '1' else 's'}"
 
 
 def clock(moment: datetime) -> str:
     """A moment as he reads it, on the UK clock."""
     return f"{venues.uk_time(moment):%a %d %b %H:%M}"
+
+
+def utter(one: One) -> str:
+    """The instruction, and what to do if a sale of his own at a limit holds the shares it needs:
+    that Trading 212 then refuses is not known, so it is not said as known."""
+    sale = " and ".join(shown(level, one.seen.held.unit) for level in one.order.limits)
+    if not sale:
+        return _uttered(one)
+    return (
+        f"{_uttered(one)}. If the app refuses, cancel your order to sell at {sale}, then try again"
+    )
+
+
+def _uttered(one: One) -> str:
+    """THE ONLY WORDS OF AN INSTRUCTION in the desk: the order, on how many shares, and its steps in
+    the app in turn. A stop to be cancelled comes first (his 22 Dec), but for one that should be
+    selling by now: that is looked at before anything is cancelled."""
+    s, o, unit = one.seen, one.order, one.seen.held.unit
+    held = s.held.shares
+    few = f"{count(o.shares).split(' share')[0]} of your {count(held)}"
+    every = f"all {count(held)}" if held != 1 else "your 1 share"
+    part = every if o.shares == held else few
+    if o.kind is Kind.NOTHING:
+        return "NOTHING to do"
+    if o.kind is Kind.LOOK:
+        why = "it may be a share split" if s.doubt else "the desk watches no stop for it"
+        return f"{o.kind.value}: {why}"
+    if o.cancel is None:
+        first = ["cancel any stop order you have on it"]
+    else:
+        at = " and ".join(shown(level, unit) for level in o.cancel)
+        first = [f"cancel your stop order at {at}"] if at else []
+    if o.kind is Kind.SET and o.level is not None:
+        head = f"{o.kind.value} {shown(o.level, unit)} on {part}"
+        if o.cancel is None:
+            return (
+                f"{head}, unless yours is there or higher (the desk cannot read it): cancel the old"
+                " one first, then set the new one at once"
+            )
+        return head + _steps([*first, "set the new one"] if first else [])
+    return f"{o.kind.value}: {part}" + _steps(_part(one, first, _look_first(one)))
+
+
+def _look_first(one: One) -> bool:
+    """Whether a stop of his own should have sold by now, or be selling: then he looks in the app
+    before he cancels or sells anything, or the same shares could be sold twice."""
+    s, o = one.seen, one.order
+    due = one.mind.stop if o.kind is Kind.ALL and one.mind.out else None
+    if due and (s.stops is None or s.stops == () and one.was and one.was.own is not None):
+        return True
+    least = min(s.price, due or s.price, s.low[1] if s.low else s.price)
+    return any(at >= least for at in _his_stops(one))
+
+
+def _his_stops(one: One) -> list[Decimal]:
+    """The levels of his own stops: those read now, and the highest of the look before, which may
+    have sold and be read no more, until his shares show it."""
+    levels, was = {at for at, _ in one.seen.stops or ()}, one.was
+    alike = was is not None and was.split == one.seen.split  #: a level of the same unit
+    if was and was.own and alike and one.seen.held.shares >= was.shares:
+        levels.add(was.own)
+    return sorted(levels)
+
+
+def _part(one: One, first: list[str], look: bool) -> list[str]:
+    """The steps of a sale, of a part or of all: his stops that hold its shares, the sale, then a
+    stop for what is left where none stays: the shares under a lower one are free only once that is
+    cancelled. Of several stops one may have sold and another still hold, so each is looked at."""
+    s, o, unit = one.seen, one.order, one.seen.held.unit
+    every = o.kind is Kind.ALL
+    sold = ", less any you sold since the open" if o.kind is Kind.HALF and not one.mind.sure else ""
+    sale = [*first, "sell them by hand" if every else f"sell {count(o.shares)}{sold}"]
+    if look:
+        sells = [at for at in _his_stops(one) if at >= s.price]
+        at = " and ".join(shown(at, unit) for at in sells)
+        own = f"your own stop{f' at {at}' if at and not every else ''}"
+        if len(o.cancel or ()) > 1:
+            levels = " and ".join(shown(level, unit) for level in o.cancel or ())
+            first = [f"cancel your stop orders still there, of those at {levels}"]
+        elif not o.cancel or o.cancel[0] in _his_stops(one)[-1:]:  #: the one looked at, or unread
+            first = [f"if it has not, {step}" for step in first]
+        rest = "is left" if every else f"it has not, up to {count(o.shares)}{sold}"
+        head = f"look in the app: {own} may have sold them, or be selling them now"
+        sale = [head, *first, f"sell by hand what {rest}"]
+    left, goal = s.held.shares - o.shares, o.level or ZERO
+    stays = () if first else tuple(s.stops or ())
+    good = sum((n for at, n in stays if at * (1 + PER_CENT) > goal), ZERO)
+    if left - good <= PER_CENT * s.held.shares:
+        return sale
+    low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if at * (1 + PER_CENT) <= goal)
+    what = f"the {count(left - good)} " + ("no stop then covers" if good else "left")
+    higher = ", or where yours was if that is higher" if o.cancel is None and not look else ""
+    new = f"set a new stop yourself for {what}: the desk knows no level for it"
+    if o.level:
+        new = f"set a new stop at {shown(o.level, unit)} for {what}{higher}"
+    return [*sale, *([f"cancel your stop order at {low}"] if low else []), new]
+
+
+def _steps(steps: list[str]) -> str:
+    """What to do in the app, in turn: between a stop cancelled and the next nothing protects it."""
+    if len(steps) < 2:
+        return "".join(f": {step}" for step in steps)
+    told = "; ".join(f"{i}) {step}" for i, step in enumerate(steps, 1))
+    return f". Do these one after another, now: {told}"
