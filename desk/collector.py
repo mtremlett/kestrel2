@@ -36,7 +36,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from desk import bars, listing
-from desk.bars_parts import named
+from desk.bars_parts import holding, named
 from desk.lines import LINES
 
 Ask = Callable[[str], bytes]
@@ -266,11 +266,12 @@ def _ask(address: str) -> bytes:
 
 
 def _keep(
-    store: sqlite3.Connection, source: Source, day: date, key: str, ask: Ask, at: str
+    store: sqlite3.Connection, file: Path, source: Source, day: date, key: str, ask: Ask, at: str
 ) -> None:
     """Keep a source's answers: raw first, then each fact it reads."""
     answers = [(subject, ask(address)) for subject, address in source.asks(key, day)]
-    with store:  # the network is done with: one short write, all of a source's answers or none
+    store.execute("BEGIN IMMEDIATE")  # a refusal here is the caller's `named` wait
+    with holding(file, source.name, bool), store:  # one short write, all or none, tagged
         for subject, body in answers:
             store.execute("INSERT INTO raw VALUES (?, ?, ?, ?)", (source.name, subject, at, body))
             answer = source.parse(body)
@@ -347,7 +348,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                 continue
             try:
                 with named(file, bars.WAIT):  # one namer per wait, never one inside another
-                    _keep(store, source, day, key, ask, at)
+                    _keep(store, file, source, day, key, ask, at)
                 kept += 1
             except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
                 failed.append(f"{source.name}: {wait}")
