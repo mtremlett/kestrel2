@@ -113,7 +113,8 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float, Non
         """The strategy at its one setting, deciding on the closes known so far."""
         return Holdings(h.name, closes, h.days[: len(closes)]).held()
 
-    got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs())
+    how = h.how or judge_book.AT_CLOSE
+    got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs(), how)
     said = judge_luck.read(got.joined, 0.0, len(got.steps), marks["mark"])
     stopped = too_good(got.joined)  #: too good to be true: never a pass or a trial
     figure = said.figure if isinstance(said, judge_luck.Read) and not stopped else None

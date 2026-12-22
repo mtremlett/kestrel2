@@ -1,0 +1,199 @@
+"""A strategy whose card trades at the next open is judged at opens by every rung that prices its
+holdings, and paper's own answers are joined without one of them becoming a pass (RB-634)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import date, timedelta
+from typing import Any
+
+import numpy as np
+import pytest
+
+from lab import (
+    judge_board,
+    judge_board_crash,
+    judge_book,
+    judge_final,
+    judge_rates,
+    judge_results,
+    judge_rung_chance,
+    judge_rung_costs,
+    judge_rung_walk,
+    judge_strategies,
+    judge_trial,
+    judge_walk,
+)
+from lab.judge_book import FULL, How
+from lab.judge_final import Said, Verdict, final
+from lab.judge_holdings import Holdings
+from lab.judge_rung import BOOK_PENCE
+from lab.worlds import YEAR
+
+NAME = "a next-open card"
+DAYS = tuple(date(2000, 1, 3) + timedelta(n) for n in range(7 * YEAR))
+
+
+@pytest.fixture
+def at() -> Iterator[dict[str, Holdings]]:
+    """One rule in and out every other week, its line rising a little each night and falling back
+    through each day it buys on: rich at the close it decides on, poor at the open it trades at."""
+    n = len(DAYS)
+    rng = np.random.default_rng(0)
+    line = np.rint(10_000 * np.exp(np.cumsum(0.004 * rng.standard_normal(n) + 0.0004)))
+    closes = np.column_stack([line, 10_000 + np.arange(n) // 63]).astype(np.int64)
+    decided = np.zeros(closes.shape, dtype=np.int64)
+    decided[np.arange(n) % 10 < 5, 0] = FULL * 9 // 10
+    opens = closes.copy()
+    opens[1:, 0] = np.rint(closes[1:, 0] * np.where(np.arange(1, n) % 10 == 1, 1.01, 1.0))
+    names = {"open": NAME, "close": "the same at closes"}
+    judge_strategies.register(names["open"], closes, decided, how=How(fills=opens))
+    kept = judge_strategies.REGISTERED[names["open"]]
+    judge_strategies.register(names["close"], closes, decided)
+    judge_strategies.REGISTERED[names["open"]] = kept
+    yield {k: Holdings(name, closes, DAYS) for k, name in names.items()}
+    judge_strategies.REGISTERED.clear()
+
+
+def test_a_next_open_strategy_is_walked_at_its_opens(at: dict[str, Holdings]) -> None:
+    """Each window's book is the strategy's own at its opens, and dearer opens lower the figure."""
+    h, how = at["open"], at["open"].how
+    assert how is not None
+    windows = [
+        judge_walk.Window("a", 5 * YEAR, 6 * YEAR),
+        judge_walk.Window("b", 6 * YEAR, 7 * YEAR),
+    ]
+    costs, held = judge_book.Costs(), h.held()
+    got = judge_walk.walk(
+        h.closes, lambda c, _: held[: len(c)], (1,), windows, BOOK_PENCE, costs, how
+    )
+    money = BOOK_PENCE
+    for step, w in zip(got.steps, windows, strict=True):
+        part = slice(w.start, w.end)
+        own = judge_book.run(h.closes[part], held[part], money, costs, how=how.days(part))
+        assert step.book.equity == own.equity
+        money = own.equity[-1]
+    past = slice(0, windows[0].start)
+    chosen = judge_book.run(h.closes[past], held[past], BOOK_PENCE, costs, how=how.days(past))
+    assert got.steps[0].chosen_on.equity == chosen.equity
+    marks = dict(judge_rung_walk.WALK_MARKS)
+    opened, closed = (judge_rung_walk.read(at[k], marks)[0] for k in ("open", "close"))
+    assert opened is not None and closed is not None and opened < closed - 1
+
+
+def test_costs_crash_and_chance_read_a_next_open_strategy_at_its_opens(
+    at: dict[str, Holdings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The costs rung and the kept figures price the opens, and chance pays the day it buys on from
+    the open, the night it sells on to the open; a resting stop it cannot price is refused."""
+    figures = judge_results.RUNG_FIGURES
+    rungs = {r.name: dict(r.marks) for r in judge_board.BOARD_RUNGS}
+    costs = {k: figures["costs"](h, rungs["costs"])[0] for k, h in at.items()}
+    assert costs["open"] is not None and costs["close"] is not None
+    assert costs["open"] < costs["close"]
+    floor = {"floor": (costs["open"] + costs["close"]) / 2}
+    assert judge_rung_costs.holdings(at["close"], floor)
+    assert not judge_rung_costs.holdings(at["open"], floor)
+    seen: list[object] = []
+    real = judge_book.run
+
+    def run(*a: Any, **k: Any) -> judge_book.Book:
+        seen.append(k.get("how"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(judge_book, "run", run)
+    figures["crash"](at["open"], rungs["crash"])
+    assert seen and all(how is not None for how in seen)
+    monkeypatch.setattr(judge_rung_chance, "ORDERINGS", 200)
+    assert judge_rung_chance.beaten(at["open"]) < judge_rung_chance.beaten(at["close"])
+    h = at["open"]
+    stopped = How(stops=h.closes, lows=h.closes)
+    judge_strategies.register(h.name, h.closes, h.held(), how=stopped)
+    with pytest.raises(ValueError, match="stop"):
+        judge_rung_chance.beaten(h)
+
+
+def test_a_crash_inside_a_strategys_own_warm_up_is_kept_as_untested() -> None:
+    """On sessions holding every named crash the kept figure is a loss; with a warm-up that ends
+    after the first of them there is no figure, as the board's own row says."""
+    days = judge_rates._days(25 * YEAR)
+    first = judge_board_crash.named(days, 1)[0].first
+    closes = np.column_stack([np.full(len(days), 10_000 + k) for k in range(2)]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[:, 0] = FULL // 2
+    marks = dict(judge_board_crash.BOARD_CRASH.marks)
+    got = []
+    for warm in (first, first + 1):
+        judge_strategies.register(NAME, closes, asked, warm=warm)
+        got.append(judge_results.RUNG_FIGURES["crash"](Holdings(NAME, closes, days), marks)[0])
+    judge_strategies.REGISTERED.clear()
+    assert got[0] is not None and got[1] is None
+
+
+NAMES = tuple(r.name for r in judge_board.BOARD_RUNGS)
+
+
+def _said(**over: Said) -> dict[str, Said]:
+    yes = {n: Said(True) for n in NAMES}
+    return yes | {"survival": Said(True, 4.0, 3.0, 0.2)} | over
+
+
+def test_on_paper_bad_years_halve_the_size_and_chance_is_told_and_neither_is_ever_a_pass() -> None:
+    """RB-504, RB-505 and the 22 Dec ruling that only paper's answer may change: both stay named."""
+    no, trial = Said(False), Verdict.PAPER_TRIAL
+    assert final(NAMES, _said()) == (Verdict.PASSED, (), 0.2)
+    assert final(NAMES, _said(years=no)) == (trial, ("years",), 0.1)
+    assert final(NAMES, _said(chance=no)) == (trial, ("chance",), 0.2)
+    luck = Said(False, 2.5, 3.16)
+    both = final(NAMES, _said(years=no, chance=no, luck=luck))
+    assert both.verdict is trial and set(both.refused) == {"years", "chance", "luck"}
+    assert both.size == 0.1
+    for hard in ("span", "costs", "stress", "alive", "command", "market", "crash"):
+        got = final(NAMES, _said(**{"years": no, "chance": no, hard: no}))
+        assert got.verdict is Verdict.REFUSED and hard in got.refused
+    unsized = _said(years=no, survival=Said(False))
+    assert final(NAMES, unsized) == (Verdict.REFUSED, ("years", "survival"), None)
+
+
+def test_a_rung_that_asks_less_on_paper_is_named_there_and_never_a_pass() -> None:
+    """RB-506, RB-507: a rung with its own question for paper, answered yes, gives a trial."""
+    for name in ("market", "command", "alive"):
+        got = final(NAMES, _said(**{name: Said(False, paper=True)}))
+        assert got == (Verdict.PAPER_TRIAL, (name,), 0.2)
+        assert final(NAMES, _said(**{name: Said(False)})).verdict is Verdict.REFUSED
+
+
+def test_the_board_asks_a_rungs_paper_question_only_after_its_no(
+    at: dict[str, Holdings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The board hands `holdings(paper=True)` of the three rungs that have one, after a no alone."""
+    h, asked = at["open"], []
+
+    def holdings(_: Holdings, _marks: dict[str, float], paper: bool = False) -> bool:
+        asked.append(paper)
+        return paper
+
+    for name in ("market", "command", "alive"):
+        monkeypatch.setattr(judge_board.RUNG_FILES[name], "holdings", holdings)
+        rung = next(r for r in judge_board.BOARD_RUNGS if r.name == name)
+        assert judge_board._said(h.name, rung, False, h.closes, h.days).paper
+        assert not judge_board._said(h.name, rung, True, h.closes, h.days).paper
+    assert asked == [True] * 3
+
+
+def test_a_ticket_by_own_merit_is_kept_by_a_years_or_chance_no_and_by_no_other() -> None:
+    """RB-382's one share: luck at its own mark, the walk or survival never refused; years and
+    chance refuse nothing on paper."""
+    rungs = {n: [True, None, None] for n in NAMES} | {"luck": [False, 3.3, 3.88]}
+    no = [False, 1.0, 2.0]
+    assert judge_trial._own_merit(rungs)
+    assert judge_trial._own_merit(rungs | {"years": no, "chance": no})
+    assert judge_trial._own_merit(rungs | {"luck": [True, 4.0, 3.88], "years": no})
+    assert not judge_trial._own_merit(rungs | {"luck": [False, 3.1, 3.88], "years": no})
+    for name in ("walk", "survival", "crash", "market", "costs", "command"):
+        assert not judge_trial._own_merit(rungs | {name: no})
+
+
+def test_the_planted_market_answer_asks_for_the_same_one_percent() -> None:
+    """The final judge's own market question is the rung's: a ride's sure but worthless leftover."""
+    assert not judge_final.market_of(judge_final.riding(185)).passed

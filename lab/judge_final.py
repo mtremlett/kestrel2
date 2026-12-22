@@ -2,8 +2,10 @@
 
 PASSED when every rung passes; the PAPER TRIAL when only luck, the walk or survival refuse, the one
 question they share asked once (RB-631, RB-502): luck's figure from 2, the walk's of a rule with one
-setting from that same 2 for the years it walked, survival a size; else REFUSED. Each refusing rung
-is named at its own unchanged mark, and none of them is ever a pass.
+setting from that same 2 for the years it walked, survival a size. On paper too bad years halve the
+size (RB-504), chance is told (RB-505) and a rung with a paper question of its own is asked it
+(RB-506, RB-507). Else REFUSED. Each refusing rung is named at its own unchanged mark, and none of
+them is ever a pass.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 Beside it, told and never judged by: the worst purged fold, the capacity in pounds and each unseen
 line's answer, each the old rung's own reading of the strategy's trips. No mark moves here."""
@@ -39,6 +41,7 @@ from lab import (
     judge_rung_market,
     judge_rung_survival,
     judge_rung_walk,
+    judge_rung_years,
     judge_survival,
     judge_tries,
     judge_walk,
@@ -63,6 +66,7 @@ from lab.worlds import SWING, YEAR, World
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
+TOLD_ON_PAPER = ("years", "chance")  #: the rungs whose no refuses nothing on paper
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
 NEAR_RUNGS = (LUCK, WALK)  #: the rungs whose figure under its mark may still earn a trial
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
@@ -96,13 +100,15 @@ class Verdict(Enum):
 class Said(NamedTuple):
     """One rung's answer: yes or no, and what the join needs of luck, the walk and survival (each
     its figure and mark), of survival (its size) and of a walk that chose nothing (`share`: how much
-    of luck's figure the years it walked can hold, the root of their part of all the years)."""
+    of luck's figure the years it walked can hold, the root of their part of all the years); and
+    whether a rung that refused says yes to the easier question it has for `paper`."""
 
     passed: bool
     figure: float | None = None
     mark: float | None = None
     size: float | None = None
     share: float = 1.0
+    paper: bool = False
 
 
 class Final(NamedTuple):
@@ -123,8 +129,10 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     size = said[SURVIVAL].size if SURVIVAL in said else None
     if not refused:
         return Final(Verdict.PASSED, (), size)
-    if all(_near(said[n]) if n in NEAR_RUNGS else n == SURVIVAL and size for n in refused):
-        return Final(Verdict.PAPER_TRIAL, refused, size)
+    if all(_on_paper(n, said[n]) for n in refused):
+        return Final(
+            Verdict.PAPER_TRIAL, refused, judge_rung_years.sized(size, "years" not in refused)
+        )
     return Final(Verdict.REFUSED, refused, size)
 
 
@@ -189,6 +197,13 @@ def trial_sizes(path: Path) -> dict[str, float]:
     }
 
 
+def _on_paper(name: str, s: Said) -> bool:
+    """Whether a rung's refusal still lets a paper trial stand."""
+    if name in NEAR_RUNGS:
+        return _near(s)
+    return bool(s.size) if name == SURVIVAL else name in TOLD_ON_PAPER or s.paper
+
+
 def _near(s: Said) -> bool:
     """A refusal by a figure from `TRIAL_FLOOR`, for the share of the years it is read on, to its
     own mark (one at or over it is too good)."""
@@ -231,8 +246,7 @@ def market_of(strategy: PlantedMarket) -> Said:
     c = strategy.closes[:, 0].astype(np.float64)
     r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
     got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
-    left = dict(judge_rung_market.MARKET_MARKS)["left"]
-    return Said(isinstance(got, judge_market.Read) and got.after_market_errors >= left)
+    return Said(judge_rung_market.apart(got, dict(judge_rung_market.MARKET_MARKS)))
 
 
 def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:

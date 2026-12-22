@@ -3,9 +3,10 @@
 
 On trial (RB-382, his 21 Dec words in docs/DECISIONS.md) is a kept answer PAPER TRIAL that luck
 alone refused, its luck figure at or over the strategy's own mark and short only of the one raised
-by how many rules were tried. A paper trial the walk or survival refused, or one short of its own
-mark, is told as before and gets no ticket. Both read an answer only from the ladder as it is now,
-its pass rates counted; no mark and no verdict is made here.
+by how many rules were tried; years and chance refuse nothing on paper (RB-504, RB-505). A paper
+trial the walk or survival refused, or one short of its own mark, is told as before and gets no
+ticket. Both read an answer only from the ladder as it is now, its pass rates counted; no mark and
+no verdict is made here.
 
 `open_last_year` is the one way past the seal on the last year of prices (RB-588): for a strategy
 that ladder passed, once, written down first."""
@@ -70,8 +71,9 @@ def passed(data: Path) -> tuple[str, ...]:
 
 
 def _own_merit(rungs: Mapping[str, Any]) -> bool:
-    """Luck alone refused, at a figure that clears the strategy's own mark."""
-    if [name for name, answer in rungs.items() if not answer[0]] != [judge_final.LUCK]:
+    """None but luck refused, years and chance left out, at a figure that clears its own mark."""
+    told = (judge_final.LUCK, *judge_final.TOLD_ON_PAPER)
+    if any(not answer[0] for name, answer in rungs.items() if name not in told):
         return False
     figure = rungs[judge_final.LUCK][1]
     return figure is not None and float(figure) >= OWN_MARK

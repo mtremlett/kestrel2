@@ -692,6 +692,9 @@ def answered(
     return Answered(got, said, tuple(sorted(owed)))
 
 
+PAPER_ASKS = (judge_final.MARKET, "command", "alive")  #: the rungs with a question for paper alone
+
+
 def _said(
     name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64], days: tuple[date, ...]
 ) -> judge_final.Said:
@@ -701,6 +704,9 @@ def _said(
         return judge_final.Said(
             answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, days), marks)
         )
+    if rung.name in PAPER_ASKS and not answer:  #: what it asks of a paper trial, asked after a no
+        paper = RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), marks, paper=True)
+        return judge_final.Said(answer, paper=paper)
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, days).own_book()

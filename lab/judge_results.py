@@ -53,7 +53,7 @@ def _span(h: Holdings, marks: Marks) -> Figure:
 
 
 def _costs(h: Holdings, marks: Marks) -> Figure:
-    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs())
+    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs(), how=h.how)
     return float(read.doubled), marks["floor"]
 
 
@@ -103,8 +103,8 @@ def _market(h: Holdings, marks: Marks) -> Figure:
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
     """The worst named crash's cost; none when one could not be tested and no other refused."""
-    book = judge_book.run(h.closes, h.held(), judge.CAPITAL, judge_book.Costs())
-    named = judge_board_crash.named(h.days, getattr(h, "warm", judge_board_crash.WARM))
+    book = h.book(judge.CAPITAL, judge_book.Costs())
+    named = judge_board_crash.named(h.days, h.warm)
     fell = [judge_rung_crash._from_peak(book, judge.CAPITAL, c) for c in named if c.first]
     worst = max(fell, default=0.0)
     if len(fell) < len(named) and worst <= marks["limit"]:

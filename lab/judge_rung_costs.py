@@ -55,5 +55,5 @@ BOARD_ROW = ("planted-costs-3", COSTED["costs-3"])  #: the board's strategy: 3 t
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings: its gain at twice every cost."""
-    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs())
+    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs(), how=h.how)
     return read.doubled > marks["floor"]
