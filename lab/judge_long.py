@@ -50,13 +50,19 @@ class Judged:
 
 
 def _read(
-    closes: NDArray[np.int64], weights: NDArray[np.int64], cash: NDArray[np.float64], mark: float
+    closes: NDArray[np.int64],
+    weights: NDArray[np.int64],
+    cash: NDArray[np.float64],
+    mark: float,
+    shown: bool = False,
 ) -> tuple[float, bool]:
     """The book's figure above cash, and whether it passes: two trades, at the mark, and not the
-    board's too good to be true (its yearly Sharpe, here of months)."""
+    board's too good to be true (its yearly Sharpe, here of months). Simply holding buys once and is
+    `shown`, never judged, so it needs no second trade."""
     book = judge_book.run(closes, weights, BOOK_PENCE, judge_book.Costs())
     held = [0, *(row[0] for row in book.held)]
     trades = sum(a != b for a, b in zip(held[1:], held[:-1], strict=True))
+    trades = max(trades, judge_luck.FEWEST_TRADES) if shown else trades
     excess = replace(book, returns=book.returns - cash)
     got = judge_luck.read(excess, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
@@ -81,7 +87,7 @@ def judged(door: Callable[[Line], Sequence[Bar]]) -> Judged:
     weights = np.where(np.array(up), judge_book.FULL, 0).astype(np.int64)[:, None]
     mark = max(dict(judge_rung_luck.LUCK.marks)["mark"], judge_tries.mark(1))
     figure, passes = _read(closes, weights, rose, mark)
-    holding, _ = _read(closes, np.full_like(weights, judge_book.FULL), rose, mark)
+    holding, _ = _read(closes, np.full_like(weights, judge_book.FULL), rose, mark, shown=True)
     months = len(closes)
     years = months / 12 * (mark / figure) ** 2 if figure > 0 else float("inf")
     return Judged(figure, holding, mark, months, years, passes)

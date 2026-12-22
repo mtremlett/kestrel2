@@ -3452,17 +3452,8 @@ now: each unit share prints every test over 1 s, so any main run re-measures the
 Check: tests/guards/test_ratchets.py::test_no_file_gains_a_line_with_a_carriage_return
 Check: tests/guards/test_ratchets.py::test_git_commits_lf_and_unions_only_the_append_only_docs
 
-## 2026-12-05 - Four lane sessions at once until Thursday 13:00 (his ruling)
-His words (5 Dec 17:5x, to chat 505): "Yes, cut to 4", answering: cut lane sessions from 8 at once to 4 until Thursday 10 Dec 13:00, his token reset, with tokens at 80% of the week. Decided: the runner's slots.MAX_SESSIONS 8 -> 4 (runner ops 724, fb4840b in kestrel2_runner_build; its comment names the date), back to 8 on Thu 10 Dec 13:00 by the coordinator's order to runner ops. Not a guard: a capacity setting, tightened. Live when runner.log says 'up to 4 sessions at once' (O306).
-Check: drive: drive_hold
-
-## 2026-12-05 - The 80-second parity test is made quick at its cause, never tiered first (coordinator 725, O308)
-Asked by chat 505 (18:5x): the engine parity test (every variant, under 80 s) reddens pull requests that never touch it (#3358, #3359, #3377, #3386, #3387). Options: (a) tier it, pull requests running only the rows they touch and the night running all; (b) fix the cost where it is produced, rungs-score-quick (`lab/blocks_parts.py` keeps rolling sums, the same digits as the desk's score); (c) widen the 80 s. Decided (b) first: A2, fix where the wrong value is produced; A3, never weaken a test to get green; (a) moves per-change coverage to the night to buy green, and (c) loosens a guard, his alone (default no).
-Replaced 13 Dec: one engine (B2). Check: tests/unit/test_lab_blocks.py::test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows
-
 ## 2026-12-05 - A heading inside a lane's book hides its boxes; a guard now refuses it (coordinator 735, O314)
-Found 23:0x: the 12 RUNGS boxes of chat 506's rung audit (#3396) sat under a `####` heading inside the rungs lane's book. The runner (`slots.boxes`) and `test_lanes` both end a book at its next line starting `##`, so neither saw them: RUNGS said 'nothing in its book it may start' from 22:07 and the EPON rerun's hold waited on boxes nobody could be handed. Options: (a) change the runner's and the guard's end-of-book rule to `^##?#? ` levels only (runner code, the builder's, and two readers changed in step); (b) write the audit's title as a bold line, no heading, and a guard that fails whenever an open box with a note sits outside every lane's book. Decided (b): the plan is the card's home and the coordinator's to fix; the guard catches any future cut-off whatever its cause. A tightening (a new guard), not a loosening.
-Driven red (A7): against main daf52eee's PLAN it fails naming all 12 audit boxes; green with the bold line.
+The 12 boxes of #3396 sat under a `####` heading, where neither the runner nor `test_lanes` saw them. Decided: an audit's title is a bold line, and a guard refuses an open box outside every lane's book.
 Check: tests/guards/test_lanes.py::test_no_open_box_hides_outside_its_lanes_book
 
 ## 2026-12-06 - A narrow memory gate: background jobs never start beside a running ladder under swap (his words, chat 506)
@@ -3470,9 +3461,7 @@ His words: 5 Dec 21:5x, to chat 505/506, "progress all speed-ups cards and token
 Check: drive: drive_memgate
 
 ## 2026-12-06 - Set POWER: the ladder's power curve and its retail bars, pre-registered before the first run (RUNGS, O335)
-His words (6 Dec 17:5x, chat 506): "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ... make sure the tests reflect this and are not too strict ... do it right, with tests", under "I trust your recommendations". RETAIL BARS, fixed here before any run on the store: an edge calibrated to a pooled after-cost annual Sharpe of 1.2 goes forward (INCUBATE or PASS) on at least 80% of its 20 seeds; 0.8 on at least 50%; 0.5 and 1.8 are reported with no bar (a retail history cannot see 0.5); each delayed copy of 1.2 (lag 1, 5, 20) must go forward less often than 1.2 itself; noise goes forward on at most 5% of its 100 seeds. A control with any FAULT has its bar withheld, never met. A bar that fails names the gates that held it back and becomes a RUNGS box fixed at that rung's source, test first; never a threshold moved to meet the table (A2, B6: the noise bar is what stops a loosened rung).
-How the edge was injected: planted in the prices, each year's real moves shuffled by the seed, never by an instrument that reads ahead. The tool is deleted (PLUMB 1a, 13 Dec); git keeps the detail.
-Driven (A7): with the push planted out the calibration refuses the control; with FAIL counted as going forward the noise bar fails; a fixture whose folds years held no trades gave FAULT, now counted on every record line, withholding its bar.
+His words (6 Dec 17:5x, chat 506): "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ... make sure the tests reflect this and are not too strict ... do it right, with tests", under "I trust your recommendations". The bars and the tool are gone (PLUMB 1a, 13 Dec); git keeps the detail.
 Replaced 13 Dec: PLUMB plants these strengths (1c, 10b). Check: tests/unit/test_lab_ladder_sets.py::test_the_old_power_curve_is_no_set_the_ladder_offers
 
 ## 2026-12-07 - The two-windows rung is SCORED: its WEAK is counted on the scorecard like the weather rung's (RUNGS, O314)
@@ -3773,3 +3762,18 @@ Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides
 ## 2026-12-21 - A ticket reads fresh prices (RB-389)
 `ladder.END` is frozen on purpose (#198). Options: move it (uncounted trials); a ticket alone reads on: built.
 Check: tests/unit/test_lab_judge_fresh.py::test_the_ticket_reads_on_the_board_stays_frozen
+
+## 2026-12-22 - The board's book trades when the rule does, and trims drift only past a published band (RB-457)
+Written before the code, and before any figure was read on the changed book. Until now the book bought and sold every line back to its share of the account at every close, paying a fee for each penny of drift.
+The rule: a line trades at the close its strategy's own ask of it changes (at its market's next sitting if shut). Between changes it trades only when its part of the account is away from its ask by more than 5 points of the account, or a quarter of the ask, whichever is less; then once, back to the ask. A line that asks nothing is sold whole. When a change cannot be paid for because other lines have grown, the whole account goes back to its asks, as before. One rule for every strategy, simply holding, planted markets, doubled costs and the tenth-size probe, in dollars and in pounds.
+Source: Larry Swedroe's 5/25 rule, "Think, Act, and Invest Like Warren Buffett": "greater than either an absolute 5 or 25 percent of the original target allocation, whichever is less". SECOND-HAND: read in Ben Carlson's post of 29 March 2014 (awealthofcommonsense.com/2014/03/larry-swedroe-525-rebalancing-rule), not in the book. Beside it, opened: Jaconetti, Kinniry and Zilbering of Vanguard, "Best Practices for Portfolio Rebalancing" (aaii.com): 5% thresholds, watched once or twice a year, are a reasonable balance of risk and cost, and no threshold is best. Both watch less often than daily; the book looks at every close, which trims more, never less.
+Not a tuned number: both figures are the author's, no other band was tried, and no strategy's result chose it or was looked at. It is never moved to help a pass.
+Options: 5 points alone (a tenth-size line could grow by half untrimmed, and the probe's would never trim); 5/25 (chosen, it fits lines of every size); trimming to the band's edge (more small fees, not the source's rule).
+With it, idle money earns the cash fund's gain on no more than the account truly has idle, since a line may now stand over its ask.
+Check: tests/unit/test_lab_judge_book.py::test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once
+Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds
+
+## 2026-12-22 - Up to 2 of 200 market-riders may pass the count; no edge stays at none (RB-457, RB-471)
+His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
+Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
+Check: tests/unit/test_lab_judge_rates.py::test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red
