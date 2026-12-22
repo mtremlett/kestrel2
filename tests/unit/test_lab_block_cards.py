@@ -167,6 +167,8 @@ def _channel() -> dict[str, Any]:
         {"entry": {"n": 3}, "exit": {"n": 3}},
         ([10, 11, 12, 10, 11, 12.5], "000110"),
         ([10, 10, 10, 10, 10], "00000"),
+        ([10, 10, 10, 9], "0000"),  # its step 2: U = D, do nothing, however far the close is
+        ([12, 13, 11, 10, 10, 10, 12, 12], "00011110"),  # held, U = D on day 7 alone: no sale
         ([10, 12, 13, 11], "0000"),
         ([20, 12, 13, 11, 13], "00010"),
         ([12, 13, 11, 10, 12], "00011"),
@@ -215,7 +217,7 @@ def test_a_card_passes_its_own_made_up_test_and_no_number_of_it_can_move(card: s
     row = ROWS[card]()
     assert Spec.parse(row).entry in CARD_BLOCKS
     for what, other in _moved(row):
-        with pytest.raises(ValueError, match=r"gives|outside"):
+        with pytest.raises(ValueError, match=r"gives|outside|each longer"):
             assert not Spec.parse(other), f"{card} stands with {what}"
 
 
