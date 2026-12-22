@@ -1,5 +1,5 @@
 card = "trend/g724-gold-above-250-day-average-house.md"
-card_sha256 = "9002630c9a0863c56a5167ac3c8ca0a901c0539657ab5d2c5befc8d95155bb50"
+card_sha256 = "8d66b0fe96617290b71593a74b1a6cbe0b20c31042c2d7a25b06dcc1e423c0c6"
 lines = ["GLD"]
 when = "every_close"
 fill = "next_open"

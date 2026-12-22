@@ -1,5 +1,5 @@
 card = "volatility/T5-7-squeeze-breakout-opposite-band-form.md"
-card_sha256 = "a27eba31f342177dc014b778948ea4fb7c1be35a5041222b89d6dcbbff05db74"
+card_sha256 = "caf2dada205c0c47e06e23181c50ac2f524e10e9dddf30e9bebfcc738e1469e3"
 variant = "our long-only squeeze breakout, our own exit at the opposite band"
 lines = ["SPY"]
 when = "every_close"

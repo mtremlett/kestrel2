@@ -1,5 +1,5 @@
 card = "reversal/g2151-low-in-5-day-high-in-10-day.md"
-card_sha256 = "9ceef13b79a27c57be038b10089bfe2fef48b478906a7987139a7c4f6cc4a7da"
+card_sha256 = "64a8aea0ba267d61272f5a356803b9c20610c84d2d504d33fcdeafa146c31de7"
 sum = "fixed" # the author: $100k a trade
 lines = ["SPY"]
 when = "every_close"

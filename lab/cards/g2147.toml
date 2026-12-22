@@ -1,6 +1,6 @@
 card = "reversal/g2147-first-down-day-after-five-up.md"
-card_sha256 = "52096eaebca72030dbcd02b2a63e8cfed53f9b585e80170c7c359839dea1d84c"
-variant = "our exit on a published entry: held 10 days, the signal read on SPY"
+card_sha256 = "6a88aabec9870771b9be896c7df61015642a80ed305b3629a655a26c3a4f09ed"
+variant = "the SPY-signal variant: our exit on a published entry, held 10 days; the card reads the index's own closes"
 tried = ["held 1", "held 2", "held 3", "held 4", "held 5", "held 6", "held 7", "held 8", "held 9"] # the other exit days its page's table shows
 sum = "fixed" # the author: $100k a trade
 judged_from = "1995-01-01" # the card's KILL IT IF
