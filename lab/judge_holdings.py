@@ -39,7 +39,7 @@ class Holdings(NamedTuple):
     def whole(self) -> Holdings:
         """The same strategy over all the history it is held for, what a crash is read on: a card
         judged from the year it was printed still traded, and fell, before it. Any other, itself."""
-        name = self.name + judge_strategies.WHOLE
+        name = self.name + judge_strategies.ALL_HISTORY
         rule = judge_strategies.REGISTERED.get(name)
         return self if rule is None else Holdings(name, rule.closes, rule.days)
 

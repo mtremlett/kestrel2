@@ -202,7 +202,7 @@ class Decided(NamedTuple):
 
 
 REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name
-WHOLE = " over its whole history"  #: a name's tail for that same rule's `whole`
+ALL_HISTORY = " over its whole history"  #: a name's tail for that same rule's `whole`
 
 
 def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
@@ -214,7 +214,7 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     REGISTERED.clear()
     rule = REGISTERED[name] = Decided(closes.copy(), decided, **trades)
     if rule.whole is not None:
-        REGISTERED[name + WHOLE] = rule.whole
+        REGISTERED[name + ALL_HISTORY] = rule.whole
 
 
 def _registered(name: str, closes: Grid) -> Grid:
