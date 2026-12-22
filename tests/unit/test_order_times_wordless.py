@@ -16,7 +16,8 @@ def test_an_order_that_ended_unfilled_with_none_of_the_brokers_words_kept_is_nam
 ) -> None:
     """21 Dec 2026: VUSA's sale was accepted and never filled, and nothing kept said why. A filled
     order needs no words; an unfilled one with the broker's words is accounted for; an unfilled
-    one cancelled, or never answered, with none kept is named, in the order they were sent."""
+    one cancelled, or never answered, with none kept is named, in the order they were sent. A day
+    kept before the broker's words were (#6485) has none: each of its unfilled orders is named."""
     stamps = iter(T0 + timedelta(seconds=s) for s in range(20))
     for order_id, events, said in (
         ("filled", ("sent", "fill"), ()),
@@ -30,3 +31,5 @@ def test_an_order_that_ended_unfilled_with_none_of_the_brokers_words_kept_is_nam
         times.words.update({word: T0.isoformat() for word in said})
         times.keep(tmp_path, order_id)
     assert order_times.wordless(tmp_path) == ("silent", "never")
+    (tmp_path / order_times.WORDS).unlink()
+    assert order_times.wordless(tmp_path) == ("told", "silent", "never")
