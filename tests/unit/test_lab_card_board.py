@@ -216,6 +216,47 @@ def test_a_row_that_trades_a_leveraged_fund_waits_for_its_plain_index(
         card_board.read("g4", store)
 
 
+@pytest.mark.parametrize("cut", [slice(None, 300), slice(300, None), slice(300, 301)])
+def test_an_open_with_no_traded_one_to_hold_it_against_is_never_a_fill(
+    cards: Path, store: Store, cut: slice
+) -> None:
+    """A card whose signal reads dividend prices never reads the traded ones, so a traded series
+    that starts late, ends early or has a hole would let opens in unchecked."""
+    _write(cards, "g4", fund="SPY", fill="next_open")
+    text = (cards / "g4.toml").read_text("utf-8").replace("as_traded", "with_dividends")
+    (cards / "g4.toml").write_text(text, "utf-8")
+    assert card_board.read("g4", store).how is not None
+    first = store.held["SPY"][cut][0].day
+    del store.held["SPY"][cut]
+    with pytest.raises(card_board.Waits, match=f"SPY's open on {first} has no traded one"):
+        card_board.read("g4", store)
+
+
+def test_cash_whose_short_rate_stops_early_or_a_year_not_yet_begun_waits(
+    cards: Path, store: Store
+) -> None:
+    """A rate's last month never stands for the months after it, nor an empty span for a year."""
+    rates = store.held["USBILL"]
+    store.held["USBILL"] = [bar for bar in rates if bar.day < date(2002, 3, 1)]
+    with pytest.raises(card_board.Waits, match="the short rate is not held"):
+        card_board.read("g1", store)
+    store.held["USBILL"] = rates
+    _write(cards, "g4", fund="SPY", fill="same_close", more='judged_from = "2004-01-02"')
+    with pytest.raises(card_board.Waits, match="no session is held from 2004-01-02 on"):
+        card_board.read("g4", store)
+
+
+def test_the_gate_names_what_a_row_still_lacks(cards: Path) -> None:
+    """No row at all, a card no second reader confirmed, a row changed since it was frozen."""
+    assert card_board.gate("g1") is None
+    assert "it has no faithful card's row" in str(card_board.gate("g99"))
+    with (cards / "g1.toml").open("a", encoding="utf-8") as row:
+        row.write("# changed\n")
+    assert str(card_board.gate("g1")).startswith("NOT FROZEN")
+    card_freeze.FROZEN_ROWS.write_text("[rows]\n[confirmed]\n", "utf-8")
+    assert str(card_board.gate("g1")).startswith("NOT CONFIRMED")
+
+
 def test_a_day_out_of_the_market_reads_nothing_over_cash_whatever_cash_paid(
     cards: Path, store: Store
 ) -> None:
@@ -344,6 +385,10 @@ def test_the_board_judges_a_row_on_its_own_grid_and_says_what_was_judged(
         f"; our form; on SPY from {FIRST} to {LAST}, decided on prices as traded, traded at the"
         " next open, gains with dividends"
     )
+    with (cards / "g2.toml").open("a", encoding="utf-8") as row:
+        row.write("# changed since it was frozen\n")
+    (shut,) = judge_board.command(store, RAN, only="g2")
+    assert shut.startswith("g2: NOT FROZEN") and len(seen) == 1
     del store.held["GLD"]
     (one,) = judge_board.command(store, RAN, only="g3")
     assert one.startswith("g3: WAITS DATA, GLD as traded is not held")

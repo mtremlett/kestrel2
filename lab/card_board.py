@@ -39,6 +39,7 @@ TRADED_AT = {
     "next_open": "the next open",
     "next_close": "the next close",
 }
+A_MONTH_LONG = 31  #: days a month's own short rate stands for
 OPENS_AGREE = Decimal("0.02")  #: two sources' opens of one day differ by up to 0.015; a fund's
 #: dividends, left out of its opens, by far more
 
@@ -136,6 +137,8 @@ def _judged(row: Row, whole: Fed) -> Fed:
     start = bisect_left(whole.days, row.says.get("judged_from", whole.days[0]))
     if start == 0:
         return whole
+    if start == len(whole.days):
+        raise Waits(f"{WAITS}no session is held from {row.says['judged_from']} on")
     part, days = slice(start, None), whole.days[start:]
     return Fed(
         closes=whole.closes[part],
@@ -156,8 +159,8 @@ def _opens(fund: str, whole: Sequence[Bar], traded: Sequence[Bar]) -> None:
     for bar in whole:
         if bar.open <= 0 or not bar.low <= bar.open <= bar.high:
             raise Waits(f"{WAITS}{fund} has no open inside its day on {bar.day}")
-        if (raw := at.get(bar.day)) is None:
-            continue
+        if (raw := at.get(bar.day)) is None or raw.open <= 0:
+            raise Waits(f"{WAITS}{fund}'s open on {bar.day} has no traded one to be held against")
         if abs((bar.open * raw.close) / (bar.close * raw.open) - 1) > OPENS_AGREE:
             raise Waits(f"{WAITS}{fund}'s open on {bar.day} is not adjusted as its close is")
 
@@ -254,8 +257,10 @@ def _cash(bars: Sequence[Bar], days: Sequence[date], door: Door) -> tuple[Grid, 
     except ValueError as why:
         raise Waits(f"{WAITS}cash before {bars[0].day}: {why}") from why
     starts = [month.day for month in months]
-    if not starts or starts[0] > lead[0]:
-        raise Waits(f"{WAITS}cash before {bars[0].day}: the short rate is not held from {lead[0]}")
+    if not starts or starts[0] > lead[0] or (lead[-1] - starts[-1]).days > A_MONTH_LONG:
+        raise Waits(
+            f"{WAITS}cash before {bars[0].day}: the short rate is not held {lead[0]} to {lead[-1]}"
+        )
     until, price, grown = bars[0].day, float(bars[0].close) * 100, list[int]()
     for day in reversed(lead):
         rate = float(months[bisect_right(starts, day) - 1].close) / 100

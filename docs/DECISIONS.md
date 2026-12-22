@@ -3737,7 +3737,7 @@ They ask nearly one question. On paper luck and the walk are asked 2.0, survival
 Check: tests/unit/test_lab_judge_final.py::test_paper_asks_luck_once_and_real_money_still_asks_every_rung
 
 ## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
-0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00. Tonight's paper answers are told at 0.20% and 0.24% a leg too, beside it.
+0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00. The first set's answers were told at 0.20% and 0.24% a leg too, one run by hand.
 Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk
 
 ## 2026-12-22 - What is left after the market must be worth having (RB-506)
