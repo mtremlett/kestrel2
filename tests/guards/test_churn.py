@@ -22,6 +22,8 @@ import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCT = ("desk/", "lab/")
 WINDOW = 10  #: a file's last this many changes, this one included when it is a fix
@@ -123,7 +125,7 @@ def test_a_third_fix_makes_its_file_shorter_or_its_replacement_is_carded() -> No
     base = _git("merge-base", "HEAD", "origin/main").strip()
     if not any(FIX.match(t) for t in _titles(base)):
         return
-    patched = _patched(base, (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"), _own_boxes())
+    patched = _patched(base, rendered(ROOT), _own_boxes())
     assert not patched, (
         f"a third fix in {LATELY.days} days, and the file only grows: {patched}. Replace or delete "
         "the part that keeps breaking; or, when the fault cannot wait, card its replacement "

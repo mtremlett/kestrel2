@@ -4,7 +4,8 @@ wrong in any way and says which part and why. `SpecRule` runs a spec as the desk
 the one engine decides on it as it decides on a Python rule.
 
 A row: name, entry, exit, stop, filter (block names), params (per place), source and cases
-(known answers: bars as [high, low, close], the wish after each), and may carry ranges (per
+(known answers: bars as [high, low, close] or whole, [open, high, low, close, volume], the wish
+after each), and may carry ranges (per
 place, a setting's values to try, lowest first, each held to its block; `lab.variants` makes
 them; a range may be written { from, to, step }, expanded here once, and the row's order, as
 "filter.n < filter.slow", keeps only the variants whose settings it holds), names no size (the
@@ -100,10 +101,10 @@ def _reads(row: Mapping[str, Any]) -> tuple[Reads, str | None]:
 
 @dataclass(frozen=True)
 class Case:
-    """A known answer: bars as (high, low, close), and whether the rule wants to be in the
-    market after each, holding what it last wanted."""
+    """A known answer: bars as (high, low, close) or (open, high, low, close, volume), and whether
+    the rule wants to be in the market after each, holding what it last wanted."""
 
-    bars: tuple[tuple[Decimal, Decimal, Decimal], ...]
+    bars: tuple[tuple[Decimal, ...], ...]
     wants: tuple[bool, ...]
     times: tuple[time, ...] = ()
 
@@ -167,13 +168,16 @@ def _case(n: int, raw: Any) -> Case:
         "times",
     }:
         raise ValueError(f"case {n}: needs bars and wants, and may name times, got {raw!r}")
-    if len(raw["bars"]) != len(raw["wants"]) or any(len(bar) != 3 for bar in raw["bars"]):
-        raise ValueError(f"case {n}: bars are [high, low, close], one wish for each")
+    if len(raw["bars"]) != len(raw["wants"]) or any(len(bar) not in (3, 5) for bar in raw["bars"]):
+        raise ValueError(
+            f"case {n}: bars are [high, low, close] or [open, high, low, close, volume], one wish"
+            " for each"
+        )
     times = tuple(time.fromisoformat(t) for t in raw.get("times", ()))
     if times and len(times) != len(raw["bars"]):
         raise ValueError(f"case {n}: times are one clock time for each bar, got {len(times)}")
     bars = tuple(tuple(Decimal(str(x)) for x in bar) for bar in raw["bars"])
-    return Case(bars, tuple(bool(w) for w in raw["wants"]), times)  # type: ignore[arg-type]
+    return Case(bars, tuple(bool(w) for w in raw["wants"]), times)
 
 
 def _span(where: str, values: Any) -> Any:
@@ -356,8 +360,10 @@ class Spec:
         apart = int(self.span is Timeframe.DAILY)
         for n, case in enumerate(self.cases):
             rule, holding, said = SpecRule(self), False, []
-            for k, (high, low, close) in enumerate(case.bars):
-                bar = Bar(_DAY + timedelta(k * apart), close, high, low, close, 1000)
+            for k, given in enumerate(case.bars):
+                whole = given if len(given) == 5 else (given[2], *given, Decimal(1000))
+                (opened, high, low, close, volume), day = whole, _DAY + timedelta(k * apart)
+                bar = Bar(day, opened, high, low, close, int(volume))
                 holding = rule.step(bar, holding)
                 said.append(holding)
             if tuple(said) != case.wants:
@@ -387,7 +393,7 @@ class SpecRule:
             allowed = self._filter.see(bar, holding)
             for block in self._filters:
                 allowed = block.see(bar, holding) and allowed
-        return not leave if holding else entry and allowed
+        return not leave if holding else entry and allowed and self._stop.ready
 
 
 def made(spec: Spec) -> type[Rule]:
