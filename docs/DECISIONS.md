@@ -3757,7 +3757,7 @@ His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list 
 Every old id has a home there, or his words that dropped it. Its A-GATE (line G2) replaces AG-01 to AG-06 above.
 Check: tests/guards/test_requirements.py::test_every_old_id_has_one_home_in_the_book
 Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside_the_book
-## 2026-12-22 - desk/'s ceiling rises by the measured need of his Trading 212 guidance: 32,301 to 33,003
-His words for the work, 22 Dec 2026: "i need to manually trade on t212 in the interim. if you can watch my fills and send me signals then this helps me a lot." On size, 21 Dec 2026: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale."; 17 Dec 2026: "if it is justified you can auto-increase the limit." So `product_lines` for `3-money-paper` rises by 702 (608, then 94), no other limit.
-Measured, not rounded: desk/ holds 32,123 on main 7bb843a6 and 33,003 with #6689, #6704, #6714 and #6715 merged; the 94 are what two reviews of #6689 asked for. What they leave unused comes back out. Room made here: the 26 Nov ceiling entry keeps his words alone.
+## 2026-12-22 - desk/'s ceiling rises by the measured need of his Trading 212 guidance: 32,301 to 33,133
+His words for the work, 22 Dec 2026: "i need to manually trade on t212 in the interim. if you can watch my fills and send me signals then this helps me a lot." On size, 21 Dec 2026: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale."; 17 Dec 2026: "if it is justified you can auto-increase the limit." So `product_lines` for `3-money-paper` rises by 832 (608, then 224), no other limit.
+Measured, not rounded: desk/ holds 32,123 on main 7bb843a6 and 33,133 with all his Trading 212 changes to #6715 merged; the 224 are what the reviews asked for. What they leave unused comes back out. Room made here: the 26 Nov ceiling entry keeps his words alone.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
