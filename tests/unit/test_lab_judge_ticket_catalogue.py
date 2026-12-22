@@ -17,6 +17,7 @@ import pytest
 
 from desk import bars, orders
 from desk.command import CAPITAL
+from desk.grimes import GRIMES
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -183,7 +184,7 @@ def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
 def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:
     """Each catalogue rule the funds can feed, its settings in its name or not; one they cannot
     feed, and that no author's or the board's own table holds, is refused."""
-    names = {*jb.askable(), *promotion.JUDGEABLE}
+    names = {*jb.askable(), *promotion.JUDGEABLE} - set(GRIMES)  #: a machinery test is never named
     assert {"asset-class ranking", "ten-month average"} <= names  #: RB-379: named with hyphens
     for name in sorted(names):
         assert list(promotion.named(_plan(name))) == [name]

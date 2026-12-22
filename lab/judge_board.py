@@ -46,7 +46,6 @@ from lab import (
     judge_strategies,
     judge_tries,
     ladder_epon,
-    rulebook,
     search_door,
     universe,
 )
@@ -162,9 +161,9 @@ def real_world(door: Callable[[Line], Sequence[Bar]], lines: Sequence[Line]) -> 
 def askable() -> tuple[str, ...]:
     """Every name the board can be asked, each once: the four, then the rules of EPON's own plan the
     funds can feed, then every other such rule of the catalogue, by name."""
-    fed = {name for name in rulebook.daily() if judge_catalogue.refusal(name) is None}
+    fed = judge_catalogue.fed()
     epon = (name for name in ladder_epon.eponymous() if name in fed)
-    return tuple(dict.fromkeys((*THE_FOUR, *epon, *sorted(fed))))
+    return tuple(dict.fromkeys((*THE_FOUR, *epon, *fed)))
 
 
 def _is_rule(only: str | None) -> bool:
@@ -465,7 +464,9 @@ def command(
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`)."""
-    if _is_rule(only) and only not in {*rulebook.daily(), *search_door.names()}:
+    unknown = judge_catalogue.Lacks.UNKNOWN.value
+    known = only is None or not _is_rule(only) or only in search_door.names()
+    if not known and judge_catalogue.refusal(str(only)) == unknown:
         raise Refused(
             f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
         )
@@ -681,7 +682,8 @@ def _told(
             rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
             verdict = one.final.verdict.value
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
-    return {name: ladder.words() + one.words() for name, one in told.items()}
+    label = judge_catalogue.label  #: a machinery test's own words, or none
+    return {name: label(name) + ladder.words() + one.words() for name, one in told.items()}
 
 
 def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:

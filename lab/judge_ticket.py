@@ -66,8 +66,11 @@ def _decided(
     return decision
 
 
-def _stopped(root: Path) -> str | None:
-    """Why the desk in `root` buys nothing now: a halt in force, or its last pre-flight a NO-GO."""
+def _stopped(root: Path, strategy: str) -> str | None:
+    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, a halt is
+    in force, or the last pre-flight is a NO-GO."""
+    if judge_catalogue.machinery_test(strategy):
+        return judge_catalogue.NOT_EVIDENCE
     if halts := halt.in_force(root):
         return f"a halt is in force: {halts[-1].why}"
     kept = root / PREFLIGHTS
@@ -103,7 +106,7 @@ def make(
     each fund's share of the capital (fx: pounds per dollar); for one on paper trial, one share a
     line of that same order. Any other name is refused, and every name while buying is stopped or
     the prices are not those of the last session finished by `now` (the clock's, unless told)."""
-    if why := _stopped(root):
+    if why := _stopped(root, strategy):
         raise ValueError(f"{strategy}: no paper ticket, {why}")
     if found := judge_fresh.faults(door, now or datetime.now(UTC)):
         raise ValueError(f"{strategy}: no paper ticket, {found[0]}")
