@@ -151,7 +151,7 @@ def _opening(line: Line, sound: Sequence[Bar], rates: Rates) -> int:
     pounds that follows (XMWX, 27 and 28 August 2024). The run is under BLIP bars, agrees within
     itself and traded (untraded bars give way in `_untraded`), and the RECENT sessions after it
     agree with each other in the other unit."""
-    for k in range(1, min(BLIP, len(sound) - RECENT - 1) + 1):
+    for k in range(1, min(BLIP - 1, len(sound) - RECENT - 1) + 1):
         rate = pound_on(rates, sound[k].day) if line.leverage == 1 else None
         if _far(sound[k], sound[0].close, rate) and any(b.volume for b in sound[:k]):
             links = [
