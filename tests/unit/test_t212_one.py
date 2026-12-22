@@ -350,3 +350,9 @@ def test_a_part_sale_looks_first_where_his_own_stop_should_be_selling() -> None:
     t.look("100")
     words = utter(t.look("96.50"))
     assert "2) cancel your stop orders still there, of those at £90.00 and £97.00; 3) sell" in words
+
+
+def test_a_split_of_a_share_that_cost_nothing_breaks_no_look() -> None:
+    t = Told(())
+    t.look("100", held=replace(HELD, cost=D(0)))
+    assert t.look("50", split=AT.date()).order.kind is not Kind.ALL
