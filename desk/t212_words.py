@@ -185,7 +185,10 @@ def row(g: Guide, plan: Plan | str, age: str) -> str:
         covered = h.shares - g.bare
         where = f"{shown(stop, u)}, {away / g.price:.1%} or £{away * covered:,.0f} under the price"
         where += f", on {covered:.4f} of {h.shares:.4f} sh" if g.bare else ""
-    if g.memory.told:
+    if g.doubt:
+        target = "not known"
+        target += f"; its agreed stop, if it was no split, {shown(g.agreed, u)}" if g.agreed else ""
+    elif g.memory.told:
         target = f"none: the rest trails at {level(g.memory.told, u)}"
     elif isinstance(plan, str):
         target = f"not planned ({plan})"

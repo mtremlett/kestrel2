@@ -156,3 +156,6 @@ def test_the_tables_row_gives_one_instruction_and_never_hold_when_the_stops_were
     assert "£120 under the price, on 4.0000 of 10.0000 sh" in part
     odd = _guide("200", _gapped("200", "200"), _stop("80"))
     assert told_to_do(odd, plan).startswith("NOT SURE")
+    assert "Next target not known; its agreed stop, if it was no split, £70.00" in row(
+        odd, plan, "age"
+    )
