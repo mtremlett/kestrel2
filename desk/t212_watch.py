@@ -11,6 +11,7 @@ decision."""
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import sqlite3
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars, messenger, t212
+from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Bar
@@ -42,7 +44,7 @@ BARS_BACK = (
 )
 MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
-FAILING, FAILS = "failing.json", 3  #: looks failed in a row before he is told
+FAILING, FAILS = "failing.csv", 3  #: looks failed in a row before he is told
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
 
@@ -208,24 +210,24 @@ def tell(
 
 
 def _kept(path: Path) -> dict[str, Any]:
-    """A JSON file of the watch's own, empty before its first look, or when it cannot be read: then
-    every state is told anew, never none."""
-    if not path.is_file():
-        return {}
+    """A record of the watch's own, a key and its value a row; empty before its first look, or when
+    it cannot be read: then every state is told anew, never none."""
+    old = path.with_suffix(".json")  #: the form kept before 22 Dec 2026, read until the new is
     try:
-        found: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))  # bounded: few states
-    except ValueError as err:  # reason: said here, and he is told every state again
+        if not path.is_file():
+            text = old.read_text(encoding="utf-8") if old.is_file() else "{}"  # bounded: few states
+            before: dict[str, Any] = json.loads(text)
+            return before
+        with path.open(encoding="utf-8", newline="") as rows:
+            return {key: json.loads(value) for key, value in csv.reader(rows)}
+    except (ValueError, csv.Error) as err:  # reason: said here, and he is told every state again
         sys.stdout.write(f"{path.name} not read, begun again: {err}\n")
         return {}
-    return found
 
 
 def _keep(path: Path, what: Mapping[str, Any]) -> None:
-    """A JSON file of the watch's own, put in place whole: a look cut short leaves the last."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fresh = path.with_suffix(".new")
-    fresh.write_text(json.dumps(what, indent=1, default=str), encoding="utf-8")
-    fresh.replace(path)
+    """The record written whole through the desk's one keeper: a look cut short leaves the last."""
+    keep(path, [(key, json.dumps(value, default=str)) for key, value in what.items()])
 
 
 def watch(
@@ -243,7 +245,7 @@ def watch(
     could not be planned (each told in its fill), so the command exits 1 on any."""
     held, now = live(client)
     made = plans(held, lines, daily)
-    was = _kept(folder / "last.json")
+    was = _kept(folder / "last.csv")
     is_ = states(held, made, now, lines, read, at)
     aged = ages(held, lines, read, at)
     states_ = [
@@ -255,7 +257,7 @@ def watch(
         if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
             is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
         is_.pop(key, None)
-    _keep(folder / "last.json", is_)
+    _keep(folder / "last.csv", is_)
     unplanned = sum(isinstance(p, str) for p in made)
     sys.stdout.write(
         f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"

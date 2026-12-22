@@ -4,6 +4,7 @@ it holds (his 20 Dec)."""
 
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 from collections.abc import Mapping, Sequence
@@ -271,7 +272,7 @@ def _calm(_line: Line, _span: str) -> Sequence[Priced]:
 def test_a_state_file_cut_short_or_a_locked_store_never_silences_the_watch(tmp_path: Path) -> None:
     phone = Phone(tmp_path)
     phone.look(_client(10, 100, 80), time(10))
-    (tmp_path / "last.json").write_text('{"IE00', encoding="utf-8")
+    (tmp_path / "last.csv").write_text('{"IE00', encoding="utf-8")
 
     def locked(_line: Line, _span: str) -> Sequence[Priced]:
         raise sqlite3.OperationalError("database is locked")
@@ -304,6 +305,16 @@ def test_a_watch_that_keeps_failing_says_so_once_an_hour(tmp_path: Path) -> None
     ended(tmp_path, post, AT + timedelta(hours=3))
     ended(tmp_path, post, AT + timedelta(hours=3))
     assert len(said) == 4 and "T212 WATCH BACK" in said[3]
+
+
+def test_the_state_kept_in_the_old_form_is_read_so_no_fill_is_told_again(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    was = csv.reader((tmp_path / "last.csv").read_text(encoding="utf-8").splitlines())
+    old = {key: json.loads(value) for key, value in was}
+    (tmp_path / "last.json").write_text(json.dumps(old, indent=1), encoding="utf-8")
+    (tmp_path / "last.csv").unlink()
+    assert phone.look(_client(10, 100, 80), time(10, 3)) == []
 
 
 def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
