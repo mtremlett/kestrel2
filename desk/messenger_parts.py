@@ -29,10 +29,14 @@ class Undelivered(Exception):
     """The door did not take a message: it has no number on the record, and is asked again."""
 
 
+class Unsure(Undelivered):
+    """A call cut short: the message may have arrived, and its answer was not waited for."""
+
+
 class Patience:
     """The seconds a round gives its doors in all, whatever a door does (a name lookup has no
-    limit of its own): one that has not answered when they are spent is Undelivered, and after
-    that none is tried. The call left behind is a daemon's: it never holds the process's exit."""
+    limit of its own): one that has not answered when they are spent is Unsure, and after that
+    none is tried. The call left behind is a daemon's: it never holds the process's exit."""
 
     def __init__(self, seconds: float) -> None:
         self.seconds = self.left = seconds
@@ -48,7 +52,7 @@ class Patience:
                 return within(self.left, told, lambda _held: door(*args, **kwargs))
             except StoreWait as slow:
                 self.left = 0  #: spent, though a wait may end a tick early
-                raise Undelivered(str(slow)) from None
+                raise Unsure(f"may have arrived: {slow}") from None
             finally:
                 self.left -= clocks.monotonic() - began
 

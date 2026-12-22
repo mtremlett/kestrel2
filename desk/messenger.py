@@ -3,7 +3,7 @@ door, to his phone by Telegram, and onto one delivery record. A message has a na
 on the record as asked before the door is tried, so a record that cannot be written stops it
 unsaid; once the door takes it Telegram's own number is kept, and under that name it is never
 sent again. One the door did not take is an error raised, and is asked again (`waiting`): a
-round does its trading first, and no message fails it (running._say). The record is
+round does its trading first, and no message fails it (desk/running_say.py). The record is
 one SQLite file: the desk and the watch outside it are two processes, each write whole.
 
 Two messages are owed on every day a venue of the desk's trades, each by an hour on a UK
@@ -30,6 +30,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from http.client import HTTPException
 from pathlib import Path
+from typing import NamedTuple
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -39,7 +40,7 @@ from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED
-from desk.messenger_parts import DOOR_SECONDS, Daily, Mail, Patience, sound
+from desk.messenger_parts import DOOR_SECONDS, Daily, Mail, Patience, Unsure, sound
 from desk.messenger_parts import SECONDS as SECONDS
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
@@ -50,6 +51,7 @@ MESSAGES = "messages.db"
 TABLES = (
     "CREATE TABLE IF NOT EXISTS messages (at, name PRIMARY KEY, number, text)",
     "CREATE TABLE IF NOT EXISTS mails (at, name PRIMARY KEY, text)",  #: each email sent
+    "CREATE TABLE IF NOT EXISTS cuts (name PRIMARY KEY, at)",  #: calls cut short, by message
     "CREATE TABLE IF NOT EXISTS door (id INTEGER PRIMARY KEY CHECK (id = 1), fails)",
 )
 ASK = (
@@ -82,7 +84,8 @@ STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
 Post = Callable[[str], int]  #: the door: words to his phone, Telegram's number for them back
 DOWN = 2  #: strikes
 MAIL_SECONDS = 3.0  #: the most the fallback email holds back the Telegram try after it
-STILL_OWED = timedelta(days=7)  #: a message last asked for longer ago is history, no longer waiting
+AGAIN = timedelta(hours=1)  #: how long a message that may have arrived is not sent again
+REPEAT = "🔁 Repeat, it may have reached you at {:%H:%M}: "
 UNSET = "his to set"  #: said of a door with no key: a fault of the desk's, not a lost message
 WAITED_LINE = "📭 Messages today that waited for your phone: {}\n"
 
@@ -175,27 +178,59 @@ def ask(root: Path, now: datetime, owed: Mapping[str, str]) -> None:
         record.executemany(ASK, rows)
 
 
-def waiting(root: Path, since: datetime) -> dict[str, str]:
-    """The messages asked for since a moment that no door has taken, name to words, in the
-    order first asked."""
+class Asked(NamedTuple):
+    """A message on the record that no door has taken."""
+
+    at: datetime  #: when it was last asked for
+    name: str
+    text: str
+    cut: datetime | None  #: when a call for it was cut short, so it may have arrived
+
+
+def waiting(root: Path) -> tuple[Asked, ...]:
+    """Every message no door has taken, in the order first asked."""
     with _record(root) as record:
-        asked = "SELECT name, text FROM messages WHERE number IS NULL AND at >= ? ORDER BY rowid"
-        return dict(record.execute(asked, (since.isoformat(),)).fetchall())
+        rows = record.execute(
+            "SELECT m.at, m.name, m.text, c.at FROM messages m LEFT JOIN cuts c USING (name) "
+            "WHERE m.number IS NULL ORDER BY m.rowid"
+        ).fetchall()
+    when = datetime.fromisoformat
+    return tuple(Asked(when(at), n, t, when(cut) if cut else None) for at, n, t, cut in rows)
 
 
-def send(root: Path, now: datetime, name: str, text: str, post: Post) -> Delivery:
+def _cut(root: Path, now: datetime, name: str, alarm: bool) -> str:
+    """What a message whose last call was cut short opens with, "" for any other. One that is
+    no alarm is not sent again within AGAIN of the cut: he may have it."""
+    for asked in waiting(root):
+        if asked.name == name and asked.cut:
+            if not alarm and now - asked.cut < AGAIN:
+                raise Unsure(f"{name} may have arrived at {asked.cut:%H:%M} UTC: not sent again")
+            return REPEAT.format(venues.uk_time(asked.cut))
+    return ""
+
+
+def send(
+    root: Path, now: datetime, name: str, text: str, post: Post, alarm: bool = False
+) -> Delivery:
     """A MESSAGE THROUGH THE ONE DOOR, ONCE. It is written on the record as asked first: a
     record that cannot be written stops it unsaid. Already delivered under its name, it is not
     sent again. Else it goes, cut where Telegram would refuse its length, and its number is
-    kept. Undelivered, it stays asked and goes at the next asking, as does one whose number was
-    never kept (told twice, never not at all). A moment not in UTC, or no words, is refused."""
+    kept. Undelivered, it stays asked and goes at the next asking; one whose call was cut short
+    may have arrived, so it goes again saying so, an alarm at once, any other after AGAIN. A
+    moment not in UTC, or no words, is refused."""
     sound(now, name, text)
+    opens = _cut(root, now, name, alarm)
     with _record(root) as record:
         record.execute(ASK, {"at": now.isoformat(), "name": name, "text": text})
         kept = "SELECT at, number, text FROM messages WHERE name = ?"
         at, number, words = record.execute(kept, (name,)).fetchone()
         if number is None:
-            number = post(words if len(words) <= LIMIT else words[: LIMIT - len(CUT)] + CUT)
+            said = opens + words
+            try:
+                number = post(said if len(said) <= LIMIT else said[: LIMIT - len(CUT)] + CUT)
+            except Unsure:
+                record.execute("INSERT OR REPLACE INTO cuts VALUES (?, ?)", (name, now.isoformat()))
+                raise
             Delivery(datetime.fromisoformat(at), name, number, words)  #: or no number is kept
             record.execute("UPDATE messages SET number = ? WHERE name = ?", (number, name))
     return Delivery(datetime.fromisoformat(at), name, number, words)
@@ -384,7 +419,7 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
         taken = "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL"
         if record.execute(taken, (name,)).fetchone():
             return None
-    if waiting(root, now):
+    if any(asked.at == now for asked in waiting(root)):
         return None
     try:
         return send(root, now, name, words(), Patience(DOOR_SECONDS)(post))
@@ -399,13 +434,17 @@ def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     asking after the ledger holds it: one line under the broker's own id, a correction's revision
     dropped (book._revision), so never twice. The time
     is the moment told, within a step of the booking; the ledger keeps a fill's day, not its time.
-    A fill of an earlier day is never told late."""
-    local = venues.uk_time(now)
-    return tuple(
-        send(root, now, f"fill {book._revision(fill.execution_id)[0]}", _fill(local, fill), post)
-        for fill in book.fills(root)
-        if fill.day == local.date()
-    )
+    A fill of an earlier day is never told late. One that may have arrived holds back no other."""
+    local, told, unsure = venues.uk_time(now), list[Delivery](), list[Unsure]()
+    for fill in (fill for fill in book.fills(root) if fill.day == local.date()):
+        name = f"fill {book._revision(fill.execution_id)[0]}"
+        try:
+            told.append(send(root, now, name, _fill(local, fill), post))
+        except Unsure as cut:
+            unsure.append(cut)
+    if unsure:
+        raise unsure[0]
+    return tuple(told)
 
 
 def _fill(local: datetime, fill: Fill) -> str:

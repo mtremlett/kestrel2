@@ -18,7 +18,18 @@ from test_paper import Said
 from test_reports import END
 from test_running import ASKED, DIP, ENDED, FILL, MADE, MON, UNDER, _desk, _step, _told, fast_store
 
-from desk import book, command, gateway, keeper, messenger, messenger_parts, pnl, running, watch
+from desk import (
+    book,
+    command,
+    gateway,
+    keeper,
+    messenger,
+    messenger_parts,
+    pnl,
+    running,
+    running_say,
+    watch,
+)
 from desk.messenger import Undelivered
 from desk.running_notes import _note, notes
 
@@ -41,7 +52,7 @@ def _hanging(free: Event, ended: list[str] | None = None) -> Callable[[str], int
 def test_every_trading_step_is_done_whatever_his_phone_does_and_each_message_goes_once(
     kind: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(running, "DOOR_SECONDS", 1.0, raising=False)
+    monkeypatch.setattr(running_say, "DOOR_SECONDS", 1.0)
     desk, back = _desk(tmp_path, IITU=DIP, AAPL=DIP, SMGB=DIP)
     free, ended = Event(), list[str]()
     door = {
@@ -70,9 +81,17 @@ def test_every_trading_step_is_done_whatever_his_phone_does_and_each_message_goe
         f"waited orders LSE {MON:%F %T}",
     }
     free.set()
-    for later in (MON + FIVE, MON + 2 * FIVE):  # the door is back: each once, and never again
-        _step(monkeypatch, desk, later, [MADE, END])
-        morning, filled, said = _told(back)
+    hour = timedelta(hours=1)
+    for later in (MON + FIVE, MON + 2 * FIVE, MON + hour, MON + hour + FIVE):
+        _step(monkeypatch, desk, later, [MADE, END])  # the door is back: each once
+        told = _told(back)
+        if kind == "hanging":  # the morning's call was cut: it may have arrived, so it waits
+            assert len(told) == 2 + (later >= MON + hour), "sent again within the hour"
+            told = [
+                *(w.removeprefix("🔁 Repeat, it may have reached you at 09:05: ") for w in told)
+            ]
+            told = [*told[2:], *told[:2]] if len(told) == 3 else ["🌅 Morning", *told]
+        morning, filled, said = told
         assert morning.startswith("🌅 Morning") and "26 shares · 37.55" in filled
         assert said == orders.words
 
@@ -110,10 +129,48 @@ def test_an_alarm_not_taken_on_friday_is_told_on_monday_and_the_evening_counts_w
     running._say(replace(desk, post=Mock(side_effect=Undelivered("down"))), monday, READY)
     for minutes in (20, 25):
         running._say(desk, monday + timedelta(minutes=minutes), READY)
-        assert _told(post).count("IITU has no stop") == 1, "dropped, or told twice"
+        line = "📭 1 older message was never delivered, from Fri 13 Nov: see the record"
+        assert _told(post).count(line) == 1, "dropped, or told twice"
     (evening,) = [words for words in _told(post) if words.startswith("🌙")]
     late = [n for n in notes(tmp_path) if n.what[:6] == "waited" and n.at.date() == monday.date()]
     assert f"📭 Messages today that waited for your phone: {len(late)}\n" in evening and late
+
+
+def test_a_week_of_alarms_never_taken_goes_as_one_line_and_todays_go_in_full(
+    tmp_path: Path,
+) -> None:
+    desk, post = _desk(tmp_path)
+    for back in range(7, 0, -1):  # a week's record: each day a note and the watch's word, untaken
+        at = MON - timedelta(days=back)
+        _note(tmp_path, at, "unclean", f"the book differs, {back} days ago")
+        messenger.ask(tmp_path, at, {f"unclean {at:%F %T}": "old", f"watch {at:%F} blind": "old"})
+    _note(tmp_path, MON, "unclean", "the book differs today")
+    seen = {f"watch {MON:%F} blind": "blind today"}
+    for later in (MON, MON + FIVE, MON + timedelta(days=1)):
+        running._say(desk, later, READY, seen if later == MON else None)
+        told = [words for words in _told(post) if words[0] not in "🌅🚨"]
+        line = "📭 14 older messages were never delivered, from Mon 09 Nov: see the record"
+        assert told == ["blind today", line, "the book differs today"]
+
+
+def test_a_cut_alarm_repeats_at_once_saying_so_and_a_cut_plain_message_waits_an_hour(
+    tmp_path: Path,
+) -> None:
+    free, post = Event(), Mock(side_effect=count(1))
+    for name in ("unclean x", "orders LSE x"):
+        with pytest.raises(messenger_parts.Unsure, match="may have arrived"):
+            hung = messenger_parts.Patience(0.1)(_hanging(free))
+            messenger.send(tmp_path, MON, name, name, hung)
+    free.set()
+    assert all(asked.cut == MON for asked in messenger.waiting(tmp_path))
+    soon, repeat = MON + FIVE, "🔁 Repeat, it may have reached you at 09:05: "
+    messenger.send(tmp_path, soon, "unclean x", "no stop", post, alarm=True)
+    with pytest.raises(messenger_parts.Unsure, match="not sent again"):
+        messenger.send(tmp_path, soon, "orders LSE x", "orders", post)
+    assert _told(post) == [f"{repeat}no stop"]
+    for later in (MON + timedelta(hours=1), MON + timedelta(hours=2)):
+        messenger.send(tmp_path, later, "orders LSE x", "orders", post)
+        assert _told(post) == [f"{repeat}no stop", f"{repeat}orders"]
 
 
 def test_the_whole_command_ends_well_with_his_phone_dead_and_the_hours_profit_goes_later_once(
