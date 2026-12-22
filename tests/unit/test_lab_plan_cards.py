@@ -110,8 +110,39 @@ def test_cards_stand_at_their_lanes_marker_by_number_then_id(desk: Path) -> None
     ],
     ids=["no marker", "two markers", "no number", "no last newline"],
 )
-def test_a_card_with_no_one_place_in_the_plan_is_refused_by_name(
-    plan: str, path: str, text: str
+def test_a_stray_file_is_named_and_left_out_and_never_stops_a_reader(
+    plan: str, path: str, text: str, desk: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with pytest.raises(ValueError, match=path):
-        plan_cards.render(plan, {path: text})
+    assert plan_cards.strays(plan, {path: text}) == [path]
+    assert plan_cards.render(plan, {path: text}) == plan_cards.MARKER.sub("", plan)
+    (desk / "docs/cards/Thumbs.db").write_bytes(b"\xff\xfe")
+    assert plan_cards.rendered(desk) == BOOK + CARD
+    assert "docs/cards/Thumbs.db" in capsys.readouterr().err
+
+
+def test_a_lanes_finished_boxes_move_to_files_and_nothing_is_lost(
+    desk: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = "- [x] **{0}**\n      {{id: {0}; files: a.py}}\n  - [x] a part\n"
+    first, second, big = (done.format(name) for name in ("data-a", "data-b", "data-" + "c" * 200))
+    stay = ["- [ ] **open** {id: data-o;}\n", "- [x] no id\n", big, "\n", "prose\n"]
+    stay.append("- [x] half {id: data-h;}\n  - [ ] open part\n")
+    other = "\n### The grid lane's book\n\n- [x] {id: grid-a;}\n"
+    plan = "### The data lane's book\n\n" + first + "".join(stay) + second + other
+    after, moved = plan_cards.move(plan, "data", {}, 200)
+    folder = "docs/cards/data/"
+    assert moved == {folder + "00001-data-a.md": first, folder + "00002-data-b.md": second}
+    marker = "<!-- cards: data -->\n"
+    assert after == "### The data lane's book\n\n" + marker + "".join(stay) + other
+    again, more = plan_cards.move(after.replace(stay[0], done.format("data-o")), "data", moved, 200)
+    assert list(more) == [folder + "00003-data-o.md"] and again.count(marker) == 1
+    assert counted.ticked(plan, plan_cards.render(after, moved)).total == 0, "a move is no tick"
+    with pytest.raises(ValueError, match="not moved"):  # a line that would join the box above it
+        plan_cards.move(plan.replace("prose\n", marker + "      loose\n"), "data", {}, 200)
+
+    (desk / "BUDGET.json").write_text('{"max_bytes_per_card": 200}', encoding="utf-8")
+    _plant(desk, plan, {})
+    (desk / "docs/cards/data/00001-data-x.md").unlink()
+    monkeypatch.chdir(desk)
+    assert plan_cards.main(["data"]) == 0
+    assert plan_cards.rendered(desk) == plan_cards.render(after, moved)

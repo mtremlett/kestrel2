@@ -6,43 +6,71 @@ instead, `docs/cards/<lane>/<seq>-<id>.md`, its box's lines verbatim, open or ti
 lane's cards in the marker's place, by <seq> and then id, so a box moved to a file leaves the plan
 its readers parse byte for byte as it was. With no card file and no marker the plan is the file.
 Every reader of the plan reads it here (`test_no_module_reads_the_plan_but_through_render`).
+
+    python -m lab.plan_cards <lane>    move the lane's finished boxes to files, or change nothing
 """
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
-from collections import defaultdict
+import sys
+from collections import Counter, defaultdict
 from collections.abc import Mapping
 from pathlib import Path
 
 PLAN, CARDS = "docs/PLAN.md", "docs/cards"
 CARD = re.compile(rf"{CARDS}/([a-z]+)/(\d+)-([a-z0-9-]+)\.md")
 MARKER = re.compile(r"^<!-- cards: ([a-z]+) -->\n", re.MULTILINE)
+BOX = re.compile(r"[ \t]*- \[[ x]\] ")
+NOTE = re.compile(r"\{id:\s*([a-z0-9-]+)")
 
 
 def render(index: str, cards: Mapping[str, str]) -> str:
-    """The whole plan: PLAN.md's text with each lane's cards (path to text) at its marker. A card
-    that cannot be placed exactly once is refused by name, never left out of the plan in silence."""
-    lanes, books = MARKER.findall(index), defaultdict[str, list[tuple[int, str, str]]](list)
+    """The whole plan: PLAN.md's text with each lane's cards (path to text) at its marker. A stray
+    is left out (`strays` names it, and the guard is red on it), so one never stops a reader."""
+    books, lost = defaultdict[str, list[tuple[int, str, str]]](list), strays(index, cards)
     for path, text in cards.items():
-        card = CARD.fullmatch(path)
-        if card is None or not text.endswith("\n") or lanes.count(card[1]) != 1:
-            raise ValueError(
-                f"{path} has no place in {PLAN}: a card is {CARDS}/<lane>/<seq>-<id>.md, ends in a "
-                "newline, and its lane has one line `<!-- cards: <lane> -->` in the plan"
-            )
-        books[card[1]].append((int(card[2]), card[3], text))
+        if (card := CARD.fullmatch(path)) and path not in lost:
+            books[card[1]].append((int(card[2]), card[3], text))
     return MARKER.sub(lambda lane: "".join(text for *_, text in sorted(books[lane[1]])), index)
+
+
+def strays(index: str, cards: Mapping[str, str]) -> list[str]:
+    """The files of docs/cards with no one place in the plan: not named as a card, cut short of
+    its last newline, or of a lane whose marker is not in the plan exactly once."""
+    lanes = MARKER.findall(index)
+    named = {path: card for path in cards if (card := CARD.fullmatch(path))}
+    return sorted(
+        path
+        for path, text in cards.items()
+        if path not in named or not text.endswith("\n") or lanes.count(named[path][1]) != 1
+    )
+
+
+def _whole(index: str, cards: Mapping[str, str]) -> str:
+    """The rendered plan, each stray said by name where the reader's errors are read."""
+    for path in strays(index, cards):
+        sys.stderr.write(f"card check: {path} is no card of the plan, so it is left out of it\n")
+    return render(index, cards)
+
+
+def files(plan: Path) -> dict[str, str]:
+    """The files of the cards folder beside a PLAN.md, by their path; one not named as a card is
+    never opened, its text empty."""
+    home, texts = plan.parent / "cards", dict[str, str]()
+    for file in (f for f in home.rglob("*") if f.is_file()):
+        path = f"{CARDS}/{file.relative_to(home).as_posix()}"
+        card = CARD.fullmatch(path) is not None
+        texts[path] = file.read_text(encoding="utf-8") if card else ""  # bounded: a card, one box
+    return texts
 
 
 def read_plan(plan: Path) -> str:
     """The whole plan from its PLAN.md, the card files read from the folder beside it."""
-    home = plan.parent / "cards"
-    files = {f"{CARDS}/{f.relative_to(home).as_posix()}": f for f in home.rglob("*") if f.is_file()}
-    cards = {p: f.read_text(encoding="utf-8") for p, f in files.items()}  # bounded: a card, one box
     index = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
-    return render(index, cards)
+    return _whole(index, files(plan))
 
 
 def rendered(root: Path) -> str:
@@ -59,10 +87,12 @@ def rendered_at(repo: Path, ref: str) -> str:
     for path in paths:  # each blob: `<sha> blob <size>`, its bytes, a newline
         start = blobs.index(b"\n", at) + 1
         at = start + int(blobs[at:start].split()[2])
-        texts[path], at = blobs[start:at].decode().replace("\r\n", "\n"), at + 1
+        card = path == PLAN or CARD.fullmatch(path) is not None
+        texts[path] = blobs[start:at].decode().replace("\r\n", "\n") if card else ""
+        at += 1  # its newline
     if PLAN not in texts:
         raise ValueError(f"{ref} holds no {PLAN} in {repo}")
-    return render(texts.pop(PLAN), texts)
+    return _whole(texts.pop(PLAN), texts)
 
 
 def git(repo: Path, *args: str, asked: str = "") -> bytes:
@@ -74,3 +104,58 @@ def git(repo: Path, *args: str, asked: str = "") -> bytes:
         capture_output=True,
         check=True,
     ).stdout
+
+
+def pieces(plan: str) -> list[str]:
+    """The plan cut whole: each box with its indented lines one piece, any other line its own."""
+    cut: list[str] = []
+    for line in plan.splitlines(keepends=True):
+        if cut and line[:1] in (" ", "\t") and line.strip() and BOX.match(cut[-1]):
+            cut[-1] += line
+        else:
+            cut.append(line)
+    return cut
+
+
+def move(index: str, lane: str, cards: Mapping[str, str], cap: int) -> tuple[str, dict[str, str]]:
+    """PLAN.md's text without the lane's finished boxes, and each as a new card, in their order.
+    A box stays that has no id, holds an open part, or is over `cap` bytes. Refused whole unless
+    the plan then read holds every piece it held, no more and no fewer, to the letter."""
+    book = re.search(rf"^### The {lane} lane's book.*\n(?:(?!##).*\n)*", index, re.MULTILINE)
+    if book is None:
+        raise ValueError(f"{PLAN} has no book of the {lane} lane")
+    mine = [int(card[2]) for path in cards if (card := CARD.fullmatch(path)) and card[1] == lane]
+    kept, moved, marker = list[str](), dict[str, str](), f"<!-- cards: {lane} -->\n"
+    for piece in pieces(book[0]):
+        note = NOTE.search(piece)
+        done = piece.startswith("- [x] ") and "- [ ] " not in piece and piece.endswith("\n")
+        if not done or note is None or len(piece.encode()) > cap:
+            kept.append(piece)
+            continue
+        if not moved and marker not in book[0]:
+            kept.append(marker)
+        number = max(mine, default=0) + len(moved) + 1
+        moved[f"{CARDS}/{lane}/{number:05}-{note[1]}.md"] = piece
+    after = index[: book.start()] + "".join(kept) + index[book.end() :]
+    was, now = render(index, cards), render(after, {**cards, **moved})
+    if Counter(pieces(was)) != Counter(pieces(now)):
+        raise ValueError(f"the {lane} lane's boxes would not all be read as they were: not moved")
+    return after, moved
+
+
+def main(argv: list[str]) -> int:
+    """`python -m lab.plan_cards <lane>` in a checkout: the lane's finished boxes, moved."""
+    if len(argv) != 1:
+        sys.exit("usage: python -m lab.plan_cards <lane>")
+    plan, budget = Path(PLAN), json.loads(Path("BUDGET.json").read_text("utf-8"))  # bounded: ours
+    index = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
+    after, moved = move(index, argv[0], files(plan), int(budget["max_bytes_per_card"]))
+    for path, text in {**moved, PLAN: after}.items():
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(text.encode())
+    sys.stdout.write(f"{len(moved)} finished boxes of the {argv[0]} lane moved to {CARDS}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

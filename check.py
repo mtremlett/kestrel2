@@ -101,7 +101,9 @@ def changed_tests(paths: list[str]) -> list[str]:
 def plan_only(paths: list[str]) -> bool:
     """A change of docs/*.md files alone (his 17 Dec: "Plan-only changes skip the unit tests on
     GitHub, guarded so no unit test reads the docs"): its unit step runs only their readers."""
-    return bool(paths) and all(re.fullmatch(r"docs/[^/]+\.md", p) for p in paths)
+    return bool(paths) and all(
+        re.fullmatch(r"docs/([^/]+|cards/[a-z]+/[0-9]+-[a-z0-9-]+)\.md", p) for p in paths
+    )
 
 
 def readers_only(paths: list[str], part: int) -> list[Step]:

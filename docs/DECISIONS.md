@@ -3777,3 +3777,7 @@ Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_s
 His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
 Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
 Check: tests/unit/test_lab_judge_rates.py::test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red
+
+## 2026-12-22 - One file per card (O637)
+His words: "yes, one file per card, no cap on the total".
+Check: tests/guards/test_plan_cards.py::test_each_card_file_is_one_box_of_its_lane

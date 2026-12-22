@@ -117,6 +117,8 @@ def test_only_a_change_of_docs_alone_is_plan_only() -> None:
     readers and skips the other unit tests; any other path, or none, runs every unit test."""
     plan_only = _check_py().plan_only
     assert plan_only(["docs/PLAN.md"]) and plan_only(["docs/PLAN.md", "docs/DECISIONS.md"])
+    assert plan_only(["docs/PLAN.md", "docs/cards/data/00001-data-x.md"])  # O637: a card is a plan
+    assert not plan_only(["docs/cards/x.md"]) and not plan_only(["docs/cards/data/1-x.py"])
     for paths in ([], ["docs/PLAN.md", "desk/day.py"], ["CLAUDE.md"], ["docs/x/PLAN.md"]):
         assert not plan_only(paths), paths
 

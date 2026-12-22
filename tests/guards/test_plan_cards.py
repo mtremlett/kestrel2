@@ -5,11 +5,15 @@ that opens docs/PLAN.md itself would miss every such card in silence, so none ma
 from __future__ import annotations
 
 import ast
+import json
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from lab.plan_cards import files, pieces, render, strays
+from lab.progress import boxes
 
 ROOT = Path(__file__).resolve().parents[2]
 READER = "lab/plan_cards.py"
@@ -21,7 +25,10 @@ MAY = {
     "lab/ladder_preflight.py": {"main"},  # the default path, handed to the reader
     "tests/guards/test_guards.py": {"ALLOWED_DOCS"},  # the fixed document set
     "tests/guards/test_lanes.py": {"LEDGERS"},  # the files no lane writes
-    "tests/guards/test_plan_cards.py": {"_names_the_plan"},  # this scan's own word for it
+    "tests/guards/test_plan_cards.py": {
+        "_names_the_plan",  # this scan's own word for it
+        "test_each_card_file_is_one_box_of_its_lane",  # the index the cards are held to
+    },
     "tests/guards/test_ratchets.py": {
         "BIG_DOCS",  # the file's own size, under its ceiling
         "test_the_plans_prose_remainders_never_rise",  # a diff's paths
@@ -87,6 +94,41 @@ def test_no_module_reads_the_plan_but_through_render() -> None:
         f"missed: read `rendered(root)` or `rendered_at(repo, ref)` of {READER}"
     )
     assert named == MAY, "a place listed in MAY names the plan no more: take it off"
+
+
+def _faults(index: str, cards: dict[str, str], cap: int) -> dict[str, str]:
+    """Each file of docs/cards that is not one box of its own lane's book, named by its id."""
+    wrong = dict.fromkeys(strays(index, cards), "no card, or its lane has no one marker")
+    lanes = {b.key: b.lane.lower() for b in boxes(render(index, cards))}
+    for path in cards.keys() - wrong.keys():
+        lane, name = path.split("/")[2], path.rpartition("/")[2].split("-", 1)[1][:-3]
+        if len(pieces(cards[path])) != 1 or lanes.get(f"id:{name}") != lane:
+            wrong[path] = f"not one box {name} in the book of the {lane} lane"
+        elif len(cards[path].encode()) > cap:
+            wrong[path] = f"over {cap} bytes (BUDGET.json max_bytes_per_card)"
+    return wrong
+
+
+def test_each_card_file_is_one_box_of_its_lane() -> None:
+    """THE CARD CHECK (O637). A reader leaves a stray file out and goes on, so the kill round never
+    stops for one; it stops here instead, by name. The total of the cards has no cap (his words,
+    docs/DECISIONS.md); one card has."""
+    plan = ROOT / "docs" / "PLAN.md"
+    cap = int(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))["max_bytes_per_card"])
+    assert _faults(plan.read_text(encoding="utf-8"), files(plan), cap) == {}
+    book = "### The data lane's book\n<!-- cards: data -->\n### The grid lane's book\n"
+    good, box = "docs/cards/data/1-data-x.md", "- [x] X\n      {id: data-x; files: a.py}\n"
+    planted = {
+        good: box,
+        "docs/cards/README.md": "",
+        "docs/cards/data/2-data-y.md": box,
+        "docs/cards/data/3-data-z.md": box.replace("data-x", "data-z") + "more\n",
+        "docs/cards/grid/1-grid-a.md": box.replace("data-x", "grid-a"),
+    }
+    assert set(_faults(book, planted, 99)) == set(planted) - {good}
+    assert set(_faults(book, {good: box}, 9)) == {good}
+    astray = "### The grid lane's book\n<!-- cards: data -->\n"
+    assert set(_faults(astray, {good: box}, 99)) == {good}
 
 
 @pytest.mark.parametrize(
