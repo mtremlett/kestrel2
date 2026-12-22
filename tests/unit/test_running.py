@@ -770,6 +770,9 @@ def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_de
         csv.writer(out).writerows(trail)
     held = (paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)), paper.Holding("DU1", "VUSA", "STK", "GBP", Decimal(1)))  # fmt: skip # noqa: E501
     monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account(held, ()))
+    monkeypatch.setattr(
+        running_parts, "_test_fills", lambda _r, _n, a, _g: ((), a)
+    )  # the broker tells today's
 
     said = running_parts.order_test_leftovers(root, datetime(2026, 12, 21, 7, 15, tzinfo=UTC))
 
