@@ -39,6 +39,7 @@ class Kind(Enum):
     HALF = "SELL HALF"
     THIRD = "SELL A THIRD"
     SET = "SET STOP TO"
+    LOOK = "LOOK IN THE APP"
     NOTHING = "NOTHING"
 
 
@@ -46,19 +47,20 @@ class Kind(Enum):
 class Order:
     """The one instruction: how many shares, the level of a stop to set, why, and the levels of his
     own pending stops to be cancelled first (his 22 Dec: Trading 212 sells no share that a pending
-    stop covers), None when they cannot be read."""
+    stop covers), None when they cannot be read; and of his pending sales at a limit, likewise."""
 
     kind: Kind
     shares: Decimal = ZERO
     level: Decimal | None = None
     why: str = ""
     cancel: tuple[Decimal, ...] | None = ()
+    limits: tuple[Decimal, ...] = ()
 
 
 @dataclass(frozen=True)
 class Ask:
-    """A half or a third asked for: the shares it leaves, those it was reckoned on, its day, and
-    whether that reached him."""
+    """A half or a third asked for: the shares it leaves, those it was reckoned on, the last session
+    it stands in, and whether it reached him."""
 
     kind: Kind
     leaves: Decimal
@@ -83,6 +85,8 @@ class Seen:
     doubt: str = ""  #: why a jump may be a share split: then no instruction is given
     split: date | None = None  #: the day of the last split known: another begins all levels anew
     low: tuple[datetime, Decimal] | None = None  #: a bar at the stop told since `Mind.to`
+    until: date | None = None  #: the last session of a sale asked for now, `day` unless it is shut
+    limits: tuple[tuple[Decimal, Decimal], ...] = ()  #: his pending sales at a limit, likewise
 
 
 @dataclass(frozen=True)
@@ -114,9 +118,9 @@ class Mind:
     order: Order | None = None  #: the last instruction he was told
     marks: tuple[str, ...] = ()  #: the standing troubles he was told of
     own: Decimal | None = None  #: his own highest stop when last looked at, and
-    near: bool = (
-        False  #: whether it was then nearer than a normal dip, and over the stop that counts
-    )
+    near: bool = False  #: whether it was then nearer than a normal dip, and over the one stop
+    keep: Decimal | None = None  #: his own last level, for what a sale in part will leave
+    blind: bool = False  #: his plan could not be worked out at the last look
     owed: tuple[tuple[datetime, str], ...] = ()  #: what happened and did not reach his phone
     doubt: str = ""  #: why no instruction is given: the rest then stays as it was
 
@@ -202,11 +206,12 @@ class _Look:
     def __init__(self, s: Seen, was: Mind | None) -> None:
         self.s, self.unit = s, s.held.unit
         self.events: list[tuple[datetime, str]] = list(was.owed) if was else []
+        self.first = was is None or s.held.since > was.day
         self.now = self._begun(was)
 
     def worked(self) -> tuple[Mind, Order, list[tuple[datetime, str]]]:
         """The look worked out, step by step: the mind, the one instruction, what happened."""
-        for step in (self.gapped, self.hit, self.levelled, self.asked, self.targets):
+        for step in (self.gapped, self.hit, self.levelled, self.asked, self.targets, self.kept):
             step()
         order = self.order()
         if order.kind is Kind.ALL:  #: no word of a call that ended beside one that stands
@@ -221,7 +226,7 @@ class _Look:
         s, h = self.s, self.s.held
         new = Mind(s.day, h.shares, h.cost, h.shares, split=s.split, dip=s.dip, to=s.at)
         has = f"{count(h.shares)} at {shown(h.cost, self.unit)}"
-        if was is None or h.since > was.day:
+        if was is None or self.first:
             self.note(f"Held: {has}")
             return new
         if s.split != was.split:
@@ -256,8 +261,9 @@ class _Look:
             )
             now = replace(now, gap=gap.day, high=ZERO)
             base = max(now.start, s.held.shares)
-            if gap.day == s.day and not now.ended:
-                now = replace(now, ask=Ask(Kind.HALF, base / 2, base, s.day))
+            #: At the very first look he may have sold already: the fact alone is told.
+            if gap.day == s.day and not self.first and not now.ended:
+                now = replace(now, ask=Ask(Kind.HALF, base / 2, base, s.until or s.day))
         if now.gap is not None:
             seen = gap.high if gap is not None and gap.day == now.gap else ZERO
             now = replace(now, high=max(now.high, seen, s.price))
@@ -344,10 +350,11 @@ class _Look:
         if isinstance(plan, str) or now.trails:
             return
         hits, was = reached(plan, s.price, now), now.taken
-        if was is None:  #: reached before the desk followed it: taken as acted on
-            was = 0 if now.bought else plan.reached
-            if was == len(plan.tps):
-                self.note("It passed its third take-profit before the desk followed it")
+        if was is None:  #: reached before the desk followed it, or before he bought: no sale
+            was = hits
+            if hits and not now.bought:
+                nth = ("first", "second", "third")[hits - 1]
+                self.note(f"It passed its {nth} take-profit before the desk followed it")
         now = replace(now, taken=max(hits, was))
         if hits > was:
             self.note(f"It reached take-profit {hits}, {shown(plan.tps[hits - 1], self.unit)}")
@@ -359,7 +366,7 @@ class _Look:
                 left = min(now.ask.leaves, held) if now.ask else held
                 leaves = max(left - (hits - was) * base / 3, ZERO)
                 kind = Kind.TWO if held - leaves > base / 2 else Kind.THIRD
-                now = replace(now, base=base, ask=Ask(kind, leaves, base, s.day))
+                now = replace(now, base=base, ask=Ask(kind, leaves, base, s.until or s.day))
         self.now = now
 
     def asked(self) -> None:
@@ -369,42 +376,58 @@ class _Look:
             return
         if self.s.held.shares <= ask.leaves + PER_CENT * ask.base:
             self.now = replace(self.now, ask=None)
-        elif ask.day != self.s.day:
+        elif ask.day < self.s.day:
             part = {Kind.HALF: "half", Kind.TWO: "two thirds"}.get(ask.kind, "third")
             day = f"{ask.day:%a %d %b}"
-            told = f"The {part} asked for on {day} was not sold: that call lapses"
-            lost = f"A {part} was due on {day} and that did not reach you: it is no longer due"
+            told = f"The {part} asked for was not sold by the close of {day}: that call lapses"
+            lost = f"A {part} was due by the close of {day}; that did not reach you, and it lapses"
             self.note(told if ask.told else lost)
             self.now = replace(self.now, ask=None)
+
+    def kept(self) -> None:
+        """His own last level, kept from the moment a sale in part is asked for until what it left
+        is under a stop again: he cancels that stop first, and it must not be forgotten."""
+        s, now = self.s, self.now
+        own = [at for at, _ in s.stops or () if at < s.price]
+        if now.ask is not None:
+            keep = max([*own, *(x for x in (now.keep, now.own) if x and x < s.price)], default=None)
+        else:
+            keep = now.keep if not s.stops and now.keep and now.keep < s.price else None
+        self.now = replace(now, keep=keep)
 
     def order(self) -> Order:
         """THE ONE INSTRUCTION, the most urgent that stands."""
         s, now, held = self.s, self.now, self.s.held.shares
         if now.out or now.ended:
-            return Order(Kind.ALL, held, None, "end" if now.ended else "stop", self._cancel(held))
-        if now.ask is not None:
-            part = held - now.ask.leaves
-            #: The rest goes back under his own stop where that is the higher: never a lower one.
-            under = [at for at, _ in s.stops or () if (now.stop or ZERO) < at < s.price]
-            level, kind = max(under, default=now.stop), now.ask.kind
+            why = "end" if now.ended else "stop"
+            return Order(Kind.ALL, held, None, why, *self._cancel(held))
+        goal = max((x for x in (now.stop, now.keep) if x), default=None)
+        if now.ask is not None:  #: the rest goes back under his own stop where that is the higher
+            part, kind = held - now.ask.leaves, now.ask.kind
             if kind is Kind.TWO and part <= now.ask.base / 2:  #: he sold a part of it by hand
                 kind = Kind.THIRD
-            return Order(kind, part, level, "", self._cancel(part))
-        if now.stop is None:
-            return Order(Kind.NOTHING, why="none")
+            return Order(kind, part, goal, "", *self._cancel(part))
+        if goal is None or now.stop is None and s.stops != ():
+            return Order(Kind.LOOK, why="none")
         if s.stops is None:
-            return Order(Kind.SET, held, now.stop, "unread", None)
-        left, stop = bare(s, now.stop), now.stop
-        lower = tuple(sorted(at for at, _ in s.stops if at * (1 + PER_CENT) <= stop))
-        return Order(Kind.SET, left, stop, "", lower) if left else Order(Kind.NOTHING)
+            return Order(Kind.SET, held, goal, "unread", None)
+        left = bare(s, goal)
+        if not left:
+            return Order(Kind.NOTHING)
+        lower = tuple(sorted(at for at, _ in s.stops if at * (1 + PER_CENT) <= goal))
+        limits = tuple(sorted(at for at, _ in s.limits))
+        return Order(Kind.SET, left, goal, "", lower, limits)
 
-    def _cancel(self, part: Decimal) -> tuple[Decimal, ...] | None:
-        """The levels of his pending stops when they cover shares he is to sell."""
+    def _cancel(self, part: Decimal) -> tuple[tuple[Decimal, ...] | None, tuple[Decimal, ...]]:
+        """The levels of his pending stops, and of his sales at a limit, when they cover shares he
+        is to sell."""
         s = self.s
         if s.stops is None:
-            return None
-        covered = sum((n for _, n in s.stops), ZERO)
-        return tuple(sorted(at for at, _ in s.stops)) if covered + part > s.held.shares else ()
+            return None, ()
+        covered = sum((n for _, n in (*s.stops, *s.limits)), ZERO)
+        if covered + part <= s.held.shares:
+            return (), ()
+        return tuple(sorted(at for at, _ in s.stops)), tuple(sorted(at for at, _ in s.limits))
 
 
 def _plan_anew(now: Mind) -> Mind:
@@ -425,6 +448,7 @@ def _split(was: Mind, s: Seen) -> Mind:
     now = replace(was, day=s.day, shares=h.shares, cost=h.cost, start=was.start * up, split=s.split)
     now = replace(now, ask=ask, base=was.base * up, high=was.high / up, top=ZERO, to=s.at, owed=())
     now = replace(now, stop=None, out=False, sold=ZERO, trails=False, own=None, near=False)
+    now = replace(now, keep=was.keep and tick(was.keep / up, h.unit))
     return _plan_anew(now) if h.shares > was.shares * up * (1 + PER_CENT) else now
 
 
@@ -435,7 +459,8 @@ def _troubles(s: Seen, now: Mind) -> dict[str, str]:
         kept = f" If it was no split, its stop is still {known}" if known else ""
         return {"doubt": f"NOT SURE: {s.doubt}. No signal of it comes until that is clear.{kept}"}
     out = {}
-    if isinstance(s.plan, str):
+    #: One look with no plan is no news while its stop is known: a store may be locked for a moment.
+    if isinstance(s.plan, str) and (now.blind or not known or not now.order):
         rest = f"Its stop is still {known}, and watched" if known else "NO STOP OF IT IS WATCHED"
         out["plan"] = f"NOT PLANNED: {s.plan}. {rest}; no take-profit is"
     for name, why in s.missing:
@@ -446,7 +471,7 @@ def _troubles(s: Seen, now: Mind) -> dict[str, str]:
             f"Its agreed stop {shown(s.plan.swing, s.held.unit)} is no use now: the price is under"
             " it or less than 1% over. NO STOP OF IT IS WATCHED until the price is clear of it"
         )
-    if now.stop is None and s.stops == ():
+    if now.stop is None and now.keep is None and s.stops == ():
         out["bare"] = "You have no pending stop on it, and the desk knows no level for one"
     return out
 
@@ -458,7 +483,7 @@ def decide(s: Seen, was: Mind | None) -> One:
         new = Mind(s.day, s.held.shares, s.held.cost, s.held.shares, split=s.split, to=s.at)
         now = new if was is None else was if was.split == s.split else _split(was, s)
         now = replace(now, doubt=s.doubt)
-        order, events = Order(Kind.NOTHING, why="doubt"), list(was.owed if was else ())
+        order, events = Order(Kind.LOOK, why="doubt"), list(was.owed if was else ())
         if was and was.split != s.split:
             events.append((s.at, "A share split shows in your account: no level of it stands"))
     else:
@@ -478,7 +503,7 @@ def decide(s: Seen, was: Mind | None) -> One:
         now = replace(now, since=s.at, to=s.at)
     if news and now.out:
         now = replace(now, sold=s.price)
-    now = replace(now, order=kept, marks=tuple(troubles))
+    now = replace(now, order=kept, marks=tuple(troubles), blind=isinstance(s.plan, str))
     return One(s, order, news, tuple(events), troubles, now, was)
 
 
@@ -492,7 +517,7 @@ def _told(s: Seen, order: Order, now: Mind, was: Mind | None) -> tuple[Order, bo
     rest = (Kind.SET, Kind.NOTHING)
     calm = told.kind in rest and order.kind in rest and was is not None and now.stop == was.stop
     if s.stops is None and (calm or order.kind is told.kind and order.shares == told.shares):
-        return told, order.kind is Kind.NOTHING and told.kind is not Kind.NOTHING
+        return told, False
     return order, not (calm and order.kind is Kind.NOTHING)
 
 
@@ -519,12 +544,17 @@ def utter(one: One) -> str:
     every = f"all {count(held)}" if held != 1 else "your 1 share"
     part = every if o.shares == held else few
     if o.kind is Kind.NOTHING:
-        return "NOTHING until you have looked at it in the app" if s.doubt else "NOTHING to do"
+        return "NOTHING to do"
+    if o.kind is Kind.LOOK:
+        why = "it may be a share split" if s.doubt else "the desk watches no stop for it"
+        return f"{o.kind.value}: {why}"
     if o.cancel is None:
         first = ["cancel any stop order you have on it"]
     else:
         at = " and ".join(shown(level, unit) for level in o.cancel)
         first = [f"cancel your stop order at {at}"] if at else []
+        sale = " and ".join(shown(level, unit) for level in o.limits)
+        first += [f"cancel your order to sell at {sale}"] if sale else []
     if o.kind is Kind.SET and o.level is not None:
         head = f"{o.kind.value} {shown(o.level, unit)} on {part}"
         if o.cancel is None:
@@ -549,13 +579,17 @@ def _part(one: One) -> list[str]:
     """The steps of a sale in part: the sale, then a stop for what is left where none stays."""
     s, o, held = one.seen, one.order, one.seen.held.shares
     left, new = held - o.shares, list[str]()
-    kept = left - sum((n for at, n in s.stops or () if o.level and at >= o.level), ZERO)
-    if o.level and (o.cancel != () or kept > PER_CENT * held):
+    kept = sum((n for at, n in s.stops or () if at >= (o.level or ZERO)), ZERO)
+    if o.cancel == () and left - kept <= PER_CENT * held:
+        pass  #: what stays pending covers it
+    elif o.level:
         higher = ", or where yours was if that is higher" if o.cancel is None else ""
         at = shown(o.level, s.held.unit)
         new = [f"set a new stop at {at} for the {count(left)} left{higher}"]
-    elif o.cancel:  #: no level is known, and every stop of his is over the price
-        new = [f"set a new stop for the {count(left)} left, at a level of your own under the price"]
+    else:
+        new = [
+            f"set a new stop yourself for the {count(left)} left: the desk knows no level for it"
+        ]
     sold = ", less any you sold since the open" if o.kind is Kind.HALF and not one.mind.sure else ""
     return [f"sell {count(o.shares)}{sold}", *new]
 
