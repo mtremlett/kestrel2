@@ -3,7 +3,8 @@
 A window sits at an anchor, a point between two sessions of the exchange's own calendar: session
 -1 is the last one before it, 1 the first on it or after, and there is no 0. It is bought at the
 close of session `from` and sold at the close of session `to`. The dates are the calendar's and
-never the data's, so each is known beforehand and no later day changes an answer."""
+never the data's, so no later day changes an answer; it holds the few closings nobody could
+foresee (a storm, a day of mourning) as it holds the rest."""
 
 from __future__ import annotations
 
@@ -76,19 +77,22 @@ class Window:
         """The anchor's days in one year."""
         if self.anchor in ANCHORS:
             return ANCHORS[self.anchor](year)
-        return [date.fromisoformat(f"{year}-{self.anchor}")]
+        month, day = self.anchor.split("-")
+        return [date(year, int(month), int(day))]
 
     def held(self, days: tuple[date, ...]) -> NDArray[np.bool_]:
         """Whether it is held after each day's close. Windows that touch or overlap are held as
         one; one whose buying close came before the first day is not joined late; a buying or
         selling day missing from inside the days is refused."""
-        years = range(days[0].year, days[-1].year + 2)
-        sessions = venues.sessions("US", days[0], date(years[-1], 12, 31))
+        #: from the year before, so a window counted from an anchor long past is seen as begun
+        years = range(max(days[0].year - 1, venues.CALENDAR_YEARS["US"].start), days[-1].year + 2)
+        sessions = venues.sessions("US", date(years[0], 1, 1), date(years[-1], 12, 31))
+        opens = bisect_left(sessions, days[0])
         inside, trades = set[date](), set[date]()
         for anchor in (a for year in years for a in self._anchors(year)):
             after = bisect_left(sessions, anchor)
             bought, sold = after + self.first, after + self.last
-            if bought >= 0:
+            if bought >= opens:
                 inside.update(sessions[bought:sold])
                 trades.update((*sessions[bought : bought + 1], *sessions[sold : sold + 1]))
         if lost := sorted(d for d in trades - set(days) if d < days[-1]):

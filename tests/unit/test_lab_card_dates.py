@@ -64,6 +64,24 @@ def test_days_that_start_inside_a_window_wait_for_the_next_one() -> None:
     assert _trades(GOLD_AT_CHRISTMAS, date(2026, 12, 23), date(2027, 1, 29)) == []
 
 
+@pytest.mark.parametrize("anchor", ["month_end", "us_holidays", "12-25"])
+@pytest.mark.parametrize(("bought", "sold"), [(1, 3), (2, 5), (-2, 2), (-4, -1)])
+def test_a_window_is_the_same_wherever_the_days_start(anchor: str, bought: int, sold: int) -> None:
+    """Days cut from the front lose the windows already begun and move no other."""
+    days = venues.sessions("US", date(2025, 11, 3), date(2026, 3, 20))
+    window = {"anchor": anchor, "from": bought, "to": sold}
+    whole = _trades(window, days[0], days[-1])
+    for first in days[1:-8]:
+        assert _trades(window, first, days[-1]) == [t for t in whole if t[0] >= first]
+
+
+def test_a_window_after_an_old_year_anchor_opens_in_the_new_year() -> None:
+    """Days that begin in January still meet a window counted from the December before."""
+    late = {"anchor": "12-25", "from": 5, "to": 7}
+    wanted = [(date(2027, 1, 4), date(2027, 1, 6))]
+    assert _trades(late, date(2027, 1, 4), date(2027, 1, 29)) == wanted
+
+
 def test_later_days_change_no_earlier_answer() -> None:
     """What is held after a close is the same with and without the days that follow it."""
     days = venues.sessions("US", date(2025, 11, 3), date(2026, 2, 27))
@@ -79,8 +97,9 @@ def test_later_days_change_no_earlier_answer() -> None:
         ({"anchor": "full moon"}, "full moon"),
         ({"anchor": "13-01"}, "13-01"),
         ({"anchor": "02-29"}, "02-29"),
-        ({"from": 0}, "from"),
-        ({"to": "5"}, "to"),
+        ({"anchor": "W52-5"}, "W52-5"),
+        ({"from": 0}, "window from"),
+        ({"to": "5"}, "window to"),
         ({"from": 5}, "before"),
         ({"days": 3}, "days"),
     ],
