@@ -1,0 +1,48 @@
+card = "reversal/T5-5b-three-day-high-low-quantifiedstrategies-spy.md"
+card_sha256 = "41f62fe4828048acca8e60ee34b842f7d072b4f3cdc29b4129b28988e1de761c"
+variant = "our SPY form of a three-day high and low pullback"
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends"
+entry = "lower_run"
+exit = "close_over_average"
+stop = "no_stop"
+filters = ["close_above_average", "close_under_average"]
+# The card's own series, a dividend in the first, run on this row: tests/unit/test_lab_card_rows_proofs.py.
+params = { entry = { n = 3 }, exit = { n = 5 }, filters = [{ n = 200 }, { n = 5 }] }
+
+[[cases]] # each worked by the card's steps: the third lower high and low running, under 5 days, over 200
+before = { bars = 201, close = 100 }
+bars = [[110.5, 109.5, 110.0], [107.5, 106.0, 107.0], [110.5, 106.0, 110.0], [111.5, 107.0, 111.0], [112.0, 107.0, 108.0], [106.0, 104.5, 105.0], [105.0, 103.5, 104.0], [102.0, 100.0, 101.0]]
+wants = [0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: the 199th close has no 200-day average, the 200th has
+before = { bars = 191, close = 100 }
+bars = [[110.5, 109.5, 110.0], [107.5, 106.0, 107.0], [110.5, 106.0, 110.0], [111.5, 107.0, 111.0], [112.0, 107.0, 108.0], [106.0, 104.5, 105.0], [105.0, 103.5, 104.0], [102.0, 100.0, 101.0]]
+wants = [0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 192, close = 100 }
+bars = [[110.5, 109.5, 110.0], [107.5, 106.0, 107.0], [110.5, 106.0, 110.0], [111.5, 107.0, 111.0], [112.0, 107.0, 108.0], [106.0, 104.5, 105.0], [105.0, 103.5, 104.0], [102.0, 100.0, 101.0]]
+wants = [0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: the last four pin the two averages of 5 days
+before = { bars = 201, close = 100 }
+bars = [[114.0, 109.0, 110.0], [112.0, 107.5, 108.0], [108.0, 106.5, 107.0], [106.5, 105.0, 106.0], [113.0, 105.0, 109.0], [109.5, 107.5, 108.5], [113.0, 108.0, 109.0], [110.5, 109.0, 110.0]]
+wants = [0, 0, 0, 1, 0, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+bars = [[114.0, 109.0, 110.0], [109.0, 107.0, 108.0], [106.0, 104.0, 105.0], [103.5, 102.5, 103.0], [105.5, 101.0, 105.0], [110.0, 105.0, 106.0], [105.5, 101.0, 105.0], [106.0, 98.0, 102.0]]
+wants = [0, 0, 0, 1, 1, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+bars = [[110.5, 109.5, 110.0], [107.5, 106.0, 107.0], [110.5, 109.0, 110.0], [107.5, 106.0, 107.0], [104.5, 103.5, 104.0], [104.0, 99.5, 103.5], [106.5, 105.0, 105.5], [112.5, 107.5, 108.5]]
+wants = [0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+bars = [[114.0, 109.5, 110.0], [110.0, 108.5, 109.0], [109.5, 104.5, 108.5], [109.0, 104.0, 108.0], [105.5, 101.0, 105.0], [107.0, 102.0, 106.0], [107.5, 105.5, 106.5], [107.0, 105.5, 106.0]]
+wants = [0, 0, 0, 0, 1, 1, 1, 1]
