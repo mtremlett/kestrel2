@@ -1,6 +1,5 @@
 card = "reversal/g1417-double-7s.md"
 card_sha256 = "f692ec5c81df7cb98991b27f68ef12c9a17e63b97eae07209f5c553fcbec1a47"
-tried = ["connors_double_7"]
 judged_from = "2008-01-01" # the card's KILL IT IF
 lines = ["SPY"]
 when = "every_close"
