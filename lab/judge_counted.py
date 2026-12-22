@@ -48,13 +48,21 @@ def sources(start: Iterable[str], follow: Callable[[str], bool] = _any) -> list[
         if name in seen or not follow(stem) or not source.exists():
             continue
         seen[name] = source
-        tree = ast.parse(seen[name].read_text(encoding="utf-8"))  # bounded: one source file
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
-                todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
-            elif isinstance(node, ast.Import):
-                todo += [a.name for a in node.names if a.name.startswith("lab")]
+        todo += _imports(source)
     return [seen[n] for n in sorted(seen)]
+
+
+@cache
+def _imports(source: Path) -> tuple[str, ...]:
+    """The `lab` names one source file imports, parsed once a start however many ask."""
+    names: list[str] = []
+    tree = ast.parse(source.read_text(encoding="utf-8"))  # bounded: one source file
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("lab"):
+            names += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+        elif isinstance(node, ast.Import):
+            names += [a.name for a in node.names if a.name.startswith("lab")]
+    return tuple(names)
 
 
 def landed() -> tuple[str, ...]:
