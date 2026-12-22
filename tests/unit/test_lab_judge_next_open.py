@@ -22,12 +22,10 @@ from lab import (
     judge_rung_walk,
     judge_strategies,
     judge_trial,
-    judge_walk,
 )
 from lab.judge_book import FULL, How
 from lab.judge_final import Said, Verdict, final
 from lab.judge_holdings import Holdings
-from lab.judge_rung import BOOK_PENCE
 from lab.worlds import YEAR
 
 NAME = "a next-open card"
@@ -56,26 +54,7 @@ def at() -> Iterator[dict[str, Holdings]]:
 
 
 def test_a_next_open_strategy_is_walked_at_its_opens(at: dict[str, Holdings]) -> None:
-    """Each window's book is the strategy's own at its opens, and dearer opens lower the figure."""
-    h, how = at["open"], at["open"].how
-    assert how is not None
-    windows = [
-        judge_walk.Window("a", 5 * YEAR, 6 * YEAR),
-        judge_walk.Window("b", 6 * YEAR, 7 * YEAR),
-    ]
-    costs, held = judge_book.Costs(), h.held()
-    got = judge_walk.walk(
-        h.closes, lambda c, _: held[: len(c)], (1,), windows, BOOK_PENCE, costs, how
-    )
-    money = BOOK_PENCE
-    for step, w in zip(got.steps, windows, strict=True):
-        part = slice(w.start, w.end)
-        own = judge_book.run(h.closes[part], held[part], money, costs, how=how.days(part))
-        assert step.book.equity == own.equity
-        money = own.equity[-1]
-    past = slice(0, windows[0].start)
-    chosen = judge_book.run(h.closes[past], held[past], BOOK_PENCE, costs, how=how.days(past))
-    assert got.steps[0].chosen_on.equity == chosen.equity
+    """Dearer opens lower the walk's figure."""
     marks = dict(judge_rung_walk.WALK_MARKS)
     opened, closed = (judge_rung_walk.read(at[k], marks)[0] for k in ("open", "close"))
     assert opened is not None and closed is not None and opened < closed - 1

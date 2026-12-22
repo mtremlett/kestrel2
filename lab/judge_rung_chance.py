@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
+from lab import judge_book
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.worlds import Plant, World
@@ -44,7 +45,8 @@ def beaten(h: Holdings) -> float:
     """The share, 0 to 1, of shuffled histories a strategy's holdings beat: their gain beside the
     same holdings' gains on its days' moves in shuffled order (a close of nothing moves nothing),
     from the first day it holds anything (its days before, a look-back filling, bet nothing);
-    holdings whose gain no order of days changes are left to the market rung. A day a strategy
+    each line counted by the share of the account it is asked, and holdings whose gain no order of
+    days changes left to the market rung. A day a strategy
     trades at a price of its own (`Holdings.how`) is cut there: what it held the night before earns
     the move to that price, what it holds that night the move on to the close."""
     closes = np.where(h.closes > 0, h.closes, np.nan).astype(np.float64)
@@ -58,7 +60,7 @@ def beaten(h: Holdings) -> float:
         first = max(first - 1, 0)
     nights = np.nan_to_num(np.log(at[1:] / closes[:-1]))[first:]
     rest = np.nan_to_num(np.log(closes[1:] / at[1:]))[first:]
-    before, after = ((part > 0).astype(np.float64) for part in (held[first:-1], held[first + 1 :]))
+    before, after = (part / judge_book.FULL for part in (held[first:-1], held[first + 1 :]))
 
     def earned(order: NDArray[np.int64]) -> float:
         """The holdings' mean day on the days' moves in this order."""

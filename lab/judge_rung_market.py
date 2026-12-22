@@ -227,14 +227,28 @@ def on_paper(
     return stands_holdings(book, closes, marks, lines, most)
 
 
+FEWEST = 3  #: days beside the one kept in front, under which no figure is read
+
+
+def judged_days(h: Holdings) -> slice:
+    """The strategy's days the funds are judged on: from the first it could trade, its warm-up
+    over, for a fund's rise or fall before that is none of its own. The book's day before them is
+    kept in front, as every read here takes its moves from the day before. A history that ends
+    inside the warm-up has no such day, and is refused."""
+    return slice(max(h.warm - 2, 0), None)
+
+
 def holdings(
     h: Holdings, marks: dict[str, float], paper: bool = False, plain: Plain = NO_GEAR
 ) -> bool:
     """This rung asked of a strategy's own holdings, for a `paper` trial or for real money, which
     needs paper's yes and its book past every fund of the grid held equally, a leveraged or inverse
     one (`plain`) left out."""
-    book = h.own_book()[0]
-    if not on_paper(book, h.held(), h.closes, marks, plain):
+    whole, days = h.own_book()[0], judged_days(h)
+    if len(whole.returns[days]) <= FEWEST:
+        return False
+    book = judge_book.Book(whole.equity[days], whole.returns[days])
+    if not on_paper(book, h.held()[days], h.closes[days], marks, plain):
         return False
     every = [c for c in range(h.closes.shape[1]) if c not in plain]
-    return paper or stands_holdings(book, h.closes, marks, every)
+    return paper or stands_holdings(book, h.closes[days], marks, every)
