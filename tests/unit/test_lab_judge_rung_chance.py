@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from lab import judge, judge_rung_chance, judge_strategies
+from lab import judge, judge_results, judge_rung_chance, judge_strategies
 from lab.judge_holdings import Holdings
 
 
@@ -47,3 +47,21 @@ def test_a_strategy_is_asked_chance_from_its_first_holding_day(
     marks = dict(judge_rung_chance.CHANCE_RUNG.marks)
     assert judge_rung_chance.holdings(Holdings("every", closes, ()), marks)
     assert judge_rung_chance.holdings(Holdings("up", closes, ()), marks)
+
+
+def test_a_strategys_chance_figure_is_counted_on_two_thousand_shuffles_and_kept_as_judged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The share of shuffled histories beaten is counted in two-thousandths, finer than the old
+    two-hundredths; the board's kept figure is that same reading, and the mark stays 0.99."""
+    moves = np.random.default_rng(5).normal(0.0, 0.01, (400, 10))
+    closes = np.round(10_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    some = np.zeros(closes.shape, dtype=np.int64)
+    some[::3, 2] = 9000
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", {"some": lambda _c: some})
+    h, marks = Holdings("some", closes, ()), dict(judge_rung_chance.CHANCE_RUNG.marks)
+    share = judge_rung_chance.beaten(h)
+    assert share * 2000 == pytest.approx(round(share * 2000), abs=1e-9)
+    assert abs(share * 200 - round(share * 200)) > 0.01
+    assert judge_results.RUNG_FIGURES["chance"](h, marks) == (share, 0.99)
+    assert judge_rung_chance.holdings(h, marks) == (share > 0.99)

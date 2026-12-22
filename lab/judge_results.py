@@ -89,21 +89,7 @@ def _command(h: Holdings, marks: Marks) -> Figure:
 
 
 def _chance(h: Holdings, marks: Marks) -> Figure:
-    held = h.held()
-    first = int(np.argmax(held.any(axis=1)))
-    moves = np.nan_to_num(np.diff(np.log(_prices(h).T), axis=0))[first:]
-    on = (held[first:-1] > 0).astype(np.float64)
-    rng = np.random.default_rng(judge_rung_chance.DRAW_SEED)
-    got = float((on * moves).mean())
-    drawn = np.array(
-        [
-            float((on * moves[rng.permutation(len(moves))]).mean())
-            for _ in range(judge_rung_chance.ORDERINGS)
-        ]
-    )
-    return float(np.mean((drawn < got) | np.isclose(drawn, got, rtol=1e-9, atol=0.0))), marks[
-        "beaten"
-    ]
+    return judge_rung_chance.beaten(h), marks["beaten"]
 
 
 def _market(h: Holdings, marks: Marks) -> Figure:
@@ -118,7 +104,7 @@ def _market(h: Holdings, marks: Marks) -> Figure:
 def _crash(h: Holdings, marks: Marks) -> Figure:
     """The worst named crash's cost; none when one could not be tested and no other refused."""
     book = judge_book.run(h.closes, h.held(), judge.CAPITAL, judge_book.Costs())
-    named = judge_board_crash.named(h.days)
+    named = judge_board_crash.named(h.days, getattr(h, "warm", judge_board_crash.WARM))
     fell = [judge_rung_crash._from_peak(book, judge.CAPITAL, c) for c in named if c.first]
     worst = max(fell, default=0.0)
     if len(fell) < len(named) and worst <= marks["limit"]:
@@ -153,6 +139,12 @@ RUNG_WORDS = {
     "market": "errors left beyond the market, at least",
     "crash": "worst fall in a named crash, at most",
 }
+
+
+PAPER = {
+    "years": " [on paper it halves the size]",
+    "chance": " [on paper told alone]",
+}  #: what a no does there instead of refusing
 
 
 def figures(
@@ -212,7 +204,7 @@ def _rung(name: str, answer: list[Any]) -> str:
 
 def line(row: Mapping[str, Any]) -> str:
     """One strategy's plain line: its verdict, the rungs it failed on, then those it passed."""
-    failed = [_rung(n, a) for n, a in row["rungs"].items() if not a[0]]
+    failed = [_rung(n, a) + PAPER.get(n, "") for n, a in row["rungs"].items() if not a[0]]
     passed = [_rung(n, a) for n, a in row["rungs"].items() if a[0]]
     return (
         f"{row['strategy']}: {str(row['verdict']).upper()}"
