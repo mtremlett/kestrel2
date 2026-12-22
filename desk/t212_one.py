@@ -537,9 +537,10 @@ def utter(one: One) -> str:
         due = one.mind.stop if one.mind.out else None
         firing = o.cancel is None or any(at >= min(s.price, due or at) for at in o.cancel)
         gone = s.stops == () and one.was is not None and one.was.own is not None
-        if due and (firing or gone):  #: his 22 Dec: never cancel a stop about to fill, or filled
-            look = "look in the app: your own stop may have sold them, or be selling them now"
-            first = [look, *(f"if it has not, {step}" for step in first)]
+        if not due or not (firing or gone):
+            return f"{o.kind.value}: {part}" + _steps([*first, "sell them by hand"])
+        look = "look in the app: your own stop may have sold them, or be selling them now"
+        first = [look, *(f"if it has not, {step}" for step in first)]
         return f"{o.kind.value}: {part}" + _steps([*first, "sell by hand what is left"])
     return f"{o.kind.value}: {part}" + _steps([*first, *_part(one)])
 
