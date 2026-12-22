@@ -21,7 +21,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_fresh, judge_top, judge_trial
+from lab import judge_catalogue, judge_fresh, judge_top, judge_trial, search_door
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
@@ -51,7 +51,8 @@ def _decided(
 ) -> Grid:
     """The strategy's decision at `day`'s close, made anew as the board made those it judged: on
     each fund's price with its dividends in, from the last fund's first day. Refused by name
-    unless those prices end on `day` too, no fund lacking a session."""
+    unless those prices end on `day` too, no fund lacking a session; a rule of the frozen list
+    (`search_door`) not frozen, or changed since, is refused by name."""
     lines = [replace(fund, symbol=fund.symbol + TAG) for fund in funds]
     twins = [list(door(line)) for line in lines]
     if any(not twin or twin[-1].day != day for twin in twins):
@@ -61,7 +62,12 @@ def _decided(
     if any([b.day for b in twin] != [b.day for b in whole[0]] for twin in whole):
         raise ValueError(f"{name}: no paper ticket, a fund lacks a session another has")
     closes = jb._whole({ln.symbol: b for ln, b in zip(lines, whole, strict=True)}, lines)
-    grid = THE_FOUR[name](closes) if name in THE_FOUR else judge_catalogue.decided(name, whole)
+    if name in THE_FOUR:
+        grid = THE_FOUR[name](closes)
+    elif name in search_door.names():  #: the frozen list's, on the sessions' days as the board
+        grid = search_door.decided(name, closes, tuple(b.day for b in whole[0]))
+    else:
+        grid = judge_catalogue.decided(name, whole)
     decision: Grid = grid[-1]
     return decision
 
