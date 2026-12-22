@@ -13,9 +13,10 @@ import pytest
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
+from desk.store import Bar
 from desk.t212_one import Kind, Mind, One, decide
 from desk.t212_seen import Pending, seen, session
-from desk.t212_track import Holding
+from desk.t212_track import Holding, Plan
 
 D = Decimal
 TODAY = date(2026, 12, 21)
@@ -81,9 +82,9 @@ def test_a_jump_that_may_be_a_split_is_a_doubt_and_gives_no_instruction() -> Non
     for price in ("160", "31", "50"):
         one = _look(price, _sessions())
         assert one.order.kind is Kind.LOOK and "share split" in one.seen.doubt, price
-    calm = _look("100", _sessions()).mind
-    unread = _look("100", (), replace(calm, doubt="may be a split"))
-    assert unread.seen.doubt == "may be a split"  #: with no bars read, a doubt stands
+    jumped = _look("160", _sessions()).after(delivered=True)
+    unread = _look("160", (), jumped, minutes=3)
+    assert jumped.doubt and unread.seen.doubt == jumped.doubt  #: no bars read: a jump still stands
 
 
 def test_a_split_in_his_account_is_seen_by_its_shares_and_cost_and_a_trade_is_not_one() -> None:
@@ -208,3 +209,29 @@ def test_a_doubt_that_needs_no_bars_ends_without_them() -> None:
     new = replace(HELD, shares=D(100), cost=D(9))
     one = _look("10.8", (), waits, new, minutes=day - 40, line=line)
     assert waits.doubt and not one.seen.doubt and one.seen.split == TODAY + timedelta(days=1)
+
+
+def test_a_split_shown_in_his_account_and_recorded_later_ends_its_doubt_without_bars() -> None:
+    told = replace(_gap_day().after(delivered=True), ask=None, gap=None)
+    new = replace(HELD, shares=D(20), cost=D(45))
+    odd = _look("54", (), told, new, minutes=3).after(delivered=True)
+    assert "shows in your account" in odd.doubt
+    line = replace(LINE, splits=frozenset({(TODAY, D(2))}))
+    assert not _look("54", (), odd, new, minutes=24 * 60, line=line).seen.doubt
+
+
+def test_with_no_bars_a_price_far_from_its_last_daily_close_is_a_doubt() -> None:
+    last = Bar(BEFORE[-1], *(D(100),) * 4, 1)
+    tps = (D(110), D(120), D(130))
+    plan = Plan(HELD, last, D(2), D(90), D(10), tps, 0, D(0), D(0), D(90))
+
+    def at(price: str, was: Mind | None) -> One:
+        return decide(seen(HELD, D(price), LINE, (), (), plan, was, AT), was)
+
+    told = at("100", None).after(delivered=True)
+    for was in (None, told):
+        assert [at(price, was).order.kind for price in ("50", "1000", "10")] == [Kind.LOOK] * 3
+    assert at("85", told).order.kind is Kind.ALL
+    fell = at("85", told).after(delivered=True)
+    assert at("50", fell).order.kind is Kind.ALL
+    assert not at("100", at("50", told).after(delivered=True)).seen.doubt
