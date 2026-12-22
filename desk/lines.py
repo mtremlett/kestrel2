@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -24,7 +24,10 @@ SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 #: Each London line's kind, the key to the table above (NS-05): a `fund` is exempt by regulation
 #: (the issuer's UCITS fund); a `note` is an exchange-traded product, debt of an issuer outside
 #: the UK, nil as the law reads and NOT YET SEEN on a broker's contract note (data-stamp-duty).
-FUNDS = frozenset("SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU IISU SMH".split())
+FUNDS = frozenset(
+    "SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU IISU SMH"
+    " XMWX EIMI CBU7 CMOD IWDP ERNS".split()
+)
 NOTES = frozenset(
     "3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT"
     " 3LSI 5SPY MAG5 3CON 3TSL SPLT LPLA".split()
@@ -380,14 +383,79 @@ UNKNOWN_TO_BROKER = {
     "IHSU": "the broker has no security definition for it",
     "ICSI": "the broker has no security definition for it; he meant ICSU",
 }
+#: The London line of six of the ten kinds the board judges (`lab.universe_parts.BROAD`), RB-396:
+#: watched, so the desk's own round asks the broker's listing of each, and not traded. Currency,
+#: ISIN, ISA and fund (Irish UCITS, so no duty: FUNDS) are the issuer's own words, each page's
+#: link in tests/unit/test_lines.py (ISSUERS).
+#: NOT CONFIRMED there: whether London prices XMWX, IWDP and ERNS in pence or pounds (only the
+#: broker's listing says), XMWX's place in an ISA, and retail for all six.
+#: CBU7 holds Treasuries of 3 to 7 years; the US fund it stands for on the board, IEF, 7 to 10.
+BOARD = tuple(
+    Line(
+        symbol, "LSE", currency, 1, NO_TAX, isa,
+        underlying=what, source=f"{page}, read 22 Dec 2026", isin=isin,
+    )
+    for symbol, currency, isa, what, page, isin in (
+        ("XMWX", "GBP", None, "MSCI WORLD EX USA", "DWS factsheet of 30 Nov 2026",
+         "IE0006WW1TQ4"),
+        ("EIMI", "USD", True, "MSCI EMERGING MARKETS IMI", "iShares UK page 264659",
+         "IE00BKM4GZ66"),
+        ("CBU7", "USD", True, "US TREASURIES 3-7 YEAR", "iShares UK page 253744",
+         "IE00B3VWN393"),
+        ("CMOD", "USD", True, "BLOOMBERG COMMODITY", "Invesco UK factsheet of 30 Nov 2026",
+         "IE00BD6FTQ80"),
+        ("IWDP", "GBP", True, "FTSE EPRA NAREIT DEVELOPED DIVIDEND+", "iShares UK page 251801",
+         "IE00B1FZS350"),
+        ("ERNS", "GBP", True, "IBOXX GBP LIQUID IG ULTRASHORT", "iShares UK page 258120",
+         "IE00BCRY6441"),
+    )
+)  # fmt: skip
 #: Every studied line is one of his named: watched too, so none is left out of the light.
-WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED)
+WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED, *BOARD)
 #: EVERY LINE THE DESK MAY TRADE, the master's one list of them (O217): the desk's lines (the
 #: references among them, sent only to be refused) and each line the zoo alone trades, every one
 #: a typed line above, its ISA and retail status as recorded, never guessed. The zoo picks only
 #: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
 #: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
 TRADED: tuple[Line, ...] = LINES
+#: Each traded line's listing as the desk kept it from the broker: the broker's number for it and
+#: how many times the line's currency its prices are (100 is pence). These are the listings kept on
+#: 21 Dec 2026 (desk/listings/2026-12-21.json, in the data folder); a line made tradable adds its
+#: own row from the newest day's file in listings/, never a typed guess.
+BROKER_LISTINGS = {
+    symbol: (contract, int(unit))
+    for symbol, contract, unit in (
+        row.split(":")
+        for row in (
+            "3LGO:123981892:100 2MU:425171998:100 SMGB:458512497:1 IITU:212969319:100"
+            " VHYG:385044561:1 5QQQ:532462978:100 ISF:13444223:100 VUSA:107968728:1"
+            " SGLN:86656185:100 VUAG:366244330:1 EQQQ:35628280:100 IB1T:824113953:1"
+            " IDTL:181150836:1 AAPL:265598:1 TSLA:76792991:1 NVDA:4815747:1 SPCX:890493863:1"
+            " MSTR:272110:1 AMD:4391:1 MU:9939:1 SPY:756733:1 QQQ:320227571:1"
+        ).split()
+    )
+}
+
+
+def untradable(
+    lines: Collection[Line], listed: Mapping[str, tuple[str, int]] | None = None
+) -> list[str]:
+    """Why each line that may not be traded may not (RB-450), by name: no kept listing of the
+    broker's recorded, one in a unit its currency has not, or its ISA not confirmed."""
+    known, why = BROKER_LISTINGS if listed is None else listed, []
+    for line in lines:
+        if line.symbol not in known:
+            why.append(f"{line.symbol}: no kept broker listing, so its price unit is not known")
+        elif (unit := known[line.symbol][1]) != 1 and (line.currency, unit) != ("GBP", 100):
+            why.append(f"{line.symbol}: its kept listing prices {line.currency} in {unit}ths")
+        elif line.isa is None:
+            why.append(f"{line.symbol}: whether an ISA can hold it is not confirmed")
+    return why
+
+
+#: Refused as the master loads, so as the line is made tradable, not by a red check next morning.
+if _REFUSED := untradable(TRADED):
+    raise ValueError(f"not tradable: {'; '.join(_REFUSED)}")
 
 
 def one_each(*lists: tuple[Line, ...]) -> tuple[Line, ...]:

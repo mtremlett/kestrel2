@@ -58,7 +58,7 @@ def test_a_polled_round_counts_its_requests_and_a_pacing_refusal_halves_the_rate
     )
     assert (requests, refusals, len(asked)) == (27, 1, 27) and "1 pacing refusals" in words
     assert (
-        keeper.pace(5, 27, refusals) == keeper.POLLED[5][0] and keeper.pace(5, 100, refusals) == 50
+        keeper.pace(5, 27, refusals) == keeper.POLLED[5][0] and keeper.pace(5, 200, refusals) == 100
     )
 
 
@@ -261,7 +261,7 @@ def test_ninety_streamed_lines_build_minute_bars_and_a_pacing_refusal_halves_the
         (6, 6, 6, 6, 10),
         (9, 11, 9, 11, 20),
     ]
-    assert keeper.pace(5, 100, refusals) == 50
+    assert keeper.pace(5, 200, refusals) == 100
     us, close = Line("US1", "US", "USD", 1), datetime(2026, 11, 17, 21, tzinfo=UTC)
     trades[:] = [(39570, 40)]  # 20:59:30, New York's last minute
     for wait, held in ((keeper_live.STRAGGLE - timedelta(seconds=1), 0), (keeper_live.STRAGGLE, 1)):
