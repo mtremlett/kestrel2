@@ -316,7 +316,7 @@ def test_a_part_sale_looks_first_where_his_own_stop_should_be_selling() -> None:
         t.look("107", gap=GAP, dip=D("0.1"))
         words = utter(t.look("103.90"))
         assert "1) look in the app: your own stop at £104.00 may have sold them, or be" in words
-        assert cancel in words and "if it has not, sell 5 shares" in words
+        assert cancel in words and "sell by hand what it has not, up to 5 shares" in words
     t = Told((("90", 5), ("97", 5)))
     t.look("100")
     words = utter(t.look("96.50"))
@@ -327,3 +327,36 @@ def test_a_split_of_a_share_that_cost_nothing_breaks_no_look() -> None:
     t = Told(())
     t.look("100", held=replace(HELD, cost=D(0)))
     assert t.look("50", split=AT.date()).order.kind is not Kind.ALL
+
+
+def test_a_stop_of_his_just_gone_or_unread_is_looked_at_before_the_same_shares_are_sold() -> None:
+    for stops in ((), None):
+        t = Told((("104", 5),))
+        t.look("105", plan="no bars of it are held")
+        t.look("107", gap=GAP, dip=D("0.1"))
+        t.stops(stops)
+        assert "1) look in the app: your own stop at £104.00 may" in utter(t.look("103.90"))
+        t.held(5)  #: the sale shows: what is held is known again
+        assert "look in the app" not in utter(t.look("103.90"))
+        t = Told()
+        t.look("100")
+        t.stops(stops)
+        assert "look in the app: your own" in utter(t.look("96.50"))
+    t = Told((("104", 5), ("90", 5)))
+    t.look("105", plan="no bars of it are held")
+    t.look("107", gap=GAP, dip=D("0.1"))
+    assert (
+        "2) cancel your stop orders still there, of those at £90.00 and £104.00; 3) sell by hand"
+        " what it has not, up to 5 shares, less any you sold since the open; 4) set a new stop at"
+        " £99.00 for the 5 shares left"
+    ) in utter(t.look("103.90"))
+
+
+def test_a_stop_of_his_touched_since_is_looked_at_and_no_share_count_is_rounded_up() -> None:
+    t = Told((("96.60", 10),))
+    t.look("100")
+    one = t.look("97.20", low=(AT + timedelta(minutes=5), D("96.50")))
+    assert one.order.kind is Kind.ALL and "look in the app: your own stop" in utter(one)
+    t = Told(())
+    t.seen = replace(t.seen, held=replace(HELD, shares=D("9.33336")))
+    assert "9.3333 shares" in utter(t.look("100"))
