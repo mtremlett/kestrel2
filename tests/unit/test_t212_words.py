@@ -89,7 +89,7 @@ def test_a_raised_trail_and_a_hit_one_are_told_with_their_levels() -> None:
 
 
 def test_a_tight_stop_is_told_in_the_same_pounds_for_a_line_quoted_in_pence() -> None:
-    calm = _sessions()
+    calm = _gapped("100", "100")
     tight = _guide("100", calm, _stop("96.5"))
     words = said(tight)[f"{LINE.isin} tight 96.5"]
     assert "TOO TIGHT" in words and "3.5% under the price" in words and "£84.00" in words
