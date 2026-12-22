@@ -507,8 +507,8 @@ def command(
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
         kept = None if month_end else keep  #: no reader of kept answers knows a month-end form
-        got = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=kept)
-        return (*got, f"{only}: {NOT_KEPT}") if month_end else got
+        board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=kept)
+        return (*board, f"{only}: {NOT_KEPT}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
