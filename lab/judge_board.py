@@ -428,8 +428,8 @@ def command(
     card = _known(only)
     tries = _tried_with(only, tries)
     _ladder_whole()  #: `rows` asks only after the prices
-    agree(filed(), live())
-    accept(filed(), {name: judged for name in THE_FOUR})
+    agree(filed(THE_FOUR), live(THE_FOUR))
+    accept(filed(THE_FOUR), {name: judged for name in THE_FOUR})
     if card:
         return _card(str(only), door, judged, tries, keep)
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends

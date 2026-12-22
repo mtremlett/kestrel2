@@ -6,6 +6,7 @@ setting or a mark in the code that differs from its file: none changed after a r
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from datetime import date
 from typing import NamedTuple
 
@@ -67,12 +68,12 @@ FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
 )
 
 
-def filed() -> dict[str, Filed]:
+def filed(names: Iterable[str] = tuple(THE_FOUR)) -> dict[str, Filed]:
     """Each strategy's settings and rungs' marks as written on `FILED`, not read from the code."""
-    return {name: Filed(name, FILED, FILED_SETTINGS, FILED_MARKS) for name in THE_FOUR}
+    return {name: Filed(name, FILED, FILED_SETTINGS, FILED_MARKS) for name in names}
 
 
-def live() -> dict[str, Filed]:
+def live(names: Iterable[str] = tuple(THE_FOUR)) -> dict[str, Filed]:
     """Each strategy's settings and the rungs' marks as they stand in the code now."""
     ss = judge_strategies
     settings = (
@@ -82,7 +83,7 @@ def live() -> dict[str, Filed]:
         *((f"rank {lag}", float(lag)) for lag in ss.RANK),
     )
     marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
-    return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
+    return {name: Filed(name, FILED, settings, marks) for name in names}
 
 
 def _items(file: Filed) -> Counter[tuple[str, float]]:
