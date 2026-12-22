@@ -72,12 +72,14 @@ def normal_dip(line: Line, days: dict[date, list[Timed]], today: date) -> tuple[
 
 
 def gap_up(
-    line: Line, days: dict[date, list[Timed]], since: date
+    line: Line, days: dict[date, list[Timed]], since: date, today: date
 ) -> tuple[Gap | None, date | None]:
-    """The latest gap up that can be seen of a session after the day he bought, and the newest such
-    session, later than it, that could not be looked at: the one before it is not held whole. No
-    gap and no such day means there was none."""
-    held, unknown = sorted(days), None
+    """The latest gap up that can be seen of a session after the day he bought, up to today, and the
+    newest such session, later than it, that could not be looked at: it is not held, or the one
+    before it is not held whole. No gap and no such day means there was none."""
+    held = sorted(days)
+    after = max(since, held[-1] if held else since) + timedelta(days=1)
+    unknown = max(venues.sessions(line.venue, after, today), default=None)
     for i, day in reversed(list(enumerate(held))):
         if day <= since:
             break
@@ -121,22 +123,23 @@ def one_unit(
 ) -> tuple[Sequence[Timed], str]:
     """The bars since the line's last split or change of unit, and why the desk is in DOUBT, "" when
     it is not. A break the line records on its own days is known. While he held, a split seen in his
-    account (`split`) that the line does not record is a doubt; so, for SAME_SPLIT days, is a jump
-    that may be one (`_splits`), between two bars or from the last to the price now: a split and a
-    gap up look alike, so no instruction is given from either. A split shows in his account within
-    those days, so a jump older than them with none shown was real."""
+    account (`split`) that the line does not record is a doubt, whatever bars are held; so, for
+    SAME_SPLIT days, is a jump that may be one (`_splits`), between two bars or from the last to the
+    price now: a split and a gap up look alike, so no instruction is given from either. A split
+    shows in his account within those days, so a jump older than them with none shown was real."""
     known = {day for day, _ in line.splits} | line.requoted
-    real, first, jump, shown = {day for day, _ in line.real_moves}, 0, "", ""
-    if split and any(abs(split - day) <= SAME_SPLIT for day in known):
-        split = None  #: the account's own day for a split the line records
+    real, first, jump = {day for day, _ in line.real_moves}, 0, ""
     today = venues.uk_time(at).date()
+    if split and (split < since or any(abs(split - d) <= SAME_SPLIT for d in known if d <= today)):
+        split = None  #: not his, or the account's own day for a split the line records
+    shown = f"a share split shows in your account on {split}" if split else ""
     ends = [(b.start.date(), b.open, b.close) for b in seen]
     ends += [(today, price, price)] if seen else []
     for i, ((was, _, close), (day, opened, _)) in enumerate(pairwise(ends), 1):
         if was < (split or was) <= day:
-            first, shown = i, f"a share split shows in your account on {split}"
+            first = i
         if any(was < d <= day for d in known):
-            first, jump = i, ""
+            first = i  #: known, and no answer to a jump before it
         elif day in real or today - day > SAME_SPLIT:
             continue
         elif _splits(opened / close, was < day):

@@ -17,7 +17,7 @@ from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.strategy_parts import ZERO
-from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, steady, whole
+from desk.t212_dip import HALF_HOUR, Gap, gap_up, normal_dip, one_unit, steady, whole
 from desk.t212_track import Holding
 
 SPLIT_LEAST, SAME_PAID = Decimal("1.2"), Decimal("0.0005")  #: five for four, to 0.05%
@@ -211,16 +211,20 @@ def guide(
         missing.append("normal dip not known: not a line the desk keeps prices for")
     else:
         seen = steady(seen)
-        if seen:  #: unread, a doubt stands
-            seen, doubt = one_unit(line, seen, price, held.since, split, at)
+        read = bool(seen)
+        seen, found = one_unit(line, seen, price, held.since, split, at)
+        doubt = found if read else found or doubt  #: unread, a doubt stands
         days = whole(line, seen, today)
         try:
             dip, sessions = normal_dip(line, days, today)
         except ValueError as err:  # reason: told to him by name; the gap and his stop go on
             missing.append(str(err))
-        gap, unknown = (None, None) if doubt else gap_up(line, days, held.since)
-        if unknown == today:  #: an older one costs a trail alone: the agreed stop stands
-            missing.append(f"gap up not known: the session before {today} is not held whole")
+        gap, unknown = gap_up(line, days, held.since, today)
+        gap = None if doubt else gap
+        if unknown == today and at >= venues.hours(line.venue, today).open + HALF_HOUR:
+            missing.append(
+                f"gap up not known: no bars to compare for {today}"
+            )  #: older: a trail lost
     was = _carried(line, was, today, split) if was else None
     if doubt and was and was.cost:  #: nothing is forgotten, and nothing learnt, until it ends
         was, why = replace(was, doubt=doubt), tuple(missing)
