@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -19,6 +19,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     judge,
+    judge_board_crash,
     judge_book,
     judge_costs,
     judge_counted,
@@ -80,7 +81,7 @@ def test_a_strategys_file_dated_after_its_first_run_is_refused() -> None:
         jb.accept({}, first)
 
 
-def _only(line: int) -> object:
+def _only(line: int) -> Callable[[NDArray[np.int64]], NDArray[np.int64]]:
     return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
 
 
@@ -453,3 +454,30 @@ def test_the_board_can_be_asked_each_of_the_four_at_its_authors_month_ends_besid
     four = tuple(judge_strategies.THE_FOUR)
     asked = jb.askable()
     assert asked[: 2 * len(four)] == (*four, *(f"{name} at month ends" for name in four))
+
+
+def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_holdings(
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a strategy that changes its mind every day, the month-end name's cost figures and luck
+    figure differ from the daily name's, and its crash rung is handed the month-end holdings."""
+    flip = lambda c: np.where(np.arange(len(c))[:, None] % 2, _only(1)(c), _only(2)(c))  # noqa: E731
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", {"trend blend": flip})
+    monkeypatch.setattr(jb, "THE_FOUR", {"trend blend": flip})
+    closes = built.closes()
+    days = tuple(DAYS[-len(closes) :])
+    month = "trend blend at month ends"
+    assert jb._costed("trend blend", closes, days) != jb._costed(month, closes, days)
+    assert jb._luck_figure("trend blend", closes, days, 3.2) != jb._luck_figure(
+        month, closes, days, 3.2
+    )
+    seen: list[NDArray[np.int64]] = []
+
+    def record(held: NDArray[np.int64], *_: Any) -> bool:
+        seen.append(held)
+        return True
+
+    monkeypatch.setattr(judge_board_crash, "stands", record)
+    jb._asked(month, jb.BOARD_RUNGS[-1], closes, days)
+    held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
+    assert np.array_equal(seen[0], held)

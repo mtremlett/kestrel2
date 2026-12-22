@@ -250,7 +250,7 @@ def rows(
             if name not in kept
             else _cells(name, up, kept[name])
             + _costed(name, closes, days)
-            + _luck_figure(name, closes, mark)
+            + _luck_figure(name, closes, days, mark)
             + judge_board_crash.said(days)
             + told[name]
             + f"; judged {judged}"
@@ -557,11 +557,11 @@ def remembered(
     return keep
 
 
-def _luck_figure(name: str, closes: NDArray[np.int64], mark: float) -> str:
+def _luck_figure(name: str, closes: NDArray[np.int64], days: tuple[date, ...], mark: float) -> str:
     """The luck rung's figure beside the mark it is judged at, or why the book has nothing to
     judge; then its two marks, a strategy's own merit's (one rule tried) and the many tries', and
     which of them the figure clears. Told, never judged by."""
-    book, trades = Holdings(name, closes, ()).own_book()
+    book, trades = Holdings(name, closes, days).own_book()
     got = judge_luck.read(book, 0.0, trades, mark)
     if isinstance(got, judge_luck.Nothing):
         return f"; luck: nothing to judge ({got.why})"
@@ -611,14 +611,18 @@ class Answered(NamedTuple):
 
 
 def answered(
-    name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell], closes: NDArray[np.int64]
+    name: str,
+    up: tuple[judge.Rung, ...],
+    cells: dict[str, Cell],
+    closes: NDArray[np.int64],
+    days: tuple[date, ...] = (),
 ) -> Answered:
     """The final judge asked of one strategy's row: each rung's kept answer, with luck's and
     survival's figure and mark (and survival's size) read beside as the final judge reads them.
     Refused at once when a rung refuses with no route to a trial; passed or put on trial only when
     no rung is still to come (one the door names, or the judge writes, that the board does not
     ask); else no answer yet."""
-    said = {r.name: _said(name, r, cells[r.name].answer, closes) for r in up}
+    said = {r.name: _said(name, r, cells[r.name].answer, closes, days) for r in up}
     owed = (set(judge.OWNER.values()) | {r.name for r in judge.WRITTEN}) - set(said)
     got = judge_final.final(said, said)
     if owed and got.verdict is not judge_final.Verdict.REFUSED:
@@ -626,16 +630,18 @@ def answered(
     return Answered(got, said, tuple(sorted(owed)))
 
 
-def _said(name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64]) -> judge_final.Said:
+def _said(
+    name: str, rung: judge.Rung, answer: bool, closes: NDArray[np.int64], days: tuple[date, ...]
+) -> judge_final.Said:
     """One rung's kept answer as the final judge takes it."""
     marks = dict(rung.marks)
     if rung.name == judge_final.WALK:  #: its own file's read: the figure a trial is read from
         return judge_final.Said(
-            answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, ()), marks)
+            answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, days), marks)
         )
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
-    book, trades = Holdings(name, closes, ()).own_book()
+    book, trades = Holdings(name, closes, days).own_book()
     if rung.name == judge_final.SURVIVAL:  #: its own file's read, found as the board finds it
         survival = RUNG_FILES[rung.name]
         per = survival.per_year(trades, book)
@@ -660,7 +666,7 @@ def asked_whole(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) ->
     kept = extend({}, up, partial(_asked, closes=closes, days=days), FILED, names=(name,))
     if name not in kept:
         raise Hung(f"{name}: not answered in {HUNG_AFTER:g}s")
-    return answered(name, up, kept[name], closes)
+    return answered(name, up, kept[name], closes, days)
 
 
 def _told(
@@ -676,7 +682,7 @@ def _told(
     With `keep`, each answer is kept once by its one writer, and each rung's figure beside its
     mark by `judge_results`' own, a strategy with none yet keeping nothing."""
     ladder = judge_counted.standing(keep)
-    told = {name: answered(name, up, cells, closes) for name, cells in kept.items()}
+    told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
     for name, one in told.items():
