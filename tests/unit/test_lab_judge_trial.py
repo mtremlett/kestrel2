@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from last_year import answered
 
 from desk import halt, orders
 from desk.command import PREFLIGHTS
@@ -82,6 +83,12 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
         _count(home)
     _answer(trial, Verdict.PAPER_TRIAL, ("luck",), 3.2)
     _answer(full, Verdict.PASSED)
+    unseen = _make(full)  #: passed, its last year not seen: the trial's one share a line
+    assert [o.quantity for o in unseen] == [1, 1]
+    full = tmp_path / "whole"
+    _count(full)
+    _answer(full, Verdict.PASSED)
+    answered(full, BLEND)
     small, whole = _make(trial), _make(full)
     assert _make(trial) == small
     assert [o.quantity for o in small] == [1, 1]
