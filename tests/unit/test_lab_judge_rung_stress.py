@@ -82,6 +82,16 @@ def test_a_next_open_line_is_charged_its_fall_from_its_own_fill_to_its_own_sale(
     assert not passed and kept == pytest.approx(0.3)
 
 
+def test_a_line_sold_at_an_open_far_under_a_close_it_was_held_at_is_refused() -> None:
+    """Closed at 100 on its second day, at 31 on its sixth and sold at 30 at the next open: 70% gone
+    in five sessions, though from no fill, nor over six sessions held, did it lose that much."""
+    closes = [4000] * 5 + [10_000, 8000, 6000, 4500, 3100] + [3100] * 5
+    fills = np.column_stack([closes, np.full(len(closes), 10_000)])
+    fills[5, 0], fills[10, 0] = 4000, 3000  #: it opened that second day at 40
+    passed, kept = _asked(closes, How(fills=fills), slice(4, 10))
+    assert not passed and kept == pytest.approx(0.3)
+
+
 def test_a_next_open_line_held_on_through_a_fall_from_close_to_close_is_refused() -> None:
     """Opens that never move hide no fall a held line's closes truly had."""
     closes = [10_000] * 7 + [9000, 7000, 5000, 4000, 3000] + [3000] * 4

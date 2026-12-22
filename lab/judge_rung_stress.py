@@ -35,7 +35,8 @@ def stands(prices: NDArray[np.float64], held: NDArray[np.bool_], marks: dict[str
 def worst(h: Holdings) -> float:
     """The least a strategy's held lines kept over five sessions. One that says `how` it trades is
     charged on what its own book held: from its fill to the fifth close and to the fill after it,
-    and, while held on, from close to close. A stop's own price inside a day is not read."""
+    from a close to the fifth fill after it, and, while held on, from close to close. A stop's own
+    price inside a day is not read."""
     closes = h.closes.T.astype(np.float64)
     if h.how is None:
         return _least(closes, closes[:, SESSIONS:], h.held().T > 0, SESSIONS)
@@ -44,6 +45,7 @@ def worst(h: Holdings) -> float:
     return min(
         _least(fills, closes[:, SESSIONS - 1 :], held, SESSIONS),
         _least(fills, fills[:, SESSIONS:], held, SESSIONS),
+        _least(closes, fills[:, SESSIONS:], held, SESSIONS),
         _least(closes, closes[:, SESSIONS:], held, SESSIONS + 1),
     )
 
