@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
-from desk import book, day, day_told, halt, messenger
+from desk import book, day, day_money, day_told, halt, messenger
 from desk.gateway import Known, State
 from desk.orders import Charges
 
@@ -69,6 +69,34 @@ def test_each_clause_is_named_and_a_day_is_counted_once_under_its_first(tmp_path
     tally = said.splitlines()[1]
     assert tally.startswith("📊 Lost since 1 Dec: 3 of 3 days: 1 the book was not the broker's")
     assert "; 1 no order was sent; 1 its orders were stopped" in tally and "in force" not in tally
+
+
+def test_a_day_withheld_for_a_missing_price_is_never_called_a_broker_difference(
+    tmp_path: Path,
+) -> None:
+    """The profit is withheld too for a close or a rate owed, the book being the broker's."""
+    owed = ("VUSA" + day_money.NO_CLOSE_OWED, "NVDA e1.01" + day_money.NO_RATE_OWED)
+    only, both = _day(15, owed), _day(16, ("NVDA", owed[0]))
+    root = _root(tmp_path, [only, both, _day(17, ("VUSA" + day_money.LEFT_LINES,))])
+    said, tally = day_told.lost(root, only).splitlines()
+    assert "the broker's" not in said and f"its profit could not be worked out ({owed[0]}" in said
+    assert "the book was not the broker's on NVDA; its profit" in day_told.lost(root, both)
+    assert tally == (
+        "📊 Lost since 1 Dec: 3 of 3 days: 1 the book was not the broker's (NVDA 1); "
+        "2 its profit could not be worked out"
+    )
+
+
+def test_two_halts_of_one_moment_each_tell_their_reason_and_an_older_ones_day(
+    tmp_path: Path,
+) -> None:
+    root, broker = _root(tmp_path, LOST), Mock(cancel=lambda: ())
+    halt.stop(root, broker, CALLED, "a second fall\nin New York", by="watch")
+    twice = day.Record(CALLED.date(), NONE, COSTS, NONE, (), NONE, 0, (CALLED, CALLED), 0)
+    said = day_told.lost(root, twice)
+    assert "the pre-flight is NO-GO" in said and "a second fall in New York" in said
+    after = day.Record(date(2026, 12, 15), NONE, COSTS, NONE, (), NONE, 0, (CALLED,), 0)
+    assert "called Mon 14 Dec 07:15 UTC" in day_told.lost(root, after)
 
 
 def test_a_halt_with_no_reason_kept_is_said_so_never_left_out(tmp_path: Path) -> None:

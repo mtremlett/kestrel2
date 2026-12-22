@@ -93,45 +93,61 @@ def _blocked_week(
         tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}.")
 
 
-#: a clause a day failed, in his words
-NOT_HELD = {
-    Clause.BOOK: "the book was not the broker's",
-    Clause.HALT: "a halt was in force",
-    Clause.SENT: "no order was sent",
-    Clause.UNSTOPPED: "its orders were stopped",
-}
+BOOK, PRICE = "the book was not the broker's", "its profit could not be worked out"
+HALT, UNSENT = "a halt was in force", "no order was sent"
+CUT_OFF = "its orders were stopped"
 UNKEPT = "its reason is not on the halts' record"
 SINCE, LONGEST = date(2026, 12, 1), 160  #: the count's first day; a halt's reason, cut to so many
+UNPRICED = (day_money.NO_CLOSE_OWED, day_money.NO_RATE_OWED, day_money.LEFT_LINES)
 
 
-def _cause(root: Path, record: Record, clause: Clause) -> str:
-    """One failed clause with the record's own detail: the lines, the halt's reason, how many."""
-    if clause is Clause.BOOK:
-        return f"{NOT_HELD[clause]} on {', '.join(record.mismatches)}"
-    if clause is Clause.HALT:
-        why = {h.at: h.why for h in halt.kept(root)}
-        each = (
-            f"called {at:%H:%M} UTC: {why.get(at, UNKEPT)[:LONGEST].rstrip()}"
-            for at in record.halted
-        )
-        return f"{NOT_HELD[clause]}, {'; '.join(each)}"
-    if clause is Clause.UNSTOPPED:
-        return f"{record.stopped} of {NOT_HELD[clause]} by a halt or the kill switch"
-    return NOT_HELD[clause]
+def _differ(record: Record) -> list[str]:
+    """The lines whose shares or stops were not the broker's: not those only lacking a price."""
+    return [name for name in record.mismatches if not name.endswith(UNPRICED)]
+
+
+def _causes(record: Record) -> list[str]:
+    """What a day failed, first the one it is counted under."""
+    unpriced = len(_differ(record)) < len(record.mismatches)
+    failed = {
+        BOOK: bool(_differ(record)),
+        PRICE: unpriced,
+        HALT: Clause.HALT not in record.clauses,
+        UNSENT: Clause.SENT not in record.clauses,
+        CUT_OFF: Clause.UNSTOPPED not in record.clauses,
+    }
+    return [cause for cause, it_did in failed.items() if it_did]
+
+
+def _halts(root: Path, record: Record) -> str:
+    """Each halt in force that day: when it was called, and its reason in one short line."""
+    said, kept = list[str](), halt.kept(root)
+    for at in sorted(set(record.halted)):
+        when = f"called {'' if at.date() == record.day else f'{at:%a %d %b} '}{at:%H:%M} UTC"
+        whys = [" ".join(h.why.split())[:LONGEST].rstrip() for h in kept if h.at == at]
+        said += [f"{when}: {why}" for why in whys or [UNKEPT]]
+    return "; ".join(said)
 
 
 def lost(root: Path, record: Record) -> str:
-    """WHY A DAY DID NOT COUNT (RB-572), each clause it failed; then the days lost since SINCE by
-    cause, each under the first clause it failed, a book's with its lines. "" if it counts."""
+    """WHY A DAY DID NOT COUNT (RB-572), each cause with the record's own detail; then the days
+    lost since SINCE, each under its first cause, a book's with its lines. "" if it counts. A
+    profit withheld for want of a price or a rate is its own cause, never a broker difference."""
     if record.counts:
         return ""
-    why = "; ".join(_cause(root, record, c) for c in Clause if c not in record.clauses)
+    unpriced = [name for name in record.mismatches if name.endswith(UNPRICED)]
+    detail = {
+        BOOK: f"{BOOK} on {', '.join(_differ(record))}",
+        PRICE: f"{PRICE} ({', '.join(unpriced)})",
+        HALT: f"{HALT}, {_halts(root, record)}",
+        CUT_OFF: f"{record.stopped} of {CUT_OFF} by a halt or the kill switch",
+    }
+    why = "; ".join(detail.get(cause, cause) for cause in _causes(record))
     kept = [r for r in records(root) if r.day >= SINCE]
-    first = Counter(next(c for c in Clause if c not in r.clauses) for r in kept if not r.counts)
-    lines = Counter(name for r in kept for name in r.mismatches)
+    first = Counter(_causes(r)[0] for r in kept if not r.counts)
+    lines = Counter(name for r in kept for name in _differ(r))
     named = ", ".join(f"{s} {n}" for s, n in sorted(lines.items(), key=lambda x: (-x[1], x[0])))
-    each = "; ".join(
-        f"{first[c]} {NOT_HELD[c]}" + f" ({named})" * (c is Clause.BOOK) for c in Clause if first[c]
-    )
+    order = (BOOK, PRICE, HALT, UNSENT, CUT_OFF)
+    each = "; ".join(f"{first[c]} {c}" + f" ({named})" * (c is BOOK) for c in order if first[c])
     tally = f"\n📊 Lost since {SINCE.day} {SINCE:%b}: {first.total()} of {len(kept)} days: {each}"
     return f"❌ Why {record.day:%a %d %b} did not count: {why}" + tally * bool(first)
