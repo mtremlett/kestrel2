@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from desk import halt, venues
+from desk import book, halt, venues
 from desk.lines import YARDSTICK, Line
 from desk.store_parts import upto
 
@@ -80,7 +80,9 @@ def _no_bar(life: _Life, on: date) -> bool | None:
 
 
 def _no_rate(life: _Life, on: date) -> bool | None:
-    """The dollar has no rate in pounds this round: each dollar line is named, sterling trades."""
+    """The dollar has no rate in pounds this round: each dollar line is named, sterling trades.
+    After the day's record the store holds that day's rate, as it does by the next morning: a
+    dollar share sold by its resting order that day is owed it, and the next record counts it."""
     open_ = (x for x in life.begun(on) if venues.sessions(x.venue, on, on))
     dollars = {x for x in open_ if x.currency == "USD"}
     rates = life.rates
@@ -89,6 +91,7 @@ def _no_rate(life: _Life, on: date) -> bool | None:
         return _lived(life, on, NO_RATE, dollars, "USD")
     finally:
         life.rates = rates
+        book.record_rates(life.desk, on, rates)
 
 
 def _bad_price(life: _Life, on: date) -> bool | None:
