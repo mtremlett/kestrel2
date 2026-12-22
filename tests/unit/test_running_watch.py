@@ -36,7 +36,7 @@ def test_every_step_looks_at_the_market_first_and_london_waits_for_its_first_bar
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monday = replace(FLAT_[-1], day=date(2026, 11, 30))  #: its last session's bar: a line to judge
-    desk, post = _desk(tmp_path, IITU=(*FLAT_, monday))
+    desk, _ = _desk(tmp_path, IITU=(*FLAT_, monday))
     look = Mock(wraps=watch.look)
     monkeypatch.setitem(conformance_tape.STARTS, "LSE", time(8))  # the first bar's own gate
     monkeypatch.setattr(watch, "look", look)
@@ -46,7 +46,7 @@ def test_every_step_looks_at_the_market_first_and_london_waits_for_its_first_bar
     assert _step(monkeypatch, desk, open_, none, tp.EMPTY) == [FILLS, ACCOUNT]  # no order
     assert not running_notes.notes(tmp_path) and not book.fills(tmp_path)
     (call,) = look.call_args_list
-    assert call.args[:2] == (desk.root, desk.hot) and call.args[3:] == (open_, desk.post)
+    assert call.args[:2] == (desk.root, desk.hot) and call.args[3:] == (open_, None)
     assert list(call.args[2]) == list(desk.held(open_.date())[0])
     broker = call.kwargs["door"]()  # a crash halt's door builds the paper broker on demand
     assert isinstance(broker, placing.Paper)
