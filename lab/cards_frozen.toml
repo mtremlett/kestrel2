@@ -2,3 +2,30 @@
 # gives it. A mark is written here once, after the whole batch is chosen and before any of it has a
 # result. A row changed after its result is a new try. None is frozen yet, so none may be judged.
 [rows]
+
+# THE CONFIRMED CARDS: each whose state is specified and whose last second-read verdict in the notes
+# is FAITHFUL, by the sha256 of the card's text then (22 Dec 2026). A card changed is read again.
+[confirmed]
+g1417 = "f692ec5c81df7cb98991b27f68ef12c9a17e63b97eae07209f5c553fcbec1a47" # second-read-05-06.md
+g70 = "eb7fe7edeca19f5d8a5e2c6db6e14f058357498d2c8932ed422110e54cf85c9d" # second-read-13-14.md
+g2389 = "78cc27113e90b6a4a6671b8316189ca3e93a62e880a582620ae1290725c818a9" # second-read-22.md
+g2148 = "c753d020fc4da386f30463e27fd767832591cd1c18686457b0375828cf1c53c1" # second-read-07-08.md
+g2151 = "9ceef13b79a27c57be038b10089bfe2fef48b478906a7987139a7c4f6cc4a7da" # second-read-07-08.md
+g2152 = "dce20bde2217402f07460dd400f880feb4a8f9be873c88d25173b074466a63bf" # second-read-07-08.md
+g2156 = "7b908d6630eca87ba63d130c5da41b4236023f05b01fb5b29a0bec3b6cfae1d5" # second-read-07-08.md
+g2067 = "22bf0ba8d8d519dc5a56af6e6064e6efcbf9244c26938e74e31d7e6187a1c941" # second-read-05-06.md
+g2147 = "52096eaebca72030dbcd02b2a63e8cfed53f9b585e80170c7c359839dea1d84c" # second-read-05-06.md
+g724 = "9002630c9a0863c56a5167ac3c8ca0a901c0539657ab5d2c5befc8d95155bb50" # second-read-51.md
+g74 = "cf16359c2d72c2aab0829ff660480129ec118e301647efad4a122b548c3bb97e" # second-read-13-14.md
+g72 = "af656e33b09fd2d3f417c6d420e8a1e6e08cd1be49c2308102437a51d1893a02" # second-read-13-14.md
+T4-33 = "e230b22882bbfe2e919421ec501574c9cd23910d13afd4f9765dbfce3510c207" # second-read-T4a.md
+g1543 = "345174b295123f6517b4850750251156cc3eb6377888a00ca593df822c8ac54e" # second-read-24.md
+g411 = "e9224e91351e820c02400c21cb6d589b2f9ec35d1fce54b3fadb39622346cf98" # second-read-53.md
+g368 = "474510acb97de85936b1a1d0ef54ee28dc847dd528980cc64a2c10c408779d32" # second-read-53.md
+g1405 = "f79067a5ac0900a8526e36d0b3bd3e2392a6d79d8b821a90fc34f5c36ba8a05c" # second-read-03-04.md
+g2343 = "19dbb480567e596cc7c0921aada5539e71f0e0f686eccc7fd986298a0d08b4f2" # second-read-03-04.md
+g2344 = "a7db4d820bf20ad67db3a8ab07548e066b1f33d3a27a7d7bba8e3ac6f36959b4" # second-read-05-06.md
+g2715 = "63fe7c5c0b6989f747da487d0c13cd535d7ea133d81e56665f16185eead2d277" # second-read-03-04.md
+g2748 = "266979527476906bf6443ad63f1c3b961c9e0aa14c4bc34ecfad5cea76a2e061" # second-read-03-04.md
+g1402 = "666622a1e9be261fe1fe06cfb18e6d82f99fceebc399e132d06698a6558df28f" # second-read-05-06.md
+g2549 = "a0d7c91895ab2032d8484b83b8771cd133bbc7fd66e6052ced94756a39a61106" # second-read-01-02.md

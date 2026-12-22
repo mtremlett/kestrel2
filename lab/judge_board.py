@@ -18,7 +18,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from functools import cache, partial
 from pathlib import Path
 from types import ModuleType
@@ -30,6 +30,7 @@ from numpy.typing import NDArray
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
+    card_board,
     cell,
     history_bars,
     judge,
@@ -243,11 +244,27 @@ def rows(
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     if skipped := _catalogue(only, [read[ln.symbol] for ln in lines], closes, days):
         return (skipped,)
+    names = tuple(THE_FOUR) if only is None else (only,)
+    return _rows(names, closes, days, judged, tries, store, limit, keep)
+
+
+def _rows(
+    names: tuple[str, ...],
+    closes: NDArray[np.int64],
+    days: tuple[date, ...],
+    judged: date,
+    tries: Iterable[judge_tries.Try],
+    store: Store | None = None,
+    limit: float = HUNG_AFTER,
+    keep: Path | None = None,
+    said: str = "",
+) -> tuple[str, ...]:
+    """The named strategies' rows on closes and days already whole, then the holding row; `said`
+    is a card's own words, put before its final answer."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
     up = _marked(proved, mark)
     ask = partial(_asked, closes=closes, days=days)
-    names = tuple(THE_FOUR) if only is None else (only,)
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
@@ -260,6 +277,7 @@ def rows(
             + _costed(name, closes, days)
             + _luck_figure(name, closes, days, mark)
             + judge_board_crash.said(days)
+            + said
             + told[name]
             + f"; judged {judged}"
             for name in names
@@ -270,8 +288,8 @@ def rows(
 
 def _costed(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> str:
     """One strategy's cost figures, on the holdings it makes on its own days."""
-    held = Holdings(name, closes, days).held()
-    read = judge_costs.read(closes, held, judge.CAPITAL, judge_book.Costs())
+    h = Holdings(name, closes, days)
+    read = judge_costs.read(closes, h.held(), judge.CAPITAL, judge_book.Costs(), how=h.how)
     return _figures(read, len(closes))
 
 
@@ -462,6 +480,19 @@ def funds() -> tuple[Line, ...]:
     return tuple(listed[us] for us, _ in BROAD.values())
 
 
+def _known(only: str | None) -> bool:
+    """Whether the name asked is a faithful card's row; one that is nothing the desk has is refused
+    by name."""
+    card = only in card_board.names()
+    if only is None or card or not _is_rule(only) or only in search_door.names():
+        return card
+    if judge_catalogue.refusal(only) == judge_catalogue.Lacks.UNKNOWN.value:
+        raise Refused(
+            f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
+        )
+    return False
+
+
 def command(
     door: Callable[[Line], Sequence[Bar]],
     judged: date,
@@ -477,16 +508,13 @@ def command(
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`)."""
-    unknown = judge_catalogue.Lacks.UNKNOWN.value
-    known = only is None or not _is_rule(only) or only in search_door.names()
-    if not known and judge_catalogue.refusal(str(only)) == unknown:
-        raise Refused(
-            f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
-        )
+    card = _known(only)
     tries = _tried_with(only, tries)
     _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(), live())
     accept(filed(), {name: judged for name in THE_FOUR})
+    if card:
+        return _card(str(only), door, judged, tries, keep)
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
     held_: dict[str, list[Bar]] = {}
     for ln in lines:
@@ -509,6 +537,29 @@ def command(
         board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
         return (*board, f"{only}: {NOT_KEPT}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
+        raise Refused(str(why)) from why
+
+
+def _card(
+    name: str,
+    door: Callable[[Line], Sequence[Bar]],
+    judged: date,
+    tries: Iterable[judge_tries.Try],
+    keep: Path | None,
+) -> tuple[str, ...]:
+    """A faithful card's row judged on its own funds, years, prices and fill, by the same rungs as
+    any other; one not confirmed, not frozen or not held for its years is one line saying so."""
+    if why := card_board.gate(name):
+        return (f"{name}: {why}",)
+    try:
+        fed = card_board.read(name, door)
+    except card_board.Waits as lacks:
+        return (f"{name}: {lacks}",)
+    trades = {"same_close": fed.same_close, "how": fed.how, "warm": fed.warm}
+    judge_strategies.register(name, fed.closes, fed.decided, **trades)
+    try:
+        return _rows((name,), fed.closes, fed.days, judged, tries, keep=keep, said=fed.said)
+    except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why
 
 
@@ -754,15 +805,31 @@ def beside_traded(
     return beside(got)
 
 
-if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> | --names]`
+def _door(data: Path, asked: Sequence[str]) -> Callable[[Line], Sequence[Bar]]:
+    """The command's prices: the last year sealed, but for `--open-last-year <name>`, the one look
+    at it a strategy the ladder passed is given, written down before a bar is read."""
+    if asked[:1] != [OPEN_LAST_YEAR]:
+        return history_bars.reader(data, sealed=True)
+    from lab import judge_trial  #: it reads this board's own kept answers
+
+    try:
+        return judge_trial.open_last_year(data, asked[1], datetime.now(UTC))
+    except (IndexError, ValueError) as why:
+        raise Refused(f"the last year stays sealed: {why}") from why
+
+
+OPEN_LAST_YEAR = "--open-last-year"
+
+#: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
+if __name__ == "__main__":
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
         every = askable()
         sys.stdout.write(chr(10).join((f"NAMES {len(every)}", *every)) + chr(10))
         sys.exit(0)
     try:
         data = Path(os.environ["KESTREL2_DATA"])
-        reader = history_bars.reader(data)
-        only = sys.argv[1] if len(sys.argv) > 1 else None
+        reader = _door(data, sys.argv[1:])
+        only = sys.argv[-1] if len(sys.argv) > 1 else None
         got = command(
             reader,
             date.today(),

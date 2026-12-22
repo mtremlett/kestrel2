@@ -33,6 +33,7 @@ from desk.lines import TAG, TRADED, Line
 from desk.orders import strategy_of
 from desk.store import Bar
 from lab import (
+    card_board,
     history_bars,
     judge_board,
     judge_catalogue,
@@ -129,6 +130,8 @@ def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dic
     out = {name: why_out(row) for name, row in sound.items()}
     stale = "no full answer of the ladder as it is now, counted"
     out |= {name: stale for name in judge_results.newest(data) if name not in sound}
+    own = "a card's row trades its own funds and is not ranked among the ten kinds yet"
+    out |= {name: own for name in card_board.names() & set(out)}
     day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
     if fresh:
         shares = judge_board.funds()[0]

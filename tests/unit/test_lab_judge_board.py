@@ -529,7 +529,7 @@ def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
 
     monkeypatch.setattr(judge_walk, "walk", spy)
     month = Holdings("trend blend at month ends", closes, days)
-    figure, _ = judge_rung_walk.read(month, {"mark": 3.16})
+    figure, *_ = judge_rung_walk.read(month, {"mark": 3.16})
     n, dates = len(closes) // 2, np.array(days, dtype="datetime64[D]")
     got = rules[0](closes[:n], 0)
     assert np.array_equal(got, judge_strategies.held("trend blend", closes[:n], dates[:n]))

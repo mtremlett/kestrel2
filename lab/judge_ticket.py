@@ -20,8 +20,8 @@ from desk.command import CAPITAL, PREFLIGHTS
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
+from lab import card_board, judge_catalogue, judge_fresh, judge_top, judge_trial, search_door
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_fresh, judge_top, judge_trial, search_door
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
@@ -73,8 +73,11 @@ def _decided(
 
 
 def _stopped(root: Path, strategy: str) -> str | None:
-    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, a halt is
-    in force, or the last pre-flight is a NO-GO."""
+    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, or a
+    faithful card's row, whose own funds and fill no ticket reads yet, a halt is in force, or the
+    last pre-flight is a NO-GO."""
+    if strategy in card_board.names():
+        return "a card's row trades its own funds, which no ticket reads yet"
     if judge_catalogue.machinery_test(strategy):
         return judge_catalogue.NOT_EVIDENCE
     if halts := halt.in_force(root):

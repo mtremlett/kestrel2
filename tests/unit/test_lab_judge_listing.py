@@ -159,14 +159,12 @@ def test_a_grimes_setup_is_held_from_its_known_bar_in_the_fund_it_fires_in() -> 
     assert np.array_equal(judge_catalogue.decided("ag10_high_tight_flag", funds), want)
 
 
-def test_mansfields_rule_is_in_a_fund_that_beats_us_shares_and_never_in_us_shares_itself() -> None:
-    """Every fund falls; one falls slower than US shares, so its ratio climbs over its average."""
-    fall = np.round(100_000 * 0.999 ** np.arange(400)).astype(np.int64)
-    closes = np.tile(fall[:, None], (1, 10))
-    closes[:, 4] = np.round(100_000 * 0.9995 ** np.arange(400))
-    got = judge_catalogue.decided("mansfield_rs_momentum", _funds(closes))
-    assert (got[260:, 4] == FULL // 9).all() and not got[:259].any()
-    assert not got[:, 0].any() and not got[:, 9].any()
+def test_a_rule_that_reads_a_line_over_spy_is_refused_and_never_shown_another_fund_for_it() -> None:
+    """Mansfield's divides by the S&P 500. None of the ten kinds' funds is that index, so the whole
+    US market's fund is never read in its place: the rule waits for a row with SPY of its own."""
+    assert "ratio bars" in (judge_catalogue.refusal("mansfield_rs_momentum") or "")
+    with pytest.raises(judge_catalogue.Unfed, match="mansfield_rs_momentum is refused"):
+        judge_catalogue.decided("mansfield_rs_momentum", _funds(np.full((400, 10), 100)))
 
 
 @pytest.mark.parametrize("name", judge_strategies.OTHER_FOUR)
@@ -191,7 +189,7 @@ def test_no_newly_fed_rule_reads_a_later_day() -> None:
     of a month's end."""
     funds, days = _funds(_wander(420)), _days(420)
     turn = days.index(date(2021, 2, 1))  #: a Monday, the month before ending on the Friday
-    for name in ("mansfield_rs_momentum", *GRIMES, *judge_strategies.OTHER_FOUR):
+    for name in (*GRIMES, *judge_strategies.OTHER_FOUR):
         whole = judge_catalogue.decided(name, funds)
         for cut in (turn - 5, turn - 1, turn, turn + 1, turn + 9):
             seen = judge_catalogue.decided(name, [bars[:cut] for bars in funds])

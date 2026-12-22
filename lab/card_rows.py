@@ -4,14 +4,17 @@ A row is a file, `lab/cards/<id>.toml`, with no Python of its own: the funds it 
 when it decides, the gate, the score, how many it picks, what stands in when the gate is shut, the
 fill its card names, and the card's own made-up test as its cases. Every part is from a closed list
 and any other is refused by name, and so is a row whose cases do not come out as written. A
-decision reads month-end closes up to its own, and holds nothing until every figure is known."""
+decision reads month-end closes up to its own, and holds nothing until every figure is known.
+A row decided at `every_close` names the spec book's blocks (`lab.spec`), no gate and no score, and
+each of its funds is held by that rule on its own bars."""
 
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -20,8 +23,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
+from desk.store import Bar
 from lab.card_dates import Window
 from lab.search_sums import month_ends
+from lab.spec import PLACES, Spec, SpecRule
 
 CARDS = Path(__file__).with_name("cards")  #: the rows, one file a card
 Closes = NDArray[np.float64]  #: a day (or a month end) by fund read; nan before a fund is listed
@@ -36,8 +41,14 @@ FILLS = (
     "next_open",
     "same_close",
 )  #: the card's own words, never the engine's choice
+EVERY_CLOSE = "every_close"  #: the `when` of a row that names the spec book's blocks
+PRICES = ("as_traded", "with_dividends")  #: what a row's signals read; its gains hold dividends
+FIXED = "fixed"  #: a row's `sum`: the same cash a trade, never compounded; left out, compounding
 ROW_NEEDS = {"card", "card_sha256", "lines", "when", "fill", "cases"}
-ROW_MAY = {"family", "copies", "variant", "reads", "gate", "score", "pick", "map", "else"}
+ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from", "sum"}
+ROW_MAY = {*ROW_SAYS, "reads", "gate", "score", "pick", "map", "else", "each"}
+RULE_PARTS = {*PLACES, "filters", "params"}  #: a daily row's rule, checked by the spec book
+A_MONTH = 21  #: sessions
 
 
 def _only(what: str, raw: Any, needed: Collection[str], may: Collection[str] = ()) -> None:
@@ -118,6 +129,32 @@ class Condition:
 
 
 @dataclass(frozen=True)
+class Each:
+    """Every line judged alone: a fixed `share` while its month end is over the mean of its last
+    `months`, that one in; nothing under it; one that equals it keeps what it was."""
+
+    months: int
+    share: float
+
+    @classmethod
+    def parse(cls, raw: Any, lines: int) -> Each:
+        """`{ over_average = 10, share = 0.2, equal = "keep" }`, no more than the whole account."""
+        _only("each", raw, {"over_average", "share", "equal"})
+        share = raw["share"]
+        if raw["equal"] != "keep" or type(share) is not float or not 0 < share * lines <= 1 + 1e-9:
+            raise ValueError(f"each: {raw!r} keeps on a tie, its shares no more than the account")
+        return cls(_whole("each over_average", raw["over_average"], 2, 120), share)
+
+    def at(self, ends: Closes, at: int, now: Held, lines: Held) -> Held:
+        """The lines held from one month end on; a line with too few month ends is not."""
+        if at + 1 < self.months:
+            return ()
+        mean = ends[at + 1 - self.months : at + 1].mean(axis=0)
+        over = zip(lines, ends[at] > mean, np.isclose(ends[at], mean, rtol=1e-12), strict=True)
+        return tuple(fund for fund, up, tie in over if (fund in now if tie else up))
+
+
+@dataclass(frozen=True)
 class Row:
     """A card as data. Made only by `Row.parse`."""
 
@@ -133,24 +170,59 @@ class Row:
     otherwise: Held  #: what the best one is held of while it does not
     traded: Mapping[str, str]  #: a fund read and the fund bought for it, where they differ
     fill: str
+    says: Mapping[str, Any]  #: its parts of `ROW_SAYS`, as written
+    rule: Spec | None = None  #: a daily row's rule, each line's own
+    each: Each | None = None
 
     @classmethod
     def parse(cls, name: str, raw: Mapping[str, Any]) -> Row:
         """The row a file describes, or a ValueError naming the card and what is wrong with it."""
         try:
-            row = cls._made(name, raw)
             if not raw["cases"]:
                 raise ValueError("cases: none, so nothing proves the row")
+            if raw["when"] == EVERY_CLOSE:
+                return cls._daily(name, raw)
+            row = cls._made(name, raw)
             for n, case in enumerate(raw["cases"]):
                 row._hold(f"case {n}", case)
-        except (AttributeError, TypeError, ValueError) as why:
+        except (AttributeError, KeyError, TypeError, ValueError) as why:
             raise ValueError(f"{name}: {why}") from why
         return row
+
+    @classmethod
+    def _daily(cls, name: str, raw: Mapping[str, Any]) -> Row:
+        """A row of the spec book's blocks, its cases asked by the book as it is made."""
+        _only("row", raw, {*ROW_NEEDS, "params"}, {*ROW_SAYS, *RULE_PARTS})
+        if raw["fill"] not in FILLS:
+            raise ValueError(f"fill {raw['fill']!r} is none of {FILLS}")
+        lines = _among("lines", raw["lines"], raw["lines"])
+        rule = {part: raw[part] for part in RULE_PARTS & raw.keys()}
+        cases = [_bars(f"case {n}", case) for n, case in enumerate(raw["cases"])]
+        return cls(
+            name=name,
+            lines=lines,
+            reads=lines,
+            when=YEAR_ROUND,
+            every=True,
+            gate=(),
+            score=None,
+            top=len(lines),
+            among=lines,
+            otherwise=(),
+            traded={},
+            fill=raw["fill"],
+            says=_says(raw),
+            rule=Spec.parse({"name": name, "source": raw["card"], "cases": cases, **rule}),
+        )
 
     @classmethod
     def _made(cls, name: str, raw: Mapping[str, Any]) -> Row:
         """The row, each part held to the list, its cases not yet asked."""
         _only("row", raw, ROW_NEEDS, ROW_MAY)
+        if "each" in raw and (
+            parts := raw.keys() & {"reads", "gate", "score", "pick", "map", "else"}
+        ):
+            raise ValueError(f"each judges its lines alone and takes no {sorted(parts)}")
         lines = _among("lines", raw["lines"], raw["lines"])
         reads = _among("reads", given := raw.get("reads", raw["lines"]), given)
         when, fill, gate = raw["when"], raw["fill"], raw.get("gate", {"all": []})
@@ -160,7 +232,7 @@ class Row:
             )
         if not isinstance(when, str):
             _only("when", when, {"window"})
-            if parts := raw.keys() & {"reads", "gate", "score", "pick", "map", "else"}:
+            if parts := raw.keys() & {"reads", "gate", "score", "pick", "map", "else", "each"}:
                 raise ValueError(f"a window holds its lines and takes no {sorted(parts)}")
         score = Score.parse(raw["score"]) if "score" in raw else None
         pick, other = raw.get("pick", {"top": len(lines), "of": raw["lines"]}), raw.get("else")
@@ -191,11 +263,47 @@ class Row:
             otherwise=_among("else", other["best"], reads) if isinstance(other, Mapping) else (),
             traded=traded,
             fill=fill,
+            says=_says(raw),
+            each=Each.parse(raw["each"], len(lines)) if "each" in raw else None,
         )
+
+    @property
+    def warm(self) -> int:
+        """The sessions of its funds it reads before it can first decide, never too few: a block's
+        whole numbers added up."""
+        if self.rule is not None:
+            sets = (*self.rule.params.values(), *(params for _, params in self.rule.filters))
+            return max(sum(v for v in given.values() if isinstance(v, int)) for given in sets)
+        if isinstance(self.when, Window):
+            return 0
+        looks = [max(c.score.weights) + c.ago for c in self.gate]
+        looks += [max(self.score.weights)] if self.score else []
+        looks += [self.each.months] if self.each else []
+        return A_MONTH * (1 + max(looks, default=0))
+
+    def asked(self, bars: Sequence[Sequence[Bar]], days: tuple[date, ...]) -> Closes:
+        """`decide`, from the bars of the funds read: a daily rule is shown every bar of its own
+        line from the line's first; any other the closes, not a figure before a fund's first day."""
+        if self.rule is None:
+            at = {day: n for n, day in enumerate(days)}
+            closes = np.full((len(days), len(bars)), np.nan)
+            for fund, held in enumerate(bars):
+                closes[[at[b.day] for b in held], fund] = [float(b.close) for b in held]
+            return self.decide(closes, days)
+        wants = np.zeros((len(days), len(self.lines)))
+        for line, held in enumerate(bars):
+            rule, inside, said = SpecRule(self.rule), False, {}
+            for bar in held:
+                said[bar.day] = inside = rule.step(bar, inside)
+            wants[:, line] = [said.get(day, False) / len(self.lines) for day in days]
+        return wants
 
     def decide(self, closes: Closes, days: tuple[date, ...]) -> Closes:
         """A day by line, the share of the account wanted after each close, from the closes of the
-        funds read; the days are the exchange's sessions, and no later one changes an answer."""
+        funds read; the days are the exchange's sessions, and no later one changes an answer. A
+        daily row reads whole bars (`asked`)."""
+        if self.rule is not None:
+            raise ValueError(f"{self.name}: a daily row is asked by its bars")
         if closes.shape != (asked := (len(days), len(self.reads))):
             raise ValueError(f"{self.name}: closes are {closes.shape}, its days and funds {asked}")
         held = np.zeros((len(days), len(self.lines)))
@@ -204,10 +312,13 @@ class Row:
             return held
         ends, now = np.flatnonzero(month_ends(days)), Held()
         for at, (day, until) in enumerate(pairwise([*ends, len(days)])):
-            if days[day].month in self.when:
+            if self.each is not None:
+                now = self.each.at(closes[ends], at, now, self.lines)
+            elif days[day].month in self.when:
                 now = self._chosen(closes[ends], at, days[day].month, now)
+            share = self.each.share if self.each else 1 / max(1, len(now))
             for fund in now:
-                held[day:until, self.lines.index(self.traded.get(fund, fund))] += 1 / len(now)
+                held[day:until, self.lines.index(self.traded.get(fund, fund))] += share
         return held
 
     def _chosen(self, closes: Closes, at: int, month: int, now: Held) -> Held:
@@ -247,7 +358,8 @@ class Row:
         for row, wish in zip(wanted[-len(case["wants"]) :], case["wants"], strict=True):
             if wish:
                 funds = _among(f"{which} wants", wish.split(), self.lines)
-                row[[self.lines.index(fund) for fund in funds]] = 1 / len(funds)
+                share = self.each.share if self.each else 1 / len(funds)
+                row[[self.lines.index(fund) for fund in funds]] = share
         held = self.decide(closes, tuple(ends[: len(closes)]))
         if not np.allclose(held, wanted):
             said = [" ".join(np.array(self.lines)[row > 0]) for row in held]
@@ -260,9 +372,46 @@ class Row:
                 raise ValueError(f"{which} scores {fund} {got:.4f}, not {score}")
 
 
+def _says(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """What a row says beside its rule, each part held to its form: `copies` written as a sentence
+    is a note and names no rule."""
+    says = {key: raw[key] for key in ROW_SAYS & raw.keys()}
+    if says.get("prices", PRICES[0]) not in PRICES:
+        raise ValueError(f"prices {says['prices']!r} is none of {PRICES}")
+    if says.get("sum", FIXED) != FIXED:
+        raise ValueError(f"sum {says['sum']!r} is not {FIXED!r}, the one word for it")
+    if not isinstance(says.get("copies", ""), str):
+        _among("copies", says["copies"], says["copies"])
+    if "tried" in says:
+        _among("tried", says["tried"], says["tried"])
+    if "judged_from" in says:
+        says["judged_from"] = date.fromisoformat(says["judged_from"])
+    return says
+
+
+def _bars(which: str, case: Any) -> dict[str, Any]:
+    """A daily row's case as the spec book reads one: `before`, so many bars at one close, their
+    high and low as far `beyond` it as said, on which nothing is wanted; then each bar given, a bare
+    close one that never moved."""
+    given = "bars" if isinstance(case, Mapping) and "bars" in case else "closes"
+    _only(which, case, {given, "wants"}, {"before"})
+    flat = case.get("before", {"bars": 0, "close": 1})
+    _only(f"{which} before", flat, {"bars", "close"}, {"beyond"})
+    close, beyond = Decimal(str(flat["close"])), Decimal(str(flat.get("beyond", 0)))
+    lead = _whole(f"{which} before", flat["bars"], 0, 1000)
+    after = case["bars"] if given == "bars" else [[close] * 3 for close in case["closes"]]
+    return {
+        "bars": [[close + beyond, close - beyond, close]] * lead + list(after),
+        "wants": [0] * lead + list(case["wants"]),
+    }
+
+
+def one(name: str, folder: Path = CARDS) -> Row:
+    """One row of the folder by its card's id."""
+    text = (folder / f"{name}.toml").read_text("utf-8")  # bounded: one row
+    return Row.parse(name, tomllib.loads(text))
+
+
 def rows(folder: Path = CARDS) -> dict[str, Row]:
     """Every row of the folder by its card's id; one that is wrong stops the reading by its name."""
-    return {
-        path.stem: Row.parse(path.stem, tomllib.loads(path.read_text("utf-8")))  # bounded: one row
-        for path in sorted(folder.glob("*.toml"))
-    }
+    return {path.stem: one(path.stem, folder) for path in sorted(folder.glob("*.toml"))}

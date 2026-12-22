@@ -25,8 +25,10 @@ def batch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _freeze(folder: Path, line: str) -> None:
-    """The frozen file holding one line, or none."""
-    (folder / "frozen.toml").write_text(f"[rows]\n{line}", encoding="utf-8")
+    """The frozen file holding one line, or none, the made-up card confirmed."""
+    read = card_freeze.digest(folder / "trend" / "g2344-card.md")
+    confirmed = f'[confirmed]\ng2344 = "{read}"\n'
+    (folder / "frozen.toml").write_text(f"{confirmed}[rows]\n{line}", encoding="utf-8")
 
 
 def _add(path: Path) -> None:
@@ -75,3 +77,24 @@ def test_the_batch_on_file_names_only_rows_that_are_written() -> None:
     """The desk's own frozen file is readable and holds no name without a row."""
     frozen = tomllib.loads(card_freeze.FROZEN_ROWS.read_text(encoding="utf-8"))["rows"]
     assert set(frozen) <= set(card_rows.rows())
+
+
+def test_a_card_no_second_reader_confirmed_or_changed_since_they_did_is_never_judged(
+    batch: Path,
+) -> None:
+    """Written and frozen is not enough: the card must be the very text found faithful."""
+    frozen = (batch / "frozen.toml").read_text(encoding="utf-8")
+    head, _, rows = frozen.partition("[rows]")
+    (batch / "frozen.toml").write_text(f"[confirmed]\n[rows]{rows}", encoding="utf-8")
+    assert "second reader" in (card_freeze.refusal("g2344") or "")
+    other = head.replace(card_freeze.digest(batch / "trend" / "g2344-card.md"), "0" * 64)
+    (batch / "frozen.toml").write_text(f"{other}[rows]{rows}", encoding="utf-8")
+    assert "changed since" in (card_freeze.refusal("g2344") or "")
+
+
+def test_the_mark_covers_everything_a_daily_row_is_run_by() -> None:
+    """A block or the spec book changed after the freeze would be another rule under one mark."""
+    names = {path.name for path in card_freeze.ENGINE}
+    assert names >= {"card_rows.py", "blocks.py", "block_cards.py", "block_stops.py", "spec.py"}
+    assert names >= {"strategy.py", "card_board.py", "block_base.py", "search_sums.py"}
+    assert all(path.exists() for path in card_freeze.ENGINE)

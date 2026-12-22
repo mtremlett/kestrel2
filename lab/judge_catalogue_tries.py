@@ -2,14 +2,16 @@
 
 One list of tries: each rule of the research book, each setting its rows file, the daily rules,
 every other rule the board takes, the board's eight strategies and the frozen list's
-(`search_door`), run or not, each once, and any other rule on record that it is handed, once more
-each. Its count goes to `judge_tries.mark`: the mark is the four strategies' or higher."""
+(`search_door`), every faithful card written as a row and every other setting of it ever `tried`,
+run or not, each once, and any other rule on record that it is handed, once more each. A card that
+is an exact copy of a rule of the list (its row's `copies`) is one try with it. Its count goes to
+`judge_tries.mark`: the mark is the four strategies' or higher."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-from lab import judge_catalogue, judge_tries, rulebook, search_door, variants
+from lab import card_rows, judge_catalogue, judge_tries, rulebook, search_door, variants
 from lab.judge_strategies import EIGHT
 
 
@@ -26,4 +28,10 @@ def tried(extra: Iterable[str] = ()) -> tuple[judge_tries.Try, ...]:
         *search_door.names(),
         *extra,
     }
-    return tuple(judge_tries.Try(name, ()) for name in sorted(names))
+    made = {judge_tries.Try(name, ()) for name in names}
+    for card, row in card_rows.rows(card_rows.CARDS).items():
+        copies = row.says.get("copies", ())
+        if isinstance(copies, str) or not names & set(copies):  #: a sentence is a note, no copy
+            made.add(judge_tries.Try(card, ()))
+        made |= {judge_tries.Try(card, (("setting", s),)) for s in row.says.get("tried", ())}
+    return tuple(sorted(made, key=lambda t: (t.rule, t.settings)))
