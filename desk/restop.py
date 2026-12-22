@@ -58,15 +58,23 @@ class Lost:
     until: float = float("inf")  #: when the pass's share of the step's time is spent
 
 
-def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
-    """THE DESK STOP'S TRAIL (money-stop-ratchet): the highest daily high after the entry day less
-    3 x the desk's one ATR(22), floored onto the store's one price grid (bars_form.PLACES) as paper
-    floors a moved stop onto its tick; None for a line short of the bars its ATR needs, or whose
-    trail is not under the last close (a stop there would sell the holding at once)."""
+def trailed(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
+    """THE ONE UNROUNDED TRAIL (money-trail-one-unrounded-sum): the highest daily high after the
+    entry day less 3 x the desk's one ATR(22); None for a line short of the bars its ATR needs."""
     held = [b.high for b in bars if b.day > entry]
     if len(bars) <= TRAIL_WINDOW or not held:
         return None
-    trail = (max(held) - TRAIL_ATRS * atr(line, bars, TRAIL_WINDOW)).quantize(PLACES, ROUND_FLOOR)
+    return max(held) - TRAIL_ATRS * atr(line, bars, TRAIL_WINDOW)
+
+
+def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
+    """THE DESK STOP'S TRAIL (money-stop-ratchet): `trailed` floored onto the store's one price
+    grid (bars_form.PLACES) as paper floors a moved stop onto its tick; None for a line short of
+    bars, or whose trail is not under the last close (a stop there would sell the holding)."""
+    whole = trailed(line, bars, entry)
+    if whole is None:
+        return None
+    trail = whole.quantize(PLACES, ROUND_FLOOR)
     return trail if trail < bars[-1].close else None
 
 
