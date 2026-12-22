@@ -219,8 +219,7 @@ def guide(
     if line is None:
         missing.append("normal dip not known: not a line the desk keeps prices for")
     else:
-        seen = steady(seen)
-        read = bool(seen)
+        read, seen = bool(seen), steady(seen)
         seen, found = one_unit(line, seen, price, held.since, split, at)
         doubt = found if read else found or doubt  #: unread, a doubt stands
         days = whole(line, seen, today)
