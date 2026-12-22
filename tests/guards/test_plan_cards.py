@@ -5,6 +5,7 @@ that opens docs/PLAN.md itself would miss every such card in silence, so none ma
 from __future__ import annotations
 
 import ast
+import re
 import subprocess
 from pathlib import Path
 
@@ -12,26 +13,58 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 READER = "lab/plan_cards.py"
-#: the calls that read a file: a path's own, the builtin, and a guard's `git show`
-READS = {"read_text", "read_bytes", "open", "_git", "git", "run", "check_output"}
+#: a string that is the plan's path or its name, as every way of opening it must hold one
+NAMED = re.compile(r"(?:\S*[:/])?PLAN(?:\.md)?")
+#: the places that name the plan and read no box from it: a function or constant, never a file
+MAY = {
+    "check.py": {"changed_tests"},  # a changed path is compared with it
+    "lab/ladder_preflight.py": {"main"},  # the default path, handed to the reader
+    "tests/guards/test_guards.py": {"ALLOWED_DOCS"},  # the fixed document set
+    "tests/guards/test_lanes.py": {"LEDGERS"},  # the files no lane writes
+    "tests/guards/test_plan_cards.py": {"_names_the_plan"},  # this scan's own word for it
+    "tests/guards/test_ratchets.py": {
+        "BIG_DOCS",  # the file's own size, under its ceiling
+        "test_the_plans_prose_remainders_never_rise",  # a diff's paths
+    },
+    "tests/guards/test_waits.py": {"test_a_wait_on_him_names_his_hard_line"},  # a message's word
+    "tests/guards/test_workflow.py": {  # changed paths handed to the check; a scratch plan
+        "test_a_change_to_a_module_the_world_is_lived_on_runs_the_lived_world",
+        "test_a_changed_doc_runs_every_unit_test_that_reads_it",
+        "test_a_plan_only_pull_request_runs_every_reader_of_the_plan_and_only_those_unit_tests",
+        "test_only_a_change_of_docs_alone_is_plan_only",
+    },
+    "tests/unit/test_check.py": {  # a changed path handed to the check
+        "test_a_changed_data_file_runs_every_unit_test_on_a_pull_request"
+    },
+    "tests/unit/test_lab_plan_cards.py": {  # scratch plans, and the reader held to the file
+        "_plant",
+        "test_a_card_file_under_a_lane_marker_is_read_as_a_box_of_that_lane",
+        "test_with_no_card_file_the_plan_is_docs_plan_md_byte_for_byte",
+    },
+    "tests/unit/test_progress.py": {  # a scratch plan, written
+        "test_the_window_reads_main_at_its_start_and_its_end"
+    },
+}
 
 
-def _direct_reads(source: str) -> list[int]:
-    """The lines that read docs/PLAN.md: a reading call (a `git` one only when it shows a file)
-    that names it, by its path or by a name `plan`."""
-    found = []
-    for call in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call)):
-        func = call.func
-        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-        parts = list(ast.walk(call))
-        words = {str(n.value) for n in parts if isinstance(n, ast.Constant)}
-        names = {n.id for n in parts if isinstance(n, ast.Name)}
-        names |= {n.attr for n in parts if isinstance(n, ast.Attribute)}
-        shows = name in {"read_text", "read_bytes", "open"} or "show" in words
-        plan = names & {"plan", "PLAN"} or any(w.endswith("PLAN.md") for w in words)
-        if name in READS and shows and plan:
-            found.append(call.lineno)
-    return sorted(set(found))
+def _names_the_plan(source: str) -> set[str]:
+    """The top-level places (a function, or a constant) of a Python source that name the plan's
+    file: a string that is its path or name, in a path, a `git show` or a loop alike, or the
+    reader's own PLAN. A name bound to the path is caught where it is bound."""
+    found = set()
+    for top in ast.parse(source).body:
+        target = top.targets[0] if isinstance(top, ast.Assign) else getattr(top, "target", None)
+        place = getattr(top, "name", "") or getattr(target, "id", f"line {top.lineno}")
+        for node in ast.walk(top):
+            text = node.value if isinstance(node, ast.Constant) else ""
+            took = node.names if isinstance(node, ast.ImportFrom) else []
+            if (
+                (isinstance(text, str) and NAMED.fullmatch(text))
+                or (isinstance(node, ast.Attribute) and node.attr == "PLAN")
+                or any(alias.name == "PLAN" for alias in took)
+            ):
+                found.add(place)
+    return found
 
 
 def test_no_module_reads_the_plan_but_through_render() -> None:
@@ -42,32 +75,35 @@ def test_no_module_reads_the_plan_but_through_render() -> None:
         text=True,
         check=True,
     ).stdout.split()
-    #: one test holds the reader to the file itself
-    own = {READER, "tests/unit/test_lab_plan_cards.py"}
-    direct = {
-        path: lines
+    sources = {
+        path: (ROOT / path).read_text(encoding="utf-8")
         for path in listed
-        if path not in own and (ROOT / path).is_file()
-        if (lines := _direct_reads((ROOT / path).read_text(encoding="utf-8")))
+        if path != READER and (ROOT / path).is_file()
     }
-    assert not direct, (
-        f"docs/PLAN.md opened directly, so a card in docs/cards is missed: {direct}. "
-        "Read `rendered(root)` or `rendered_at(repo, ref)` of lab/plan_cards.py"
+    named = {path: places for path, s in sources.items() if (places := _names_the_plan(s))}
+    new = {path: more for path, places in named.items() if (more := places - MAY.get(path, set()))}
+    assert not new, (
+        f"docs/PLAN.md named outside its reader: {new}. Opened there, a card in docs/cards is "
+        f"missed: read `rendered(root)` or `rendered_at(repo, ref)` of {READER}"
     )
+    assert named == MAY, "a place listed in MAY names the plan no more: take it off"
 
 
 @pytest.mark.parametrize(
     ("source", "caught"),
     [
         ('(ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")', True),
-        ('open("docs/PLAN.md")', True),
-        ("(root / progress.PLAN).read_bytes()", True),
-        ("plan.read_text()", True),
+        ('PATH = ROOT / "docs" / "PLAN.md"\ntext = PATH.read_text()', True),
+        ('p = "docs/PLAN.md"\nwith open(p) as f:\n    f.read()', True),
         ('_git("show", f"{base}:docs/PLAN.md")', True),
+        ('[_git("show", f"{at}:docs/{d}.md") for d in ("DECISIONS", "PLAN")]', True),
+        ('[(docs / f"{d}.md").read_text() for d in ("DECISIONS", "PLAN")]', True),
+        ("(root / plan_cards.PLAN).read_bytes()", True),
+        ("from lab.plan_cards import PLAN as P\nopen(P)", True),
         ('(ROOT / "docs" / "STATUS.md").read_text()', False),
-        ('_git("diff", base, "--", "docs/PLAN.md")', False),
+        ('"""Read from docs/PLAN.md, a box at a time."""', False),
         ("rendered(ROOT)", False),
     ],
 )
 def test_a_planted_direct_read_is_caught(source: str, caught: bool) -> None:
-    assert bool(_direct_reads(source)) is caught
+    assert bool(_names_the_plan(source)) is caught

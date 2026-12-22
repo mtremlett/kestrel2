@@ -442,7 +442,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if len(argv) != 2 or argv[0] != "killed":
         raise SystemExit("usage: python -m lab.promotion killed <the desk's root>")
     root = Path(argv[1])
-    text = rendered(Path(__file__).parents[1])  # bounded: BUDGET.json's max_bytes_per_doc caps it
+    text = rendered(Path(__file__).parents[1])
     on_paper = graduates(text, Path(env["KESTREL2_DATA"]))
     keep(root, killed(on_paper, book.fills(root), book.round_trips(root, TRADED)))
     return 0

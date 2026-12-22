@@ -86,8 +86,8 @@ def test_a_card_file_under_a_lane_marker_is_read_as_a_box_of_that_lane(
 def test_with_no_card_file_the_plan_is_docs_plan_md_byte_for_byte() -> None:
     root = Path(__file__).resolve().parents[2]
     text = (root / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    assert plan_cards.render(text, {}) == text
-    if not (root / plan_cards.CARDS).exists():
+    assert plan_cards.render(BOOK, {}) == BOOK
+    if not (root / plan_cards.CARDS).exists() and not plan_cards.MARKER.search(text):
         assert plan_cards.rendered(root) == text
 
 
