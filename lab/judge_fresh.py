@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 from desk import bars, venues
@@ -38,18 +38,30 @@ def last_session(line: Line, now: datetime) -> date:
     return max(day for day in days if venues.hours(line.venue, day).auction <= now)
 
 
-def reader(home: Path, now: datetime) -> Door:
-    """Each line's daily bars from the desk's store, as the ladder's own door serves them but up to
-    the last session finished by `now`, never one still trading."""
-    path = history_bars.database(home)
+class Fresh:
+    """Each line's daily bars from the desk's store, as the ladder's own door serves them, with
+    dividends or as `traded`, but up to the last session finished by `now`, never one trading."""
 
-    @cache
-    def read(line: Line) -> Sequence[Bar]:
-        until = last_session(line, now)
-        held = history_bars._named(lambda: bars.total_return(path, line))
-        return [bar for bar in held if bar.day <= until]
+    def __init__(self, path: Path, now: datetime) -> None:
+        self.now = now
+        self._read = cache(partial(self._held, partial(bars.total_return, path)))
+        self._raw = cache(partial(self._held, partial(bars.daily, path)))
 
-    return read
+    def __call__(self, line: Line) -> Sequence[Bar]:
+        return self._read(line)
+
+    def traded(self, line: Line) -> Sequence[Bar]:
+        """The line's bars as traded, dividends never added back."""
+        return self._raw(line)
+
+    def _held(self, served: Door, line: Line) -> Sequence[Bar]:
+        until = last_session(line, self.now)
+        return [bar for bar in history_bars._named(lambda: served(line)) if bar.day <= until]
+
+
+def reader(home: Path, now: datetime) -> Fresh:
+    """The ticket's door on the store in `home`."""
+    return Fresh(history_bars.database(home), now)
 
 
 def _moves(series: Sequence[Bar]) -> dict[date, Decimal]:
@@ -87,11 +99,12 @@ def _fund(door: Door, fund: Line, now: datetime) -> str:
     return ""
 
 
-def faults(door: Door, now: datetime) -> tuple[str, ...]:
-    """Why no ticket may be made on these prices at `now`, a line a fund; none when one may. A
-    store that cannot be read (locked, or not there) is the one answer: the rest never wait too."""
+def faults(door: Door, now: datetime, among: Sequence[Line] = ()) -> tuple[str, ...]:
+    """Why no ticket may be made on these prices at `now`, a line a fund (the board's, or those
+    `among`); none when one may. A store that cannot be read (locked, or not there) is the one
+    answer: the rest never wait too."""
     found: list[str] = []
-    for fund in funds():
+    for fund in among or funds():
         try:
             why = _fund(door, fund, now)
         except (LookupError, ValueError, OSError, sqlite3.Error) as lost:

@@ -84,7 +84,8 @@ def test_only_a_pass_or_a_trial_of_its_own_merit_is_handed_over_with_its_london_
 def test_a_card_in_standing_gets_no_ticket_and_stops_no_other_strategys(
     home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A faithful card's row trades its own funds, which no ticket reads yet."""
+    """A card put on trial by the old rules' own door is no card's ticket: it needs its own kept
+    answer, row and bench (`test_card_ticket`)."""
     _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
     judge_handoff.hand(home, _door, AFTER)
     alone = tickets.handed(home / ROOT)

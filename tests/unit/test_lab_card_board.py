@@ -307,10 +307,10 @@ def test_every_row_and_every_setting_of_it_ever_run_is_a_try_and_an_exact_copy_i
 def test_no_ticket_ranking_or_london_figure_takes_a_card_for_one_of_the_old_rules(
     cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each says it trades its own funds, and reads no price for it."""
+    """Each says it trades its own funds, or asks for its own answer, and reads no price for it."""
     got = judge_traded.read("g1", store, {})
     assert isinstance(got, judge_traded.NotJudged) and "its own funds" in got.why
-    with pytest.raises(ValueError, match="g1: no paper ticket, a card's row"):
+    with pytest.raises(ValueError, match="g1: no paper ticket, its newest answer from the board"):
         judge_ticket.make("g1", store, cards, Decimal(1))
     sound = {"g1": {"rungs": {}, "verdict": "passed"}}
     monkeypatch.setattr(judge_trial, "sound", lambda _: sound)
