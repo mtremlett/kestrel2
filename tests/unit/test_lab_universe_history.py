@@ -192,3 +192,31 @@ def test_the_month_end_price_command_puts_the_index_alone_in_the_store(tmp_path:
     assert said == f"{symbol}: 2 months added, 2 held, 1901-01-01 to 1901-02-01"
     held = bars.daily(tmp_path / bars.LIVE, shiller.MONTH_END_PRICE_LINE)
     assert [b.close for b in held] == [Decimal("6.1000"), Decimal("6.1000")]
+
+
+def test_a_london_research_lines_close_in_another_unit_is_named_by_line_and_day(
+    tmp_path: Path,
+) -> None:
+    """Root-blocker row 453: seven XMWX closes were dollars labelled pounds and the history
+    check said nothing; every London line the board judges is read, its unit faults named."""
+    pick = {line.symbol: line for line in universe.BROADS}
+    days = venues.sessions("LSE", date(2026, 10, 19), date(2026, 10, 30))
+    rate = Decimal("1.30")
+
+    def priced(odd: date | None, scale: Decimal) -> list[Bar]:
+        out = []
+        for n, d in enumerate(days):
+            k = scale if d == odd else Decimal(1)
+            out.append(Bar(d, (10 + n) * k, (12 + n) * k, (9 + n) * k, (11 + n) * k, 100 + n))
+        return out
+
+    path = tmp_path / bars.LIVE
+    with bars.writing(path, Source.ARCHIVE) as opened:
+        opened.days(POUND, [Bar(d, rate, rate, rate, rate, 0) for d in days])
+        opened.days(pick["XMWX"], priced(days[3], rate))  # a dollar close among pounds
+        opened.days(pick["SGLN"], priced(days[6], Decimal(100)))  # pence among pounds
+        opened.days(pick["IWDP"], priced(None, Decimal(1)))  # whole
+    said = universe.import_history(tmp_path, date(2026, 11, 2))
+    assert "XMWX" in said and str(days[3]) in said, said
+    assert "SGLN" in said and str(days[6]) in said, said
+    assert "IWDP" not in said, said
