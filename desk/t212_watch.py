@@ -361,10 +361,11 @@ def failed(folder: Path, why: str) -> None:
 
 
 def orders_readable(client: t212.Client) -> str:
-    """Whether his pending orders may be read: yes or no and the answer's code, never what they
-    are. It is asked once the look is over, so its answer changes nothing he is told."""
+    """Whether his pending orders may be read, by the answer's code, and how many of each type there
+    are: never a fund, a price or a number of shares. It is asked once the look is over, so its
+    answer changes nothing he is told."""
     try:
-        client.stops()
+        kinds = client.pending_kinds()
     except t212.Refused as err:  # reason: the refusal is the answer asked for
         code = str(err).removeprefix("Trading 212 answered ").split()[0]
         if code.isdigit():
@@ -372,7 +373,8 @@ def orders_readable(client: t212.Client) -> str:
         if "unreachable" in str(err):
             return "orders readable: not known, no answer"
         return "orders readable: yes, code 200, but not in the shape the desk knows"
-    return "orders readable: yes, code 200"
+    said = ", ".join(f"{n} {kind}" for kind, n in sorted(kinds.items())) or "none"
+    return f"orders readable: yes, code 200; {sum(kinds.values())} pending: {said}"
 
 
 def main(home: Path, env: Mapping[str, str]) -> int:
