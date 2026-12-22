@@ -36,7 +36,7 @@ BLEND, DUAL, RANK, AVERAGE = (
     210,
 )  #: sessions: 1, 3, 12, 10 months
 #: sessions before the first holding decided on a whole look-back, for all but a card's own row
-WARM = 1 + max(*BLEND, DUAL, AVERAGE, *RANK)
+WARM_UP = 1 + max(*BLEND, DUAL, AVERAGE, *RANK)
 
 
 def _past(closes: Grid, lag: int) -> Grid:
@@ -195,7 +195,7 @@ class Decided(NamedTuple):
     decided: Grid
     same_close: bool = False
     how: How | None = None
-    warm: int = WARM
+    warm: int = WARM_UP
 
 
 REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name

@@ -3,7 +3,7 @@ fund's own years, traded at the price its card names, and refused by name when i
 confirmed or its prices are not held."""
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -17,6 +17,7 @@ from lab import (
     card_board,
     card_freeze,
     card_rows,
+    history_bars,
     judge_board,
     judge_book,
     judge_catalogue_tries,
@@ -26,6 +27,7 @@ from lab import (
     judge_ticket,
     judge_top,
     judge_traded,
+    judge_trial,
 )
 from lab.judge_book import FULL
 from lab.judge_holdings import Holdings
@@ -175,6 +177,34 @@ def test_cash_before_its_fund_began_earns_the_months_short_rate(cards: Path, sto
         card_board.read("g1", store)
 
 
+def test_an_open_not_adjusted_as_its_close_is_never_a_fill(cards: Path, store: Store) -> None:
+    """The dividend twin's opens left at the traded price would buy at twice the close's scale."""
+    raw, twin = store.held["SPY"], store.held["SPY" + TAG]
+    store.held["SPY" + TAG] = [
+        Bar(b.day, r.open, max(b.high, r.open), b.low, b.close, 1)
+        for b, r in zip(twin, raw, strict=True)
+    ]
+    with pytest.raises(card_board.Waits, match="SPY's open on 2001-01-02 is not adjusted"):
+        card_board.read("g2", store)
+    assert cards and card_board.read("g1", store).same_close  #: it fills at no open
+
+
+def test_a_day_out_of_the_market_reads_nothing_over_cash_whatever_cash_paid(
+    cards: Path, store: Store
+) -> None:
+    """The one treatment of idle money, the ladder's own: paid the cash fund's gain, or the short
+    rate before the fund began, which then comes off the whole account; a held day is not."""
+    for name in ("g1", "g2"):
+        fed, held = _held(name, store)
+        book, _ = held.own_book()
+        shares = np.array(book.held)[:, 0]
+        out = np.flatnonzero((shares[1:] == 0) & (shares[:-1] == 0)) + 1
+        began = fed.days.index(SHY_FROM)
+        assert cards and out.min() < began < out.max()
+        assert np.abs(book.returns[out]).max() < 1e-12
+        assert np.abs(np.delete(book.returns, out)).max() > 1e-3
+
+
 def test_a_row_whose_prices_are_not_held_waits_with_what_is_missing(
     cards: Path, store: Store
 ) -> None:
@@ -199,7 +229,7 @@ def test_a_row_whose_prices_are_not_held_waits_with_what_is_missing(
     twin = store.held["SPY" + TAG]
     zero = twin[9]
     twin[9] = Bar(zero.day, Decimal(0), zero.high, zero.low, zero.close, 1)
-    assert "an open is not held" in missing("g2")
+    assert f"no open inside its day on {zero.day}" in missing("g2")
     lost = twin.pop(9).day
     assert f"first {lost}" in missing("g1")
     del store.held["GLD" + TAG]
@@ -222,8 +252,8 @@ def test_a_set_refuses_a_name_with_no_confirmed_and_frozen_card(
         return (f"{given['only']}: judged",)
 
     monkeypatch.setattr(judge_board, "command", board)
-    monkeypatch.setattr(judge_job.history_bars, "reader", lambda *_a, **_k: store)
-    monkeypatch.setattr(judge_job.history_bars, "pounds", lambda _: {})
+    monkeypatch.setattr(history_bars, "reader", lambda *_a, **_k: store)
+    monkeypatch.setattr(history_bars, "pounds", lambda _: {})
     names = ("connors_double_7", "g3", "g2", "g1")
     said = judge_job.run(cards, LAST, lambda: None, names=names)
     assert said[0] == "connors_double_7: NOT CONFIRMED, it has no faithful card's row"
@@ -254,11 +284,11 @@ def test_no_ticket_ranking_or_london_figure_takes_a_card_for_one_of_the_old_rule
     with pytest.raises(ValueError, match="g1: no paper ticket, a card's row"):
         judge_ticket.make("g1", store, cards, Decimal(1))
     sound = {"g1": {"rungs": {}, "verdict": "passed"}}
-    monkeypatch.setattr(judge_top.judge_trial, "sound", lambda _: sound)
+    monkeypatch.setattr(judge_trial, "sound", lambda _: sound)
     monkeypatch.setattr(judge_results, "newest", lambda _: sound)
     monkeypatch.setattr(judge_top, "why_out", lambda _: "")
     monkeypatch.setattr(judge_top, "ranked", lambda names, *_: (LAST, "up", dict.fromkeys(names)))
-    row = judge_top.rank(cards, store, judge_top.datetime(2026, 1, 1))
+    row = judge_top.rank(cards, store, datetime(2026, 1, 1))
     assert "its own funds" in row["out"]["g1"] and not row["figures"]
 
 
@@ -305,11 +335,11 @@ def test_the_boards_command_reads_a_sealed_door_and_opens_the_last_year_by_the_o
 ) -> None:
     """Any name is judged with its last year shut; asked to open it, the board goes to the one
     function that writes it down first, and says its refusal."""
-    monkeypatch.setattr(
-        judge_board.history_bars, "reader", lambda _home, **how: how or pytest.fail("not sealed")
-    )
+    asked_for: list[dict[str, object]] = []
+    monkeypatch.setattr(history_bars, "reader", lambda _home, **how: asked_for.append(how))
     for asked in ([], ["g1"]):
-        assert judge_board._door(tmp_path, asked) == {"sealed": True}
+        judge_board._door(tmp_path, asked)
+    assert asked_for == [{"sealed": True}] * 2
     for asked in (["--open-last-year", "g1"], ["--open-last-year"]):
         with pytest.raises(judge_board.Refused, match="the last year stays sealed"):
             judge_board._door(tmp_path, asked)

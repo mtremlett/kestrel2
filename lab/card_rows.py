@@ -41,7 +41,7 @@ FILLS = (
     "next_open",
     "same_close",
 )  #: the card's own words, never the engine's choice
-EVERY_CLOSE = "every_close"  #: the `when` of a row that names the spec book's blocks
+BLOCK_RULE = "every_close"  #: the `when` of a row that names the spec book's blocks
 PRICES = ("as_traded", "with_dividends")  #: what a row's signals read; its gains hold dividends
 FIXED = "fixed"  #: a row's `sum`: the same cash a trade, never compounded; left out, compounding
 ROW_NEEDS = {"card", "card_sha256", "lines", "when", "fill", "cases"}
@@ -180,7 +180,7 @@ class Row:
         try:
             if not raw["cases"]:
                 raise ValueError("cases: none, so nothing proves the row")
-            if raw["when"] == EVERY_CLOSE:
+            if raw["when"] == BLOCK_RULE:
                 return cls._daily(name, raw)
             row = cls._made(name, raw)
             for n, case in enumerate(raw["cases"]):
