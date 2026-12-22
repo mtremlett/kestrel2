@@ -587,23 +587,7 @@ def _uttered(one: One) -> str:
                 " one first, then set the new one at once"
             )
         return head + _steps([*first, "set the new one"] if first else [])
-    steps = (_all if o.kind is Kind.ALL else _part)(one, first, _look_first(one))
-    return f"{o.kind.value}: {part}" + _steps(steps)
-
-
-def _all(one: One, first: list[str], look: bool) -> list[str]:
-    """The steps of selling all of it. Of several stops one may have sold and another still hold
-    shares, so each still there is to be cancelled."""
-    if not look:
-        return [*first, "sell them by hand"]
-    levels = one.order.cancel or ()
-    if len(levels) > 1:
-        at = " and ".join(shown(level, one.seen.held.unit) for level in levels)
-        first = [f"cancel your stop orders still there, of those at {at}"]
-    else:
-        first = [f"if it has not, {step}" for step in first]
-    head = "look in the app: your own stop may have sold them, or be selling them now"
-    return [head, *first, "sell by hand what is left"]
+    return f"{o.kind.value}: {part}" + _steps(_part(one, first, _look_first(one)))
 
 
 def _look_first(one: One) -> bool:
@@ -618,33 +602,34 @@ def _look_first(one: One) -> bool:
 
 
 def _part(one: One, first: list[str], look: bool) -> list[str]:
-    """The steps of a sale in part: his stops that hold its shares, the sale, then a stop for what
-    is left where none stays: the shares under a lower one are free only once that is cancelled."""
+    """The steps of a sale, of a part or of all: his stops that hold its shares, the sale, then a
+    stop for what is left where none stays: the shares under a lower one are free only once that is
+    cancelled. Of several stops one may have sold and another still hold, so each is looked at."""
     s, o, unit = one.seen, one.order, one.seen.held.unit
-    left, goal, new = s.held.shares - o.shares, o.level or ZERO, list[str]()
-    stays = () if first else tuple(s.stops or ())
-    good = sum((n for at, n in stays if at * (1 + PER_CENT) > goal), ZERO)
-    bare_ = left - good
-    if bare_ > PER_CENT * s.held.shares:
-        low = " and ".join(
-            shown(at, unit) for at, _ in sorted(stays) if at * (1 + PER_CENT) <= goal
-        )
-        new = [f"cancel your stop order at {low}"] if low else []
-        what = f"the {count(bare_)} " + ("no stop then covers" if good else "left")
-        higher = ", or where yours was if that is higher" if o.cancel is None else ""
-        new += (
-            [f"set a new stop at {shown(o.level, unit)} for {what}{higher}"]
-            if o.level
-            else [f"set a new stop yourself for {what}: the desk knows no level for it"]
-        )
+    every = o.kind is Kind.ALL
     sold = ", less any you sold since the open" if o.kind is Kind.HALF and not one.mind.sure else ""
-    sale = [*first, f"sell {count(o.shares)}{sold}"]
+    sale = [*first, "sell them by hand" if every else f"sell {count(o.shares)}{sold}"]
     if look:
         at = " and ".join(shown(at, unit) for at, _ in sorted(s.stops or ()) if at >= s.price)
+        own = f"your own stop{f' at {at}' if at and not every else ''}"
         sale = [f"if it has not, {step}" for step in sale]
-        own = f"your own stop{f' at {at}' if at else ''}"
+        if every and len(o.cancel or ()) > 1:
+            levels = " and ".join(shown(level, unit) for level in o.cancel or ())
+            sale = [f"cancel your stop orders still there, of those at {levels}", ""]
         sale = [f"look in the app: {own} may have sold them, or be selling them now", *sale]
-    return [*sale, *new]
+        sale[-1] = "sell by hand what is left" if every else sale[-1]
+    left, goal = s.held.shares - o.shares, o.level or ZERO
+    stays = () if first else tuple(s.stops or ())
+    good = sum((n for at, n in stays if at * (1 + PER_CENT) > goal), ZERO)
+    if left - good <= PER_CENT * s.held.shares:
+        return sale
+    low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if at * (1 + PER_CENT) <= goal)
+    what = f"the {count(left - good)} " + ("no stop then covers" if good else "left")
+    higher = ", or where yours was if that is higher" if o.cancel is None else ""
+    new = f"set a new stop yourself for {what}: the desk knows no level for it"
+    if o.level:
+        new = f"set a new stop at {shown(o.level, unit)} for {what}{higher}"
+    return [*sale, *([f"cancel your stop order at {low}"] if low else []), new]
 
 
 def _steps(steps: list[str]) -> str:
