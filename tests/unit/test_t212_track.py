@@ -141,13 +141,13 @@ def test_tp3_reached_or_a_stop_above_the_close_sells_every_share_and_says_so() -
     rally = _bars(highs={35: "130"})
     p = plan(LINE, held, rally)
     assert not isinstance(p, str) and p.reached == 3 and p.sell == 10
-    assert "SELL ALL 10.0000 sh: TP3 reached" in told([p])
+    assert "its plan is at an end: TP3 reached" in told([p])
     fallen = _bars(highs={35: "105"}) + [
         Bar(date(2026, 11, 10), Decimal(99), Decimal(99), Decimal(97), Decimal(97), 1000)
     ]
     q = plan(LINE, held, fallen)
     assert not isinstance(q, str) and q.reached == 1 and q.stop >= q.last.close
-    assert q.sell == 10 and "SELL ALL 10.0000 sh: its stop" in told([q])
+    assert q.sell == 10 and "its plan is at an end: its stop" in told([q])
 
 
 LIVE = {
@@ -179,26 +179,26 @@ def test_his_live_holdings_read_in_the_stores_units_and_each_price_told_against_
     )
     assert now == {ISIN: Decimal("89.5")}
     made = plans([held], {ISIN: LINE}, lambda _: _bars(lows={20: "90"}))
-    assert "NOW 8,950.00p: AT OR UNDER ITS STOP: sell" in told(made, now)
+    assert "NOW 8,950.00p: AT OR UNDER ITS STOP" in told(made, now)
     p = made[0]
     assert not isinstance(p, str)
     assert state(p, Decimal(100)) == "between its stop and TP1"
-    assert state(p, Decimal(121)) == "AT TP2: sell two thirds, lift the stop"
+    assert state(p, Decimal(121)) == "AT TP2, not yet counted as taken"
 
 
-def test_the_price_now_says_sell_all_at_tp3_and_never_again_a_third_already_taken() -> None:
+def test_the_price_now_is_told_at_tp3_and_a_third_already_taken_is_not_told_again() -> None:
     held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
     p = plan(LINE, held, _bars())
     assert not isinstance(p, str) and p.reached == 0
-    assert state(p, p.tps[2]) == "AT TP3: sell all"
-    assert state(p, p.tps[0]) == "AT TP1: sell a third, lift the stop"
+    assert state(p, p.tps[2]) == "AT TP3, its last"
+    assert state(p, p.tps[0]) == "AT TP1, not yet counted as taken"
     taken = plan(LINE, held, _bars(highs={35: str(p.tps[0])}) + [_bars()[-1]])
     assert not isinstance(taken, str) and taken.reached == 1
-    assert state(taken, taken.tps[0]) == "TP1 taken: hold to TP2"
+    assert state(taken, taken.tps[0]) == "TP1 taken, TP2 next"
 
 
-def test_after_tp3_is_taken_the_price_now_still_says_sell_all() -> None:
+def test_after_tp3_is_taken_the_price_now_is_still_told_at_its_last() -> None:
     held = Holding(ISIN, "TST", Decimal(10), Decimal(100), date(2026, 10, 30), "GBP")
     p = plan(LINE, held, _bars(highs={35: "130"}))
     assert not isinstance(p, str) and p.reached == 3
-    assert state(p, p.tps[2] - 1) == "AT TP3: sell all"
+    assert state(p, p.tps[2] - 1) == "AT TP3, its last"
