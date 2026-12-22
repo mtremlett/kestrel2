@@ -261,12 +261,12 @@ def test_the_collector_names_itself_on_the_price_store_while_it_writes_and_clear
     The collector writes that store with no tag, so a waiter can never be told it was the one."""
     file, seen = tmp_path / bars.HISTORY, []
 
-    def read(subject: str, answer: object, day: date) -> Iterator[collector.Fact]:
+    def read(subject: str, _answer: object, day: date) -> Iterator[collector.Fact]:
         seen.append(bars.holder(file))  # read inside the collector's one write
         yield collector.Fact(collector.PRICE, subject, str(day), "55.39")
 
     planted = collector.Source(
-        "planted", "PLANTED", collector.PRICE, lambda key, day: iter([("SGLN", key)]), read
+        "planted", "PLANTED", collector.PRICE, lambda key, _day: iter([("SGLN", key)]), read
     )
     monkeypatch.setattr(collector, "SOURCES", (planted,))
     assert collector.run(tmp_path, {"PLANTED_API_KEY": HIDDEN}, NOW, lambda _: b"{}") == 0
