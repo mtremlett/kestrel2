@@ -472,8 +472,8 @@ def _card(
         fed = card_board.read(name, door)
     except card_board.Waits as lacks:
         return (f"{name}: {lacks}",)
-    fed.register(name)
     try:
+        fed.register(name)
         return _rows((name,), fed.closes, fed.days, judged, tries, keep=keep, said=fed.said)
     except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why

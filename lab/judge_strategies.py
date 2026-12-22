@@ -11,6 +11,7 @@ each rule's author trades month-ends and we decide at every close. No real price
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import astuple, replace
 from datetime import date
 from typing import Any, NamedTuple
 
@@ -206,31 +207,60 @@ ALL_HISTORY = " over its whole history"  #: a name's tail for that same rule's `
 
 
 def _sound(name: str, rule: Decided, dated: bool = False) -> Decided:
-    """The rule on closes of its own that no later change reaches, or a refusal: its decisions and
-    its fills are one grid with its closes, it does not decide at a close and trade earlier that
-    day, and its days, told or asked for (`dated`), are one a close, rising."""
+    """The rule on grids of its own that no later change reaches, or a refusal: its closes are whole
+    pence, its decisions and its fills one grid with them and no fill missing, it does not decide
+    at a close and trade earlier that day, and its days, told or asked for (`dated`), are one a
+    close, rising."""
+    if rule.closes.ndim != 2 or rule.closes.dtype != np.int64 or (rule.closes < 1).any():
+        raise ValueError(f"{name}: closes must be whole pence, a day by line: {rule.closes.shape}")
     grids: dict[str, Grid | None] = {"decisions": rule.decided, "fills": None}
     if rule.how is not None:
         grids["fills"] = rule.how.fills
     for what, grid in grids.items():
         if grid is not None and grid.shape != rule.closes.shape:
             raise ValueError(f"{name}: its {what} are {grid.shape}, the closes {rule.closes.shape}")
-    if rule.same_close and grids["fills"] is not None:
+    fills = grids["fills"]
+    if fills is not None and not (fills > 0).all():
+        day, line = np.argwhere(~(fills > 0))[0]
+        raise ValueError(f"{name}: no fill for line {line} on its day {day}")
+    if rule.same_close and fills is not None:
         raise ValueError(f"{name}: decided at a close, it cannot trade that day at another price")
     if (rule.days or dated) and (
         len(rule.days) != len(rule.closes) or list(rule.days) != sorted(set(rule.days))
     ):
         raise ValueError(f"{name}: needs its sessions' own days, one a close, rising")
-    return rule._replace(closes=rule.closes.copy())
+    how = rule.how if rule.how is None or fills is None else replace(rule.how, fills=fills.copy())
+    return rule._replace(closes=rule.closes.copy(), decided=rule.decided.copy(), how=how)
+
+
+def _one_rule(name: str, rule: Decided, whole: Decided) -> None:
+    """Refused unless `whole` is the same rule over all its history: what is judged is its last
+    days, on the same closes, decisions, fills and days, traded alike, its warm-up counted on."""
+    before = max(len(whole.closes) - len(rule.closes), 0)
+    ours, theirs = (
+        (one.closes[at:], one.decided[at:], *astuple((one.how or How()).days(slice(at, None))))
+        for one, at in ((rule, 0), (whole, before))
+    )
+    if (
+        not all(np.array_equal(a, b) for a, b in zip(ours, theirs, strict=True))
+        or rule.same_close != whole.same_close
+        or (rule.days and rule.days != whole.days[before:])
+        or rule.warm != max(1, whole.warm - before)
+    ):
+        raise ValueError(f"{name}: its whole history is not the same rule over the days before")
 
 
 def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     """Keep one rule's decisions beside the closes they were made on, and how it `trades`
     (`Decided`'s own names); the rule asked before it is forgotten, so no answer outlives its own
     judging."""
+    if name in THE_FOUR:
+        raise ValueError(f"{name}: one of the four decides for itself and is never registered")
     rule = _sound(name, Decided(closes, decided, **trades))
     if rule.whole is not None:
-        rule = rule._replace(whole=_sound(name + ALL_HISTORY, rule.whole, dated=True))
+        whole = _sound(name + ALL_HISTORY, rule.whole, dated=True)
+        _one_rule(name, rule, whole)
+        rule = rule._replace(whole=whole)
     REGISTERED.clear()
     REGISTERED[name] = rule
     if rule.whole is not None:
