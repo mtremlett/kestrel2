@@ -360,6 +360,23 @@ def failed(folder: Path, why: str) -> None:
     _keep(folder / LOOKS_FAILED, {**_kept(folder / LOOKS_FAILED), "why": why})
 
 
+def orders_readable(client: t212.Client) -> str:
+    """Whether his pending orders may be read, by the answer's code, and how many of each type there
+    are: never a fund, a price or a number of shares. It is asked once the look is over, so its
+    answer changes nothing he is told."""
+    try:
+        kinds = client.pending_kinds()
+    except t212.Refused as err:  # reason: the refusal is the answer asked for
+        code = str(err).removeprefix("Trading 212 answered ").split()[0]
+        if code.isdigit():
+            return f"orders readable: no, code {code}"
+        if "unreachable" in str(err):
+            return "orders readable: not known, no answer"
+        return "orders readable: yes, code 200, but not in the shape the desk knows"
+    said = ", ".join(f"{n} {kind}" for kind, n in sorted(kinds.items())) or "none"
+    return f"orders readable: yes, code 200; {sum(kinds.values())} pending: {said}"
+
+
 def main(home: Path, env: Mapping[str, str]) -> int:
     """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
     now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
@@ -369,9 +386,10 @@ def main(home: Path, env: Mapping[str, str]) -> int:
     except UNREAD as err:  # reason: a count or a message locked never stops the look itself
         sys.stdout.write(f"{LOOKS_FAILED}: {err}\n")
     try:
+        client = t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE))
         unplanned = watch(
             folder,
-            t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)),
+            client,
             lines,
             lambda ln, span: store_bars(home, ln, span, now),
             lambda ln: bars.daily(home / bars.LIVE, ln),
@@ -382,6 +400,7 @@ def main(home: Path, env: Mapping[str, str]) -> int:
         failed(folder, str(err))
         raise
     ended(folder, post, now)
+    sys.stdout.write(orders_readable(client) + "\n")
     return int(unplanned > 0)
 
 

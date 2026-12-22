@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 
 #: a step of the new ladder, and the past faults its tests must each name
@@ -218,7 +220,7 @@ def _tests() -> dict[str, str]:
 
 
 def test_every_past_fault_of_a_ladder_test_is_named_by_a_test_of_the_step_that_catches_it() -> None:
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = rendered(ROOT)
     missing = _unnamed(plan, _tests())
     assert not missing, "a past fault of the ladder is left out:\n" + "\n".join(missing)
 

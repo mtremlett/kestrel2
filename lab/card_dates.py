@@ -4,8 +4,9 @@ A window sits at an anchor, a point between two sessions of the exchange's own c
 -1 is the last one before it, 1 the first on it or after, and there is no 0. It is bought at the
 close of session `from` and sold at the close of session `to`. Sessions are counted on the
 exchange's calendar as planned, never on the data nor on a closing nobody foresaw (a storm, a day
-of mourning): a trade due on such a day is made at the next close there was. So no later day
-changes an answer."""
+of mourning): a trade due on such a day is made at the next close there was. A window that `counts`
+sessions "held" waits one more session for each such day after its anchor, known by then. So no
+later day changes an answer."""
 
 from __future__ import annotations
 
@@ -31,6 +32,17 @@ def _planned(year: int) -> tuple[date, ...]:
     shut, first = venues.RULES["US"](year), date(year, 1, 1)
     days = (first + timedelta(n) for n in range((date(year + 1, 1, 1) - first).days))
     return tuple(day for day in days if day.weekday() < 5 and day not in shut)
+
+
+@cache
+def _sat(year: int) -> frozenset[date]:
+    """The sessions New York held in a year, the days it shut without warning left out."""
+    return frozenset(venues.sessions("US", date(year, 1, 1), date(year, 12, 31)))
+
+
+def _counted(sessions: list[date], anchor: date, by: int) -> date:
+    """The session so many on from the first on or after the anchor, kept inside those given."""
+    return sessions[min(max(0, bisect_left(sessions, anchor) + by), len(sessions) - 1)]
 
 
 def _month_ends(year: int) -> list[date]:
@@ -67,16 +79,19 @@ class Window:
     anchor: str
     first: int  #: where it is bought, counted on from the first session on or after the anchor
     last: int  #: where it is sold, counted alike
+    planned: bool = True  #: counted in planned sessions; else, from the anchor on, in those held
 
     @classmethod
     def parse(cls, raw: Mapping[str, Any]) -> Window:
         """The window a row describes, or a ValueError naming what is wrong with it."""
-        if set(raw) != {"anchor", "from", "to"}:
-            raise ValueError(f"window: takes anchor, from and to, got {sorted(raw)}")
+        if not {"anchor", "from", "to"} <= set(raw) <= {"anchor", "from", "to", "counts"}:
+            raise ValueError(f"window: takes anchor, from, to and counts, got {sorted(raw)}")
+        if (counts := raw.get("counts", "planned")) not in ("planned", "held"):
+            raise ValueError(f"window counts: {counts!r} is neither planned nor held")
         first, last = _session("from", raw["from"]), _session("to", raw["to"])
         if first >= last:
             raise ValueError(f"window: from {raw['from']} is not before to {raw['to']}")
-        window = cls(str(raw["anchor"]), first, last)
+        window = cls(str(raw["anchor"]), first, last, counts == "planned")
         try:
             window._anchors(2023)  # no leap year: a day that every year has
         except ValueError:
@@ -93,17 +108,20 @@ class Window:
 
     def held(self, days: tuple[date, ...]) -> NDArray[np.bool_]:
         """Whether it is held after each day's close. Windows that touch or overlap are held as
-        one; one whose buying close came before the first day is not joined late. A day New York was
-        shut, and a trading day missing from inside the days, are refused by date."""
+        one; one whose buying close came before the first day is not joined late. Counted in
+        sessions `held`, a day shut without warning is one more to wait. A day New York was shut,
+        and a trading day missing from inside the days, are refused by date."""
         years = range(days[0].year - 1, days[-1].year + 2)
         sessions = [day for year in years for day in _planned(year)]
+        sat = sessions if self.planned else [d for d in sessions if d in _sat(d.year)]
         inside, trades = set[date](), set[date]()
         for anchor in (a for year in years for a in self._anchors(year)):
-            after = bisect_left(sessions, anchor)
-            held = sessions[max(0, after + self.first) : max(0, after + self.last) + 1]
-            if held and held[0] >= days[0]:
-                inside.update(held[:-1])
-                trades.update((held[0], held[-1]))
+            bought, sold = (
+                _counted(sat if by >= 0 else sessions, anchor, by) for by in (self.first, self.last)
+            )
+            if bought >= days[0]:
+                inside.update(day for day in days if bought <= day < sold)
+                trades.update((bought, sold))
         opened = set(venues.sessions("US", days[0], days[-1]))
         if wrong := sorted((set(days) - opened) | (trades & opened - set(days))):
             raise ValueError(f"window {self.anchor}: {wrong[0]} is no session, or one not given")
