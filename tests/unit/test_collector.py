@@ -4,6 +4,7 @@ only and are never printed, and a source without a key is skipped, saying which.
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import os
@@ -13,6 +14,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError
 
 import pytest
@@ -272,3 +274,30 @@ def test_the_collector_names_itself_on_the_price_store_while_it_writes_and_clear
     assert collector.run(tmp_path, {"PLANTED_API_KEY": HIDDEN}, NOW, lambda _: b"{}") == 0
     assert seen == [seen[0]] and f"pid {os.getpid()}" in seen[0] and "planted" in seen[0]
     assert bars.holder(file) == "holder unknown"  # its name goes as its write ends
+
+
+def test_a_waiter_refused_while_the_collector_writes_the_history_store_is_told_the_collectors_pid_and_source(  # noqa: E501 - the check is named by the card
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bars, "WAIT", 0.01)
+    file, seen = tmp_path / bars.HISTORY, []
+    fred = next(s for s in collector.SOURCES if s.name == "fred")
+
+    def read(
+        subject: str, answer: Any, day: date
+    ) -> Iterator[collector.Fact]:  # inside the collector's write
+        other = sqlite3.connect(file, timeout=0, isolation_level=None)
+        try:
+            with bars.holding(file, "waiter", lambda: other.execute("BEGIN IMMEDIATE")):
+                seen.append("not refused")
+        except bars.StoreWait as wait:
+            seen.append(str(wait))
+        finally:
+            other.close()
+        return fred.read(subject, answer, day)
+
+    monkeypatch.setattr(collector, "SOURCES", (dataclasses.replace(fred, read=read),))
+    assert collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, NOW, _ask) == 0
+    assert seen and all(f"held by: pid {os.getpid()}" in told for told in seen), seen
+    assert all("source fred" in told and "holder unknown" not in told for told in seen), seen
+    assert not list(tmp_path.glob("*.holder"))  # the collector's tag goes as its write ends
