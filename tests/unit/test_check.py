@@ -589,14 +589,14 @@ def test_a_change_whose_new_tests_all_pass_on_the_old_code_is_not_shipped(
     did: list[list[str]] = []
     with pytest.raises(SystemExit, match="test_a_fee_is_the_same"):
         check.ship(
-            "t",
+            "fix(desk): t",
             ["*"],
             paths,
             "Ticks: x",
             lambda _: 0,
             did.append,
             "b",
-            lambda changed: check.seen_failing(changed, base),
+            lambda title, changed: check.seen_failing(title, changed, base),
         )
     assert did == [], "something was committed or pushed for a refused change"
 
@@ -607,7 +607,7 @@ def test_a_new_test_red_on_the_old_code_ships_and_one_that_pins_the_old_is_named
     """The blind reader is told which new tests prove nothing of the change by themselves."""
     paths, base = _change(tmp_path, PINS + FAILS)
     monkeypatch.setattr(check, "ROOT", tmp_path)
-    (line,) = check.seen_failing(paths, base)
+    (line,) = check.seen_failing("fix: t", paths, base)
     assert "::test_a_fee_is_the_same" in line
     assert "never_under_nothing" not in line
 
@@ -618,5 +618,75 @@ def test_a_change_with_no_code_or_no_new_test_is_asked_nothing(
     """A change of tests alone, or of code alone, has nothing to be seen failing here."""
     paths, base = _change(tmp_path, PINS)
     monkeypatch.setattr(check, "ROOT", tmp_path)
-    assert check.seen_failing(paths[1:], base) == []
-    assert check.seen_failing(paths[:1], base) == []
+    assert check.seen_failing("fix: t", paths[1:], base) == []
+    assert check.seen_failing("fix: t", paths[:1], base) == []
+
+
+CASES = (
+    "import pytest\n\n\n@pytest.mark.parametrize('n', [3, -3])\n"
+    "def test_a_fee_of_each(n: int) -> None:\n    assert fee(n) == max(n, 0)\n"
+)
+
+
+def test_a_test_with_one_case_red_on_the_old_code_counts_as_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fix that adds the failing case to a table of cases is seen failing, not refused."""
+    paths, base = _change(tmp_path, CASES)
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    assert check.seen_failing("fix: t", paths, base) == []
+
+
+def test_a_refactor_whose_tests_pass_on_the_old_code_ships_with_them_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A change of no behaviour has no test that could be red before it."""
+    paths, base = _change(tmp_path, PINS)
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    (line,) = check.seen_failing("refactor(desk): t", paths, base)
+    assert "::test_a_fee_is_the_same" in line
+
+
+def test_a_test_that_hangs_on_the_old_code_is_red_there_and_its_run_is_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fix of a deadlock brings a test that never ends without it: the ship must not wait."""
+    hangs = "def test_a_fee_comes() -> None:\n    while fee(-3) != 0:\n        pass\n"
+    paths, base = _change(tmp_path, hangs)
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    monkeypatch.setattr(check, "OLD_CODE_SECONDS", 5)
+    assert check.never_red(paths, base) == ([], 1)
+
+
+@pytest.mark.parametrize("scene_code", [0, 1])
+def test_the_steps_after_a_retimed_unit_step_still_run(
+    scene_code: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#6698: unit was over its ceiling only for the PC's load, and the scenes were never run."""
+    ran: list[str] = []
+
+    def one(name: str, _: list[str]) -> tuple[str, int, float]:
+        ran.append(name)
+        return name, {"unit": 1, "scenes": scene_code}.get(name, 0), 0.0
+
+    monkeypatch.setattr(check, "run", one)
+    monkeypatch.setattr(check, "scenes", lambda command: one("scenes", command))
+    monkeypatch.setattr(check, "retimed", lambda *_: ["timed alone"])
+    monkeypatch.setattr(check, "RETIMED", [])
+    red = check._check([("lint", ["x"]), ("unit", ["x"]), ("scenes", ["x"])])
+    assert ran == ["lint", "unit", "scenes"]
+    assert bool(red) is bool(scene_code)
+
+
+def test_a_file_run_in_part_is_not_kept_as_passed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One named test of a heavy file passed: the file's other tests were not run."""
+    _small_desk(tmp_path, monkeypatch)
+    report = tmp_path / "r.xml"
+    report.write_text(
+        '<s><testcase classname="tests.unit.test_apart" name="test_a"/></s>', encoding="utf-8"
+    )
+    name = "tests/unit/test_apart.py"
+    assert name in check.keep(report, {})
+    assert name not in check.keep(report, {}, {name})

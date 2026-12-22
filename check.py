@@ -36,7 +36,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -150,7 +150,11 @@ def _imports(file: Path) -> list[str]:
             _KNOWN.update(json.loads(IMPORTS.read_text(encoding="utf-8")))
     if (name := _hash(file)) not in _KNOWN:
         found: list[str] = []
-        for node in ast.walk(ast.parse(file.read_bytes())):
+        try:
+            tree = ast.parse(file.read_bytes())
+        except SyntaxError:  # the format and lint steps say it; here it imports nothing
+            return []
+        for node in ast.walk(tree):
             mods = [a.name for a in node.names] if isinstance(node, ast.Import) else []
             if isinstance(node, ast.ImportFrom) and node.module:
                 mods = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
@@ -200,9 +204,10 @@ def key(path: str, looked: Seen | None = None) -> str:
     return digest.hexdigest()
 
 
-def keep(report: Path, kept: dict[str, str]) -> dict[str, str]:
+def keep(report: Path, kept: dict[str, str], part: Collection[str] = ()) -> dict[str, str]:
     """The files kept after a run: a file whose every case passed is kept under its key; a file
-    with any failure, error or skip is forgotten, so it always runs again."""
+    with any failure, error or skip is forgotten, so it always runs again; one run only in
+    `part` (some of its tests named) is not kept by that run."""
     passed: dict[str, bool] = {}
     for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
         parts = str(case.get("classname", "")).split(".")
@@ -211,7 +216,8 @@ def keep(report: Path, kept: dict[str, str]) -> dict[str, str]:
         passed[name] = passed.get(name, True) and not len(case)
     kept = {f: k for f, k in kept.items() if passed.get(f, True)}
     looked: Seen = {}
-    return kept | {f: key(f, looked) for f, ok in passed.items() if ok and (ROOT / f).is_file()}
+    whole = [f for f, ok in passed.items() if ok and f not in part and (ROOT / f).is_file()]
+    return kept | {f: key(f, looked) for f in whole}
 
 
 def _kept() -> dict[str, str]:
@@ -359,15 +365,15 @@ def ship(
     check: Callable[[list[Step]], int],
     do: Callable[[list[str]], object],
     branch: str,
-    proof: Callable[[list[str]], list[str]] = lambda _: [],
+    proof: Callable[[str, list[str]], list[str]] = lambda *_: [],
 ) -> int:
     """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
     the session's text has no `Ticks:` line (a landing could tick nothing), or the --changed
     check is red; else the changed paths alone are committed, pushed with their errors shown,
     and the pull request opened with its Claim line first, then the session's own text (Ticks,
-    Status, Scoreboard, Decisions). `proof` runs last before the commit: a change whose new tests
-    all pass on main's code is refused there (seen_failing). No label: the runner arms a lane's
-    pull request."""
+    Status, Scoreboard, Decisions). `proof` runs last before the commit: a fix or feature
+    whose new tests all pass on main's code is refused there (seen_failing). No label: the
+    runner arms a lane's pull request."""
     if stray := outside(paths, claim):
         print(f"\nSHIP REFUSED: outside the Claim: {', '.join(stray)}")
         return 1
@@ -378,7 +384,9 @@ def ship(
     if check(ship_steps(paths, _kept())):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED, *proof(paths)]) + "\n"
+    body = (
+        "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED, *proof(title, paths)]) + "\n"
+    )
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
@@ -386,41 +394,63 @@ def ship(
     return 0
 
 
+OLD_CODE_SECONDS = 180  #: the change's new tests on main's code: a hang there is a red
+
+
 def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
     """THE CHANGE'S NEW TESTS, RUN ON THE CODE AS IT WAS (RB-642): those that pass there, and how
     many there are. 12 of 40 findings that sent work back on 22 Dec were a test that cannot fail
     on what it names. The old code is a scratch checkout of `base` with this change's tests/ laid
-    over it; a test that cannot even be collected there is red, as it should be."""
+    over it; a test that cannot even be collected there is red, as it should be, and so is one
+    still running after OLD_CODE_SECONDS. A test of many cases passes only when they all do."""
     code = [p for p in paths if p.endswith(".py") and p.split("/")[0] in PACKAGES]
     if not code or not (named := new_tests(paths, base)):
         return [], 0
-    passed = set()
+    passed, red = set[str](), set[str]()
     with tempfile.TemporaryDirectory(prefix="seen-failing-", ignore_cleanup_errors=True) as made:
         old, report = Path(made) / "old", Path(made) / "report.xml"
-        clone = ["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(old)]
+        plain = ["-c", "core.autocrlf=false"]  # this PC's own setting would change the bytes
+        clone = ["git", "clone", "-q", "--shared", "--no-checkout", *plain, str(ROOT), str(old)]
         subprocess.run(clone, check=True)  # noqa: S603
         subprocess.run(["git", "checkout", "-q", base], cwd=old, check=True)  # noqa: S603, S607
         for path in (p for p in paths if p.startswith("tests/") and (ROOT / p).is_file()):
             (old / path).parent.mkdir(parents=True, exist_ok=True)
             (old / path).write_bytes((ROOT / path).read_bytes())
         command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", f"--junitxml={report}"]
-        subprocess.run([*command, *named], cwd=old, check=False, capture_output=True)  # noqa: S603
+        if not _ended([*command, *named], old, OLD_CODE_SECONDS):
+            return [], len(named)
         for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
-            if not len(case):
-                file = str(case.get("classname", "")).replace(".", "/") + ".py"
-                passed.add(f"{file}::{str(case.get('name')).partition('[')[0]}")
-    return [n for n in named if n in passed], len(named)
+            file = str(case.get("classname", "")).replace(".", "/") + ".py"
+            (red if len(case) else passed).add(f"{file}::{str(case.get('name')).partition('[')[0]}")
+    return [n for n in named if n in passed - red], len(named)
 
 
-def seen_failing(paths: list[str], base: str) -> list[str]:
+def _ended(command: list[str], cwd: Path, seconds: float) -> bool:
+    """Whether a command came to its own end in that time; past it, it and all under it stop."""
+    quiet = subprocess.DEVNULL
+    with subprocess.Popen(command, cwd=cwd, stdout=quiet, stderr=quiet) as child:  # noqa: S603
+        try:
+            child.wait(seconds)
+        except subprocess.TimeoutExpired:
+            if sys.platform == "win32":
+                tree = ["taskkill", "/F", "/T", "/PID", str(child.pid)]  # noqa: S607
+                subprocess.run(tree, check=False, capture_output=True)  # noqa: S603
+            child.kill()
+            return False
+    return True
+
+
+def seen_failing(title: str, paths: list[str], base: str) -> list[str]:
     """The line for the pull request naming each new test that passes on the old code too, for
-    the blind reader; SystemExit when the change's new tests ALL pass there: none can show it."""
+    the blind reader; SystemExit when a fix's or a feature's new tests ALL pass there: none can
+    show it. Any other change (a refactor, a deletion) alters no behaviour, so its tests should
+    pass there: they are named, never refused."""
     idle, count = never_red(paths, base)
-    if count and len(idle) == count:
+    if count and len(idle) == count and title.startswith(("fix", "feat")):
         raise SystemExit(
             "\nSHIP REFUSED: every new or changed unit test passes on main's code too, so none "
             f"can fail on what this change does: {', '.join(idle)}. Write the one that is red "
-            "without the change (RB-642)."
+            "without the change (RB-642); a change of no behaviour is titled refactor, not fix."
         )
     said = f"Pass on main's code too (they pin what stays, not what changed): {', '.join(idle)}"
     return [said] if idle else []
@@ -447,12 +477,13 @@ def tidy(paths: list[str]) -> None:
             subprocess.run([sys.executable, "-m", "ruff", *tool, *code], cwd=ROOT, check=False)  # noqa: S603
 
 
-def _proof(paths: list[str]) -> list[str]:
-    return seen_failing(paths, _git("merge-base", "origin/main", "HEAD")[0])
+def _proof(title: str, paths: list[str]) -> list[str]:
+    return seen_failing(title, paths, _git("merge-base", "origin/main", "HEAD")[0])
 
 
 def _check(steps: list[Step]) -> int:
-    """The --changed check; red only on the unit step's time ceiling, each case is timed alone."""
+    """The --changed check; red only on the unit step's time ceiling, each case is timed alone,
+    and once they pass, the steps that stood after it are run: none is shipped unrun."""
     results: list[tuple[str, int, float]] = []
     _until_red(steps, results)
     red = _report(results)
@@ -461,7 +492,8 @@ def _check(steps: list[Step]) -> int:
         lines = retimed(SAID.get("unit", ""), _alone, float(budget["max_seconds_per_unit_test"]))
         RETIMED.extend(lines or [])
         print(*(lines or ["  a ceiling case was over alone too, or another test failed"]), sep="\n")
-        return 0 if lines else red
+        after = [name for name, _ in steps].index("unit") + 1
+        return _check(steps[after:]) if lines and steps[after:] else 0 if lines else red
     return red
 
 
@@ -663,8 +695,9 @@ def run(name: str, command: list[str]) -> tuple[str, int, float]:
     remembered = command[: len(CHANGED_UNIT)] == CHANGED_UNIT
     tool = [*tool, f"--junitxml={report}"] if remembered else tool
     result = subprocess.run(tool, cwd=ROOT, check=False, capture_output=shown, text=shown)  # noqa: S603
+    part = {a.partition("::")[0] for a in command if "::" in a}
     if remembered and report.is_file():
-        PASSED.write_text(json.dumps(keep(report, _kept())), encoding="utf-8")
+        PASSED.write_text(json.dumps(keep(report, _kept(), part)), encoding="utf-8")
         report.unlink()
     if shown:
         print(result.stdout, result.stderr, sep="\n")
