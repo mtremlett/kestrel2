@@ -79,7 +79,7 @@ def _collect(root: Path, source: str, line: Line, told: str) -> tuple[date, int]
     one = next(s for s in collector.SOURCES if s.name == source)
     for n in range(3 * len(LINES)):
         now = datetime(2026, 9, 1, 22, tzinfo=UTC) + timedelta(days=n)
-        day = collector._last_session(now)
+        day = collector._ended(one.venue, now)[0]
         subjects = {subject for subject, _ in one.asks("k", day)}
         if subjects & {line.symbol, "grouped"}:
             break

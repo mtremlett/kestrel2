@@ -8,6 +8,7 @@ import dataclasses
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 from collections.abc import Iterator
@@ -21,13 +22,15 @@ import pytest
 
 from desk import bars, collector
 
-NOW = datetime(2026, 11, 16, 22, 15, tzinfo=UTC)  #: a Monday evening: the day asked is Friday
+NOW = datetime(
+    2026, 11, 16, 22, 15, tzinfo=UTC
+)  #: a Monday evening: its close and Friday's are asked
 HIDDEN = "hidden123"
 ANSWERS = {
     "api.massive.com": {"results": [{"T": "AAPL", "c": 190.5}, {"T": "ZZZZ", "c": 1}]},
-    "api.tiingo.com": [{"date": "2026-11-13T00:00:00.000Z", "close": 190.4}],
-    "eodhd.com": [{"date": "2026-11-13", "close": 51.2}],
-    "alphavantage.co": {"Time Series (Daily)": {"2026-11-13": {"4. close": "52.3"}}},
+    "api.tiingo.com": [{"date": "DAYT00:00:00.000Z", "close": 190.4}],
+    "eodhd.com": [{"date": "DAY", "close": 51.2}],
+    "alphavantage.co": {"Time Series (Daily)": {"2026-11-16": {"4. close": "52.3"}}},
     "api.stlouisfed.org": {"observations": [{"date": "2026-11-13", "value": "4.1"}]},
     "api.bls.gov": {
         "Results": {"series": [{"data": [{"year": "2026", "period": "M10", "value": "3"}]}]}
@@ -55,7 +58,9 @@ def _ask(address: str) -> bytes:
             "ZZZZ,Z,2026-11-19",
         )
         return "\n".join(rows).encode()
-    return json.dumps(next(a for host, a in ANSWERS.items() if host in address)).encode()
+    body = json.dumps(next(a for host, a in ANSWERS.items() if host in address))
+    day = re.search(r"\d{4}-\d\d-\d\d", address)  # a price is told for the day asked
+    return body.replace("DAY", day[0] if day else "").encode()
 
 
 def _held(root: Path) -> dict[tuple[str, str], list[tuple[str, str]]]:
@@ -76,12 +81,13 @@ def test_one_run_writes_the_four_kinds_and_never_prints_a_key(
     assert collector.run(tmp_path, env, NOW, _ask) == 0
     assert collector.run(tmp_path, env, NOW, _ask) == 0  # again: nothing is written twice
     held = _held(tmp_path)
-    assert held[("price", "AAPL")] == [("2026-11-13", "190.5"), ("2026-11-13", "190.4")]
+    asked = [("2026-11-13", "190.5"), ("2026-11-16", "190.5")]  # Massive's two, then Tiingo's
+    assert held[("price", "AAPL")] == asked + [("2026-11-13", "190.4"), ("2026-11-16", "190.4")]
     assert ("price", "ZZZZ") not in held  # a ticker the desk holds no line for
-    audited = collector.LONDON[datetime(2026, 11, 13).toordinal() % len(collector.LONDON)]
-    assert held[("price", audited)] == [("2026-11-13", "51.2")]  # the day's London line
-    second = collector.LONDON[(datetime(2026, 11, 13).toordinal() + 1) % len(collector.LONDON)]
-    assert held[("price", second)] == [("2026-11-13", "52.3")]  # and the turn after it
+    audited = collector.LONDON[NOW.toordinal() % len(collector.LONDON)]
+    assert held[("price", audited)] == [("2026-11-16", "51.2")]  # the day's London line
+    second = collector.LONDON[(NOW.toordinal() + 1) % len(collector.LONDON)]
+    assert held[("price", second)] == [("2026-11-16", "52.3")]  # and the turn after it
     assert held[("macro", "DGS10")] == [("2026-11-13", "4.1")]
     assert held[("macro", "UNRATE")] == [("2026-11-13", "4.1")]
     assert held[("macro", "LNS14000000")] == [("2026-10", "3")]
@@ -135,7 +141,7 @@ def test_a_refusal_is_named_by_status_and_the_rest_is_kept_but_all_refusing_is_a
     err = capsys.readouterr().err
     assert "marketaux: HTTP 401" in err and HIDDEN not in err
     assert ("price", "AAPL") in _held(tmp_path)
-    assert collector.run(tmp_path, env, NOW, _refuse) == 1
+    assert collector.run(tmp_path, env, NOW + timedelta(days=1), _refuse) == 1
     err = capsys.readouterr().err
     assert "tiingo: HTTP 401" in err and "fred: HTTP 401" in err
 
@@ -272,7 +278,7 @@ def test_the_collector_names_itself_on_the_price_store_while_it_writes_and_clear
     )
     monkeypatch.setattr(collector, "SOURCES", (planted,))
     assert collector.run(tmp_path, {"PLANTED_API_KEY": HIDDEN}, NOW, lambda _: b"{}") == 0
-    assert seen == [seen[0]] and f"pid {os.getpid()}" in seen[0] and "planted" in seen[0]
+    assert seen == [seen[0]] * 2 and f"pid {os.getpid()}" in seen[0] and "planted" in seen[0]
     assert bars.holder(file) == "holder unknown"  # its name goes as its write ends
 
 
