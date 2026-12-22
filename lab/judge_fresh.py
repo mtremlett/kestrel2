@@ -45,14 +45,10 @@ class Fresh:
     def __init__(self, path: Path, now: datetime) -> None:
         self.now = now
         self._read = cache(partial(self._held, partial(bars.total_return, path)))
-        self._raw = cache(partial(self._held, partial(bars.daily, path)))
+        self.traded = cache(partial(self._held, partial(bars.daily, path)))
 
     def __call__(self, line: Line) -> Sequence[Bar]:
         return self._read(line)
-
-    def traded(self, line: Line) -> Sequence[Bar]:
-        """The line's bars as traded, dividends never added back."""
-        return self._raw(line)
 
     def _held(self, served: Door, line: Line) -> Sequence[Bar]:
         until = last_session(line, self.now)

@@ -230,12 +230,12 @@ def test_a_bad_years_no_halves_the_size_and_the_shares_are_never_rounded_up(
     assert fund.symbol == "GLD" and 0 < half == whole / 2 < 1
     for size, most in ((whole, whole), (half, whole / 2)):
         #: a passed card's own size, small enough to stand under the desk's own room for a line
-        own = judge_ticket.Own(True, LAST, "next_open", ((fund, bar, size / 10),))
+        own = judge_ticket.Own(True, "next_open", ((fund, bar, size / 10),))
         (order,) = judge_ticket.card_buys("g1", own, home / ROOT, RATES["USD"])
         room = CAPITAL * most / 10
         assert order.quantity * bar.close * RATES["USD"] <= room
         assert (order.quantity + 2) * bar.close * RATES["USD"] > room - 200  #: nor needlessly under
-    tiny = judge_ticket.Own(False, LAST, "next_open", ((fund, bar, Decimal("0.0001")),))
+    tiny = judge_ticket.Own(False, "next_open", ((fund, bar, Decimal("0.0001")),))
     with pytest.raises(Refused, match="one share costs more than the room"):
         judge_ticket.card_buys("g1", tiny, home, RATES["USD"])
 

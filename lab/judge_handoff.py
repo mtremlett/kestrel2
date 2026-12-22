@@ -101,7 +101,7 @@ def _cards(
     of it is sold for want of a price, nor bought. No buy is made with no `fx`."""
     rows, refused = list[dict[str, object]](), list[str]()
     for name, answer in answers.items():
-        own: dict[str, object] = {"fill": "", "parts": {}}
+        fill, parts, whole = "", dict[str, str](), False
         try:
             got = judge_ticket.card(name, door, data, now)
             if strange := [f.symbol for f, _, _ in got.parts if f.symbol not in TWIN]:
@@ -112,18 +112,17 @@ def _cards(
             refused.append(str(why))
             if not (lines := _last_handed(data / ROOT, name)):
                 continue
-            tier, judged = tickets.TIERS[1], tickets.DOLLARS
         except (ValueError, Refused) as why:
             refused.append(str(why))
             continue
         else:
             parts = {TWIN[fund.symbol]: str(part) for fund, _, part in got.parts}
-            own, lines = {"fill": got.fill, "parts": parts}, list(parts)
-            tier = tickets.TIERS[not got.whole]
-            judged = _judged(name, (name,) if got.whole else ())
-        judged += "" if tier == tickets.TIERS[0] else f"; {judge_bench.BENCH_LABEL}"
-        row = {"strategy": name, "tier": tier, "symbols": lines, "answer": answer}
-        rows.append(row | {"judged": judged, "own": own})
+            fill, lines, whole = got.fill, list(parts), got.whole
+        judged = _judged(name, [name] * whole) + f"; {judge_bench.BENCH_LABEL}" * (not whole)
+        row = {"strategy": name, "tier": tickets.TIERS[not whole], "symbols": lines}
+        rows.append(
+            row | {"answer": answer, "judged": judged, "own": {"fill": fill, "parts": parts}}
+        )
     return rows, refused
 
 
