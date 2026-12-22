@@ -552,7 +552,9 @@ def nightly(
 
 def import_history(data: Path, day: date) -> str:
     """The yardsticks' and reference lines' sessions missing from the history database, named."""
-    return universe_history.run(data / bars.LIVE, (*YARDSTICKS, *REFERENCE), day)
+    return universe_history.run(
+        data / bars.LIVE, (*YARDSTICKS, *REFERENCE), day, [*YARDSTICKS, *REFERENCE, *BROADS]
+    )
 
 
 if __name__ == "__main__":

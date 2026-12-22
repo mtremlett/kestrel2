@@ -41,3 +41,26 @@ def test_go_flat_halts_buying_on_a_step_whose_ledger_or_drill_fails_and_sells_no
     assert goflat.called(tmp_path), "the flag is there and buying is not halted"
     assert cancel.called, "the working buys were not cancelled"
     assert not sale.called, "a sale went on a step whose ledger or drill had failed"
+
+
+def test_go_flat_halts_buying_on_a_step_whose_listings_cannot_be_read_and_sells_nothing_on_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A listing that cannot be read still leaves go flat's halt called: buying halted, the
+    working buys cancelled, nothing sold, and the listing's own error raised."""
+    ready = gateway.Known(gateway.State.READY, "ready")
+    monkeypatch.setattr(gateway, "known", Mock(return_value=ready))
+    monkeypatch.setattr(running, "_listed", Mock(side_effect=OSError("listings not read")))
+    cancel, sale = Mock(return_value=()), Mock()
+    monkeypatch.setattr(placing.Paper, "cancel", cancel)
+    monkeypatch.setattr(book, "send", sale)
+    desk = _desk(tmp_path)[0]
+    book._record(tmp_path, [Fill("e1", "20261112-r-IITU", "IITU", 3, Decimal(36), MON.date())])
+    (tmp_path / goflat.FLAG).touch()
+
+    with pytest.raises(OSError, match="listings not read"):  # the fault is still the step's own
+        running.step(desk, MON)
+
+    assert goflat.called(tmp_path), "the flag is there and buying is not halted"
+    assert cancel.called, "the working buys were not cancelled"
+    assert not sale.called, "a sale went on a step whose listings could not be read"

@@ -25,7 +25,7 @@ RULE, OTHER = "donchian_channel_breakout", "ema_cross"
 Door = Callable[[Line], Sequence[Bar]]
 #: days in fifty held in the one fund that rises: luck under its trial floor, short of its own
 #: mark, between the two marks, and over both
-NONE, SHORT, BETWEEN, OVER = 25, 35, 45, 50
+NONE, SHORT, BETWEEN, OVER = 20, 30, 45, 50
 
 
 @pytest.fixture(scope="module")

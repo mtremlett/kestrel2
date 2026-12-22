@@ -447,8 +447,8 @@ def _touched(
     since: date,
 ) -> bool:
     """Whether a line unlike the broker's is the side's: it holds it, has filled it since its
-    opening, or sent an order for it since then that the book may never have heard filled. A line
-    only the broker holds, which no side ordered, is no side's."""
+    opening, or an order of its since then may have reached the broker, its fill never heard
+    (book.reached). A line only the broker holds, which no side's order reached, is no side's."""
     shares = book.own(root, book.positions(root), on)
     if any(
         f.symbol in unlike and side is on and (f.day > since or f.symbol in shares)
@@ -460,8 +460,10 @@ def _touched(
         for line, bars in archive.items()
         if upto(bars, since)
     }
+    went = book.reached(root)
     return any(
         x.symbol in unlike
+        and x.order_id in went
         and x.strategy != "stranger"  #: the sale of a stray, never what made it
         and book.side_of(x.order_id) is on
         and x.session >= opened.get(x.symbol, since)

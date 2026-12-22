@@ -70,15 +70,21 @@ def test_each_order_sent_keeps_once_how_its_size_came_to_be(tmp_path: Path) -> N
     """SIZ-01: the breakdown of a size is kept beside the order, once however often it is asked."""
     broker = Pretend(WEEK, {})
     broker.open(MON)
-    _send(tmp_path, broker)
-    _send(tmp_path, broker)
+    [_send(tmp_path, broker) for _ in range(2)]
     with (tmp_path / "sizes.csv").open(newline="", encoding="utf-8") as rows:
         (row,) = csv.DictReader(rows)
-    order = Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))
-    assert (row["order_id"], row["shares"]) == ("o-1", "10")
-    assert [Decimal(row[n]) for n in ("price", "rate", "stop")] == [50, 1, 45]
-    assert Decimal(row["cost"]) == orders.pennies(orders.cost(order))
-    assert Decimal(row["at_risk"]) == 50
+    cost = orders.pennies(orders.cost(Order("o-1", A, 10, *map(Decimal, (50, 1, 45)))))
+    assert row.pop("order_id") == "o-1" and Decimal(row.pop("cost")) == cost
+    assert [Decimal(v) for v in row.values()] == [10, 50, 1, 45, 50, 50]  #: ... at_risk, counted
+
+
+def test_a_buys_size_row_keeps_the_live_price_its_shares_were_counted_at(tmp_path: Path) -> None:
+    """R-RUNNER-535: a size row keeps the dearer of signal and live price it was counted at."""
+    for n, m in (("o-1", Decimal("50.03")), ("o-2", Decimal("49.9")), ("o-3", None)):
+        book_parts2.keep_size(tmp_path, Order(n, A, 10, *map(Decimal, (50, 1, 45)), market=m))
+    with (tmp_path / book_parts2.SIZE_FILE).open(newline="", encoding="utf-8") as kept:
+        counted = {row["order_id"]: row["counted"] for row in csv.DictReader(kept)}
+    assert counted == {"o-1": "50.03", "o-2": "50", "o-3": "50"}
 
 
 def test_the_book_is_every_fill_the_broker_made_and_the_gate_reads_it(tmp_path: Path) -> None:

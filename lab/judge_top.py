@@ -1,0 +1,229 @@
+"""judge_top - THE BEST FIVE OF EACH MARKET WEATHER, `python -m lab.judge_top` (RB-384, his 21 Dec
+words in docs/DECISIONS.md): who is in, who entered or left since the last run, each one's rungs and
+figures, and its paper result so far.
+
+The weather is the desk's own first layer (`lab.weather.trend`: US shares over their
+200-day mean, or not, a day under the label known at the close before it). The weather now, which
+says whose turn it is, is read at the last finished session (`judge_fresh`); every figure stays on
+the board's own frozen prices. A strategy is ranked in a
+weather by its own luck figure there: its own daily book over that weather's days alone. Luck under
+its mark keeps nobody out, a figure at or under nothing does. `NEVER_WAIVED`: survival,
+crash and costs, and the market rung, for a strategy that only rides the market clears the other
+three (measured, DECISIONS); nor an UNPROVEN answer, one of another ladder, or one with a rung
+unanswered. Fewer than five eligible are fewer than five. Each run adds one row to `TOP_KEPT` with
+every strategy's figures or the reason it is out, and no row is ever changed. Nothing here sends."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from desk import book
+from desk.command import ROOT
+from desk.lines import TAG, TRADED, Line
+from desk.orders import strategy_of
+from desk.store import Bar
+from lab import (
+    history_bars,
+    judge_board,
+    judge_catalogue,
+    judge_counted,
+    judge_final,
+    judge_fresh,
+    judge_luck,
+    judge_results,
+    judge_strategies,
+    judge_trial,
+    weather,
+)
+from lab.judge_holdings import Holdings
+
+TOP_KEPT = Path("judge", "top_five.jsonl")  #: a row a run, under KESTREL2_DATA
+PLACES, NEAREST = 5, 10  #: the places a weather has; the strategies told as nearest to one
+WEATHERS = (weather.UP, weather.DOWN)
+NEVER_WAIVED = (
+    "survival",
+    "crash",
+    "costs",
+    "market",
+)  #: a refusal by one of these is never waived
+Door = Callable[[Line], Sequence[Bar]]
+Figures = Mapping[str, float]  #: a weather -> the strategy's own luck figure in it
+
+
+def why_out(row: Mapping[str, Any]) -> str:
+    """Why an answer of the ladder as it is now may not be ranked; "" when it may."""
+    rungs = row["rungs"]
+    if row["verdict"] == judge_final.Verdict.UNPROVEN.value:
+        return "UNPROVEN"
+    if unsaid := sorted(set(judge_counted.landed()) - set(rungs)):
+        return f"no full answer: {', '.join(unsaid)}"
+    refused = [name for name in NEVER_WAIVED if not rungs[name][0]]
+    return f"refused by {', '.join(refused)}" if refused else ""
+
+
+def best(ranked: Mapping[str, Figures]) -> dict[str, list[str]]:
+    """Each weather's best by its own figure there, above nothing, never more than `PLACES`."""
+    out = {}
+    for name in WEATHERS:
+        here = sorted((-f[name], who) for who, f in ranked.items() if f.get(name, 0.0) > 0)
+        out[name] = [who for _, who in here[:PLACES]]
+    return out
+
+
+def _funds(door: Door) -> tuple[list[Line], list[list[Bar]]]:
+    """The board's funds with their dividends in, from the last one's first day, whole."""
+    lines = [replace(fund, symbol=fund.symbol + TAG) for fund in judge_board.funds()]
+    read = [list(door(line)) for line in lines]
+    start = max(bars[0].day for bars in read)
+    whole = [[b for b in bars if b.day >= start] for bars in read]
+    if any([b.day for b in bars] != [b.day for b in whole[0]] for bars in whole):
+        raise ValueError("no ranking: a fund lacks a session another has")
+    return lines, whole
+
+
+def in_weather(h: Holdings, labels: Sequence[str | None]) -> dict[str, float]:
+    """The strategy's own luck figure over each weather's days; one with none has none."""
+    own, _ = h.own_book()
+    held, out = np.array(own.held), {}
+    changed = np.append(held[:1].any(), (held[1:] != held[:-1]).any(axis=1))
+    for name in WEATHERS:
+        on = np.array([label == name for label in labels])
+        part = replace(own, returns=own.returns[on])
+        got = judge_luck.read(part, 0.0, int(changed[on].sum()), judge_trial.OWN_MARK)
+        if isinstance(got, judge_luck.Read):
+            out[name] = round(got.figure, 6)
+    return out
+
+
+def ranked(
+    names: Iterable[str], door: Door, labels_of: Callable[[Sequence[Bar]], Mapping[date, str]]
+) -> tuple[date, str, dict[str, dict[str, float]]]:
+    """The last session, its weather, and each named strategy's figure in each weather."""
+    lines, whole = _funds(door)
+    days = tuple(b.day for b in whole[0])
+    said = labels_of(whole[0])
+    before = [None, *(said[day] for day in days[:-1])]  #: known at the close before the day
+    closes = judge_board._whole({ln.symbol: b for ln, b in zip(lines, whole, strict=True)}, lines)
+    out = {}
+    for name in names:
+        if name not in judge_strategies.THE_FOUR:
+            judge_strategies.register(name, closes, judge_catalogue.decided(name, whole))
+        out[name] = in_weather(Holdings(name, closes, days), before)
+    return days[-1], said[days[-1]], out
+
+
+def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dict[str, Any]:
+    """One run: the answers kept in `data` ranked on `door`'s prices, and the run's one row added;
+    the row. Its day and the weather now are the last of `fresh`, when given."""
+    sound = judge_trial.sound(data)
+    out = {name: why_out(row) for name, row in sound.items()}
+    stale = "no full answer of the ladder as it is now, counted"
+    out |= {name: stale for name in judge_results.newest(data) if name not in sound}
+    day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)
+    if fresh:
+        shares = judge_board.funds()[0]
+        said = weather.trend(fresh(replace(shares, symbol=shares.symbol + TAG)))
+        day = max(said)
+        now = said[day]
+    row = {
+        "at": at.isoformat(),
+        "day": day.isoformat(),
+        "weather": now,
+        "ladder": judge_counted.mark(),
+        "in": best(figures),
+        "figures": figures,
+        "out": {name: why for name, why in sorted(out.items()) if why},
+    }
+    path = data / TOP_KEPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as kept:
+        kept.write(json.dumps(row) + "\n")
+    return row
+
+
+def on_trial(data: Path, day: date) -> tuple[str, ...]:
+    """Who the newest run put in for the weather at `day`'s close: none unless that run read `day`,
+    and none whose newest answer may no longer be ranked."""
+    last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
+    if last.get("day") != day.isoformat():
+        return ()
+    row: Any = last
+    sound = judge_trial.sound(data)
+    places = row["in"].get(row["weather"], [])
+    return tuple(name for name in places if name in sound and not why_out(sound[name]))
+
+
+def paper(root: Path, name: str) -> str:
+    """The strategy's paper result so far on the desk's own ledger, after every cost."""
+    said = name.replace("-", " ")  #: as its order's id carries it
+    bought = [f for f in book.fills(root) if strategy_of(f.order_id) == said]
+    if not bought:
+        return "paper result: no fill yet"
+    trips = [t for t in book.round_trips(root, TRADED) if strategy_of(t.buy.order_id) == said]
+    made = sum((t.profit for t in trips), Decimal(0))
+    return f"paper result: {made:+.2f} pounds after costs on {len(trips)} closed trades"
+
+
+def _near(row: Mapping[str, Any]) -> tuple[int, float]:
+    """Nearest first: the fewest hard stops refusing, then the highest luck figure."""
+    figure = row["rungs"].get(judge_final.LUCK, [False, None])[1]
+    refused = sum(not row["rungs"].get(name, [False])[0] for name in NEVER_WAIVED)
+    return refused, -(figure if figure is not None else float("-inf"))
+
+
+def _nearest(rows: Mapping[str, Mapping[str, Any]], out: Mapping[str, str]) -> list[str]:
+    """The ten nearest of those out, each with its luck figure and why it is out."""
+    told = []
+    for name in sorted((n for n in rows if n in out), key=lambda n: _near(rows[n]))[:NEAREST]:
+        rungs = rows[name]["rungs"]
+        figure = rungs.get(judge_final.LUCK, [False, None])[1]
+        stops = [s for s in NEVER_WAIVED if not rungs.get(s, [False])[0]]
+        luck = "none" if figure is None else f"{figure:.2f}"
+        told.append(
+            f"  {name}: luck {luck}; stopped by {', '.join(stops) or 'no rung'}; {out[name]}"
+        )
+    return told
+
+
+def told(
+    row: Mapping[str, Any], last: Mapping[str, Any], data: Path, root: Path
+) -> tuple[str, ...]:
+    """The nightly note: each weather's five, who came and went, then the nearest to a place."""
+    rows, said = judge_results.newest(data), []
+    for name in WEATHERS:
+        now, was = row["in"][name], last.get("in", {}).get(name, [])
+        here = "the weather now" if name == row["weather"] else "not the weather now"
+        said.append(f"{name.upper()} ({here}): {len(now)} of {PLACES} places taken")
+        for who in now:
+            figure = row["figures"][who][name]
+            said.append(f"  {who}: own luck in {name} {figure:.2f}; {paper(root, who)}")
+            said.append(f"    {judge_results.line(rows[who])}")
+        said.append(f"  entered: {', '.join(n for n in now if n not in was) or 'none'}")
+        said.append(f"  left: {', '.join(n for n in was if n not in now) or 'none'}")
+    head = f"BEST FIVE A WEATHER, prices to {row['day']}, one share a line, paper only"
+    head += judge_counted.standing(data).words()
+    return head, *said, "NEAREST TO A PLACE:", *_nearest(rows, row["out"])
+
+
+def main(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> int:
+    """Rank, keep the run and print the note."""
+    last = (judge_final._rows(data / TOP_KEPT) or [{}])[-1]
+    row = rank(data, door, at, fresh)
+    sys.stdout.write("\n".join(told(row, last, data, data / ROOT)) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    home = Path(os.environ["KESTREL2_DATA"])
+    at = datetime.now(UTC)
+    raise SystemExit(main(home, history_bars.reader(home), at, judge_fresh.reader(home, at)))

@@ -61,12 +61,8 @@ from desk.book_parts import (
     retry_id,
     switch,
 )
-from desk.book_parts import (
-    rates_kept as rates_kept,
-)
-from desk.book_parts import (
-    unless_killed as _unless_killed,
-)
+from desk.book_parts import rates_kept as rates_kept
+from desk.book_parts import unless_killed as _unless_killed
 from desk.book_parts2 import (
     COLUMNS,
     LEDGER,
@@ -85,15 +81,7 @@ from desk.book_parts2 import (
 from desk.broker import Broker, Crash, Disconnected, Report
 from desk.halt import Blocker, Stopped
 from desk.lines import TRADED, Line
-from desk.orders import (
-    Order,
-    Refused,
-    Sale,
-    Settings,
-    gapped,
-    gate,
-    stop_under,
-)
+from desk.orders import Order, Refused, Sale, Settings, gapped, gate, stop_under
 from desk.risk import Exposure, Standing
 from desk.rollup import Candle
 from desk.store import Bar
@@ -243,6 +231,7 @@ def send(
     standing: Standing | None = None,
     exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
+    traded: Decimal | None = None,
 ) -> Sent:
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it
     twice; if it never received it, gate it and send it. Fills are recorded, a buy's stop rests
@@ -255,10 +244,13 @@ def send(
     lines, and, given the pounds controlled per underlying (exposure), one past its market's cap,
     and given the daily returns of the line and the lines held (moves), one correlated with a
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
-    lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
+    lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d)). Given the
+    pounds the line traded (orders.traded_value; 0 when none is known), a buy over LIQUIDITY of
+    them is refused, never a sale; None, a drill's or an order test's, checks nothing."""
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
-        order, report = _cleared(root, broker, order, settings, standing, exposure, moves, judged)
+        limits = standing, exposure, moves, traded
+        order, report = _cleared(root, broker, order, settings, *limits, judged)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
@@ -284,6 +276,7 @@ def _cleared(
     standing: Standing | None,
     exposure: Exposure | None,
     moves: Mapping[str, tuple[float, ...]] | None,
+    traded: Decimal | None,
     judged: Callable[[Path, Broker], None],
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
@@ -301,7 +294,7 @@ def _cleared(
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
-            gate(order, settings, {**mine, **below}, standing, exposure, moves, at_risk=risk)
+            gate(order, settings, {**mine, **below}, standing, exposure, moves, traded, risk)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
@@ -571,15 +564,25 @@ def chain(root: Path, made: Link, answer: Sent) -> Link:
     return _keep(root, replace(made, filled=answer.filled, asked=answer.asked, blocker=blocker))
 
 
+def links(root: Path) -> Iterator[Link]:
+    """Every line of the story, oldest first."""
+    if (root / STORY).exists():
+        with (root / STORY).open(newline="", encoding="utf-8") as kept:
+            for r in csv.reader(kept):
+                sees, read = date.fromisoformat(r[3]), date.fromisoformat(r[4])
+                yield Link(r[0], r[1], r[2], sees, read, Decimal(r[5]), int(r[6]), int(r[7]), r[8])
+
+
 def chains(root: Path) -> Iterator[Link]:
     """The chains kept, one per order id, in the order first kept, each as last written."""
-    if not (root / STORY).exists():
-        return
-    last: dict[str, Link] = {}
-    with (root / STORY).open(newline="", encoding="utf-8") as kept:
-        for r in csv.reader(kept):
-            sees, read = date.fromisoformat(r[3]), date.fromisoformat(r[4])
-            last[r[0]] = Link(
-                r[0], r[1], r[2], sees, read, Decimal(r[5]), int(r[6]), int(r[7]), r[8]
-            )
-    yield from last.values()
+    yield from {x.order_id: x for x in links(root)}.values()
+
+
+def reached(root: Path) -> set[str]:
+    """The orders that MAY HAVE REACHED THE BROKER: one its door answered, or a send never answered.
+    One the desk itself refused at every asking never left it (RB-370)."""
+    asked, went = Counter[str](), set[str]()
+    for x in links(root):
+        asked[x.order_id] += 1 if x.blocker == SENDING else -1
+        went |= {x.order_id} if x.blocker in ("", Blocker.BROKER.name) else set()
+    return went | {name for name, unanswered in asked.items() if unanswered > 0}

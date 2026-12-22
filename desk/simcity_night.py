@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Callable, Mapping, Sequence
+import re
+from collections.abc import Mapping, Sequence
 from contextlib import redirect_stdout, suppress
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from io import StringIO
@@ -18,11 +19,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from desk import book, kill, orders, venues
-from desk.broker import Fault, Pretend, Report
+from desk.broker import Fault
 from desk.day_parts import Clause
-from desk.halt import Stopped
 from desk.lines import Line
-from desk.orders import Order, Sale, Settings, pennies
+from desk.orders import pennies
 from desk.store import Bar
 
 if TYPE_CHECKING:
@@ -34,6 +34,9 @@ MONTH = 20  #: sessions of a line's that stay together, in their saved order, in
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 NIGHTS_KEPT = 30  #: nights of rows kept
+DEEP_NIGHT = re.compile(
+    r"SIMCITY (?:GREEN|RED), (\S+) (\S+) UTC\. .*?lived (\d+) seeded .*?Full: seeds (\d+)-(\d+) of"
+)
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,9 @@ class Finding:
 
     count: int
     first: int | None
+    by_world: Mapping[int, int] = field(
+        default_factory=dict, compare=False
+    )  #: its count in each world
 
 
 @dataclass(frozen=True)
@@ -52,6 +58,14 @@ class Past:
     worlds: int
     verdict: str | None
     rows: Mapping[str, int]
+    seeds: str = ""  #: its worlds by number; "" on a night kept before they were said
+    unexplained: Sequence[str] | None = None  #: rows a red night left, still seen; None: not said
+    by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
+
+    def ran(self, world: int) -> bool:
+        """Whether this night lived that world, by the range its seeds name."""
+        found = re.fullmatch(r"range\((\d+), (\d+)\)", self.seeds)
+        return found is not None and int(found[1]) <= world < int(found[2])
 
 
 def past(root: Path) -> list[Past]:
@@ -60,7 +74,26 @@ def past(root: Path) -> list[Past]:
     if not path.exists():
         return []
     kept = json.loads(path.read_text("utf-8"))  # bounded: the last NIGHTS_KEPT nights only
-    return [Past(**night) for night in kept]
+    nights = [Past(**night) for night in kept]
+    for n in nights:  # json keys are text: a world's number again
+        if n.by_world:
+            object.__setattr__(
+                n, "by_world", {k: {int(w): c for w, c in v.items()} for k, v in n.by_world.items()}
+            )
+    told = _told(root)
+    return [replace(n, seeds=n.seeds or told.get((n.at[:16], n.worlds), "")) for n in nights]
+
+
+def _told(root: Path) -> dict[tuple[str, int], str]:
+    """The worlds of each finished deep night, by its minute and size, as its own line of the deep
+    record says them: how a night kept before nights named their worlds learns its own."""
+    from desk.command import JOB_RECORDS  # the one home of its name; command's side imports this
+
+    if not (path := root / JOB_RECORDS[0][1]).exists():
+        return {}
+    with path.open(encoding="utf-8") as kept:
+        lines = [m for m in map(DEEP_NIGHT.search, kept) if m]
+    return {(f"{m[1]}T{m[2]}", int(m[3])): str(range(int(m[4]), int(m[5]) + 1)) for m in lines}
 
 
 def keep(root: Path, nights: Sequence[Past]) -> None:
@@ -70,14 +103,31 @@ def keep(root: Path, nights: Sequence[Past]) -> None:
     (root / FINDINGS).write_text(text, encoding="utf-8")
 
 
-def alarms(rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past]) -> tuple[str, ...]:
+def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
+    """The nights a night is set beside, the last of them: of the SAME worlds by number, or, where
+    none of those has a verdict, of as many, so no red turns green for want of a night."""
+    size = [n for n in nights if n.worlds == worlds and n.verdict is not None]
+    return [n for n in size if seeds and n.seeds == seeds] or size
+
+
+def alarms(
+    rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past], seeds: str = ""
+) -> tuple[str, ...]:
     """What turns the night red beside the nights before: a night left with no verdict, a row
-    that is new or has doubled since the last night of as many worlds. None on a first night."""
+    that is new or has doubled since the last night beside it. None on a first night."""
     said = [f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None]
-    same = [n for n in nights if n.worlds == worlds and n.verdict is not None]
+    same = beside(worlds, nights, seeds)
     before = same[-1].rows if same else {}
     for key, f in rows.items() if same else ():
         last, world = before.get(key, 0), f"first world {f.first}"
+        own = _own_nights(f, nights)
+        for w, now in f.by_world.items():
+            if w in own and (was := own[w].get(key, 0)) == 0:
+                said.append(f"NEW: {key} ({now}, world {w})")
+            elif w in own and now >= 2 * was:
+                said.append(f"DOUBLED: {key} (was {was}, now {now}, world {w})")
+        if f.by_world and all(w in own for w in f.by_world):
+            continue  # every world had its own night: nothing is left to set beside a whole one
         if last == 0:
             said.append(f"NEW: {key} ({f.count}, {world})")
         elif f.count >= 2 * last:
@@ -85,19 +135,52 @@ def alarms(rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past]) -> 
     return tuple(said)
 
 
-def begun(root: Path, at: datetime, worlds: int) -> list[Past]:
+def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, int]]:
+    """For each world of a row, the rows of the last night with a verdict that ran that world."""
+    out: dict[int, Mapping[str, int]] = {}
+    for world in f.by_world:
+        for n in reversed(nights):
+            if n.verdict is not None and n.by_world is not None and n.ran(world):
+                out[world] = {k: v.get(world, 0) for k, v in n.by_world.items()}
+                break
+    return out
+
+
+def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
     """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
     it so, and the next is red for it."""
     nights = past(root)
-    keep(root, [*nights, Past(at.isoformat(), worlds, None, {})])
+    keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, str(worlds))])
     return nights
 
 
-def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night) -> Night:
-    """The night with what is red in it beside the nights before, kept with its verdict."""
-    night = replace(night, alarms=alarms(night.rows, night.worlds, nights))
+def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str) -> Night:
+    """The night with what is red in it beside the nights before, kept with its verdict; a row a
+    red night left and this one sees again is said each night until gone, never in silence."""
+    last = beside(night.worlds, nights, seeds)
+    rose = alarms(night.rows, night.worlds, nights, seeds)
+    risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
+    left = last[-1].unexplained if last else ()
+    if left is None:  #: kept before it said: all its rows if red, but the lines left out by design
+        left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
+    again = tuple(k for k in night.rows if k in left and k not in risen)
+    night = replace(night, alarms=rose, again=again)
     verdict = "GREEN" if night.green else "RED"
-    keep(root, [*nights, Past(at.isoformat(), night.worlds, verdict, night.counts())])
+    keep(
+        root,
+        [
+            *nights,
+            Past(
+                at.isoformat(),
+                night.worlds,
+                verdict,
+                night.counts(),
+                seeds,
+                [*again, *risen],
+                {k: dict(f.by_world) for k, f in night.rows.items()},
+            ),
+        ],
+    )
     return night
 
 
@@ -123,6 +206,7 @@ class Night:
     weeks: Mapping[int, tuple[frozenset[Clause], ...]]
     rows: Mapping[str, Finding]  #: every finding of the night, its count and first world
     alarms: tuple[str, ...] = ()  #: the rows new or doubled since last night, and a missing verdict
+    again: tuple[str, ...] = ()  #: the rows an earlier red night left unexplained, seen again
 
     @property
     def bare(self) -> tuple[str, ...]:
@@ -152,6 +236,8 @@ class Night:
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
         worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
+        if again := "; ".join(f"{k} ({self.rows[k].count})" for k in self.again):
+            worse += f" STILL UNEXPLAINED since a red night, no rise and not cleared: {again}."
         return (
             f"SIMCITY {'GREEN' if self.green else 'RED'}, {self.at:%Y-%m-%d %H:%M} UTC. The desk "
             f"lived {self.worlds} seeded worlds, {self.days} days, at the pretend broker. Of its "
@@ -265,61 +351,3 @@ def _killed(life: _Life, on: date) -> None:
     with suppress(kill.Failed):  #: a drill that failed is not on the record: said below
         kill.drill(life.desk, at)
     life.promise("the kill switch's drill is on the record", kill.drilled(life.desk, on))
-
-
-class _Mute(Pretend):
-    """The one pretend account whose place meets silence for the order ids in `mute`, unheard."""
-
-    def __init__(self, archive: Archive, mute: frozenset[str]) -> None:
-        super().__init__(archive, {}, set())
-        self._mute = mute
-        self.silenced = False  #: a place met its silence
-
-    def place(self, order: Order | Sale) -> Report:
-        """The broker's answer to a drawn order never ends; any other is the pretend's."""
-        if order.order_id in self._mute:  #: the broker has it, fills it, and falls silent
-            super().place(order)
-            self.silenced = True
-            raise TimeoutError(f"{order.order_id}: the broker gave no end to its answer")
-        return super().place(order)
-
-
-def back_to_back(
-    root: Path,
-    day: date,
-    archive: Archive,
-    silent: int,
-    after: Callable[[int, Pretend], None] = lambda *_: None,
-) -> list[str]:
-    """Five conformance runs one after another on one pretend account, each a buy of the archive's
-    first line then its sale, the place of run `silent` drawn silent. After each run (and `after`,
-    the world's own hand on the account) the account holds nothing the run left and the switch is
-    off, or on naming the order that pulled it; a switch so named is released, with the fault in
-    the reason, before the next run. The promises broken, none when all were kept."""
-    line = next(iter(archive))
-    broker = _Mute(archive, frozenset({f"c{silent}"}))
-    broker.open(day)
-    broke = list[str]()
-    for run in range(1, 7):  #: the sixth is only the last run's end
-        left = [*broker.working(), *(s for s, _ in broker.holdings()), *dict(broker.stops())]
-        why = book.killed(root)
-        if left or (why and f"c{silent}:" not in why):
-            broke.append(f"run {run} would begin on {left or why}")
-        if run == 6:
-            break
-        if why and f"c{silent}:" in why:
-            at = datetime.combine(day, time(9), UTC)
-            kill.release(root, at, f"c{silent}: the broker's answer never ended; examined")
-        buy = Order(f"c{run}", line, 10, Decimal(50), Decimal(1), Decimal(45))
-        with suppress(book.Alarm, Stopped):
-            book.send(root, broker, buy, Settings(Decimal(10_000)))
-        for _, shares in broker.holdings():
-            sale = Sale(f"s{run}", line, shares)
-            with suppress(Stopped):  #: a book that finds the account unlike its own sells nothing
-                book.send(root, broker, sale, Settings(Decimal(10_000)))
-        if book.fills(root) != broker.fills() or broker.submitted().count(f"c{run}") > 1:
-            broke.append(f"run {run}'s answer was never heard: the book is not the broker's")
-        after(run, broker)
-    if not broker.silenced:
-        broke.append(f"the silence drawn into run {silent} was not played")
-    return broke

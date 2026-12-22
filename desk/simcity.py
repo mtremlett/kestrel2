@@ -153,7 +153,7 @@ def run(
         if rows[:1] != [list(HEADER)]:
             raise ValueError(f"{path}: not SimCity's nights")
     accounts, seed = list[Account](), None
-    nights = begun(root, at, len(worlds))
+    nights = begun(root, at, worlds)
     try:
         if cores > 1:
             folders = [root / "worlds" / str(s) for s in worlds]
@@ -168,7 +168,7 @@ def run(
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
         raise
-    made = ended(root, at, nights, made)
+    made = ended(root, at, nights, made, str(worlds))
     book._write(path, [*rows, _row(made)])
     return made
 
@@ -320,6 +320,14 @@ def _row(night: Night) -> tuple[object, ...]:
     return (*head, *night.met.values(), *money, *said)
 
 
+def _plain(life: _Life, on: date) -> None:
+    """A day with no scenario; on the weekend's break of the book's agreement, a share no
+    scenario put there is at the broker first, so the book is not the broker's."""
+    if life.planted == NO_FAULT:
+        life.pretend.inject(life.begun(on)[0].symbol, 1)
+    life.live(on)
+
+
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
@@ -345,7 +353,7 @@ def _live(life: _Life) -> None:
             ran = owed[0][1](life, on) is not False  #: False: not set up today, still owed
             life.done |= {owed[0][0]} if ran else set()
         else:
-            life.live(on)
+            _plain(life, on)
     census.now(RECKONING)
     records, fills, reached = life.records, book.fills(life.desk), pretend.submitted()
     plain = [record for record in records if record.profit is not None]
@@ -441,7 +449,7 @@ def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[
     """EVERY FINDING OF THE NIGHT AS A ROW, with its count and first world: each promise broken
     (in worlds), the days the book was not the broker's by what was done that day, the days left
     unlived at the world's end and the lines left out."""
-    seen = {f"promise: {words}": (len(w), w[0]) for words, w in broke.items()}
+    seen = {f"promise: {words}": (len(w), w[0], dict(Counter(w))) for words, w in broke.items()}
     for life in lives:
         found = [f"unlived: {s}" for s in life.owing] + [f"left out: {s}" for s in life.left]
         found += ["the desk stops on no day"] * bool(life.stopped)
@@ -453,9 +461,9 @@ def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[
             else:
                 left = ""
         for key in found:
-            count, first = seen.get(key, (0, life.seed))
-            seen[key] = (count + 1, first)
-    return {key: Finding(*pair) for key, pair in seen.items()}
+            count, first, by = seen.get(key, (0, life.seed, {}))
+            seen[key] = (count + 1, first, {**by, life.seed: by.get(life.seed, 0) + 1})
+    return {key: Finding(*row) for key, row in seen.items()}
 
 
 if __name__ == "__main__":

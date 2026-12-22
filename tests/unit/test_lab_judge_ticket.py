@@ -3,7 +3,7 @@
 import ast
 import importlib
 import json
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,8 +13,11 @@ from desk.lines import TAG
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
+from lab import judge_counted, judge_final, judge_results
 from lab.judge_book import FULL
 
+FOUND = datetime(2026, 12, 21)
+AFTER = datetime(2026, 10, 24, 2, tzinfo=UTC)  #: the night after the planted year's last session
 NEVER_SENT = {"desk.broker", "desk.paper", "desk.book", "desk.live", "desk.placing"}
 
 
@@ -43,8 +46,17 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
     planted = {fund.symbol: bars(i, traded) for i, fund in enumerate(funds)}
     planted |= {fund.symbol + TAG: bars(i, rise) for i, fund in enumerate(funds)}
     fx = Decimal("0.8")
-    made = judge_ticket.make("dual momentum", lambda line: planted[line.symbol], tmp_path, fx)
-    again = judge_ticket.make("dual momentum", lambda line: planted[line.symbol], tmp_path, fx)
+    judge_counted.keep(tmp_path, judge_counted.mark(), {}, (), FOUND)
+    passed = judge_final.Final(judge_final.Verdict.PASSED, (), None)
+    for name in ("dual momentum", "trend blend", "ten-month average"):
+        judge_final.record(tmp_path, name, passed, {}, FOUND)
+        judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
+    made = judge_ticket.make(
+        "dual momentum", lambda line: planted[line.symbol], tmp_path, fx, now=AFTER
+    )
+    again = judge_ticket.make(
+        "dual momentum", lambda line: planted[line.symbol], tmp_path, fx, now=AFTER
+    )
     developed, last = funds[1], planted[funds[1].symbol][-1]
     decision = Decision("dual momentum", developed.symbol, last.day, Action.BUY)
     expected = orders.size(decision, developed, last.close, fx, orders.Settings(CAPITAL), {})
@@ -54,7 +66,7 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
     assert [(json.loads(k)["order"], json.loads(k)["shares"]) for k in kept] == [
         (expected.order_id, expected.quantity)
     ]
-    blend = judge_ticket.make("trend blend", lambda ln: planted[ln.symbol], tmp_path, fx)
+    blend = judge_ticket.make("trend blend", lambda ln: planted[ln.symbol], tmp_path, fx, now=AFTER)
     ninth = orders.Settings(CAPITAL * (FULL // 9) / FULL, holdings=1)  #: room: a ninth each
     assert blend == tuple(
         orders.size(
@@ -63,7 +75,9 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
         )
         for f in funds[:2]
     )
-    named = judge_ticket.make("ten-month average", lambda ln: planted[ln.symbol], tmp_path, fx)
+    named = judge_ticket.make(
+        "ten-month average", lambda ln: planted[ln.symbol], tmp_path, fx, now=AFTER
+    )
     assert [orders.strategy_of(o.order_id) for o in named] == ["ten month average"] * len(named)
     assert [o.line for o in named] == list(funds[:2])  #: RB-379: its hyphens never split an id
     source = Path(str(judge_ticket.__file__)).read_text(encoding="utf-8")

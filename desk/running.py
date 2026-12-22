@@ -3,36 +3,27 @@ whatever the desk owes at the moment it is given, each thing once; whoever keeps
 alive asks for a step every few minutes. A step remembers nothing: what is done is on the
 records, what is not is done by the next, so a desk that died restarts by a step.
 
-THE CRASH WATCH'S LOOK (watch.look) is made first at every step, whatever the gateway says:
-it halts buying on a crash and holds a venue's round till its first bar is read. A look that
-fails holds every round; the rest is done, and the failure raised after.
-
 What a step owes, in this order, and only of a gateway that says it is ready:
 - THE LEDGER brought up to date with the broker's fills, at each step while a market is open.
 - THE KILL SWITCH'S DRILL (`_drill`), once a day (UTC): no order goes on a day it failed.
-- THE DAY'S CHECK (clearance.check), from the hour he wakes, and before each round and record.
-  Test orders left resting are cancelled first; what it names is put right (`recover`)
-  and checked again; not clean, no order goes.
-- THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades: the money
-  path's own day (day.trade), on the bars saved before today. The send path asks the broker
-  of every order first, so a round begun twice sends nothing twice. A store fault in one
-  market's round is told after the others are made; a lost link ends the step.
-- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own: each intraday rule at each
-  whole bar, by the same check, gate, stops and records; with ZOO_ON the zoo's rules too, one
-  share each: a MACHINERY TEST, NOT EVIDENCE OF AN EDGE (CANON B6).
+- THE DAY'S CHECK (clearance.check), from the hour he wakes, before each round and record.
+  What it names is put right (`recover`) and checked again; not clean, no order goes.
+- THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades, on the bars
+  saved before today; the send path asks the broker of every order first, so a round begun
+  twice sends nothing twice. A store fault in one market's round is told after the others.
+- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own, by the same check and gate;
+  with ZOO_ON the zoo's rules too, one share each: a MACHINERY TEST, NOT EVIDENCE (CANON B6).
 - THE DAY'S RECORD (day.publish), once every market that traded has its closes kept
-  (keeper.HELD) and the price store has readied the day (else he is told once); a missed
-  session gets its own first.
-
-Then, whatever happened, he is told through the desk's one voice (desk/messenger.py): the
-morning and evening messages, a gateway to look at, his login, each note. A failed step raises."""
+  (keeper.HELD) and the price store has readied the day; a missed session gets its own first.
+"""
 
 from __future__ import annotations
 
 import sqlite3
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from desk import (
@@ -108,11 +99,8 @@ def _clean(
     if left := order_test_leftovers(desk.root, now):
         _note(desk.root, now, "order test leftovers", LEFTOVERS.format("; ".join(left)))
     found = clearance.check(desk.root, now, desk.door).found or ()
-    if found and (
-        did := recover(
-            desk.root, broker, listings, now.date(), desk.door, lambda: _collect(desk, broker, now)
-        )
-    ):
+    again = partial(_collect, desk, broker, now)  #: the ledger takes the recovery's fills
+    if found and (did := recover(desk.root, broker, listings, now.date(), desk.door, again)):
         _note(desk.root, now, RECOVERED, PUT_RIGHT.format("; ".join(did)))
         found = clearance.check(desk.root, now, desk.door).found or ()
     if wide := clearance.account_wide(found):
@@ -135,8 +123,7 @@ def down_since(root: Path, known: Known, now: datetime) -> datetime | None:
 
 
 def _owed(desk: Desk, now: datetime) -> list[date]:
-    """The sessions whose record is owed, oldest first: each since the last record, today's only
-    once every venue that traded is past its auction and the store serves it (desk.held)."""
+    """Sessions whose record is owed, oldest first; today's once each venue is past its auction."""
     root, today = desk.root, now.date()
     kept = day.records(root)
     first = min((fill.day for fill in book.fills(root)), default=today)
@@ -157,8 +144,7 @@ def _owed(desk: Desk, now: datetime) -> list[date]:
 
 
 def _drill(root: Path, now: datetime) -> None:
-    """THE DAY'S DRILL of the kill switch (kill.drill), unless today's is on its record; a
-    drill that broke a promise is that error, in his words."""
+    """THE DAY'S DRILL of the kill switch (kill.drill), unless on record; a broken one is raised."""
     if (Switch.DRILLED, now.date()) not in {(to, at.date()) for at, to, _ in book.switch(root)}:
         try:
             kill.drill(root, now)
@@ -167,15 +153,10 @@ def _drill(root: Path, now: datetime) -> None:
 
 
 def _stand(root: Path, broker: placing.Paper, now: datetime) -> None:
-    """The step's first duties: a halt in force takes the working buys down (a refused cancel
-    is told, naming the orders), then the day's drill."""
+    """A halt in force takes the working buys down (a refused cancel is told), then the drill."""
     if halt.in_force(root) and (answer := broker.cancel_answer()).why:
-        _note(
-            root,
-            now,
-            "halt cancel refused",
-            f"{answer.why}; refused {list(answer.refused)}, ended {list(answer.ended)}",
-        )
+        why = f"{answer.why}; refused {list(answer.refused)}, ended {list(answer.ended)}"
+        _note(root, now, "halt cancel refused", why)
     _drill(root, now)
 
 
@@ -187,6 +168,15 @@ def _paper(desk: Desk, listings: Mapping[str, Listing | Unlisted], now: datetime
 def _listed(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
     """Each line the master trades (lines.TRADED) as the paper broker lists it today."""
     return listing.kept(desk.root, now, TRADED, desk.door)
+
+
+def _listed_or_flat(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
+    """The listings; if they cannot be read, go flat's halt is still called, nothing is sold."""
+    try:
+        return _listed(desk, now)
+    except Exception:  #: the fault is the step's own, raised once the halt stands
+        goflat.step(desk.root, _paper(desk, {}, now), desk.room, now, sell=False)
+        raise
 
 
 def _made(
@@ -216,7 +206,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     check = bool(due or owed or live or again) or (awake and not checked)
     if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
         return
-    broker = _paper(desk, listings := _listed(desk, now), now)
+    broker = _paper(desk, listings := _listed_or_flat(desk, now), now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:
@@ -251,24 +241,33 @@ def _say(desk: Desk, now: datetime, known: Known) -> None:
         rsi_alarm.tell(root, desk.hot, now, post)
     except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as refused:  # a shut door
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
+    told: list[Callable[[], object]] = [
+        partial(messenger.morning, root, now, known, post, desk.room.capital),
+        partial(messenger.idle, root, now, post),
+        partial(messenger.fills, root, now, post),
+        partial(messenger.evening, root, now, known, post),
+    ]
     if known.state is State.HIS:
-        since = local - timedelta(hours=gateway.WAKES.hour)
-        messenger.send(root, now, f"gateway {since:%Y-%m-%d}", known.words, post)
-    messenger.morning(root, now, known, post, desk.room.capital)
-    messenger.idle(root, now, post)
-    messenger.fills(root, now, post)
-    messenger.evening(root, now, known, post)
-    if desk.mail:
-        messenger.summary(root, now, desk.mail)
+        gate = f"gateway {local - timedelta(hours=gateway.WAKES.hour):%Y-%m-%d}"
+        told.insert(0, partial(messenger.send, root, now, gate, known.words, post))
+    told += [partial(messenger.summary, root, now, desk.mail)] if desk.mail else []
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
-        messenger.remind(root, now, post)
+        told.append(partial(messenger.remind, root, now, post))
         for note in (n for n in notes(root) if now - n.at < DAY and n.what.split()[0] != ZOO_NOTE):
-            messenger.send(root, now, f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}", note.words, post)
+            when = f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}"
+            told.append(partial(messenger.send, root, now, when, note.words, post))
+    faults: list[Exception] = []  #: one that cannot be made or sent holds back no other
+    for tell in (t for t in told if sum(isinstance(f, messenger.Undelivered) for f in faults) < 2):
+        try:  #: a door shut twice is knocked on no more
+            tell()
+        except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as fault:
+            faults.append(fault)
+    if faults:
+        raise faults[0]
 
 
 def _where(fault: BaseException) -> str:
-    """The innermost desk function on a failure's traceback, as module.function: no failure
-    is anonymous."""
+    """The innermost desk function on a failure's traceback, as module.function."""
     where, trace = "outside the desk", fault.__traceback__
     while trace is not None:
         module = trace.tb_frame.f_globals.get("__name__", "")

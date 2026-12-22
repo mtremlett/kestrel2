@@ -4,14 +4,17 @@ only and are never printed, and a source without a key is skipped, saying which.
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import os
 import sqlite3
 import sys
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError
 
 import pytest
@@ -251,3 +254,50 @@ def test_a_locked_history_store_is_named_with_its_wait_and_the_other_vendors_sti
     assert f"fred: {waiter} waited 0.01 seconds for {file}, held by another (holder unknown)" in err
     assert err.count("StoreWait") + err.count(" waited ") == 1 and HIDDEN not in err  # told once
     assert ("news", "gnews") in _held(tmp_path) and ("macro", "DGS10") not in _held(tmp_path)
+
+
+def test_the_collector_names_itself_on_the_price_store_while_it_writes_and_clears_its_name_after(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """21 Dec 02:55: three jobs waited on the price store 'held by another (holder unknown)'.
+    The collector writes that store with no tag, so a waiter can never be told it was the one."""
+    file, seen = tmp_path / bars.HISTORY, []
+
+    def read(subject: str, _answer: object, day: date) -> Iterator[collector.Fact]:
+        seen.append(bars.holder(file))  # read inside the collector's one write
+        yield collector.Fact(collector.PRICE, subject, str(day), "55.39")
+
+    planted = collector.Source(
+        "planted", "PLANTED", collector.PRICE, lambda key, _day: iter([("SGLN", key)]), read
+    )
+    monkeypatch.setattr(collector, "SOURCES", (planted,))
+    assert collector.run(tmp_path, {"PLANTED_API_KEY": HIDDEN}, NOW, lambda _: b"{}") == 0
+    assert seen == [seen[0]] and f"pid {os.getpid()}" in seen[0] and "planted" in seen[0]
+    assert bars.holder(file) == "holder unknown"  # its name goes as its write ends
+
+
+def test_a_waiter_refused_while_the_collector_writes_the_history_store_is_told_the_collectors_pid_and_source(  # noqa: E501 - the check is named by the card
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bars, "WAIT", 0.01)
+    file, seen = tmp_path / bars.HISTORY, []
+    fred = next(s for s in collector.SOURCES if s.name == "fred")
+
+    def read(
+        subject: str, answer: Any, day: date
+    ) -> Iterator[collector.Fact]:  # inside the collector's write
+        other = sqlite3.connect(file, timeout=0, isolation_level=None)
+        try:
+            with bars.holding(file, "waiter", lambda: other.execute("BEGIN IMMEDIATE")):
+                seen.append("not refused")
+        except bars.StoreWait as wait:
+            seen.append(str(wait))
+        finally:
+            other.close()
+        return fred.read(subject, answer, day)
+
+    monkeypatch.setattr(collector, "SOURCES", (dataclasses.replace(fred, read=read),))
+    assert collector.run(tmp_path, {"FRED_API_KEY": HIDDEN}, NOW, _ask) == 0
+    assert seen and all(f"held by: pid {os.getpid()}" in told for told in seen), seen
+    assert all("source fred" in told and "holder unknown" not in told for told in seen), seen
+    assert not list(tmp_path.glob("*.holder"))  # the collector's tag goes as its write ends

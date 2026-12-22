@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 from typing import cast
 
 from desk import bars as hot_bars
-from desk import book, day, keeper, order_times, paper, venues
+from desk import book, day, keeper, listing, order_times, paper, venues
 from desk.broker import Broker, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
@@ -81,6 +81,7 @@ class Side:
     broker: Broker
     check: Callable[[], Sequence[str] | None]  #: the day's check, run now: what it names
     fall: Fall
+    out: frozenset[str] = frozenset()  #: lines sat out: a leftover whose sale went unfilled
 
 
 class Unsettled(Exception):
@@ -226,17 +227,15 @@ def settle(
     back if it fails: shares are never left bare, nor left to bar every run); each other order of
     the door's own client still working in the account read is cancelled, and any fill booked to
     this run's book; what was done is said, one line each. A desk order (another client) is never
-    touched. A sale the desk's gate refuses is said (the line stays held and stopped, and the run's
-    own check then bars the run, naming it); an order the broker will not end is raised, named:
-    the run then sends nothing."""
+    touched. A sale the desk's gate refuses is said (the line stays held and stopped, and sits the
+    run out, named, as one whose sale went unfilled does); an order the broker will not end is
+    raised, named: the run then sends nothing."""
     done, held = list[str](), book.positions(root)
     for line in (x for x in known() if x.symbol in held and x.venue == venue):
         name = _named(line, now.date(), f"conf8{venue.lower()}{now:%H%M}")
         order = Sale(order_id_of(name), line, held[line.symbol], session=name.day)
         try:
-            sold = book.send(root, broker, order, ROOM)
-            said = f"{order.order_id}: sold {sold.filled} of {order.quantity} {line.symbol}"
-            done.append(f"{said}: {sold.reason}" if sold.reason else said)
+            done += _sold(root, broker, door, order, now)
         except (
             Stopped,
             Refused,
@@ -245,6 +244,37 @@ def settle(
     done += cancel_leftovers(door, account, set(held))
     book.collect(root, broker)
     return done
+
+
+RETRY_UNDER = Decimal("0.99")  #: a leftover's one limit retry sits this far under its last price
+
+
+def _sold(root: Path, broker: Broker, door: paper.Door, order: Sale, now: datetime) -> list[str]:
+    """A leftover's sale, said; one the broker fills nothing of is tried ONCE more (root-blocker
+    row 364; VUSA, 21 Dec 08:45 and 08:53): the shares the book still holds, never more, as a
+    limit under the line's last price, on the broker's step where its listing gives one."""
+    sold = book.send(root, broker, order, ROOM)
+    said, line = [_said(order, sold)], order.line
+    left = book.positions(root).get(line.symbol, 0)
+    if sold.filled or left <= 0:
+        return said
+    try:
+        at = _live(line, now.date(), root.parent) * RETRY_UNDER
+    except Unpriced as e:
+        return [*said, f"{line.symbol}: no limit sale tried, {e}"]
+    listed = listing.kept(root.parent, now, [line], door).get(line.symbol)
+    if isinstance(listed, listing.Listing):
+        at = listed.floor(at) / listed.magnifier
+    name = _named(line, now.date(), f"conf8{line.venue.lower()}lmt{now:%H%M}")
+    retry = replace(order, order_id=order_id_of(name), quantity=min(left, order.quantity))
+    retry = replace(retry, limit=at)
+    return [*said, _said(retry, book.send(root, broker, retry, ROOM))]
+
+
+def _said(order: Sale, sold: book.Sent) -> str:
+    """What one sale did, in the run's line."""
+    said = f"{order.order_id}: sold {sold.filled} of {order.quantity} {order.line.symbol}"
+    return f"{said}: {sold.reason}" if sold.reason else said
 
 
 def _named(line: Line, today: date, name: str) -> Decision:
@@ -457,8 +487,8 @@ def _leave(side: Side, run: Plan) -> str:
     strange = [f"{s} {kept[s]} held, a line the desk does not know" for s in odd]
     for symbol, shares in kept.items():
         line = lines.get(symbol)
-        if line is None or line.venue != run.second.line.venue:
-            continue  #: unknown, named below; or the other market's, left for its own test
+        if line is None or line.venue != run.second.line.venue or symbol in side.out:
+            continue  #: unknown, named below; the other market's, or sat out: left, named
         name = _named(line, run.today, f"conf9{run.second.line.venue.lower()}{run.stamp}")
         try:
             did.append(_send(side, Sale(order_id_of(name), line, shares, session=name.day)))
@@ -469,7 +499,8 @@ def _leave(side: Side, run: Plan) -> str:
             raise TimeoutError(f"{silent}; shares {BARE}: {bare}") from silent  #: no stop is left
     if strange:
         raise ValueError(f"the account is not as found: {'; '.join(strange)}")
-    found, held = side.check(), _here(side.root, run.second.line.venue)
+    found, here = side.check(), _here(side.root, run.second.line.venue)
+    held = {s: n for s, n in here.items() if s not in side.out}
     if found or held:
         raise ValueError(f"the account is not as found: the book holds {held}; the check: {found}")
     return "; ".join(did) or PUT_BACK

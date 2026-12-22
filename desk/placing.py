@@ -122,14 +122,16 @@ def _wait(door: paper.Door) -> int:
     return SHUT_SECONDS if isinstance(door, Shut) else paper.FILL_SECONDS
 
 
-def _withdrawn(report: Report, wait: int, order: Order | Sale) -> Report:
+def _withdrawn(report: Report, wait: int, order: Order | Sale, said: tuple[str, ...]) -> Report:
     """An order the desk cancelled after its wait, told as the desk's own act: it went at the
-    market (MARKET) or at its limit and was not filled within the door's wait. What the broker
-    then says of it follows; an order the broker ends itself keeps the broker's own words."""
+    market (MARKET) or at its limit and was not filled within the door's wait. The broker's own
+    notices of it (why it held it) lead, so a short phone line keeps them; what the broker then
+    says of it follows; an order the broker ends itself keeps the broker's own words."""
     if report.reason is None:
         return report
     kind = "at the market" if order.limit is None else f"at its limit of {order.limit:f}"
-    why = f"{report.order_id}: withdrawn by the desk: not filled {kind} within "
+    lead = f"the broker said {'; '.join(said)}; " if said else ""
+    why = f"{report.order_id}: {lead}withdrawn by the desk: not filled {kind} within "
     why += f"{wait} seconds"
     broker = report.reason.removeprefix(f"{report.order_id}: ")
     if broker.startswith("the broker says "):
@@ -137,13 +139,15 @@ def _withdrawn(report: Report, wait: int, order: Order | Sale) -> Report:
     return replace(report, reason=why)
 
 
-def _unanswered(report: Report, last: str | None, wait: int, order: Order | Sale) -> Report:
+def _unanswered(
+    report: Report, last: str | None, wait: int, order: Order | Sale, said: tuple[str, ...]
+) -> Report:
     """An order met with silence, as it is told: one the broker found working and cancelled
     for the desk is withdrawn (_withdrawn); a sale over as "Filled" has no reason, for it is
     kept only if the account agrees it filled whole."""
     if last == "Filled" and isinstance(order, Sale):
         return replace(report, reason=None)
-    return _withdrawn(report, wait, order) if last in GONE else report
+    return _withdrawn(report, wait, order, said) if last in GONE else report
 
 
 def _rest(wire: BinaryIO, send: paper.Send, listed: Listing, stop: Stop, door: paper.Door) -> None:
@@ -253,7 +257,8 @@ class Paper:
                 times.note("cancelled")
             report = self.report(ref) or Report(ref, (), f"{ref}: the broker tells nothing of it")
             if silent:
-                report = _unanswered(report, last, _wait(self._door), order)
+                report = _unanswered(report, last, _wait(self._door), order, notices)
+                notices = () if last in GONE else notices  #: told first, by _withdrawn
             moved = sum(fill.quantity for fill in report.fills)
             held, stops = on(paper.read(self._door, paper.FILL_SECONDS), listed, self._door)
             done, extra = last == "Filled", held - was - moved  # another's may land beside a buy

@@ -65,10 +65,6 @@ found this; driving it against a real mistake found it in ninety seconds.
 **Decided.** `requirements.txt` is the only list of dependencies. Three to begin with:
 ruff, mypy, pytest.
 
-**Why.** They were briefly written down twice, in `requirements.txt` and in a
-`pyproject.toml` extra, which is two homes for one fact. GitHub's check installs the one
-list and does not build the project, because nothing imports it as an installed package.
-
 ---
 
 ## 2026-11-13 — the seven scenes are approved
@@ -78,8 +74,6 @@ with the operator's approval.
 
 **His words.** In chat, Friday 13 November 2026, about 11:55 UK time, answering that the
 seven scenes were waiting on his approval: "i approve all."
-
-**What follows.** The next step in the plan is to write them as failing tests.
 
 ---
 
@@ -96,11 +90,6 @@ always green, and a guard forbids marking any test as expected to fail. Without 
 rule, seven honest failing scenes would turn main red until phase 2, and nothing could
 merge. With it, a scene can only be "failing" in one way — the desk is not built yet —
 and that list of unbuilt parts is kept by name in `docs/STATUS.md`.
-
-**The evidence.** Driven in a throwaway copy against six deliberate violations, each
-caught: a scene failing on a wrong answer; the plan publishing 1 of 7 with none passing;
-a scene passing that the plan did not record; a scene file that would not load; the
-plan's number deleted; a scene crashing in its own setup. The untouched tree is green.
 
 **The cost.** It trusts the error's name: a test raising NotImplementedError itself would
 count as unbuilt. Recorded in `docs/STATUS.md`. This change touches a guard
@@ -3758,3 +3747,29 @@ Check: gate: rungs-judge-rates-on-their-full-samples
 Open debt: the other drives (R24) are not yet built.
 
 His words, 20 Dec 2026: "raise to 30,000 lines in this time of development." (O584, BUDGET.json lab_lines 27,000 -> 30,000)
+
+## 2026-12-21 - A paper trial by a strategy's own merit gets a one-share ticket (RB-382)
+His words, 21 Dec 2026, typed to the runner seat #987: "yes, loosen the luck rung to the per-strategy mark with a paper trial tier, as in RB-382". RB-382's terms: a strategy whose luck figure clears its own mark (3.16) and fails only the mark raised by how many rules were tried trades one share a line, a machinery test like the zoo, never one survival or the walk refused.
+Options: every PAPER TRIAL (from a figure of 2, the walk's and survival's near misses with it), or luck's alone from its own mark. The second is what he approved. No mark or verdict moves; a trial is no graduate and counts for no A-GATE. A pass and a trial alike now need an answer of the ladder as it is, counted, and neither gets a ticket under a halt or a NO-GO pre-flight.
+Check: tests/unit/test_lab_judge_trial.py::test_any_other_answer_gets_no_ticket
+
+## 2026-12-21 - A judged strategy's ticket goes down the desk's own order path (RB-388)
+His words, 21 Dec 2026, typed to the runner seat #987: "i expect a list of strategies that i can paper trade by tomorrow morning". Options: a new sender (a second road to the broker, refused), the desk's own side at its full size, or the incubation's side and limits (two lines open, 250 pounds each). The third is built, one share a line even for a pass; the desk buys the London twin of each US fund, on lines it trades already. The 1% liquidity limit, asked until now only when a buy was sized, is asked of every trading round's buy at the gate.
+Check: tests/unit/test_tickets_door.py::test_a_ticket_reaches_the_paper_account_whole_as_one_share_under_its_stop
+## 2026-12-21 - The size limits rise by the need: desk/ 30,700 to 32,301, lab/ 30,000 to 31,928, a file 800 to 876
+His words, Mon 21 Dec 2026, typed to chat seat #992: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale." They cover size only: `product_lines` and `lab_lines` for `3-money-paper`, and `max_lines_per_file`. Beside them, Thu 17 Dec 2026: "if it is justified you can auto-increase the limit."; Sun 20 Dec 2026: "grow this if necessary. we are still in development phase."; Mon 21 Dec 2026: "drain all the cards".
+Measured (main 729590b0, overlaps counted once, not rounded): desk/ 30,687 + 614 in unmerged branches; lab/ 28,541 + 1,974; the longest file on them 876 (`tests/unit/test_command.py`, RB-352's).
+Allowance, not measured, on the same words of 21 Dec, "you can relax all file limits with justified reasons and rationale": lab/ 413, what is left of the 700 estimated for the nine frozen strategies once `desk/search-door`'s 287 are counted; and 1,000 each for the next ranked cards. desk/: RB-366a, RB-366b with L1181 and EMG-06, RB-364 with L1713, RB-210, RB-396, REG-04, FIL-01 with STR-01 and STR-04, BIC-08, L151, RB-206, tenet 214 with RB-249, STP-05 with STP-06 and L2990, tenet 110, MIG-02 to 05 with BIC-09. lab/: older prices (K4), extra funds' prices (K5), L2814, the regime label (REG-02, 08, 09, tenet 078), BIC-10, RB-372, RB-240, the universe (UNI-01, tenets 143, 144, 424).
+Unused allowance comes back out: when the listed cards have landed, the limits fall to what the tree then holds.
+Options: delete first (holds finished work); raise by the need (chosen); no limit (refused). The 50-line function limit stays.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
+Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
+## 2026-12-21 - The best five of each market weather go on paper trial (RB-384)
+His words, 21 Dec 2026, typed to the runner seat #987: "yes, build RB-384, five per regime into the paper trial." RB-384's terms: ranked by each one's own luck figure, one share a line, even when luck is under its mark; survival, crash and costs never waived; planted no-edge strategies stay 0 of 200.
+Measured on seeds 200-399: with those three stops alone, no strategy of no skill gets in (0 of 200), but 145 of 200 that only ride the market do. With the market rung a fourth stop, 0 of 200 of each. Options: the three as written, which breaks his 0 of 200, or the fourth beside them, which lets in fewer than his words allow. The second is built: stricter than the row. The runner seat reports he was told, and that he typed at 20:27 UTC the same day: "week reset: open all lanes at the runner's normal cap, use Fable for design and review, pace three days, plan as in RB-391", whose plan names the top five.
+The weather is `lab.weather.trend`, up or down, the one layer the desk's verdicts read. No place is filled for its own sake, and a figure at or under nothing takes none.
+Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market_rung
+
+## 2026-12-21 - A ticket reads fresh prices (RB-389)
+`ladder.END` is frozen on purpose (#198). Options: move it (uncounted trials); a ticket alone reads on: built.
+Check: tests/unit/test_lab_judge_fresh.py::test_the_ticket_reads_on_the_board_stays_frozen
