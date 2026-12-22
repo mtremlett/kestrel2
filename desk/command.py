@@ -164,8 +164,9 @@ def _desk(root: Path, post: messenger.Post, home: Path) -> Desk:
             keeper_live.asked_for_round,
             home / keeper.HOT,
             ask=live.minutes(home, home / keeper.HOT, clients=live.INTRADAY_CLIENTS),
-            clock=lambda: datetime.now(UTC),
+            clock=(clock := lambda: datetime.now(UTC)),
         ),
+        clock=clock,
         zoo=(root / ZOO_ON).exists(),  #: the zoo's paper switch, OFF unless its file is there
     )
 
@@ -512,7 +513,7 @@ def rehearse(
     door = placing.Shut(paper.DESK, found)  #: the account found is not the rehearsal's to see
     desk = _desk(root / REHEARSALS / f"{now:%Y%m%dT%H%M%S}", post, root.parent)
     #: the desk's switch, rehearsed; its pretend moments ask the broker for no bar
-    desk = replace(desk, door=door, fresh=None, zoo=(root / ZOO_ON).exists())
+    desk = replace(desk, door=door, fresh=None, clock=None, zoo=(root / ZOO_ON).exists())
     failed, stopped, unrun = _live(desk, moments, clock)
     wrong = _ending(desk, on, now, found, before, door)
     if wrong:

@@ -261,7 +261,7 @@ def _owe(hot: Path, answers: dict[Line, tuple[Bars, ...] | Refused]) -> None:
     owed = [s for s in _owed(hot) if s not in answered and s not in refused]
     owed += sorted(refused)
     hot.parent.mkdir(parents=True, exist_ok=True)
-    (hot.parent / OWED_MINUTES).write_text(json.dumps(owed), encoding="utf-8")  # one writer
+    (hot.parent / OWED_MINUTES).write_text(json.dumps(owed), encoding="utf-8")  # locked: _asked
 
 
 def _asked(
@@ -281,9 +281,9 @@ def _asked(
     answers = _answered(mine, now, ask, side, seconds, wait)
     with bars.writing(hot, bars.Source.IBKR) as kept:
         for line, answer in answers.items():
-            if not isinstance(answer, Refused):
-                kept.timed(line, MINUTES, answer)
-    _owe(hot, answers)
+            kept.timed(line, MINUTES, () if isinstance(answer, Refused) else answer)
+        if answers:  # under the store's one write lock: two jobs' notes never cross
+            _owe(hot, answers)
     stale, none = [], []
     for line, answer in answers.items():
         if isinstance(answer, Refused) and answer.reason.startswith(NONE):

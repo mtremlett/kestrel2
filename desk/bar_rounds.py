@@ -62,6 +62,14 @@ def _latest(
     return bars
 
 
+def _trading(desk: Desk, venue: str, now: datetime) -> bool:
+    """Whether the venue still trades by the desk's clock (a pretend day's: the step's moment),
+    an early close included: a round that waited may have begun before the close."""
+    at = desk.clock() if desk.clock else now
+    hours = venues.open_at(venue, at)
+    return hours is not None and at < hours.close
+
+
 def _lines(name: str, venue: str) -> dict[str, Line]:
     """The venue's lines a rule decides on: those of its pool with a quoted spread."""
     return {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
@@ -69,14 +77,14 @@ def _lines(name: str, venue: str) -> dict[str, Line]:
 
 def _owed(desk: Desk, venue: str, at: datetime) -> list[Line]:
     """The venue's lines some rule decides on at a moment whose latest whole bar is not held; none
-    before the session's first bar can have ended, or once its last is no longer the latest."""
+    before the session's first bar can have ended, or once the venue has closed."""
     hours, spans = venues.hours(venue, at.date()), dict[intraday.Span, dict[str, Line]]()
     for name, make in _rules(desk).items():
         spans.setdefault(make().span, {}).update(_lines(name, venue))
     owed: dict[Line, None] = {}
     for span, lines in spans.items():
         length = timedelta(minutes=span.value)
-        if hours.open + length <= at < hours.close + length:
+        if hours.open + length <= at < hours.close:
             held = _latest(desk, lines, span, at)
             owed.update((line, None) for symbol, line in lines.items() if symbol not in held)
     return list(owed)
@@ -193,7 +201,10 @@ def _intraday(
     _unquoted(desk, venue, now)
     at = _freshened(desk, venue, now)
     said: dict[bool, list[str]] = {False: [], True: []}  #: the desk's rules' words; the zoo's
-    for name, make in _rules(desk).items():
+    if not (open_ := _trading(desk, venue, now)):
+        what = f"{ZOO_NOTE} counts {venue} {now:%H%M} shut"
+        _note(desk.root, now, what, f"{VENUES[venue]} shut before this bar was judged: no order.")
+    for name, make in _rules(desk).items() if open_ else ():
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed, at)
     if said[False] or said[True]:
@@ -280,6 +291,9 @@ def _rule_round(
             order = day._zoo_full(root, order, desk.rates(today)) or order
         if isinstance(order, str):
             said.append(order)
+            continue
+        if not _trading(desk, venue, now):
+            said.append(f"{oid}: not sent, {VENUES[venue]} shut before the order")
             continue
         new = broker.report(order.order_id) is None
         stand = day.standing(root, today, machine)

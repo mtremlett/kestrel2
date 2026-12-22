@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from threading import Thread
 from typing import ClassVar
 from unittest.mock import Mock
 
@@ -475,6 +476,7 @@ class _Round:
             pause=lambda seconds: self._pass(timedelta(seconds=seconds)),
         )
         self.desk = replace(_desk(tmp)[0], hot=self.hot, rules={"flip": _Flip}, fresh=fresh)
+        self.desk = replace(self.desk, clock=lambda: self.time)
 
     def _pass(self, time: timedelta) -> None:
         self.time += time
@@ -553,12 +555,69 @@ def test_nothing_is_asked_before_the_first_bar_ends_or_once_the_last_is_old(
 ) -> None:
     late = _Round(tmp_path, monkeypatch, start=4 * 60)
     close = venues.hours("LSE", MON.date()).close
-    for moment in (OPEN + timedelta(minutes=4), close + live.BAR):
+    for moment in (OPEN + timedelta(minutes=4), close):
         assert bar_rounds._owed(late.desk, "LSE", moment) == []
-    assert bar_rounds._owed(late.desk, "LSE", close + live.MINUTE) == [YARDSTICK]
+    assert bar_rounds._owed(late.desk, "LSE", close - live.MINUTE) == [YARDSTICK]
     assert late.judged() == [] and late.asked == []
 
 
 def test_only_the_real_desk_asks_for_a_rounds_bars(tmp_path: Path) -> None:
     desk = _desk(tmp_path)[0]
     assert desk.fresh is None and command._desk(tmp_path, desk.post, tmp_path).fresh is not None
+
+
+@pytest.mark.parametrize("shuts", ["before judging", "before the order"])
+def test_a_round_whose_market_closed_while_it_waited_sends_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shuts: str
+) -> None:
+    """The step began ten seconds before the close; the other market's wait, or the judging
+    itself, carried it past. The final bar is held and the rule wants to buy on it."""
+    close = venues.hours("LSE", MON.date()).close
+    late = _Round(tmp_path, monkeypatch, start=(close - OPEN).total_seconds() - 10)
+    with bars.writing(late.hot, bars.Source.IBKR) as kept:
+        fives = [Five(OPEN + n * live.BAR, *(Decimal(40),) * 4, 5) for n in range(102)]
+        kept.five(YARDSTICK, fives if shuts == "before judging" else fives[:-1])
+
+    class _In(_Flip):
+        def step(self, bar: Candle, holding: bool) -> bool:  # noqa: ARG002
+            late.time = close + timedelta(seconds=6)
+            return True
+
+    late.time = close + timedelta(seconds=6) if shuts == "before judging" else late.start
+    late.desk = replace(late.desk, rules={"in": _In})
+    assert late.judged() == []
+    assert "shut" in running_notes.notes(tmp_path)[-1].words and late.asked == []
+
+
+def test_a_half_days_early_close_ends_the_rounds(tmp_path: Path) -> None:
+    eve = datetime(2026, 12, 24, 12, 30, tzinfo=UTC)
+    for venue, close in (("LSE", eve), ("US", eve.replace(hour=18, minute=0))):
+        for at, trading in ((close - timedelta(seconds=1), True), (close, False)):
+            desk = replace(_desk(tmp_path)[0], clock=lambda at=at: at)  # type: ignore[misc]
+            assert bar_rounds._trading(desk, venue, eve - timedelta(hours=1)) is trading
+
+
+def test_two_jobs_noting_the_minutes_they_are_owed_lose_neither(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The keeper's round notes A while the intraday round notes B between A's read and write."""
+    hot, read, begun = tmp_path / "hot.db", keeper_live._owed, list[Thread]()
+
+    def refused(line: Line, _when: datetime) -> tuple[Timed, ...]:
+        raise ValueError(f"162 for {line.symbol}")
+
+    def noted(symbol: str) -> None:
+        keeper_live._asked(hot, [Line(symbol, "LSE", "GBP", 1)], MON, refused)
+
+    def owed(path: Path) -> list[str]:
+        held = read(path)
+        if not begun:
+            begun.append(Thread(target=noted, args=("B",)))
+            begun[0].start()
+            begun[0].join(1)
+        return held
+
+    monkeypatch.setattr(keeper_live, "_owed", owed)
+    noted("A")
+    begun[0].join(10)
+    assert sorted(read(hot)) == ["A", "B"]

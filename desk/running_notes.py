@@ -50,6 +50,7 @@ class Desk:
     #: (keeper_live.asked_for_round): the moment it ended, and each line not given, in words.
     #: None (a pretend day): nothing is asked, and the round is judged at its own moment.
     fresh: Callable[[Callable[[datetime], list[Line]]], tuple[datetime, list[str]]] | None = None
+    clock: Callable[[], datetime] | None = None  #: the time now; None (a pretend day): the step's
     zoo: bool = False  #: whether the zoo's rules trade on paper too (ZOO_ON): OFF unless set
 
     def __post_init__(self) -> None:
