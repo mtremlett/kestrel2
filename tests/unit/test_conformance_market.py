@@ -81,3 +81,31 @@ def test_a_whole_london_run_ends_well_with_new_yorks_leftover_still_in_the_book(
     assert "Left, on the other market's lines: NVDA: an earlier run's own 486 still held" in said
     assert sent and not [x for x in sent if "NVDA" in x], "no order names New York's line"
     assert book.positions(root) == {"NVDA": 486}
+
+
+def test_a_leftover_share_its_sale_cannot_sell_sits_out_its_own_line_and_the_run_tests_the_next(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An earlier London run left 1 VUAG and the sale that settles it goes unfilled, as VUSA's did
+    at 08:45 and 08:53 on 21 Dec: VUAG sits out, named, and London's run trades ISF, never VUAG;
+    the leftover stays in the tests' book, a difference the paper day still reads."""
+    root, name = tmp_path / "conformance", "20261113-conf8lse0853-VUAG"
+    test_conformance._world(monkeypatch)
+    vuag = paper.Holding("DU1", "VUAG", "STK", "GBP", Decimal(1))
+    monkeypatch.setattr(paper, "whole", lambda _door: paper.Account((vuag,), ()))
+    book._record(root, [Fill("e1", name, "VUAG", 1, Decimal(0), test_conformance.FRI)])
+    sent, real = list[str](), book.send
+
+    def send(at: Path, to: Broker, order: Order | Sale, room: Settings) -> Any:
+        sent.append(order.order_id)
+        if "conf8" in order.order_id:  # the leftover's sale: accepted, never filled, cancelled
+            return SimpleNamespace(filled=0, reason="Cancelled, 0 shares: never filled")
+        return real(at, to, order, room)
+
+    monkeypatch.setattr(book, "send", send)
+    good = test_conformance._run(tmp_path, test_conformance.MON, "london")
+    said = capsys.readouterr().out
+    assert good == 0, said
+    assert "steps done on ISF" in said and "VUAG" in said, "the line sat out is named"
+    assert not [x for x in sent if "VUAG" in x and "conf8" not in x], "no run order names VUAG"
+    assert book.positions(root).get("VUAG") == 1

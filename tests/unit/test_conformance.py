@@ -471,8 +471,8 @@ def test_a_holding_of_the_runs_own_is_read_as_its_own_and_one_both_hold_is_named
         assert _run(tmp_path, MON, "london") == 1
         out = capsys.readouterr().out
         assert said in out and "the broker holds 0" not in out
-    # its own holding is never put apart: the check before settle, the one after
-    assert apart == [frozenset(), frozenset()]
+    # its own holding is never put apart: by any check, before settle, after it, or in the run
+    assert apart and set(apart) == {frozenset()}
 
 
 def test_an_own_book_share_the_broker_sold_is_settled_from_its_fills_and_the_run_begins(
