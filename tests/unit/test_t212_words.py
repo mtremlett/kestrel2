@@ -103,13 +103,13 @@ def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -
             unpacked({**packed(told), field: value})
 
 
-def test_the_table_goes_twice_a_trading_day_six_holdings_to_a_message() -> None:
+def test_the_table_goes_twice_a_trading_day_four_holdings_to_a_message() -> None:
     looked = [(_told("100", ()), ("", "Price 3 min old."))] * 8
     morning = AT.replace(hour=7, minute=41)
     assert tables(looked, AT.replace(hour=7, minute=39)) == {}
     due = tables(looked, morning)
     assert list(due) == [f"t212 table morning 2026-12-21 {i}" for i in (0, 1)]
-    assert [words.count("SET STOP TO £97.00") for words in due.values()] == [6, 2]
+    assert [words.count("SET STOP TO £97.00") for words in due.values()] == [4, 4]
     assert all(len(words) < 4096 for words in due.values())
     assert list(tables([], AT.replace(hour=15))) == ["t212 table afternoon 2026-12-21 0"]
     assert tables(looked, morning - timedelta(days=1)) == {}  #: a Sunday
