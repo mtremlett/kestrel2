@@ -200,13 +200,16 @@ def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_giv
     under 2, or with no figure (no size), it is refused by name; no edge in 200 reaches a trial."""
     trial = judge_final.Verdict.PAPER_TRIAL
     assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
-    assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)
-    for seed in range(4):
+    both = judge_final.answer_on_one_market(
+        32, 0.7
+    )  #: seed 1's survival passes at the desk's costs
+    assert both[:2] == (trial, ("survival", "walk"))
+    for seed in (0, 1, 2, 3, 32):
         book = judge_final.crashed(seed, 0.7)[0].book
         read = judge_rung_survival.read(book, seed, 3 * 252 / PERIOD)
         assert read.figure is not None and read.mark is not None
         assert read.passes == (read.figure >= read.mark)
-        assert seed != 1 or 2 <= read.figure < read.mark
+        assert seed != 32 or (2 <= read.figure < read.mark and both.size == read.size)
     names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
     base = {n: Said(True) for n in names}
     for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
