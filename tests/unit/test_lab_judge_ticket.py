@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from last_year import answered
 
 from desk import orders
 from desk.command import CAPITAL
@@ -53,6 +54,7 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
     for name in ("dual momentum", "trend blend", "ten-month average"):
         judge_final.record(tmp_path, name, passed, {}, FOUND)
         judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
+        answered(tmp_path, name)
     made = judge_ticket.make(
         "dual momentum", lambda line: planted[line.symbol], tmp_path, fx, now=AFTER
     )
@@ -123,6 +125,7 @@ def test_a_rule_of_the_frozen_list_the_board_passed_gets_its_paper_ticket_from_i
     passed = judge_final.Final(judge_final.Verdict.PASSED, (), None)
     judge_final.record(tmp_path, name, passed, {}, FOUND)
     judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
+    answered(tmp_path, name)
     made = judge_ticket.make(
         name, lambda ln: planted[ln.symbol], tmp_path, Decimal("0.8"), now=AFTER
     )

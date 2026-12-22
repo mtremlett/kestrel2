@@ -705,7 +705,26 @@ def _told(
             verdict = one.final.verdict.value
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
     label = judge_catalogue.label  #: a machinery test's own words, or none
-    return {name: label(name) + ladder.words() + one.words() for name, one in told.items()}
+    return {
+        name: label(name) + ladder.words() + unseen(days) + one.words()
+        for name, one in told.items()
+    }
+
+
+def unseen(days: Sequence[date]) -> str:
+    """The row's words where its prices stop before the last year: no road to real money yet."""
+    return "; last year not seen" if days[-1] <= history_bars.SEALED_TO else ""
+
+
+def keep_last_year(data: Path, name: str, board: Sequence[str], judged: date) -> None:
+    """Keep the final answer the board's own row gave a strategy on its last year opened; a row with
+    none (hung, or a rung still to come) is no pass."""
+    from lab import judge_trial  #: it reads this board's own kept answers
+
+    head, _, said = board[0].removesuffix(f"; judged {judged}").rpartition(FINAL)
+    said = said if head.startswith(f"{name}: ") else "no answer"
+    at = datetime.combine(judged, datetime.min.time())
+    judge_trial.answer_last_year(data, name, said, at)
 
 
 def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:
@@ -792,11 +811,13 @@ if __name__ == "__main__":
         reader = _door(data, only, opened)
         got = command(
             reader,
-            date.today(),
+            today := date.today(),
             store=Store(data / "judge_kept"),
             only=only,
             keep=data,
         )
+        if opened:
+            keep_last_year(data, str(only), got, today)
         from lab import judge_traded  #: it reads this board, so it is read when told
 
         pounds = partial(history_bars.pounds, data)

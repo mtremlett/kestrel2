@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from last_year import answered
 
 from desk.command import CAPITAL
 from lab import feasibility, judge_final, ladder, ladder_sets
@@ -84,6 +85,8 @@ def test_the_three_are_counted_from_the_new_judges_passed_verdicts_never_the_sto
         ),
         encoding="utf-8",
     )
+    for name in ("trend", "swing", "carry"):
+        answered(tmp_path, name)
     verdicts.with_suffix(".reviewed").write_text("trend #6300" + chr(10), encoding="utf-8")
     assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
     said = capsys.readouterr().out.splitlines()
@@ -95,7 +98,10 @@ def test_the_three_are_counted_from_the_new_judges_passed_verdicts_never_the_sto
 
 
 def counted(data: Path, capsys: pytest.CaptureFixture[str], *judged: tuple[str, str]) -> str:
-    """The count's line after these strategies' verdicts are saved, oldest first."""
+    """The count's line after these strategies' verdicts are saved, oldest first, the last year of
+    each passed."""
+    for one in dict(judged):
+        answered(data, one)
     path = data / judge_final.VERDICTS
     path.parent.mkdir(exist_ok=True)
     rows = (json.dumps({"strategy": name, "verdict": said}) + chr(10) for name, said in judged)
@@ -159,6 +165,8 @@ def test_the_judges_final_answer_is_written_once_and_counted_by_the_a_gate(
         "code_sha": "abc",
     }
     assert [(row["strategy"], row["verdict"]) for row in rows[1:]] == [("dip", "paper trial")]
+    assert "none passed" in counted_as_written(tmp_path, capsys)  #: its last year is not seen
+    answered(tmp_path, "trend")
     assert "trend passed, 0 of 3 asked" in counted_as_written(tmp_path, capsys)
     assert judge_final.record(tmp_path, "trend", trial, {"luck": no, "walk": ok}, at)
     assert "none passed" in counted_as_written(tmp_path, capsys)
