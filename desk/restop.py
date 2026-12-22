@@ -56,6 +56,7 @@ class Lost:
     unasked: set[str] = field(default_factory=set)  #: stop names left unasked by that silence
     clock: Callable[[], float] = time.monotonic
     until: float = float("inf")  #: when the pass's share of the step's time is spent
+    selling: Callable[[], bool] = lambda: True  #: whether a third may be sold now (market open)
 
 
 def chandelier(line: Line, bars: Sequence[Bar], entry: date) -> Decimal | None:
@@ -349,7 +350,7 @@ def _thirds(
     for suffix, times in THIRDS:
         sale_id = f"{order_id}-{suffix}"
         done = _sold(root).get(sale_id, 0)
-        if done >= third or close < at + times * risk or third == 0:
+        if done >= third or close < at + times * risk or third == 0 or not lost.selling():
             continue
         #: dated, so a sale the broker answered with no fill is sent again the next session
         sending = f"{sale_id}-d{day:%Y%m%d}" + (f"-p{done}" if done else "")
@@ -504,6 +505,7 @@ def move(
     day: date | None = None,
     tell: book.Tell | None = None,
     venue: str | None = None,
+    selling: Callable[[], bool] = lambda: True,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Decimal]:
     """Move each held line's resting stop to the level its newest buy's fill is due, and keep
@@ -515,7 +517,7 @@ def move(
     either way every other line still moves. A desk buy's stop also ratchets to the
     chandelier of the `bars` given (never lower than the stop resting). Given the `settings`
     too (and the round's answers, `round_`, to add each sale's to), a desk buy also takes its
-    profit in thirds (_profits), its sales dated the session `day` it was decided on, a
+    profit in thirds (_profits) while `selling`, its sales dated the session `day` decided on, a
     disagreement at the broker told by `tell`. R is kept before a stop rises to the trail, so a
     buy held before its R was first kept still has its first stop to measure R by.
     A `venue` stop with no fit bars stays owed (_owing). Killed: nothing sent. ASKING_SECONDS."""
@@ -523,7 +525,7 @@ def move(
         return {}
     kept = book.levels(root)
     named, newest = {line.symbol: line for line in lines}, _newest(root)
-    lost = Lost(clock=clock, until=clock() + ASKING_SECONDS)
+    lost = Lost(clock=clock, until=clock() + ASKING_SECONDS, selling=selling)
     held = _split_held(root, broker, kept, newest, named, bars or {}, lost)
     held = _sound(root, kept, held, named, bars or {}, round_, day)
     due = _due(kept, named, bars or {}, held)

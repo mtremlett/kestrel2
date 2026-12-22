@@ -7,11 +7,11 @@ The canon above is HOW work is done; this file is WHAT this desk is. Both are ca
 
 ## The north star, and the one number
 
-Earn money for one family, as soon as it safely can. FIRST-LIGHT (the machine runs) →
-A-GATE (three strategies through the ladder) → £100/day → £1,000/day. Urgency is spent on
-scope, never on how well the remaining thing is measured.
+**Every requirement lives in `docs/NORTH_STAR.md` and nowhere else** (`test_no_requirement_list_lives_outside_the_book`): read
+the part above its map. FIRST-LIGHT (the machine runs) → A-GATE (its line G2: six criteria and his signature) → £100/day → £1,000/day.
+Urgency is spent on scope, never on how well the remaining thing is measured.
 **Progress is two numbers: FIRST-LIGHT, live paper days counted of 10 (`desk/streak.py`), and
-the A-GATE, strategies through the ladder of 3 (`lab.feasibility`)**, the week's tokens against
+the A-GATE's criteria met, of 6** (not yet counted: `lab.feasibility` still tells the old "of 3"), the week's tokens against
 its line beneath. Boxes, cards, commits, sessions and PRs are activity, never progress (pattern 3).
 
 ## Who works here
