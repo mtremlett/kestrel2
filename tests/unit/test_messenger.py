@@ -325,7 +325,8 @@ def test_the_evening_message_tells_the_fills_the_holdings_and_last_record(tmp_pa
         "📅 Last day on record Thu 12 Nov (withheld days "
         f"before it)\n🔴 Book lost £1,234.50 after £1,002.00 costs\n🟢 Holding the market "
         "made £8.00\n🏁 Verdict: does not count · "
-        "0 of 10 clean days in a row, since 2026-11-12 did not count."
+        "0 of 10 clean days in a row, since 2026-11-12 did not count.\n"
+        "❌ Why Thu 12 Nov did not count: no order was sent"
     )
     assert messenger.evening(traded, NINE, GONE, _posts()) == Delivery(NINE, quiet.name, 1, said)
     clean = tmp_path / "clean"  # a clean last day: the streak is above 0

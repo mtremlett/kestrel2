@@ -281,3 +281,43 @@ def test_a_holding_bought_again_and_first_seen_in_doubt_has_nothing_of_the_old_o
         assert odd.order.kind is Kind.LOOK and "its stop is still" not in odd.troubles["doubt"]
         clear = t.look("61", doubt="", plan=replace(_plan("55"), tps=(D(65), D(70), D(75))))
         assert (clear.order.kind, clear.order.level, clear.order.shares) == (Kind.SET, D(55), D(5))
+
+
+def test_half_on_a_gap_up_is_of_what_he_held_as_the_day_began_over_a_split_too() -> None:
+    for sold, half in ((0, 10), (2, 8), (5, 5)):
+        t, day = Told(), date(2026, 12, 22)
+        t.look("100")
+        t.held(10 - sold)
+        t.look("100")
+        t.stops(())
+        t.seen = replace(t.seen, at=AT + timedelta(days=1), day=day, split=day)
+        held, gap = (
+            replace(HELD, shares=D(20 - 2 * sold), cost=D(50)),
+            Gap(day, D(50), D(53), D(53)),
+        )
+        one = t.look("53", held=held, gap=gap, plan=replace(_plan("48"), tps=(D(60), D(70), D(80))))
+        assert (one.order.kind, one.order.shares) == (Kind.HALF, D(half))
+
+
+def test_what_did_not_reach_him_is_owed_once_however_often_it_is_tried() -> None:
+    t = Told()
+    t.look("96.90", delivered=False)
+    t.look("96.80", delivered=False)
+    words = [w for _, w in t.look("96.70").events]
+    assert len([w for w in words if "AT ITS STOP" in w]) == 1
+    t.look("100", doubt="a jump")
+    t.look("100", doubt="", delivered=False)
+    t.look("100", delivered=False)
+    assert [w for _, w in t.look("100").events].count("Its signals are back") == 1
+
+
+def test_a_buy_before_his_day_begins_is_new_once_and_a_risen_stop_waits_for_no_lift() -> None:
+    t = Told(())
+    t.seen = replace(t.seen, day=date(2026, 12, 18), held=replace(HELD, since=AT.date()))
+    assert t.look("100").news and not t.look("100").news
+    t.look("101.5", plan=_plan("90", reached=1), day=AT.date())
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    assert t.look("99", plan=_plan("90", reached=1)).mind.stop == D(90)
+    assert t.look("99", plan=_plan("95", reached=1)).mind.stop == D(95)  #: the lift is to 100
+    assert t.look("102", plan=_plan("95", reached=1)).mind.stop == D(100)
