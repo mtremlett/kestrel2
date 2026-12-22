@@ -194,3 +194,17 @@ def test_a_share_that_cost_nothing_and_a_price_halved_with_no_bars_stop_no_look(
     odd = _look("10.8", (), told, minutes=3)
     assert odd.order.kind is Kind.LOOK and "no bars" in odd.seen.doubt
     assert _look("80", (), told, minutes=3).order.kind is Kind.ALL
+
+
+def test_a_doubt_that_needs_no_bars_ends_without_them() -> None:
+    told = replace(_gap_day().after(delivered=True), ask=None)  #: its stop: 92.40
+    odd = _look("49", (), told, minutes=3).after(delivered=True)
+    assert odd.doubt and not _look("100", (), odd, minutes=6).seen.doubt
+    assert _look("85", (), odd, minutes=9).order.kind is Kind.ALL
+    fell = _look("85", (), told, minutes=3).after(delivered=True)
+    assert _look("49", (), fell, minutes=6).order.kind is Kind.ALL  #: a call made already stands
+    line, day = replace(LINE, splits=frozenset({(TODAY + timedelta(days=1), D(10))})), 24 * 60
+    waits = _look("108", (), told, minutes=day - 70, line=line).after(delivered=True)
+    new = replace(HELD, shares=D(100), cost=D(9))
+    one = _look("10.8", (), waits, new, minutes=day - 40, line=line)
+    assert waits.doubt and not one.seen.doubt and one.seen.split == TODAY + timedelta(days=1)
