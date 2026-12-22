@@ -53,8 +53,9 @@ class Memory:
     sure: bool  #: whether it came before the open, so no sale of the day is missed
     gap: date | None = None
     base: Decimal = ZERO  #: the shares held as the gap opened: half of these are to be sold
-    trail: Decimal = ZERO  #: the trailing stop, only ever rising
-    told: Decimal = ZERO  #: the trail as last told: told anew a STOP_STEP or more above it
+    half: bool = False  #: half is sold, or the price fell to a stop: half is not asked for again
+    high: Decimal = ZERO  #: the highest high since the gap
+    told: Decimal = ZERO  #: the trailing stop as told: raised by a STOP_STEP or more, never lowered
     stop: Decimal = ZERO  #: his highest pending stop, and
     fair: Decimal = ZERO  #: the highest level one dip under a price since that stop was first seen
 
@@ -77,7 +78,7 @@ class Guide:
     @property
     def hit(self) -> bool:
         """The price is at or under the trailing stop: the rest is to be sold."""
-        return self.gap is not None and self.price <= self.memory.trail
+        return ZERO < self.memory.told >= self.price
 
     @property
     def bare(self) -> Decimal:
@@ -92,18 +93,10 @@ class Guide:
             return False
         return self.price > self.stops.level > self.memory.fair
 
-    @property
-    def rise(self) -> Decimal | None:
-        """The level his pending stop should be raised to, None when within a STOP_STEP."""
-        if self.stops is None or not self.stops.level or self.aim is None or self.hit:
-            return None
-        return self.aim if self.aim >= self.stops.level * (1 + STOP_STEP) else None
-
 
 def whole(line: Line, seen: Sequence[Timed]) -> dict[date, list[Timed]]:
-    """The one-minute bars of each session, oldest first, by day: a day that broke off before its
-    last half hour is left out, unless it is the newest. The store's bars start at a day's first
-    trade, so on a thin fund a day that starts late is whole."""
+    """The one-minute bars of each session by day, less a day that broke off before its last half
+    hour unless the newest. They start at a day's first trade: a late start is whole."""
     days: dict[date, list[Timed]] = {}
     for bar in seen:
         days.setdefault(bar.start.date(), []).append(bar)
@@ -150,10 +143,9 @@ def gap_up(line: Line, days: dict[date, list[Timed]], since: date) -> Gap | None
 
 
 def one_unit(line: Line, seen: Sequence[Timed], price: Decimal) -> Sequence[Timed]:
-    """The bars since the line's last split or change of unit, recorded or shown by a jump of
-    APART times: a level from before it is no level now. Refused when the price itself is APART."""
-    first = 0
-    marks = {day for day, _ in line.splits} | line.requoted
+    """The bars since the line's last split or change of unit, recorded or shown by a jump of APART
+    times. Refused when the price itself is APART from them."""
+    first, marks = 0, {day for day, _ in line.splits} | line.requoted
     for i in range(1, len(seen)):
         was, now = seen[i - 1], seen[i]
         marked = any(was.start.date() < day <= now.start.date() for day in marks)
@@ -165,32 +157,44 @@ def one_unit(line: Line, seen: Sequence[Timed], price: Decimal) -> Sequence[Time
 
 
 def _remembered(
-    held: Holding, venue: str, was: Memory | None, at: datetime, gap: Gap | None, read: bool
+    held: Holding, line: Line | None, was: Memory | None, at: datetime, price: Decimal
 ) -> Memory:
-    """This look's memory before its levels: the day's first shares, and the gap's own shares and
-    trail, which stay as they were when the bars could not be read."""
-    today = venues.uk_time(at).date()
+    """What this look starts from: the day's first shares, and a known gap with its trail, which
+    only a buy since or a split (recorded, or a stop APART times over the price) ends."""
+    today, venue = venues.uk_time(at).date(), line.venue if line else "LSE"
     if was is not None and was.day == today:
         start, sure = was.start, was.sure
     else:
         trades = venues.sessions(venue, today, today) == (today,)
         start, sure = held.shares, not trades or at < venues.hours(venue, today).open
     new = Memory(today, start, sure)
-    kept = was if was is not None and was.gap is not None and was.gap > held.since else new
-    if gap is None:
-        return new if read else replace(kept, day=today, start=start, sure=sure)
-    base = max(kept.base if kept.gap == gap.day else start, held.shares)
-    return replace(new, gap=gap.day, base=base, trail=kept.trail, told=kept.told)
+    if was is None or was.gap is None or was.gap <= held.since or was.told >= price * APART:
+        return new
+    marks = {day for day, _ in line.splits} | line.requoted if line else set()
+    split = any(was.gap < day <= today for day in marks)
+    return new if split else replace(was, day=today, start=start, sure=sure)
+
+
+def _gapped(now: Memory, gap: Gap | None, held: Holding) -> Memory:
+    """The memory with a newer gap taken up, and whether half is gone: asked for once a gap."""
+    if gap is not None and (now.gap is None or gap.day > now.gap):
+        now = replace(now, gap=gap.day, base=now.start, half=False)
+    if now.gap != now.day or now.half:
+        return now
+    base = max(now.base, held.shares)
+    return replace(now, base=base, half=held.shares <= base / 2 * (1 + STOP_STEP))
 
 
 def _judged(now: Memory, was: Memory | None, stops: Stops | None, under: Decimal) -> Memory:
     """The memory with his highest pending stop and the level it may stand at: one dip under the
-    highest price since that stop was first seen, so a price that falls towards it, or a dip
-    measured wider the next day, never makes a well set stop TOO TIGHT. Unread, both stay."""
+    highest price since it was first seen, or the level he was told before he moved it (the same
+    day's when he had none), so a price that then falls never makes it TOO TIGHT."""
     if stops is None:
         return replace(now, stop=was.stop, fair=was.fair) if was else now
-    before = was.fair if was is not None and was.stop == stops.level else ZERO
-    return replace(now, stop=stops.level, fair=max(under, now.trail, before))
+    before = ZERO
+    if was is not None and (was.stop == stops.level or ZERO < stops.level <= was.fair):
+        before = was.fair if was.stop or was.day == now.day else ZERO
+    return replace(now, stop=stops.level, fair=max(under, now.told, before))
 
 
 def guide(
@@ -205,7 +209,7 @@ def guide(
 ) -> Guide:
     """A HOLDING'S GUIDANCE from its one-minute bars, his pending stops, the agreed stop of
     desk.t212_track when it is planned, and the look before."""
-    dip, sessions, gap, missing, days = None, 0, None, list[str](), None
+    dip, sessions, gap, missing = None, 0, None, list[str]()
     today = venues.uk_time(at).date()
     try:
         if line is None:
@@ -215,17 +219,19 @@ def guide(
         dip, sessions = normal_dip(line, days, today)
     except ValueError as err:  # reason: told to him by name; his missing stop is told all the same
         missing.append(str(err))
-    now = _remembered(held, line.venue if line else "LSE", was, at, gap, bool(days))
-    if gap is not None and dip is not None:
-        trail = max(now.trail, max(gap.high, price) * (1 - dip))
-        told = trail if trail >= now.told * (1 + STOP_STEP) else now.told
-        now = replace(now, trail=trail, told=told)
-    under = price * (1 - dip) if dip is not None else None
-    now = _judged(now, was, stops, under or ZERO)
-    known = [now.told] if gap and now.told else [x for x in (agreed, under) if x]
+    now = _gapped(_remembered(held, line, was, at, price), gap, held)
+    if now.gap is not None and dip is not None:
+        high = max(now.high, gap.high if gap else ZERO, price)
+        trail = high * (1 - dip)  #: raised by a new high alone, never by a dip measured anew
+        rises = high > now.high and trail >= now.told * (1 + STOP_STEP) or not now.told
+        now = replace(now, high=high, told=trail if rises else now.told)
+    under = price * (1 - dip) if dip is not None else ZERO
+    now = _judged(now, was, stops, under)
+    if price <= max(agreed or ZERO, now.told):
+        now = replace(now, half=now.half or now.gap == today)
+    known = [now.told] if now.told else [x for x in (agreed, under) if x]
     aim = next((x for x in sorted(known)[:1] if x < price), None)
-    half = held.shares - now.base / 2 if gap is not None and gap.day == today else ZERO
-    sell = half if half > STOP_STEP * held.shares else ZERO
+    sell = held.shares - now.base / 2 if now.gap == today and not now.half else ZERO
     return Guide(held, price, dip, sessions, gap, sell, stops, aim, now, tuple(missing))
 
 
@@ -244,17 +250,12 @@ def said(g: Guide) -> dict[str, str]:
     if g.hit:
         out[f"{h.isin} trail hit"] = (
             f"T212 TRAIL HIT: {name} {price} at or under its trailing stop"
-            f" {level(g.memory.trail, u)}: sell the rest"
+            f" {level(g.memory.told, u)}: sell the rest, {h.shares:.4f} sh"
         )
     elif g.gap and g.sell:
         out[f"{h.isin} gap {g.gap.day}"] = (
             f"T212 GAP UP: {name} opened {shown(g.gap.open, u)}, {g.gap.open / g.gap.close - 1:.1%}"
             f" over its last close {shown(g.gap.close, u)}, now {price}: {_half(g)}"
-        )
-    if g.gap and g.rise is not None:
-        out[f"{h.isin} trail {g.memory.told}"] = (
-            f"T212 RAISE STOP: {name} {price}: raise the stop from {shown(g.memory.stop, u)}"
-            f" to {level(g.rise, u)}, one normal dip ({_dip(g)}) under the high since its gap"
         )
     if g.tight:
         out[f"{h.isin} tight {g.memory.stop}"] = (

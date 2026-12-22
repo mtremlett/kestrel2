@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -85,22 +85,21 @@ def test_a_gap_up_says_sell_half_and_trail_the_rest_under_the_high_by_the_funds_
     assert _guide(seen=_gapped("104.9")).gap is None  #: under 5% is no gap up
     assert _guide(held=replace(HELD, since=TODAY)).gap is None  #: bought after it opened
     sold = _guide(was=now.memory, held=replace(HELD, shares=Decimal(5)))
-    assert sold.sell == 0 and sold.memory.trail == Decimal("92.40")  #: never half of the half
+    assert sold.sell == 0 and sold.memory.told == Decimal("92.40")  #: never half of the half
     assert "less any you have already sold" in said(_guide())[f"{LINE.isin} gap 2026-12-21"]
 
 
 def test_the_trail_only_rises_and_is_told_again_at_each_one_per_cent() -> None:
     first = _guide(stops=_stop("80"))
-    assert first.rise == Decimal("92.40") and f"{LINE.isin} trail 92.40" in said(first)
+    assert first.aim == first.memory.told == Decimal("92.40")
     lower = _guide("100", _gapped(high="106"), _stop("80"), first.memory)
-    assert lower.memory.trail == first.memory.trail  #: a lower high never lowers the stop
+    assert lower.memory.told == first.memory.told  #: a lower high never lowers the stop
     little = _guide("108", _gapped(high="110.5"), _stop("92.4"), first.memory)
-    assert little.memory.trail > first.memory.trail and little.rise is None
+    assert little.memory.told == first.memory.told
     raised = _guide("112", _gapped(high="115"), _stop("92.4"), first.memory)
-    assert raised.rise == Decimal("96.60")
-    assert "raise the stop from £92.40 to £96.60" in " ".join(said(raised).values())
+    assert raised.aim == raised.memory.told == Decimal("96.60")
     hit = _guide("92", stops=_stop("80"), was=first.memory)
-    assert list(said(hit)) == [f"{LINE.isin} trail hit"] and hit.rise is None
+    assert list(said(hit)) == [f"{LINE.isin} trail hit"] and hit.aim is None
     assert "at or under its trailing stop £92.40: sell the rest" in " ".join(said(hit).values())
 
 
@@ -135,6 +134,35 @@ def test_a_split_or_a_price_in_another_unit_is_never_a_gap_up() -> None:
 def test_bars_unread_keep_the_trail_and_the_gaps_own_shares() -> None:
     first = _guide(stops=_stop("92.4"))
     lost = _guide(seen=(), was=first.memory, stops=None)
-    assert lost.memory == first.memory and lost.sell == 0
+    assert lost.memory == first.memory and lost.sell == 5  #: half is still to go
     odd = _guide("10600", was=first.memory, stops=_stop("92.4"))  #: a price in another unit, too
-    assert odd.memory.trail == first.memory.trail and odd.memory.base == first.memory.base
+    assert odd.memory.told == first.memory.told and odd.memory.base == first.memory.base
+
+
+def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -> None:
+    first = _guide(stops=_stop("80"))
+    broke = [*_gapped(), _at(date(2026, 12, 22), time(8), "100", "100", "100", "100")]
+    later = _guide("92", broke, _stop("80"), first.memory, at=AT + timedelta(days=1))
+    assert later.gap is None and later.hit and not later.tight  #: the gap's day broke off at once
+    assert _guide("9.2", stops=_stop("8"), was=first.memory).memory.told == 0  #: ten to one
+    calmer = [replace(b, low=max(b.low, Decimal(99))) for b in _gapped()]
+    assert _guide("100", calmer, was=first.memory).memory.told == first.memory.told  #: no new high
+    creep = _guide("108", _gapped(high="110.9"), _stop("92.4"), first.memory).memory
+    assert not _guide("92.6", _gapped(high="110.9"), _stop("92.4"), creep).hit  #: as told, 92.40
+
+
+def test_half_is_asked_for_once_a_gap_whatever_he_buys_back_or_the_price_does() -> None:
+    first = _guide()
+    sold = _guide(was=first.memory, held=replace(HELD, shares=Decimal(5)))
+    assert _guide(was=sold.memory, held=replace(HELD, shares=Decimal(7))).sell == 0
+    hit = _guide("92", was=first.memory)
+    assert hit.hit and _guide("100", was=hit.memory).sell == 0
+
+
+def test_a_stop_set_where_he_was_told_is_never_then_too_tight() -> None:
+    calm = _sessions()
+    none = guide(HELD, Decimal(100), LINE, calm, Stops(), None, None, AT)
+    assert none.aim == 84
+    kept = guide(HELD, Decimal(99), LINE, calm, _stop("84"), None, none.memory, AT)
+    assert not kept.tight
+    assert guide(HELD, Decimal(99), LINE, calm, _stop("90"), None, kept.memory, AT).tight
