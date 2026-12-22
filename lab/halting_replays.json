@@ -10,12 +10,12 @@
  "reds": {"2026-11-26": "True: New York was shut and London's 23 runs each answered 'nothing done', so no order was tested that day.", "2026-11-27": "True: the order test's kill switch was on, then its account was not quiet, then his 14:20 'Stop paper rounds' held it; every run was not begun.", "2026-11-30": "True: all 53 runs in market hours were not begun, the paper account not being quiet, so no order was tested.", "2026-12-07": "True: every run in market hours was not begun or timed out, an order not the desk's own resting at the broker, so no order was tested."}
 },
 "the last deep run": {
- "code": "3fa9750c4de0dde7",
+ "code": "da24f6f03377af49",
  "answers": {"2026-11-23": "UNKNOWN", "2026-11-24": "UNKNOWN", "2026-11-25": "UNKNOWN", "2026-11-26": "UNKNOWN", "2026-11-27": "UNKNOWN", "2026-11-30": "UNKNOWN", "2026-12-01": "UNKNOWN", "2026-12-02": "UNKNOWN", "2026-12-03": "UNKNOWN", "2026-12-04": "UNKNOWN", "2026-12-07": "UNKNOWN", "2026-12-08": "UNKNOWN", "2026-12-09": "UNKNOWN", "2026-12-10": "UNKNOWN", "2026-12-11": "GREEN", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "UNKNOWN", "2026-12-17": "UNKNOWN", "2026-12-18": "RED"},
  "reds": {"2026-12-18": "True to the record: SimCity's own night of 21 Dec 04:55 UTC ended RED on named breaks (RB-352). This check reads that verdict and adds none; it halted buying in the live pre-flight of 21 Dec."}
 },
 "the quality record": {
- "code": "18a04c1b9499c51d",
+ "code": "b26c0693fa94702f",
  "answers": {"2026-11-23": "UNKNOWN", "2026-11-24": "UNKNOWN", "2026-11-25": "UNKNOWN", "2026-11-26": "UNKNOWN", "2026-11-27": "UNKNOWN", "2026-11-30": "UNKNOWN", "2026-12-01": "UNKNOWN", "2026-12-02": "UNKNOWN", "2026-12-03": "UNKNOWN", "2026-12-04": "UNKNOWN", "2026-12-07": "UNKNOWN", "2026-12-08": "UNKNOWN", "2026-12-09": "UNKNOWN", "2026-12-10": "UNKNOWN", "2026-12-11": "UNKNOWN", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "GREEN", "2026-12-17": "GREEN", "2026-12-18": "GREEN"},
  "reds": {}
 }

@@ -298,7 +298,7 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
     """The record's last line; `Stale` if its own run date (never the file's) is old or missing."""
     last = _record(root.parent / RECORD_HOMES[file], file)
     if last == "not run":
-        return last
+        raise Stale("not on file")
     when = RUN_AT.search(last)
     if when is None:
         raise Stale(f"no date on it: {last}")
