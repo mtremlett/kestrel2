@@ -4,6 +4,7 @@ and the watch that says when a rung answers every real strategy alike."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from desk import bars, venues
 from desk.lines import TAG
 from desk.store import Bar
 from lab import (
@@ -19,6 +21,7 @@ from lab import (
     judge_catalogue_tries,
     judge_counted,
     judge_final,
+    judge_fresh,
     judge_results,
     judge_strategies,
     judge_ticket,
@@ -39,6 +42,16 @@ def market() -> Prices:
     steps[:, -1] = 0.00005
     closes = np.round(1e6 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
     return Prices(closes, tuple(date(2010, 1, 1) + timedelta(n) for n in range(2000)))
+
+
+def _store(home: Path) -> Path:
+    """The ten funds and their twins as the desk keeps them, to Friday 18 December 2026."""
+    with bars.writing(home / bars.LIVE) as opened:
+        for fund in judge_board.funds():
+            for line in (fund, replace(fund, symbol=fund.symbol + TAG)):
+                days = venues.sessions("US", date(2026, 11, 2), date(2026, 12, 18))
+                opened.days(line, [Bar(d, *(Decimal(100),) * 4, 0) for d in days])
+    return home
 
 
 def _as_stated() -> Answers:
@@ -82,7 +95,10 @@ def test_a_book_peeks_as_often_as_told_and_holds_its_share_a_spell_at_a_time(
 
 
 def test_a_true_edge_passes_what_a_coin_toss_does_not_and_neither_is_kept_counted_or_ticketed(
-    market: Prices, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    market: Prices,
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Every rung of the board asked for real: the peeking book is refused by neither chance nor
     luck, the coin's by both. No writer of answers is called, no try counted, no file written, no
@@ -107,9 +123,11 @@ def test_a_true_edge_passes_what_a_coin_toss_does_not_and_neither_is_kept_counte
     assert known_answers.mark() == luck == judge_tries.mark(before)
     assert known_answers.BOOK_NAME not in judge_strategies.REGISTERED
     assert known_answers.BOOK_NAME not in judge_board.askable()
-    bars = [Bar(date(2026, 12, 21), *(Decimal(100),) * 4, 0)]  #: refused by name, not for prices
+    name, now = known_answers.BOOK_NAME, datetime(2026, 12, 21, 20, tzinfo=UTC)
+    door = judge_fresh.reader(_store(tmp_path_factory.mktemp("store")), now)
+    assert judge_fresh.faults(door, now) == (), "refused by name, not for prices"
     with pytest.raises(ValueError, match="no paper ticket, its newest answer"):
-        judge_ticket.make(known_answers.BOOK_NAME, lambda _: bars, tmp_path, Decimal(1), tmp_path)
+        judge_ticket.make(name, door, tmp_path, Decimal(1), tmp_path, now)
     assert not list(tmp_path.rglob("*"))
 
 
@@ -241,6 +259,7 @@ def test_a_whole_run_keeps_its_faults_and_the_watch_reads_them(
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(known_answers, "prices", lambda *_: None)
     monkeypatch.setattr(known_answers, "answers", lambda *_, **__: got)
+    monkeypatch.setattr(judge_fresh, "faults", lambda *_: ())
     assert known_answers.main([]) == int(broken)
     assert [p for p in tmp_path.rglob("*") if p.is_file()] == [tmp_path / known_answers.KEPT_RUNS]
     capsys.readouterr()
@@ -248,6 +267,29 @@ def test_a_whole_run_keeps_its_faults_and_the_watch_reads_them(
     line = capsys.readouterr().out.splitlines()[-1]
     assert line.startswith(f"KNOWN ANSWERS {'RED' if broken else 'GREEN'}, last run 20")
     assert ("look at this rung: chance lets books of no skill by" in line) == broken
+
+
+def test_a_paper_tickets_stale_prices_turn_a_run_right_in_every_answer_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-389: green while Monday trades on Friday's close, red once Monday is over and its bar is
+    not held, by the run, its kept line and the morning's, each naming the fund and the day."""
+    monkeypatch.setenv("KESTREL2_DATA", str(_store(tmp_path)))
+    monkeypatch.setattr(known_answers, "prices", lambda *_: None)
+    monkeypatch.setattr(known_answers, "answers", lambda *_, **__: _as_stated())
+    trading, over = (datetime(2026, 12, 21, hour, tzinfo=UTC) for hour in (20, 21))
+    assert known_answers.main([], trading) == 0
+    assert capsys.readouterr().out.splitlines()[-1].startswith("GREEN")
+    assert known_answers.main([], over) == 1
+    assert (
+        capsys.readouterr()
+        .out.splitlines()[-1]
+        .startswith(f"RED: {known_answers.NOT_FRESH}: VTI's")
+    )
+    assert answers_watch.main(["morning"], tmp_path, over) == 1
+    said = capsys.readouterr().out
+    assert "UTC; no paper ticket can be made: VTI's prices end on 2026-12-18" in said
+    assert "2026-12-21 (and 9 more funds)" in said and "this rung" not in said
 
 
 def test_a_run_whose_ladder_changed_under_it_is_not_kept(

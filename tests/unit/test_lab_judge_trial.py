@@ -29,6 +29,7 @@ from lab import judge_board as jb
 from lab.judge_final import Final, Said, Verdict
 
 BLEND, FX, NOW = "trend blend", Decimal("0.8"), datetime(2026, 12, 21, 20, tzinfo=UTC)
+AFTER = datetime(2026, 10, 24, 2, tzinfo=UTC)  #: the night after the planted year's last session
 RUNGS = ("costs", "crash", "luck", "market", "survival", "walk")
 MANY = 3.87  #: luck's mark raised by every rule tried
 
@@ -63,7 +64,7 @@ def _answer(  # noqa: PLR0913 - an answer has these parts
 
 
 def _make(root: Path, name: str = BLEND) -> tuple[orders.Order, ...]:
-    return judge_ticket.make(name, _door, root, FX)
+    return judge_ticket.make(name, _door, root, FX, now=AFTER)
 
 
 def _none(root: Path, why: str, name: str = BLEND) -> None:
