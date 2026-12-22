@@ -133,7 +133,7 @@ def _target(one: One) -> list[str]:
         return []
     if now.trails:
         return ["Its take-profits do not count while its stop trails."]
-    left: Sequence[Decimal] = s.plan.tps[max(reached(s.plan, s.price), now.taken or 0) :]
+    left: Sequence[Decimal] = s.plan.tps[reached(s.plan, s.price, now) :]
     if not left:
         return ["Its three take-profits are all reached."]
     return [f"Next take-profit: {shown(left[0], s.held.unit)}."]
