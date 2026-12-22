@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import ClassVar
 from unittest.mock import Mock
@@ -17,12 +18,15 @@ from test_running import FLAT_, MON, _desk, _step
 
 from desk import (
     bar_rounds,
+    bars,
     book,
     command,
     day,
     handpark,
     intraday,
+    keeper_live,
     kill,
+    live,
     paper,
     rounds,
     running,
@@ -35,6 +39,7 @@ from desk.intraday import Span
 from desk.lines import YARDSTICK, Line
 from desk.orders import ZOO_DAY, ZOO_ROOM, Order, is_zoo
 from desk.rollup import Candle
+from desk.spans import Five, Timed
 from desk.store import Bar
 from desk.strategy import Action
 
@@ -177,8 +182,8 @@ def test_an_intraday_buy_is_refused_naming_its_index_line_when_that_line_is_park
     )
     stale = {ln: s[:-3] if ln.symbol == "ISF" else s for ln, s in held(MON.date())[0].items()}
     parked = {ln: s for ln, s in held(MON.date())[0].items() if ln.symbol != "ISF"}
-    for bars in (stale, parked):
-        shut = replace(desk, held=Mock(return_value=(bars, set())))
+    for given in (stale, parked):
+        shut = replace(desk, held=Mock(return_value=(given, set())))
         said = bar_rounds._order(shut, desk.room, buy, YARDSTICK, "1-flip-VUAG", Decimal(40), {})
         assert said == want, said
         gone = bar_rounds._order(
@@ -432,3 +437,128 @@ def test_a_five_minute_buy_on_a_line_whose_trade_is_not_known_is_refused_at_the_
     assert "1% of the" in running_notes.notes(tmp_path)[-1].words
     bar_rounds._intraday(live, broker, "LSE", at, [])  # type: ignore[arg-type]
     assert book.positions(tmp_path)["VUAG"] >= 1  #: the same bar, its trade known
+
+
+OPEN = venues.hours("LSE", MON.date()).open
+
+
+def _minutes(first: datetime, count: int) -> tuple[Timed, ...]:
+    price = (Decimal(40),) * 4
+    return tuple(Timed("1m", first + n * live.MINUTE, *price, 1) for n in range(count))
+
+
+class _Round:
+    """A round of _Flip on the yardstick at `start` after the open: the store holds its bars up to
+    ten minutes past it, as the keeper last left them; the broker's answer takes `slow`."""
+
+    def __init__(
+        self, tmp: Path, monkeypatch: pytest.MonkeyPatch, start: float, slow: float = 4
+    ) -> None:
+        monkeypatch.setattr(intraday, "ZOO_RULES", {})
+        self.root, self.hot, self.slow = tmp, tmp / "late.db", timedelta(seconds=slow)
+        self.time = self.start = OPEN + timedelta(seconds=start)
+        self.asked: list[datetime] = []
+        self.refuse, self.gap = "", -1
+        with bars.writing(self.hot, bars.Source.IBKR) as kept:
+            kept.timed(YARDSTICK, "1m", _minutes(OPEN, 10))
+            kept.five(
+                YARDSTICK, [Five(OPEN + n * live.BAR, *(Decimal(40),) * 4, 5) for n in (0, 1)]
+            )
+        kill.drill(tmp, OPEN)
+        self.broker = Pretend({YARDSTICK: [Bar(MON.date(), *(Decimal(40),) * 4, 1)]}, {})
+        self.broker.open(MON.date())
+        fresh = partial(
+            keeper_live.asked_for_round,
+            self.hot,
+            ask=self._ask,
+            clock=lambda: self.time,
+            pause=lambda seconds: self._pass(timedelta(seconds=seconds)),
+        )
+        self.desk = replace(_desk(tmp)[0], hot=self.hot, rules={"flip": _Flip}, fresh=fresh)
+
+    def _pass(self, time: timedelta) -> None:
+        self.time += time
+
+    def _ask(self, line: Line, when: datetime) -> tuple[Timed, ...]:
+        self.asked.append(when)
+        self._pass(self.slow)
+        if self.refuse:
+            raise ValueError(f"162 for {line.symbol}: {self.refuse}")
+        first = OPEN + timedelta(minutes=10)
+        given = _minutes(first, (when - first) // live.MINUTE)
+        return tuple(b for b in given if b.start.minute != self.gap)
+
+    def judged(self) -> list[str]:
+        """The round made; the bar each order of the ledger was decided on."""
+        bar_rounds._intraday(self.desk, self.broker, "LSE", self.start, [])  # type: ignore[arg-type]
+        return [f.order_id.split("-")[-1] for f in book.fills(self.root)]
+
+    def said(self) -> list[str]:
+        return [n.words for n in running_notes.notes(self.root) if "counts" in n.what]
+
+
+NONE_FRESH = "flip: due 1, judged 0, no fresh bar: VUAG."
+
+
+def test_a_round_asks_for_the_bar_the_keeper_has_not_landed_and_judges_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-371: the keeper had asked at 09:12, the round came at 09:17:06 and needed the bar that
+    ended at 09:15. Without the ask it judges none, as on 21 December."""
+    late = _Round(tmp_path, monkeypatch, start=17 * 60 + 6)
+    asks, late.desk = late.desk, replace(late.desk, fresh=None)
+    assert late.judged() == [] and late.said() == [NONE_FRESH]
+    late.desk = asks
+    assert late.judged() == ["0810B"] and len(late.asked) == 1
+    assert late.judged() == ["0810B"] and len(late.asked) == 1  # held now: not asked again
+    assert late.said() == [NONE_FRESH]
+
+
+@pytest.mark.parametrize("fault", ["refused", "a minute missing", "locked"])
+def test_a_line_not_given_its_bar_is_left_out_with_the_reason_and_never_traded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    late = _Round(tmp_path, monkeypatch, start=17 * 60 + 6)
+    late.refuse = "another address holds the session" if fault == "refused" else ""
+    late.gap = 12 if fault == "a minute missing" else -1
+    if fault == "locked":
+        busy = Mock(side_effect=bars.NoRound("held by the roll"))
+        monkeypatch.setattr(keeper_live, "_asked", busy)
+    assert late.judged() == [] and late.said()[-1] == NONE_FRESH
+    why = {"refused": "Not given: VUAG: ValueError: 162", "locked": "Not given: NoRound: held by"}
+    assert fault not in why or late.said()[0].startswith(why[fault])
+
+
+def test_a_bar_the_wait_made_old_is_not_judged_as_fresh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked at 08:19:50 and answered at 08:20:05: the bar given ended at 08:15, and another has
+    ended since."""
+    late = _Round(tmp_path, monkeypatch, start=19 * 60 + 50, slow=15)
+    assert late.judged() == [] and late.said() == [NONE_FRESH]
+
+
+def test_a_bar_that_ended_seconds_ago_is_let_settle_and_a_forming_one_is_never_folded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    late = _Round(tmp_path, monkeypatch, start=15 * 60 + 1)
+    assert late.judged() == ["0810B"]
+    assert late.asked == [OPEN + timedelta(minutes=15) + keeper_live.STRAGGLE]
+    late.time = late.start = OPEN + timedelta(minutes=18)
+    assert bars.five(late.hot, YARDSTICK, OPEN, late.time)[-1].start == OPEN + timedelta(minutes=10)
+
+
+def test_nothing_is_asked_before_the_first_bar_ends_or_once_the_last_is_old(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    late = _Round(tmp_path, monkeypatch, start=4 * 60)
+    close = venues.hours("LSE", MON.date()).close
+    for moment in (OPEN + timedelta(minutes=4), close + live.BAR):
+        assert bar_rounds._owed(late.desk, "LSE", moment) == []
+    assert bar_rounds._owed(late.desk, "LSE", close + live.MINUTE) == [YARDSTICK]
+    assert late.judged() == [] and late.asked == []
+
+
+def test_only_the_real_desk_asks_for_a_rounds_bars(tmp_path: Path) -> None:
+    desk = _desk(tmp_path)[0]
+    assert desk.fresh is None and command._desk(tmp_path, desk.post, tmp_path).fresh is not None

@@ -62,6 +62,40 @@ def _latest(
     return bars
 
 
+def _lines(name: str, venue: str) -> dict[str, Line]:
+    """The venue's lines a rule decides on: those of its pool with a quoted spread."""
+    return {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
+
+
+def _owed(desk: Desk, venue: str, at: datetime) -> list[Line]:
+    """The venue's lines some rule decides on at a moment whose latest whole bar is not held; none
+    before the session's first bar can have ended, or once its last is no longer the latest."""
+    hours, spans = venues.hours(venue, at.date()), dict[intraday.Span, dict[str, Line]]()
+    for name, make in _rules(desk).items():
+        spans.setdefault(make().span, {}).update(_lines(name, venue))
+    owed: dict[Line, None] = {}
+    for span, lines in spans.items():
+        length = timedelta(minutes=span.value)
+        if hours.open + length <= at < hours.close + length:
+            held = _latest(desk, lines, span, at)
+            owed.update((line, None) for symbol, line in lines.items() if symbol not in held)
+    return list(owed)
+
+
+def _freshened(desk: Desk, venue: str, now: datetime) -> datetime:
+    """THE BAR IS ASKED FOR BEFORE IT IS DECIDED ON (RB-371: on 21 December the keeper and the step
+    ran on clocks of their own, and the bar that had just ended was not yet asked for). The lines
+    owed one are asked of the broker once, for every rule together; the moment the rules are judged
+    at is given back. A line still without its bar is left out, its reason on the record."""
+    if desk.fresh is None:
+        return now
+    at, told = desk.fresh(partial(_owed, desk, venue))
+    if told:
+        words = f"Not given: {'; '.join(told)}."
+        _note(desk.root, now, f"{ZOO_NOTE} counts {venue} {now:%H%M} asked", words)
+    return at
+
+
 def _restop(
     desk: Desk,
     broker: placing.Paper,
@@ -130,10 +164,11 @@ def _intraday(
     the broker, shared by its venues: capped at MAX_ORDERS."""
     book.record_rates(desk.root, now.date(), desk.rates(now.date()))
     _unquoted(desk, venue, now)
+    at = _freshened(desk, venue, now)
     said: dict[bool, list[str]] = {False: [], True: []}  #: the desk's rules' words; the zoo's
     for name, make in _rules(desk).items():
         machine = name in intraday.ZOO_RULES
-        said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
+        said[machine] += _rule_round(desk, broker, venue, now, name, make, placed, at)
     if said[False] or said[True]:
         today = now.date()  #: the thirds by the venue's lines fit to decide on
         fit = _fit(desk.held(today), venue, today)[0]
@@ -194,16 +229,18 @@ def _rule_round(
     name: str,
     make: Callable[[], intraday.IntradayRule],
     placed: list[book.Sent],
+    at: datetime | None = None,
 ) -> list[str]:
-    """One rule's orders at the bar, each said, the book read afresh. A zoo rule decides on the
-    zoo's lines and buys one share on ZOO_DAY, its total within day._zoo_full's pounds; the desk's
-    buy meets the daily one's underlying and correlation caps (day._watch). An order
-    the broker has not seen counts in `placed`; past MAX_ORDERS it is carried to the next round."""
+    """One rule's orders at the bar latest `at` a moment (default now), each said, the book read
+    afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its total within
+    day._zoo_full's pounds; the desk's buy meets the daily one's underlying and correlation caps
+    (day._watch). An order the broker has not seen counts in `placed`; past MAX_ORDERS it is
+    carried to the next round."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
-    lines = {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
+    lines = _lines(name, venue)
     room = ZOO_DAY if machine else desk.room
-    bars = _latest(desk, lines, make().span, now)
+    bars = _latest(desk, lines, make().span, at or now)
     _counted(desk, venue, now, name, make().span, lines, bars)
     side = book.Side.ZOO if machine else book.Side.DESK  #: each side's own holder (zoo-own-side)
     mine = {s: holder for s, (holder, _) in day._holders(root, side).items()}
