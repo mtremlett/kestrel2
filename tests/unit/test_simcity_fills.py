@@ -525,3 +525,33 @@ def test_a_london_buy_made_before_the_fee_changed_replays_on_the_fee_of_its_day(
     out = replace(f, quantity=f.quantity - 2)
     found = replay(STORE, CLEAN, [out], stops, room, RATES, rules=rules)
     assert [m.field for m in found] == ["size"], "a share out not named"
+
+
+def test_a_trail_raised_before_trails_kept_the_price_grid_replays_unrounded_as_the_rule_of_its_day(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """A stop raised before the desk floored a trail onto the price grid (8 Dec; 3LGO's, 5 Dec)
+    rests at the unrounded trail: here L04's of 3 Oct 2024, a literal (the grid floors it)."""
+    fills, stops = lived
+    buy = next(f for f in fills if f.quantity > 0 and f"{f.order_id}-trail" in stops)
+    held = next(x for x in CLEAN if x.symbol == buy.symbol)
+    seen, floor = CLEAN[held], stop_under(held, buy.price)
+    raws = []
+    for k in range(restop.TRAIL_WINDOW, len(seen)):
+        top = [b.high for b in seen[: k + 1] if b.day > buy.day]
+        if not top:
+            continue
+        raw = max(top) - restop.TRAIL_ATRS * orders.atr(held, seen[: k + 1], restop.TRAIL_WINDOW)
+        if floor < raw < seen[k].close and raw != restop.chandelier(held, seen[: k + 1], buy.day):
+            raws.append(raw)
+    assert buy.symbol == "L04", "the fixture's first trailed buy moved"
+    assert raws[:1] == [Decimal("52.67909090909090909090909091")], "the unrounded trail moved"
+    mine = {k: v for k, v in stops.items() if k.rpartition("-")[0] == buy.order_id}
+    raised = {**mine, f"{buy.order_id}-stop": raws[0]}
+    rules = simcity_fills.STOP_RULES  #: the command's own table: these months predate the grid
+    assert replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=rules) == ()
+    today = replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=Rules())
+    assert [m.field for m in today] == ["stop move"]
+    nowhere = {**mine, f"{buy.order_id}-stop": raws[0] + Decimal("0.00005")}
+    found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
+    assert [m.field for m in found] == ["stop move"]

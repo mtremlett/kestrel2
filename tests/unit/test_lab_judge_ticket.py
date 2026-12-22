@@ -7,13 +7,15 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from desk import orders
 from desk.command import CAPITAL
 from desk.lines import TAG
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
-from lab import judge_counted, judge_final, judge_results
+from lab import judge_counted, judge_final, judge_results, search_door
 from lab.judge_book import FULL
 
 FOUND = datetime(2026, 12, 21)
@@ -88,3 +90,47 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported |= {node.module} | {f"{node.module}.{a.name}" for a in node.names}
     assert not imported & NEVER_SENT, imported & NEVER_SENT
+
+
+def test_a_rule_of_the_frozen_list_the_board_passed_gets_its_paper_ticket_from_its_own_decision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Permanent trend, frozen under its present code and passed by the board, on a planted year
+    where US shares alone rise over their ten-month average: its ticket is one buy of US shares,
+    under its own name, kept once in the desk's root; made from the rule's own decision on the
+    sessions' days, as the board made it, never refused as a rule the catalogue lacks."""
+    judge_ticket = importlib.import_module("lab.judge_ticket")
+    name = "permanent trend"
+    frozen = tmp_path / "search_registered.toml"
+    frozen.write_text(f'[code]\n"{name}" = "{search_door.code_mark(name)}"\n', encoding="utf-8")
+    monkeypatch.setattr(search_door, "FROZEN_CODE", frozen)
+    funds = jb.funds()
+    days = [d for d in (date(2025, 9, 1) + timedelta(n) for n in range(420)) if d.weekday() < 5]
+    n = len(days) - 1
+
+    def bars(rise: Decimal) -> list[Bar]:
+        out: list[Bar] = []
+        for k, d in enumerate(days):
+            close = (100 * (1 + rise * k / n)).quantize(Decimal("0.01"))
+            out.append(Bar(d, close, close, close, close, 0))
+        return out
+
+    planted: dict[str, list[Bar]] = {}
+    for i, fund in enumerate(funds):
+        made_up = bars(Decimal("0.3" if i == 0 else "0"))
+        planted[fund.symbol] = planted[fund.symbol + TAG] = made_up
+    judge_counted.keep(tmp_path, judge_counted.mark(), {}, (), FOUND)
+    passed = judge_final.Final(judge_final.Verdict.PASSED, (), None)
+    judge_final.record(tmp_path, name, passed, {}, FOUND)
+    judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
+    made = judge_ticket.make(
+        name, lambda ln: planted[ln.symbol], tmp_path, Decimal("0.8"), now=AFTER
+    )
+    assert [order.line for order in made] == [funds[0]]
+    assert [orders.strategy_of(order.order_id) for order in made] == [name]
+    assert made[0].quantity > 0
+    kept = (tmp_path / judge_ticket.TICKETS).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(k)["order"] for k in kept] == [made[0].order_id]
+    frozen.write_text(f'[code]\n"{name}" = "changed since"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match=f"{name} is refused: its code"):
+        judge_ticket.make(name, lambda ln: planted[ln.symbol], tmp_path, Decimal("0.8"), now=AFTER)

@@ -21,7 +21,8 @@ from lab import history_bars, judge_costs, judge_kept
 from lab import judge_board as jb
 from lab import judge_traded as jt
 from lab.judge_book import FULL, Costs
-from lab.judge_strategies import KINDS
+from lab.judge_strategies import KINDS, THE_FOUR, Grid
+from lab.search_door import names
 
 FIRST, LAST = date(2016, 1, 4), date(2025, 12, 31)
 LISTED = date(2017, 2, 1)  #: London begins once the US funds have the year the rule looks back on
@@ -243,6 +244,25 @@ def test_both_figures_stop_on_the_last_london_day() -> None:
     got = jt.read(HOLDS, ended, rates)
     assert isinstance(got, jt.Traded) and got.last == end
     assert got.dollars == pytest.approx(0.06, abs=0.002)
+
+
+def test_a_rule_of_the_frozen_list_is_judged_in_pounds_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The board takes the frozen list's rules by their own door, with the sessions' days: asked of
+    one, the pound figure is that of the same decisions made by another name, never a crash after
+    the board has judged it."""
+    door, rates = _planted(0.0)
+    asked: list[tuple[date, ...]] = []
+
+    def decided(_: str, closes: Grid, days: tuple[date, ...]) -> Grid:
+        asked.append(days)
+        return THE_FOUR[HOLDS](closes)
+
+    monkeypatch.setattr(jt, "frozen_rule", decided)
+    name = names()[0]
+    assert jt.read(name, door, rates) == jt.read(HOLDS, door, rates)
+    assert asked == [tuple(sessions("US", FIRST, LAST))]
 
 
 def test_only_a_lack_is_not_judged_and_a_fault_in_the_code_is_loud(
