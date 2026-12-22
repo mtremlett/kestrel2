@@ -28,6 +28,7 @@ ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
 PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 13 Dec
 SLOW, QUIET_DAYS, SLACK = 2.0, 7, 120  #: seconds a write may hold the writer; days a line rests
+WALK_SHARE = 0.5  #: of a batch the daily walk may take while short bars are owed (22 Dec)
 FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings for each venue
 NONE_GIVEN = "the broker answered with no bar"
 UNVOUCHED = "outside their day's daily bar as held, or a day with none"
@@ -170,6 +171,11 @@ def dailies(
     for name, why in said.items():
         _note(notes, "refused", name, why, now)
     return landed
+
+
+def _walk_until(owes: Sequence[Want], start: float, budget: float) -> float:
+    """When the daily walk stops: half the batch while short bars are owed, else its end."""
+    return start + budget * (WALK_SHARE if any(w.frame != "roll" for w in owes) else 1)
 
 
 def gentle(now: datetime, simcity: bool) -> str | None:
@@ -382,10 +388,10 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     due = {v: quality._last_session(ln, now) for v, ln in venue.items()}
     seen, small = scan(home, due), gentle(now, simcity)
     budget, most = min(GENTLE_SECONDS if small else FULL_SECONDS, room - SLACK), given.most
-    until, brought = given.tick() + budget, 0
-    if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
+    until, brought, first = given.tick() + budget, 0, firsts(home)
+    walk = _walk_until(owed(seen, due, given, notes, now.date(), first), given.tick(), budget)
+    if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, walk)):
         seen = scan(home, due)
-    first = firsts(home)
     todo = owed(seen, due, given, notes, now.date(), first)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))

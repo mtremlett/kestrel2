@@ -320,6 +320,36 @@ def test_a_line_cut_short_by_the_time_is_named_and_the_next_batch_takes_the_othe
     assert asked == ["AAA", "ZZZ"]
 
 
+def test_a_night_of_missing_daily_bars_still_leaves_the_short_bars_their_part_of_the_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig, walked = Rig(tmp_path), list[str]()
+    behind = [line(s) for s in ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")]
+    ready, before = line("ZZZ"), NIGHT.date() - timedelta(days=1)
+    rig.lines, rig.tiers = {("US", x.symbol): x for x in (*behind, ready)}, [set()]
+    for one in behind:  # each owes the daily bars of two sessions
+        rig.put(rig.long, "daily", one, NIGHT.date() - timedelta(days=2))
+    rig.put(rig.long, "daily", ready, NIGHT.date())  # its daily bar is held: only its 30m is stale
+    rig.put(rig.long, "30m", ready, datetime.combine(before, time(20, 30), UTC))
+
+    def slow(one: Line, _day: date) -> list[Bar]:
+        walked.append(one.symbol)
+        rig.clock[0] += 400  # twelve such asks are four times a full batch's twenty minutes
+        return []
+
+    monkeypatch.setattr(backfill, "_broker", lambda _home, _now: slow)
+    monkeypatch.setattr(backfill, "_archive", lambda _line, _day: [])
+    rig.run()
+    assert walked and walked[0] == "AAA"  # the daily walk still goes first
+    cut = [why["why"] for name, why in rig.notes()["refused"].items() if name.endswith("/daily")]
+    assert any("cut short" in why for why in cut)  # and the line it stopped at is still named
+    assert ("ZZZ", "30m") in rig.asked  # the short bars got their part of the same batch
+    assert rig.rows and rig.rows[-1]["bars"] > 0
+    first = set(walked)
+    rig.run()
+    assert set(walked) - first  # the next batch walks on to the lines the first never reached
+
+
 def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines(rig: Rig) -> None:
     """The first real batch, 14 Dec, spent its 25 pages on one line two years behind."""
     far, near = line("AAA"), line("ZZZ")
