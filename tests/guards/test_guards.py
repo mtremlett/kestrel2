@@ -33,6 +33,7 @@ ALLOWED_DOCS = {
     "README.md",
     "CLAUDE.md",
     "CANON.md",
+    "docs/NORTH_STAR.md",
     "docs/SCENES.md",
     "docs/PLAN.md",
     "docs/STATUS.md",
