@@ -292,6 +292,14 @@ def test_the_study_holds_no_ratio_or_breadth_row() -> None:
     assert not {n for n, s in rulebook.specs().items() if s.reads is not Reads.OWN} & held
 
 
+def test_a_row_the_daily_door_does_not_name_is_no_daily_row() -> None:
+    """A five-minute rule reads its own line's prices, so the daily door alone leaves it out."""
+    book, rule = rulebook.specs(), "vwap_mean_revert"
+    assert book[rule].reads is Reads.OWN and rule not in rulebook.daily()
+    daily = transfer.daily_rows(book)
+    assert daily and rule not in daily
+
+
 def test_a_catalogue_row_is_a_family_of_its_chain_settings() -> None:
     made = {f.rule: f for f in transfer.families() if f.rule in rulebook.specs() and f.grid}
     one = made["weekly_reversal_jegadeesh"]
