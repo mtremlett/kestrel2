@@ -256,6 +256,6 @@ def test_the_freeze_covers_the_lists_of_dates(
 ) -> None:
     """A date changed after the freeze would be another rule under one mark."""
     before = card_freeze.mark("g3053")
-    monkeypatch.setattr(card_freeze, "LISTS", tmp_path)
+    monkeypatch.setattr(card_freeze, "DATE_LISTS", tmp_path)
     assert card_freeze.mark("g3053") != before
     assert {"card_anchors.py", "card_pairs.py"} <= {path.name for path in card_freeze.ENGINE}

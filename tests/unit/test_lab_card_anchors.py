@@ -33,10 +33,10 @@ def _made(monkeypatch: pytest.MonkeyPatch, *dates: date) -> None:
 
 def test_each_list_is_whole_and_names_its_source() -> None:
     """Every year has all of its dates, none on a day it cannot be, none left out between two."""
-    assert {path.stem for path in card_anchors.LISTS.glob("*.toml")} == {
+    assert {path.stem for path in card_anchors.DATE_LISTS.glob("*.toml")} == {
         name for name, _ in card_anchors.DATED.values() if name
     }
-    for path in card_anchors.LISTS.glob("*.toml"):
+    for path in card_anchors.DATE_LISTS.glob("*.toml"):
         assert "source = " in path.read_text("utf-8") and "known = " in path.read_text("utf-8")
     fed, gold, moons = map(card_anchors.listed, ("fed_meetings", "gold_holidays", "full_moons"))
     assert all(sum(day.year == year for day in fed) == 8 for year in range(1994, 2027))
@@ -60,7 +60,7 @@ def test_a_list_out_of_order_or_with_a_hole_is_refused(
 ) -> None:
     """A date in the wrong place, a year left out, a day that is none."""
     (tmp_path / "made_up.toml").write_text(f"[days]\n{days}\n", "utf-8")
-    monkeypatch.setattr(card_anchors, "LISTS", tmp_path)
+    monkeypatch.setattr(card_anchors, "DATE_LISTS", tmp_path)
     with pytest.raises(ValueError, match="made_up: a date out of its order|day is out of range"):
         card_anchors.listed("made_up")
 

@@ -17,7 +17,7 @@ import numpy as np
 
 from desk import venues
 
-LISTS = Path(__file__).with_name("card_lists")  #: a file a list: its source, its dates by year
+DATE_LISTS = Path(__file__).with_name("card_lists")  #: a file a list: its source, its dates by year
 A_WEEK = timedelta(7)  #: what each side of a full moon is its own (g3473b); what a list's end needs
 CLASH = -6  #: g3053: weekdays before a meeting from which they are counted to it, not from the last
 EVEN, LAST_EVEN = {9, 0, 1, 2, 3}, 33  #: g3053: -1 to 3, 9 to 13, 19 to 23 and 29 to 33
@@ -34,7 +34,8 @@ def planned(year: int) -> tuple[date, ...]:
 @cache
 def listed(name: str) -> tuple[date, ...]:
     """A list's dates, refused unless each is after the one before and no year is left out."""
-    years = tomllib.loads((LISTS / f"{name}.toml").read_text("utf-8"))["days"]  # bounded: one list
+    text = (DATE_LISTS / f"{name}.toml").read_text("utf-8")  # bounded: one list
+    years = tomllib.loads(text)["days"]
     days = [date.fromisoformat(f"{year}-{day}") for year in years for day in years[year]]
     if days != sorted(set(days)) or len(years) != days[-1].year - days[0].year + 1:
         raise ValueError(f"{name}: a date out of its order, or a year left out")

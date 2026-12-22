@@ -13,7 +13,7 @@ import hashlib
 import tomllib
 from pathlib import Path
 
-from lab.card_anchors import LISTS
+from lab.card_anchors import DATE_LISTS
 from lab.card_rows import CARDS
 
 LAB = Path(__file__).parent
@@ -56,7 +56,7 @@ def digest(*paths: Path) -> str:
 
 def mark(name: str) -> str:
     """What a row is frozen under: itself, the engine and the lists of dates it may read."""
-    return digest(CARDS / f"{name}.toml", *ENGINE, *sorted(LISTS.glob("*.toml")))
+    return digest(CARDS / f"{name}.toml", *ENGINE, *sorted(DATE_LISTS.glob("*.toml")))
 
 
 def unconfirmed(name: str) -> str | None:

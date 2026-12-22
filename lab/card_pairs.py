@@ -78,7 +78,7 @@ class GrowingLead:
         return said
 
 
-RULES = {"growing_lead": GrowingLead}
+PAIR_RULES = {"growing_lead": GrowingLead}
 
 
 def parse(raw: Mapping[str, Any]) -> GrowingLead:
@@ -86,7 +86,7 @@ def parse(raw: Mapping[str, Any]) -> GrowingLead:
     whole = {name: value for name, value in raw["params"].items() if name != "lead"}
     if wrong := {name for name, value in whole.items() if type(value) is not int or value < 1}:
         raise ValueError(f"params: {sorted(wrong)} are no whole numbers over nought")
-    rule = RULES[raw["rule"]](lead=Decimal(raw["params"]["lead"]), **whole)
+    rule = PAIR_RULES[raw["rule"]](lead=Decimal(raw["params"]["lead"]), **whole)
     for n, case in enumerate(raw["cases"]):
         bars, against = _made(case["closes"]), _made(case["against"])
         said = rule.wants(bars, {b.day: a.close for b, a in zip(bars, against, strict=True)})
