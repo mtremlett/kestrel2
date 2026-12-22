@@ -1,8 +1,9 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED when every rung passes; the PAPER TRIAL when only luck, the walk or survival refuse, each
-its figure from 2 to its own unchanged mark (DECISIONS, 12 Dec, "five checks and a paper trial";
-his 18 Dec, "do not be too strict"); else REFUSED, each refusing rung named.
+PASSED when every rung passes; the PAPER TRIAL when only luck, the walk or survival refuse, the one
+question they share asked once (RB-631, RB-502): luck's figure from 2, the walk's of a rule with one
+setting from that same 2 for the years it walked, survival a size; else REFUSED. Each refusing rung
+is named at its own unchanged mark, and none of them is ever a pass.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 Beside it, told and never judged by: the worst purged fold, the capacity in pounds and each unseen
 line's answer, each the old rung's own reading of the strategy's trips. No mark moves here."""
@@ -60,10 +61,10 @@ from lab.rung import Answer, Priced
 from lab.worlds import SWING, YEAR, World
 
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
-TRIAL_FLOOR = 2.0  #: the luck, walk or survival figure from which a book earns a paper trial
+TRIAL_FLOOR = 2.0  #: the luck figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
-NEAR_RUNGS = (LUCK, WALK, SURVIVAL)  #: the rungs whose figure under its mark may still earn a trial
+NEAR_RUNGS = (LUCK, WALK)  #: the rungs whose figure under its mark may still earn a trial
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
 SHORT_SEEDS = range(40)  #: the fixed seeds the short rates were measured on
@@ -94,12 +95,14 @@ class Verdict(Enum):
 
 class Said(NamedTuple):
     """One rung's answer: yes or no, and what the join needs of luck, the walk and survival (each
-    its figure and mark) and of survival (its size)."""
+    its figure and mark), of survival (its size) and of a walk that chose nothing (`share`: how much
+    of luck's figure the years it walked can hold, the root of their part of all the years)."""
 
     passed: bool
     figure: float | None = None
     mark: float | None = None
     size: float | None = None
+    share: float = 1.0
 
 
 class Final(NamedTuple):
@@ -120,7 +123,7 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     size = said[SURVIVAL].size if SURVIVAL in said else None
     if not refused:
         return Final(Verdict.PASSED, (), size)
-    if all(n in NEAR_RUNGS and _near(said[n]) for n in refused):
+    if all(_near(said[n]) if n in NEAR_RUNGS else n == SURVIVAL and size for n in refused):
         return Final(Verdict.PAPER_TRIAL, refused, size)
     return Final(Verdict.REFUSED, refused, size)
 
@@ -187,8 +190,11 @@ def trial_sizes(path: Path) -> dict[str, float]:
 
 
 def _near(s: Said) -> bool:
-    """A refusal by a figure from `TRIAL_FLOOR` to its own mark (one at or over it is too good)."""
-    return s.figure is not None and s.mark is not None and TRIAL_FLOOR <= s.figure < s.mark
+    """A refusal by a figure from `TRIAL_FLOOR`, for the share of the years it is read on, to its
+    own mark (one at or over it is too good)."""
+    return (
+        s.figure is not None and s.mark is not None and TRIAL_FLOOR * s.share <= s.figure < s.mark
+    )
 
 
 def costs_of(strategy: PlantedMarket) -> Said:
@@ -245,7 +251,9 @@ def walk_of(strategy: PlantedMarket) -> Said:
     mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     figure = read.figure if isinstance(read, judge_luck.Read) else None
-    return Said(figure is not None and figure >= mark, figure, mark)
+    chose = got.steps[0].picked
+    share = 1.0 if chose else judge_rung_walk.share(got.joined, len(strategy.closes))
+    return Said(figure is not None and figure >= mark, figure, mark, share=share)
 
 
 def _plants(strategy: PlantedMarket) -> bool:
