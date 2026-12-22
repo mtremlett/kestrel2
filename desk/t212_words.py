@@ -12,7 +12,7 @@ from decimal import Decimal
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
-from desk.t212_one import One, clock, count, reached, utter
+from desk.t212_one import PER_CENT, One, clock, count, reached, utter
 from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
@@ -37,8 +37,9 @@ def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, s
 def message(one: One, age: tuple[str, str]) -> str:
     """What he is sent of a holding: the instruction, the age of its price, what happened, what is
     so. What did not reach him before comes with its own time, below what is true now."""
-    happened = _happened(one.events, one.seen.at)
-    return "\n".join([_head(one, age[0]), age[1], *happened, *_facts(one)])
+    return "\n".join(
+        [_head(one, age[0]), age[1], *_happened(one.events, one.seen.at), *_facts(one)]
+    )
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
@@ -85,11 +86,12 @@ def _facts(one: One) -> list[str]:
 
 
 def _near(one: One) -> list[str]:
-    """That his own stop sits nearer than a normal dip: a fact, and no advice."""
-    price, now, unit = one.seen.price, one.mind, one.seen.held.unit
-    if not now.near or now.own is None or now.dip is None or now.own >= price:
+    """That his own stop sits nearer than a normal dip, over the one that counts: no advice."""
+    s, now, own = one.seen, one.mind, one.mind.own
+    counts = (now.stop or Decimal(0)) * (1 + PER_CENT)
+    if own is None or now.dip is None or not (now.near and counts < own < s.price):
         return []
-    under = f"{shown(now.own, unit)} is {(price - now.own) / price:.1%} under the price"
+    under = f"{shown(own, s.held.unit)} is {(s.price - own) / s.price:.1%} under the price"
     dip = f"its normal dip of {now.dip:.1%}: an ordinary dip would reach it"
     return [f"Your stop at {under}, nearer than {dip}. {HIS_CHOICE}"]
 

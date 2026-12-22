@@ -80,6 +80,9 @@ def test_a_stop_nearer_than_a_normal_dip_is_a_fact_and_no_advice() -> None:
     assert "Your own stop: £102.00 on 10 shares; a sale at £120.00 on 5 shares." in said
     assert said.endswith(f"dip of 10.0%: an ordinary dip would reach it. {HIS_CHOICE}")
     assert "at risk" not in said  #: no other level, and no pounds
+    alone = _told("100", ((D(97), D(10)),), dip=D("0.1"), plan="no bars").after(delivered=True)
+    then = _told("100", ((D(97), D(10)),), alone, dip=D("0.1"))  #: the desk's own level: no choice
+    assert then.mind.stop == D(97) and HIS_CHOICE not in message(then, ("", ""))
 
 
 def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -> None:
