@@ -12,7 +12,7 @@ from decimal import Decimal
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
-from desk.t212_one import PER_CENT, Kind, One, clock, count, reached, utter
+from desk.t212_one import PER_CENT, One, clock, count, reached, utter
 from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
@@ -115,7 +115,7 @@ def _near(one: One) -> list[str]:
     """That his own stop sits nearer than a normal dip, over the one that counts: no advice. It is
     worked out at this look, from stops read at it, and left out beside a call to sell."""
     s, now, own = one.seen, one.mind, max((at for at, _ in one.seen.stops or ()), default=None)
-    if own is None or now.dip is None or one.order.kind not in (Kind.SET, Kind.NOTHING):
+    if own is None or now.dip is None or one.order.kind.value.startswith("SELL"):
         return []
     counts = max((now.stop or Decimal(0)) * (1 + PER_CENT), s.price * (1 - now.dip))
     if not counts < own < s.price:

@@ -135,6 +135,9 @@ def test_a_stop_is_nearer_than_a_normal_dip_by_this_looks_own_price_alone() -> N
     assert "nearer" not in row(_told("102.50", None, was, dip=dip), ("", ""))  #: unread: not known
     far = _told("103.90", own, dip=dip).after(delivered=True)
     assert HIS_CHOICE in row(_told("102.50", own, far, dip=dip), ("", ""))
+    alone = replace(near.seen, plan="no bars of it are held")
+    look = decide(alone, None)
+    assert "LOOK IN" in row(look, ("", "")) and HIS_CHOICE in row(look, ("", ""))
     sale = _told("112.50", ((D(110), D(10)),), was, dip=D("0.05"))
     assert "SELL ALL" in row(sale, ("", "")) and HIS_CHOICE not in row(sale, ("", ""))
 
