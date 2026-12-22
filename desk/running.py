@@ -244,6 +244,7 @@ def _say(desk: Desk, now: datetime, known: Known) -> None:
         partial(messenger.idle, root, now, post),
         partial(messenger.fills, root, now, post),
         partial(messenger.evening, root, now, known, post),
+        partial(messenger.lost, root, now, post),
     ]
     if known.state is State.HIS:
         gate = f"gateway {local - timedelta(hours=gateway.WAKES.hour):%Y-%m-%d}"

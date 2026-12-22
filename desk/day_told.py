@@ -1,16 +1,18 @@
 """day_told - THE MONEY TOLD TO HIM BESIDE THE DAY'S PROFIT, NEVER IN IT: a fall from the book's
 highest point (BIC-05), what the currency's move made apart from trading (BIC-04), and the
-interest idle cash earned at the risk-free rate (BIC-03); and last week's blocked signals."""
+interest idle cash earned at the risk-free rate (BIC-03); last week's blocked signals; and why a
+day did not count, with the count by cause (RB-572)."""
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from desk import book, day_money, halt, venues
-from desk.day_parts import standing
+from desk.day_parts import Clause, Record, records, standing
 from desk.lines import Line
 from desk.orders import Settings
 from desk.risk import fall_limit
@@ -89,3 +91,47 @@ def _blocked_week(
     counts = {b: sum(x.filled == 0 for found in lists for x in found[b]) for b in halt.Blocker}
     if words := ", ".join(f"{b.name} {n} ({b.value})" for b, n in counts.items() if n):
         tell(f"blocked {monday}", f"BLOCKED last week, signals by rule: {words}.")
+
+
+#: a clause a day failed, in his words
+NOT_HELD = {
+    Clause.BOOK: "the book was not the broker's",
+    Clause.HALT: "a halt was in force",
+    Clause.SENT: "no order was sent",
+    Clause.UNSTOPPED: "its orders were stopped",
+}
+UNKEPT = "its reason is not on the halts' record"
+SINCE, LONGEST = date(2026, 12, 1), 160  #: the count's first day; a halt's reason, cut to so many
+
+
+def _cause(root: Path, record: Record, clause: Clause) -> str:
+    """One failed clause with the record's own detail: the lines, the halt's reason, how many."""
+    if clause is Clause.BOOK:
+        return f"{NOT_HELD[clause]} on {', '.join(record.mismatches)}"
+    if clause is Clause.HALT:
+        why = {h.at: h.why for h in halt.kept(root)}
+        each = (
+            f"called {at:%H:%M} UTC: {why.get(at, UNKEPT)[:LONGEST].rstrip()}"
+            for at in record.halted
+        )
+        return f"{NOT_HELD[clause]}, {'; '.join(each)}"
+    if clause is Clause.UNSTOPPED:
+        return f"{record.stopped} of {NOT_HELD[clause]} by a halt or the kill switch"
+    return NOT_HELD[clause]
+
+
+def lost(root: Path, record: Record) -> str:
+    """WHY A DAY DID NOT COUNT (RB-572), each clause it failed; then the days lost since SINCE by
+    cause, each under the first clause it failed, a book's with its lines. "" if it counts."""
+    if record.counts:
+        return ""
+    why = "; ".join(_cause(root, record, c) for c in Clause if c not in record.clauses)
+    kept = [r for r in records(root) if r.day >= SINCE]
+    first = Counter(next(c for c in Clause if c not in r.clauses) for r in kept if not r.counts)
+    lines = Counter(name for r in kept for name in r.mismatches)
+    named = ", ".join(f"{s} {n}" for s, n in sorted(lines.items(), key=lambda x: (-x[1], x[0])))
+    each = "; ".join(
+        f"{first[c]} {NOT_HELD[c]}" + f" ({named})" * (c is Clause.BOOK) for c in Clause if first[c]
+    )
+    tally = f"\n📊 Lost since {SINCE.day} {SINCE:%b}: {first.total()} of {len(kept)} days: {each}"
+    return f"❌ Why {record.day:%a %d %b} did not count: {why}" + tally * bool(first)

@@ -33,7 +33,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from desk import book, clearance, day, gateway, halt, kill, pnl, streak, venues
+from desk import book, clearance, day, day_told, gateway, halt, kill, pnl, streak, venues
 from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
@@ -99,6 +99,7 @@ class Delivery:
 
 MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: alarmed in 15 (MSG-08)
 EVENING = Daily("evening", time(21, 5), time(21, 15))
+NOT_YET = "is not yet recorded"  #: the evening message's words for a day with no record yet
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
@@ -233,11 +234,10 @@ def _state(root: Path, today: date | None = None) -> str:
             f"{_made('Holding the market', last.market)}"
         )
     verdict = f"{'counts' if last.counts else 'does not count'} · {streak.count(kept).says()}"
-    open_ = (
-        f"\n📅 Today {today:%a %d %b} is not yet recorded" if today and last.day != today else ""
-    )
+    open_ = f"\n📅 Today {today:%a %d %b} {NOT_YET}" if today and last.day != today else ""
+    why = f"\n{day_told.lost(root, last)}" if today and not last.counts else ""
     told = f"{now}{open_}\n📅 Last day on record {last.day:%a %d %b}{since}\n{told}"
-    return f"{told}\n🏁 Verdict: {verdict}"
+    return f"{told}\n🏁 Verdict: {verdict}{why}"
 
 
 def _gate(root: Path) -> str:
@@ -341,6 +341,19 @@ def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | N
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
     told = f"{opens}{stale}\n{fills}{_extras(root, today)}{_gate(root)}\n{_state(root, today)}"
     return send(root, now, name, told, post)
+
+
+def lost(root: Path, now: datetime, post: Post) -> Delivery | None:
+    """WHY TODAY DID NOT COUNT, THE SAME EVENING (RB-572): the day's record is made after the
+    evening message (21 Dec: 21:49, the message 21:06), so a lost day it could not tell is told
+    once its record is kept, before he sleeps. None when there is nothing more to tell."""
+    today, name = venues.uk_time(now).date(), _goes(EVENING, now)[0]
+    kept = day.records(root)[-1:]
+    if name is None or not kept or kept[0].day != today or kept[0].counts:
+        return None
+    if not any(d.name == name and NOT_YET in d.text for d in deliveries(root)):
+        return None  #: the evening message is still to come, or told it
+    return send(root, now, f"lost {today}", day_told.lost(root, kept[0]), post)
 
 
 def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> Delivery | None:
