@@ -218,7 +218,7 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert capsys.readouterr().out == (
         "PREFLIGHT Mon 16 Nov: READY. his phone: 'pre-flight 2026-11-16' delivered, number 1; the "
         "email: no SMTP_ setting, his phone alone; the Gateway: it answered; the kill switch: off, "
-        "and drilled today; the paper account: it is the desk's book; prices: 22 lines to trade on;"
+        "and drilled today; the paper account: it is the desk's book; prices: 26 lines to trade on;"
         " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
         "the newest conformance run is 0 days old, of Mon 16 Nov; halts: none in force; the code: "
         "commit abcdef0123 is on main, no file changed; the last deep run: not run; the quality "
@@ -242,7 +242,7 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert "the kill switch: ValueError: the kill switch is on, pulled at" in line
     assert "the paper account: it is the desk's book, but IITU parked alone" in line
     assert ". Ready: the email: no SMTP_ setting, his phone alone; the Gateway: it answered" in line
-    assert "prices: 22 lines to trade on; the pound" in line
+    assert "prices: 26 lines to trade on; the pound" in line
 
     def shut(_talk: object) -> object:
         raise ConnectionRefusedError
