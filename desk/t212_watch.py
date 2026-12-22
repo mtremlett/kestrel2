@@ -44,7 +44,7 @@ BARS_BACK = (
 )
 MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
-FAILING, FAILS = "watch_failing.csv", 3  #: looks failed in a row before he is told
+LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
 
@@ -267,12 +267,12 @@ def watch(
 
 def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
     """A look counts as failed until it ends well, so one killed at its time limit counts too. After
-    FAILS in a row he is told, once an hour, that no signal is coming: silence is never calm."""
-    was = _kept(folder / FAILING)
+    FAILS_TOLD in a row he is told, once an hour, that no signal is coming: silence is never calm."""
+    was = _kept(folder / LOOKS_FAILED)
     count = int(was.get("count", 0))
     why = str(was.get("why", "")) or "it did not end"
-    _keep(folder / FAILING, {"count": count + 1, "why": "", "back": was.get("back", False)})
-    if count >= FAILS:
+    _keep(folder / LOOKS_FAILED, {"count": count + 1, "why": "", "back": was.get("back", False)})
+    if count >= FAILS_TOLD:
         words = (
             f"T212 WATCH FAILED {count} looks running, so NO signal is reaching you: watch your"
             f" stops in the app. The last one: {why}"
@@ -284,17 +284,17 @@ def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
 def ended(folder: Path, post: messenger.Post, at: datetime) -> None:
     """The look begun ended well; after an alarm he is told that signals are back, and is told
     again at the next good look when that was not delivered."""
-    was, refused = _kept(folder / FAILING), list[str]()
-    if int(was.get("count", 0)) > FAILS or was.get("back"):
+    was, refused = _kept(folder / LOOKS_FAILED), list[str]()
+    if int(was.get("count", 0)) > FAILS_TOLD or was.get("back"):
         words = "T212 WATCH BACK: your account is read again and signals reach you"
         back = ("watch back", f"t212 watch back {at:%Y%m%d%H%M}", words)
         refused = tell(folder, [back], post, at)[1]
-    _keep(folder / FAILING, {"count": 0, "back": bool(refused)})
+    _keep(folder / LOOKS_FAILED, {"count": 0, "back": bool(refused)})
 
 
 def failed(folder: Path, why: str) -> None:
     """Why the look begun did not end well."""
-    _keep(folder / FAILING, {**_kept(folder / FAILING), "why": why})
+    _keep(folder / LOOKS_FAILED, {**_kept(folder / LOOKS_FAILED), "why": why})
 
 
 def main(home: Path, env: Mapping[str, str]) -> int:
