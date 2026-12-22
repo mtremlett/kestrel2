@@ -368,7 +368,6 @@ def _memory(m: Mapping[str, Any]) -> Memory:
                 "done",
                 "shares",
                 "cost",
-                "price",
             )
         },
     )
@@ -394,7 +393,11 @@ def watch(
     was = _kept(folder / "last.csv")
     looked = looks(held, made, now, lines, read, stops, remembered(folder / MEMORY), at)
     made = [looked[h.isin].plan for h in held]  #: a plan in doubt gives no stop and no target
-    trails = {isin: o.guide.memory.told for isin, o in looked.items() if o.guide.memory.told}
+    trails = {
+        isin: o.guide.memory.told
+        for isin, o in looked.items()
+        if o.guide.memory.told and not o.guide.doubt
+    }
     is_ = one_sale(
         states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
     )
