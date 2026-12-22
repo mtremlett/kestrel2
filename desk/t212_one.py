@@ -606,7 +606,8 @@ def _his_stops(one: One) -> list[Decimal]:
     """The levels of his own stops: those read now, and the highest of the look before, which may
     have sold and be read no more, until his shares show it."""
     levels, was = {at for at, _ in one.seen.stops or ()}, one.was
-    if was and was.own and one.seen.held.shares >= was.shares:
+    alike = was is not None and was.split == one.seen.split  #: a level of the same unit
+    if was and was.own and alike and one.seen.held.shares >= was.shares:
         levels.add(was.own)
     return sorted(levels)
 
@@ -620,12 +621,13 @@ def _part(one: One, first: list[str], look: bool) -> list[str]:
     sold = ", less any you sold since the open" if o.kind is Kind.HALF and not one.mind.sure else ""
     sale = [*first, "sell them by hand" if every else f"sell {count(o.shares)}{sold}"]
     if look:
-        at = " and ".join(shown(at, unit) for at in _his_stops(one) if at >= s.price)
+        sells = [at for at in _his_stops(one) if at >= s.price]
+        at = " and ".join(shown(at, unit) for at in sells)
         own = f"your own stop{f' at {at}' if at and not every else ''}"
         if len(o.cancel or ()) > 1:
             levels = " and ".join(shown(level, unit) for level in o.cancel or ())
             first = [f"cancel your stop orders still there, of those at {levels}"]
-        else:
+        elif not o.cancel or o.cancel[0] in _his_stops(one)[-1:]:  #: the one looked at, or unread
             first = [f"if it has not, {step}" for step in first]
         rest = "is left" if every else f"it has not, up to {count(o.shares)}{sold}"
         head = f"look in the app: {own} may have sold them, or be selling them now"
@@ -637,7 +639,7 @@ def _part(one: One, first: list[str], look: bool) -> list[str]:
         return sale
     low = " and ".join(shown(at, unit) for at, _ in sorted(stays) if at * (1 + PER_CENT) <= goal)
     what = f"the {count(left - good)} " + ("no stop then covers" if good else "left")
-    higher = ", or where yours was if that is higher" if o.cancel is None else ""
+    higher = ", or where yours was if that is higher" if o.cancel is None and not look else ""
     new = f"set a new stop yourself for {what}: the desk knows no level for it"
     if o.level:
         new = f"set a new stop at {shown(o.level, unit)} for {what}{higher}"
