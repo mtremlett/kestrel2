@@ -346,7 +346,7 @@ def test_the_last_year_is_opened_for_the_one_name_judged_and_for_no_other(
         judge_board._door(tmp_path, name, opened=False)
     assert how == [{"sealed": True}] * 2
     opened: list[str] = []
-    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, _at: opened.append(name))
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, *_: opened.append(name))
     only, look = judge_board._asked_for(["--open-last-year", "g1"])
     judge_board._door(tmp_path, only, look)
     assert only == "g1" and opened == ["g1"]
@@ -374,7 +374,7 @@ def test_the_command_told_two_names_opens_no_last_year_at_all(
 ) -> None:
     """The command itself, run as typed: it stops before either name's one look is spent."""
     opened: list[str] = []
-    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, _at: opened.append(name))
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, *_: opened.append(name))
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
     monkeypatch.setattr(sys, "argv", ["judge_board", "--open-last-year", "g1", "g2"])
     monkeypatch.delitem(sys.modules, "lab.judge_board")

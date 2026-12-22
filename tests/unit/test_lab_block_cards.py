@@ -373,3 +373,53 @@ def test_the_house_rules_trade_the_days_their_cards_steps_give_and_no_other_numb
         assert _signals(near, days) != _cci_by_the_card(days)
     for near in (_turn_row(n=9), _turn_row(n=11), _turn_row(mult=2), _turn_row(mult=4)):
         assert _signals(near, days) != _turns_by_the_card(days)
+
+
+def test_a_bar_counts_from_the_first_shown_and_a_close_on_its_average_is_not_under_it() -> None:
+    """The two filters by themselves: from bar 3 on, and strictly under the mean of three closes."""
+    late = _row("every_close", {"stop": {"n": 9}}, [_case([10.0] * 5, 2, 9)])
+    late["params"]["filter"] = {"n": 3}
+    assert Spec.parse(late | {"filter": "bar_or_later"}).filter == "bar_or_later"
+    under = _row("every_close", {"stop": {"n": 9}}, [_case([10.0, 10.0, 10.0, 9.0], 3, 9)])
+    under["params"]["filter"] = {"n": 3}
+    assert Spec.parse(under | {"filter": "close_under_average"}).filter == "close_under_average"
+
+
+def _squeezed(odd: float, even: float, *after: float) -> list[Shape]:
+    """T5-7's sessions: 1 to 140 at `odd` and `even`, 141 to 162 at 99 and 101, then as given, each
+    low 0.2 under its close."""
+    closes = [odd if n % 2 else even for n in range(1, 141)]
+    closes += [99.0 if n % 2 else 101.0 for n in range(141, 163)] + list(after)
+    return [(close, round(close - 0.2, 2), close) for close in closes]
+
+
+def test_our_squeeze_breakout_passes_its_cards_four_cases_and_no_number_of_it_can_move() -> None:
+    """T5-7. A: bought on session 165's close, three after the last Squeeze; 168's low of 97.50 is
+    over the band, 169's of 96.00 touches it though the close is not under it. B: ten sessions after
+    the last Squeeze, nothing. C: a width 1.1% over the lowest is still a Squeeze. D: the 3% is of
+    the range the widths made, not of the lowest. Then what pins each number."""
+    numbers = {"n": 20, "look": 125, "pct": 3, "ago": 5}
+    case = {"bars": [[1, 1, 1]], "wants": [0]}
+    row = _row("squeeze_breakout", {"entry": numbers, "exit": {"n": 20}}, [case])
+    row |= {"exit": "low_touches_band", "stop": "no_stop", "filter": "no_filter"}
+    flips = [99.0 if n % 2 else 101.0 for n in range(164, 172)]
+    first = _squeezed(98, 102, 98.1, 101, 104, 105, 106, 100, 98)
+    first[167], first[168] = (100, 97.5, 100), (98, 96, 98)
+    flat = [(100.0, 100.0, 100.0)]
+    late = [(100, 98.09, 100), (100, 98.05, 100)]
+    spike = [(60.0, 60.0, 60.0), *flat * 18, (101.43, 101.43, 101.43), *flat, (110, 110, 110)]
+    cases: list[tuple[list[Shape], list[int]]] = [
+        (first, [165, 169]),
+        (_squeezed(98, 102, 98.1, *flips, 104), []),
+        (_squeezed(98, 102, 98.8, *flips, 104), [172]),
+        (_squeezed(96, 104, 98.1, *flips, 104), [172]),
+        ([*flat * 143, (105, 105, 105)], []),
+        ([*flat * 144, (105, 105, 105), *late], [145, 147]),
+        ([*flat * 150, (95, 95, 95), *flat * 3, (110, 110, 110)], []),
+        ([*flat * 150, (95, 95, 95), *flat * 2, (110, 110, 110)], [154]),
+        ([*flat * 150, *spike], []),
+    ]
+    assert [_signals(row, days) for days, _ in cases] == [wanted for _, wanted in cases]
+    for what, other in _moved(row):
+        said = [_signals(other, days) for days, _ in cases]
+        assert said != [wanted for _, wanted in cases], f"it stands with {what}"

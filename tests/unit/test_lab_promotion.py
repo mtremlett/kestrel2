@@ -27,6 +27,7 @@ from desk.rounds import KILLED_ON
 from lab import basket, judge_final, ladder, promotion, search_door, trials, verdict
 from lab.basket import NAME as BASKET
 from lab.judge_strategies import THE_FOUR
+from lab.plan_cards import rendered
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
 from lab.verdict import NO_FIGURE
@@ -167,7 +168,7 @@ def test_a_graduate_is_named_in_the_plan_with_its_kill_condition() -> None:
     ):
         with pytest.raises(ValueError, match=said):
             promotion.named(wrong)
-    desk = (Path(__file__).parents[2] / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    desk = rendered(Path(__file__).parents[2])
     assert set(promotion.named(desk)) <= promotion.RULES, "the desk's own plan reads whole"
 
 

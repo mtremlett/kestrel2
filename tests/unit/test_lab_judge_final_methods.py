@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 CARD = "card"
 
@@ -58,7 +60,7 @@ def _open_cards() -> set[str]:
     """Ids of the PLAN's boxes that are still open."""
     open_ids: set[str] = set()
     is_open = False
-    for line in (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8").splitlines():
+    for line in rendered(ROOT).splitlines():
         if line.lstrip().startswith("- ["):
             is_open = line.lstrip().startswith("- [ ]")
         if is_open and "{id: " in line:
@@ -89,7 +91,7 @@ def test_every_published_method_has_a_home_that_does_it_and_a_test_or_an_open_ca
 def test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card() -> (
     None
 ):
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8").splitlines()
+    plan = rendered(ROOT).splitlines()
     checks: dict[str, str] = {}
     for line in plan:
         if "{id: " not in line or "check: " not in line:
