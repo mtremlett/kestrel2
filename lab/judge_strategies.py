@@ -211,8 +211,11 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     judging."""
     if decided.shape != closes.shape:
         raise ValueError(f"{name}: its decisions are {decided.shape}, the closes {closes.shape}")
+    rule = Decided(closes.copy(), decided, **trades)
+    if rule.same_close and rule.how is not None and rule.how.fills is not None:
+        raise ValueError(f"{name}: decided at a close, it cannot trade that day at another price")
     REGISTERED.clear()
-    rule = REGISTERED[name] = Decided(closes.copy(), decided, **trades)
+    REGISTERED[name] = rule
     if rule.whole is not None:
         REGISTERED[name + ALL_HISTORY] = rule.whole
 
