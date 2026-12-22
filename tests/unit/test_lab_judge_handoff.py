@@ -90,6 +90,7 @@ def test_a_card_in_standing_gets_no_ticket_and_stops_no_other_strategys(
     alone = tickets.handed(home / ROOT)
     given = judge_trial.on_trial(home)
     monkeypatch.setattr(judge_trial, "on_trial", lambda _: ("g70", *given))
+    (home / ROOT / tickets.TICKETS_ON).unlink()  #: so the file read next is the second one's own
     judge_handoff.hand(home, _door, AFTER)
     assert tickets.handed(home / ROOT) == alone and alone.tickets and not alone.no_buys
 

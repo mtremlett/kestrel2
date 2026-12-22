@@ -117,7 +117,7 @@ def read(name: str, door: Door) -> Fed:
         for n, of in enumerate(("close", "open"))
     )
     if row.fill == "next_open":
-        for fund in row.lines:
+        for fund in lines:  #: SPY and cash too: they stand in the same grid of fills
             _opens(fund, held[fund], _bars(door, fund, False))
     before = min(sum(bar.day < first for bar in bars) for bars in signals.values())
     whole = Fed(
@@ -258,7 +258,8 @@ def _cash(bars: Sequence[Bar], days: Sequence[date], door: Door) -> tuple[Grid, 
     except ValueError as why:
         raise Waits(f"{WAITS}cash before {bars[0].day}: {why}") from why
     starts = [month.day for month in months]
-    if not starts or starts[0] > lead[0] or (lead[-1] - starts[-1]).days > A_MONTH_LONG:
+    ages = [(day - starts[bisect_right(starts, day) - 1]).days for day in lead if starts]
+    if not starts or starts[0] > lead[0] or max(ages) >= A_MONTH_LONG:
         raise Waits(
             f"{WAITS}cash before {bars[0].day}: the short rate is not held {lead[0]} to {lead[-1]}"
         )

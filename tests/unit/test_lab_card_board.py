@@ -232,14 +232,31 @@ def test_an_open_with_no_traded_one_to_hold_it_against_is_never_a_fill(
         card_board.read("g4", store)
 
 
+@pytest.mark.parametrize("fund", ["SPY", "SHY"])
+def test_a_false_open_of_the_market_or_of_cash_waits_though_the_row_trades_another(
+    cards: Path, store: Store, fund: str
+) -> None:
+    """Both stand in the grid of fills beside the fund the row trades."""
+    _write(cards, "g4", fund="GLD", fill="next_open")
+    assert card_board.read("g4", store).how is not None
+    bars = store.held[fund + TAG]
+    bad = bars[200]
+    top = bad.close * Decimal("1.2")
+    bars[200] = Bar(bad.day, top, top, bad.low, bad.close, 1000)
+    with pytest.raises(card_board.Waits, match=f"{fund}'s open on {bad.day} is not adjusted"):
+        card_board.read("g4", store)
+
+
 def test_cash_whose_short_rate_stops_early_or_a_year_not_yet_begun_waits(
     cards: Path, store: Store
 ) -> None:
-    """A rate's last month never stands for the months after it, nor an empty span for a year."""
+    """A rate's month never stands for the months after it, nor an empty span for a year."""
     rates = store.held["USBILL"]
-    store.held["USBILL"] = [bar for bar in rates if bar.day < date(2002, 3, 1)]
-    with pytest.raises(card_board.Waits, match="the short rate is not held"):
-        card_board.read("g1", store)
+    for lost in (range(3, 8), range(3, 4)):  #: from March 2002 on, and March alone
+        gone = [date(2002, month, 1) for month in lost]
+        store.held["USBILL"] = [bar for bar in rates if bar.day not in gone]
+        with pytest.raises(card_board.Waits, match="the short rate is not held"):
+            card_board.read("g1", store)
     store.held["USBILL"] = rates
     _write(cards, "g4", fund="SPY", fill="same_close", more='judged_from = "2004-01-02"')
     with pytest.raises(card_board.Waits, match="no session is held from 2004-01-02 on"):
