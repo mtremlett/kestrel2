@@ -12,7 +12,7 @@ import pytest
 
 from desk.store import Bar
 from lab.card_rows import CARDS, Row
-from lab.spec import SpecRule
+from lab.spec import Spec, SpecRule
 
 OFF = {"exit": "no_exit", "stop": "no_stop", "filter": "no_filter"}
 ROWS = sorted(path.stem for path in CARDS.glob("*.toml"))
@@ -47,6 +47,31 @@ def test_a_row_passes_its_cards_test_and_no_step_of_it_can_be_left_out(card: str
             assert not Row.parse(card, other), f"{card} stands with {what}"
 
 
+def test_each_row_trades_its_cards_own_fund_and_vti_never_stands_for_spy() -> None:
+    """The author's ticker, or the closest fund held where he named an index or none."""
+    funds = {card: _raw(card)["lines"] for card in ROWS}
+    assert not [card for card, lines in funds.items() if "VTI" in lines]
+    spy = "g1417 g70 g2148 g2151 g2156 g2067 g2147 g74 g72 T4-33 g411 g368 g2748".split()
+    spy += ["T5-1b", "T5-4b", "T5-5b", "T5-6b", "T5-7"]
+    named = dict.fromkeys(spy, ["SPY"]) | {"g2152": ["QQQ"]}
+    named |= dict.fromkeys(["g724", "g2343", "g2344", "g2715"], ["GLD"]) | {"g2389": ["IEF"]}
+    named |= dict.fromkeys(["g1543", "T5-3"], ["SPY", "EFA", "IEF", "DBC", "IYR"])
+    named |= {"g1405": ["SPY", "GLD"]}
+    assert {card: funds[card] for card in named} == named
+
+
+def test_g70_leaves_today_out_of_its_average_at_the_cards_own_three_days() -> None:
+    """The card's T = 3: 11.2 is over 11, the mean of the three before it, and under 11.4, the mean
+    with itself in. The row's blocks hold today's close too, so its 200 is written 201."""
+    closes = [10, 10, 10, 13, 11.2, 9]
+    row = {part: _raw("g70")[part] for part in ("entry", "exit", "stop", "filter")}
+    case = {"bars": [[c, c, c] for c in closes], "wants": [0, 0, 0, 1, 1, 0]}
+    three = {"name": "g70", "source": "its card", "cases": [case], **row}
+    assert Spec.parse(three | {"params": {"entry": {"n": 4}, "exit": {"n": 4}}})
+    with pytest.raises(ValueError, match="gives"):
+        Spec.parse(three | {"params": {"entry": {"n": 3}, "exit": {"n": 3}}})
+
+
 def _trades(card: str, days: list[tuple[float, float, float]], paid: float = 0) -> list[int]:
     """The days, the first being 0, whose closes the row trades at, from raw highs, lows, closes; a
     dividend `paid` on day 208 or 210, as its card has it, takes its share off each bar before."""
@@ -66,6 +91,19 @@ def _trades(card: str, days: list[tuple[float, float, float]], paid: float = 0) 
 def _round(closes: list[float]) -> list[tuple[float, float, float]]:
     """Days a point either side of their closes."""
     return [(c + 1, c - 1, c) for c in closes]
+
+
+def test_the_three_day_card_passes_its_four_cases_the_dividend_in() -> None:
+    """T5-5b: in on day 207, out on day 210, which a build blind to the dividend holds through."""
+    rise = _round([100 + d for d in range(205)])
+    one = [*rise, *_round([303, 302, 301, 296, 298, 299])]
+    assert _trades("T5-5b", one, 3.01) == [207, 210]
+    assert _trades("T5-5b", one) == [207]
+    broken = [*rise, (304, 302, 303), (303, 302.5, 302.8), *_round([301, 300, 299])]
+    assert _trades("T5-5b", broken) == [209]
+    over = [(320, 303.5, 304), (318, 303, 305), (316, 302.5, 306), (314, 302, 307)]
+    assert _trades("T5-5b", [*rise[:204], *over]) == []
+    assert _trades("T5-5b", _round([500 - d for d in range(250)])) == []
 
 
 def test_the_percent_b_card_passes_its_two_cases_the_dividend_in() -> None:
