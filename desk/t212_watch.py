@@ -44,7 +44,7 @@ BARS_BACK = (
 )
 MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
-FAILING, FAILS = "failing.csv", 3  #: looks failed in a row before he is told
+FAILING, FAILS = "watch_failing.csv", 3  #: looks failed in a row before he is told
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
 
