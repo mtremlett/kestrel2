@@ -15,6 +15,7 @@ from desk.lines import TRADED
 from desk.orders import Refused, Sale, Settings
 
 FLAG, BY = "GO_FLAT", "go flat"  #: the flag file, under the desk's folder; who calls the halt
+UNKNOWN = "may have been sent; the broker is silent, so whether it took it is unknown"
 DAYS = timedelta(days=9)  #: how far back the venue's calendar is asked for its session before
 
 
@@ -39,7 +40,9 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
     for symbol, shares in sorted((s, n) for s, n in book.positions(root).items() if n):
         if silent < 2:
             try:
-                said += _held(root, broker, room, now, symbol, shares)
+                told = _held(root, broker, room, now, symbol, shares)
+                silent += any(UNKNOWN in t for t in told)  # a silent broker counts as one strike
+                said += told
             except TimeoutError:  # before any sale went: asked again at the next step
                 silent, said = silent + 1, said + [f"{symbol}: the broker was silent: asked again"]
         else:
@@ -85,7 +88,7 @@ def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
         try:
             held = broker.report(sale.order_id)
         except TimeoutError:
-            return f"{sale.order_id}: sent; the broker is silent, so whether it took it is unknown"
+            return f"{sale.order_id}: {UNKNOWN}"
         if held is None:
             raise
         return f"{sale.order_id}: sent and taken by the broker, which then went silent"

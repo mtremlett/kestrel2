@@ -85,3 +85,32 @@ def test_go_flat_says_a_sale_is_unknown_when_the_broker_is_silent_on_its_report_
     broker.deaf = broker.owed = True
     said = goflat._sold(tmp_path, broker, Settings(Decimal(100_000)), sale)
     assert "unknown" in said and "asked again" not in said
+
+
+class Mute(SilentAfter):
+    """A broker that answers nothing to a sale or its report."""
+
+    def place(self, order: Order | Sale) -> Report:
+        """Never answers."""
+        raise TimeoutError(f"mute on {order.order_id}")
+
+    def report(self, order_id: str) -> Report | None:
+        """Never answers."""
+        raise TimeoutError(f"mute on {order_id}")
+
+
+def test_go_flat_stops_asking_a_broker_silent_on_two_sales_and_says_it(tmp_path: Path) -> None:
+    """A mute broker is two strikes: the third line is not asked."""
+    room, noon = Settings(Decimal(100_000)), datetime(2026, 11, 16, 12, 5, tzinfo=UTC)
+    fri, mon = date(2026, 11, 13), date(2026, 11, 16)
+    three = [x for x in TRADED if x.venue == "LSE" and x.currency == "GBP"][:3]
+    bars = tuple(Bar(d, Decimal(50), Decimal(51), Decimal(49), Decimal(50), 1) for d in (fri, mon))
+    ok = Pretend(dict.fromkeys(three, bars), {})
+    ok.open(fri)
+    for x in three:
+        buy = Order(f"{fri:%Y%m%d}-t-{x.symbol}", x, 10, Decimal(50), Decimal(1), Decimal(45))
+        book.send(tmp_path, ok, buy, room)
+    (tmp_path / goflat.FLAG).touch()
+    said = goflat.step(tmp_path, Mute(dict.fromkeys(three, bars), {}), room, noon)
+    assert sum(goflat.UNKNOWN in w for w in said) == 2, said
+    assert sum("not asked" in w for w in said) == 1, said
