@@ -9,12 +9,13 @@ ticket. Both read an answer only from the ladder as it is now, its pass rates co
 no verdict is made here.
 
 `open_last_year` is the one way past the seal on the last year of prices (RB-588): for a strategy
-that ladder passed, once, written down first."""
+that ladder passed, once, written down first. `passed`, the A-GATE's count and promotion take no
+strategy until that one run has passed there too (`last_years`); a paper trial does not need it."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,8 @@ from lab import (
 
 OWN_MARK = dict(judge_rung_luck.LUCK.marks)["mark"]  #: luck's mark for one rule judged alone
 OPENED = Path("judge", "opened")  #: a file a strategy whose last year was opened, under the data
+YEAR_SAID = ".answer.json"  #: beside it, what the one run on that year said
+PASSED = judge_final.Verdict.PASSED.value
 
 
 class VaultSeen(ValueError):
@@ -66,8 +69,8 @@ def _said(data: Path, verdict: judge_final.Verdict) -> dict[str, dict[str, Any]]
 
 
 def passed(data: Path) -> tuple[str, ...]:
-    """The strategies every rung passed."""
-    return tuple(_said(data, judge_final.Verdict.PASSED))
+    """The strategies every rung passed, on the sealed prices and on their last year opened."""
+    return seen_whole(data, _said(data, judge_final.Verdict.PASSED))
 
 
 def _own_merit(rungs: Mapping[str, Any]) -> bool:
@@ -75,24 +78,68 @@ def _own_merit(rungs: Mapping[str, Any]) -> bool:
     told = (judge_final.LUCK, *judge_final.TOLD_ON_PAPER)
     if any(not answer[0] for name, answer in rungs.items() if name not in told):
         return False
-    figure = rungs[judge_final.LUCK][1]
+    _, figure, *_ = rungs.get(judge_final.LUCK, (False, None))
     return figure is not None and float(figure) >= OWN_MARK
 
 
 def on_trial(data: Path) -> tuple[str, ...]:
-    """The strategies on paper trial by their own merit: one share a line."""
-    trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
-    return tuple(name for name, row in trial.items() if _own_merit(row["rungs"]))
+    """The strategies on paper trial by their own merit, one share a line, and those passed whose
+    last year is not seen; none that its last year refused."""
+    whole, years = passed(data), last_years(data)
+    trial = _said(data, judge_final.Verdict.PAPER_TRIAL) | _said(data, judge_final.Verdict.PASSED)
+    return tuple(
+        name
+        for name, row in trial.items()
+        if name not in whole
+        and _own_merit(row["rungs"])
+        and years.get(name, PASSED).startswith((PASSED, judge_final.Verdict.PAPER_TRIAL.value))
+    )
+
+
+def _opening(data: Path, strategy: str) -> Path:
+    """The file that says a strategy's last year was opened."""
+    return data / OPENED / f"{quote(strategy, safe=' ')}.json"
+
+
+def last_years(data: Path) -> dict[str, str]:
+    """What the ladder's one look at each strategy's last year said (`passed`, or its own words for
+    any other answer), of this window alone: once its end moves there is a year not seen."""
+    out = {}
+    for path in sorted((data / OPENED).glob(f"*{YEAR_SAID}")):
+        row = json.loads(path.read_text(encoding="utf-8"))  # bounded: one row, written once
+        if row["to"] == ladder.END.isoformat():
+            out[str(row["strategy"])] = str(row["said"])
+    return out
+
+
+def seen_whole(data: Path, names: Iterable[str]) -> tuple[str, ...]:
+    """THE LOCK on every door to real money: the names whose last year was opened and passed."""
+    years = last_years(data)
+    return tuple(name for name in names if years.get(name) == PASSED)
+
+
+def answer_last_year(data: Path, strategy: str, said: str, at: datetime) -> None:
+    """Keep what the one run on the opened year `said`, once: the first answer stands, and there is
+    none for a year never opened."""
+    opening = _opening(data, strategy)
+    if not opening.exists():
+        raise NotEarned(f"{strategy}: its last year was never opened, so it has no answer")
+    row = {"strategy": strategy, "said": said, "at": at.isoformat(), "to": ladder.END.isoformat()}
+    try:
+        with opening.with_suffix(YEAR_SAID).open("x", encoding="utf-8") as out:
+            out.write(json.dumps(row) + "\n")
+    except FileExistsError as twice:
+        raise VaultSeen(f"{strategy}: its last year was answered once already") from twice
 
 
 def open_last_year(data: Path, strategy: str, at: datetime) -> history_bars.Daily:
     """The prices with their last year, for one strategy's one run. Its name, the day, the ladder's
     code mark and the days opened are written, in a file only one run can make, before the door is
     given, so a run that dies has spent it: a second asking, under any code, raises `VaultSeen`."""
-    path = data / OPENED / f"{quote(strategy, safe=' ')}.json"
+    path = _opening(data, strategy)
     if path.exists():
         raise VaultSeen(_seen(strategy, path))
-    if strategy not in passed(data):
+    if strategy not in _said(data, judge_final.Verdict.PASSED):
         raise NotEarned(f"{strategy}: the ladder as it is now has not passed it, counted")
     first, code = history_bars.SEALED_TO + timedelta(1), judge_counted.mark()
     row = {"strategy": strategy, "opened": at.isoformat(), "code": code}
