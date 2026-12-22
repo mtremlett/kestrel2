@@ -1,0 +1,33 @@
+card = "trend/g70-single-moving-average.md"
+card_sha256 = "eb7fe7edeca19f5d8a5e2c6db6e14f058357498d2c8932ed422110e54cf85c9d"
+variant = "our 200-day form of the single moving average, SPY, long only"
+lines = ["SPY"] # the card says funds; the fund is ours
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "ratio_over_average"
+exit = "close_below_average"
+stop = "no_stop"
+filter = "no_filter"
+# A close is over the mean of the 200 before it when it is over the mean of 201 with itself in.
+params = { entry = { n = 201 }, exit = { n = 201 } }
+
+[[cases]] # the card's closes on our 200 days: over, over, under
+before = { bars = 200, close = 10 }
+closes = [13, 11.2, 9]
+wants = [1, 1, 0]
+
+[[cases]] # ours: a close equal to the average of the 200 before it changes nothing
+before = { bars = 200, close = 10 }
+closes = [13, 10.015, 9]
+wants = [1, 1, 0]
+
+[[cases]] # ours: no signal with 199 closes before it; 10.03 equals the average, 10.02995 is under
+before = { bars = 199, close = 10 }
+closes = [13, 13, 10.03]
+wants = [0, 1, 1]
+
+[[cases]] # ours
+before = { bars = 199, close = 10 }
+closes = [13, 13, 10.02995]
+wants = [0, 1, 0]
