@@ -223,7 +223,7 @@ def _kept(path: Path) -> dict[str, Any]:
             return before
         with path.open(encoding="utf-8", newline="") as rows:
             return {key: json.loads(value) for key, value in csv.reader(rows)}
-    except (OSError, ValueError, csv.Error) as err:  # reason: said here, and told anew
+    except (ValueError, csv.Error) as err:  # reason: said here, and told anew
         sys.stdout.write(f"{path.name} not read, begun again: {err}\n")
         return {}
 
@@ -305,7 +305,10 @@ def main(home: Path, env: Mapping[str, str]) -> int:
     """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
     now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
-    begun(folder, post, now)
+    try:
+        begun(folder, post, now)
+    except OSError as err:  # reason: a locked count of failures never stops the look itself
+        sys.stdout.write(f"{LOOKS_FAILED}: {err}\n")
     try:
         unplanned = watch(
             folder,

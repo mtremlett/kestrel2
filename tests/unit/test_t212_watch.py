@@ -316,9 +316,13 @@ def test_a_watch_that_keeps_failing_says_so_once_an_hour(tmp_path: Path) -> None
     ended(tmp_path, post, AT + timedelta(hours=3))
     ended(tmp_path, post, AT + timedelta(hours=3))
     assert len(said) == 4 and "T212 WATCH BACK" in said[3]
-    for minute in range(3, 15, 3):  #: failing again within the hour of the last alarm
+    for minute in range(3, 15, 3):
         begun(tmp_path, post, AT + timedelta(hours=3, minutes=minute))
     assert len(said) == 5 and "T212 WATCH FAILED 3 looks" in said[4]
+    ended(tmp_path, post, AT + timedelta(hours=3, minutes=20))
+    for minute in range(23, 35, 3):  #: and again, within the hour of the last alarm
+        begun(tmp_path, post, AT + timedelta(hours=3, minutes=minute))
+    assert len(said) == 7 and "T212 WATCH FAILED 3 looks" in said[6]
 
 
 def test_the_minute_that_dates_a_price_is_read_from_the_store_itself(tmp_path: Path) -> None:
