@@ -4,10 +4,11 @@ one met it first in the live 07:15 pre-flight and gave a false red."""
 from __future__ import annotations
 
 import inspect
+from types import ModuleType
 
 import pytest
 
-from desk import command
+from desk import audit, collector, command, listing
 from lab import halting_replay
 
 #: The checks of the machine's state now, with no dated past. No other may go unreplayed.
@@ -39,6 +40,32 @@ def test_a_halting_check_registered_with_no_replay_is_refused(
     assert halting_replay.faults(kept) == ["a new check: no recorded replay answer"]
     monkeypatch.undo()
     kept[command.CANARY]["code"] = "another"
+    assert halting_replay.faults(kept) == [
+        f"{command.CANARY}: its code is not the code the replay asked"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("home", "name"),
+    [
+        (audit, "canary"),
+        (audit, "_close_of"),
+        (collector, "prices"),
+        (collector, "_priced"),
+        (listing, "units"),
+    ],
+)
+def test_a_changed_step_of_the_canary_is_refused_until_it_is_replayed(
+    home: ModuleType, name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-362: the unit a price is turned by, and its refusal, can turn the canary RED as its own
+    code can. A planted change to any one step fails the guard."""
+
+    def planted() -> None:
+        """Another body than the one replayed."""
+
+    kept = halting_replay.recorded()
+    monkeypatch.setattr(home, name, planted)
     assert halting_replay.faults(kept) == [
         f"{command.CANARY}: its code is not the code the replay asked"
     ]

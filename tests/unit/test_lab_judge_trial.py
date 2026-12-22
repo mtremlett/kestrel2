@@ -13,10 +13,19 @@ import pytest
 
 from desk import halt, orders
 from desk.command import PREFLIGHTS
+from desk.grimes import GRIMES
 from desk.lines import TAG, Line
 from desk.store import Bar
+from lab import (
+    feasibility,
+    judge_counted,
+    judge_final,
+    judge_results,
+    judge_ticket,
+    judge_trial,
+    promotion,
+)
 from lab import judge_board as jb
-from lab import judge_counted, judge_final, judge_results, judge_ticket, judge_trial
 from lab.judge_final import Final, Said, Verdict
 
 BLEND, FX, NOW = "trend blend", Decimal("0.8"), datetime(2026, 12, 21, 20, tzinfo=UTC)
@@ -146,3 +155,32 @@ def test_no_ticket_under_a_halt_or_a_no_go_pre_flight(tmp_path: Path, verdict: V
     with flight.open("a") as kept:
         kept.write("PREFLIGHT Wed 23 Dec: READY. the halt after a NO-GO was lifted.\n")
     assert _make(tmp_path)
+
+
+@pytest.mark.parametrize("name", sorted(GRIMES))
+def test_a_machinery_test_the_board_passes_is_shown_and_never_promoted_ticketed_or_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    """His 22 Nov ruling, "never A-GATE, never promoted": a pass and a trial of any of Grimes's ten
+    are kept and shown with the label, and refused by name with it at every door to paper."""
+    _count(tmp_path)
+    plan = f"{{graduate: {name}; declared: 2026-12-20; fall: 100; losers: 5}}"
+    for verdict, refused in ((Verdict.PASSED, ()), (Verdict.PAPER_TRIAL, ("luck",))):
+        _answer(tmp_path, verdict, refused, name=name)
+        assert judge_trial.passed(tmp_path) == judge_trial.on_trial(tmp_path) == ()
+        _none(tmp_path, "machinery test, not evidence", name)
+        with pytest.raises(ValueError, match=f"^{name}: never promoted, machinery test"):
+            promotion.graduates(plan, tmp_path)
+        with pytest.raises(ValueError, match=f"^{name}: never promoted, machinery test"):
+            promotion.on_trial(plan.replace("graduate", "incubate"), tmp_path)
+        assert judge_results.main([name], tmp_path) == 0
+        shown = capsys.readouterr().out
+        assert shown.startswith(f"{name}: {verdict.value.upper()}")
+        assert shown.endswith("; machinery test, not evidence\n")
+    _answer(tmp_path, Verdict.PASSED, name=name)
+    kill = promotion.Kill(Decimal(100), 5)
+    with pytest.raises(ValueError, match=f"^{name}: never promoted, machinery test"):
+        promotion.Judged(name, date(2026, 12, 20), kill)
+    assert name not in promotion.JUDGEABLE
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
+    assert "none passed" in capsys.readouterr().out
