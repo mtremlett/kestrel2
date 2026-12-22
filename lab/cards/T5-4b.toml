@@ -1,0 +1,59 @@
+card = "reversal/T5-4b-percent-b-quantifiedstrategies-spy.md"
+card_sha256 = "8552a6908a046a6d73615720997e9cf73b59f3e50dae944cce92f37271033769"
+variant = "our SPY form, as QuantifiedStrategies prints it"
+tried = ["connors_percent_b"]
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends"
+entry = "percent_b_under_run"
+exit = "percent_b_over"
+stop = "no_stop"
+filter = "close_above_average"
+# The card's own series, a dividend in the first, run on this row: tests/unit/test_lab_card_rows_proofs.py.
+params = { entry = { n = 5, pct = 20, run = 3 }, exit = { n = 5, pct = 80 }, filter = { n = 200 } }
+
+[[cases]] # each worked by the card's steps: the third close running with %b under 0.2
+before = { bars = 201, close = 100 }
+closes = [110.0, 108.0, 110.0, 109.5, 109.0, 106.0, 105.5, 102.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: the 199th close has no 200-day average, the 200th has
+before = { bars = 191, close = 100 }
+closes = [110.0, 108.0, 110.0, 109.5, 109.0, 106.0, 105.5, 102.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 192, close = 100 }
+closes = [110.0, 108.0, 110.0, 109.5, 109.0, 106.0, 105.5, 102.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: the last six pin the 5 days, 0.2 and 0.8
+before = { bars = 201, close = 100 }
+closes = [110.0, 109.5, 109.0, 110.0, 107.0, 104.0, 103.5, 104.5]
+wants = [0, 0, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+closes = [110.0, 109.5, 110.0, 108.0, 107.5, 107.0, 106.0, 109.0]
+wants = [0, 0, 0, 0, 0, 0, 1, 0]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+closes = [110.0, 113.0, 112.5, 112.0, 110.0, 107.0, 104.0, 103.0]
+wants = [0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+closes = [110.0, 108.0, 107.5, 107.0, 106.0, 105.0, 104.0, 107.0]
+wants = [0, 0, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+closes = [110.0, 108.0, 106.0, 105.5, 106.0, 104.0, 103.5, 103.0, 106.0, 107.0, 104.0, 103.0]
+wants = [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 201, close = 100 }
+closes = [110.0, 113.0, 112.5, 113.5, 113.0, 110.0, 109.0, 107.0, 106.0, 109.0, 110.0, 108.0]
+wants = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0]

@@ -6,6 +6,7 @@ reads = ["GLD", "IEF"]
 when = "month_end"
 gate = { all = [{ gain = "GLD", months = 12, over = 0 }, { gain = "IEF", months = 12, over = 0 }] }
 fill = "next_open"
+prices = "with_dividends" # the card: total return
 
 # The card's four: a year ago 100, now as named. The months between are ours: they pin the 12.
 [[cases]]

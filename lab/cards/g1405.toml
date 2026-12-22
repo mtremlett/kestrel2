@@ -6,6 +6,7 @@ when = "quarter_end"
 score = { months = 3 }
 pick = { top = 1 }
 fill = "next_open"
+prices = "with_dividends" # the card: from fund prices with dividends
 
 # The card's quarter ends: S&P 100, 105, 103, 110; gold 50, 51, 53, 53. The months between are ours.
 [[cases]]

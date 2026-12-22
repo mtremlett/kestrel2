@@ -1,0 +1,18 @@
+card = "calendar/g2389-month-end-treasury-buying.md"
+card_sha256 = "78cc27113e90b6a4a6671b8316189ca3e93a62e880a582620ae1290725c818a9"
+variant = "a 7-10 year Treasury fund, three trading days"
+judged_from = "2019-01-01" # the card's KILL IT IF: months after 2018
+lines = ["IEF"]
+when = { window = { anchor = "month_end", from = -4, to = -1 } } # New York's days for the bond market's
+fill = "same_close"
+prices = "as_traded"
+
+[[cases]] # the card: E is Tuesday the 31st, in at Thursday the 26th's close
+from = "2026-03-02"
+to = "2026-04-10"
+trades = ["2026-03-26", "2026-03-31"]
+
+[[cases]] # ours: every month, over a weekend and a holiday
+from = "2026-08-03"
+to = "2026-12-04"
+trades = ["2026-08-26", "2026-08-31", "2026-09-25", "2026-09-30", "2026-10-27", "2026-10-30", "2026-11-24", "2026-11-30"]

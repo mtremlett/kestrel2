@@ -10,7 +10,7 @@ import pytest
 from desk.store import Bar
 from lab.block_base import Kind
 from lab.block_stops import WALKED_STOPS
-from lab.spec import Spec
+from lab.spec import Spec, SpecRule
 
 D = Decimal
 #: The fixed stop: bought at the close of 100, 3 per cent under is 97, met on the third held bar.
@@ -83,3 +83,40 @@ def test_a_stop_of_no_width_is_refused_and_a_stop_at_the_support_is_not(
     else:
         with pytest.raises(ValueError, match=refused):
             Spec.parse(row)
+
+
+def test_percent_r_stops_three_mean_ranges_under_the_price_it_paid() -> None:
+    """T4-33's own bars: ATR(10) on the signal day is 11 as a plain mean, the first of the ten days
+    ranging 20 from the close before; bought at the next open, 100.2, the stop is 67.2. A close on
+    it holds, and so does one under 67.4, where the signal's close would have put it; the ranges of
+    the days held move nothing. Its own case never meets the stop and sells at 109.5."""
+    stop = {"entry": {"n": 10, "pct": 5}, "exit": {"n": 10, "pct": 10}, "stop": {"n": 10, "k": 3}}
+    row = {
+        "name": "T4-33",
+        "source": "its card",
+        "entry": "close_near_range_low",
+        "exit": "close_near_range_high",
+        "stop": "stop_from_paid",
+        "filter": "close_above_average",
+        "params": stop | {"filter": {"n": 200}},
+        "cases": [{"bars": [[1, 1, 1]], "wants": [0]}],
+    }
+    signal = [(105, 110, 100, 105)] * 9 + [(105, 110, 100, D("100.4"))]
+
+    def held(warm: int, *after: tuple[object, ...]) -> list[bool]:
+        warmed = [(warm, warm + D("0.5"), warm - D("0.5"), warm)] * 200
+        rule, holding, said = SpecRule(Spec.parse(row)), False, []
+        for n, bar in enumerate([*warmed, *signal, *after]):
+            o, high, low, c = (D(str(x)) for x in bar)
+            holding = rule.step(
+                Bar(date(2020, 1, 1) + timedelta(n), o, high, low, c, 1000), holding
+            )
+            said.append(holding)
+        assert not any(said[:209])
+        return said[209:]
+
+    paid = (D("100.2"), 104, 100, 102)
+    assert held(90, paid, (102, 110, 102, D("109.5"))) == [True, True, False]
+    assert held(120, paid) == [False, False]
+    falls = [(70, 70, 60, D(close)) for close in ("67.3", "67.2", "67.19")]
+    assert held(90, paid, *falls) == [True, True, True, True, False]
