@@ -69,7 +69,7 @@ def _years(h: Holdings, marks: Marks) -> Figure:
 
 
 def _stress(h: Holdings, marks: Marks) -> Figure:
-    return float(1 - judge_rung_stress.worst(h)), marks["most"]
+    return float(1 - judge_rung_stress.worst(h.whole)), marks["most"]
 
 
 def _alive(h: Holdings, marks: Marks) -> Figure:
@@ -99,6 +99,7 @@ def _market(h: Holdings, marks: Marks) -> Figure:
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
     """The worst named crash's cost; none when one could not be tested and no other refused."""
+    h = h.whole  #: every crash held, as the board asks it
     book = h.book(judge.CAPITAL, judge_book.Costs())
     named = judge_board_crash.named(h.days, h.warm)
     fell = [judge_rung_crash._from_peak(book, judge.CAPITAL, c) for c in named if c.first]

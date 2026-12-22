@@ -218,3 +218,25 @@ def test_a_fixed_sum_in_an_account_that_has_doubled_is_paid_cash_on_the_idle_hal
     assert held.min() > 0.4 and held.max() < 0.6
     want = -held.mean() * gain[turn + 9 :].sum()
     assert book.returns[late].sum() == pytest.approx(want, rel=0.02)
+
+
+def test_the_kept_crash_and_stress_figures_read_a_rows_whole_history_as_their_rungs_do() -> None:
+    """A row judged on its last years alone, its line down 70% in five sessions of the 2008 crash
+    before them: both kept figures say that fall, and agree with the board's own two answers."""
+    days = judge_rates._days(25 * YEAR)
+    crash = judge_board_crash.named(days, 1)[0]
+    line = np.full(len(days), 10_000)
+    line[crash.first + 5 :] = 3_000
+    closes = np.column_stack([line, np.full(len(days), 10_000)]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[:, 0] = FULL * 9 // 10
+    part = slice(crash.last + 100, None)
+    whole = judge_strategies.Decided(closes, asked, warm=1, days=days)
+    judge_strategies.register(NAME, closes[part], asked[part], warm=1, whole=whole)
+    h = Holdings(NAME, closes[part], days[part])
+    rungs = {r.name: r for r in judge_board.BOARD_RUNGS}
+    for name, least in (("crash", 0.5), ("stress", 0.69)):
+        figure, mark = judge_results.RUNG_FIGURES[name](h, dict(rungs[name].marks))
+        assert figure is not None and mark is not None and figure > least
+        assert (figure <= mark) == judge_board._asked(NAME, rungs[name], h.closes, h.days)
+    judge_strategies.REGISTERED.clear()

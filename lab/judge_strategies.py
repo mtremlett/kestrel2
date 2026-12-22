@@ -11,6 +11,7 @@ each rule's author trades month-ends and we decide at every close. No real price
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -196,9 +197,12 @@ class Decided(NamedTuple):
     same_close: bool = False
     how: How | None = None
     warm: int = WARM_UP
+    days: tuple[date, ...] = ()  #: told where they are not the days the board judges
+    whole: Decided | None = None  #: the same rule over all its history, where it is judged on less
 
 
 REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name
+WHOLE = " over its whole history"  #: a name's tail for that same rule's `whole`
 
 
 def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
@@ -208,7 +212,9 @@ def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
     if decided.shape != closes.shape:
         raise ValueError(f"{name}: its decisions are {decided.shape}, the closes {closes.shape}")
     REGISTERED.clear()
-    REGISTERED[name] = Decided(closes.copy(), decided, **trades)
+    rule = REGISTERED[name] = Decided(closes.copy(), decided, **trades)
+    if rule.whole is not None:
+        REGISTERED[name + WHOLE] = rule.whole
 
 
 def _registered(name: str, closes: Grid) -> Grid:

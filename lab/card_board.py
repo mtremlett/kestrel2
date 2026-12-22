@@ -16,6 +16,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -23,7 +24,7 @@ from numpy.typing import NDArray
 from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, universe
+from lab import card_freeze, card_rows, judge_strategies, universe
 from lab.bills import RATE_LINE
 from lab.card_rows import Row
 from lab.judge_book import FULL, How
@@ -57,6 +58,18 @@ class Fed:
     how: How | None
     warm: int  #: the sessions it still needs, from the grid's first day, before it can decide
     said: str  #: the row's own words: its variant, funds, years, fill and prices
+    whole: Fed | None = None  #: from the first day all is held, where it is judged from a later one
+
+    def trades(self) -> dict[str, Any]:
+        """How it trades, by the names `judge_strategies.Decided` has for it."""
+        return {"same_close": self.same_close, "how": self.how, "warm": self.warm}
+
+    def register(self, name: str) -> None:
+        """Put the row where every rung reads the strategy judged, its whole history beside."""
+        whole = self.whole and judge_strategies.Decided(
+            self.whole.closes, self.whole.decided, **self.whole.trades(), days=self.whole.days
+        )
+        judge_strategies.register(name, self.closes, self.decided, **self.trades(), whole=whole)
 
 
 def names() -> frozenset[str]:
@@ -75,35 +88,34 @@ def gate(name: str) -> str | None:
 
 def read(name: str, door: Door) -> Fed:
     """The row on its own grid, from the first day all it needs is held or the first its card asks
-    to be judged; `Waits` names every series and year that is missing."""
+    to be judged, the whole of it kept beside; `Waits` names all that is missing."""
     row = card_rows.one(name, card_rows.CARDS)
     lines = [MARKET, *(f for f in row.lines if f not in (MARKET, CASH)), CASH]
     if "prices" not in row.says:
         raise Waits(f"{WAITS}its row does not say which prices its signals read")
-    whole = {f: _bars(door, f, True) for f in dict.fromkeys((*lines, *row.reads))}
+    held = {f: _bars(door, f, True) for f in dict.fromkeys((*lines, *row.reads))}
     adjusted = row.says["prices"] == "with_dividends"
-    signals = {f: whole[f] if adjusted else _bars(door, f, False) for f in row.reads}
-    own = [whole[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
+    signals = {f: held[f] if adjusted else _bars(door, f, False) for f in row.reads}
+    own = [held[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
     first = max(bars[0].day for bars in own)
     _enough(row, signals, first)
-    first = max(first, row.says.get("judged_from", first))
     history = _sessions(signals)
-    days = _sessions({f: whole[f] for f in (MARKET, *row.lines, *row.reads)}, first)
+    days = _sessions({f: held[f] for f in (MARKET, *row.lines, *row.reads)}, first)
     if days != history[bisect_left(history, first) :]:
         raise Waits(f"{WAITS}its signals and its gains are not held for the same sessions")
     wants = row.asked([signals[f] for f in row.reads], history)[-len(days) :]
     decided = np.zeros((len(days), len(lines)), dtype=np.int64)
     for at, fund in enumerate(row.lines):
         decided[:, lines.index(fund)] = np.floor(wants[:, at] * FULL + 1e-6)
-    cash = _cash(whole[CASH], days, door)
+    cash = _cash(held[CASH], days, door)
     closes, opens = (
-        np.column_stack([*(_pence(whole[f], days, of) for f in lines[:-1]), cash[n]])
+        np.column_stack([*(_pence(held[f], days, of) for f in lines[:-1]), cash[n]])
         for n, of in enumerate(("close", "open"))
     )
     if row.fill == "next_open":
         for fund in row.lines:
-            _opens(fund, whole[fund], _bars(door, fund, False))
-    return Fed(
+            _opens(fund, held[fund], _bars(door, fund, False))
+    whole = Fed(
         closes=closes,
         days=days,
         decided=decided,
@@ -111,6 +123,26 @@ def read(name: str, door: Door) -> Fed:
         how=_how(row, opens),
         warm=max(1, row.warm + 1 - (len(history) - len(days))),
         said=_said(row, days),
+    )
+    return _judged(row, whole)
+
+
+def _judged(row: Row, whole: Fed) -> Fed:
+    """The row on the days its card asks to be judged alone, all of them kept beside it: a gain made
+    before the rule was printed is no proof of it, but a fall it took then is still its fall."""
+    start = bisect_left(whole.days, row.says.get("judged_from", whole.days[0]))
+    if start == 0:
+        return whole
+    part, days = slice(start, None), whole.days[start:]
+    return Fed(
+        closes=whole.closes[part],
+        days=days,
+        decided=whole.decided[part],
+        same_close=whole.same_close,
+        how=whole.how and whole.how.days(part),
+        warm=max(1, whole.warm - start),
+        said=_said(row, days) + f"; crash and stress read from {whole.days[0]}",
+        whole=whole,
     )
 
 
