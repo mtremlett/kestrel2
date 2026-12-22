@@ -151,15 +151,22 @@ def test_the_boards_row_keeps_its_own_words_and_takes_the_traded_lines_after_the
 def test_a_gain_the_least_commission_eats_at_the_rungs_tenth_size_gets_no_ticket(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two lines trimmed a little every day, each trim paying the least commission: at full size
-    the 6% a year outlasts it with every cost doubled; at the costs rung's tenth it does not, so no
-    ticket. With no least commission the same tenth still gains: that floor alone decides."""
+    """An account of 10,000 pounds, for a floor of 1.87 weighs nothing on the board's million. Two
+    lines sold and bought back about twice a year (a one-day dip in New York turns the rule), each
+    trade paying the least commission: at full size the 6% a year outlasts it with every cost
+    doubled; at the costs rung's tenth it does not, so no ticket. With no least commission the
+    same tenth still gains: that floor alone decides."""
+    monkeypatch.setattr(jt.judge, "CAPITAL", 1_000_000)
     whole, rates = _planted(0.0, rising=2)
+    dips = [fund.symbol + TAG for fund in jb.funds()[:2]]
 
-    def door(line: Line) -> Sequence[Bar]:  #: London in shares of under a pound, so trims are daily
-        bars = whole(line)
-        small = line.venue == "LSE"
-        return [replace(b, close=b.close / 100) for b in bars] if small else bars
+    def door(line: Line) -> Sequence[Bar]:  #: London in shares of under a pound, never dipping
+        bars, small = whole(line), line.venue == "LSE"
+        cut = [1 if small or line.symbol not in dips or n % 120 else 1.1 for n in range(len(bars))]
+        return [
+            replace(b, close=b.close / Decimal(100 if small else str(c)))
+            for b, c in zip(bars, cut, strict=True)
+        ]
 
     name = "ten-month average"
     got = jt.read(name, door, rates)
