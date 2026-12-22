@@ -199,7 +199,7 @@ def _one(
         return differs("rule", name, "no decision from today()")
     if decision.action is not Action.BUY:
         return differs("signal", Action.BUY.name, decision.action.name)
-    price = (before[line][-1].close if live is None else live) if sized else f.price
+    price = before[line][-1].close if live is None else live
     fx = rates[line.currency]
     try:
         order = orders.size(decision, line, price, fx, room, held)

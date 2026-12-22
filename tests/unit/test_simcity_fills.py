@@ -343,6 +343,6 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     ], "a buy with no kept price had its stop unchecked"
     with pytest.raises(ValueError):
         replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={})
-    shut = replace(ROOM, capital=Decimal(100))
+    shut = replace(ROOM, capital=ROOM.capital / 4)
     refused = replay(STORE, CLEAN, gapped, stops, shut, RATES, counted={}, unjudged=[])
     assert [m.field for m in refused] == ["refusal"], "a buy with no kept price skipped the gate"
