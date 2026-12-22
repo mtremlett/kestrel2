@@ -168,8 +168,8 @@ def test_the_luck_mark_a_catalogue_rule_must_beat_counts_every_rule_tried_and_19
     None
 ):
     """The tries the board itself counts for a catalogue rule hold every rule of the book, every
-    filed setting, every daily rule and the eight, beside any it is handed; the four's are left as
-    handed."""
+    filed setting, every daily rule and the eight, beside any it is handed; the four's are as
+    handed beside the four's month-end forms."""
     counted = {t.rule for t in jb._tried_with(RULE, ())}
     book = rulebook.specs()
     assert counted >= {*book, *rulebook.daily(), *judge_strategies.EIGHT}
@@ -177,7 +177,8 @@ def test_the_luck_mark_a_catalogue_rule_must_beat_counts_every_rule_tried_and_19
     assert judge_tries.count(jb._tried_with(RULE, ())) == len(counted) >= 193
     mine = (judge_tries.Try("mine", ()),)
     assert judge_tries.count(jb._tried_with(RULE, mine)) == len(counted) + 1
-    assert tuple(jb._tried_with("trend blend", mine)) == mine
+    month_ends = tuple(judge_tries.Try(f"{n} at month ends", ()) for n in judge_strategies.THE_FOUR)
+    assert tuple(jb._tried_with("trend blend", mine)) == (*mine, *month_ends)
 
 
 def test_the_boards_own_mark_passes_a_planted_true_edge_and_none_of_193_no_edge_rules(

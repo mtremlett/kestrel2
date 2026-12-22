@@ -453,6 +453,9 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         json.loads(kept[0])["strategy"] == "idle"
         and json.loads(kept[0])["rungs"]["costs"] == "fail"
     )
+    month = jb.command(built.door, RUN, only="idle at month ends", keep=tmp_path)
+    assert month[-1] == f"idle at month ends: {jb.NOT_KEPT}"
+    assert (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines() == kept
 
 
 def test_the_board_can_be_asked_each_of_the_four_at_its_authors_month_ends_beside_its_daily_form(
@@ -509,9 +512,12 @@ def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
     monkeypatch.setattr(judge_rung_walk, "YEAR", len(closes) // 4)
     rules: list[Callable[[NDArray[np.int64], int], NDArray[np.int64]]] = []
     real = judge_walk.walk
-    monkeypatch.setattr(
-        judge_walk, "walk", lambda c, rule, *a: rules.append(rule) or real(c, rule, *a)
-    )
+
+    def spy(c: NDArray[np.int64], rule: Any, *a: Any) -> Any:
+        rules.append(rule)
+        return real(c, rule, *a)
+
+    monkeypatch.setattr(judge_walk, "walk", spy)
     month = Holdings("trend blend at month ends", closes, days)
     figure, _ = judge_rung_walk.read(month, {"mark": 3.16})
     n, dates = len(closes) // 2, np.array(days, dtype="datetime64[D]")

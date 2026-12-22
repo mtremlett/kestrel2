@@ -504,8 +504,11 @@ def command(
         lacks = sorted(sessions - {b.day for b in got})
         if lacks:
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
+    month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
-        return rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
+        kept = None if month_end else keep  #: no reader of kept answers knows a month-end form
+        got = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=kept)
+        return (*got, f"{only}: {NOT_KEPT}") if month_end else got
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
@@ -734,6 +737,10 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
 
 
+NOT_KEPT = (
+    "not kept: a month-end form is ranked, ticketed and counted toward the A-GATE only as its"
+    " daily strategy"
+)
 NOT_TRADED = "traded beside: not read, the desk trades the four's daily decisions, never these"
 
 
