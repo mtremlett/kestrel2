@@ -130,7 +130,7 @@ def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_
 
 
 def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_days_too() -> None:
-    """A twenty-day rule on the year's warm-up all rules are given: its bad first year is its own."""
+    """A twenty-day rule on the year's warm-up all are given: its bad first year is its own."""
     noise = np.random.default_rng(3).normal(0, 0.004, len(DAYS))
     noise[21:YEAR] -= noise[21:YEAR].mean() + 0.005  #: two thirds lost in the first year it trades
     noise[YEAR:] += 0.0006 - noise[YEAR:].mean()
