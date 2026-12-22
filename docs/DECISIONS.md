@@ -3731,3 +3731,7 @@ Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 ## 2026-12-22 - The crash rung charges a named crash only with the fall inside it (RB-537)
 His words, Tue 22 Dec about 10:27 UK: "YES TO ALL. I trust your recommendations. Be thorough." The fall is read from the close before the crash, or a higher one inside it, no longer from the highest close ever (his 18 Dec words as they had been read). Planted seed 147 fell 0.0% in the flash crash of August 2015 and was charged 21.3%. The 20% limit, the base of the whole capital and the untested answer do not move.
 Check: tests/unit/test_lab_judge_crash.py::test_a_fall_that_ended_before_a_named_crash_is_not_charged_to_it_and_one_inside_it_still_fails
+
+## 2026-12-22 - On paper bad years halve the size and refuse nothing (RB-504)
+His words, Tue 22 Dec, for the whole batch: "make sure you update all the rungs as necessary before we bother to start epon". The review he had carded: "halves the size; told on paper". The rung's question, marks and planted answers do not move, and for real money its no refuses as before: tonight only the paper answer may become easier. So "never stops", for real money, is not done.
+Check: tests/unit/test_lab_judge_years.py::test_bad_years_halve_the_size_on_paper_and_the_table_says_so

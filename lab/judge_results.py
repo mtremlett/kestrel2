@@ -155,6 +155,9 @@ RUNG_WORDS = {
 }
 
 
+PAPER = {"years": " [on paper it halves the size]"}  #: what a no does there instead of refusing
+
+
 def figures(
     h: Holdings, up: Iterable[Rung], said: Mapping[str, judge_final.Said]
 ) -> dict[str, list[object]]:
@@ -212,7 +215,7 @@ def _rung(name: str, answer: list[Any]) -> str:
 
 def line(row: Mapping[str, Any]) -> str:
     """One strategy's plain line: its verdict, the rungs it failed on, then those it passed."""
-    failed = [_rung(n, a) for n, a in row["rungs"].items() if not a[0]]
+    failed = [_rung(n, a) + PAPER.get(n, "") for n, a in row["rungs"].items() if not a[0]]
     passed = [_rung(n, a) for n, a in row["rungs"].items() if a[0]]
     return (
         f"{row['strategy']}: {str(row['verdict']).upper()}"
