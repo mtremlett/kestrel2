@@ -1,0 +1,80 @@
+"""Contract tests for desk.t212_dip: a fund's normal dip and its gaps up from its own one-minute
+bars, and a jump that may be a share split never read as a gap (his 21 and 22 Dec)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import UTC, date, datetime, time
+from decimal import Decimal
+
+import pytest
+
+from desk import venues
+from desk.lines import Line
+from desk.spans import Timed
+from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, whole
+
+LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
+TODAY = date(2026, 12, 21)
+SINCE = date(2026, 12, 1)
+AT = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)
+BEFORE = venues.sessions("LSE", date(2026, 11, 23), date(2026, 12, 18))  #: twenty sessions
+
+
+def _at(day: date, clock: time, *ohlc: str | Decimal) -> Timed:
+    o, h, low, c = (Decimal(x) for x in ohlc)
+    return Timed("1m", datetime.combine(day, clock, UTC), o, h, low, c, 100)
+
+
+def _seen(opened: str = "106", high: str = "110") -> list[Timed]:
+    """Sessions about 100 whose dips are 1%, 2% ... 20%, out of order, then today's first bar."""
+    out = []
+    for i, day in enumerate(BEFORE):
+        low = Decimal(100 - (i * 7 % 20 + 1))
+        out += [
+            _at(day, time(8), "100", "100", "99", "100"),
+            _at(day, time(11), "100", "100", low, "100"),
+            _at(day, time(16, 29), "100", "100", "100", "100"),
+        ]
+    return [*out, _at(TODAY, time(8), opened, high, opened, opened)]
+
+
+def _doubt(line: Line, seen: Sequence[Timed], price: str, split: date | None = None) -> str:
+    return one_unit(line, seen, Decimal(price), SINCE, split, AT)[1]
+
+
+def test_the_normal_dip_is_the_80th_percentile_and_a_day_that_broke_off_is_not_counted() -> None:
+    days = whole(LINE, _seen(), TODAY)
+    assert normal_dip(LINE, days, TODAY) == (Decimal("0.16"), 20)
+    holed = [b for b in _seen() if b.start.date() != BEFORE[-1] or b.start.hour < 16]
+    assert normal_dip(LINE, whole(LINE, holed, TODAY), TODAY)[1] == 19
+    yesterday = [b for b in holed if b.start.date() < TODAY]  #: the newest, yet broken off
+    assert normal_dip(LINE, whole(LINE, yesterday, TODAY), TODAY)[1] == 19
+    few = [b for b in _seen() if b.start.date() > BEFORE[10]]
+    with pytest.raises(ValueError, match="9 sessions held, 10 needed"):
+        normal_dip(LINE, whole(LINE, few, TODAY), TODAY)
+
+
+def test_a_gap_up_is_an_open_five_per_cent_over_the_last_close_while_he_held() -> None:
+    found = gap_up(LINE, whole(LINE, _seen(), TODAY), SINCE)
+    assert found == Gap(TODAY, Decimal(100), Decimal(106), Decimal(110))
+    assert gap_up(LINE, whole(LINE, _seen("105"), TODAY), SINCE) is not None  #: 5% itself is one
+    assert gap_up(LINE, whole(LINE, _seen("104.9"), TODAY), SINCE) is None
+    assert gap_up(LINE, whole(LINE, _seen(), TODAY), TODAY) is None  #: bought that day
+    apart = [b for b in _seen() if b.start.date() != BEFORE[-1]]  #: a session between is missing
+    assert gap_up(LINE, whole(LINE, apart, TODAY), SINCE) is None
+
+
+def test_a_jump_that_may_be_a_split_is_in_doubt_until_the_line_records_it() -> None:
+    assert _doubt(LINE, _seen(), "108") == ""
+    assert "a gap up or a share split" in _doubt(LINE, _seen("200", "200"), "200")
+    assert "a gap up or a share split" in _doubt(LINE, _seen(), "212")  #: the bars not yet in
+    assert "a crash or a share split" in _doubt(LINE, _seen("10", "10"), "10")
+    assert "your account" in _doubt(LINE, _seen(), "108", split=TODAY)
+    split = replace(LINE, splits=frozenset({(TODAY, Decimal(2))}))
+    kept, doubt = one_unit(split, _seen("200", "200"), Decimal(200), SINCE, None, AT)
+    assert doubt == "" and len(kept) == 1  #: known: the bars before it are in the old unit
+    real = replace(LINE, real_moves=frozenset({(TODAY, Decimal(200))}))
+    kept, doubt = one_unit(real, _seen("200", "200"), Decimal(200), SINCE, None, AT)
+    assert doubt == "" and len(kept) == 61
