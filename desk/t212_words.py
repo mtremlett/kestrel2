@@ -1,17 +1,21 @@
-"""t212_words - HOW OLD THE PRICE IS IN WHAT HE IS TOLD OF A HOLDING ON TRADING 212 (his 22 Dec):
-a message on a late price says so first, so a stop signal never looks fresher than it is. No
+"""t212_words - THE MESSAGE AND THE TABLE ROW OF A HOLDING ON TRADING 212 (his 22 Dec 2026). Both
+begin with the one instruction, in the words of desk.t212_one alone; the age of the price comes
+next, said first when LATE; the facts stand below. No fact here tells him to do anything. No
 broker, no clock and no file is asked here."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
+from desk.t212_one import PER_CENT, One, clock, count, reached, utter
 from desk.t212_track import shown
 
+HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
 PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
 
 
@@ -38,3 +42,90 @@ def dated(line: Line | None, seen: Sequence[Timed], unit: str, at: datetime) -> 
 
 def _clock(moment: datetime) -> str:
     return f"{venues.uk_time(moment):%a %d %b %H:%M}"
+
+
+def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, str]:
+    """HOW OLD A PRICE IS: the word that heads a message (none when fresh) and its second line.
+    Trading 212 gives its price no time, so the age is that of the newest one the desk holds."""
+    shut = "; the market is shut" if line and venues.open_at(line.venue, at) is None else ""
+    if not seen:
+        return "PRICE AGE NOT KNOWN: ", f"Price age not known: the desk holds none of it{shut}."
+    minutes = max(-((seen[-1].start - at) // timedelta(minutes=1)), 0)
+    age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60} min"
+    trade = next((b for b in reversed(seen) if b.volume), seen[-1])  #: a minute may carry its price
+    dealt = f", last traded {clock(trade.start)} UK" if trade is not seen[-1] else ""
+    if at - seen[-1].start > PRICE_LATE:
+        return "LATE: ", f"LATE: price {age} old{dealt}{shut}."
+    return "", f"Price {age} old{dealt}{shut}."
+
+
+def message(one: One, age: tuple[str, str]) -> str:
+    """What he is sent of a holding: the instruction, the age of its price, what happened, what is
+    so. What did not reach him before comes with its own time, below what is true now."""
+    happened = []
+    for when, words in one.events:
+        late = f"SENT LATE, of {clock(when)} UK: " if when < one.seen.at else ""
+        happened.append(f"{late}{words}.")
+    return "\n".join([_head(one, age[0]), age[1], *happened, *_facts(one)])
+
+
+def row(one: One, age: tuple[str, str]) -> str:
+    """The same holding in the table he is sent twice a day: the same instruction and facts."""
+    held = f"{count(one.seen.held.shares)} at {shown(one.seen.held.cost, one.seen.held.unit)}"
+    facts = [f"Held: {held}.", *_facts(one)]
+    return "\n  ".join([_head(one, age[0]), age[1], *facts, *_target(one)])
+
+
+def _head(one: One, late: str) -> str:
+    held = one.seen.held
+    return f"{late}T212 {held.ticker} {shown(one.seen.price, held.unit)}: {utter(one)}"
+
+
+def _facts(one: One) -> list[str]:
+    """The stop that counts, his own beside it, and what is not known while it is not."""
+    s, now, unit = one.seen, one.mind, one.seen.held.unit
+    troubles = [f"{words}." for words in one.troubles.values()]
+    if s.doubt:
+        return troubles
+    out = []
+    if now.stop is not None:
+        kind = "trailing the price since its gap up" if now.trails else "the agreed one"
+        out.append(f"Its stop: {shown(now.stop, unit)}, {kind}.")
+    if s.stops is None:
+        own = "cannot be read from here"
+    else:
+        levels = [
+            f"{shown(at, unit)} on {count(n)}"
+            + (", over the price: it should have sold" if at >= s.price else "")
+            for at, n in sorted(s.stops, reverse=True)
+        ]
+        own = "; ".join(levels) or "none pending"
+        own += "".join(f"; a sale at {shown(at, unit)} on {count(n)}" for at, n in s.limits)
+    return [*out, f"Your own stop: {own}.", *_near(one), *troubles]
+
+
+def _near(one: One) -> list[str]:
+    """That his own stop sits nearer than a normal dip, over the one that counts: no advice. It is
+    worked out at this look, from stops read at it, and left out beside a call to sell."""
+    s, now, own = one.seen, one.mind, max((at for at, _ in one.seen.stops or ()), default=None)
+    if own is None or now.dip is None or one.order.kind.value.startswith("SELL"):
+        return []
+    counts = max((now.stop or Decimal(0)) * (1 + PER_CENT), s.price * (1 - now.dip))
+    if not counts < own < s.price:
+        return []
+    under = f"{shown(own, s.held.unit)} is {(s.price - own) / s.price:.1%} under the price"
+    dip = f"its normal dip of {now.dip:.1%}: an ordinary dip would reach it"
+    return [f"Your stop at {under}, nearer than {dip}. {HIS_CHOICE}"]
+
+
+def _target(one: One) -> list[str]:
+    """Its next take-profit, for the table."""
+    s, now = one.seen, one.mind
+    if s.doubt or isinstance(s.plan, str):
+        return []
+    if now.trails:
+        return ["Its take-profits do not count while its stop trails."]
+    left: Sequence[Decimal] = s.plan.tps[reached(s.plan, s.price, now) :]
+    if not left:
+        return ["Its three take-profits are all reached."]
+    return [f"Next take-profit: {shown(left[0], s.held.unit)}."]
