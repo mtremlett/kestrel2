@@ -555,7 +555,8 @@ def _part(one: One) -> list[str]:
         new = [f"set a new stop at {at} for the {count(left)} left{higher}"]
     elif o.cancel:  #: no level is known, and every stop of his is over the price
         new = [f"set a new stop for the {count(left)} left, at a level of your own under the price"]
-    sold = "" if one.mind.sure else ", less any you sold since the open"
+    sure = one.mind.sure or o.kind is not Kind.HALF  #: a gap up alone reckons from the open
+    sold = "" if sure else ", less any you sold since the open"
     return [f"sell {count(o.shares)}{sold}", *new]
 
 
