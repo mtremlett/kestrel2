@@ -11,14 +11,16 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
+from enum import Enum
 from functools import partial
 from pathlib import Path
 
-from desk import book, command, intraday, keeper, orders, restop, strategy
+from desk import book, command, incubation, intraday, keeper, orders, restop, strategy, tickets
 from desk.broker import Fill
 from desk.intraday import Span
 from desk.lines import TRADED, Line
@@ -64,7 +66,7 @@ class Mismatch:
     """One field of one fill the replay decides otherwise."""
 
     fill: str  #: the fill's execution id
-    field: str  #: rule, signal, size, stop, refusal or correlation
+    field: str  #: rule, signal, size, stop, refusal, correlation, shares or lines
     recorded: str
     replayed: str
 
@@ -100,34 +102,124 @@ def replay(
     kept goes to `unjudged`. Sized with its day's capital, fees, pound; a desk buy at `counted`."""
     if counted is not None and unjudged is None:
         raise ValueError("`counted` needs `unjudged` to name the buys it leaves unsized")
-    found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
-    zoo = dict[str, int]()  #: the zoo's own shares by line
+    found, counts = list[Mismatch](), _Counts()
     for f in fills:
-        name = orders.strategy_of(f.order_id)
+        name, wrong = orders.strategy_of(f.order_id), list[Mismatch]()
         sized, fx = _of_day(f.day, room, rates, capitals, kept, fees, rules)
-        if f.quantity > 0 and name in intraday.ZOO_DAILY:
+        if f.quantity <= 0 or name in ("stranger", orders.BUYBACK):
+            pass  #: no decision to make again: its shares alone are proved, by the count
+        elif name in intraday.ZOO_DAILY:
             before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-            found += _zoo_daily(f, name, before, stops, zoo, sized, fx, read or {}, rules)
-            holders.setdefault(f.symbol, name)
-        elif f.quantity > 0 and name in intraday.ZOO_RULES:
-            mine = {s: h for s, h in holders.items() if s in held}
+            zoo = counts.of(_Owner.ZOO)
+            wrong = _zoo_daily(f, name, before, stops, zoo, sized, fx, read or {}, rules)
+        elif name in intraday.ZOO_RULES:
             if _kept(f, read, unjudged):
-                found += _intraday(f, name, sessions, stops, mine, read or {}, rules)
-            holders.setdefault(f.symbol, name)
-        elif (
-            f.quantity > 0
-            and name == orders.BUYBACK
-            and (owed := -held.get(f.symbol, 0)) != f.quantity
-        ):
-            found.append(Mismatch(f.execution_id, "size", str(f.quantity), str(owed)))
-        elif f.quantity > 0 and name not in ("stranger", orders.BUYBACK):
-            found += _desk_buy(
-                f, name, archive, stops, held, zoo, holders, sized, fx, counted, unjudged, rules
-            )
-            holders.setdefault(f.symbol, name)
-        zoo = _with(zoo, f) if orders.is_zoo(f.order_id) else zoo
-        held = _with(held, f)
-    return tuple(found)
+                mine = counts.rules(_Owner.ZOO)
+                wrong = _intraday(f, name, sessions, stops, mine, read or {}, rules)
+        elif name.startswith(tickets.FRONT):
+            wrong = _ticket(f, archive, stops, rules)
+        else:
+            wrong = _desk_buy(f, name, archive, stops, counts, sized, fx, counted, unjudged, rules)
+        miscounted = counts.add(f)
+        found += wrong or miscounted  #: a fill's first difference is told, never two for one cause
+    return (*found, *(m for left in counts.short.values() for m in left))
+
+
+class _Owner(Enum):
+    """Whose a share is: the book's three sides (book.Side), the incubation's parted in two."""
+
+    DESK = "the desk"
+    ZOO = "the zoo"
+    INCUBATION = "an INCUBATE rule"
+    BOARD = "a judged strategy"
+
+
+class _Counts:
+    """THE ONE RUNNING COUNT: each owner's own shares of each line and the buy that opened them,
+    checked after every fill. None sells more than it holds (named, unless a buy-back then repaid
+    it), and a buy-back leaves its line flat. None but the desk, whose size the gate decides again,
+    adds to a line it holds; the zoo and a judged strategy hold one share of a line, and the
+    incubation's side of the book MOST_OPEN lines."""
+
+    def __init__(self) -> None:
+        self._shares = Counter[tuple[_Owner, str]]()
+        self._opened = dict[tuple[_Owner, str], Fill]()
+        self.short = dict[str, list[Mismatch]]()  #: by line, over-sold and not yet repaid
+
+    def of(self, *owners: _Owner) -> dict[str, int]:
+        """The shares of each line these owners hold together; a line they hold none of is out."""
+        lines = Counter[str]()
+        for (owner, symbol), n in self._shares.items():
+            lines[symbol] += n if owner in owners else 0
+        return {symbol: n for symbol, n in lines.items() if n}
+
+    def rules(self, owner: _Owner) -> dict[str, str]:
+        """The rule holding each line of the owner's; a stranger's shares have none."""
+        held = {s: self._opened[owner, s] for s, n in self.of(owner).items() if n > 0}
+        named = {s: orders.strategy_of(f.order_id) for s, f in held.items()}
+        return {s: name for s, name in named.items() if name != "stranger"}
+
+    def owner(self, f: Fill) -> _Owner:
+        """Whose the fill is: by its order's id; go flat's sale by who holds the line (goflat: one
+        name when one side holds it, each side's own when more do), a buy-back's by who is short."""
+        name = orders.strategy_of(f.order_id)
+        on = {o: self._shares[o, f.symbol] for o in _Owner}
+        holding = [o for o in on if on[o] > 0]
+        if name == orders.BUYBACK:
+            return min(on, key=lambda o: on[o])
+        if name == "goflat" and len(holding) == 1:
+            return holding[0]
+        side = book.side_of(f.order_id)
+        if side is not book.Side.INC:
+            return _Owner.ZOO if side is book.Side.ZOO else _Owner.DESK
+        flat = name == f"{book.INC}goflat" and on[_Owner.INCUBATION] <= 0
+        return _Owner.BOARD if flat or name.startswith(tickets.FRONT) else _Owner.INCUBATION
+
+    def add(self, f: Fill) -> list[Mismatch]:
+        """The fill counted on its owner's shares, and what is wrong with the count after it."""
+        owner, owed = self.owner(f), -self.of(*_Owner).get(f.symbol, 0)
+        was = self._shares[owner, f.symbol]
+        left = self._shares[owner, f.symbol] = was + f.quantity
+        told = f"{f.quantity}, {owner.value} left {left}"
+        if orders.strategy_of(f.order_id) == orders.BUYBACK:
+            self.short.pop(f.symbol, None)
+            return [] if f.quantity == owed else _differs(f, "size", f.quantity, owed)
+        if f.quantity < 0:
+            if left < 0:
+                self.short.setdefault(f.symbol, []).extend(_differs(f, "shares", told, -was))
+            return []
+        if was <= 0:
+            self._opened[owner, f.symbol] = f
+        return [] if owner is _Owner.DESK else self._over(f, owner, left, told)
+
+    def _over(self, f: Fill, owner: _Owner, left: int, told: str) -> list[Mismatch]:
+        """A buy past the limit of an owner that is not the desk."""
+        inc = _Owner.INCUBATION, _Owner.BOARD
+        if self._opened[owner, f.symbol].order_id != f.order_id:
+            return _differs(f, "shares", told, "none: the line was held")
+        if owner is not _Owner.INCUBATION and left > 1:
+            return _differs(f, "shares", told, 1)
+        if owner in inc and (lines := len(self.of(*inc))) > incubation.MOST_OPEN:
+            return _differs(f, "lines", lines, f"at most {incubation.MOST_OPEN}")
+        return []
+
+
+def _ticket(
+    f: Fill, archive: Mapping[Line, Sequence[Bar]], stops: Mapping[str, Decimal], rules: Rules
+) -> list[Mismatch]:
+    """A judged strategy's buy (desk.tickets): its decision is the board's, not the desk's, so what
+    is proved again is the desk's part: a line it trades, one share, its stop 10% under its fill,
+    or since raised to a level the stop rule reaches (_moved). A buy with no stop kept is named:
+    every buy's is kept as it goes (book_parts2.rest)."""
+    line = next((x for x in TRADED if x.symbol == f.symbol), None)
+    if line is None:
+        return _differs(f, "rule", f.symbol, "no line the desk trades")
+    if f.quantity != tickets.TICKET_SHARES:
+        return _differs(f, "size", f.quantity, tickets.TICKET_SHARES)
+    level, due = stops.get(f"{f.order_id}-stop"), orders.stop_under(line, f.price)
+    if level is not None and f"{f.order_id}-trail" in stops:
+        return _moved(f, archive, stops, rules)
+    return [] if level == due else _differs(f, "stop", "none kept" if level is None else level, due)
 
 
 def _desk_buy(
@@ -135,9 +227,7 @@ def _desk_buy(
     name: str,
     archive: Mapping[Line, Sequence[Bar]],
     stops: Mapping[str, Decimal],
-    held: Mapping[str, int],
-    zoo: Mapping[str, int],
-    holders: Mapping[str, str],
+    counts: _Counts,
     room: Settings,
     rates: Mapping[str, Decimal],
     counted: Mapping[str, Decimal] | None,
@@ -149,16 +239,10 @@ def _desk_buy(
     if unjudged is not None and counted is not None and live is None:
         unjudged.append(f.execution_id)  #: its size alone is not judged; rule, signal, stop are
     before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
-    own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
+    own, holders = counts.of(_Owner.DESK), counts.rules(_Owner.DESK)
     return _one(
         f, name, before, stops, own, holders, room, rates, live, counted is None or live is not None
     ) + _moved(f, archive, stops, rules)
-
-
-def _with(held: Mapping[str, int], f: Fill) -> dict[str, int]:
-    """The shares by line after the fill, a line left flat dropped."""
-    after = {**held, f.symbol: held.get(f.symbol, 0) + f.quantity}
-    return {symbol: n for symbol, n in after.items() if n}
 
 
 def _of_day(
