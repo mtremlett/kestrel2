@@ -142,7 +142,7 @@ def _desk_buy(
     rules: Rules,
 ) -> list[Mismatch]:
     """One desk buy decided again at its counted live price; with none kept it is not judged."""
-    live = None if counted is None else counted.get(_RESENT.sub("", f.order_id))
+    live = None if counted is None else counted.get(f.order_id)
     if unjudged is not None and counted is not None and live is None:
         unjudged.append(f.execution_id)  #: its size alone is not judged; rule, signal, stop are
     before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}

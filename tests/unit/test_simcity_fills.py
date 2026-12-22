@@ -346,3 +346,7 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     shut = replace(ROOM, capital=ROOM.capital / 4)
     refused = replay(STORE, CLEAN, gapped, stops, shut, RATES, counted={}, unjudged=[])
     assert [m.field for m in refused] == ["refusal"], "a buy with no kept price skipped the gate"
+    resend_id = f"{f.order_id}-r1"
+    resent = [*fills[:i], replace(f, order_id=resend_id, quantity=int(told.replayed))]
+    both = {f.order_id: live / 2, resend_id: live}  #: the cancelled first send kept its own price
+    assert replay(STORE, CLEAN, resent, stops, ROOM, RATES, counted=both, unjudged=[]) == ()
