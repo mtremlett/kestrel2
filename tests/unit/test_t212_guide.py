@@ -123,6 +123,11 @@ def test_a_split_trading_212_has_made_in_his_account_is_seen_by_its_shares_and_c
     five_for_four = replace(HELD, shares=Decimal(8), cost=Decimal("112.5"))
     got = _guide("125", _gapped("125", "125"), was=before, held=five_for_four)
     assert got.doubt and got.gap is None and not got.sell
+    early = _guide(
+        "106", was=_guide("108").memory, held=replace(HELD, shares=Decimal(20), cost=Decimal(45))
+    )
+    assert early.doubt  #: his account shows two for one before the price does
+    assert not _guide("53", was=early.memory, held=early.held).hit
     for shares, cost, since in (("9", "100", TODAY), ("9.2", "97.83", HELD.since)):
         anew = replace(HELD, shares=Decimal(shares), cost=Decimal(cost), since=since)
         got = _guide("100", _sessions(), was=before, held=anew)
