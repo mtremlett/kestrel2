@@ -27,6 +27,7 @@ from desk.t212_watch import (
     cci_of,
     ended,
     failed,
+    orders_readable,
     rsi_of,
     store_bars,
     tell,
@@ -466,3 +467,26 @@ def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
     stop = [t for t in told if "T212 STOP: " in t]
     assert len(stop) == 1 and stop[0].startswith("LATE by 14 min, T212 STOP: TST £90.00"), told
     assert "14 min old: LATE" in stop[0]
+
+
+def test_whether_his_orders_can_be_read_is_said_by_its_code_and_nothing_he_holds() -> None:
+    def said(answer: bytes | str) -> str:
+        def wire(_address: str, _headers: Mapping[str, str]) -> bytes:
+            if isinstance(answer, str):
+                raise Refused(answer)
+            return answer
+
+        client = _client(10, 100)
+        client._wire = wire
+        return orders_readable(client)
+
+    row = {"ticker": "TSTl_EQ", "type": "STOP", "quantity": -7, "stopPrice": 91}
+    assert said(json.dumps([row]).encode()) == said(b"[]") == "orders readable: yes, code 200"
+    assert said("Trading 212 answered 403 to /api/v0/equity/orders") == (
+        "orders readable: no, code 403"
+    )
+    assert said("Trading 212 unreachable at /x: timed out") == (
+        "orders readable: not known, no answer"
+    )
+    for odd in (b"<html>", json.dumps([{**row, "type": "NEW"}]).encode()):
+        assert said(odd).endswith("not in the shape the desk knows")
