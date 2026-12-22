@@ -2,7 +2,8 @@
 door, to his phone by Telegram, and onto one delivery record. A message has a name. It goes
 on the record as asked before the door is tried, so a record that cannot be written stops it
 unsaid; once the door takes it Telegram's own number is kept, and under that name it is never
-sent again. One the door did not take is an error raised, and is asked again. The record is
+sent again. One the door did not take is an error raised, and is asked again (`waiting`): a
+round does its trading first, and no message fails it (running._say). The record is
 one SQLite file: the desk and the watch outside it are two processes, each write whole.
 
 Two messages are owed on every day a venue of the desk's trades, each by an hour on a UK
@@ -25,7 +26,7 @@ import sqlite3
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from http.client import HTTPException
 from pathlib import Path
@@ -38,8 +39,8 @@ from desk.broker import Fill
 from desk.gateway import Known
 from desk.halt import Blocker
 from desk.lines import LINES, TRADED
+from desk.messenger_parts import DOOR_SECONDS, Daily, Mail, Patience, sound
 from desk.messenger_parts import SECONDS as SECONDS
-from desk.messenger_parts import Daily, Mail, sound
 from desk.messenger_parts import Undelivered as Undelivered
 from desk.messenger_parts import smtp as smtp
 from desk.orders import Leg, Refused, leg_of, strategy_of
@@ -80,6 +81,10 @@ PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
 STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
 Post = Callable[[str], int]  #: the door: words to his phone, Telegram's number for them back
 DOWN = 2  #: strikes
+MAIL_SECONDS = 3.0  #: the most the fallback email holds back the Telegram try after it
+STILL_OWED = timedelta(days=7)  #: a message last asked for longer ago is history, no longer waiting
+UNSET = "his to set"  #: said of a door with no key: a fault of the desk's, not a lost message
+WAITED_LINE = "📭 Messages today that waited for your phone: {}\n"
 
 
 @dataclass(frozen=True)
@@ -109,10 +114,10 @@ def telegram(env: Mapping[str, str]) -> Post:
     SECONDS. Its words never hold the key, only the refusal's number and Telegram's description."""
     missing = [name for name in SECRETS if not env.get(name, "").strip()]
     if missing:
-        raise ValueError(f"no {' or '.join(missing)} in the desk's environment: his to set")
+        raise ValueError(f"no {' or '.join(missing)} in the desk's environment: {UNSET}")
     key, chat = (env[name].strip() for name in SECRETS)
     if not BOT_KEY.fullmatch(key):
-        raise ValueError(f"{SECRETS[0]} is not a bot key: his to set again")
+        raise ValueError(f"{SECRETS[0]} is not a bot key: {UNSET} again")
     secret = key.partition(":")[2]  #: the half that is secret, however an address spells it
 
     def post(text: str) -> int:
@@ -156,6 +161,26 @@ def deliveries(root: Path) -> tuple[Delivery, ...]:
         taken = "SELECT at, name, number, text FROM messages WHERE number IS NOT NULL"
         rows = record.execute(f"{taken} ORDER BY rowid").fetchall()
     return tuple(Delivery(datetime.fromisoformat(at), *rest) for at, *rest in rows)
+
+
+def ask(root: Path, now: datetime, owed: Mapping[str, str]) -> None:
+    """Messages put on the record as asked, name to words, no door tried: each waits there
+    until a door takes it. One already delivered under its name is left as it is."""
+    if not owed:
+        return
+    for name, text in owed.items():
+        sound(now, name, text)
+    with _record(root) as record:
+        rows = ({"at": now.isoformat(), "name": name, "text": text} for name, text in owed.items())
+        record.executemany(ASK, rows)
+
+
+def waiting(root: Path, since: datetime) -> dict[str, str]:
+    """The messages asked for since a moment that no door has taken, name to words, in the
+    order first asked."""
+    with _record(root) as record:
+        asked = "SELECT name, text FROM messages WHERE number IS NULL AND at >= ? ORDER BY rowid"
+        return dict(record.execute(asked, (since.isoformat(),)).fetchall())
 
 
 def send(root: Path, now: datetime, name: str, text: str, post: Post) -> Delivery:
@@ -324,10 +349,11 @@ def morning(
     return send(root, now, name, told, post)
 
 
-def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | None:
+def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) -> Delivery | None:
     """THE EVENING MESSAGE, once on each day a venue trades, five minutes after every market
     shuts: the day's fills, what is held, the last day on record; and, if the gateway was not
-    ready, that the ledger may be behind the broker. None when none goes now."""
+    ready, that the ledger may be behind the broker; and how many of the day's messages waited
+    for his phone (late). None when none goes now."""
     name, opens = _goes(EVENING, now)
     if name is None:
         return None
@@ -339,13 +365,17 @@ def evening(root: Path, now: datetime, known: Known, post: Post) -> Delivery | N
     )
     stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
-    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{_gate(root)}\n{_state(root, today)}"
+    waited = WAITED_LINE.format(late) if late else ""
+    told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
+    told += f"\n{_state(root, today)}"
     return send(root, now, name, told, post)
 
 
 def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> Delivery | None:
     """HIS HOURLY PROFIT AND LOSS (desk/pnl.py), once in each UK hour a venue of the desk's
-    trades, at the first asking; words is asked only for one not yet delivered, else None."""
+    trades, at the first asking; words is asked only for one not yet delivered, else None. A
+    door that does not take it in a round's seconds, or did not take a message of this same
+    round, fails nothing: None, and it is asked again at the hour's next step."""
     sound(now, "pnl", "pnl")
     if not any(venues.open_at(v, now) for v in {line.venue for line in LINES}):
         return None
@@ -354,7 +384,14 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
         taken = "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL"
         if record.execute(taken, (name,)).fetchone():
             return None
-    return send(root, now, name, words(), post)
+    if waiting(root, now):
+        return None
+    try:
+        return send(root, now, name, words(), Patience(DOOR_SECONDS)(post))
+    except Undelivered as lost:
+        if UNSET in str(lost):
+            raise
+        return None
 
 
 def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
@@ -429,9 +466,10 @@ def _mailed(root: Path, now: datetime, name: str, text: str, mail: Mail) -> None
 
 
 def with_mail(root: Path, now: datetime, post: Post, mail: Mail) -> Post:
-    """THE FALLBACK: the Telegram door, counted. A refusal is a strike on the record, a taking
-    clears them; from DOWN strikes every line also goes by email, once, before Telegram is
-    tried. A refused email does not stop Telegram; both refused, both reasons are raised."""
+    """THE FALLBACK: the Telegram door, counted. Each try is a strike on the record until it is
+    taken, which clears them, so a try the round gave up on counts too; from DOWN strikes every
+    line also goes by email, once, before Telegram is tried. A refused email does not stop
+    Telegram, nor a slow one (MAIL_SECONDS); both refused, both reasons are raised."""
 
     def go(text: str) -> int:
         failed, line = "", "line " + hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -439,14 +477,14 @@ def with_mail(root: Path, now: datetime, post: Post, mail: Mail) -> Post:
             strikes = (record.execute("SELECT fails FROM door").fetchone() or (0,))[0]
         try:
             if strikes >= DOWN:
-                _mailed(root, now, line, text, mail)
+                Patience(MAIL_SECONDS)(_mailed)(root, now, line, text, mail)
         except Undelivered as lost:
             failed = f"; {lost}"
+        with _record(root) as record:
+            record.execute("INSERT OR REPLACE INTO door VALUES (1, ?)", (strikes + 1,))
         try:
             number = post(text)
         except Undelivered as refused:
-            with _record(root) as record:
-                record.execute("INSERT OR REPLACE INTO door VALUES (1, ?)", (strikes + 1,))
             raise Undelivered(f"{refused}{failed}") from None
         with _record(root) as record:
             record.execute("DELETE FROM door")
