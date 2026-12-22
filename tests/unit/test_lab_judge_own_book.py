@@ -161,12 +161,18 @@ def test_a_history_inside_the_warm_up_is_refused_by_the_market_rung_with_no_figu
         assert judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0] is None
 
 
-def test_a_rule_always_in_that_moves_its_weight_by_a_coin_is_no_better_than_chance() -> None:
-    """Never out of the market, so held or not held alone it seemed to have nothing to shuffle."""
+@pytest.mark.parametrize("opens", [False, True])
+def test_a_rule_always_in_that_moves_its_weight_by_a_coin_is_no_better_than_chance(
+    opens: bool,
+) -> None:
+    """At closes or at the next open. Never out of the market, so held or not held alone it seemed
+    to have nothing to shuffle."""
     closes = _closes(0.08, 0.0)
     coin = np.random.default_rng(1).integers(0, 2, len(DAYS)) == 1
     asked = np.where(coin[:, None], _asks(~coin | coin, closes), _asks(~coin | coin, closes, 3000))
-    judge_strategies.register(NAME, closes, asked.astype(np.int64), warm=1)
+    shift = 0.004 * np.random.default_rng(2).standard_normal(closes.shape)
+    how = How(fills=np.rint(closes * np.exp(shift)).astype(np.int64)) if opens else None
+    judge_strategies.register(NAME, closes, asked.astype(np.int64), warm=1, how=how)
     rung = dict(judge_rung_chance.CHANCE_RUNG.marks)
     assert not judge_rung_chance.holdings(Holdings(NAME, closes, DAYS), rung)
 

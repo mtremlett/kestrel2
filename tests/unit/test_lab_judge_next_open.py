@@ -111,6 +111,21 @@ def test_chance_charges_the_very_first_buy_from_its_open_to_that_days_close() ->
     assert beat[1] < beat[0]
 
 
+def test_chance_leaves_a_next_open_rule_held_throughout_at_one_weight_to_the_market_rung() -> None:
+    """Never sold after its first open, no order of the days changes what it earns: every shuffle
+    ties, as for the same rule at closes. The night before that open was not its own."""
+    rng = np.random.default_rng(0)
+    line = np.rint(10_000 * np.exp(np.cumsum(0.01 * rng.standard_normal(500) + 0.0005)))
+    closes = np.column_stack([line, np.full(500, 10_000)]).astype(np.int64)
+    opens = np.rint(closes * np.exp(0.004 * rng.standard_normal(closes.shape))).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[20:, 0] = FULL * 9 // 10
+    for how in (None, How(fills=opens)):
+        judge_strategies.register(NAME, closes, asked, how=how)
+        assert judge_rung_chance.beaten(Holdings(NAME, closes, ())) == 1.0
+    judge_strategies.REGISTERED.clear()
+
+
 def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> None:
     """The verdicts themselves, not the figures kept beside them: the crash cell at the strategy's
     own opens and after its own warm-up, and both cells over its whole history, though it is judged
