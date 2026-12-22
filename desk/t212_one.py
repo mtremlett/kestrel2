@@ -4,11 +4,11 @@ holding's whole state at a look (`Seen`) and what the look before left (`Mind`),
 starts from. No other place in the desk may word an instruction to him: `utter` alone does.
 
 ONE STOP COUNTS: the agreed one of desk.t212_track, or after a gap up a trailing one, a normal dip
-under the highest price since. It is known only once a message with it was DELIVERED, begins and
-rises only to a level 1% under the price (but for the very first look), by 1% or more, and only
-a buy or a split begins it anew: highs from before a buy then lift nothing. A sale asked
-for stands until it is made; a half or a third is asked for on its own day only. The desk never
-asks him to lower a stop. No broker, no clock and no file is asked here."""
+under the highest price since. It is known only once a message with it was DELIVERED, and begins and
+rises only to a level 1% under the price (but for the very first look), by 1% or more. A buy never
+takes it away (22 Dec): only a split, or a buy at it or under it, begins it anew, and highs from
+before a buy then lift nothing. A sale asked for stands until it is made, a half or a third for its
+own day only. The desk never asks him to lower a stop. No broker, clock or file is asked here."""
 
 from __future__ import annotations
 
@@ -47,7 +47,8 @@ class Kind(Enum):
 class Order:
     """The one instruction: how many shares, the level of a stop to set, why, and the levels of his
     own pending stops to be cancelled first (his 22 Dec: Trading 212 sells no share that a pending
-    stop covers), None when they cannot be read; and of his pending sales at a limit, likewise."""
+    stop covers), None when they cannot be read; and of his pending sales at a limit, which may hold
+    the shares it needs."""
 
     kind: Kind
     shares: Decimal = ZERO
@@ -169,9 +170,10 @@ class One:
 
     @property
     def anew(self) -> bool:
-        """A buy, or a call to sell that he bought into, ended the stop he knew."""
+        """A buy with the price at his stop, or under it, ended the stop he knew."""
         w, now = self.was, self.mind
-        return w is not None and _bought(w, now.shares, now.cost) and not (w.trails and not w.out)
+        over = w is not None and w.stop is not None and self.seen.price > w.stop
+        return w is not None and _bought(w, now.shares, now.cost) and not over
 
 
 def _bought(was: Mind, shares: Decimal, cost: Decimal) -> bool:
@@ -240,10 +242,10 @@ class _Look:
         return self._rebought(now) if _bought(was, h.shares, h.cost) else now
 
     def _rebought(self, now: Mind) -> Mind:
-        """A buy begins the plan anew; a trailing stop hangs on the price, not on the cost, so it
-        stands unless the price was at it."""
+        """A buy begins the take-profits anew. It never takes away a stop he knows (22 Dec): only
+        one with the price at it or under it does."""
         now = _plan_anew(now)
-        if now.trails and not now.out:
+        if now.stop is not None and self.s.price > now.stop:
             return now
         if now.trails:
             self.note("Bought with the price at its trailing stop: it no longer trails")
@@ -415,19 +417,25 @@ class _Look:
         if not left:
             return Order(Kind.NOTHING)
         lower = tuple(sorted(at for at, _ in s.stops if at * (1 + PER_CENT) <= goal))
-        limits = tuple(sorted(at for at, _ in s.limits))
+        stays = sum((n for at, n in s.stops if at * (1 + PER_CENT) > goal), ZERO)
+        limits = self._limits() if stays + left + self._waiting() > held else ()
         return Order(Kind.SET, left, goal, "", lower, limits)
 
+    def _waiting(self) -> Decimal:
+        return sum((n for _, n in self.s.limits), ZERO)
+
+    def _limits(self) -> tuple[Decimal, ...]:
+        return tuple(sorted(at for at, _ in self.s.limits))
+
     def _cancel(self, part: Decimal) -> tuple[tuple[Decimal, ...] | None, tuple[Decimal, ...]]:
-        """The levels of his pending stops, and of his sales at a limit, when they cover shares he
-        is to sell."""
+        """The levels of his pending stops when they cover shares he is to sell; and of his sales at
+        a limit, for what they hold can neither be sold nor put under a stop."""
         s = self.s
         if s.stops is None:
             return None, ()
-        covered = sum((n for _, n in (*s.stops, *s.limits)), ZERO)
-        if covered + part <= s.held.shares:
-            return (), ()
-        return tuple(sorted(at for at, _ in s.stops)), tuple(sorted(at for at, _ in s.limits))
+        covered = sum((n for _, n in s.stops), ZERO) + part + self._waiting()
+        levels = tuple(sorted(at for at, _ in s.stops)) if covered > s.held.shares else ()
+        return levels, self._limits()
 
 
 def _plan_anew(now: Mind) -> Mind:
@@ -535,6 +543,17 @@ def clock(moment: datetime) -> str:
 
 
 def utter(one: One) -> str:
+    """The instruction, and what to do if a sale of his own at a limit holds the shares it needs:
+    that Trading 212 then refuses is not known, so it is not said as known."""
+    sale = " and ".join(shown(level, one.seen.held.unit) for level in one.order.limits)
+    if not sale:
+        return _uttered(one)
+    return (
+        f"{_uttered(one)}. If the app refuses, cancel your order to sell at {sale}, then try again"
+    )
+
+
+def _uttered(one: One) -> str:
     """THE ONLY WORDS OF AN INSTRUCTION in the desk: the order, on how many shares, and its steps in
     the app in turn. A stop to be cancelled comes first (his 22 Dec), but for one that should be
     selling by now: that is looked at before anything is cancelled."""
@@ -553,8 +572,6 @@ def utter(one: One) -> str:
     else:
         at = " and ".join(shown(level, unit) for level in o.cancel)
         first = [f"cancel your stop order at {at}"] if at else []
-        sale = " and ".join(shown(level, unit) for level in o.limits)
-        first += [f"cancel your order to sell at {sale}"] if sale else []
     if o.kind is Kind.SET and o.level is not None:
         head = f"{o.kind.value} {shown(o.level, unit)} on {part}"
         if o.cancel is None:

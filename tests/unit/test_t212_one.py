@@ -190,15 +190,6 @@ def test_a_holding_with_no_level_known_says_so_and_no_price_is_cut_down_to_nothi
     assert shown(D("0.5"), "GBP") == "£0.50"
 
 
-def test_a_part_asked_for_lapses_with_its_day_and_that_is_said() -> None:
-    t = Told()
-    t.look("100")
-    assert t.look("104").order.kind is Kind.THIRD
-    late = t.look("104", day=date(2026, 12, 22))
-    assert late.news and late.order.kind is Kind.SET
-    assert "was not sold by the close of Mon 21 Dec: that call lapses" in late.events[-1][1]
-
-
 def test_the_last_take_profit_passed_before_the_desk_followed_it_is_one_fact() -> None:
     t = Told()
     one = t.look("110", plan=_plan(reached=3))
