@@ -55,16 +55,7 @@ def order_test_leftovers(root: Path, now: datetime) -> list[str]:
         account = paper.whole()
     except OSError as down:  # the broker's link or silence
         return [f"the order tests' orders were not read: {down}"]
-    said = list[str]()
-    try:
-        told, account = _test_fills(root, now, account, conformance_parts.unbooked(beside, account))
-    except (OSError, ValueError) as unread:  # nothing guessed: the check names the shares
-        return [f"the order tests' fills were not read: {unread}"]
-    for client in clearance.CONFORMANCE:  # booked first: never a held share's stop cancelled
-        door = paper.Door(int(client))
-        booked = conformance_parts.booked(beside, account, door, now.date(), told)
-        said += [f"order test's own book: {s}" for s in booked]
-    held = set(book.positions(beside))
+    said, account, held = _booked_first(root, now, account)
     for client in clearance.CONFORMANCE:
         try:
             said += conformance_parts.cancel_leftovers(paper.Door(int(client)), account, held)
@@ -83,6 +74,27 @@ def _going(beside: Path, now: datetime) -> bool:
         and not tape.tape_end(t).exists()
         for t in beside.glob("trades-*-*-*.csv")
     )
+
+
+def _booked_first(
+    root: Path, now: datetime, account: paper.Account
+) -> tuple[list[str], paper.Account, set[str]]:
+    """The order tests' shares booked to their own book before any cancel, each said; the account
+    as last read; and the lines whose stops stay: those their book holds, and, while the fills are
+    unread, each line in no book, where nothing is guessed (the desk's check names its shares)."""
+    from desk import conformance_parts  # as order_test_leftovers
+
+    beside, said = root.parent / clearance.BESIDE, list[str]()
+    gaps = conformance_parts.unbooked(beside, account)
+    try:
+        told, account = _test_fills(root, now, account, gaps)
+    except (OSError, ValueError) as unread:
+        said.append(f"the order tests' fills were not read: {unread}")
+        return said, account, {*gaps, *book.positions(beside)}
+    for door in (paper.Door(int(client)) for client in clearance.CONFORMANCE):
+        booked = conformance_parts.booked(beside, account, door, now.date(), told)
+        said += [f"order test's own book: {s}" for s in booked]
+    return said, account, set(book.positions(beside))
 
 
 def _test_fills(

@@ -215,6 +215,51 @@ def test_shares_that_moved_while_the_fills_were_read_are_judged_on_the_account_a
     assert book.fills(tmp_path / clearance.BESIDE) == ()
 
 
+def test_a_stand_in_gives_way_to_its_real_fill_once_told_and_is_never_counted_beside_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A share stood in for, then its real buy told the same day: one share, at its real price; a
+    stray share beside it is still named, and its stop's sale closes it."""
+    tests = tmp_path / clearance.BESIDE
+    conformance_parts.booked(tests, _stopped("232"), paper.Door(232), ON)
+    buy: Told = (("232", BUY, 1),)
+    record = _evening(monkeypatch, tmp_path, 0, 0, 2, buy)
+    assert record.mismatches == ("NVDA",)
+    assert [(f.execution_id, f.price) for f in book.fills(tests)] == [("e0.01", AT)]
+
+
+def test_a_stop_left_resting_after_its_share_was_sold_covers_no_later_stray_share(
+    tmp_path: Path,
+) -> None:
+    tests = tmp_path / clearance.BESIDE
+    done = [Fill("a", BUY, "NVDA", 1, AT, ON), Fill("b", f"{BUY}x", "NVDA", -1, AT, ON)]
+    book._record(tests, done)
+    assert conformance_parts.booked(tests, _stopped("232"), paper.Door(232), ON) == ()
+    assert book.positions(tests) == {}
+
+
+def test_an_order_test_on_another_line_is_still_cancelled_while_the_fills_are_unread(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / clearance.BESIDE).mkdir()
+    monkeypatch.setattr(paper, "whole", lambda *_, **__: _stopped("232"))
+
+    def silent(*_: object, **__: object) -> None:
+        raise TimeoutError("30 s")
+
+    asked = list[set[str]]()
+
+    def cancel(_door: object, _account: object, held: set[str]) -> list[str]:
+        asked.append(set(held))
+        return []
+
+    monkeypatch.setattr(listing, "kept", silent)
+    monkeypatch.setattr(conformance_parts, "cancel_leftovers", cancel)
+    said = running_parts.order_test_leftovers(tmp_path / "desk", EVENING)
+    assert said == ["the order tests' fills were not read: 30 s"]
+    assert asked == [{"NVDA"}, {"NVDA"}], "an unbooked share's stop would be cancelled"
+
+
 def test_an_order_test_never_buys_more_than_one_share(monkeypatch: pytest.MonkeyPatch) -> None:
     run = _plan(monkeypatch)
     assert {o.quantity for o in (run.first, run.sale, run.zoo, run.zoo_sale, run.second)} == {1}

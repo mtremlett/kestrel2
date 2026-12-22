@@ -18,6 +18,7 @@ from typing import cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, listing, order_times, paper, venues
+from desk.book_parts2 import swap
 from desk.broker import Broker, Disconnected, Fill, Pretend, Restopping
 from desk.command import CAPITAL
 from desk.command import ROOT as DESK
@@ -160,6 +161,37 @@ def unbooked(root: Path, account: paper.Account) -> dict[str, Decimal]:
     return gaps
 
 
+STOOD = ("kept-", "orphan-")  #: how the id of a stand-in fill begins
+
+
+def _made_real(root: Path, told: Sequence[Fill]) -> None:
+    """A stand-in gives way to the fills of its own order once the broker tells them, share for
+    share: else the next collect enters the same buy beside it."""
+    stood = [f for f in book.fills(root) if f.execution_id.startswith(STOOD)]
+    gone = set[str]()
+    for name in {f.order_id for f in stood}:
+        theirs = [f for f in stood if f.order_id == name]
+        real = [f for f in told if f.order_id == name]
+        if sum(f.quantity for f in real) == sum(f.quantity for f in theirs):
+            gone |= {f.execution_id for f in theirs}
+    orders = {f.order_id for f in stood if f.execution_id in gone}
+    if gone:
+        swap(root, gone, [f for f in told if f.order_id in orders])
+
+
+def _covers(root: Path, account: paper.Account, door: paper.Door) -> list[paper.Resting]:
+    """The door's own client's sell stops, each on a buy the run's book lacks: a stop whose buy is
+    booked is no word of any other share."""
+    written = {f.order_id for f in book.fills(root)}
+    return [
+        o
+        for o in account.orders
+        if o.client == str(door.client) and (o.action, o.kind) == ("SELL", "STP")
+        if o.state not in OVER and o.level is not None
+        if o.ref.removesuffix("-stop") not in written
+    ]
+
+
 def booked(
     root: Path, account: paper.Account, door: paper.Door, today: date, told: Sequence[Fill] = ()
 ) -> tuple[str, ...]:
@@ -170,14 +202,10 @@ def booked(
     the door's own client are one stand-in fill of that stop's buy, at its level (the buy's price is
     no longer known), or the run's own kept trail. Anything else, or a short, is left: the desk's
     check names it."""
+    _made_real(root, told)
     mine, desk = book.positions(root), book.positions(root.parent / DESK)
     seen = {f.execution_id for f in book.fills(root)}
-    stops = [
-        o
-        for o in account.orders
-        if o.client == str(door.client) and (o.action, o.kind) == ("SELL", "STP")
-        if o.state not in OVER and o.level is not None
-    ]
+    stops = _covers(root, account, door)
     said = list[str]()
     for symbol, gap in unbooked(root, account).items():
         covers = [o for o in stops if o.symbol == symbol]
