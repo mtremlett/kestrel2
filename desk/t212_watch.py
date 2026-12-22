@@ -269,6 +269,14 @@ def _keep(path: Path, what: Mapping[str, Any]) -> None:
         raise failed_[0]
 
 
+def _untold(is_: dict[str, str], was: Mapping[str, str], refused: Iterable[str]) -> None:
+    """What was refused is left as it was before, so that it is told at the next look."""
+    for key in refused:
+        if key.endswith((" gone", " over")):
+            is_[key.rsplit(" ", 1)[0]] = was[key.rsplit(" ", 1)[0]]
+        is_.pop(key, None)
+
+
 def watch(
     folder: Path,
     client: t212.Client,
@@ -308,10 +316,7 @@ def watch(
         for key, words in new(was, is_).items()
     ]
     sent, refused = tell(folder, states_, post, at)
-    for key in refused:
-        if key.endswith((" gone", " over")):  #: what ended is kept as it was, and told again
-            is_[key.rsplit(" ", 1)[0]] = was[key.rsplit(" ", 1)[0]]
-        is_.pop(key, None)
+    _untold(is_, was, refused)
     _keep(kept, is_)
     unplanned = sum(isinstance(p, str) for p in made)
     sys.stdout.write(
