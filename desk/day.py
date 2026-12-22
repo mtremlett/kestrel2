@@ -20,7 +20,6 @@ from desk import (
     restop,
     strategy,
     tickets,
-    trend,
     venues,
 )
 from desk.broker import Broker, Crash, Disconnected, Fill, Restopping
@@ -44,6 +43,7 @@ from desk.day_send import _send as _send
 from desk.day_send import refusal as refusal
 from desk.day_send import resting as resting
 from desk.day_send import resting_since as resting_since
+from desk.day_send import rule_refusal
 from desk.day_send import sold_refusal as sold_refusal
 from desk.day_told import RISK_FREE as RISK_FREE
 from desk.day_told import _blocked_week as _blocked_week
@@ -217,7 +217,7 @@ def trade(
     _hand_back(judged, len(every), decided, dropped, killed)
     try:
         _buy_back(root, broker, settings, (day, tell), every, archive, rates, sent)
-        shown = (decided, due, archive, rates, sent, live, market)
+        shown = (decided, due, archive, rates, sent, live)
         _orders(root, broker, settings, day, tell, killed, *shown)
         apart = (root, broker, (day, tell), due, archive, rates, sent)
         _apart(zoo, incubating, *apart, market, (handed, settings, live))
@@ -485,7 +485,6 @@ def _orders(
     rates: Mapping[str, Decimal],
     sent: list[book.Sent],
     live: Mapping[str, Decimal] | None,
-    market: Mapping[str, Sequence[Bar]] | None = None,
 ) -> None:
     """The sales, the zoo's yields (_yields), then the buys, each added to sent, live sizing it."""
     desks = book.own(root, book.positions(root), book.Side.DESK)  #: its shares alone, not the zoo's
@@ -504,7 +503,6 @@ def _orders(
     _interest(root, archive, day, settings, tell)
     _blocked_week(root, archive, day, tell)
     watch = partial(_watch, root, archive, rates)  #: read again at each buy
-    by_symbol = trend.by_symbol(archive, market)
     waiting = cache(partial(resting, root, broker, day))  #: read once, at the first buy
     for d in (d for d in decided if d.action is Action.BUY):
         line = due[d.symbol]
@@ -512,7 +510,7 @@ def _orders(
         args = (root, broker, d, line, price, settings, day, tell, watch, archive[line])
         now = (live or {}).get(d.symbol)
         made = book.intend(root, order_id_of(d), (d.strategy, d.symbol, d.day), archive[line][-1])
-        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, by_symbol, waiting)
+        buy = _barred(d) if d.strategy in killed else _buy(*args, sent, now, waiting)
         answer = _answer(root, day, buy)
         book.chain(root, made, answer)
         sent.append(answer)
@@ -577,15 +575,14 @@ def _buy(
     bars: Sequence[Bar] = (),
     round_: Sequence[book.Sent] = (),
     market: Decimal | None = None,
-    by_symbol: Mapping[str, Sequence[Bar]] | None = None,
     waiting: Callable[[], Mapping[str, int]] | None = None,
 ) -> book.Sent:
     """One rule's buy, sized on its own side's holdings (book.side, as the send gates it) at the
     line's last close and the day's rate, and its live price (market). Not bought, and said so: a
-    line held or sold this morning, one no ISA can hold or no retail customer may buy, or one the
-    trend and market filters refuse (the one refusal; by_symbol, the bars by symbol)."""
+    line held or sold this morning, or one no ISA can hold or no retail customer may buy
+    (rule_refusal): no trend or index filter the five's published rules do not name (his 18 Dec)."""
     now, name = book.positions(root), order_id_of(d)
-    if no := refusal(root, name, line, now, bars, by_symbol or {}):
+    if no := rule_refusal(root, name, line, now, bars):
         return book.Sent(name, 0, *no)
     if no := sold_refusal(root, name, d.symbol, day, ("desk",)):
         return book.Sent(name, 0, *no)
