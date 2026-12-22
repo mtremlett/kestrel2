@@ -14,8 +14,8 @@ session: a refusal (one share of a line the instrument master says no retail cus
 buy, which the desk's gate, day._buy, refuses before it leaves: R-PAPER-14; Monday's tape, 16
 November, is the record of the real broker's rejection, "Rejected: no retail trading", and no
 order is sent to observe it again); a market buy of one share, its stop resting; its sale, the
-stop cancelled first (R-MONEY-17: no sale goes while a stop rests); a buy of the desk's own
-size (a part fill, if given, shows in its fills); that buy's stop made to sell
+stop cancelled first (R-MONEY-17: no sale goes while a stop rests); a second buy of one share
+(never the desk's size: O661, 22 December); that buy's stop made to sell
 (the real one is put above the market, `_raised`, so IBKR fills it as a stop; the pretend one is
 priced from that fill); and the account left as found. Each step's two sides must name the SAME
 action, judged on fills and holdings (a stop fill against a stop fill); the broker's status words

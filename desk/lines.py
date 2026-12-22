@@ -26,7 +26,7 @@ SHARE_DUTY = {"GB": STAMP_DUTY, "IE": IRISH_DUTY}
 #: the UK, nil as the law reads and NOT YET SEEN on a broker's contract note (data-stamp-duty).
 FUNDS = frozenset(
     "SMGB IITU VHYG ISF VUSA VUAG EQQQ IDTL ICDU IUSU ICSU IESU IISU SMH"
-    " XMWX EIMI CBU7 CMOD IWDP ERNS".split()
+    " XMWX EIMI CBU7 CBU0 CMOD IWDP ERNS".split()
 )
 NOTES = frozenset(
     "3LGO 2MU 5QQQ IB1T SGLN AI3 3SMH SOX4 MUSK 3NVD 3AMD 3ANT"
@@ -383,13 +383,13 @@ UNKNOWN_TO_BROKER = {
     "IHSU": "the broker has no security definition for it",
     "ICSI": "the broker has no security definition for it; he meant ICSU",
 }
-#: The London line of six of the ten kinds the board judges (`lab.universe_parts.BROAD`), RB-396:
-#: watched, so the desk's own round asks the broker's listing of each, and not traded. Currency,
+#: The London line of six of the ten kinds the board judges (`lab.universe_parts.BROAD`), RB-396,
+#: and CBU0: watched, so the desk's own round asks the broker's listing of each. Currency,
 #: ISIN, ISA and fund (Irish UCITS, so no duty: FUNDS) are the issuer's own words, each page's
 #: link in tests/unit/test_lines.py (ISSUERS).
-#: NOT CONFIRMED there: whether London prices XMWX, IWDP and ERNS in pence or pounds (only the
-#: broker's listing says), XMWX's place in an ISA, and retail for all six.
-#: CBU7 holds Treasuries of 3 to 7 years; the US fund it stands for on the board, IEF, 7 to 10.
+#: NOT TRADED: XMWX, whose place in an ISA its issuer does not state; CBU7, Treasuries of 3 to 7
+#: years, for which the broker gave no definition on 22 Dec; CBU0, Treasuries of 7 to 10 years as
+#: IEF is, the board's fund, whose listing is not yet kept. Retail is stated for none.
 BOARD = tuple(
     Line(
         symbol, "LSE", currency, 1, NO_TAX, isa,
@@ -402,6 +402,8 @@ BOARD = tuple(
          "IE00BKM4GZ66"),
         ("CBU7", "USD", True, "US TREASURIES 3-7 YEAR", "iShares UK page 253744",
          "IE00B3VWN393"),
+        ("CBU0", "USD", True, "US TREASURIES 7-10 YEAR", "iShares UK page 253745",
+         "IE00B3VWN518"),
         ("CMOD", "USD", True, "BLOOMBERG COMMODITY", "Invesco UK factsheet of 30 Nov 2026",
          "IE00BD6FTQ80"),
         ("IWDP", "GBP", True, "FTSE EPRA NAREIT DEVELOPED DIVIDEND+", "iShares UK page 251801",
@@ -417,11 +419,15 @@ WATCHED = (*WATCHED, *NAMED_14_DEC, *STUDIED, *BOARD)
 #: a typed line above, its ISA and retail status as recorded, never guessed. The zoo picks only
 #: from it (desk/intraday.py zoo_lines), and what reads the book reads it (the gate's standing,
 #: go-flat, the messenger, the rounds, the stop's move), so a fill on any line here blinds none.
-TRADED: tuple[Line, ...] = LINES
+#: The board's four beyond LINES (RB-396): the zoo's rules and a board ticket may buy them, the
+#: desk's own rules never do, and the canary, which prices LINES alone, never asks them.
+BOARD_TRADED = "EIMI CMOD IWDP ERNS".split()
+TRADED: tuple[Line, ...] = (*LINES, *(line for line in BOARD if line.symbol in BOARD_TRADED))
 #: Each traded line's listing as the desk kept it from the broker: the broker's number for it and
 #: how many times the line's currency its prices are (100 is pence). These are the listings kept on
-#: 21 Dec 2026 (desk/listings/2026-12-21.json, in the data folder); a line made tradable adds its
-#: own row from the newest day's file in listings/, never a typed guess.
+#: 21 Dec 2026 (desk/listings/2026-12-21.json, in the data folder), the last four on 22 Dec
+#: (listings/2026-12-22.json); a line made tradable adds its own row from the newest day's file in
+#: listings/, never a typed guess.
 BROKER_LISTINGS = {
     symbol: (contract, int(unit))
     for symbol, contract, unit in (
@@ -432,6 +438,7 @@ BROKER_LISTINGS = {
             " SGLN:86656185:100 VUAG:366244330:1 EQQQ:35628280:100 IB1T:824113953:1"
             " IDTL:181150836:1 AAPL:265598:1 TSLA:76792991:1 NVDA:4815747:1 SPCX:890493863:1"
             " MSTR:272110:1 AMD:4391:1 MU:9939:1 SPY:756733:1 QQQ:320227571:1"
+            " EIMI:153454131:1 CMOD:262067279:1 IWDP:46625972:100 ERNS:136370317:1"
         ).split()
     )
 }

@@ -54,7 +54,6 @@ FRI, SUNDAY = date(2026, 11, 13), datetime(2026, 11, 15, 18, tzinfo=UTC)
 KEYS = {"TELEGRAM_BOT_TOKEN": "1:a", "TELEGRAM_CHAT_ID": "5"}
 Probe = tuple[str, str, Exception, tuple[date, ...]]  # a pre-flight probe, its line, busy, asked
 Fetch = Callable[[Line, date], tuple[Bar, ...]]
-ASKED: list[tuple[Path, date]] = []  #: the keeper's store, each time the desk read it
 
 
 def _flat(on: date, price: str) -> Bar:
@@ -74,11 +73,14 @@ def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
     return tuple(Bar(d, 50 + m, 52 + m, 49 + m, Decimal(51), 900) for d, m in move)
 
 
-def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said]:
-    """The archive, and a quiet Gateway answering each question as the table given back has it."""
+def _world(
+    patch: pytest.MonkeyPatch, fetch: Fetch = _fetch, read: list[Path] | None = None
+) -> dict[bytes, Said]:
+    """The archive, and a quiet Gateway answering each question as the table given back has it;
+    each keeper's store the desk reads is noted in the caller's own `read`."""
     answers: dict[bytes, Said] = {b"": [], tp.FILLS: [END], tp.ACCOUNT: tp.EMPTY}
 
-    def dial(talk: Callable[[BinaryIO, paper.Send], object]) -> object:
+    def dial(talk: Callable[[BinaryIO, paper.Send], object], **_: float) -> object:
         asked: list[bytes] = []
         with suppress(ConnectionError):  # what it asks is learnt from a gateway that hangs up
             talk(_wire(HELLO, ACCOUNTS, NEXT), asked.append)
@@ -96,7 +98,8 @@ def _world(patch: pytest.MonkeyPatch, fetch: Fetch = _fetch) -> dict[bytes, Said
     def saved(
         home: Path, day: date, lines: Sequence[Line]
     ) -> tuple[dict[Line, tuple[Bar, ...]], set[str]]:
-        ASKED.append((home, day))
+        if read is not None:
+            read.append(home)
         return {n: fetch(n, day) for n in lines}, set()
 
     patch.setattr(keeper, "saved", saved)
@@ -129,7 +132,6 @@ def test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_chan
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _world(monkeypatch)
-    ASKED.clear()
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 0
     assert "the code: commit abcdef0123 is on main, no file changed;" in capsys.readouterr().out
     assert [n.words for n in running_notes.notes(tmp_path / "desk")] == ["abcdef0123456789"]
@@ -142,7 +144,6 @@ def test_the_day_starts_only_on_a_commit_checked_on_main_and_names_it_and_a_chan
     assert _run(tmp_path, MON, "--preflight", **KEYS) == 1
     said = capsys.readouterr().out
     assert "NO-GO. the code: ValueError: commit abcdef0123 is not on main" in said
-    ASKED.clear()  #: the shared list other tests read is left as found
 
 
 def _run(root: Path, now: datetime, *argv: str, **env: str) -> int:
@@ -168,7 +169,8 @@ def _bare(root: Path, now: datetime, *argv: str, **env: str) -> int:
 def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_without_his_key(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _world(monkeypatch)
+    homes: list[Path] = []
+    _world(monkeypatch, read=homes)
     fast_store(tmp_path / keeper.HOT, 51)
     assert _run(tmp_path, MON.replace(hour=5, minute=35)) == 0  # he sleeps: a knock
     assert capsys.readouterr().out == "STEP Mon 16 Nov 05:35 UTC: done.\n"
@@ -180,7 +182,7 @@ def test_a_step_does_the_days_work_under_the_data_folder_and_fails_by_name_witho
     (note,) = running_notes.notes(desk)
     assert note.what == "orders LSE" and "none sent in this round" in note.words
     assert book.rate(desk, "USD", MON.date()) == Decimal("0.8") and not messenger.deliveries(desk)
-    assert ASKED and {home for home, _ in ASKED} == {tmp_path}
+    assert homes and set(homes) == {tmp_path}
     with pytest.raises(SystemExit, match="--preflight"):
         _run(tmp_path, MON, "--now")
 
@@ -230,7 +232,7 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert capsys.readouterr().out == (
         "PREFLIGHT Mon 16 Nov: READY. his phone: 'pre-flight 2026-11-16' delivered, number 1; the "
         "email: no SMTP_ setting, his phone alone; the Gateway: it answered; the kill switch: off, "
-        "and drilled today; the paper account: it is the desk's book; prices: 22 lines to trade on;"
+        "and drilled today; the paper account: it is the desk's book; prices: 26 lines to trade on;"
         " the pound: a dollar is £0.800000, kept for the day from the price store; the order test: "
         "the newest conformance run is 0 days old, of Mon 16 Nov; halts: none in force; the code: "
         "commit abcdef0123 is on main, no file changed; "
@@ -256,7 +258,7 @@ def test_the_preflight_names_the_check_a_world_the_rungs_the_canary_and_the_chec
     assert "the kill switch: ValueError: the kill switch is on, pulled at" in line
     assert "the paper account: it is the desk's book, but IITU parked alone" in line
     assert ". Ready: the email: no SMTP_ setting, his phone alone; the Gateway: it answered" in line
-    assert "prices: 22 lines to trade on; the pound" in line
+    assert "prices: 26 lines to trade on; the pound" in line
 
     def shut(_talk: object) -> object:
         raise ConnectionRefusedError

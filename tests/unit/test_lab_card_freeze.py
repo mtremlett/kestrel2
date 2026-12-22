@@ -1,0 +1,77 @@
+"""Known answers for the freeze: a row not frozen, or changed since with its card or its engine, is
+refused by name."""
+
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from lab import card_freeze, card_rows
+
+
+@pytest.fixture
+def batch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A made-up card, its row beside it, and a batch frozen with that one row in it."""
+    (tmp_path / "trend").mkdir()
+    card = tmp_path / "trend" / "g2344-card.md"
+    card.write_text("hold gold while both rise\n", encoding="utf-8")
+    raw = (card_rows.CARDS / "g2344.toml").read_text(encoding="utf-8").splitlines()
+    named = [f'card = "trend/{card.name}"', f'card_sha256 = "{card_freeze.digest(card)}"']
+    (tmp_path / "g2344.toml").write_text("\n".join(named + raw[2:]), encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "FROZEN_ROWS", tmp_path / "frozen.toml")
+    monkeypatch.setattr(card_freeze, "CARDS", tmp_path)
+    _freeze(tmp_path, f'g2344 = "{card_freeze.mark("g2344")}"\n')
+    return tmp_path
+
+
+def _freeze(folder: Path, line: str) -> None:
+    """The frozen file holding one line, or none."""
+    (folder / "frozen.toml").write_text(f"[rows]\n{line}", encoding="utf-8")
+
+
+def _add(path: Path) -> None:
+    """One more line at a file's end, which changes nothing it says."""
+    path.write_text(path.read_text(encoding="utf-8") + "\n# one word more\n", encoding="utf-8")
+
+
+def test_a_row_frozen_with_its_card_and_engine_unchanged_may_be_judged(batch: Path) -> None:
+    """The one state in which there is no reason to refuse."""
+    assert card_freeze.refusal("g2344", batch) is None
+
+
+def test_a_row_not_frozen_or_not_written_is_never_judged(batch: Path) -> None:
+    """Out of the batch is refused, and so is a name with no row."""
+    _freeze(batch, "")
+    assert "not frozen" in (card_freeze.refusal("g2344", batch) or "")
+    assert "no row" in (card_freeze.refusal("g9999", batch) or "")
+
+
+def test_a_row_changed_since_it_was_frozen_is_refused(batch: Path) -> None:
+    """Even by a word that moves no number."""
+    _add(batch / "g2344.toml")
+    assert "changed since it was frozen" in (card_freeze.refusal("g2344", batch) or "")
+
+
+def test_an_engine_changed_since_the_freeze_refuses_every_row(
+    batch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The rows say the same, and what reads them does not."""
+    engine = batch / "engine.py"
+    engine.write_text("", encoding="utf-8")
+    monkeypatch.setattr(card_freeze, "ENGINE", (*card_freeze.ENGINE, engine))
+    assert "changed since it was frozen" in (card_freeze.refusal("g2344", batch) or "")
+
+
+def test_a_card_edited_or_gone_since_its_row_was_written_is_refused(batch: Path) -> None:
+    """The row is a copy of the card as it was read: an edit makes the copy stale."""
+    card = batch / "trend" / "g2344-card.md"
+    _add(card)
+    assert "card" in (card_freeze.refusal("g2344", batch) or "")
+    card.unlink()
+    assert "card" in (card_freeze.refusal("g2344", batch) or "")
+
+
+def test_the_batch_on_file_names_only_rows_that_are_written() -> None:
+    """The desk's own frozen file is readable and holds no name without a row."""
+    frozen = tomllib.loads(card_freeze.FROZEN_ROWS.read_text(encoding="utf-8"))["rows"]
+    assert set(frozen) <= set(card_rows.rows())

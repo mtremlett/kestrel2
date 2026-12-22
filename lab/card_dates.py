@@ -1,0 +1,110 @@
+"""card_dates - THE CALENDAR WINDOWS A FAITHFUL CARD MAY NAME.
+
+A window sits at an anchor, a point between two sessions of the exchange's own calendar: session
+-1 is the last one before it, 1 the first on it or after, and there is no 0. It is bought at the
+close of session `from` and sold at the close of session `to`. Sessions are counted on the
+exchange's calendar as planned, never on the data nor on a closing nobody foresaw (a storm, a day
+of mourning): a trade due on such a day is made at the next close there was. So no later day
+changes an answer."""
+
+from __future__ import annotations
+
+from bisect import bisect_left
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, timedelta
+from functools import cache
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from desk import venues
+
+MOST_SESSIONS = 250  #: from an anchor: under a year, so the anchors a year each way are enough
+EASTER_MONTHS = (3, 4)  #: Good Friday is the exchange's only holiday in them, and no card's here
+
+
+@cache
+def _planned(year: int) -> tuple[date, ...]:
+    """A year's New York sessions as the exchange's own rules set them beforehand."""
+    shut, first = venues.RULES["US"](year), date(year, 1, 1)
+    days = (first + timedelta(n) for n in range((date(year + 1, 1, 1) - first).days))
+    return tuple(day for day in days if day.weekday() < 5 and day not in shut)
+
+
+def _month_ends(year: int) -> list[date]:
+    """The first day of each month: what each month's last session comes before."""
+    return [date(year, month, 1) for month in range(1, 13)]
+
+
+def _us_holidays(year: int) -> list[date]:
+    """The days New York shuts for a named holiday, Good Friday apart; one that falls on a Saturday
+    and shuts nothing is left out."""
+    named = [day for day in venues.RULES["US"](year) if day.month not in EASTER_MONTHS]
+    return [day for day in named if day not in _planned(day.year)]
+
+
+#: each kind of anchor by name, asked for one year's days; any other is a day of the year, "12-25"
+ANCHORS: Mapping[str, Callable[[int], list[date]]] = {
+    "month_end": _month_ends,
+    "us_holidays": _us_holidays,
+}
+
+
+def _session(name: str, value: Any) -> int:
+    """How far on from the first session on or after the anchor a count of sessions is."""
+    if type(value) is not int or not 1 <= abs(value) <= MOST_SESSIONS:
+        raise ValueError(f"window {name}: {value!r} is no count of 1 to {MOST_SESSIONS} sessions")
+    return value - (value > 0)
+
+
+@dataclass(frozen=True)
+class Window:
+    """Held from one session's close to another's, both counted from every anchor. Made only by
+    `Window.parse`."""
+
+    anchor: str
+    first: int  #: where it is bought, counted on from the first session on or after the anchor
+    last: int  #: where it is sold, counted alike
+
+    @classmethod
+    def parse(cls, raw: Mapping[str, Any]) -> Window:
+        """The window a row describes, or a ValueError naming what is wrong with it."""
+        if set(raw) != {"anchor", "from", "to"}:
+            raise ValueError(f"window: takes anchor, from and to, got {sorted(raw)}")
+        first, last = _session("from", raw["from"]), _session("to", raw["to"])
+        if first >= last:
+            raise ValueError(f"window: from {raw['from']} is not before to {raw['to']}")
+        window = cls(str(raw["anchor"]), first, last)
+        try:
+            window._anchors(2023)  # no leap year: a day that every year has
+        except ValueError:
+            known = sorted(ANCHORS)
+            raise ValueError(f"window anchor {window.anchor!r}: no MM-DD nor of {known}") from None
+        return window
+
+    def _anchors(self, year: int) -> list[date]:
+        """The anchor's days in one year."""
+        if self.anchor in ANCHORS:
+            return ANCHORS[self.anchor](year)
+        month, day = self.anchor.split("-")
+        return [date(year, int(month), int(day))]
+
+    def held(self, days: tuple[date, ...]) -> NDArray[np.bool_]:
+        """Whether it is held after each day's close. Windows that touch or overlap are held as
+        one; one whose buying close came before the first day is not joined late. A day New York was
+        shut, and a trading day missing from inside the days, are refused by date."""
+        years = range(days[0].year - 1, days[-1].year + 2)
+        sessions = [day for year in years for day in _planned(year)]
+        inside, trades = set[date](), set[date]()
+        for anchor in (a for year in years for a in self._anchors(year)):
+            after = bisect_left(sessions, anchor)
+            held = sessions[max(0, after + self.first) : max(0, after + self.last) + 1]
+            if held and held[0] >= days[0]:
+                inside.update(held[:-1])
+                trades.update((held[0], held[-1]))
+        opened = set(venues.sessions("US", days[0], days[-1]))
+        if wrong := sorted((set(days) - opened) | (trades & opened - set(days))):
+            raise ValueError(f"window {self.anchor}: {wrong[0]} is no session, or one not given")
+        return np.array([day in inside for day in days], dtype=np.bool_)
