@@ -859,43 +859,10 @@ password stored in Task Scheduler, which is his to decide. He is pausing updates
 **Asked** by the operator at 18:25: "Up to 12 at once (Recommended)". Built by a session
 started for it by the one that set the lanes up; the runner is outside this repository.
 
-**How.** MONEY and DATA run three sessions each, PAPER, GRID and RUNGS two each. The runner,
-not the session, picks the work: the first box of a lane's book whose note names its files,
-whose `after` boxes are done, and whose files no running session holds. Those files are the
-session's claim. A box with no note runs alone in its lane. The rule is in `docs/PLAN.md`
-("The five lanes"); the claim is enforced in `tests/guards/test_lanes.py`, which reads it
-from the pull request on GitHub (or from KESTREL_CLAIM on the PC) and refuses a lane's pull
-request without one. The runner also refuses to land a pull request whose `Claim:` line is
-not the claim it gave, and reads the worst of the two "check" runs (the push's and the pull
-request's), since only the pull request's can read the claim.
-
-**Driven (canon A7).** The guard: 26 cases in a scratch clone, each failing for its stated
-reason, among them a change outside the claim, STATUS without claiming it, a pull request
-with no claim or two, a claim in a bullet, duplicate ids, an `after` naming nothing or
-waiting on itself through others, a note without files or id; and passing for a claim kept, a glob, `*`, a scribe's four documents,
-a push run with no claim to read, and a note shown in prose. The runner, with a stand-in for
-sessions in a scratch home: 61 cases, among them two boxes on one file never side by side,
-a box waiting for its `after`, a carry's files held while its slot is idle, a blocking
-request draining its lane first, the memory floor and the grid's cap holding starts, a wider
-claim disarmed, a red pull-request run not hidden by a green push run, and twelve slots
-working a book through with a peak of nine sessions and no two claims ever overlapping. The
-older drives were re-run on the new code; the only misses were words changed on purpose.
-On GitHub, once the guard was on main (#69, #70, closed unmerged): a money-lane pull
-request claiming `desk/day.py` and changing `desk/orders.py` failed its pull-request check
-on exactly that, and GitHub showed it BLOCKED although its push run was green; the same
-claim changing only `desk/day.py` was green and CLEAN. A first attempt from the guard's own
-branch was refused by the older lane guard, rightly, as a lane editing a guard.
-
-**Reviewed blind.** An independent reviewer found one blocking fault and six major ones, all
-fixed and driven: after a restart two slots could carry one pull request; two landings at
-once could lose a tick; GitHub not answering could free a claim whose pull request was open;
-two globs covering one file did not clash; a session arming its own merge could land before
-the runner read its Claim line (the runner now arms it, only after); two slots could swap
-pull request descriptions; a lane with nothing it may start sat idle untold.
-
-**Found on the way.** Taking over a lock left by a dead runner held the log's lock and then
-waited for it: every lane would have hung after a hard stop. Fixed (a re-entrant lock) and
-driven.
+**How.** The runner, not the session, picks the work: the first box of a lane's book whose note
+names its files, whose `after` boxes are done, and whose files no running session holds; those
+files are the session's claim (`tests/guards/test_lanes.py`). The slots a lane runs now are in
+`BUDGET.json`. How it was driven is in this file's history before 22 Dec 2026.
 
 ## 2026-11-13 — his hours, the before-bed reset, and the keeper's rounds
 
@@ -3761,3 +3728,14 @@ Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside
 His words for the work, 22 Dec 2026: "i need to manually trade on t212 in the interim. if you can watch my fills and send me signals then this helps me a lot." On size, 21 Dec 2026: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale."; 17 Dec 2026: "if it is justified you can auto-increase the limit." So `product_lines` for `3-money-paper` rises by 608, no other limit.
 Measured, not rounded: desk/ holds 32,123 on main 7bb843a6 and 32,909 with #6689, seat/t212-guidance, seat/t212-signals and seat/t212-table merged. What they leave unused comes back out. Room made here: the 26 Nov ceiling entry keeps his words alone.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
+## 2026-12-22 - The crash rung charges a named crash only with the fall inside it (RB-537)
+His words, Tue 22 Dec about 10:27 UK: "YES TO ALL. I trust your recommendations. Be thorough." The fall is read from the close before the crash, or a higher one inside it, no longer from the highest close ever (his 18 Dec words as they had been read). Planted seed 147 fell 0.0% in the flash crash of August 2015 and was charged 21.3%. The 20% limit, the base of the whole capital and the untested answer do not move.
+Check: tests/unit/test_lab_judge_crash.py::test_a_fall_that_ended_before_a_named_crash_is_not_charged_to_it_and_one_inside_it_still_fails
+
+## 2026-12-22 - On paper bad years halve the size and refuse nothing (RB-504)
+His words, Tue 22 Dec, for the whole batch: "make sure you update all the rungs as necessary before we bother to start epon". The review he had carded: "halves the size; told on paper". The rung's question, marks and planted answers do not move, and for real money its no refuses as before: tonight only the paper answer may become easier. So "never stops", for real money, is not done.
+Check: tests/unit/test_lab_judge_years.py::test_bad_years_halve_the_size_on_paper_and_the_table_says_so
+
+## 2026-12-22 - Chance is asked on 2,000 shuffles and on paper is told, never a refusal (RB-505)
+His words are the batch's, above. 200 shuffles left a rule at the line to a coin toss. The mark of 0.99 is kept, and a chance no still keeps a strategy from passing for real money.
+Check: tests/unit/test_lab_judge_rung_chance.py::test_a_strategys_chance_figure_is_counted_on_two_thousand_shuffles_and_kept_as_judged

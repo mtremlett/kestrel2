@@ -1,5 +1,6 @@
 """judge_rung_years - the years rung of the new ladder: the yesterday-sign book's last five whole
 calendar years together above nothing and none 2 errors or more below; a weak rung the row names.
+On paper a no halves the size and refuses nothing (RB-504); for real money it refuses as before.
 Placed third; its column is frozen in `placed()`."""
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
 from lab.worlds import Plant, World, dates
 
+BAD_YEARS_KEEP = 0.5  #: what bad years leave of a paper size
 YEARLY = {"dead": Plant(None, fault="dead"), "years-none": Plant(None)}
 YEARLY |= {"years-edge": Plant(1.0), "years-four": Plant(1.0, years=4)}
 #: an edge of 2.0 turned to a loss of -0.7 five years ago, none, a true 1.0, and four years only
@@ -31,6 +33,12 @@ def stands_years(book: judge_book.Book, days: tuple[date, ...], marks: dict[str,
 def lasting(world: World, marks: dict[str, float]) -> bool:
     """The years rung's answer for a market: its sign book on the market's own days."""
     return stands_years(sign_book(world)[0], dates(world.returns.shape[1])[1:], marks)
+
+
+def sized(size: float | None, stood: bool) -> float | None:
+    """The size a strategy may trade on paper once its years are read: `size`, halved when they
+    were bad; none named stays none."""
+    return size if size is None or stood else size * BAD_YEARS_KEEP
 
 
 YEARS_RUNG = Rung("years", (("floor", 0.0), ("worst", -2.0)), lasting, YEARLY)
