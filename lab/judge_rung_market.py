@@ -1,11 +1,18 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
 market's share, and again after its own lines held equally, must each stand 2 widened errors above
-nothing, both read on the days the lines are judged. Its column is frozen in `placed()`."""
+nothing, both read on the days the lines are judged. Its column is frozen in `placed()`.
+
+The market is the grid's first fund, traded or not. Paper asks a strategy's book beside the funds it
+traded itself: a leveraged or inverse one as its plain index, and a strategy of one fund not beside
+that fund held, which is itself, but past its own share of the fund. Real money asks that and, as
+it always has, the book beside every fund of the grid held equally. One mark for both."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 
 import numpy as np
 from numpy.typing import NDArray
@@ -81,31 +88,63 @@ def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]
     )
 
 
+Plain = Mapping[int, int]  #: a leveraged or inverse line's column -> its plain index's
+NO_GEAR: Plain = MappingProxyType({})  #: no such line in the grid
+
+
+def _over(closes: NDArray[np.int64]) -> NDArray[np.float64]:
+    """Each fund's daily moves with the cash fund's, the last, taken off."""
+    moves = np.asarray(closes[1:] / closes[:-1] - 1, dtype=np.float64)
+    return moves - moves[:, -1:]
+
+
 def at_own_risk(
-    own: judge_book.Book, closes: NDArray[np.int64]
+    own: judge_book.Book,
+    closes: NDArray[np.int64],
+    lines: Sequence[int] | None = None,
+    most: float = 1.0,
 ) -> tuple[judge_market.Read | judge_market.Nothing, float]:
     """The one read of a strategy's book beside the funds' closes (the first fund the market, the
-    last the cash fund whose gain comes off all): the funds held equally are set at the book's own
-    risk, never above full size, so a book holding less than the market is not refused for it. The
-    errors after the funds at full size come beside it."""
-    moves = closes[1:] / closes[:-1] - 1
-    over = moves - moves[:, -1:]
+    last the cash fund whose gain comes off all): the funds of `lines` (all, unsaid) held equally
+    are set at the book's own risk, never above `most` of full size, so a book holding less than the
+    market is not refused for it. The errors after the funds at full size come beside it."""
+    over = _over(closes)
+    basket = over if lines is None else over[:, list(lines)]
     full = judge_market.read(
-        own, over[:, 0], [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
+        own, over[:, 0], [judge_market.Line(r, 0, len(over) - 1) for r in basket.T]
     )
-    held = float(over.mean(axis=1).std())
-    size = 1.0 if held == 0.0 else min(1.0, float(own.returns.std()) / held)
-    lines = [judge_market.Line(r * size, 0, len(over) - 1) for r in over.T]
-    got = judge_market.read(own, over[:, 0], lines)
+    held = float(basket.mean(axis=1).std())
+    size = 1.0 if held == 0.0 else min(most, float(own.returns.std()) / held)
+    held_lines = [judge_market.Line(r * size, 0, len(over) - 1) for r in basket.T]
+    got = judge_market.read(own, over[:, 0], held_lines)
     return got, full.after_lines_errors if isinstance(full, judge_market.Read) else float("nan")
 
 
 def stands_holdings(
-    book: judge_book.Book, closes: NDArray[np.int64], marks: dict[str, float]
+    book: judge_book.Book,
+    closes: NDArray[np.int64],
+    marks: dict[str, float],
+    lines: Sequence[int] | None = None,
+    most: float = 1.0,
 ) -> bool:
     """The rung on a strategy's own daily book, the cash fund's gain already off it, beside the
-    funds' closes, the funds held equally at the book's own risk."""
-    return earns(at_own_risk(judge_book.Book((), book.returns[1:]), closes)[0], marks)
+    funds' closes, the funds of `lines` held equally at the book's own risk."""
+    own = judge_book.Book((), book.returns[1:])
+    return earns(at_own_risk(own, closes, lines, most)[0], marks)
+
+
+def past_one(
+    book: judge_book.Book, closes: NDArray[np.int64], fund: int, marks: dict[str, float]
+) -> bool:
+    """A strategy of one fund: what is left after the market's share, and again after its share of
+    the fund it trades (the same figure when that is the market), each stands at the mark."""
+    over, own = _over(closes), judge_book.Book((), book.returns[1:])
+    line = [judge_market.Line(over[:, fund], 0, len(over) - 1)]
+    reads = [judge_market.read(own, over[:, k], line) for k in sorted({0, fund})]
+    return all(
+        isinstance(got, judge_market.Read) and got.after_market_errors >= marks["left"]
+        for got in reads
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,6 +199,34 @@ def placed() -> Placed:
     return Placed(10, STRATEGY_RUNG, answers, owns)
 
 
+def on_paper(
+    book: judge_book.Book,
+    held: NDArray[np.int64],
+    closes: NDArray[np.int64],
+    marks: dict[str, float],
+    plain: Plain,
+) -> bool:
+    """The rung as paper asks it, beside the funds the strategy held on any day, cash left out: a
+    leveraged or inverse one read as its `plain` index, held at the book's own risk with no cap."""
+    traded = [int(c) for c in np.flatnonzero((held[:, :-1] > 0).any(axis=0))]
+    lines = sorted({plain.get(c, c) for c in traded})
+    if not lines:
+        return False
+    if len(lines) == 1:
+        return past_one(book, closes, lines[0], marks)
+    most = math.inf if plain.keys() & set(traded) else 1.0
+    return stands_holdings(book, closes, marks, lines, most)
+
+
+def answers(h: Holdings, marks: dict[str, float], plain: Plain = NO_GEAR) -> tuple[bool, bool]:
+    """Paper's answer and real money's of a strategy's own holdings: real money's needs paper's and
+    its book past every fund of the grid held equally, a leveraged or inverse one left out."""
+    book = h.own_book()[0]
+    paper = on_paper(book, h.held(), h.closes, marks, plain)
+    every = [c for c in range(h.closes.shape[1]) if c not in plain]
+    return paper, paper and stands_holdings(book, h.closes, marks, every)
+
+
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's own holdings: its book past the market's."""
-    return stands_holdings(h.own_book()[0], h.closes, marks)
+    """This rung asked of a strategy's own holdings: real money's answer."""
+    return answers(h, marks)[1]
