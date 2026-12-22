@@ -4,25 +4,35 @@ desk.t212_track, and Wilder's RSI(14) and Lambert's CCI(20) read on its 5-minute
 1-hour, 4-hour and daily bars from the price store. He is sent one Telegram, through the desk's
 one door (desk.messenger), for each thing NEW since the last look: a fill (a holding new, changed
 or gone), a price at or under its stop, a take-profit reached, an RSI or CCI entering oversold or
-overbought. A state that holds is not told again until it has cleared. Plain code, no model, and
-no order path: what it reads is told to him and never fed to a trading decision."""
+overbought, or a guidance of desk.t212_guide (sell half on a gap up, raise the trailing stop, a stop
+too tight, a holding with none). A state that holds is not told again until it has cleared. Every
+message says how old its price is (his 22 Dec), and looks that keep failing are told too. Plain
+code, no model, and no order path: what it reads is told to him and never fed to a trading
+decision."""
 
 from __future__ import annotations
 
+import csv
 import json
 import os
+import sqlite3
 import sys
-from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, datetime, timedelta
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, replace
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import bars, messenger, t212
+from desk.book_parts import keep
 from desk.lines import POLLED_LINES, Line
 from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
-from desk.t212_track import Holding, Plan, live, plans, shown, state
+from desk.t212_guide import Guide, Memory, Stops, guide
+from desk.t212_track import PER_UNIT, Holding, Plan, live, plans, shown, state
+from desk.t212_words import SELL_ALL, dated, level, said, sells
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -35,6 +45,10 @@ SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a 
 BARS_BACK = (
     2000  #: bars of a span read back, enough for both indicators across weekends and holidays
 )
+MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
+UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
+LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
+MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
 
@@ -78,6 +92,8 @@ def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[P
     if stored == "daily":
         return bars.daily(path, line)[-BARS_BACK:]
     since = now - timedelta(seconds=SPANS[stored].seconds * BARS_BACK)
+    if stored == MINUTE:
+        since = now - MINUTES_BACK
     if stored == FIVE:
         return bars.five(path, line, since, now)
     return bars.timed(path, line, stored, since, now)
@@ -93,18 +109,21 @@ def states(
     lines: Mapping[str, Line],
     read: Reader,
     at: datetime,
+    trails: Mapping[str, Decimal],
 ) -> dict[str, str]:
     """Everything that stands now, each by a key and the words he is told when it is new: every
     holding's fill, planned or not (one unplanned says why), and a planned one's stop, TP and
-    crossings."""
+    crossings. A holding on a trailing stop after a gap up is told that one, not its plan's."""
     out: dict[str, str] = {}
     for h, p in zip(held, made, strict=True):
         u, price = h.unit, now[h.isin]
         plan = f"NOT PLANNED: {p}" if isinstance(p, str) else f"stop {shown(p.stop, u)}"
+        trail = trails.get(h.isin)
+        tp = "" if isinstance(p, str) or trail else f", TP1 {shown(p.tps[0], u)}"
+        plan = f"trailing stop {level(trail, u)}" if trail else plan
         out[f"{h.isin} held {h.shares} {h.ticker}"] = (
             f"T212 FILL: {h.ticker} held {h.shares:.4f} sh at {shown(h.cost, u)}, now"
-            f" {shown(price, u)}; {plan}"
-            + ("" if isinstance(p, str) else f", TP1 {shown(p.tps[0], u)}")
+            f" {shown(price, u)}; {plan}{tp}"
         )
         if isinstance(p, str):
             continue
@@ -129,7 +148,7 @@ def crossings(p: Plan, price: Decimal, line: Line, read: Reader, at: datetime) -
     for name, stored in TIMEFRAMES:
         try:
             seen, why = read(line, stored), ""
-        except (LookupError, OSError) as err:  # reason: one span unread is told, the rest go on
+        except UNREAD as err:  # reason: one span unread is told, the rest go on
             seen, why = (), str(err)
         last = seen[-1] if seen else None
         when = last.day if isinstance(last, Bar) else last.start.date() if last else None
@@ -158,6 +177,169 @@ def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
     return told
 
 
+def pending(client: t212.Client) -> tuple[dict[str, Stops] | None, str]:
+    """His pending sell stops by ISIN, in the store's units: the highest level and the shares
+    they cover together. None with the reason when Trading 212 will not give them, so stops
+    unread are never taken for stops missing."""
+    try:
+        found, names = client.stops(), client.instruments()
+    except t212.Refused as err:  # reason: told to him; his prices and fills go on
+        return None, str(err)
+    out = dict[str, Stops]()
+    for s in found:
+        isin, unit = names.get(s.ticker, ("", ""))
+        if unit in PER_UNIT:  #: a holding in any other currency is refused by desk.t212_track.live
+            was = out.get(isin, Stops())
+            out[isin] = Stops(max(was.level, s.level * PER_UNIT[unit]), was.shares + s.quantity)
+    return out, ""
+
+
+@dataclass(frozen=True)
+class Looked:
+    """One holding's guidance at this look, the plan it stands beside, how old its price is (the
+    head and the last line of a message), and whether its one-minute bars were read."""
+
+    guide: Guide
+    plan: Plan | str
+    late: str
+    age: str
+    read: bool
+
+
+def looks(
+    held: Sequence[Holding],
+    made: Sequence[Plan | str],
+    now: Mapping[str, Decimal],
+    lines: Mapping[str, Line],
+    read: Reader,
+    stops: Mapping[str, Stops] | None,
+    was: Mapping[str, Memory],
+    at: datetime,
+) -> dict[str, Looked]:
+    """Every holding's guidance by its ISIN, from its one-minute bars; one with none held still
+    has its stop looked for."""
+    out = {}
+    for h, p in zip(held, made, strict=True):
+        line, seen = lines.get(h.isin), []
+        try:
+            seen = [b for b in read(line, MINUTE) if isinstance(b, Timed)] if line else []
+        except UNREAD as err:  # reason: told by the guide as sessions not held
+            sys.stdout.write(f"{h.ticker}: one-minute bars not read: {err}\n")
+        his = None if stops is None else stops.get(h.isin, Stops())
+        agreed = None if isinstance(p, str) else p.stop
+        g = guide(h, now[h.isin], line, seen, his, agreed, was.get(h.isin), at)
+        if g.doubt:
+            p = f"{h.ticker}: {g.doubt}"
+        if sells(g, p) in SELL_ALL:  #: sell all: no stop to set
+            g = replace(g, aim=None)
+        out[h.isin] = Looked(g, p, *dated(line, seen, h.unit, at), bool(seen))
+    return out
+
+
+def guidance(looked: Mapping[str, Looked], why: str, was: Mapping[str, str]) -> dict[str, str]:
+    """Each guidance state that stands, one that could not be looked at staying as it was: so an
+    unread minute is never told as a state cleared and come again."""
+    out = {"account stops unread": f"T212 DATA: your pending stops not read: {why}"} if why else {}
+    for isin, one in looked.items():
+        blind = {"tight", "unprotected", "trail"} if why else set()
+        blind |= set() if one.read else {"gap", "tight", "crossed"}
+        mine = {k: v for k, v in was.items() if k.split()[0] == isin and not k.endswith(" hit")}
+        out.update({k: v for k, v in mine.items() if k.split()[1] in blind})
+        out.update(said(one.guide))
+    return out
+
+
+def one_sale(is_: Mapping[str, str], looked: Mapping[str, Looked]) -> dict[str, str]:
+    """The states without those that would tell him two sales of one holding at once, or to move
+    the stop of one he is told to sell whole: only the sale desk.t212_guide.sells names stays."""
+    out = {}
+    for key, words in is_.items():
+        isin, kind = key.split()[0], key.split(maxsplit=1)[1]
+        one = looked.get(isin)
+        sale = sells(one.guide, one.plan) if one else ""
+        sold = kind in ("stop", "trail hit") or kind.startswith(("gap ", "tp"))
+        moves = kind.startswith(("tight ", "trail ")) and kind != "trail hit"
+        whole = sale in SELL_ALL
+        if one and (sold and not kind.startswith(sale or "none") or moves and whole):
+            continue
+        out[key] = words
+    return out
+
+
+def _aged(key: str, words: str, looked: Mapping[str, Looked]) -> str:
+    """A state's words with how old its price is: first when LATE, and in full on the last line."""
+    one = looked.get(key.split()[0])
+    return words if one is None else f"{one.late}{words}\n{one.age}"
+
+
+def tell(
+    folder: Path,
+    messages: Iterable[tuple[str, str, str]],
+    post: messenger.Post,
+    at: datetime,
+) -> tuple[int, list[str]]:
+    """Each (key, name, words) through the one door: how many went, and the keys it refused."""
+    sent, refused = 0, []
+    for key, name, words in messages:
+        try:
+            messenger.send(folder, at, name, words, post)
+            sent += 1
+        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
+            refused.append(key)
+            sys.stdout.write(f"{key}: {err}\n")
+    return sent, refused
+
+
+def _kept(path: Path) -> dict[str, Any]:
+    """A record of the watch's own, a key and its value a row; empty before its first look, or when
+    it cannot be read: then every state is told anew, never none."""
+    old = path.with_suffix(".json")  #: the form kept before 22 Dec 2026, read until the new is
+    try:
+        if not path.is_file():
+            text = old.read_text(encoding="utf-8") if old.is_file() else "{}"  # bounded: few states
+            before: dict[str, Any] = json.loads(text)
+            return before
+        with path.open(encoding="utf-8", newline="") as rows:
+            return {key: json.loads(value) for key, value in csv.reader(rows)}
+    except (ValueError, csv.Error) as err:  # reason: said here, and he is told every state again
+        sys.stdout.write(f"{path.name} not read, begun again: {err}\n")
+        return {}
+
+
+def _keep(path: Path, what: Mapping[str, Any]) -> None:
+    """The record written whole through the desk's one keeper: a look cut short leaves the last."""
+    keep(path, [(key, json.dumps(value, default=str)) for key, value in what.items()])
+
+
+def remembered(path: Path) -> dict[str, Memory]:
+    """Each holding's memory of the last look, by ISIN; one that does not parse is begun again."""
+    out = {}
+    for isin, m in _kept(path).items():
+        try:
+            out[isin] = _memory(m)
+        except (KeyError, ValueError, ArithmeticError) as err:  # reason: said here, begun again
+            sys.stdout.write(f"{isin}: its memory not read, begun again: {err!r}\n")
+    return out
+
+
+def _memory(m: Mapping[str, Any]) -> Memory:
+    return Memory(
+        day=date.fromisoformat(m["day"]),
+        sure=m["sure"],
+        half=m["half"],
+        out=m["out"],
+        gap=date.fromisoformat(m["gap"]) if m["gap"] else None,
+        over=date.fromisoformat(m["over"]) if m["over"] else None,
+        split=date.fromisoformat(m["split"]) if m["split"] else None,
+        doubt=m["doubt"],
+        steps=tuple((datetime.fromisoformat(at), Decimal(x)) for at, x in m["steps"]),
+        **{
+            k: Decimal(m[k])
+            for k in ("start", "base", "high", "told", "stop", "fair", "done", "shares", "cost")
+        },
+    )
+
+
 def watch(
     folder: Path,
     client: t212.Client,
@@ -171,24 +353,35 @@ def watch(
     and keep what was delivered as the state the next look compares with. A send Telegram refused
     is left out of the kept state, so it is told at the next look. The number of holdings that
     could not be planned (each told in its fill), so the command exits 1 on any."""
+    #: The stops before the holdings: one that fires in between is never told as a stop missing.
+    stops, why = pending(client)
     held, now = live(client)
     made = plans(held, lines, daily)
-    kept = folder / "last.json"
-    text = kept.read_text(encoding="utf-8") if kept.is_file() else "{}"  # bounded: a few states
-    was = json.loads(text)
-    is_ = states(held, made, now, lines, read, at)
-    sent = 0
-    for key, words in new(was, is_).items():
-        try:
-            messenger.send(folder, at, f"t212 {key} {at:%Y%m%d%H%M}", words, post)
-            sent += 1
-        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
-            if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
-                is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
-            is_.pop(key, None)
-            sys.stdout.write(f"{key}: {err}\n")
-    folder.mkdir(parents=True, exist_ok=True)
-    kept.write_text(json.dumps(is_, indent=1), encoding="utf-8")  #: its one writer and reader
+    was = _kept(folder / "last.csv")
+    looked = looks(held, made, now, lines, read, stops, remembered(folder / MEMORY), at)
+    made = [looked[h.isin].plan for h in held]  #: a plan in doubt gives no stop and no target
+    trails = {isin: o.guide.memory.told for isin, o in looked.items() if o.guide.memory.told}
+    is_ = one_sale(
+        states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
+    )
+    news = new(was, is_)
+    gaps = {key.split()[0] for key in news if key.split()[1] == "gap"}
+    states_ = [
+        (
+            key,
+            f"t212 {key} {at:{'%Y%m%d' if key == 'account stops unread' else '%Y%m%d%H%M'}}",
+            _aged(key, words, looked),
+        )
+        for key, words in news.items()  #: a new trail is in its gap's own message
+        if not (key.split()[1] == "trail" and key.split()[0] in gaps)
+    ]
+    sent, refused = tell(folder, states_, post, at)
+    for key in refused:
+        if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
+            is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
+        is_.pop(key, None)
+    _keep(folder / "last.csv", is_)
+    _keep(folder / MEMORY, {isin: asdict(one.guide.memory) for isin, one in looked.items()})
     unplanned = sum(isinstance(p, str) for p in made)
     sys.stdout.write(
         f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"
@@ -196,24 +389,66 @@ def watch(
     return unplanned
 
 
+def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
+    """A look counts as failed until it ends well, so one killed at its time limit counts too: after
+    FAILS_TOLD in a row he is told, once an hour, that no signal comes: silence is never calm."""
+    was = _kept(folder / LOOKS_FAILED)
+    count = int(was.get("count", 0))
+    why = str(was.get("why", "")) or "it did not end"
+    _keep(folder / LOOKS_FAILED, {"count": count + 1, "why": "", "back": was.get("back", False)})
+    if count >= FAILS_TOLD:
+        words = (
+            f"T212 WATCH FAILED {count} looks running, so NO signal is reaching you: watch your"
+            f" stops in the app. The last one: {why}"
+        )
+        name = f"t212 watch failed {at:%Y%m%d%H}"
+        tell(folder, [("watch failed", name, words)], post, at)
+
+
+def ended(folder: Path, post: messenger.Post, at: datetime) -> None:
+    """The look begun ended well; after an alarm he is told that signals are back, and is told
+    again at the next good look when that was not delivered."""
+    was, refused = _kept(folder / LOOKS_FAILED), list[str]()
+    if int(was.get("count", 0)) > FAILS_TOLD or was.get("back"):
+        words = "T212 WATCH BACK: your account is read again and signals reach you"
+        back = ("watch back", f"t212 watch back {at:%Y%m%d%H%M}", words)
+        refused = tell(folder, [back], post, at)[1]
+    _keep(folder / LOOKS_FAILED, {"count": 0, "back": bool(refused)})
+
+
+def failed(folder: Path, why: str) -> None:
+    """Why the look begun did not end well."""
+    _keep(folder / LOOKS_FAILED, {**_kept(folder / LOOKS_FAILED), "why": why})
+
+
 def main(home: Path, env: Mapping[str, str]) -> int:
     """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
-    client = t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE))
-    now = datetime.now(UTC)
+    now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
-    post = messenger.telegram(env)
-    return int(
-        watch(
-            home / WATCH_HOME,
-            client,
+    begun(folder, post, now)
+    try:
+        unplanned = watch(
+            folder,
+            t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)),
             lines,
             lambda ln, span: store_bars(home, ln, span, now),
-            lambda ln: bars.daily(home / bars.LIVE, ln),
+            lambda ln: daily_bars(home, ln),
             post,
             now,
         )
-        > 0
-    )
+    except (t212.Refused, ValueError, *UNREAD) as err:
+        failed(folder, str(err))
+        raise
+    ended(folder, post, now)
+    return int(unplanned > 0)
+
+
+def daily_bars(home: Path, line: Line) -> Sequence[Bar]:
+    """A line's daily bars; a store that cannot be read is that line's fault alone, by name."""
+    try:
+        return bars.daily(home / bars.LIVE, line)
+    except UNREAD as err:
+        raise ValueError(f"its daily bars not read: {err}") from None
 
 
 if __name__ == "__main__":
