@@ -289,9 +289,9 @@ def _state(root: Path, today: date | None = None) -> str:
     last, since = kept[-1], ""
     if last.profit is None:
         ours = day_told.differ(last)
-        why = [f"book differs from broker on {', '.join(ours)}"] if ours else []
-        why += [name for name in last.mismatches if name not in ours]  #: only a price is missing
-        told = f"⏸️ No profit published: {'; '.join(why)}"
+        parts = [f"book differs from broker on {', '.join(ours)}"] if ours else []
+        parts += [name for name in last.mismatches if name not in ours]  #: only a price is missing
+        told = f"⏸️ No profit published: {'; '.join(parts)}"
     else:
         since = " (withheld days before it)" if any(r.mismatches for r in kept[-2:]) else ""
         told = (
