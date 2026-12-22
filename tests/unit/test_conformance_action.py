@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from test_conformance import ID, MON, PRETEND, _plan, _run, _world
+from test_conformance import ID, MON, _plan, _pretend, _run, _world
 
 from desk import conformance, conformance_parts, ended
 from desk.orders import is_zoo
@@ -23,10 +23,10 @@ TAPE = (  # step 5 of the 16 November US tape, sized at his pot (18 shares then)
 
 def test_the_pretend_side_is_priced_at_the_real_stop_fill_and_a_sale_by_hand_differs() -> None:
     real, _ = TAPE
-    assert ended.action(real, "") == ended.action(PRETEND["the stop triggered"], "")
-    assert ended.action(PRETEND["a refusal"], "") == "no fill"
+    assert ended.action(real, "") == ended.action(_pretend(SIZE)["the stop triggered"], "")
+    assert ended.action(_pretend(SIZE)["a refusal"], "") == "no fill"
     by_hand = real.replace(f"-stop -{SIZE}", f" -{SIZE - 2}")  # not under the stop name
-    assert ended.action(by_hand, "") != ended.action(PRETEND["the stop triggered"], "")
+    assert ended.action(by_hand, "") != ended.action(_pretend(SIZE)["the stop triggered"], "")
 
 
 def test_fills_of_one_order_are_one_action_of_its_total_and_kind_and_size_still_differ() -> None:
