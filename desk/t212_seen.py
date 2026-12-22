@@ -5,13 +5,14 @@ doubt, and a bar at his stop between two looks. No broker, no clock and no file 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
-from desk.t212_dip import HALF_HOUR, gap_up, normal_dip, one_unit, steady, whole
+from desk.t212_dip import HALF_HOUR, SAME_SPLIT, gap_up, normal_dip, one_unit, steady, whole
 from desk.t212_one import Mind, Seen
 from desk.t212_track import Holding, Plan
 
@@ -26,18 +27,27 @@ def session(at: datetime) -> date:
     return max(venues.sessions("LSE", day - timedelta(days=10), day))
 
 
+def _until(at: datetime, day: date) -> date:
+    """The last session a sale asked for now may be made in: the next one once this has closed."""
+    if at < venues.hours("LSE", day).close:
+        return day
+    return min(venues.sessions("LSE", day + timedelta(days=1), day + timedelta(days=10)))
+
+
 def _split(held: Holding, line: Line | None, was: Mind, today: date) -> date | None:
-    """The day of the last split known. One recorded for the line counts; so does one in his
-    account, where his shares' cost went SPLIT_LEAST times up or down and what he paid for them in
-    all did not move: a sale leaves the cost, a buy adds to what he paid."""
-    known = {day for day, _ in line.splits} | line.requoted if line else set()
-    if new := [day for day in known if was.day < day <= today]:
-        return max(new)
-    if was.day < held.since:
-        return was.split
+    """The day of the last split known. One in his account counts, where his shares' cost went
+    SPLIT_LEAST times up or down and what he paid for them in all did not move: a sale leaves the
+    cost, a buy adds to what he paid. So does one recorded for the line, unless it is the one his
+    account showed some days before."""
     paid = held.shares * held.cost / (was.shares * was.cost)
     times = max(held.cost / was.cost, was.cost / held.cost)
-    return today if times >= SPLIT_LEAST and abs(paid - 1) <= SAME_PAID else was.split
+    if was.day >= held.since and times >= SPLIT_LEAST and abs(paid - 1) <= SAME_PAID:
+        return today
+    known = {day for day, _ in line.splits} | line.requoted if line else set()
+    new = [day for day in known if was.day < day <= today]
+    if was.split:
+        new = [day for day in new if abs(day - was.split) > SAME_SPLIT]
+    return max(new, default=was.split)
 
 
 def _touched(was: Mind | None, bars: Sequence[Timed]) -> tuple[datetime, Decimal] | None:
@@ -66,7 +76,8 @@ def seen(
     dip, gap, doubt = None, None, was.doubt if was else ""
     if line is None:
         missing.append(("dip", "its normal dip is not known: not a line the desk keeps prices for"))
-        return Seen(at, day, held, price, stops, plan, missing=tuple(missing), split=split)
+        blank = Seen(at, day, held, price, stops, plan, missing=tuple(missing), split=split)
+        return replace(blank, until=_until(at, day))
     read = bool(bars)
     bars, found = one_unit(line, steady(bars), price, held.since, split, at)
     doubt = found if read else found or doubt  #: with no bars read, a doubt stands
@@ -79,4 +90,5 @@ def seen(
     if unknown == today and at >= venues.hours(line.venue, today).open + HALF_HOUR:
         missing.append(("gap", "a gap up today cannot be seen: no bars to compare"))
     low = None if doubt else _touched(was, bars)
-    return Seen(at, day, held, price, stops, plan, dip, gap, tuple(missing), doubt, split, low)
+    got = Seen(at, day, held, price, stops, plan, dip, gap, tuple(missing), doubt, split, low)
+    return replace(got, until=_until(at, day))
