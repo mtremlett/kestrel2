@@ -451,7 +451,7 @@ def _plan_anew(now: Mind) -> Mind:
 def _split(was: Mind, s: Seen) -> Mind:
     """The mind over a split: his stops and the one he was told go, and what is reckoned in shares
     or in highs is carried in the new unit, so that a sale asked for still stands."""
-    h, up = s.held, was.cost / s.held.cost
+    h, up = s.held, was.cost / s.held.cost if was.cost and s.held.cost else Decimal(1)
     ask = was.ask
     if ask is not None:
         ask = replace(ask, leaves=ask.leaves * up, base=ask.base * up)
