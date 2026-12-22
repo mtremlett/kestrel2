@@ -81,17 +81,31 @@ def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]
     )
 
 
+def at_own_risk(
+    own: judge_book.Book, closes: NDArray[np.int64]
+) -> tuple[judge_market.Read | judge_market.Nothing, float]:
+    """The one read of a strategy's book beside the funds' closes (the first fund the market, the
+    last the cash fund whose gain comes off all): the funds held equally are set at the book's own
+    risk, never above full size, so a book holding less than the market is not refused for it. The
+    errors after the funds at full size come beside it."""
+    moves = closes[1:] / closes[:-1] - 1
+    over = moves - moves[:, -1:]
+    full = judge_market.read(
+        own, over[:, 0], [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
+    )
+    held = float(over.mean(axis=1).std())
+    size = 1.0 if held == 0.0 else min(1.0, float(own.returns.std()) / held)
+    lines = [judge_market.Line(r * size, 0, len(over) - 1) for r in over.T]
+    got = judge_market.read(own, over[:, 0], lines)
+    return got, full.after_lines_errors if isinstance(full, judge_market.Read) else float("nan")
+
+
 def stands_holdings(
     book: judge_book.Book, closes: NDArray[np.int64], marks: dict[str, float]
 ) -> bool:
     """The rung on a strategy's own daily book, the cash fund's gain already off it, beside the
-    funds' closes: the first fund is the market, all of them held equally the yardstick, each
-    read with the cash fund's (the last column's) gain off too."""
-    moves = closes[1:] / closes[:-1] - 1
-    over = moves - moves[:, -1:]
-    lines = [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
-    own = judge_book.Book((), book.returns[1:])
-    return earns(judge_market.read(own, over[:, 0], lines), marks)
+    funds' closes, the funds held equally at the book's own risk."""
+    return earns(at_own_risk(judge_book.Book((), book.returns[1:]), closes)[0], marks)
 
 
 @dataclass(frozen=True, kw_only=True)
