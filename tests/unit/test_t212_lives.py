@@ -1,6 +1,5 @@
-"""THE RANDOM LIVES (his 22 Dec 2026): made-up holdings on made-up prices, looked at as the watch
-looks at his, with fixed seeds. At EVERY look the promises below hold, whatever he does, whatever
-cannot be read, and whichever messages do not reach his phone."""
+"""THE RANDOM LIVES (his 22 Dec 2026): made-up holdings on made-up prices, seeds fixed. At EVERY
+look the promises below hold, whatever he does, cannot be read, or does not reach his phone."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ FIRST = date(2026, 12, 1)
 SELLS = tuple(k for k in Kind if k.value.startswith("SELL"))
 SAID = re.compile("|".join(k.value for k in SELLS) + r"|SET STOP|set a new stop|cancel your")
 PASSING = (WITHDRAWN[:10], FOLLOWS[:10])  #: said only once it is known to have reached him
-RATIOS = ("10", "2", "1.25", "0.1")  #: ten for one, two for one, five for four, one for ten
 
 
 @dataclass
@@ -30,6 +28,7 @@ class Life:
 
     r: random.Random
     stops: tuple[tuple[Decimal, Decimal], ...] = ()
+    limits: tuple[tuple[Decimal, Decimal], ...] = ()
     mind: Mind | None = None
     phone: One | None = None
     gap: Gap | None = None
@@ -63,7 +62,6 @@ class Life:
         return Plan(held, last, risk, tps[2], risk, tps, hit, D(0), D(0), self.swing())
 
     def swing(self) -> Decimal:
-        """The agreed stop with no lift of a take-profit: it follows the highs of days gone by."""
         return max(self.first, self.high * D("0.8"))
 
     def moves(self, at: datetime, opens: bool) -> None:
@@ -71,11 +69,9 @@ class Life:
         r, before = self.r, self.price
         if opens:
             self.high = max(self.high, self.price)
-            jump = r.random()
-            if jump < 0.4:
-                up = jump < 0.2
-                self.price *= 1 + D(r.randint(50, 200)) / (1000 if up else -1000)
-                self.gap = Gap(at.date(), before, self.price, self.price) if up else self.gap
+            way = r.choice((1, -1, 0, 0, 0))
+            self.price *= 1 + D(r.randint(50, 200)) / 1000 * way
+            self.gap = Gap(at.date(), before, self.price, self.price) if way > 0 else self.gap
             if r.random() < 0.3:  #: measured anew, and perhaps for the first time
                 self.dip = D(r.choice(("0.02", "0.05", "0.1")))
         self.lows = list[tuple[datetime, Decimal]]()
@@ -85,7 +81,7 @@ class Life:
             if self.gap:
                 self.gap = replace(self.gap, high=max(self.gap.high, self.price))
         if r.random() < 0.004 and self.split != at.date():
-            self.splits(at.date(), D(r.choice(RATIOS)))
+            self.splits(at.date(), D(r.choice(("10", "2", "1.25", "0.1"))))
         self.unplanned = max(self.unplanned - 1, 0) or (r.random() < 0.01) * 3
         self.doubt = max(self.doubt - 1, 0) or (r.random() < 0.005) * 4
 
@@ -94,30 +90,29 @@ class Life:
         self.price, self.cost, self.first = self.price / by, self.cost / by, self.first / by
         self.high, self.peak = self.high / by, self.peak / by
         self.shares, self.split, self.lows, self.gap = self.shares * by, day, [], None
-        self.stops = tuple((x / by, n * by) for x, n in self.stops)
+        self.stops, self.limits = tuple((x / by, n * by) for x, n in self.stops), ()
         self.doubt = self.r.choice((0, 5))
 
     def acts(self) -> None:
-        """What becomes of his shares since the look before: his own stop fills, he buys, he drops a
-        stop, or he does what his phone last said, all of it or half way."""
+        """His own stop fills, he buys, he drops a stop, or he does what his phone last said."""
         r = self.r
         sold = sum((n for x, n in self.stops if x >= self.price), D(0))
         self.shares = max(self.shares - sold, D(0))
         self.stops = tuple(x for x in self.stops if x[0] < self.price)
+        if r.random() < 0.02 and not self.limits:  #: he asks for a sale at a limit of his own
+            self.limits = ((self.price * 2, self.shares * D("0.4")),)
         more = self.shares * D(r.choice(("0.2", "1", "3")))
         if self.shares and r.random() < 0.03:
             self.cost = (self.shares * self.cost + more * self.price) / (self.shares + more)
             self.shares, self.peak, self.bought = self.shares + more, D(0), self.mind is not None
-        if r.random() < 0.02:
-            self.stops = ()
+        self.stops = () if r.random() < 0.02 else self.stops
         if self.phone and r.random() < self.obeys:
             self.obeyed(self.phone.order, r)
 
     def obeyed(self, o: Order, r: random.Random) -> None:
         """What his phone last said, done as the app lets him: a stop cancelled comes first."""
-        level = o.level if o.level and o.level < self.price else None
-        if o.cancel and self.stops:
-            self.stops = ()
+        if o.cancel and self.stops or o.limits:
+            self.stops, self.limits = (), ()
             if r.random() < 0.5:  #: half way: cancelled, and nothing done yet
                 return
         if o.kind in SELLS and not self.stops:
@@ -125,7 +120,8 @@ class Life:
             self.shares -= min(part, self.shares)
             if r.random() < 0.5:  #: half way: sold, and no new stop yet
                 return
-        if level and self.shares and o.kind is not Kind.NOTHING:
+        level = o.level if o.level and o.level < self.price else None
+        if level and self.shares:
             kept = tuple(x for x in self.stops if x[0] >= level)
             left = self.shares - sum((n for _, n in kept), D(0))
             self.stops = (*kept, (level, left)) if left > 0 else kept
@@ -140,7 +136,7 @@ class Life:
         doubt = "the price went to 1.6 times its last" if self.doubt else ""
         day = at.date() - timedelta(max(at.weekday() - 4, 0))  #: a weekend is its Friday
         seen = Seen(at, day, held, self.price, read, self.plan(held, day), self.dip, self.gap,
-                    missing, doubt, self.split, low)  # fmt: skip
+                    missing, doubt, self.split, low, None, self.limits if read else ())  # fmt: skip
         return t212_one.decide(seen, self.mind)
 
 
@@ -152,8 +148,10 @@ def _check(one: One, life: Life) -> None:
     assert not SAID.search(below), below  #: and none among the facts
     assert not re.search(r"£0\.0+(?!\d)|\b0\.0+p", words + below), words + below
     assert o.kind is not Kind.ALL or WITHDRAWN not in below
+    assert "NOTHING" not in words or now.stop and "NO STOP" not in below, words + below
     _stops_named(one, words)
     assert one.news or phone and set(one.troubles) <= set(phone.troubles)  #: nothing in silence
+    assert not (isinstance(s.plan, str) and was and was.blind) or one.troubles
     if now.out and not (was and was.out) and phone:  #: told him before it was hit
         assert phone.mind.stop == now.stop and s.price < (now.stop or 0) * (1 + STEP)
     for words in [w for when, w in one.events if when == s.at and "its stop being" in w]:
@@ -168,35 +166,34 @@ def _check(one: One, life: Life) -> None:
 
 def _stops_named(one: One, words: str) -> None:
     """Never a lower stop than his own; a stop cancelled is always a stop to set again."""
-    s, o, half = one.seen, one.order, one.mind.base / 2
+    s, o = one.seen, one.order
     own = max((at for at, _ in s.stops or () if at < s.price), default=D(0))
     if o.kind is Kind.SET:
         assert o.level and (s.stops is None or bare(s, o.level))
     elif o.kind in SELLS[1:]:
         assert (o.level or 0) >= own
-        assert not o.cancel or "set a new stop" in words, words
-        assert o.kind is Kind.HALF or (o.kind is Kind.THIRD) == (o.shares <= half)
+        stays = sum((n for at, n in s.stops or () if at >= (o.level or 0)), D(0))
+        whole = stays + o.shares >= s.held.shares * D("0.99")  #: what he has covers what is left
+        assert o.cancel == () and whole or "set a new stop" in words, words
+        assert o.kind is Kind.HALF or (o.kind is Kind.THIRD) == (o.shares <= one.mind.base / 2)
 
 
 def _due(one: One, life: Life) -> None:
     """What his rules ask for at this look, worked out here a second time, by another road."""
     s, o, was, now = one.seen, one.order, one.was, one.mind
     if s.doubt:
-        assert o.kind is Kind.NOTHING
+        assert o.kind is Kind.LOOK
         return
     paid = s.held.shares * s.held.cost
     kept = was and (was.split != now.split or s.held.cost == was.cost)  #: a split, or no buy
-    if (
-        now.stop
-        and s.price <= now.stop
-        or (was and kept and was.ended and paid <= was.shares * was.cost * D("1.0001"))
-    ):
-        assert o.kind is Kind.ALL
+    ends = was and kept and was.ended and paid <= was.shares * was.cost * D("1.0001")
+    assert o.kind is Kind.ALL or not (now.stop and s.price <= now.stop or ends)
     if s.gap and was and s.gap.day == s.day and max(was.gap or FIRST, was.past or FIRST) < s.day:
         assert o.kind in (Kind.ALL, Kind.HALF) or s.held.shares <= now.start * D("0.52")
     if o.kind in SELLS and s.stops is not None:  #: a stop covers what is to go, or it does not
-        covered = sum((n for _, n in s.stops), D(0))
-        assert bool(o.cancel) == (covered + o.shares > s.held.shares and bool(s.stops))
+        covered = sum((n for _, n in (*s.stops, *s.limits)), D(0)) + o.shares > s.held.shares
+        assert bool(o.cancel) == (covered and bool(s.stops))
+        assert bool(o.limits) == (covered and bool(s.limits))
     told = now.order.kind if now.order else None
     assert told is o.kind or s.stops is None and {told, o.kind} == {Kind.SET, Kind.NOTHING}
     if not now.trails and not isinstance(s.plan, str):
@@ -227,20 +224,24 @@ def _follows(one: One, phone: One | None) -> None:
     if now.trails and now.stop and now.dip and now.high > was.top:
         trail = tick(now.high * (1 - now.dip), s.held.unit) or D(0)
         assert trail * (1 + STEP) > s.price or now.stop * (1 + STEP) > trail
-        #: And never raised by a dip measured anew.
     assert not (now.trails and was.trails and was.top == now.high) or now.stop == was.stop
 
 
 def _not_undone(one: One, phone: One) -> None:
     """Within 1 per cent, with nothing done by him and no new fact, nothing told is taken back."""
     s, was, o, p = one.seen, phone.seen, one.order, phone.order
-    same = (s.held, s.stops, s.day, s.gap, s.doubt) == (was.held, was.stops, was.day, was.gap, "")
+    same = all(getattr(s, x) == getattr(was, x) for x in ("held", "stops", "day", "gap", "doubt"))
     if same and type(s.plan) is type(was.plan) and abs(s.price / was.price - 1) < STEP:
-        assert p.kind is Kind.SET or o.kind in list(Kind)[: list(Kind).index(p.kind) + 1], (p, o)
-        assert p.level is None or o.level is None or o.level >= p.level, (p, o)
+        assert p.kind in (Kind.SET, Kind.LOOK) or [*Kind].index(o.kind) <= [*Kind].index(p.kind)
+        done = one.was is None or one.was.order != p  #: he had done it, and undid it
+        assert done or p.level is None or o.level is None or o.level >= p.level, (p, o)
+    asked = one.was is not None and one.was.ask  #: he is in the middle of a sale
+    if asked and p.kind in SELLS[1:] and s.stops == () and (p.level or s.price) < s.price:
+        assert o.kind is not Kind.NOTHING and (o.kind is not Kind.LOOK or s.doubt), (p, o)
     if p.kind in SELLS and o.kind is Kind.NOTHING and s.held == was.held:
         assert one.events or s.doubt  #: a call to sell never ends in silence
-    if o.kind is p.kind and p.cancel and o.cancel == ():  #: half way: the step left is named
+    if o.kind is p.kind and p.cancel and not (o.cancel is None or o.cancel or o.limits):
+        #: Half way: the step left is named.
         assert one.news and "cancel" not in utter(one)
 
 
@@ -251,6 +252,7 @@ def _still_true(one: One, phone: One) -> None:
     assert o.kind not in SELLS or (p.kind, p.shares) == (o.kind, o.shares)
     assert o.kind is not Kind.SET or unread or (p.kind, p.level) == (o.kind, o.level)
     assert o.kind is not Kind.NOTHING or p.kind in (Kind.SET, Kind.NOTHING)
+    assert o.kind is not Kind.LOOK or p == o
 
 
 def _lived(seed: int) -> set[str]:
@@ -271,7 +273,8 @@ def _lived(seed: int) -> set[str]:
 
 def _looked(life: Life, at: datetime) -> set[str]:
     one = life.look(at)
-    life.peak = max(life.peak, D(0) if one.troubles.keys() & {"doubt", "plan"} else life.price)
+    blind = one.seen.doubt or isinstance(one.seen.plan, str)
+    life.peak = max(life.peak, D(0) if blind else life.price)
     _check(one, life)
     delivered = life.r.random() >= life.lost
     life.mind = one.after(delivered or not one.news)
