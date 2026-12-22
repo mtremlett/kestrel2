@@ -49,12 +49,14 @@ MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for the normal dip
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
 LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
 #: Told when neither copy of the last look's record can be read.
-LOST = (
+RECORD_LOST = (
     "T212 DATA: the watch lost its record of the last look: what stands is told again, and a"
     " holding sold since then is not told: check your fills in the app"
 )
 UNSENT, TRIES = "unsent.csv", 3  #: messages owed, and the refusals after which a look stops asking
-MARK = ""  #: the key of the first row of each record, so that one of no bytes is known as cut short
+ROW_MARK = (
+    ""  #: the key of the first row of each record, so that one of no bytes is known as cut short
+)
 MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
@@ -354,7 +356,7 @@ def _held(path: Path) -> dict[str, Any] | None:
                     return before
                 found = {key: json.loads(value) for key, value in csv.reader(rows)}
             if found:
-                return {key: value for key, value in found.items() if key != MARK}
+                return {key: value for key, value in found.items() if key != ROW_MARK}
             sys.stdout.write(f"{one.name} not read: it holds nothing\n")
         except (OSError, ValueError, csv.Error) as err:  # reason: said here, and the next is read
             sys.stdout.write(f"{one.name} not read: {err}\n")
@@ -369,7 +371,7 @@ def _kept(path: Path) -> dict[str, Any]:
 def _keep(path: Path, what: Mapping[str, Any]) -> None:
     """The record written whole, twice, through the desk's one keeper: one that is open elsewhere
     leaves the other, so what was told is not told again. Neither written is raised."""
-    marked = {MARK: 1, **what}
+    marked = {ROW_MARK: 1, **what}
     rows, failed_ = [(key, json.dumps(value, default=str)) for key, value in marked.items()], []
     for one in (path, _copy(path)):
         try:
@@ -471,7 +473,7 @@ def watch(
         states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
     )
     if lost:
-        is_["account record lost"] = LOST
+        is_["account record lost"] = RECORD_LOST
     sent, owed = send(folder, _news(was, is_, looked, at), post, at)
     _keep(kept, is_)
     _keep(folder / MEMORY, {isin: asdict(one.guide.memory) for isin, one in looked.items()})
