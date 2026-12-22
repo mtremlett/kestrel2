@@ -1,23 +1,63 @@
 """messenger_parts - what the messenger is built of, apart from its record and its doors to
-Telegram: the refusal of a door, the soundness of a message, the daily message's hours and
-the email door. Whoever needs them imports them from desk.messenger."""
+Telegram: the refusal of a door, the seconds a round gives its doors, the soundness of a
+message, the daily message's hours and the email door. Whoever needs them imports them from
+desk.messenger."""
 
 from __future__ import annotations
 
 import smtplib
 import ssl
+import time as clocks
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from email.message import EmailMessage
+from typing import ParamSpec, TypeVar
+
+from desk.bars_parts import StoreWait
+from desk.bars_read import within
 
 SECONDS = 30  #: wait per step
+DOOR_SECONDS = 5.0  #: the most a round waits on his doors, all its messages together
+SUMMARY_SECONDS = 20.0  #: the most the evening's summary email waits: the markets are shut
+P = ParamSpec("P")
+T = TypeVar("T")
 SMTP = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_TO")
 Mail = Callable[[str, str], None]  #: the email door: a subject and the words, or Undelivered
 
 
 class Undelivered(Exception):
     """The door did not take a message: it has no number on the record, and is asked again."""
+
+
+class Unsure(Undelivered):
+    """A call cut short: the message may have arrived, and its answer was not waited for."""
+
+
+class Patience:
+    """The seconds a round gives its doors in all, whatever a door does (a name lookup has no
+    limit of its own): one that has not answered when they are spent is Unsure, and after that
+    none is tried. The call left behind is a daemon's: it never holds the process's exit."""
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = self.left = seconds
+
+    def __call__(self, door: Callable[P, T]) -> Callable[P, T]:
+        """The door, held to what is left of the seconds; its answer or its error is its own."""
+
+        def go(*args: P.args, **kwargs: P.kwargs) -> T:
+            if self.left <= 0:
+                raise Undelivered(f"not tried: the round's {self.seconds:g} s for messages went")
+            began, told = clocks.monotonic(), f"his door, given {self.seconds:g} s a round,"
+            try:
+                return within(self.left, told, lambda _held: door(*args, **kwargs))
+            except StoreWait as slow:
+                self.left = 0  #: spent, though a wait may end a tick early
+                raise Unsure(f"may have arrived: {slow}") from None
+            finally:
+                self.left -= clocks.monotonic() - began
+
+        return go
 
 
 def sound(at: datetime, name: str, text: str) -> None:
