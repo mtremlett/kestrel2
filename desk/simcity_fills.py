@@ -144,14 +144,14 @@ def _desk_buy(
     """One desk buy decided again at its counted live price; with none kept it is not judged."""
     live = None if counted is None else counted.get(_RESENT.sub("", f.order_id))
     if counted is not None and live is None:
-        if unjudged is not None:
-            unjudged.append(f.execution_id)
-        return []
+        if unjudged is None:
+            raise ValueError("a replay given `counted` must be given `unjudged` to name the rest")
+        unjudged.append(f.execution_id)  #: its size alone is not judged; rule, signal, stop are
     before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
     own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
-    return _one(f, name, before, stops, own, holders, room, rates, live) + _moved(
-        f, archive, stops, rules
-    )
+    return _one(
+        f, name, before, stops, own, holders, room, rates, live, counted is None or live is not None
+    ) + _moved(f, archive, stops, rules)
 
 
 def _with(held: Mapping[str, int], f: Fill) -> dict[str, int]:
@@ -188,8 +188,10 @@ def _one(
     room: Settings,
     rates: Mapping[str, Decimal],
     live: Decimal | None = None,
+    sized: bool = True,
 ) -> list[Mismatch]:
-    """One buy decided again, the first field that differs told; sized at `live` if kept."""
+    """One buy decided again, the first field that differs told; sized at `live` if kept, and
+    not sized at all when `sized` is False (no price kept)."""
     differs = partial(_differs, f)
     line = next(x for x in before if x.symbol == f.symbol)
     now = {x.symbol: bars for x, bars in before.items() if x.symbol == f.symbol}
@@ -199,16 +201,17 @@ def _one(
         return differs("rule", name, "no decision from today()")
     if decision.action is not Action.BUY:
         return differs("signal", Action.BUY.name, decision.action.name)
-    price, fx = live or before[line][-1].close, rates[line.currency]
-    try:
-        order = orders.size(decision, line, price, fx, room, held)
-        orders.gate(order, room, held, moves=orders.moves(set(held), before, f.symbol))
-    except Refused as refused:
-        return differs(
-            "correlation" if "above the cap" in str(refused) else "refusal", "bought", refused
-        )
-    if order.quantity != f.quantity:
-        return differs("size", f.quantity, order.quantity)
+    if sized:
+        price, fx = before[line][-1].close if live is None else live, rates[line.currency]
+        try:
+            order = orders.size(decision, line, price, fx, room, held)
+            orders.gate(order, room, held, moves=orders.moves(set(held), before, f.symbol))
+        except Refused as refused:
+            return differs(
+                "correlation" if "above the cap" in str(refused) else "refusal", "bought", refused
+            )
+        if order.quantity != f.quantity:
+            return differs("size", f.quantity, order.quantity)
     level, due = _first(f, stops), orders.stop_under(line, f.price)
     if level is not None and level != due:
         return differs("stop", level, due)

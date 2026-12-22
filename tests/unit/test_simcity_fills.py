@@ -336,3 +336,10 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     short = [*fills[:i], replace(f, quantity=int(told.replayed) - 1)]
     found = replay(STORE, CLEAN, short, stops, ROOM, RATES, counted=kept)
     assert [m.field for m in found] == ["size"], "a share out not named"
+    stopped = {**stops, f"{f.order_id}-stop": f.price * 2}
+    again = replay(STORE, CLEAN, gapped, stopped, ROOM, RATES, counted={}, unjudged=[])
+    assert [m.field for m in again] == [
+        "stop move"
+    ], "a buy with no kept price had its stop unchecked"
+    with pytest.raises(ValueError):
+        replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={})
