@@ -1,0 +1,183 @@
+"""Known answers for the parts the one-fund cards need: each card's own made-up test, given to the
+spec book's own door as a row, and every number of every row pinned by a case."""
+
+from collections.abc import Iterator, Mapping
+from copy import deepcopy
+from typing import Any
+
+import pytest
+
+from lab import blocks
+from lab.block_cards import CARD_BLOCKS
+from lab.spec import Spec
+
+
+@pytest.fixture(autouse=True)
+def _named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The parts as the spec book will name them, once the wiring job adds them to its list."""
+    for name, spot in CARD_BLOCKS.items():
+        monkeypatch.setitem(blocks.BLOCKS, name, spot)
+
+
+def _case(closes: list[float], bought: int | None, held: int) -> dict[str, Any]:
+    """Bars 0.3 either side of their closes; bought at one close, sold `held` closes later."""
+    bars = [[round(c + 0.3, 2), round(c - 0.3, 2), c] for c in closes]
+    wants = [int(bought is not None and 0 <= n - bought < held) for n in range(len(bars))]
+    return {"bars": bars, "wants": wants}
+
+
+def _row(name: str, params: dict[str, Any], cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """A one-fund row: in on the part, out after its days, above an average when it names one."""
+    above = "close_above_average" if "filter" in params else "no_filter"
+    places = {"entry": name, "exit": "no_exit", "stop": "time_stop", "filter": above}
+    return {"name": "card", "source": "its card", "params": params, "cases": cases, **places}
+
+
+def _low(bars: dict[str, Any], day: int, low: float) -> dict[str, Any]:
+    """The case with one bar's low as the card writes it."""
+    bars["bars"][day][1] = low
+    return bars
+
+
+def _outside() -> dict[str, Any]:
+    """g2148: the card's bars, its control, and one outside day alone."""
+    days = [[100, 98, 99], [101, 97, 100], [102, 96, 101]]
+    later = [[103, 100, 102], [104, 101, 103], [105, 102, 104], [106, 103, 105]]
+    cases = [
+        {"bars": days + later, "wants": [0, 0, 1, 1, 1, 1, 0]},
+        {"bars": [*days[:2], [101, 96, 101]], "wants": [0, 0, 0]},
+        {"bars": [*days[:2], [102, 97, 101]], "wants": [0, 0, 0]},
+    ]
+    return _row("outside_run", {"entry": {"n": 2}, "stop": {"n": 4}}, cases)
+
+
+RISE = [100.0 + n for n in range(20)]  #: the card's D1 to D20: no five-day closing low anywhere
+
+
+def _quiet(gap: int) -> list[float]:
+    """A close at a five-day low, then `gap` sessions later another, above the ten-day average."""
+    climb = [110.0 + 2 * n for n in range(gap - 1)]
+    return [*RISE[:15], 105.0, *climb, climb[-1] - 7]
+
+
+def _fresh(held: int, params: dict[str, Any], cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """A row on the five-day low first made in ten days."""
+    return _row("fresh_low", {"entry": {"n": 5, "quiet": 10}, "stop": {"n": held}, **params}, cases)
+
+
+def _fresh_above() -> dict[str, Any]:
+    """g2151: the card's bars, its control at the average, and what pins the 5 and the 10."""
+    after = [116.0 + n for n in range(6)]
+    cases = [
+        _case([*RISE, 115.5, *after], 20, 5),
+        _case([*RISE, 115.0], None, 5),
+        _case([*RISE, 116.5], None, 5),
+        _case(_quiet(10), None, 5),
+        _case(_quiet(11), 26, 5),
+    ]
+    return _fresh(5, {"filter": {"n": 10}}, cases)
+
+
+def _fresh_alone() -> dict[str, Any]:
+    """g2152: the card's bars, the second low inside the trade ignored; a low 10 days before stops
+    a buy, one 11 days before does not."""
+    cases = [
+        _case([*RISE, 115.0, 114.0, 116.0, 117.0], 20, 2),
+        _case([*RISE, 116.5], None, 2),
+        _case(_quiet(10), None, 2),
+        _case(_quiet(11), 26, 2),
+    ]
+    for case in cases[2:]:
+        case["wants"][15:17] = [1, 1]  # the first low is a trade too, with no average asked
+    return _fresh(2, {}, cases)
+
+
+def _spiked(closes: list[float], day: int, to: float) -> list[float]:
+    """The closes with one made `to`, which moves an average that reaches it and nothing else."""
+    return [*closes[:day], to, *closes[day + 1 :]]
+
+
+def _turns() -> dict[str, Any]:
+    """g2156: 200 rising closes, a 20-day closing low, a lower low that closes up; its control."""
+    rise = [round(100 + n / 10, 1) for n in range(200)]
+    after = [117.5 + n / 10 for n in range(7)]
+    good, dip = [*rise, 117.0, 117.4], [*rise, 117.0, 116.9]
+    cases = [
+        _low(_case([*good, *after], 201, 6), 201, 116.0),
+        _low(_case(dip, None, 6), 201, 116.0),
+        _low(_case(good, None, 6), 201, 116.7),
+        _low(_case(_spiked(good, 181, 116.8), None, 6), 201, 116.0),
+        _low(_case(_spiked(good, 180, 116.8), 201, 6), 201, 116.0),
+        _low(_case(_spiked(good, 2, 9000.0), None, 6), 201, 116.0),
+        _low(_case(_spiked(good, 1, 9000.0), 201, 6), 201, 116.0),
+    ]
+    for case in cases:
+        case["bars"][200][:2] = [117.6, 116.7]
+    params = {"entry": {"n": 20}, "stop": {"n": 6}, "filter": {"n": 200}}
+    return _row("low_turns_up", params, cases)
+
+
+def _new_high() -> dict[str, Any]:
+    """g2067: the card's four days, its two controls, and what pins the 4."""
+
+    def days(low: float, close: float, before: tuple[float, ...] = ()) -> list[list[float]]:
+        first = [[110.0, n, n + 0.1] for n in before]
+        three = [[110.0, 99.0, 100.0], [110.0, 99.2, 100.4], [110.0, 99.1, 100.2]]
+        return [*first, *three, [110.0, low, close]]
+
+    after = [[110.0, 99.5, 100.0]] * 5
+    cases = [
+        {"bars": days(98.5, 100.6) + after, "wants": [0, 0, 0, 1, 1, 1, 1, 1, 0]},
+        {"bars": days(98.5, 100.3), "wants": [0] * 4},
+        {"bars": days(99.05, 100.6), "wants": [0] * 4},
+        {"bars": days(98.5, 100.6, (90.0,)), "wants": [0, 0, 0, 0, 1]},
+    ]
+    return _row("low_then_high", {"entry": {"n": 4}, "stop": {"n": 5}}, cases)
+
+
+def _after_rise() -> dict[str, Any]:
+    """g2147: five closes up to a 50-day closing high, then a down day; the card's controls."""
+    flat, up = [100.0] * 250, [101.0, 102.0, 103.0, 104.0, 105.0]
+    good = [*flat, *up, 104.5]
+    cases = [
+        _case([*good, *[104.6] * 11], 255, 10),
+        _case([*flat, *up[1:], 104.5], None, 10),
+        _case(_spiked(good, 205, 110.0), None, 10),
+        _case(_spiked(good, 204, 110.0), 255, 10),
+        _case([*flat, *up, 90.0], None, 10),
+        _case(_spiked(good, 56, 9000.0), None, 10),
+        _case(_spiked(good, 55, 9000.0), 255, 10),
+    ]
+    params = {"entry": {"n": 50, "run": 5}, "stop": {"n": 10}, "filter": {"n": 200}}
+    return _row("down_after_rise", params, cases)
+
+
+ROWS = {
+    "g2148": _outside,
+    "g2151": _fresh_above,
+    "g2152": _fresh_alone,
+    "g2156": _turns,
+    "g2067": _new_high,
+    "g2147": _after_rise,
+}
+
+
+def _moved(row: Mapping[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """The row with each of its numbers one step down, then one up, in turn."""
+    for place, settings in row["params"].items():
+        for name in settings:
+            for step in (-1, 1):
+                other = deepcopy(dict(row))
+                other["params"][place][name] += step
+                yield f"{place} {name} {step:+}", other
+
+
+@pytest.mark.parametrize("card", ROWS)
+def test_a_card_passes_its_own_made_up_test_and_no_number_of_it_can_move(card: str) -> None:
+    """The row is made only because the card's bars give the card's answer, and is refused with any
+    of its numbers a step away, so no setting is there unproved."""
+    row = ROWS[card]()
+    assert Spec.parse(row).entry in CARD_BLOCKS
+    for what, other in _moved(row):
+        with pytest.raises(ValueError, match=r"gives|outside"):
+            assert not Spec.parse(other), f"{card} stands with {what}"
