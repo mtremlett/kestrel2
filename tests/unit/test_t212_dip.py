@@ -58,17 +58,33 @@ def test_the_normal_dip_is_the_80th_percentile_and_a_day_that_broke_off_is_not_c
 
 
 def test_a_gap_up_is_an_open_five_per_cent_over_the_last_close_while_he_held() -> None:
-    found = gap_up(LINE, whole(LINE, _seen(), TODAY), SINCE)
-    assert found == Gap(TODAY, Decimal(100), Decimal(106), Decimal(110))
-    assert gap_up(LINE, whole(LINE, _seen("105"), TODAY), SINCE) is not None  #: 5% itself is one
-    assert gap_up(LINE, whole(LINE, _seen("104.9"), TODAY), SINCE) is None
-    assert gap_up(LINE, whole(LINE, _seen(), TODAY), TODAY) is None  #: bought that day
-    apart = [b for b in _seen() if b.start.date() != BEFORE[-1]]  #: a session between is missing
-    with pytest.raises(ValueError, match="gap up not known"):  #: never read as no gap
-        gap_up(LINE, whole(LINE, apart, TODAY), SINCE)
-    assert gap_up(LINE, whole(LINE, apart, TODAY), TODAY) is None  #: he did not hold it then
-    holed = [b for b in _seen("100") if b.start.date() != BEFORE[-3]]
-    assert gap_up(LINE, whole(LINE, holed, TODAY), SINCE) is None  #: an older hole ends the look
+    def gaps(seen: Sequence[Timed], since: date = SINCE) -> tuple[Gap | None, date | None]:
+        return gap_up(LINE, whole(LINE, seen, TODAY), since)
+
+    bought = BEFORE[5]  #: every session since is held beside the one before it
+    assert gaps(_seen(), bought) == (Gap(TODAY, Decimal(100), Decimal(106), Decimal(110)), None)
+    assert gaps(_seen("105"), bought)[0] is not None  #: 5% itself is one
+    assert gaps(_seen("104.9"), bought) == (None, None)
+    assert gaps(_seen(), TODAY) == (None, None)  #: bought that day
+
+
+def test_a_session_with_none_held_before_it_is_named_and_never_read_as_no_gap() -> None:
+    def gaps(seen: Sequence[Timed]) -> tuple[Gap | None, date | None]:
+        return gap_up(LINE, whole(LINE, seen, TODAY), BEFORE[5])
+
+    assert gaps([b for b in _seen() if b.start.date() == TODAY]) == (None, TODAY)
+    apart = [b for b in _seen() if b.start.date() != BEFORE[-1]]
+    assert gaps(apart) == (None, TODAY)
+    leap = BEFORE[-5]  #: a gap up both sides of which are held, then a session missing
+    raised = [
+        replace(b, open=b.open + 10, high=b.high + 10, low=b.low + 10, close=b.close + 10)
+        if b.start.date() >= leap
+        else b
+        for b in _seen("100")
+        if b.start.date() != BEFORE[-3]
+    ]
+    found, unknown = gaps(raised)
+    assert found is not None and found.day == leap and unknown == BEFORE[-2]
 
 
 def test_a_jump_that_may_be_a_split_is_in_doubt_until_the_line_records_it() -> None:
@@ -77,7 +93,10 @@ def test_a_jump_that_may_be_a_split_is_in_doubt_until_the_line_records_it() -> N
     assert _doubt(LINE, _seen("149", "149"), "149") == ""  #: under half as much again: a gap up
     third = str(Decimal(100) / APART)
     assert "a crash" in _doubt(LINE, _seen(third, third), third)
-    assert _doubt(LINE, _seen("34", "34"), "34") == ""  #: a fall short of a third keeps its stop
+    assert _doubt(LINE, _seen("40", "40"), "40") == ""  #: a fall short of a third keeps its stop
+    assert "a crash or a share split" in _doubt(LINE, _seen("50", "50"), "50")  #: but a half
+    within = [*_seen("100"), _at(TODAY, time(8, 30), "50", "50", "50", "50")]
+    assert _doubt(LINE, within, "50") == ""  #: no split comes within a session: his stop stands
     assert "a gap up or a share split" in _doubt(LINE, _seen(), "212")  #: the bars not yet in
     assert "a crash or a share split" in _doubt(LINE, _seen("10", "10"), "10")
     assert "your account" in _doubt(LINE, _seen(), "108", split=TODAY)
@@ -113,7 +132,12 @@ def test_a_doubt_ends_when_his_account_has_shown_no_split_for_some_days() -> Non
     later = AT + timedelta(days=6)
     assert one_unit(LINE, seen, Decimal(155), SINCE, TODAY, later)[1]  #: his account showed one
     kept, doubt = one_unit(LINE, _seen("1000", "1000"), Decimal(1000), SINCE, None, later)
-    assert doubt == "" and len(kept) == 1  #: ten times over is no market's move: another unit
+    assert doubt == "" and len(kept) == 61  #: his account settles it, whatever its size
+
+
+def test_a_split_in_his_account_stays_in_doubt_beside_the_record_of_another() -> None:
+    other = replace(LINE, splits=frozenset({(TODAY, Decimal(2))}))
+    assert "your account" in _doubt(other, _seen("200", "200"), "200", split=BEFORE[-6])
 
 
 def test_a_jump_from_before_he_bought_is_no_doubt_of_his() -> None:

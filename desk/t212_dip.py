@@ -23,6 +23,7 @@ DIP_LEAST = 10  #: fewer sessions than this measure no dip; under DIP_SESSIONS t
 HALF_HOUR = timedelta(minutes=30)
 GAP_UP = Decimal("0.05")  #: an open this share or more over the last close is a gap up (his 21 Dec)
 MAY_SPLIT = Decimal("1.5")  #: a rise this many times over may be a consolidation: DOUBT
+HALF, NEAR_HALF = Decimal("0.5"), Decimal("0.1")  #: two for one, within a tenth
 SAME_SPLIT = timedelta(days=5)  #: his account may show a recorded split some days off its date
 
 
@@ -70,52 +71,61 @@ def normal_dip(line: Line, days: dict[date, list[Timed]], today: date) -> tuple[
     return last[rank - 1], len(last)
 
 
-def gap_up(line: Line, days: dict[date, list[Timed]], since: date) -> Gap | None:
-    """The latest gap up of a session after the day he bought, None when there is none. A session
-    is compared with the whole one next before it: the newest with none held is refused, never
-    read as no gap, and an older one ends the look back."""
-    held = sorted(days)
-    for before, day in reversed(list(pairwise(held))):
+def gap_up(
+    line: Line, days: dict[date, list[Timed]], since: date
+) -> tuple[Gap | None, date | None]:
+    """The latest gap up that can be seen of a session after the day he bought, and the newest such
+    session, later than it, that could not be looked at: the one before it is not held whole. No
+    gap and no such day means there was none."""
+    held, unknown = sorted(days), None
+    for i, day in reversed(list(enumerate(held))):
         if day <= since:
-            return None
-        if len(venues.sessions(line.venue, before, day)) != 2:
-            if day == held[-1]:
-                raise ValueError(f"gap up not known: the session before {day} is not held whole")
-            return None
+            break
+        before = held[i - 1] if i else None
+        if before is None or len(venues.sessions(line.venue, before, day)) != 2:
+            unknown = unknown or day
+            continue
         close, opened = days[before][-1].close, days[day][0].open
         if opened >= close * (1 + GAP_UP):
-            high = max(b.high for d in held if d >= day for b in days[d])
-            return Gap(day, close, opened, high)
-    return None
+            high = max(b.high for d in held[i:] for b in days[d])
+            return Gap(day, close, opened, high), unknown
+    return None, unknown
+
+
+def _splits(times: Decimal, overnight: bool) -> bool:
+    """A price this many times its last may be a split: a rise of MAY_SPLIT, a fall of APART times,
+    or, from one session to the next, a fall to about a half, which two for one is."""
+    if overnight and abs(times - HALF) <= HALF * NEAR_HALF:
+        return True
+    return not 1 / Decimal(APART) < times < MAY_SPLIT
 
 
 def one_unit(
     line: Line, seen: Sequence[Timed], price: Decimal, since: date, split: date | None, at: datetime
 ) -> tuple[Sequence[Timed], str]:
     """The bars since the line's last split or change of unit, and why the desk is in DOUBT, "" when
-    it is not. A break the line records on its own days is known. One it does not, while he held, is
-    a doubt: a rise of MAY_SPLIT or a fall of APART times between two bars or from the last to the
-    price now, or a split seen in his account (`split`). A split and a gap up look alike, so no
-    instruction is given from either; but a split shows in his account within SAME_SPLIT, so a jump
-    older than that with none shown was real, and the doubt ends."""
+    it is not. A break the line records on its own days is known. While he held, a split seen in his
+    account (`split`) that the line does not record is a doubt; so, for SAME_SPLIT days, is a jump
+    that may be one (`_splits`), between two bars or from the last to the price now: a split and a
+    gap up look alike, so no instruction is given from either. A split shows in his account within
+    those days, so a jump older than them with none shown was real."""
     known = {day for day, _ in line.splits} | line.requoted
-    real, first, doubt = {day for day, _ in line.real_moves}, 0, ""
+    real, first, jump, shown = {day for day, _ in line.real_moves}, 0, "", ""
     if split and any(abs(split - day) <= SAME_SPLIT for day in known):
         split = None  #: the account's own day for a split the line records
-    ends = [(b.start.date(), b.open, b.close) for b in seen]
     today = venues.uk_time(at).date()
+    ends = [(b.start.date(), b.open, b.close) for b in seen]
     ends += [(today, price, price)] if seen else []
     for i, ((was, _, close), (day, opened, _)) in enumerate(pairwise(ends), 1):
-        marked = any(was < d <= day for d in known)
-        his = day > since or i == len(seen)  #: after he bought, the price now always so
-        if marked or was < (split or was) <= day:
-            first, doubt = i, "" if marked else f"a share split shows in your account on {split}"
-        elif (
-            not close / APART < opened < close * (APART if today - day > SAME_SPLIT else MAY_SPLIT)
-        ):
-            if day in real:
-                continue
+        if was < (split or was) <= day:
+            first, shown = i, f"a share split shows in your account on {split}"
+        if any(was < d <= day for d in known):
+            first, jump = i, ""
+        elif day in real or today - day > SAME_SPLIT:
+            continue
+        elif _splits(opened / close, was < day):
             move = "a gap up" if opened > close else "a crash"
             told = f"the price went to {opened / close:.2f} times its last on {day}: {move} or a"
-            first, doubt = i, f"{told} share split" if his and today - day <= SAME_SPLIT else ""
-    return seen[first:], doubt
+            his = day > since or i == len(seen)  #: after he bought, the price now always so
+            first, jump = i, f"{told} share split" if his else ""
+    return seen[first:], shown or jump
