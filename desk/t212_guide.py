@@ -8,10 +8,12 @@ No broker, no clock and no file is asked here."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
+from typing import TypeVar
 
 from desk import venues
 from desk.lines import Line
@@ -20,6 +22,7 @@ from desk.strategy_parts import ZERO
 from desk.t212_dip import GAP_UP, Gap, gap_up, normal_dip, one_unit, whole
 from desk.t212_track import Holding
 
+T = TypeVar("T")  #: what a measure gives
 STOP_STEP = Decimal("0.01")  #: a stop is raised, and a holding's part counted, in steps of 1%
 
 
@@ -194,6 +197,15 @@ def _crossed(now: Memory, seen: Sequence[Timed]) -> tuple[Timed, Decimal] | None
     return found
 
 
+def _known(missing: list[str], measure: Callable[[], T]) -> T | None:
+    """A measure, or None with why it is not known kept: what else is known is still told."""
+    try:
+        return measure()
+    except ValueError as err:  # reason: told to him by name, and the rest goes on
+        missing.append(str(err))
+        return None
+
+
 def guide(
     held: Holding,
     price: Decimal,
@@ -206,19 +218,17 @@ def guide(
 ) -> Guide:
     """A HOLDING'S GUIDANCE from its one-minute bars, his pending stops, the agreed stop of
     desk.t212_track when it is planned, and the look before."""
-    dip, sessions, gap, missing, doubt = None, 0, None, list[str](), was.doubt if was else ""
-    today = venues.uk_time(at).date()
+    today, missing = venues.uk_time(at).date(), list[str]()
     split = _split(held, price, was, today) if was else None
-    try:
-        if line is None:
-            raise ValueError("normal dip not known: not a line the desk keeps prices for")
+    dip, sessions, gap, doubt = None, 0, None, was.doubt if was else ""
+    if line is None:
+        missing.append("normal dip not known: not a line the desk keeps prices for")
+    else:
         if seen:  #: unread, a doubt stands
             seen, doubt = one_unit(line, seen, price, held.since, split, at)
         days = whole(line, seen, today)
-        gap = None if doubt else gap_up(line, days, held.since)
-        dip, sessions = normal_dip(line, days, today)
-    except ValueError as err:  # reason: told to him by name; his missing stop is told all the same
-        missing.append(str(err))
+        dip, sessions = _known(missing, partial(normal_dip, line, days, today)) or (None, 0)
+        gap = None if doubt else _known(missing, partial(gap_up, line, days, held.since))
     was = _carried(line, was, today, split) if was else None
     if doubt and was and was.cost:  #: nothing is forgotten, and nothing learnt, until it ends
         frozen = replace(was, doubt=doubt)

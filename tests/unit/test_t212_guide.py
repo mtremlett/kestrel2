@@ -190,6 +190,14 @@ def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -
     assert not _guide("92.6", _gapped(high="110.9"), _stop("92.4"), creep).hit  #: as told, 92.40
 
 
+def test_a_gap_up_not_known_never_hides_the_dip_or_the_other_way_round() -> None:
+    holed = [b for b in _gapped() if b.start.date() != BEFORE[-1]]
+    got = _guide(seen=holed, stops=_stop("107"))
+    assert got.tight and "gap up not known" in got.missing[0]
+    few = [b for b in _gapped() if b.start.date() > BEFORE[12]]
+    assert _guide(seen=few).sell == 5 and "dip not known" in _guide(seen=few).missing[0]
+
+
 def test_a_doubt_mutes_the_trail_and_does_not_forget_it() -> None:
     first = _guide(stops=_stop("80"))
     odd = _guide("160", stops=_stop("80"), was=first.memory, at=AT.replace(minute=3))
