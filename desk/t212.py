@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -205,17 +206,24 @@ class Client:
             )
         return self._names
 
+    def pending_kinds(self) -> Counter[str]:
+        """How many pending orders there are of each type and side, once every stop is read."""
+        answer = self._get(T212_PATHS[4])
+        _read(T212_PATHS[4], partial(_stops, answer))
+        return Counter(f"{row['type']} {'sell' if _sells(row) else 'buy'}" for row in answer)
+
     def stops(self) -> tuple[Stop, ...]:
         """Every pending order that sells at a stop."""
         answer = self._get(T212_PATHS[4])
-        return _read(
-            T212_PATHS[4],
-            lambda: tuple(
-                Stop(row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row["stopPrice"]))
-                for row in answer
-                if PENDING_KINDS[row["type"]] and _sells(row)
-            ),
-        )
+        return _read(T212_PATHS[4], partial(_stops, answer))
+
+
+def _stops(answer: Any) -> tuple[Stop, ...]:
+    return tuple(
+        Stop(row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row["stopPrice"]))
+        for row in answer
+        if PENDING_KINDS[row["type"]] and _sells(row)
+    )
 
 
 def _when(text: str) -> datetime:
