@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from desk import archive, backfill, bars, history_write, listing, quality, store_depth, venues
+from desk import store_turns as turns
 from desk.history import Got
 from desk.lines import Line
 from desk.spans import DAILY, EPOCH, FIVE, SPANS, Timed
@@ -43,6 +44,7 @@ class Want(NamedTuple):
     line: Line
     frame: str  #: 'roll' asks nothing: it builds the 1h, 4h and weeklies
     since: date | None  #: the first day to ask
+    kind: str = turns.NEWEST  #: the newest bars, or the older ones back to a source's depth
 
 
 @dataclass(frozen=True)
@@ -135,13 +137,12 @@ def owed(
         reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
         wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
         for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
-            name = "/".join(key)
-            rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
-            asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
-            if not rest and not asked and (frame == "roll" or day < last):
-                out.append(
-                    ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
-                )
+            name, of = "/".join(key), f"{'/'.join(key)}/{frame}"
+            rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, of))
+            ask = turns.OLDER if (kind, day, frame, since) in wants else turns.NEWEST
+            if not (rest or turns.taken(notes, ask, of, last)) and (frame == "roll" or day < last):
+                want = Want(given.known[key], frame, since, ask)
+                out.append(((tier, kind, -day.toordinal(), key[1]), want))
     return _in_turns(out)
 
 
@@ -192,9 +193,8 @@ def gentle(now: datetime, simcity: bool) -> str | None:
 
 def say(seen: Seen, given: Given, left: int) -> str:
     """The fresh figures in words: ours, the store's, what is left, lines with no bar."""
-    trade = given.tiers[0]
     never = sorted(f"{v}/{s}" for v, s in given.known if (v, s) not in seen)
-    own = [f for k, got in seen.items() if k in trade for _, f in got.values()]
+    own = [f for k, got in seen.items() if k in given.tiers[0] for _, f in got.values()]
     by = {sp: [got[sp][1] for got in seen.values() if sp in got] for sp in SEEN}
     store = ", ".join(f"{sp} {sum(f)} of {len(f)}" for sp, f in by.items())
     ours = f"{sum(own)} of {len(own)} of their spans fresh; whole store, fresh of held: {store}"
@@ -246,6 +246,7 @@ class Batch:
     units: Mapping[str, int]
     last: Mapping[Key, date]  #: each line's `reach`
     until: float  #: the clock's reading when the batch's time is out
+    wants: Sequence[Want]  #: what the batch was given to ask, each of its kind of ask
     sent: Counter[Any] = field(default_factory=Counter)  #: pages planned, by cell
     ended: list[str] = field(default_factory=list)
     wrote: set[Line] = field(default_factory=set)
@@ -317,17 +318,16 @@ class Batch:
         """What the broker refused or left empty, asked once of the archive for the line and span:
         its bars go in under their own source; a span it cannot reach, or refuses, is kept."""
         line, frame = page.cell.line, page.frame
-        name = f"{line.venue}/{line.symbol}/{frame}"
+        name = f"{line.venue}/{line.symbol}/{frame}/archive"
         first = (self.now - archive.SHORT_REACH[frame]).date()
         if (line, frame) in self.archived or self.spared or self.late():
             return
         self.archived.add((line, frame))
         if page.since < first:
-            why = f"it reaches back only to {first}"
-            _note(self.notes, "refused", f"{name}/archive", why, self.now)
+            _note(self.notes, "refused", name, f"it reaches back only to {first}", self.now)
         got = self.given.archive(line, frame)
         if isinstance(got, Refused):
-            _note(self.notes, "refused", f"{name}/archive", got.reason, self.now)
+            _note(self.notes, "refused", name, got.reason, self.now)
             self.spared = got.reason.startswith(archive.Refusing.__name__)  # no more asks
             return
 
@@ -335,9 +335,8 @@ class Batch:
             with bars.writing(self.home / bars.LIVE, bars.Source.BACKFILL) as round_:
                 return round_.timed(one, span, bits)
 
-        today = (self.now + timedelta(1)).date()
         new = [b for b in got if b.start.date() >= page.since]
-        self.put(page, new, 1, keep, (page.since, today), "archived")
+        self.put(page, new, 1, keep, (page.since, (self.now + timedelta(1)).date()), "archived")
 
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
@@ -357,13 +356,12 @@ class Batch:
         t["why"] = why or t["why"]
         if kind in ("empty", "refused"):  # kept by line and span with the reason and the date
             _note(self.notes, "refused", f"{line.venue}/{line.symbol}/{page.frame}", why, self.now)
-            if (
-                page.frame in archive.SHORT_REACH
-            ):  # what the broker cannot give is asked of the archive
+            if page.frame in archive.SHORT_REACH:  # what the broker cannot give, of the archive
                 self.from_archive(page)
         if t["done"] == self.sent[cell]:
             name = f"{line.venue}/{line.symbol}/{cell.span}"
-            self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
+            kinds = {w.kind for w in self.wants if (w.line, w.frame) == (line, cell.span)}
+            turns.mark(self.notes, kinds, name, self.last[line.venue, line.symbol])
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
@@ -378,7 +376,8 @@ class Batch:
             began, name = self.given.tick(), f"{line.venue}/{line.symbol}/roll"
             since = max(EPOCH, datetime.combine(day - timedelta(day.weekday()), time(), UTC))
             self.row["rolled"] += history_write.roll(self.home / bars.LIVE, line, self.now, since)
-            self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
+            kinds = {w.kind for w in self.wants if w.line == line}  # a roll's, or what wrote
+            turns.mark(self.notes, kinds, name, self.last[line.venue, line.symbol])
             if (took := self.took("slowest_roll", began, f"a roll of {line.symbol}")) > SLOW:
                 _note(self.notes, "quiet", name, f"its roll held the writer {took:.1f} s", self.now)
 
@@ -411,7 +410,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
     last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
-    b = Batch(given, home, now, notes, row, units, last, until)
+    b = Batch(given, home, now, notes, row, units, last, until, wants)
     b.sent.update(a.cell for a in asks)
     try:
         given.fetch(asks, b.answer, open_, b.late)
