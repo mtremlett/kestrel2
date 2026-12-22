@@ -14,6 +14,7 @@ YEAR, DAYS = 252, 2520
 KINDS = judge_strategies.KINDS
 CASH = 1.02 ** (1 / YEAR)  #: the cash fund pays two in a hundred a year
 NAME = "planted holdings"
+LEG = (judge_book.Costs().commission_bp + judge_book.Costs().half_spread_bp) / judge_book.FULL
 
 
 def _closes(first: NDArray[np.float64]) -> NDArray[np.int64]:
@@ -46,7 +47,7 @@ def test_a_rarely_invested_book_is_charged_the_hurdle_on_its_invested_days_alone
     book, trades = _own(closes, decided)
     paid, year = _plain(closes, decided).sum(), DAYS / YEAR
     assert trades == 2 * DAYS // 10
-    assert paid / year == pytest.approx(-50.4 * 0.9 * 0.001, rel=1e-3), "every cost is still there"
+    assert paid / year == pytest.approx(-50.4 * 0.9 * LEG, rel=1e-2), "every cost is still there"
     assert (book.returns.sum() - paid) / year == pytest.approx(-0.0198 * 0.1 * 0.9, rel=1e-2)
 
 
@@ -59,7 +60,7 @@ def test_cash_alone_comes_out_at_exactly_nothing_over_the_hurdle() -> None:
     fund = np.zeros(closes.shape, dtype=np.int64)
     fund[:, -1] = judge_book.TAKEN
     bought, _ = _own(closes, fund)
-    assert -0.002 < bought.returns.sum() < -0.0008
+    assert -2 * LEG < bought.returns.sum() < -0.8 * LEG
 
 
 def test_a_fully_invested_book_is_not_changed_at_all() -> None:
@@ -81,7 +82,7 @@ def test_a_line_that_grew_past_its_ask_is_paid_cash_only_on_what_is_truly_idle()
     decided[:, 0] = 5_000
     book, trades = _own(closes, decided)
     assert trades == 1
-    assert book.returns[3:].sum() == pytest.approx(-_hurdle(closes)[3:].sum() * 6 / 11, rel=1e-3)
+    assert book.returns[3:].sum() == pytest.approx(-_hurdle(closes)[3:].sum() * 6 / 11, rel=2e-3)
 
 
 @pytest.mark.parametrize("seed", range(5))

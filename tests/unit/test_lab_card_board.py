@@ -273,6 +273,8 @@ def test_every_row_and_every_setting_of_it_ever_run_is_a_try_and_an_exact_copy_i
     assert len(judge_catalogue_tries.tried()) == before + 1
     _write(cards, "g4", "SPY", "same_close", more='tried = ["n = 5", "n = 9"]')
     assert len(judge_catalogue_tries.tried()) == before + 3
+    _write(cards, "g4", "SPY", "same_close", more="tried = 6")
+    assert len(judge_catalogue_tries.tried()) == before + 7
 
 
 def test_no_ticket_ranking_or_london_figure_takes_a_card_for_one_of_the_old_rules(

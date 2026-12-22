@@ -80,9 +80,9 @@ def _luck_alone(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _edge() -> Grid:
-    """In the fund that truly rises, out one day in fifty so it trades."""
+    """In the fund that truly rises, out one day in a hundred so it trades."""
     decided = np.zeros((DAYS, judge_strategies.KINDS), dtype=np.int64)
-    decided[:, EDGE] = np.where(np.arange(DAYS) % 50 == 49, 0, judge_book.FULL)
+    decided[:, EDGE] = np.where(np.arange(DAYS) % 100 == 99, 0, judge_book.FULL)
     return decided
 
 
