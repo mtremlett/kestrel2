@@ -113,9 +113,10 @@ def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
 def alarms(
     rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past], seeds: str = ""
 ) -> tuple[str, ...]:
-    """What turns the night red beside the nights before: a night left with no verdict, a row
-    that is new or has doubled since the last night beside it. None on a first night."""
-    said = [f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None]
+    """What turns the night red beside the nights before: a row that is new or has doubled since
+    the last night beside it. None on a first night; a night that died is told, never red (his
+    22 Dec), so this night is judged on its own rows beside the last night that ended."""
+    said: list[str] = []
     same = beside(worlds, nights, seeds)
     before = same[-1].rows if same else {}
     for key, f in rows.items() if same else ():
@@ -148,7 +149,7 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
 
 def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
     """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
-    it so, and the next is red for it."""
+    it so, and the next names it in its words."""
     nights = past(root)
     keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, str(worlds))])
     return nights
@@ -164,7 +165,8 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     if left is None:  #: kept before it said: all its rows if red, but the lines left out by design
         left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
     again = tuple(k for k in night.rows if k in left and k not in risen)
-    night = replace(night, alarms=rose, again=again)
+    died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
+    night = replace(night, alarms=rose, again=again, died=died)
     verdict = "GREEN" if night.green else "RED"
     keep(
         root,
@@ -205,8 +207,9 @@ class Night:
     #: each world's days, in order: the clauses of a clean FIRST-LIGHT day each one held
     weeks: Mapping[int, tuple[frozenset[Clause], ...]]
     rows: Mapping[str, Finding]  #: every finding of the night, its count and first world
-    alarms: tuple[str, ...] = ()  #: the rows new or doubled since last night, and a missing verdict
+    alarms: tuple[str, ...] = ()  #: the rows new or doubled since the last night that ended
     again: tuple[str, ...] = ()  #: the rows an earlier red night left unexplained, seen again
+    died: tuple[str, ...] = ()  #: the night before, if it died with no verdict: told, never red
 
     @property
     def bare(self) -> tuple[str, ...]:
@@ -236,6 +239,7 @@ class Night:
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
         worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
+        worse += f" TOLD, NOT RED: {'; '.join(self.died)}." if self.died else ""
         if again := "; ".join(f"{k} ({self.rows[k].count})" for k in self.again):
             worse += f" STILL UNEXPLAINED since a red night, no rise and not cleared: {again}."
         return (
