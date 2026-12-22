@@ -91,13 +91,20 @@ def judged(world: World, marks: dict[str, float]) -> bool:
 WALK = Rung("walk", WALK_MARKS, judged, {f"settings-{k}": Settings(k) for k in ("none", "stretch")})
 
 
-def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
+def share(joined: judge_book.Book, days: int) -> float:
+    """How much of the whole book's luck figure the years walked can hold: the root of their part of
+    all the `days`, a figure growing as the root of its years."""
+    return float((joined.returns.size / days) ** 0.5)
+
+
+def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float, None, float]:
     """A strategy's own closes walked at its one setting: each year after the fifth held as the
-    strategy decides on the days before it, the years joined read at the rung's mark; the figure
-    (none if unread, or too few years) and the mark."""
+    strategy decides on the days before it, the years joined read at the rung's mark; as the final
+    judge takes them (`judge_final.Said`), the figure (none if unread, or too few years), the mark,
+    no size, and the years' `share`: with one setting this is luck's own question again."""
     years = len(h.closes) // YEAR
     if years <= OWN_YEARS:
-        return None, marks["mark"]
+        return None, marks["mark"], None, 1.0
     windows = tuple(
         judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR) for y in range(OWN_YEARS, years)
     )
@@ -109,14 +116,13 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
     got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs())
     said = judge_luck.read(got.joined, 0.0, len(got.steps), marks["mark"])
     stopped = too_good(got.joined)  #: too good to be true: never a pass or a trial
-    return (said.figure if isinstance(said, judge_luck.Read) and not stopped else None), marks[
-        "mark"
-    ]
+    figure = said.figure if isinstance(said, judge_luck.Read) and not stopped else None
+    return figure, marks["mark"], None, share(got.joined, len(h.closes))
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's holdings: its years not chosen on, joined, at the mark."""
-    figure, mark = read(h, marks)
+    figure, mark, *_ = read(h, marks)
     return figure is not None and figure >= mark
 
 

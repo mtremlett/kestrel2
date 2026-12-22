@@ -5,17 +5,40 @@ On trial (RB-382, his 21 Dec words in docs/DECISIONS.md) is a kept answer PAPER 
 alone refused, its luck figure at or over the strategy's own mark and short only of the one raised
 by how many rules were tried. A paper trial the walk or survival refused, or one short of its own
 mark, is told as before and gets no ticket. Both read an answer only from the ladder as it is now,
-its pass rates counted; no mark and no verdict is made here."""
+its pass rates counted; no mark and no verdict is made here.
+
+`open_last_year` is the one way past the seal on the last year of prices (RB-588): for a strategy
+that ladder passed, once, written down first."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
-from lab import judge_catalogue, judge_counted, judge_final, judge_results, judge_rung_luck
+from lab import (
+    history_bars,
+    judge_catalogue,
+    judge_counted,
+    judge_final,
+    judge_results,
+    judge_rung_luck,
+    ladder,
+)
 
 OWN_MARK = dict(judge_rung_luck.LUCK.marks)["mark"]  #: luck's mark for one rule judged alone
+OPENED = Path("judge", "opened")  #: a file a strategy whose last year was opened, under the data
+
+
+class VaultSeen(ValueError):
+    """A strategy's second look at the sealed last year, refused by name."""
+
+
+class NotEarned(ValueError):
+    """The last year asked for a strategy the ladder as it is now has not passed."""
 
 
 def sound(data: Path) -> dict[str, dict[str, Any]]:
@@ -58,3 +81,29 @@ def on_trial(data: Path) -> tuple[str, ...]:
     """The strategies on paper trial by their own merit: one share a line."""
     trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
     return tuple(name for name, row in trial.items() if _own_merit(row["rungs"]))
+
+
+def open_last_year(data: Path, strategy: str, at: datetime) -> history_bars.Daily:
+    """The prices with their last year, for one strategy's one run. Its name, the day, the ladder's
+    code mark and the days opened are written, in a file only one run can make, before the door is
+    given, so a run that dies has spent it: a second asking, under any code, raises `VaultSeen`."""
+    path = data / OPENED / f"{quote(strategy, safe=' ')}.json"
+    if path.exists():
+        raise VaultSeen(_seen(strategy, path))
+    if strategy not in passed(data):
+        raise NotEarned(f"{strategy}: the ladder as it is now has not passed it, counted")
+    first, code = history_bars.SEALED_TO + timedelta(1), judge_counted.mark()
+    row = {"strategy": strategy, "opened": at.isoformat(), "code": code}
+    row |= {"from": first.isoformat(), "to": ladder.END.isoformat()}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as out:
+            out.write(json.dumps(row) + "\n")
+    except FileExistsError as beaten:  #: another run opened it since it was looked for
+        raise VaultSeen(_seen(strategy, path)) from beaten
+    return history_bars.Daily(history_bars.database(data))
+
+
+def _seen(strategy: str, path: Path) -> str:
+    said = path.read_text(encoding="utf-8").strip()  # bounded: one row, written once
+    return f"{strategy}: its last year was opened once already: {said}"

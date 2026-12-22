@@ -1,7 +1,9 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
-from datetime import timedelta
+import json
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -15,9 +17,12 @@ from lab import (
     judge,
     judge_book,
     judge_costs,
+    judge_counted,
     judge_crash,
     judge_final,
+    judge_results,
     judge_rung_survival,
+    judge_trial,
     ladder,
     universe,
 )
@@ -188,6 +193,36 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
         assert got.verdict is Verdict.REFUSED and got.refused == (walk,)
     market = {**base, walk: Said(False, 2.5, 3.16), judge_final.MARKET: Said(False)}
     assert final(names, market).verdict is Verdict.REFUSED
+
+
+def test_paper_asks_luck_once_and_real_money_still_asks_every_rung() -> None:
+    """RB-631 with RB-502: for paper luck is asked at 2.0, the walk of a rule with one setting at
+    that same 2.0 for the years it walked and no second mark, and survival only for a size; each is
+    still named, none is ever a pass, and any other rung's refusal is still a refusal."""
+    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
+    base = {n: Said(True) for n in names}
+    base["luck"], base["survival"] = Said(False, 2.0, 3.16), Said(False, 2.0, 4.1, 0.2)
+    share, trial = (20 / 25) ** 0.5, Verdict.PAPER_TRIAL
+    walked = Said(False, 2 * share, 3.16, share=share)
+    near = ("luck", "survival", "walk")
+    assert final(names, {**base, "walk": walked}) == (trial, near, 0.2)
+    for weak in (
+        {"luck": Said(False, 1.99, 3.16)},
+        {"walk": walked._replace(figure=2 * share - 0.01)},
+        {"walk": walked._replace(share=1.0)},  #: a walk that chose among settings keeps its own
+        {"survival": Said(False, 3.0, 4.1)},
+        *({n: Said(False)} for n in ("crash", "costs", "market")),
+    ):
+        got = final(names, {**base, "walk": walked, **weak})
+        assert got.verdict is Verdict.REFUSED and set(near) <= set(got.refused), weak
+    for one in near:  #: real money: one rung short of its unchanged mark is never a pass
+        passed = {n: Said(True, size=0.2) for n in names}
+        assert final(names, passed).verdict is Verdict.PASSED
+        short = {**base, "walk": walked}[one]
+        assert final(names, {**passed, one: short}) == (trial, (one,), 0.2)
+    ride = judge_final.walk_of(judge_final.riding(0, 25))
+    planted = judge_final.walk_of(judge_final.crashed(0, 1.0)[0])
+    assert (ride.mark, ride.share, planted.share) == (3.16, pytest.approx(share), 1.0)
     told = judge_final.walk_of(judge_final.crashed(0, 1.0, judge_final.SHORT_YEARS)[0])
     assert told.figure is not None and told.mark is not None and told.mark >= 3.16
 
@@ -197,7 +232,7 @@ def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_giv
 ):
     """At a true 0.7, a book the walk alone refuses in range, and one survival and the walk refuse
     in range, are each the paper trial; survival's figure reaches its mark exactly when it passes;
-    under 2, or with no figure (no size), it is refused by name; no edge in 200 reaches a trial."""
+    with no size it is refused by name; no edge in 200 reaches a trial."""
     trial = judge_final.Verdict.PAPER_TRIAL
     assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
     assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)
@@ -211,7 +246,7 @@ def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_giv
     base = {n: Said(True) for n in names}
     for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
         got = final(names, {**base, "survival": weak})
-        assert got.verdict is (trial if weak.figure == 2.5 else Verdict.REFUSED)
+        assert got.verdict is (trial if weak.size else Verdict.REFUSED)
         assert got.refused == ("survival",)
     assert not any(judge_final.answer_on_one_market(s, 0.0).verdict is trial for s in range(200))
 
@@ -242,21 +277,52 @@ def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() ->
 
 
 def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_path: Path) -> None:
-    """A year of vault is planted: a sealed search is refused those days, the final judge reads
-    them once for a rule, and its second read is refused by name."""
-    line, close = universe.UNIVERSE[0], Decimal(10)
-    days = [ladder.END - timedelta(n) for n in range(800, -1, -1)]
+    """The last year of made-up bars, some past the window's end: a sealed door never gives one, on
+    one date for every line; it is opened for a strategy the ladder as it is now passed, once, the
+    day and the code written before a bar is given; a second time is refused by name, under any
+    code and whatever has been kept since."""
+    one, two = universe.UNIVERSE[:2]
+    close, at = Decimal(10), datetime(2026, 12, 22, tzinfo=UTC)
+    days = [ladder.END - timedelta(n) for n in range(800, -31, -1)]
     with bars.writing(tmp_path / bars.LIVE) as opened:
-        opened.days(line, [Bar(d, close, close, close, close, 0) for d in days])
-    search = history_bars.reader(tmp_path, sealed=True)
-    assert max(b.day for b in search(line)) == days[-1] - history_bars.VAULT
+        for line, its in ((one, days), (two, days[:700])):  #: the second line ended early
+            opened.days(line, [Bar(d, close, close, close, close, 0) for d in its])
+    judging, sealed_to = history_bars.reader(tmp_path, sealed=True), history_bars.SEALED_TO
+    assert sealed_to == ladder.END - history_bars.VAULT
+    assert isinstance(judging, history_bars.Daily)
+    for line in (one, two):
+        assert judging(line)[-1].day == judging.traded(line)[-1].day == sealed_to
     with pytest.raises(ValueError, match="sealed"):
         history_bars.reader(tmp_path, bars.FIVE, sealed=True)
-    vault = judge_final.Vault(history_bars.Daily(history_bars.database(tmp_path)))
-    got = vault.read("rule", line)
-    assert got and min(b.day for b in got) > days[-1] - history_bars.VAULT
-    with pytest.raises(judge_final.VaultSeen, match="rule"):
-        vault.read("rule", line)
+
+    def kept(verdict: Verdict, code: str) -> None:
+        judge_final.record(tmp_path, "a rule", judge_final.Final(verdict, (), 0.3), {}, at)
+        judge_results.keep(tmp_path, "a rule", verdict.value, {}, at.date(), code)
+
+    look, mark = partial(judge_trial.open_last_year, tmp_path, "a rule", at), judge_counted.mark()
+    refused = (Verdict.PASSED, mark, ("red",)), (Verdict.PASSED, "old", ())
+    for verdict, code, faults in (*refused, (Verdict.PAPER_TRIAL, mark, ())):
+        judge_counted.keep(tmp_path, mark, {}, faults, at)
+        kept(verdict, code)
+        with pytest.raises(judge_trial.NotEarned, match="a rule"):
+            look()
+    assert not (tmp_path / judge_trial.OPENED).exists()
+    kept(Verdict.PASSED, mark)
+    door = look()
+    (written,) = (tmp_path / judge_trial.OPENED).iterdir()
+    assert json.loads(written.read_text(encoding="utf-8")) == {
+        "strategy": "a rule",
+        "opened": at.isoformat(),
+        "code": mark,
+        "from": (sealed_to + timedelta(1)).isoformat(),
+        "to": ladder.END.isoformat(),
+    }
+    assert door(one)[-1].day == ladder.END
+    with pytest.raises(judge_trial.VaultSeen, match=f"a rule.*2026-12-22.*{mark}"):
+        look()
+    kept(Verdict.REFUSED, "newer")
+    with pytest.raises(judge_trial.VaultSeen, match="a rule"):
+        look()
 
 
 def _one_stretch(seed: int) -> PlantedMarket:
