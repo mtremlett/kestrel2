@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from desk import audit, bars, collector, listing
+from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import Bar
@@ -177,3 +178,20 @@ def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_o
     audit._audited(store, "LSE", "ZZZZ", bars.DAILY)
     assert [(x.symbol, x.leverage) for x in judged] == [("3AMD", 3), ("ZZZZ", 1)]
     assert judged[0] is studied
+
+
+def test_an_audit_refused_by_a_held_database_names_its_holder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root-blocker row 357: the store audit's own 'database is locked' named no holder (21 Dec)."""
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR):
+        pass  # both databases exist
+    monkeypatch.setattr(audit, "WAIT", 0.2)
+    held = tmp_path / bars.LIVE
+    held.with_name(held.name + ".holder").write_text("pid 4242 job greenkeeper source ibkr")
+    with closing(sqlite3.connect(held, isolation_level=None)) as writer:
+        writer.execute("PRAGMA locking_mode = EXCLUSIVE")
+        writer.execute("BEGIN EXCLUSIVE")
+        writer.execute("DELETE FROM held")
+        with pytest.raises(StoreWait, match="pid 4242 job greenkeeper"):
+            audit.audit(held)
