@@ -151,7 +151,9 @@ class Each:
         if at + 1 < self.months:
             return ()
         mean = ends[at + 1 - self.months : at + 1].mean(axis=0)
-        over = zip(lines, ends[at] > mean, np.isclose(ends[at], mean, rtol=1e-12), strict=True)
+        over = zip(
+            lines, ends[at] > mean, np.isclose(ends[at], mean, rtol=1e-12, atol=0), strict=True
+        )
         return tuple(fund for fund, up, tie in over if (fund in now if tie else up))
 
 
@@ -282,7 +284,19 @@ class Row:
 
     def asked(self, bars: Sequence[Sequence[Bar]], days: tuple[date, ...]) -> Closes:
         """`decide`, from the bars of the funds read: a daily rule is shown every bar of its own
-        line from the line's first; any other the closes, not a figure before a fund's first day."""
+        line from the line's first; any other the closes, not a figure before a fund's first day. A
+        fund with no bar on one of the days since its first, or ending before they do, is refused
+        by date: read as no wish, it would sell what is held and buy it back unsaid."""
+        if len(bars) != len(self.reads):
+            raise ValueError(f"{self.name}: {len(bars)} lists of bars for {list(self.reads)}")
+        for fund, held in zip(self.reads, bars, strict=True):
+            has = {bar.day for bar in held}
+            if lacking := [
+                day for day in days if day not in has and (not held or day > held[0].day)
+            ]:
+                raise ValueError(
+                    f"{self.name}: {fund} has no bar on {lacking[0]}, {len(lacking)} in all"
+                )
         if self.rule is None:
             at = {day: n for n, day in enumerate(days)}
             closes = np.full((len(days), len(bars)), np.nan)

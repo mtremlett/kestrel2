@@ -195,3 +195,21 @@ def test_a_window_may_count_the_sessions_held_and_not_those_planned() -> None:
 def test_the_cards_own_blocks_are_in_the_one_list_a_row_may_name() -> None:
     """A part written for a card is of no use while the spec book cannot find it."""
     assert {"fresh_low", "outside_run", "low_turns_up"} <= set(BLOCKS)
+
+
+@pytest.mark.parametrize("card", [DOUBLE_7, EACH])
+def test_a_day_a_line_has_no_bar_for_is_refused_by_date_and_never_read_as_be_flat(
+    card: dict[str, Any],
+) -> None:
+    """A hole, or a line that ends before the days do, would sell what is held and buy it back in
+    silence. Before a line's first bar there is nothing to hold; a list too few is no answer."""
+    row = Row.parse("two", {**card, "lines": ["SPY", "IEF"]})
+    bars = _bars([100.0 + n % 9 for n in range(210)])
+    days = tuple(bar.day for bar in bars)
+    assert row.asked([bars, bars[5:]], days).shape == (210, 2)
+    for held, lacking in ((bars[:50] + bars[51:], days[50]), (bars[:-1], days[-1])):
+        with pytest.raises(ValueError, match=f"two: IEF has no bar on {lacking}"):
+            row.asked([bars, held], days)
+    for wrong in ([bars], [bars] * 3, [bars, []]):
+        with pytest.raises(ValueError, match="two: "):
+            row.asked(wrong, days)
