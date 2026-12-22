@@ -5,13 +5,14 @@ from __future__ import annotations
 
 from dataclasses import astuple
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 
-from desk import book, book_parts, day, halt, restop, venues
+from desk import book, book_parts, day, halt, restop, simcity_fills, venues
+from desk.bars_form import PLACES
 from desk.broker import Disconnected, Fill, Pretend
 from desk.halt import Blocker
 from desk.lines import Line
@@ -454,3 +455,30 @@ def test_a_three_for_two_split_leaves_the_nine_shares_the_broker_holds_never_eig
     held = {"d-rule-1": ("A", 6, Decimal(9), DAYS[0])}
     now = restop._split_held(Path(), Mock(), {}, held, {"A": line}, bars, Mock())
     assert now["d-rule-1"][1] == 9
+
+
+def test_the_desks_trail_is_the_one_unrounded_trail_floored_onto_the_grid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """money-trail-one-unrounded-sum (pattern 8's twin of 22 Dec): the trail before the price grid
+    is one sum, `restop.trailed`; the desk's chandelier is that sum floored onto the grid, and the
+    replay of a trail raised before trails kept the grid reads the same sum, typing none itself."""
+    days = venues.sessions("LSE", date(2025, 1, 6), date(2025, 2, 28))[:23]
+    line = Line("A", "LSE", "GBP", 1)
+    flat = [Bar(on, *(Decimal(10),) * 4, 10**7) for on in days[:22]]
+    up = [*flat, Bar(days[22], Decimal(10), Decimal(11), Decimal(10), Decimal(11), 10**7)]
+    buy = Fill("x-1", "d-rule-1", "A", 5, Decimal(10), days[0])
+    before = date(2026, 12, 7)  #: the day before trails kept the price grid
+    rules = simcity_fills.Rules(lock=date.max, grid=date(2026, 12, 8))
+    whole = restop.trailed(line, up, days[0])
+    assert whole is not None
+    assert Decimal("10.8636") < whole < Decimal("10.8637"), "11 less 3 x a range of 1 in 22"
+    assert restop.chandelier(line, up, days[0]) == whole.quantize(PLACES, ROUND_FLOOR)
+    assert simcity_fills._levels(buy, line, up, before, Decimal(9), rules) == [whole]
+    planted = Decimal("10.90001")  #: a sum only the one home can have given
+    monkeypatch.setattr(restop, "trailed", lambda *_: planted)
+    assert restop.chandelier(line, up, days[0]) == Decimal("10.9000"), "the desk floors that sum"
+    assert simcity_fills._levels(buy, line, up, before, Decimal(9), rules) == [planted]
+    assert simcity_fills._levels(buy, line, up, date(2026, 12, 8), Decimal(9), rules) == [
+        Decimal("10.9000")
+    ], "from the grid's day the replay reads the desk's floored trail"
