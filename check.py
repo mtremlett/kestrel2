@@ -4,8 +4,9 @@
     python check.py           everything (the gate for a merge)
     python check.py --fast    format, lint and the guards only, for a commit hook
     python check.py --scenes  the north-star scenes alone, in plain English
-    python check.py --changed the fast check, then only the unit tests of the modules
-                              changed against origin/main: a lane's inner loop, in seconds
+    python check.py --changed the changed files put in format, the fast check, then only the
+                              unit tests of the modules changed against origin/main, ended at
+                              the first red: a lane's inner loop, in seconds
     python check.py --ship "<title>" --claim <path or glob> ...
                               --changed, then commit the changed paths, push and open the
                               pull request, Claim, title, Ticks (--ticks <id>, or
@@ -26,6 +27,7 @@ import argparse
 import ast
 import contextlib
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -124,27 +126,77 @@ PASSED = Path(tempfile.gettempdir()) / "kestrel2-unit-passed.json"
 SHARED = ["tests/unit/conftest.py", "pyproject.toml"]  #: read by every unit file
 
 
-def _reads(path: str) -> list[str]:
-    """A file and every desk/ or lab/ module it imports, through the modules they import."""
-    seen, todo = dict[str, None](), [path]
-    while todo:
-        if (name := todo.pop()) in seen or not (ROOT / name).is_file():
-            continue
-        seen[name] = None
-        for node in ast.walk(ast.parse((ROOT / name).read_text(encoding="utf-8"))):
+#: each file's desk/ and lab/ imports under the hash of its bytes, kept outside the checkout: to
+#: parse 384 test files and all they import took 25 s of every local check
+IMPORTS = Path(tempfile.gettempdir()) / "kestrel2-imports.json"
+_KNOWN: dict[str, list[str]] = {}
+
+
+@functools.cache
+def _sha(file: Path, _stamp: tuple[int, int]) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def _hash(file: Path) -> str:
+    """The hash of a file's bytes, read once for each state of it."""
+    state = file.stat()
+    return _sha(file, (state.st_mtime_ns, state.st_size))
+
+
+def _imports(file: Path) -> list[str]:
+    """The desk/ and lab/ modules one file imports, as paths; parsed once for the same bytes."""
+    if not _KNOWN and IMPORTS.is_file():
+        with contextlib.suppress(OSError, ValueError):
+            _KNOWN.update(json.loads(IMPORTS.read_text(encoding="utf-8")))
+    if (name := _hash(file)) not in _KNOWN:
+        found: list[str] = []
+        for node in ast.walk(ast.parse(file.read_bytes())):
             mods = [a.name for a in node.names] if isinstance(node, ast.Import) else []
             if isinstance(node, ast.ImportFrom) and node.module:
                 mods = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
-            todo += [f"{m.replace('.', '/')}.py" for m in mods if m.split(".")[0] in PACKAGES]
+            found += [f"{m.replace('.', '/')}.py" for m in mods if m.split(".")[0] in PACKAGES]
+        _KNOWN[name] = found
+    return _KNOWN[name]
+
+
+def _keep_imports() -> None:
+    """Whole or not at all: two checks on one PC may write it at once."""
+    part = IMPORTS.with_suffix(f".{os.getpid()}")
+    with contextlib.suppress(OSError):
+        part.write_text(json.dumps(_KNOWN), encoding="utf-8")
+        part.replace(IMPORTS)
+
+
+Seen = dict[str, tuple[str, list[str]]]  #: a file -> its hash and imports, for one look alone
+
+
+def _look(name: str, looked: Seen) -> tuple[str, list[str]]:
+    """A file's hash and what it imports, asked of the disk once a look; none for a file gone."""
+    if name not in looked:
+        file = ROOT / name
+        looked[name] = (_hash(file), _imports(file)) if file.is_file() else ("", [])
+    return looked[name]
+
+
+def _reads(path: str, looked: Seen | None = None) -> list[str]:
+    """A file and every desk/ or lab/ module it imports, through the modules they import."""
+    looked = {} if looked is None else looked
+    seen, todo = dict[str, None](), [path]
+    while todo:
+        if (name := todo.pop()) in seen or not _look(name, looked)[0]:
+            continue
+        seen[name] = None
+        todo += _look(name, looked)[1]
     return sorted(seen)
 
 
-def key(path: str) -> str:
+def key(path: str, looked: Seen | None = None) -> str:
     """The fingerprint of a unit file: its text, all it imports, the shared setup and settings."""
-    digest = hashlib.sha256()
-    for name in [*_reads(path), *SHARED]:
-        text = (ROOT / name).read_bytes() if (ROOT / name).is_file() else b""
-        digest.update(f"{name}\0".encode() + text + b"\0")
+    looked, digest = {} if looked is None else looked, hashlib.sha256()
+    for name in [*_reads(path, looked), *SHARED]:
+        file = ROOT / name  #: a shared file may be no Python file, so its imports are not asked
+        text = looked[name][0] if name in looked else _hash(file) if file.is_file() else ""
+        digest.update(f"{name}\0{text}\0".encode())
     return digest.hexdigest()
 
 
@@ -158,18 +210,140 @@ def keep(report: Path, kept: dict[str, str]) -> dict[str, str]:
         name = "/".join(parts[: at + 1]) + ".py"
         passed[name] = passed.get(name, True) and not len(case)
     kept = {f: k for f, k in kept.items() if passed.get(f, True)}
-    return kept | {f: key(f) for f, ok in passed.items() if ok and (ROOT / f).is_file()}
+    looked: Seen = {}
+    return kept | {f: key(f, looked) for f, ok in passed.items() if ok and (ROOT / f).is_file()}
 
 
 def _kept() -> dict[str, str]:
     return dict(json.loads(PASSED.read_text(encoding="utf-8"))) if PASSED.is_file() else {}
 
 
+#: main's own measured seconds of tests one local check runs: those named for the change, and
+#: those that only read it through their imports
+NAMED_SECONDS, READ_SECONDS = 60.0, 30.0
+START_SECONDS = 0.5  #: what a file costs before its first test, which no measured second shows
+SECONDS = Path(tempfile.gettempdir()) / "kestrel2-main-seconds.json"  #: main's, kept for a day
+
+
+def main_seconds() -> dict[str, float]:
+    """Main's own measured seconds per unit file, as last fetched; {} before the first, and each
+    file then weighs its size."""
+    return dict(json.loads(SECONDS.read_text(encoding="utf-8"))) if SECONDS.is_file() else {}
+
+
+def fetch_seconds() -> None:
+    """Main's seconds as GitHub's last green run wrote them, fetched once a day; GitHub not
+    answering leaves what is here."""
+    if SECONDS.is_file() and time.time() - SECONDS.stat().st_mtime < 86400:
+        return
+    seen: dict[str, float] = {}
+    said = ["run", "list", "--workflow", "check", "--branch", "main", "--event", "push"]
+    said += ["--status", "success", "--limit", "1", "--json", "databaseId"]
+    with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError, LookupError):
+        found = subprocess.run(["gh", *said], cwd=ROOT, capture_output=True, text=True, timeout=30)  # noqa: S603, S607, PLW1510
+        with tempfile.TemporaryDirectory(prefix="main-seconds-") as made:
+            number = str(json.loads(found.stdout)[0]["databaseId"])
+            get = ["gh", "run", "download", number, "--pattern", "unit-seconds-*", "--dir", made]
+            subprocess.run(get, cwd=ROOT, capture_output=True, timeout=60, check=True)  # noqa: S603
+            for path in Path(made).rglob("*.json"):
+                for name, took in json.loads(path.read_text(encoding="utf-8")).items():
+                    if "::" not in name:
+                        seen[name] = seen.get(name, 0.0) + float(took)
+        SECONDS.write_text(json.dumps(seen), encoding="utf-8")
+
+
+def readers(code: set[str]) -> set[str]:
+    """Every test file, unit or scene, that imports one of these modules, itself or through the
+    modules it imports: the imports walked backwards from the change, each file read once."""
+    by: dict[str, set[str]] = {}
+    for folder in (*PACKAGES, UNIT_DIR, "tests/scenes"):
+        for file in (ROOT / folder).glob("*.py"):
+            for module in _imports(file):
+                by.setdefault(module, set()).add(file.relative_to(ROOT).as_posix())
+    _keep_imports()
+    seen, todo = set[str](), list(code)
+    while todo:
+        new = by.get(todo.pop(), set()) - seen
+        seen |= new
+        todo += new
+    return {f for f in seen if f.startswith("tests/") and Path(f).name.startswith("test_")}
+
+
+def family(code: set[str]) -> set[str]:
+    """The unit test files of the changed modules' families that read them: a family is the first
+    word of a module's name, so store_parts brings test_store_shelf and not the whole desk."""
+    words = {f"{PACKAGES.get(Path(p).parent.as_posix())}{Path(p).stem.split('_')[0]}" for p in code}
+    return {f for f in readers(code) for w in words if f"{Path(f).stem}_".startswith(f"{w}_")}
+
+
+def reached(paths: list[str], seconds: dict[str, float]) -> tuple[list[str], list[str]]:
+    """What a local check runs of the unit tests, and what it leaves to GitHub (RB-549): those
+    changed_tests names, then those of the change's family that read it through their imports.
+    3 of the 9 heads approved and then red on 22 Dec failed a unit test, 2 of them one no name
+    led to (#6603, #6619); every reader of a hub module was 188 files and twice the wait. Each
+    cheapest first by main's own seconds, up to NAMED_SECONDS and READ_SECONDS. A test file the
+    change itself touches is always run, whole when it fits, else its new tests."""
+    named, code = changed_tests(paths), {p for p in paths if p.split("/")[0] in PACKAGES}
+    asked = {f for f in {*named, *family(code)} if f.startswith(UNIT_DIR)}
+
+    def cost(name: str) -> float:
+        measured = seconds.get(Path(name).name, (ROOT / name).stat().st_size / 20_000)
+        return START_SECONDS + measured
+
+    run, left = list[str](), list[str]()
+    room = {True: NAMED_SECONDS, False: READ_SECONDS}
+    for name in sorted(asked, key=lambda f: (f not in paths, f not in named, cost(f), f)):
+        if cost(name) <= room[name in named]:
+            run.append(name)
+            room[name in named] -= cost(name)
+        else:
+            left.append(name)
+    for name in [f for f in left if f in paths]:
+        run += new_tests([name], _git("merge-base", "origin/main", "HEAD")[0])
+    return run, left
+
+
+def new_tests(paths: list[str], base: str) -> list[str]:
+    """Each unit test this change adds or rewrites, as file::name: a test_ function whose text is
+    not in the same file at `base`."""
+    found = []
+    for path in (p for p in paths if re.fullmatch(rf"{UNIT_DIR}/test_\w+\.py", p)):
+        if not (ROOT / path).is_file():
+            continue
+        show = ["git", "show", f"{base}:{path}"]
+        before = subprocess.run(show, cwd=ROOT, capture_output=True, encoding="utf-8", check=False)  # noqa: S603
+        was = {ast.dump(n) for n in ast.parse(before.stdout).body} if not before.returncode else {}
+        found += [
+            f"{path}::{node.name}"
+            for node in ast.parse((ROOT / path).read_text(encoding="utf-8")).body
+            if isinstance(node, ast.FunctionDef)
+            and node.name.startswith("test_")
+            and ast.dump(node) not in was
+        ]
+    return found
+
+
 def changed_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[Step]:
-    """--changed: the fast check, then the unit tests of the changed paths, when there are any,
-    less each file kept as passed whose reads are unchanged (GitHub runs every one)."""
-    tests = [t for t in changed_tests(paths) if not kept or kept.get(t) != key(t)]
+    """--changed: the fast check, then the unit tests the changed paths reach, when there are
+    any, less each file kept as passed whose reads are unchanged (GitHub runs every one)."""
+    run, left = reached(paths, main_seconds())
+    if left:
+        print(f"left to GitHub, too long for here: {', '.join(Path(f).name for f in left)}")
+    looked: Seen = {}
+    tests = [t for t in run if not kept or kept.get(t) != key(t, looked)]
     return [*FAST, *([("unit", [*CHANGED_UNIT, *tests])] if tests else [])]
+
+
+def ship_steps(paths: list[str], kept: dict[str, str] | None = None) -> list[Step]:
+    """--ship: --changed, then GitHub's types step for a change of any Python file, and the scenes
+    for one of a module they reach: each of the two was red on GitHub for a head approved on
+    22 Dec (#6667, #6698), and neither was run here."""
+    steps, code = changed_steps(paths, kept), [p for p in paths if p.endswith(".py")]
+    if code:
+        steps.insert(len(FAST), next(s for s in FULL if s[0] == "types"))
+    if any(f.startswith("tests/scenes/") for f in {*code, *readers(set(code))}):
+        steps.append(next(s for s in FULL if s[0] == "scenes"))
+    return steps
 
 
 def outside(paths: list[str], claim: list[str]) -> list[str]:
@@ -185,12 +359,15 @@ def ship(
     check: Callable[[list[Step]], int],
     do: Callable[[list[str]], object],
     branch: str,
+    proof: Callable[[list[str]], list[str]] = lambda _: [],
 ) -> int:
     """ONE COMMAND TO SHIP: refused, with nothing done, when a changed path is outside the Claim,
     the session's text has no `Ticks:` line (a landing could tick nothing), or the --changed
     check is red; else the changed paths alone are committed, pushed with their errors shown,
     and the pull request opened with its Claim line first, then the session's own text (Ticks,
-    Status, Scoreboard, Decisions). No label: the runner arms a lane's pull request."""
+    Status, Scoreboard, Decisions). `proof` runs last before the commit: a change whose new tests
+    all pass on main's code is refused there (seen_failing). No label: the runner arms a lane's
+    pull request."""
     if stray := outside(paths, claim):
         print(f"\nSHIP REFUSED: outside the Claim: {', '.join(stray)}")
         return 1
@@ -198,15 +375,55 @@ def ship(
     if not any(x.startswith("Ticks:") for x in lines):
         print("\nSHIP REFUSED: the body has no 'Ticks:' line; nothing committed")
         return 1
-    if check(changed_steps(paths, _kept())):
+    if check(ship_steps(paths, _kept())):
         print("\nSHIP REFUSED: the check is red; nothing committed")
         return 1
-    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED]) + "\n"
+    body = "\n".join([f"Claim: {', '.join(claim)}", "", *lines, *RETIMED, *proof(paths)]) + "\n"
     do(["git", "add", "--", *paths])
     do(["git", "commit", "-m", title, "--", *paths])
     do(["git", "push", "origin", f"HEAD:{branch}"])  # never -u: it rewrites the shared .git/config
     do(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body])
     return 0
+
+
+def never_red(paths: list[str], base: str) -> tuple[list[str], int]:
+    """THE CHANGE'S NEW TESTS, RUN ON THE CODE AS IT WAS (RB-642): those that pass there, and how
+    many there are. 12 of 40 findings that sent work back on 22 Dec were a test that cannot fail
+    on what it names. The old code is a scratch checkout of `base` with this change's tests/ laid
+    over it; a test that cannot even be collected there is red, as it should be."""
+    code = [p for p in paths if p.endswith(".py") and p.split("/")[0] in PACKAGES]
+    if not code or not (named := new_tests(paths, base)):
+        return [], 0
+    passed = set()
+    with tempfile.TemporaryDirectory(prefix="seen-failing-", ignore_cleanup_errors=True) as made:
+        old, report = Path(made) / "old", Path(made) / "report.xml"
+        clone = ["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(old)]
+        subprocess.run(clone, check=True)  # noqa: S603
+        subprocess.run(["git", "checkout", "-q", base], cwd=old, check=True)  # noqa: S603, S607
+        for path in (p for p in paths if p.startswith("tests/") and (ROOT / p).is_file()):
+            (old / path).parent.mkdir(parents=True, exist_ok=True)
+            (old / path).write_bytes((ROOT / path).read_bytes())
+        command = [sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", f"--junitxml={report}"]
+        subprocess.run([*command, *named], cwd=old, check=False, capture_output=True)  # noqa: S603
+        for case in ElementTree.parse(report).getroot().iter("testcase"):  # noqa: S314
+            if not len(case):
+                file = str(case.get("classname", "")).replace(".", "/") + ".py"
+                passed.add(f"{file}::{str(case.get('name')).partition('[')[0]}")
+    return [n for n in named if n in passed], len(named)
+
+
+def seen_failing(paths: list[str], base: str) -> list[str]:
+    """The line for the pull request naming each new test that passes on the old code too, for
+    the blind reader; SystemExit when the change's new tests ALL pass there: none can show it."""
+    idle, count = never_red(paths, base)
+    if count and len(idle) == count:
+        raise SystemExit(
+            "\nSHIP REFUSED: every new or changed unit test passes on main's code too, so none "
+            f"can fail on what this change does: {', '.join(idle)}. Write the one that is red "
+            "without the change (RB-642)."
+        )
+    said = f"Pass on main's code too (they pin what stays, not what changed): {', '.join(idle)}"
+    return [said] if idle else []
 
 
 def said_for(title: str, body: str | None, ticks: str, env_ticks: str) -> str:
@@ -221,10 +438,23 @@ def _do(command: list[str]) -> None:
     subprocess.run(command, cwd=ROOT, check=True)  # noqa: S603
 
 
+def tidy(paths: list[str]) -> None:
+    """The changed Python files put in format, with lint's own safe fixes, before --changed and
+    --ship judge them: 72 of 248 local runs were red on one of them (RB-559, 22 Dec). It touches
+    no file the change does not; what it cannot fix, the format and lint steps still refuse."""
+    if code := [p for p in paths if p.endswith(".py") and (ROOT / p).is_file()]:
+        for tool in (["check", "--fix", "--exit-zero", "--quiet"], ["format", "--quiet"]):
+            subprocess.run([sys.executable, "-m", "ruff", *tool, *code], cwd=ROOT, check=False)  # noqa: S603
+
+
+def _proof(paths: list[str]) -> list[str]:
+    return seen_failing(paths, _git("merge-base", "origin/main", "HEAD")[0])
+
+
 def _check(steps: list[Step]) -> int:
     """The --changed check; red only on the unit step's time ceiling, each case is timed alone."""
     results: list[tuple[str, int, float]] = []
-    _steps(steps, results)
+    _until_red(steps, results)
     red = _report(results)
     if red and [n for n, code, _ in results if code] == ["unit"]:
         budget = json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))
@@ -542,11 +772,17 @@ def main(argv: list[str] | None = None) -> int:
         text = args.body.read_text(encoding="utf-8") if args.body else None  # one PR's text
         said = said_for(args.ship, text, args.ticks, os.environ.get("KESTREL2_TICKS", ""))
         branch = _git("rev-parse", "--abbrev-ref", "HEAD")[0]
-        return ship(args.ship, args.claim, changed(), said, _check, _do, branch)
+        tidy(paths := changed())
+        #: the guards judge the title and the box it ticks before its commit and pull request exist
+        os.environ.update(KESTREL2_TITLE=args.ship, KESTREL2_BODY=said)
+        fetch_seconds()
+        return ship(args.ship, args.claim, paths, said, _check, _do, branch, _proof)
     if args.scenes:
         steps = [("scenes", ["pytest", "tests/scenes", "-q", "-v"])]
     elif args.changed:
-        steps = changed_steps(changed(), _kept())
+        tidy(paths := changed())
+        fetch_seconds()
+        steps = changed_steps(paths, _kept())
     elif args.only:
         steps = [step for step in FULL if step[0] == args.only]
     else:
@@ -559,7 +795,7 @@ def main(argv: list[str] | None = None) -> int:
 
     results: list[tuple[str, int, float]] = []
     with turn() if steps is FULL else contextlib.nullcontext():
-        _steps(steps, results)
+        (_until_red if args.changed or args.fast else _steps)(steps, results)
     _keep_seconds(args.shard, results)
     return _report(results)
 
@@ -573,6 +809,17 @@ def _keep_seconds(shard_given: str | None, results: list[tuple[str, int, float]]
     junit = Path(f"{report}.xml")
     if shard_given and report and junit.exists() and all(rc == 0 for _, rc, _ in results):
         write_seconds(junit, Path(report))
+
+
+def _until_red(steps: list[Step], results: list[tuple[str, int, float]]) -> None:
+    """Each step in turn, ended at the first red, naming what was not run (--fast, --changed and
+    --ship): 282 of 716 local minutes in two days came after a red (RB-559). The whole check and
+    GitHub's run every step, whatever is red."""
+    for at, step in enumerate(steps):
+        _steps([step], results)
+        if any(code for _, code, _ in results) and (left := [name for name, _ in steps[at + 1 :]]):
+            print(f"\nstopped at the first red; not run: {', '.join(left)}")
+            return
 
 
 def _steps(steps: list[Step], results: list[tuple[str, int, float]]) -> None:

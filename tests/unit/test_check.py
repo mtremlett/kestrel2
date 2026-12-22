@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -386,3 +388,235 @@ def test_a_passed_unit_file_whose_reads_are_unchanged_is_not_run_again_and_a_fai
         kept = {beta: check.key(beta)}
         (tmp_path / path).write_text(text, encoding="utf-8")
         assert check.changed_steps(["lab/beta.py"], kept)[-1] == ("unit", [*unit, beta]), path
+
+
+def _planted(monkeypatch: pytest.MonkeyPatch, root: Path, codes: dict[str, int]) -> list[str]:
+    """The four local steps with planted answers; the names of those that ran are returned."""
+    ran: list[str] = []
+
+    def answers(name: str, _command: list[str]) -> tuple[str, int, float]:
+        ran.append(name)
+        return name, codes.get(name, 0), 0.0
+
+    unit = ("unit", ["pytest", "-q", "tests/unit/test_book.py"])
+    monkeypatch.setattr(check, "ROOT", root)
+    monkeypatch.setattr(check, "changed", lambda: ["desk/book.py"])
+    monkeypatch.setattr(check, "fetch_seconds", lambda: None)
+    monkeypatch.setattr(check, "changed_steps", lambda *_: [*check.FAST, unit])
+    monkeypatch.setattr(check, "run", answers)
+    (root / "tests" / "unit").mkdir(parents=True)
+    (root / "tests" / "guards").mkdir()
+    (root / "tests" / "unit" / "test_book.py").touch()
+    return ran
+
+
+@pytest.mark.parametrize(
+    ("red", "ran"),
+    [("lint", ["format", "lint"]), ("guards", ["format", "lint", "guards"])],
+)
+def test_the_local_check_ends_at_its_first_red_and_stays_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, red: str, ran: list[str]
+) -> None:
+    """RB-559: a lint red ran the guards and the unit tests too, 211 minutes in two days."""
+    seen = _planted(monkeypatch, tmp_path, {red: 1})
+    assert check.main(["--changed"]) == 1
+    assert seen == ran
+
+
+def test_the_whole_check_runs_every_step_past_a_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GitHub's gate and a person's whole run still say everything that is wrong."""
+    seen = _planted(monkeypatch, tmp_path, {"lint": 1})
+    monkeypatch.setattr(check, "FULL", check.changed_steps([], None))
+    monkeypatch.delenv("KESTREL_CHECK_TURNS", raising=False)
+    assert check.main([]) == 1
+    assert seen == ["format", "lint", "guards", "unit"]
+
+
+def test_the_changed_files_are_put_in_format_first_and_no_other_file_is_touched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-559: 72 of 248 local runs were red on format or lint; the check mends those itself."""
+    _planted(monkeypatch, tmp_path, {})
+    ugly = "import os\nx = {  'a':1 }\n"
+    (tmp_path / "desk").mkdir()
+    for name in ("book.py", "other.py"):
+        (tmp_path / "desk" / name).write_text(ugly, encoding="utf-8")
+    assert check.main(["--changed"]) == 0
+    assert (tmp_path / "desk" / "book.py").read_text(encoding="utf-8") == 'x = {"a": 1}\n'
+    assert (tmp_path / "desk" / "other.py").read_text(encoding="utf-8") == ugly
+
+
+def _small_desk(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A desk of three modules, one read through another, and their tests."""
+    files = {
+        "desk/store_parts.py": "PART = 1\n",
+        "desk/store.py": "from desk.store_parts import PART\n",
+        "desk/apart.py": "APART = 1\n",
+        "tests/unit/test_store_parts.py": "from desk import store_parts\n",
+        "tests/unit/test_store_shelf.py": "from desk.store import PART\n",
+        "tests/unit/test_store_heavy.py": "import desk.store\n",
+        "tests/unit/test_apart.py": "from desk.apart import APART\n",
+        "tests/unit/test_far.py": "from desk.store import PART\n",
+        "tests/scenes/test_scenes.py": "from desk.store import PART\n",
+    }
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(check, "ROOT", root)
+    monkeypatch.setattr(check, "lived", lambda _: False)
+    monkeypatch.setattr(check, "main_seconds", lambda: {"test_store_heavy.py": 400.0})
+    monkeypatch.setattr(check, "IMPORTS", root / "imports.json")
+
+
+def test_a_change_runs_the_tests_that_read_it_and_leaves_the_heavy_one_to_github_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RB-549: #6619 changed store_parts and failed test_store_shelf, a file no name led to and
+    0.1 s long; and one test file of 400 s is not what a push waits for."""
+    _small_desk(tmp_path, monkeypatch)
+    run, left = check.reached(["desk/store_parts.py"], check.main_seconds())
+    assert run == ["tests/unit/test_store_parts.py", "tests/unit/test_store_shelf.py"]
+    assert left == ["tests/unit/test_store_heavy.py"]
+    unit = dict(check.changed_steps(["desk/store_parts.py"]))["unit"]
+    assert "tests/unit/test_store_heavy.py" not in unit
+    assert "tests/unit/test_far.py" not in unit, "every reader of a hub module is run"
+    assert "left to GitHub" in capsys.readouterr().out
+
+
+def test_a_heavy_test_file_the_change_touches_still_runs_its_new_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The change's own test is never left to GitHub, however long the rest of its file takes."""
+    _small_desk(tmp_path, monkeypatch)
+    monkeypatch.setattr(check, "_git", lambda *_: ["base"])
+    monkeypatch.setattr(check, "new_tests", lambda paths, base: [f"{paths[0]}::test_{base}"])
+    run, left = check.reached(
+        ["desk/apart.py", "tests/unit/test_store_heavy.py"], check.main_seconds()
+    )
+    assert run == ["tests/unit/test_apart.py", "tests/unit/test_store_heavy.py::test_base"]
+    assert left == ["tests/unit/test_store_heavy.py"]
+
+
+def test_a_ship_runs_the_types_and_the_scenes_its_change_reaches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-549: #6667 was red on GitHub's types and #6698 on its scenes, neither run here."""
+    _small_desk(tmp_path, monkeypatch)
+
+    def names(paths: list[str]) -> list[str]:
+        return [name for name, _ in check.ship_steps(paths)]
+
+    assert names(["desk/store_parts.py"]) == ["format", "lint", "guards", "types", "unit", "scenes"]
+    assert names(["desk/apart.py"]) == ["format", "lint", "guards", "types", "unit"]
+    assert names(["manifest/money.toml"]) == ["format", "lint", "guards"]
+
+
+def _said(seen: list[str]) -> int:
+    seen += [os.environ["KESTREL2_TITLE"], os.environ["KESTREL2_BODY"]]
+    return 0
+
+
+def test_the_title_a_ship_is_about_to_commit_is_the_guards_to_judge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RB-549: #6555, #6616 and #6666 were a third fix the guards could not see: the check runs
+    before the commit, and the guard read only the subjects of commits, and no Ticks line."""
+    seen: list[str] = []
+    monkeypatch.setenv("KESTREL2_TITLE", "")
+    monkeypatch.setenv("KESTREL2_BODY", "")
+    monkeypatch.setattr(check, "changed", lambda: ["docs/lanes/paper.md"])
+    monkeypatch.setattr(check, "tidy", lambda _: None)
+    monkeypatch.setattr(check, "fetch_seconds", lambda: None)
+    monkeypatch.setattr(check, "ship", lambda *_: _said(seen))
+    asked = ["--ship", "fix(paper): a third", "--claim", "*", "--ticks", "paper-x"]
+    assert check.main(asked) == 0
+    assert seen == ["fix(paper): a third", "fix(paper): a third\n\nTicks: paper-x\n"]
+
+
+def test_a_changed_import_is_read_again_and_an_unchanged_file_is_not_parsed_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file's imports are kept under its bytes: a change of them is never hidden by the keep."""
+    _small_desk(tmp_path, monkeypatch)
+    monkeypatch.setattr(check, "_KNOWN", {})
+    apart = tmp_path / "tests" / "unit" / "test_apart.py"
+    assert "desk/apart.py" in check._reads("tests/unit/test_apart.py")
+    apart.write_text("import desk.store\n", encoding="utf-8")
+    assert "desk/store_parts.py" in check._reads("tests/unit/test_apart.py")
+    check._keep_imports()
+    monkeypatch.setattr(check, "_KNOWN", {})
+    monkeypatch.setattr(ast, "parse", lambda _: pytest.fail("parsed again"))
+    assert "desk/store_parts.py" in check._reads("tests/unit/test_apart.py")
+
+
+def _change(root: Path, test: str) -> tuple[list[str], str]:
+    """A desk of one module: main's code, then a change of it and its test; paths and the base."""
+
+    def git(*args: str) -> str:
+        command = ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args]
+        done = subprocess.run(command, cwd=root, check=True, capture_output=True, text=True)  # noqa: S603
+        return done.stdout.strip()
+
+    taught = "from desk.fee import fee\n"
+    files = {"desk/__init__.py": "", "desk/fee.py": "def fee(n: int) -> int:\n    return n\n"}
+    files |= {"conftest.py": "", "tests/unit/test_fee.py": taught}
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    (root / "pytest.ini").write_text("[pytest]\npythonpath = .\n", encoding="utf-8")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "-m", "main")
+    (root / "desk" / "fee.py").write_text("def fee(n: int) -> int:\n    return max(n, 0)\n")
+    (root / "tests" / "unit" / "test_fee.py").write_text(taught + test)
+    return ["desk/fee.py", "tests/unit/test_fee.py"], git("rev-parse", "HEAD")
+
+
+PINS = "def test_a_fee_is_the_same() -> None:\n    assert fee(3) == 3\n"
+FAILS = "def test_a_fee_is_never_under_nothing() -> None:\n    assert fee(-3) == 0\n"
+
+
+def test_a_change_whose_new_tests_all_pass_on_the_old_code_is_not_shipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-642: 12 of 40 findings that sent work back on 22 Dec were a test that cannot fail."""
+    paths, base = _change(tmp_path, PINS)
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    monkeypatch.setattr(check, "_kept", dict)
+    monkeypatch.setattr(check, "ship_steps", lambda *_: [])
+    did: list[list[str]] = []
+    with pytest.raises(SystemExit, match="test_a_fee_is_the_same"):
+        check.ship(
+            "t",
+            ["*"],
+            paths,
+            "Ticks: x",
+            lambda _: 0,
+            did.append,
+            "b",
+            lambda changed: check.seen_failing(changed, base),
+        )
+    assert did == [], "something was committed or pushed for a refused change"
+
+
+def test_a_new_test_red_on_the_old_code_ships_and_one_that_pins_the_old_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The blind reader is told which new tests prove nothing of the change by themselves."""
+    paths, base = _change(tmp_path, PINS + FAILS)
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    (line,) = check.seen_failing(paths, base)
+    assert "::test_a_fee_is_the_same" in line
+    assert "never_under_nothing" not in line
+
+
+def test_a_change_with_no_code_or_no_new_test_is_asked_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A change of tests alone, or of code alone, has nothing to be seen failing here."""
+    paths, base = _change(tmp_path, PINS)
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    assert check.seen_failing(paths[1:], base) == []
+    assert check.seen_failing(paths[:1], base) == []
