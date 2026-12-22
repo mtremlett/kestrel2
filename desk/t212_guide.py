@@ -113,8 +113,8 @@ def _split(held: Holding, price: Decimal, was: Memory, today: date) -> date | No
     look so: the price stays where it was."""
     if not was.cost or not was.shares or not was.price or was.day <= held.since:
         return was.split
-    paid = held.shares * held.cost / (was.shares * was.cost)
-    ratio, went = held.cost / was.cost, price / was.price
+    paid, went = held.shares * held.cost / (was.shares * was.cost), price / was.price
+    ratio = held.cost / was.cost
     alike = abs(went / ratio - 1) < abs(went - 1)  #: nearer to the split's move than to none
     split = abs(ratio - 1) > GAP_UP / 2 and abs(paid - 1) < STOP_STEP / 2 and alike
     return today if split else was.split
@@ -231,10 +231,8 @@ def guide(
         gap = None if doubt else _known(missing, partial(gap_up, line, days, held.since))
     was = _carried(line, was, today, split) if was else None
     if doubt and was and was.cost:  #: nothing is forgotten, and nothing learnt, until it ends
-        frozen = replace(was, doubt=doubt)
-        return Guide(
-            held, price, dip, sessions, None, ZERO, stops, None, frozen, tuple(missing), agreed
-        )
+        was, why = replace(was, doubt=doubt), tuple(missing)
+        return Guide(held, price, dip, sessions, None, ZERO, stops, None, was, why, agreed)
     now = _gapped(_remembered(held, line, was, at), gap, held)
     if now.gap is not None and dip is not None:
         now = _raised(now, max(now.high, gap.high if gap else ZERO, price), dip, price, at)
