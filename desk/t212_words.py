@@ -12,12 +12,12 @@ from decimal import Decimal
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
-from desk.strategy_parts import ZERO
 from desk.t212_one import One, clock, count, reached, utter
 from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
 TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
+HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
 PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
 
 
@@ -110,21 +110,13 @@ def _facts(one: One) -> list[str]:
 
 
 def _near(one: One) -> list[str]:
-    """That his own stop sits nearer than a normal dip, as a fact with its price: the pounds more at
-    risk at the wider one. Every price is in pounds here, a line quoted in pence too."""
-    s, now, unit = one.seen, one.mind, one.seen.held.unit
-    if not now.near or now.own is None or now.dip is None or now.own >= s.price:
+    """That his own stop sits nearer than a normal dip: a fact, and no advice."""
+    price, now, unit = one.seen.price, one.mind, one.seen.held.unit
+    if not now.near or now.own is None or now.dip is None or now.own >= price:
         return []
-    wide = max(now.stop or ZERO, s.price * (1 - now.dip))
-    more = sum(((at - wide) * n for at, n in s.stops or () if at > wide), ZERO)
-    if more <= 0:
-        return []
-    under = (s.price - now.own) / s.price
-    return [
-        f"Your stop at {shown(now.own, unit)} is {under:.1%} under the price, nearer than its"
-        f" normal dip of {now.dip:.1%}: an ordinary dip would reach it. At {shown(wide, unit)} an"
-        f" ordinary dip would not, with £{more:,.2f} more at risk."
-    ]
+    under = f"{shown(now.own, unit)} is {(price - now.own) / price:.1%} under the price"
+    dip = f"its normal dip of {now.dip:.1%}: an ordinary dip would reach it"
+    return [f"Your stop at {under}, nearer than {dip}. {HIS_CHOICE}"]
 
 
 def _target(one: One) -> list[str]:
