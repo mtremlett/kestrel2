@@ -54,7 +54,8 @@ class Holdings(NamedTuple):
 
     def own_book(self) -> tuple[judge_book.Book, int]:
         """Its daily book, the part of the account it asks no line to hold, and no more than no line
-        holds (one may stand over its ask), paid the cash fund's (the last line's) daily gain,
+        holds (one may stand over its ask; a fixed sum asks nothing of the account, so what it
+        holds is what is used), paid the cash fund's (the last line's) daily gain,
         less that same gain on the whole account; and its trades: the days its
         holdings changed. So cash alone comes out at nothing, a full book is paid nothing."""
         closes = self.closes
@@ -64,7 +65,8 @@ class Holdings(NamedTuple):
         cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
         idle = np.zeros(len(closes))
         within = (np.array(book.held) * closes).sum(axis=1) / np.array(book.equity)
-        used = np.maximum(held.sum(axis=1) / judge_book.FULL, within)
+        fixed = self.how is not None and self.how.fixed
+        used = within if fixed else np.maximum(held.sum(axis=1) / judge_book.FULL, within)
         idle[1:] = 1 - used[:-1]  #: overnight, from the last close
         shares = book.held
         trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])

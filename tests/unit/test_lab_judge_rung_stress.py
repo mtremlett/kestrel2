@@ -74,10 +74,12 @@ def test_a_next_open_line_is_charged_its_fall_from_its_own_fill_to_its_own_sale(
     bought = [3600] * 5 + [4000, 3800, 3600, 3400, 3200] + [3200] * 5
     passed, kept = _asked(bought, _opens(bought, 5, 10_000), slice(5, 10))
     assert not passed and kept == pytest.approx(0.32)
-    assert _asked(bought, None, slice(5, 10)) == (True, pytest.approx(0.8))
+    passed, kept = _asked(bought, None, slice(5, 10))
+    assert passed and kept == pytest.approx(0.8)
     sold = [10_000] * 10 + [3000] * 5
     assert _asked(sold, _opens(sold, 10, 10_000), slice(5, 10)) == (True, 1.0)
-    assert _asked(sold, None, slice(5, 10)) == (False, pytest.approx(0.3))
+    passed, kept = _asked(sold, None, slice(5, 10))
+    assert not passed and kept == pytest.approx(0.3)
 
 
 def test_a_next_open_line_held_on_through_a_fall_from_close_to_close_is_refused() -> None:

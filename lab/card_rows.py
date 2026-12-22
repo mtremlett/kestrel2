@@ -46,8 +46,8 @@ PRICES = ("as_traded", "with_dividends")  #: what a row's signals read; its gain
 FIXED = "fixed"  #: a row's `sum`: the same cash a trade, never compounded; left out, compounding
 ROW_NEEDS = {"card", "card_sha256", "lines", "when", "fill", "cases"}
 ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from", "sum"}
-CHOICE = {"reads", "gate", "score", "pick", "map", "else"}  #: how a row chooses among its funds
-ROW_MAY = {*ROW_SAYS, *CHOICE, "each"}
+CHOOSING = {"reads", "gate", "score", "pick", "map", "else"}  #: how a row chooses among its funds
+ROW_MAY = {*ROW_SAYS, *CHOOSING, "each"}
 RULE_PARTS = {*PLACES, "filters", "params"}  #: a daily row's rule, checked by the spec book
 A_MONTH = 21  #: sessions
 
@@ -378,8 +378,8 @@ def _idle_parts(raw: Mapping[str, Any]) -> list[str]:
     """The parts that choose among funds, in a row whose window or `each` leaves nothing to choose;
     a window has no use for `each` either."""
     if not isinstance(raw["when"], str):
-        return sorted(raw.keys() & {*CHOICE, "each"})
-    return sorted(raw.keys() & CHOICE) if "each" in raw else []
+        return sorted(raw.keys() & {*CHOOSING, "each"})
+    return sorted(raw.keys() & CHOOSING) if "each" in raw else []
 
 
 def _ties(pick: Mapping[str, Any]) -> bool:

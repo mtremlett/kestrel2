@@ -197,3 +197,24 @@ def test_a_ticket_by_own_merit_is_kept_by_a_years_or_chance_no_and_by_no_other()
 def test_the_planted_market_answer_asks_for_the_same_one_percent() -> None:
     """The final judge's own market question is the rung's: a ride's sure but worthless leftover."""
     assert not judge_final.market_of(judge_final.riding(185)).passed
+
+
+def test_a_fixed_sum_in_an_account_that_has_doubled_is_paid_cash_on_the_idle_half() -> None:
+    """The whole starting sum asked again once the account is twice it: half is idle and earns the
+    cash fund's gain, though the ask still reads as all. Less that gain on the whole account, the
+    flat line's days cost half of cash's gain, not all of it."""
+    n, turn = 120, 60
+    line = np.concatenate([np.linspace(100_000, 200_000, turn), np.full(n - turn, 200_000)])
+    cash = 1_000_000 + 100 * np.arange(n)
+    closes = np.column_stack([line, cash]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[: turn - 1, 0] = asked[turn + 4 :, 0] = FULL * 9 // 10
+    judge_strategies.register(NAME, closes, asked, how=How(fixed=True))
+    book = Holdings(NAME, closes, DAYS[:n]).own_book()[0]
+    judge_strategies.REGISTERED.clear()
+    gain = cash[1:] / cash[:-1] - 1
+    late = slice(turn + 10, n)
+    held = np.array(book.held)[late, 0] * line[late] / np.array(book.equity)[late]
+    assert held.min() > 0.4 and held.max() < 0.6
+    want = -held.mean() * gain[turn + 9 :].sum()
+    assert book.returns[late].sum() == pytest.approx(want, rel=0.02)
