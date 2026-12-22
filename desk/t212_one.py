@@ -147,9 +147,8 @@ class One:
                 now = replace(now, ask=replace(now.ask, told=True))
             return replace(now, owed=())
         #: What a buy, a split or the first look began anew is begun anew again.
-        first = self.was is None or _first(self.seen, self.was)
-        w = Mind(now.day, now.shares, now.cost, now.start) if first else self.was or now
-        same = not first and w.split == now.split and not self.anew
+        w = self.was or Mind(now.day, now.shares, now.cost, now.start)
+        same = self.was is not None and w.split == now.split and not self.anew
         #: He still holds a call to sell all: it ends only when its end reaches him.
         holds = same and w.out and w.order is not None and w.order.kind is Kind.ALL
         return replace(
@@ -175,11 +174,6 @@ class One:
         w, now = self.was, self.mind
         over = w is not None and w.stop is not None and self.seen.price > w.stop
         return w is not None and _bought(w, now.shares, now.cost) and not over
-
-
-def _first(s: Seen, was: Mind) -> bool:
-    """Whether the mind is of a holding he has sold since, and this one is seen first now."""
-    return s.held.since > was.day
 
 
 def _bought(was: Mind, shares: Decimal, cost: Decimal) -> bool:
@@ -211,10 +205,8 @@ def bare(s: Seen, stop: Decimal) -> Decimal:
 class _Look:
     """One look being worked out: each step moves `now` on and notes what happened."""
 
-    def __init__(self, s: Seen, was: Mind | None) -> None:
-        self.s, self.unit = s, s.held.unit
-        self.events: list[tuple[datetime, str]] = list(was.owed) if was else []
-        self.first = was is None or _first(s, was)
+    def __init__(self, s: Seen, was: Mind | None, owed: tuple[tuple[datetime, str], ...]) -> None:
+        self.s, self.unit, self.events, self.first = s, s.held.unit, list(owed), was is None
         self.now = self._begun(was)
 
     def worked(self) -> tuple[Mind, Order, list[tuple[datetime, str]]]:
@@ -234,7 +226,7 @@ class _Look:
         s, h = self.s, self.s.held
         new = Mind(s.day, h.shares, h.cost, h.shares, split=s.split, dip=s.dip, to=s.at)
         has = f"{count(h.shares)} at {shown(h.cost, self.unit)}"
-        if was is None or self.first:
+        if was is None:
             self.note(f"Held: {has}")
             return new
         if s.split != was.split:
@@ -278,13 +270,13 @@ class _Look:
             now = replace(now, high=max(now.high, seen, s.price))
         self.now = now
 
-    def _agreed(self) -> Decimal | None:
+    def _agreed(self, lifted: bool = True) -> Decimal | None:
         """The agreed stop with the lift of the take-profits reached: the first to the buy, the
         second to the first, the third to the second (his 20 Dec)."""
         s, plan = self.s, self.s.plan
         if isinstance(plan, str):
             return None
-        hits = reached(plan, s.price, self.now)
+        hits = reached(plan, s.price, self.now) if lifted else 0
         lift = (ZERO, s.held.cost, plan.tps[0], plan.tps[1])[hits]
         return tick(max(plan.swing, lift), self.unit)
 
@@ -311,8 +303,9 @@ class _Look:
         alone may the price be under it already: a level he never heard is no call to sell."""
         s, now, agreed = self.s, self.now, self._agreed()
         trail, room = self._trail()
-        if now.order and agreed is not None and agreed * (1 + PER_CENT) > s.price:
-            agreed = None
+        if now.order:  #: where the lift is over the price, the stop without it is watched
+            both = (agreed, self._agreed(lifted=False))
+            agreed = next((x for x in both if x and x * (1 + PER_CENT) <= s.price), None)
         to = trail if room else agreed
         out = to is not None and s.price <= to
         if to is not None and out:
@@ -494,15 +487,18 @@ def _troubles(s: Seen, now: Mind) -> dict[str, str]:
 def decide(s: Seen, was: Mind | None) -> One:
     """THE ONE INSTRUCTION for a holding at a look, whether he is to be told, and what the next look
     must know. The same answer fills his table: nothing else decides what he is told to do."""
+    owed = was.owed if was else ()
+    if was is not None and s.held.since > was.day:
+        was = None  #: sold since, and bought again: a new holding, and only what is owed is old
     if s.doubt:  #: nothing is forgotten and nothing learnt until it ends, but for a split seen
         new = Mind(s.day, s.held.shares, s.held.cost, s.held.shares, split=s.split, to=s.at)
         now = new if was is None else was if was.split == s.split else _split(was, s)
         now = replace(now, doubt=s.doubt)
-        order, events = Order(Kind.LOOK, why="doubt"), list(was.owed if was else ())
+        order, events = Order(Kind.LOOK, why="doubt"), list(owed)
         if was and was.split != s.split:
             events.append((s.at, "A share split shows in your account: no level of it stands"))
     else:
-        now, order, events = _Look(s, was).worked()
+        now, order, events = _Look(s, was, owed).worked()
     troubles, before = _troubles(s, now), was.marks if was else ()
     if {"doubt", "plan"} & set(before) - set(troubles):
         events.append((s.at, "Its signals are back"))

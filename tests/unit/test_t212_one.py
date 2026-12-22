@@ -170,3 +170,28 @@ def test_a_part_sale_not_named_while_a_split_is_in_doubt_was_never_told() -> Non
     assert t.look("104", delivered=False).mind.ask is not None
     t.look("104", doubt="a jump")
     assert t.mind is not None and t.mind.ask is not None and not t.mind.ask.told
+
+
+def test_where_only_the_lift_of_a_stop_is_over_the_price_the_stop_without_it_is_watched() -> None:
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    one = t.look("99", plan=_plan("90", reached=1))  #: lifted to 100, his buy
+    assert (one.order.kind, one.order.level, one.troubles) == (Kind.SET, D(90), {})
+    assert t.look("89").order.kind is Kind.ALL
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    none = t.look("90.50", plan=_plan("90", reached=1))
+    assert none.mind.stop is None and "£90.00 is no use now" in none.troubles["over"]
+
+
+def test_a_holding_bought_again_and_first_seen_in_doubt_has_nothing_of_the_old_one() -> None:
+    for split in (None, date(2026, 12, 22)):
+        t, day = Told(()), date(2026, 12, 23)
+        t.look("100")
+        assert t.look("112").order.kind is Kind.ALL
+        t.seen = replace(t.seen, at=AT + timedelta(days=2), day=day, split=split)
+        held = replace(HELD, shares=D(5), cost=D(60), since=day)
+        odd = t.look("61", held=held, doubt="a jump")
+        assert odd.order.kind is Kind.LOOK and "its stop is still" not in odd.troubles["doubt"]
+        clear = t.look("61", doubt="", plan=replace(_plan("55"), tps=(D(65), D(70), D(75))))
+        assert (clear.order.kind, clear.order.level, clear.order.shares) == (Kind.SET, D(55), D(5))
