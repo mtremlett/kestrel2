@@ -415,7 +415,7 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         assert row.count(jb.FINAL) == 1 and "no verdict yet" not in row, row
         assert row.removesuffix(f"; judged {RUN}").rpartition(jb.FINAL)[2].startswith("refused by ")
     assert f"{jb.FINAL}refused by costs, " in built.rows["idle"]
-    assert "crash" in built.rows["strong"].rpartition(jb.FINAL)[2]  #: its crashes untested
+    assert f"{jb.FINAL}refused by market, crash" in built.rows["strong"]  #: held, crashes untested
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     closes, up = built.closes(), jb.BOARD_RUNGS
     later = {**judge.OWNER, "later-world": "later"}  #: every rung stands: one planted to come

@@ -14,7 +14,6 @@ YEAR, DAYS = 252, 2520
 KINDS = judge_strategies.KINDS
 CASH = 1.02 ** (1 / YEAR)  #: the cash fund pays two in a hundred a year
 NAME = "planted holdings"
-LEG = (judge_book.Costs().commission_bp + judge_book.Costs().half_spread_bp) / judge_book.FULL
 
 
 def _closes(first: NDArray[np.float64]) -> NDArray[np.int64]:
@@ -47,7 +46,11 @@ def test_a_rarely_invested_book_is_charged_the_hurdle_on_its_invested_days_alone
     book, trades = _own(closes, decided)
     paid, year = _plain(closes, decided).sum(), DAYS / YEAR
     assert trades == 2 * DAYS // 10
-    assert paid / year == pytest.approx(-50.4 * 0.9 * LEG, rel=1e-2), "every cost is still there"
+    #: a leg is 6 points of commission and 22 of spread and slippage on nine tenths: 0.252% of the
+    #: account. The sale is the same pounds from an account the purchase made smaller. 25.2 a year
+    leg = 0.9 * (0.0006 + 0.0022)
+    round_trip = leg + leg / (1 - leg)
+    assert paid / year == pytest.approx(-25.2 * round_trip, rel=1e-3), "every cost is still there"
     assert (book.returns.sum() - paid) / year == pytest.approx(-0.0198 * 0.1 * 0.9, rel=1e-2)
 
 
@@ -60,7 +63,10 @@ def test_cash_alone_comes_out_at_exactly_nothing_over_the_hurdle() -> None:
     fund = np.zeros(closes.shape, dtype=np.int64)
     fund[:, -1] = judge_book.TAKEN
     bought, _ = _own(closes, fund)
-    assert -2 * LEG < bought.returns.sum() < -0.8 * LEG
+    #: 89 whole shares of 10,000 pounds for the 900,000 asked: 0.89 x 28 points is 0.2492%. They are
+    #: 89.23% of what is left, so 0.77% earns nothing until the shares have grown to nine tenths, a
+    #: rise of 8.28% (odds of 9.000 over 8.285), the gap closing evenly: 0.77% x 8.28% / 2 = 0.0319%
+    assert bought.returns.sum() == pytest.approx(-(0.002492 + 0.000319), rel=5e-3)
 
 
 def test_a_fully_invested_book_is_not_changed_at_all() -> None:
@@ -74,7 +80,9 @@ def test_a_fully_invested_book_is_not_changed_at_all() -> None:
 
 
 def test_a_line_that_grew_past_its_ask_is_paid_cash_only_on_what_is_truly_idle() -> None:
-    #: half asked, drifted to 54.5%: the hurdle is paid back on 45.5% of the account, not on half
+    #: half asked, 50 shares of 10,000 pounds, for 28 points of 500,000: 1,400 pounds, 498,600 left.
+    #: At 12,000 a share the line is 600,000 of 1,098,600, 54.6%: the hurdle is paid back on 45.4%
+    #: of the account, not on half
     first = np.full(DAYS, 1_000_000.0)
     first[2:] = 1_200_000
     closes = _closes(first)
@@ -82,7 +90,9 @@ def test_a_line_that_grew_past_its_ask_is_paid_cash_only_on_what_is_truly_idle()
     decided[:, 0] = 5_000
     book, trades = _own(closes, decided)
     assert trades == 1
-    assert book.returns[3:].sum() == pytest.approx(-_hurdle(closes)[3:].sum() * 6 / 11, rel=2e-3)
+    assert book.returns[3:].sum() == pytest.approx(
+        -_hurdle(closes)[3:].sum() * 600 / 1098.6, rel=1e-3
+    )
 
 
 @pytest.mark.parametrize("seed", range(5))

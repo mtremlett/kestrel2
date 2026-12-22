@@ -10,7 +10,8 @@ from lab import judge_board as jb
 def test_the_board_asks_what_is_left_of_each_strategy_after_the_market(
     built: Built,  # noqa: F811
 ) -> None:
-    #: one strong fund simply held: past the shares, but no more than its own share of itself
+    #: "strong" is one strong fund simply held: well past the shares, but past its own share of that
+    #: fund it has nothing but its costs, so less than nothing is left
     assert "market no (left 2.0)" in built.rows["strong"]
     assert "market no (left 2.0)" in built.rows["chance"]
     assert "market no (left 2.0)" in built.rows["idle"]
