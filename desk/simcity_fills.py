@@ -51,6 +51,9 @@ class Rules:
 
     zoo_atr: date = date.min  #: a zoo buy rests 2 ATR under, the floor before it (money-zoo-stops)
     lock: date = date.min  #: a raised desk stop may be the gain's lock (STP-03)
+    tiered: date = (
+        date.min
+    )  #: the Tiered fee's first day: a London buy before it paid the fixed one
 
 
 UNDATED = Rules()  #: today's rules on every day
@@ -102,7 +105,7 @@ def replay(
     found, counts = list[Mismatch](), _Counts()
     for f in fills:
         name, wrong = orders.strategy_of(f.order_id), list[Mismatch]()
-        sized, fx = _of_day(f.day, room, rates, capitals, kept, fees)
+        sized, fx = _of_day(f.day, room, rates, capitals, kept, fees, rules)
         if f.quantity <= 0 or name in ("stranger", orders.BUYBACK):
             pass  #: no decision to make again: its shares alone are proved, by the count
         elif name in intraday.ZOO_DAILY:
@@ -249,12 +252,15 @@ def _of_day(
     capitals: Mapping[date, Decimal] | None,
     kept: Mapping[tuple[date, str], Decimal] | None,
     fees: Mapping[date, Schedule] | None,
+    rules: Rules = UNDATED,
 ) -> tuple[Settings, Mapping[str, Decimal]]:
     """The room and pounds a buy of `day` was sized with; a day with no rate kept raises."""
     if capitals is not None:
         room = replace(room, capital=capitals[max(d for d in capitals if d <= day)])
     if fees is not None:
         room = replace(room, fees=fees[max(d for d in fees if d <= day)])
+    elif day < rules.tiered:
+        room = replace(room, fees={**(room.fees or orders.FEES), **_LONDON})
     if kept is not None:
         rates = {currency: rate for (on, currency), rate in kept.items() if on == day}
     return room, rates

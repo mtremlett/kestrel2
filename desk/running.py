@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -179,14 +179,12 @@ def _listed_or_flat(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
         raise
 
 
-def _made(
-    desk: Desk, broker: placing.Paper, due: list[str], now: datetime, placed: list[book.Sent]
-) -> sqlite3.Error | None:
-    """Each due market's round; a store fault is returned to be told, a lost link raises."""
+def _made(rounds_: Sequence[Callable[[], object]]) -> sqlite3.Error | None:
+    """Each round in turn; a store fault is returned to be told, a lost link raises."""
     stuck = None
-    for venue in due:
+    for made in rounds_:
         try:
-            rounds._round(desk, broker, venue, now, step=placed)
+            made()
         except sqlite3.Error as failed:
             stuck = stuck or failed
     return stuck
@@ -219,11 +217,11 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
         if sold := goflat.step(root, broker, desk.room, now, sell=sound):
             _note(root, now, "go flat", f"{goflat.state(root)}: {'; '.join(sold)}")
     placed: list[book.Sent] = []  #: the step's one round list: at most paper.MAX_ORDERS sends
-    stuck = _made(desk, broker, due, now, placed)
-    for venue, symbols in again.items():  #: once more, the same check, gate and send
-        rounds._round(desk, broker, venue, now, symbols, placed)
-    for venue in live:  #: the intraday rounds, after the day's own, their orders due today
-        bar_rounds._intraday(desk, bar, venue, now, placed)
+    stuck = _made(
+        [partial(rounds._round, desk, broker, v, now, step=placed) for v in due]
+        + [partial(rounds._round, desk, broker, v, now, s, placed) for v, s in again.items()]
+        + [partial(bar_rounds._intraday, desk, bar, v, now, placed) for v in live]
+    )
     for on in owed:  #: a missed session's rates are kept first, as its own day would have
         book.record_rates(root, on, desk.rates(on))
         day.publish(root, desk.held(on + DAY)[0], broker, desk.room, on)
