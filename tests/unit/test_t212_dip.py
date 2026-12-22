@@ -14,6 +14,7 @@ from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, whole
+from desk.t212_track import APART
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
 TODAY = date(2026, 12, 21)
@@ -63,12 +64,20 @@ def test_a_gap_up_is_an_open_five_per_cent_over_the_last_close_while_he_held() -
     assert gap_up(LINE, whole(LINE, _seen("104.9"), TODAY), SINCE) is None
     assert gap_up(LINE, whole(LINE, _seen(), TODAY), TODAY) is None  #: bought that day
     apart = [b for b in _seen() if b.start.date() != BEFORE[-1]]  #: a session between is missing
-    assert gap_up(LINE, whole(LINE, apart, TODAY), SINCE) is None
+    with pytest.raises(ValueError, match="gap up not known"):  #: never read as no gap
+        gap_up(LINE, whole(LINE, apart, TODAY), SINCE)
+    assert gap_up(LINE, whole(LINE, apart, TODAY), TODAY) is None  #: he did not hold it then
+    holed = [b for b in _seen("100") if b.start.date() != BEFORE[-3]]
+    assert gap_up(LINE, whole(LINE, holed, TODAY), SINCE) is None  #: an older hole ends the look
 
 
 def test_a_jump_that_may_be_a_split_is_in_doubt_until_the_line_records_it() -> None:
     assert _doubt(LINE, _seen(), "108") == ""
-    assert "a gap up or a share split" in _doubt(LINE, _seen("200", "200"), "200")
+    assert "a gap up or a share split" in _doubt(LINE, _seen("150", "150"), "150")
+    assert _doubt(LINE, _seen("149", "149"), "149") == ""  #: under half as much again: a gap up
+    third = str(Decimal(100) / APART)
+    assert "a crash" in _doubt(LINE, _seen(third, third), third)
+    assert _doubt(LINE, _seen("34", "34"), "34") == ""  #: a fall short of a third keeps its stop
     assert "a gap up or a share split" in _doubt(LINE, _seen(), "212")  #: the bars not yet in
     assert "a crash or a share split" in _doubt(LINE, _seen("10", "10"), "10")
     assert "your account" in _doubt(LINE, _seen(), "108", split=TODAY)

@@ -71,12 +71,17 @@ def normal_dip(line: Line, days: dict[date, list[Timed]], today: date) -> tuple[
 
 
 def gap_up(line: Line, days: dict[date, list[Timed]], since: date) -> Gap | None:
-    """The latest gap up of a session after the day he bought, None when there is none. Only two
-    sessions next to each other are compared, both whole."""
+    """The latest gap up of a session after the day he bought, None when there is none. A session
+    is compared with the whole one next before it: the newest with none held is refused, never
+    read as no gap, and an older one ends the look back."""
     held = sorted(days)
-    for before, day in reversed(list(zip(held, held[1:], strict=False))):
-        if day <= since or len(venues.sessions(line.venue, before, day)) != 2:
-            continue
+    for before, day in reversed(list(pairwise(held))):
+        if day <= since:
+            return None
+        if len(venues.sessions(line.venue, before, day)) != 2:
+            if day == held[-1]:
+                raise ValueError(f"gap up not known: the session before {day} is not held whole")
+            return None
         close, opened = days[before][-1].close, days[day][0].open
         if opened >= close * (1 + GAP_UP):
             high = max(b.high for d in held if d >= day for b in days[d])
