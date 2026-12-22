@@ -44,7 +44,7 @@ JUDGED_AT = "US"  #: the board decides on its United States funds' closes
 LAPSE = 5  #: sessions after which a file no one wrote again gives no strategy its standing
 TICKET_SHARES = 1  #: a ticket's buy, whatever its tier, until the desk's size is ruled for a pass
 #: when a card buys, and why the round after London opens cannot ("" where it can)
-FILLS = {
+BUYS_AT = {
     "next_open": "",
     "next_close": "its card buys at the next close, and this round at the open",
     "same_close": "its card buys at the close it was decided on, which is gone",
@@ -55,7 +55,7 @@ FILLS = {
 class Own:
     """A ticket's own terms: when its card buys, and each line's part of the capital."""
 
-    fill: str  #: of FILLS; "" with no part at all: its prices were late, so nothing is bought
+    fill: str  #: of BUYS_AT; "" with no part at all: its prices were late, so nothing is bought
     parts: Mapping[str, Decimal]
 
 
@@ -97,8 +97,8 @@ def _own(row: Mapping[str, object]) -> Own | None:
     if not isinstance(own := row["own"], dict) or not isinstance(own["parts"], dict):
         raise TypeError(f"{row['strategy']!r} names terms of its own that are none")
     parts = {line: Decimal(part) for line, part in own["parts"].items()}
-    if (own["fill"] or parts) and own["fill"] not in FILLS:
-        raise ValueError(f"{row['strategy']!r} buys at {own['fill']!r}, none of {tuple(FILLS)}")
+    if (own["fill"] or parts) and own["fill"] not in BUYS_AT:
+        raise ValueError(f"{row['strategy']!r} buys at {own['fill']!r}, none of {tuple(BUYS_AT)}")
     if any(not part.is_finite() or part <= 0 for part in parts.values()):
         raise ValueError(f"{row['strategy']!r} asks no part of the capital by {own['parts']}")
     return Own(own["fill"], parts)
@@ -257,7 +257,7 @@ def _unmet(
         return None
     if (part := one.own.parts.get(line.symbol)) is None:
         return "its ticket names no size for it, its prices were late", Blocker.GATE
-    if late := FILLS[one.own.fill]:
+    if late := BUYS_AT[one.own.fill]:
         return late, Blocker.GATE
     try:
         size(asked, line, *price[:2], Settings(room.capital * part, holdings=1), {}, price[2])

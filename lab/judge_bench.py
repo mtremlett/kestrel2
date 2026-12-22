@@ -60,10 +60,9 @@ def read(rungs: Rungs, gain: float | None) -> Seat:
 
 
 def keep(data: Path, strategy: str, rungs: Rungs, gain: float, **answer: object) -> Seat:
-    """THE ONE WRITER of `SEATS`: the door asked of one answer, and all of it kept: its rungs, its
-    `gain` and, as named, its verdict, the size the final judge gave it (halved by its bad years
-    where they did), the ladder's code mark and the card's own (`row`). Once while it says the
-    same."""
+    """THE ONE WRITER of `SEATS`: the door asked of one answer, kept once while it says the same:
+    its rungs, its `gain` and, as named, its verdict, the size the final judge gave it (halved by
+    bad years), the ladder's code mark and the card's own (`row`)."""
     seat, path = read(rungs, gain), data / SEATS
     row: dict[str, object] = {"strategy": strategy, "rungs": dict(rungs), "gain": gain, **answer}
     mine = [old for old in judge_final._rows(path) if old["strategy"] == strategy]

@@ -56,7 +56,6 @@ class Own(NamedTuple):
     """What is a card's row's own on its ticket."""
 
     whole: bool  #: passed on every rung and on its last year; else on paper alone
-    day: date  #: the close it was decided on
     fill: str  #: when its card buys, of `card_rows.FILLS`
     parts: tuple[tuple[Line, Bar, Decimal], ...]  #: a fund held, its bar, its part of the capital
 
@@ -120,9 +119,7 @@ def _stopped(root: Path, strategy: str) -> str | None:
 
 def _standing(name: str, data: Path) -> tuple[bool, Decimal]:
     """Whether a card's row passed whole, and the size its answer named; ValueError, with why, for
-    one that may have no ticket: its card not confirmed or its row not as frozen, no pass or trial
-    from the ladder as it is now, another row than the one judged, off the paper bench, a last
-    year opened and not passed, or no size."""
+    one that may have no ticket."""
     if why := card_board.gate(name):
         raise ValueError(why)
     answer = judge_trial.sound(data).get(name, {})
@@ -166,26 +163,22 @@ def card(name: str, door: judge_fresh.Door, data: Path, now: datetime) -> Own:
         raise Late(f"{head}{why}") from why
     ends = (card_board.MARKET, card_board.CASH)
     lines = [ends[0], *(fund for fund in row.lines if fund not in ends), ends[1]]
-    asked = {fund: int(fed.decided[-1, lines.index(fund)]) for fund in row.lines}
-    parts = tuple(
-        (funds[fund], raw(funds[fund])[-1], size * weight / FULL)
-        for fund, weight in asked.items()
-        if weight > 0
-    )
-    return Own(whole, fed.days[-1], row.fill, parts)
+    asked = ((funds[f], int(fed.decided[-1, lines.index(f)])) for f in row.lines)
+    parts = ((fund, raw(fund)[-1], size * weight / FULL) for fund, weight in asked if weight > 0)
+    return Own(whole, row.fill, tuple(parts))
 
 
 def card_buys(name: str, own: Own, root: Path, fx: Decimal) -> tuple[orders.Order, ...]:
     """A card's buys at its own size, whole shares and never one more, no line over the desk's own
     room; on paper alone one share of each. Each kept once with its fill and its part."""
-    made = []
+    made, paper = [], {"tier": "paper trial", "label": judge_bench.BENCH_LABEL}
     for fund, bar, part in own.parts:
         buy = Decision(name.replace("-", " "), fund.symbol, bar.day, Action.BUY)
         order = orders.size(buy, fund, bar.close, fx, _room(part * FULL, 1.0), {})  #: the part is the judged size already
         made.append(order if own.whole else replace(order, quantity=TRIAL_SHARES))
-    paper = {} if own.whole else {"tier": "paper trial", "label": judge_bench.BENCH_LABEL}
     for order, (_, _, part) in zip(made, own.parts, strict=True):
-        _keep(root, (order,), {**paper, "fill": own.fill, "part": str(part)})
+        said = {"fill": own.fill, "part": str(part)}
+        _keep(root, (order,), said if own.whole else paper | said)
     return tuple(made)
 
 
