@@ -20,14 +20,14 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-PLAN = "docs/PLAN.md"
+from lab.plan_cards import git, rendered_at
+
 OTHER = "OTHER"  #: the boxes outside every lane's book
 HEADING = re.compile(r"^#{2,} ?(.*)$")
 BOOK = re.compile(r"The (\w+) lane's book")
@@ -95,27 +95,16 @@ def ticked(before: str, after: str) -> Ticks:
     return Ticks(sum(lanes.values()), tuple(sorted(lanes.items())))
 
 
-def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(  # noqa: S603 - fixed git arguments, no shell
-        ["git", *args],  # noqa: S607
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    ).stdout
-
-
 def window(repo: Path, ref: str, at: datetime, hours: float = 24) -> Window:
     """Plan boxes ticked on `ref` in the `hours` before `at`, read from git."""
     since = at - timedelta(hours=hours)
     last = ("rev-list", "-1", "--first-parent")
-    end = _git(repo, *last, f"--before={at.isoformat()}", ref).strip()
-    start = _git(repo, *last, f"--before={since.isoformat()}", ref).strip()
+    end = git(repo, *last, f"--before={at.isoformat()}", ref).decode().strip()
+    start = git(repo, *last, f"--before={since.isoformat()}", ref).decode().strip()
     if not end:
         raise ValueError(f"{ref} has no commit at or before {at.isoformat()} in {repo}")
-    before = _git(repo, "show", f"{start}:{PLAN}") if start else ""
-    after = _git(repo, "show", f"{end}:{PLAN}")
+    before = rendered_at(repo, start) if start else ""
+    after = rendered_at(repo, end)
     return Window(ticked(before, after), since, at, start or None, end)
 
 
