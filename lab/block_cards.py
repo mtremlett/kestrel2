@@ -84,33 +84,47 @@ def _stacked(n: int, middle: int, slow: int, bars: Bars) -> bool:
     return _over(n, middle, bars) and _over(middle, slow, bars)
 
 
+class _Alike(Block):
+    """A part that answers alike in the market and out of it."""
+
+    def see(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar: whether the block fires."""
+        del holding
+        return self.fires(bar)
+
+    def fires(self, bar: Bar) -> bool:
+        """Whether the block fires on this bar, taken in."""
+        raise NotImplementedError
+
+
 class BarOrLater(Block):
     """Allows from the `n`-th bar shown on, the first being bar 1."""
 
     def __init__(self, n: int) -> None:
         self._to_go = n
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+    def see(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar: whether the block fires."""
+        del bar, holding
         self._to_go -= 1
         return self._to_go <= 0
 
 
-class HouseEma(Block):
+class HouseEma(_Alike):
     """Allows a close over its `n`-bar exponential average, started on the first close shown."""
 
     def __init__(self, n: int) -> None:
         self._ema: Decimal | None = None
         self._n = n
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
+    def fires(self, bar: Bar) -> bool:
+        """Whether the block fires on this bar, taken in."""
         before = bar.close if self._ema is None else self._ema
         self._ema = before + (bar.close - before) * 2 / (self._n + 1)
         return bar.close > self._ema
 
 
-class HouseCci(Block):
+class HouseCci(_Alike):
     """Fires when the old code's CCI crosses `level`: over it, or `under` it. Each day's distance is
     from that day's own `n`-bar mean of the typical price, and `n` such distances are averaged; it
     is 0 until they are known, and on a flat window."""
@@ -130,15 +144,15 @@ class HouseCci(Block):
         spread = sum(self._apart, ZERO) * 15 / 1000 / self._n
         return gap / spread if len(self._apart) == self._n and spread else ZERO
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
+    def fires(self, bar: Bar) -> bool:
+        """Whether the block fires on this bar, taken in."""
         was, self._was = self._was, self._cci(bar)
         if self._under:
             return self._was < self._level <= was
         return was <= self._level < self._was
 
 
-class HouseTurn(Block):
+class HouseTurn(_Alike):
     """Fires when the close crosses the old code's Supertrend line: over it, or `under` it. The line
     starts on the second bar, in state up; its range is Wilder's, started on the first bar's own;
     a close is asked against the line that already holds this bar's."""
@@ -163,8 +177,8 @@ class HouseTurn(Block):
             return under if self._up else over
         return line
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
+    def fires(self, bar: Bar) -> bool:
+        """Whether the block fires on this bar, taken in."""
         was, last = self._line, self._last
         if self._first:
             self._first, self._atr = False, bar.high - bar.low
@@ -178,7 +192,7 @@ class HouseTurn(Block):
         return bar.close > self._line and last <= was
 
 
-class SqueezeBreakout(Block):
+class SqueezeBreakout(_Alike):
     """Fires on a close over its upper band, 2 deviations over the `n`-bar average, when one of the
     last `ago` bars, this one's included, was a Squeeze day: its band width in the lowest `pct` per
     cent of the range the widths made over the `look` bars that end with it."""
@@ -188,8 +202,8 @@ class SqueezeBreakout(Block):
         self._squeezed: deque[bool] = deque(maxlen=ago)
         self._pct = pct
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
+    def fires(self, bar: Bar) -> bool:
+        """Whether the block fires on this bar, taken in."""
         self._closes.add(bar.close)
         if not self._closes.full:
             return False
@@ -203,15 +217,15 @@ class SqueezeBreakout(Block):
         return any(self._squeezed) and bar.close > mean + 2 * dev
 
 
-class LowTouchesBand(Block):
+class LowTouchesBand(_Alike):
     """Fires on a low at or under the same bar's lower band, 2 deviations under the `n`-bar
     average of the close, wherever the bar closes."""
 
     def __init__(self, n: int) -> None:
         self._closes = _Window(n)
 
-    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
-        """Shown the next bar: whether the block fires."""
+    def fires(self, bar: Bar) -> bool:
+        """Whether the block fires on this bar, taken in."""
         self._closes.add(bar.close)
         if not self._closes.full:
             return False

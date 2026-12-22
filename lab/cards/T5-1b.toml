@@ -1,7 +1,6 @@
 card = "reversal/T5-1b-rsi2-pullback-long-only.md"
 card_sha256 = "8087a5c634bee41da31a1f341a6866b034e7da91d2fa178987acc19488c4a463"
 variant = "our long-only SPY form of the RSI-2 pullback"
-tried = ["connors_rsi2", "rsi2_pullback", "rsi2_pullback[below=3]", "rsi2_pullback[below=10]", "rsi2_pullback[exit_length=4]", "rsi2_pullback[exit_length=6]", "rsi2_pullback[length=3]", "rsi2_pullback[length=4]", "rsi2_pullback[trend=150]", "rsi2_pullback[trend=250]"]
 lines = ["SPY"]
 when = "every_close"
 fill = "same_close"

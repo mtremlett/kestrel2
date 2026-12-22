@@ -1,7 +1,6 @@
 card = "volatility/T5-7-squeeze-breakout-opposite-band-form.md"
 card_sha256 = "a27eba31f342177dc014b778948ea4fb7c1be35a5041222b89d6dcbbff05db74"
 variant = "our long-only form, our own exit at the opposite band"
-tried = ["bollinger_squeeze", "bb_squeeze_breakout"]
 lines = ["SPY"]
 when = "every_close"
 fill = "next_open"
