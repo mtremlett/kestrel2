@@ -30,21 +30,18 @@ def state(root: Path) -> str | None:
 
 
 def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool = True) -> list[str]:
-    """One step: a flag calls the halt; then each line held on an open venue is sold. A line not
-    sold is named; after two the broker is silent on, no more are asked."""
+    """One step: a flag calls the halt, each held line is sold; a line not sold is named."""
     if (root / FLAG).exists() and called(root) is None:
         halt.stop(root, broker, now, f"the {FLAG} flag appeared", BY)
     if called(root) is None or not sell:
         return []
-    said, silent = [], 0
+    said: list[str] = []
     for symbol, shares in sorted((s, n) for s, n in book.positions(root).items() if n):
-        if silent < 2:
+        if sum("silent" in t for t in said) < 2:  # the broker's silence: two strikes, no more asked
             try:
-                told = _held(root, broker, room, now, symbol, shares)
-                silent += any(UNKNOWN in t for t in told)  # a silent broker counts as one strike
-                said += told
+                said += _held(root, broker, room, now, symbol, shares)
             except TimeoutError:  # before any sale went: asked again at the next step
-                silent, said = silent + 1, said + [f"{symbol}: the broker was silent: asked again"]
+                said.append(f"{symbol}: the broker was silent: asked again")
         else:
             said.append(f"{symbol}: not asked, the broker is silent: asked again at the next step")
     return said
@@ -91,5 +88,5 @@ def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
             return f"{sale.order_id}: {UNKNOWN}"
         if held is None:
             raise
-        return f"{sale.order_id}: sent and taken by the broker, which then went silent"
+        return f"{sale.order_id}: sent and taken by the broker, which then stopped answering"
     return f"{sale.order_id}: {filled} of {sale.quantity} shares sold"
