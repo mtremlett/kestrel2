@@ -27,6 +27,7 @@ from lab import (
 from lab.judge_final import Final, Said, Verdict
 
 NOW, FX = datetime(2026, 12, 21, 23, tzinfo=UTC), Decimal("0.8")
+AFTER = datetime(2026, 6, 19, 2, tzinfo=UTC)  #: the night after the planted days' last session
 DAYS = [d for d in (date(2024, 1, 1) + timedelta(n) for n in range(900)) if d.weekday() < 5]
 BLEND, DUAL = "trend blend", "dual momentum"
 
@@ -58,7 +59,8 @@ def home(tmp_path: Path) -> Path:
 
 
 def _tickets(home: Path, name: str) -> list[int]:
-    return [o.quantity for o in judge_ticket.make(name, _door, home / ROOT, FX, home)]
+    made = judge_ticket.make(name, _door, home / ROOT, FX, home, AFTER)
+    return [o.quantity for o in made]
 
 
 def _none(home: Path, name: str, why: str) -> None:

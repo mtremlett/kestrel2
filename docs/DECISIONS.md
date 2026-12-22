@@ -3769,3 +3769,7 @@ His words, 21 Dec 2026, typed to the runner seat #987: "yes, build RB-384, five 
 Measured on seeds 200-399: with those three stops alone, no strategy of no skill gets in (0 of 200), but 145 of 200 that only ride the market do. With the market rung a fourth stop, 0 of 200 of each. Options: the three as written, which breaks his 0 of 200, or the fourth beside them, which lets in fewer than his words allow. The second is built: stricter than the row. The runner seat reports he was told, and that he typed at 20:27 UTC the same day: "week reset: open all lanes at the runner's normal cap, use Fable for design and review, pace three days, plan as in RB-391", whose plan names the top five.
 The weather is `lab.weather.trend`, up or down, the one layer the desk's verdicts read. No place is filled for its own sake, and a figure at or under nothing takes none.
 Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market_rung
+
+## 2026-12-21 - A ticket reads fresh prices (RB-389)
+`ladder.END` is frozen on purpose (#198). Options: move it (uncounted trials); a ticket alone reads on: built.
+Check: tests/unit/test_lab_judge_fresh.py::test_the_ticket_reads_on_the_board_stays_frozen

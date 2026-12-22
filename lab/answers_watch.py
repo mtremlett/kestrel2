@@ -3,10 +3,11 @@
 `python -m lab.answers_watch` reads the newest kept answer of every strategy the board has judged
 and says a plain line a rung: how many it refused, and in capitals when it refused EVERY one or
 passed every one. Its last line, alone with `morning`, is for the 07:15 read; exits: `LOOK_EXITS`.
-RED: the last run of `lab.known_answers` found a PLANTED answer wrong. NOT RUN: no such run of the
-ladder as it is now in the last day. LOOK: a rung refused every real strategy, which is no proof of
-a fault (RB-383), so nothing halts on it; its words say TELL on the first day, when those rungs
-change and once a week, else when it was last told. Only `morning` tells, so it alone keeps that."""
+RED: the last run of `lab.known_answers` found a PLANTED answer wrong, or a paper ticket's prices
+stale. NOT RUN: no such run of the ladder as it is now in the last day. LOOK: a rung refused every
+real strategy, which is no proof of a fault (RB-383), so nothing halts on it; its words say TELL on
+the first day, when those rungs change and once a week, else when it was last told. Only `morning`
+tells, so it alone keeps that."""
 
 from __future__ import annotations
 
@@ -87,7 +88,10 @@ def planted(runs: list[dict[str, Any]], ladder: str, now: datetime) -> tuple[str
         return "NOT RUN", ["last run never"]
     last, ran = runs[-1], datetime.fromisoformat(runs[-1]["ran"])
     words = [f"last run {ran:%Y-%m-%d %H:%M} UTC"]
-    faults = [f"look at this rung: {fault}" for fault in last["faults"]]
+    faults = [
+        fault if fault.startswith(known_answers.NOT_FRESH) else f"look at this rung: {fault}"
+        for fault in last["faults"]
+    ]
     if last["ladder"] != ladder:
         return "NOT RUN", [*words, "the ladder has changed since", *faults]
     if not timedelta(0) <= now - ran < FRESH_FOR:
