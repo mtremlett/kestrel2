@@ -173,6 +173,7 @@ class Row:
     says: Mapping[str, Any]  #: its parts of `ROW_SAYS`, as written
     rule: Spec | None = None  #: a daily row's rule, each line's own
     each: Each | None = None
+    keeps: bool = True  #: whether a tie goes to the fund held
 
     @classmethod
     def parse(cls, name: str, raw: Mapping[str, Any]) -> Row:
@@ -236,7 +237,7 @@ class Row:
                 raise ValueError(f"a window holds its lines and takes no {sorted(parts)}")
         score = Score.parse(raw["score"]) if "score" in raw else None
         pick, other = raw.get("pick", {"top": len(lines), "of": raw["lines"]}), raw.get("else")
-        _only("pick", pick, {"top"}, {"of"})
+        _only("pick", pick, {"top"}, {"of", "ties"})
         among = _among(
             "pick of", pick.get("of", list(reads)), reads if score or "pick" in raw else lines
         )
@@ -265,6 +266,7 @@ class Row:
             fill=fill,
             says=_says(raw),
             each=Each.parse(raw["each"], len(lines)) if "each" in raw else None,
+            keeps=_ties(pick),
         )
 
     @property
@@ -312,7 +314,7 @@ class Row:
             return held
         ends, now = np.flatnonzero(month_ends(days)), Held()
         for at, (day, until) in enumerate(pairwise([*ends, len(days)])):
-            if self.each is not None:
+            if days[day].month in self.when and self.each is not None:
                 now = self.each.at(closes[ends], at, now, self.lines)
             elif days[day].month in self.when:
                 now = self._chosen(closes[ends], at, days[day].month, now)
@@ -322,7 +324,8 @@ class Row:
         return held
 
     def _chosen(self, closes: Closes, at: int, month: int, now: Held) -> Held:
-        """What one month end picks: a tie keeps what is held, else the fund listed first."""
+        """What one month end picks: a tie keeps what is held, unless the row's `ties` go to the
+        fund listed first, as they do when neither is held."""
         asked = [c for c in self.gate if month in c.months]
         figures = [c.score.at(closes, at - c.ago)[c.fund] for c in asked]
         scores = self.score.at(closes, at) if self.score else np.zeros(len(self.reads))
@@ -337,7 +340,9 @@ class Row:
         """The funds, best score first."""
         if self.score is None:
             return funds
-        return tuple(sorted(funds, key=lambda f: (-scores[self.reads.index(f)], f not in now)))
+        return tuple(
+            sorted(funds, key=lambda f: (-scores[self.reads.index(f)], self.keeps and f not in now))
+        )
 
     def _hold(self, which: str, case: Any) -> None:
         """Refuse the row unless it gives one of its own known answers."""
@@ -370,6 +375,13 @@ class Row:
             )
             if round(float(got), 4) != score:
                 raise ValueError(f"{which} scores {fund} {got:.4f}, not {score}")
+
+
+def _ties(pick: Mapping[str, Any]) -> bool:
+    """Whether a tie goes to the fund held, as it does unless the row says to the one `listed`."""
+    if (ties := pick.get("ties", "held")) not in ("held", "listed"):
+        raise ValueError(f"pick ties: {ties!r} is neither held nor listed")
+    return bool(ties == "held")
 
 
 def _says(raw: Mapping[str, Any]) -> dict[str, Any]:

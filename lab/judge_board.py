@@ -44,6 +44,7 @@ from lab import (
     judge_luck,
     judge_results,
     judge_rung,
+    judge_rung_crash,
     judge_strategies,
     judge_tries,
     ladder_epon,
@@ -276,7 +277,7 @@ def _rows(
             else _cells(name, up, kept[name])
             + _costed(name, closes, days)
             + _luck_figure(name, closes, days, mark)
-            + judge_board_crash.said(days)
+            + judge_board_crash.said(days, Holdings(name, closes, days).warm)
             + said
             + told[name]
             + f"; judged {judged}"
@@ -574,7 +575,7 @@ def _code_digest(rung: str) -> str:
         raise KeyError(f"{rung}: no file of the rung's own to ask")
     files = judge_counted.sources((*HOLDINGS_CODE, *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
-    own = inspect.getsource(_asked)  #: the board's own part
+    own = inspect.getsource(_asked) + inspect.getsource(_crash)  #: the board's own part
     return _digest(text + own)
 
 
@@ -770,12 +771,17 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
+    """The crash rung of a strategy's own book, at the price it trades at, once its own warm-up is
+    over."""
+    h = Holdings(name, closes, days)
+    book, named = h.book(judge.CAPITAL, judge_book.Costs()), judge_board_crash.named(days, h.warm)
+    got = judge_rung_crash.read(book, judge.CAPITAL, named)
+    return got is judge_rung_crash.Verdict.SURVIVED
+
+
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
-_BY_CLOSES = {  #: rungs the board asks by its own hand
-    "crash": lambda name, closes, days, _: judge_board_crash.stands(
-        Holdings(name, closes, days).held(), closes, days
-    ),
-}
+_BY_CLOSES = {"crash": _crash}  #: rungs the board asks by its own hand
 
 
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
