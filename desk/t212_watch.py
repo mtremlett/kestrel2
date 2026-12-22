@@ -350,6 +350,22 @@ def _memory(m: Mapping[str, Any]) -> Memory:
     )
 
 
+def _news(
+    was: Mapping[str, str], is_: Mapping[str, str], looked: Mapping[str, Looked], at: datetime
+) -> list[tuple[str, str, str]]:
+    """What is new since the last look, each with its message's name and the age of its price; a new
+    trail is in its gap's own message, and stops that stay unread are told once a day."""
+    news = new(was, is_)
+    gaps = {key.split()[0] for key in news if key.split()[1] == "gap"}
+    out = []
+    for key, words in news.items():
+        if key.split()[1] == "trail" and key.split()[0] in gaps:
+            continue
+        stamp = f"{at:%Y%m%d}" if key == "account stops unread" else f"{at:%Y%m%d%H%M}"
+        out.append((key, f"t212 {key} {stamp}", _aged(key, words, looked)))
+    return out
+
+
 def watch(
     folder: Path,
     client: t212.Client,
@@ -378,18 +394,7 @@ def watch(
     is_ = one_sale(
         states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
     )
-    news = new(was, is_)
-    gaps = {key.split()[0] for key in news if key.split()[1] == "gap"}
-    states_ = [
-        (
-            key,
-            f"t212 {key} {at:{'%Y%m%d' if key == 'account stops unread' else '%Y%m%d%H%M'}}",
-            _aged(key, words, looked),
-        )
-        for key, words in news.items()  #: a new trail is in its gap's own message
-        if not (key.split()[1] == "trail" and key.split()[0] in gaps)
-    ]
-    sent, refused = tell(folder, states_, post, at)
+    sent, refused = tell(folder, _news(was, is_, looked, at), post, at)
     for key in refused:
         if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
             is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
