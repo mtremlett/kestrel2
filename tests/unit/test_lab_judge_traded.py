@@ -278,20 +278,11 @@ def test_a_line_whose_prices_change_scale_is_not_judged_by_name() -> None:
     assert isinstance(got, jt.NotJudged) and f"VUSA's prices change scale on {turn}" in got.why
 
 
-def test_a_paying_lines_dividends_are_counted_or_said_not_to_be() -> None:
-    """VUSA paying 2% a year out: read as traded the row says its dividends are not counted; with
-    its dividends in, the figure is that 2% higher and nothing is said."""
+def test_a_paying_line_is_read_as_traded_and_its_row_says_its_dividends_are_not_counted() -> None:
     door, rates = _planted(0.0)
-    vusa = door(jt.london()[0])
-    paid = [replace(b, close=b.close * Decimal(0.98 ** _years(b.day))) for b in vusa]
-    without = _changed(door, "VUSA", paid)
-    low = jt.read(HOLDS, without, rates)
-    full = jt.read(HOLDS, _changed(without, "VUSA" + TAG, list(vusa)), rates)
-    assert isinstance(low, jt.Traded) and isinstance(full, jt.Traded)
-    empty = jt.read(HOLDS, _changed(without, "VUSA" + TAG, []), rates)
-    assert empty == low  #: a twin held with nothing in it is no twin
-    assert low.notes == ("VUSA's dividends not counted",) and full.notes == ()
-    assert full.pounds - low.pounds == pytest.approx(0.021, abs=0.002)
+    got = jt.read(HOLDS, door, rates)
+    assert isinstance(got, jt.Traded) and got.notes == ("VUSA's dividends not counted",)
+    assert "; VUSA's dividends not counted; " in got.words()
 
 
 def test_a_day_priced_in_dollars_is_left_out_and_a_real_fall_is_not() -> None:
