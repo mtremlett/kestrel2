@@ -12,6 +12,8 @@ from numpy.typing import NDArray
 from lab import judge_book, judge_strategies
 from lab.judge_rung import BOOK_PENCE
 
+AT_MONTH_ENDS_TAIL = " at month ends"  #: a name's tail asking for its author's month-end form
+
 
 class Holdings(NamedTuple):
     """A strategy by name, the closes it is judged on (the cash fund last) and their days."""
@@ -22,7 +24,15 @@ class Holdings(NamedTuple):
 
     def held(self) -> NDArray[np.int64]:
         """The shares the strategy holds in each line on each day."""
-        return judge_strategies.held(self.name, self.closes)
+        base = self.name.removesuffix(AT_MONTH_ENDS_TAIL)
+        if base == self.name:
+            return judge_strategies.held(self.name, self.closes)
+        if base not in judge_strategies.THE_FOUR:
+            raise ValueError(f"{self.name}: only the four are held at month ends")
+        if not self.days:
+            raise ValueError(f"{self.name}: needs the sessions' own days, one a close, rising")
+        dates = np.array(self.days, dtype="datetime64[D]")
+        return judge_strategies.held(base, self.closes, dates)
 
     def own_book(self) -> tuple[judge_book.Book, int]:
         """Its daily book, the part of the account it asks no line to hold paid the cash fund's (the
