@@ -167,6 +167,11 @@ def askable() -> tuple[str, ...]:
     return tuple(dict.fromkeys((*THE_FOUR, *month_ends, *epon, *fed)))
 
 
+def rules() -> tuple[str, ...]:
+    """The names askable that are rules, not a form of one of the four at its month ends."""
+    return tuple(n for n in askable() if not n.endswith(AT_MONTH_ENDS_TAIL))
+
+
 def _is_rule(only: str | None) -> bool:
     """Whether one name is asked and it is a catalogue rule's, not one of the four's."""
     return only is not None and only.removesuffix(AT_MONTH_ENDS_TAIL) not in THE_FOUR
