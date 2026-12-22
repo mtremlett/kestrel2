@@ -94,20 +94,24 @@ def walk(
     windows: Sequence[Window],
     capital: int,
     costs: judge_book.Costs,
+    how: judge_book.How = judge_book.AT_CLOSE,
 ) -> Walk:
-    """Each window chosen on its past alone, and its book made from where the last window ended."""
+    """Each window chosen on its past alone, and its book made from where the last window ended;
+    `how` it trades on all the days, each book handed its own."""
     _checked(closes, settings, windows)
     steps: list[Step] = []
     gains: list[float] = []
     money = capital
     for w in windows:
-        past = _known(closes, w)
+        past, before = _known(closes, w), how.days(slice(w.start))
         books = [
-            judge_book.run(past, strategy(past, s)[: len(past)], capital, costs) for s in settings
+            judge_book.run(past, strategy(past, s)[: len(past)], capital, costs, how=before)
+            for s in settings
         ]
         pick = _middle([_score(b) for b in books]) if len(settings) > 1 else 0
         held = strategy(closes[: w.end], settings[pick])[w.start :]
-        book = judge_book.run(closes[w.start : w.end], held, money, costs)
+        part = slice(w.start, w.end)
+        book = judge_book.run(closes[part], held, money, costs, how=how.days(part))
         steps.append(Step(w.name, settings[pick], len(settings) > 1, books[pick], book))
         gains.append(book.equity[-1] / money)
         money = book.equity[-1]

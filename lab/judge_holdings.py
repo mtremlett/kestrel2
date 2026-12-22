@@ -22,6 +22,32 @@ class Holdings(NamedTuple):
     closes: NDArray[np.int64]
     days: tuple[date, ...]
 
+    @property
+    def how(self) -> judge_book.How | None:
+        """How it trades where its card says other than the close, on these days alone."""
+        rule = judge_strategies.REGISTERED.get(self.name)
+        how = None if rule is None else rule.how
+        return how and how.days(slice(len(self.closes)))
+
+    @property
+    def warm(self) -> int:
+        """The sessions it needs before its first decision."""
+        rule = judge_strategies.REGISTERED.get(self.name)
+        return judge_strategies.WARM_UP if rule is None else rule.warm
+
+    @property
+    def whole(self) -> Holdings:
+        """The same strategy over all the history it is held for, what a crash is read on: a card
+        judged from the year it was printed still traded, and fell, before it. Any other, itself."""
+        name = self.name + judge_strategies.ALL_HISTORY
+        rule = judge_strategies.REGISTERED.get(name)
+        return self if rule is None else Holdings(name, rule.closes, rule.days)
+
+    def book(self, capital: int, costs: judge_book.Costs) -> judge_book.Book:
+        """Its one daily book: every rung that needs one asks for it here, so none can judge a
+        strategy at a price it does not trade at."""
+        return judge_book.run(self.closes, self.held(), capital, costs, how=self.how)
+
     def held(self) -> NDArray[np.int64]:
         """The shares the strategy holds in each line on each day."""
         base = self.name.removesuffix(AT_MONTH_ENDS_TAIL)
@@ -36,17 +62,19 @@ class Holdings(NamedTuple):
 
     def own_book(self) -> tuple[judge_book.Book, int]:
         """Its daily book, the part of the account it asks no line to hold, and no more than no line
-        holds (one may stand over its ask), paid the cash fund's (the last line's) daily gain,
+        holds (one may stand over its ask; a fixed sum asks nothing of the account, so what it
+        holds is what is used), paid the cash fund's (the last line's) daily gain,
         less that same gain on the whole account; and its trades: the days its
         holdings changed. So cash alone comes out at nothing, a full book is paid nothing."""
         closes = self.closes
         held = self.held()
-        book = judge_book.run(closes, held, BOOK_PENCE, judge_book.Costs())
+        book = self.book(BOOK_PENCE, judge_book.Costs())
         cash = np.zeros(len(closes))
         cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
         idle = np.zeros(len(closes))
         within = (np.array(book.held) * closes).sum(axis=1) / np.array(book.equity)
-        used = np.maximum(held.sum(axis=1) / judge_book.FULL, within)
+        fixed = self.how is not None and self.how.fixed
+        used = within if fixed else np.maximum(held.sum(axis=1) / judge_book.FULL, within)
         idle[1:] = 1 - used[:-1]  #: overnight, from the last close
         shares = book.held
         trades = sum(a != b for a, b in zip(shares[1:], shares[:-1], strict=True)) + any(shares[0])
