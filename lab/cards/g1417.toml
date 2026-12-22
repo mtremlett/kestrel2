@@ -1,0 +1,38 @@
+card = "reversal/g1417-double-7s.md"
+card_sha256 = "88b18e188bfef5e0640918e0e23b4ce31cbd6a3a0fbf4c61af173aab7a08b0fe"
+variant = "our simple-average form of the 7-day low and high"
+judged_from = "2008-01-01" # the card's KILL IT IF
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "with_dividends" # his printed trade counts come out on no other
+entry = "close_lowest_of"
+exit = "close_highest_of"
+stop = "no_stop"
+filter = "close_above_average"
+params = { entry = { n = 7 }, exit = { n = 7 }, filter = { n = 200 } }
+
+[[cases]] # the card: in at the seventh falling close, out at the 7-day high
+before = { bars = 200, close = 100 }
+closes = [110, 109, 108, 107, 106, 105, 104, 105, 106, 107]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 1, 0]
+
+[[cases]] # the card: a 7-day low under the 200-day average
+before = { bars = 200, close = 200 }
+closes = [110, 109, 108, 107, 106, 105, 104]
+wants = [0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: a close equal to the lowest, or to the highest, counts
+before = { bars = 200, close = 100 }
+closes = [110, 109, 108, 107, 105, 106, 105, 106, 107, 106, 107]
+wants = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0]
+
+[[cases]] # ours: the 199th close has no 200-day average, the 200th has
+before = { bars = 192, close = 100 }
+closes = [110, 109, 108, 107, 106, 105, 104]
+wants = [0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 193, close = 100 }
+closes = [110, 109, 108, 107, 106, 105, 104]
+wants = [0, 0, 0, 0, 0, 0, 1]
