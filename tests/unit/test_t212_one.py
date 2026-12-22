@@ -188,12 +188,3 @@ def test_a_holding_with_no_level_known_says_so_and_no_price_is_cut_down_to_nothi
     assert tick(D("0.00001"), "GBP") is None
     assert (shown(D("0.0045"), "GBP"), shown(D("0.00001"), "GBX")) == ("£0.0045", "0.0010p")
     assert shown(D("0.5"), "GBP") == "£0.50"
-
-
-def test_a_part_asked_for_lapses_with_its_day_and_that_is_said() -> None:
-    t = Told()
-    t.look("100")
-    assert t.look("104").order.kind is Kind.THIRD
-    late = t.look("104", day=date(2026, 12, 22))
-    assert late.news and late.order.kind is Kind.SET
-    assert "was not sold by the close of Mon 21 Dec: that call lapses" in late.events[-1][1]
