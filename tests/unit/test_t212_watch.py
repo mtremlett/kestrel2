@@ -34,7 +34,7 @@ from desk.t212_watch import (
     zones,
 )
 
-ISIN = "IE00BK5BR626"
+ISIN = "GB00BH4HKS39"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
 AT = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
 TODAY = AT.date()

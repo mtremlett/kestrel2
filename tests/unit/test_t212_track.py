@@ -15,7 +15,7 @@ from desk.store import Bar
 from desk.t212 import Client, Side
 from desk.t212_track import Holding, fills, holdings, live, plan, plans, state, told
 
-ISIN, OTHER = "IE00BK5BR626", "IE00B4ND3602"
+ISIN, OTHER = "GB00BH4HKS39", "US0378331005"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
 HEAD = (
     "Action\tTime (UTC)\tISIN\tTicker\tName\tID\tNo. of shares\tPrice / share\t"
