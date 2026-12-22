@@ -46,7 +46,8 @@ PRICES = ("as_traded", "with_dividends")  #: what a row's signals read; its gain
 FIXED = "fixed"  #: a row's `sum`: the same cash a trade, never compounded; left out, compounding
 ROW_NEEDS = {"card", "card_sha256", "lines", "when", "fill", "cases"}
 ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from", "sum"}
-ROW_MAY = {*ROW_SAYS, "reads", "gate", "score", "pick", "map", "else", "each"}
+CHOOSING = {"reads", "gate", "score", "pick", "map", "else"}  #: how a row chooses among its funds
+ROW_MAY = {*ROW_SAYS, *CHOOSING, "each"}
 RULE_PARTS = {*PLACES, "filters", "params"}  #: a daily row's rule, checked by the spec book
 A_MONTH = 21  #: sessions
 
@@ -220,10 +221,6 @@ class Row:
     def _made(cls, name: str, raw: Mapping[str, Any]) -> Row:
         """The row, each part held to the list, its cases not yet asked."""
         _only("row", raw, ROW_NEEDS, ROW_MAY)
-        if "each" in raw and (
-            parts := raw.keys() & {"reads", "gate", "score", "pick", "map", "else"}
-        ):
-            raise ValueError(f"each judges its lines alone and takes no {sorted(parts)}")
         lines = _among("lines", raw["lines"], raw["lines"])
         reads = _among("reads", given := raw.get("reads", raw["lines"]), given)
         when, fill, gate = raw["when"], raw["fill"], raw.get("gate", {"all": []})
@@ -233,8 +230,8 @@ class Row:
             )
         if not isinstance(when, str):
             _only("when", when, {"window"})
-            if parts := raw.keys() & {"reads", "gate", "score", "pick", "map", "else", "each"}:
-                raise ValueError(f"a window holds its lines and takes no {sorted(parts)}")
+        if parts := _idle_parts(raw):
+            raise ValueError(f"a window or each holds its own lines and takes no {parts}")
         score = Score.parse(raw["score"]) if "score" in raw else None
         pick, other = raw.get("pick", {"top": len(lines), "of": raw["lines"]}), raw.get("else")
         _only("pick", pick, {"top"}, {"of", "ties"})
@@ -377,6 +374,14 @@ class Row:
                 raise ValueError(f"{which} scores {fund} {got:.4f}, not {score}")
 
 
+def _idle_parts(raw: Mapping[str, Any]) -> list[str]:
+    """The parts that choose among funds, in a row whose window or `each` leaves nothing to choose;
+    a window has no use for `each` either."""
+    if not isinstance(raw["when"], str):
+        return sorted(raw.keys() & {*CHOOSING, "each"})
+    return sorted(raw.keys() & CHOOSING) if "each" in raw else []
+
+
 def _ties(pick: Mapping[str, Any]) -> bool:
     """Whether a tie goes to the fund held, as it does unless the row says to the one `listed`."""
     if (ties := pick.get("ties", "held")) not in ("held", "listed"):
@@ -394,7 +399,9 @@ def _says(raw: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError(f"sum {says['sum']!r} is not {FIXED!r}, the one word for it")
     if not isinstance(says.get("copies", ""), str):
         _among("copies", says["copies"], says["copies"])
-    if "tried" in says:
+    if type(more := says.get("tried", 0)) is int:  #: how many other settings, none of them named
+        says["tried"] = [f"another {n + 1}" for n in range(_whole("tried", more, 0, 10_000))]
+    if says["tried"]:
         _among("tried", says["tried"], says["tried"])
     if "judged_from" in says:
         says["judged_from"] = date.fromisoformat(says["judged_from"])
