@@ -1,6 +1,7 @@
 """judge_rung_chance - the chance rung of the new ladder (root-blocker row 280): a strategy's
 gain on a market passes only when it beats what it earns on the market's days shuffled, so a market
-with no edge is refused. Its column is frozen in `placed()`."""
+with no edge is refused. On paper a no is told and never refuses (RB-505). Its column is
+frozen in `placed()`."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from lab.judge_rung import Answer, Placed, Rung
 from lab.worlds import Plant, World
 
 CHANCED = {"none": Plant(None)} | {"edge-1.0": Plant(1.0)}
-ORDERINGS = 200  #: the shuffled histories each market is set against
+ORDERINGS = 2_000  #: the shuffled histories each market is set against (his 22 Dec; 200 before)
 DRAW_SEED = 0  #: the shuffles' own seed, so an answer is lived again
 
 
@@ -39,8 +40,8 @@ def chance(world: World, marks: dict[str, float]) -> bool:
     return stands(world.returns, marks)
 
 
-def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy: its holdings' gain beats more than the mark's share of the
+def beaten(h: Holdings) -> float:
+    """The share, 0 to 1, of shuffled histories a strategy's holdings beat: their gain beside the
     same holdings' gains on its days' moves in shuffled order (a close of nothing moves nothing),
     from the first day it holds anything (its days before, a look-back filling, bet nothing);
     holdings whose gain no order of days changes are left to the market rung."""
@@ -53,7 +54,12 @@ def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     got = float((held * moves).mean())
     shuffled = [float((held * moves[rng.permutation(len(moves))]).mean()) for _ in range(ORDERINGS)]
     tied = np.isclose(shuffled, got, rtol=1e-9, atol=0.0)  #: an order no shuffle changes: a ride's
-    return float(np.mean((np.array(shuffled) < got) | tied)) > marks["beaten"]  #: the market rung's
+    return float(np.mean((np.array(shuffled) < got) | tied))  #: the market rung's
+
+
+def holdings(h: Holdings, marks: dict[str, float]) -> bool:
+    """This rung asked of a strategy: it beats more than the mark's share of its shuffles."""
+    return beaten(h) > marks["beaten"]
 
 
 CHANCE_RUNG = Rung("chance", (("beaten", 0.99),), chance, CHANCED)

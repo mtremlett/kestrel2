@@ -89,21 +89,7 @@ def _command(h: Holdings, marks: Marks) -> Figure:
 
 
 def _chance(h: Holdings, marks: Marks) -> Figure:
-    held = h.held()
-    first = int(np.argmax(held.any(axis=1)))
-    moves = np.nan_to_num(np.diff(np.log(_prices(h).T), axis=0))[first:]
-    on = (held[first:-1] > 0).astype(np.float64)
-    rng = np.random.default_rng(judge_rung_chance.DRAW_SEED)
-    got = float((on * moves).mean())
-    drawn = np.array(
-        [
-            float((on * moves[rng.permutation(len(moves))]).mean())
-            for _ in range(judge_rung_chance.ORDERINGS)
-        ]
-    )
-    return float(np.mean((drawn < got) | np.isclose(drawn, got, rtol=1e-9, atol=0.0))), marks[
-        "beaten"
-    ]
+    return judge_rung_chance.beaten(h), marks["beaten"]
 
 
 def _market(h: Holdings, marks: Marks) -> Figure:
@@ -155,7 +141,10 @@ RUNG_WORDS = {
 }
 
 
-PAPER = {"years": " [on paper it halves the size]"}  #: what a no does there instead of refusing
+PAPER = {
+    "years": " [on paper it halves the size]",
+    "chance": " [on paper told alone]",
+}  #: what a no does there instead of refusing
 
 
 def figures(

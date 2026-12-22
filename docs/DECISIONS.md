@@ -3735,3 +3735,7 @@ Check: tests/unit/test_lab_judge_crash.py::test_a_fall_that_ended_before_a_named
 ## 2026-12-22 - On paper bad years halve the size and refuse nothing (RB-504)
 His words, Tue 22 Dec, for the whole batch: "make sure you update all the rungs as necessary before we bother to start epon". The review he had carded: "halves the size; told on paper". The rung's question, marks and planted answers do not move, and for real money its no refuses as before: tonight only the paper answer may become easier. So "never stops", for real money, is not done.
 Check: tests/unit/test_lab_judge_years.py::test_bad_years_halve_the_size_on_paper_and_the_table_says_so
+
+## 2026-12-22 - Chance is asked on 2,000 shuffles and on paper is told, never a refusal (RB-505)
+His words are the batch's, above. 200 shuffles left a rule at the line to a coin toss. The mark of 0.99 is kept, and a chance no still keeps a strategy from passing for real money.
+Check: tests/unit/test_lab_judge_rung_chance.py::test_a_strategys_chance_figure_is_counted_on_two_thousand_shuffles_and_kept_as_judged
