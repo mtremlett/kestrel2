@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        first: [200, 220, 240, 260, 280, 300, 320, 340, 360, 380]
+        first: [600, 620, 640, 660, 680, 700, 720, 740, 760, 780]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,7 +23,7 @@ jobs:
       - env:
           KESTREL2_DATA: ${{ runner.temp }}
           PYTHONPATH: ${{ github.workspace }}
-        run: python count_shard.py ${{ matrix.first }} $(( ${{ matrix.first }} + 20 )) count-${{ matrix.first }}.json
+        run: python count_shard.py b ${{ matrix.first }} $(( ${{ matrix.first }} + 20 )) count-${{ matrix.first }}.json
       - uses: actions/upload-artifact@v4
         with:
           name: count-${{ matrix.first }}
