@@ -43,21 +43,41 @@ def _git(*args: str) -> str:
     ).stdout
 
 
+def _texts(ref: str, paths: list[str]) -> dict[str, str]:
+    """Each file's text at a commit, all from ONE git process: one a file, 400 files, was 41 of
+    the guards' 49 seconds on every local check (RB-549, 22 Dec)."""
+    done = subprocess.run(  # noqa: S603
+        ["git", "cat-file", "--batch"],  # noqa: S607
+        cwd=ROOT,
+        input="".join(f"{ref}:{path}\n" for path in paths).encode(),
+        capture_output=True,
+        check=True,
+    )
+    texts, at = dict[str, str](), 0
+    for path in paths:  # an answer is "<sha> blob <size>\n<its bytes>\n"; another shape stops
+        head = done.stdout.index(b"\n", at)
+        _, kind, size = done.stdout[at:head].decode().split()
+        assert kind == "blob", f"{ref}:{path} is a {kind}, not a file"
+        at = head + 1 + int(size) + 1
+        texts[path] = done.stdout[head + 1 : at - 1].decode("utf-8")
+    assert at == len(done.stdout), "git answered more than was asked"
+    return texts
+
+
 def _tree(ref: str | None) -> dict[str, int]:
     """Each test file with its fragile lines, at a commit, or as the change stands (None)."""
     if ref is None:
         listed = _git("ls-files", "--cached", "--others", "--exclude-standard", "--", "tests")
     else:
         listed = _git("ls-tree", "-r", "--name-only", ref, "--", "tests")
+    paths = [p for p in listed.splitlines() if p.endswith(".py") and not p.startswith(GUARDS)]
+    if ref is None:
+        files = {p: ROOT / p for p in paths}
+        texts = {p: f.read_text(encoding="utf-8") if f.exists() else "" for p, f in files.items()}
+    else:
+        texts = _texts(ref, paths)
     found: dict[str, int] = {}
-    for path in listed.splitlines():
-        if not path.endswith(".py") or path.startswith(GUARDS):
-            continue
-        if ref is None:
-            file = ROOT / path
-            text = file.read_text(encoding="utf-8") if file.exists() else ""
-        else:
-            text = _git("show", f"{ref}:{path}")
+    for path, text in texts.items():
         if count := len(fragile(text)):
             found[path] = count
     return found
