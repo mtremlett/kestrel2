@@ -808,7 +808,7 @@ def _lacking(door: Callable[[Line], Sequence[Bar]]) -> str | None:
 
 def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequence[Bar]]:
     """The command's prices: the last year sealed, but for the one look at it a strategy the ladder
-    passed is given, written down before a price is read."""
+    passed is given, written down before a price of it is given."""
     if not opened:
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers

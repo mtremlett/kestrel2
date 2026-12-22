@@ -34,6 +34,8 @@ OWN_MARK = dict(judge_rung_luck.LUCK.marks)["mark"]  #: luck's mark for one rule
 OPENED = Path("judge", "opened")  #: a file a strategy whose last year was opened, under the data
 YEAR_SAID = ".answer.json"  #: beside it, what the one run on that year said
 PASSED = judge_final.Verdict.PASSED.value
+YEAR_REFUSED = "refused by "  #: how the board's row says a refusal, each refusing rung after it
+OTHER_LADDER = "passed by another ladder"  #: told of a pass given under another code mark: no pass
 
 
 class VaultSeen(ValueError):
@@ -82,12 +84,13 @@ def _own_merit(rungs: Mapping[str, Any]) -> bool:
 
 def on_trial(data: Path) -> tuple[str, ...]:
     """The strategies on paper trial by their own merit, one share a line, and those passed whose
-    last year is not seen; none that its last year refused."""
+    last year is not seen or gave no answer; none that its last year refused, by any ladder."""
     trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
     merit = [name for name, row in trial.items() if _own_merit(row["rungs"])]
-    years, sat = last_years(data), (PASSED, judge_final.Verdict.PAPER_TRIAL.value)
+    years = last_years(data)
     sealed = set(_said(data, judge_final.Verdict.PASSED)) - set(passed(data))
-    return tuple(n for n in (*merit, *sorted(sealed)) if years.get(n, PASSED).startswith(sat))
+    told = (*merit, *sorted(sealed))
+    return tuple(name for name in told if not years.get(name, "").startswith(YEAR_REFUSED))
 
 
 def _opening(data: Path, strategy: str) -> Path:
@@ -97,18 +100,21 @@ def _opening(data: Path, strategy: str) -> Path:
 
 def last_years(data: Path) -> dict[str, str]:
     """What the ladder's one look at each strategy's last year said (`passed`, or its own words for
-    any other answer), of this window alone: once its end moves there is a year not seen."""
+    any other answer), of this window alone: once its end moves there is a year not seen. A pass
+    another ladder gave, or one kept with no code mark, reads `OTHER_LADDER`."""
     out = {}
     for path in sorted((data / OPENED).glob(f"*{YEAR_SAID}")):
         row = json.loads(path.read_text(encoding="utf-8"))  # bounded: one row, written once
         if row["to"] == ladder.END.isoformat():
-            out[str(row["strategy"])] = str(row["said"])
+            stale = row["said"] == PASSED and row.get("code") != judge_counted.mark()
+            out[str(row["strategy"])] = OTHER_LADDER if stale else str(row["said"])
     return out
 
 
 def seen_whole(data: Path, names: Iterable[str]) -> tuple[str, ...]:
-    """THE LOCK on every door to real money: the names whose last year was opened and passed."""
-    years = last_years(data)
+    """THE LOCK on every door to real money: the names whose last year was opened and passed by the
+    ladder as it is now, its pass rates counted; none while they are not."""
+    years = last_years(data) if judge_counted.standing(data).proven else {}
     return tuple(name for name in names if years.get(name) == PASSED)
 
 
@@ -118,7 +124,8 @@ def answer_last_year(data: Path, strategy: str, said: str, at: datetime) -> None
     opening = _opening(data, strategy)
     if not opening.exists():
         raise NotEarned(f"{strategy}: its last year was never opened, so it has no answer")
-    row = {"strategy": strategy, "said": said, "at": at.isoformat(), "to": ladder.END.isoformat()}
+    row = {"strategy": strategy, "said": said, "at": at.isoformat(), "code": judge_counted.mark()}
+    row |= {"to": ladder.END.isoformat()}
     try:
         with opening.with_suffix(YEAR_SAID).open("x", encoding="utf-8") as out:
             out.write(json.dumps(row) + "\n")

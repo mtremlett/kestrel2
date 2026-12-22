@@ -69,7 +69,7 @@ def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
     funds; each fund as traded is half its twin's price."""
     home = tmp_path_factory.mktemp("planted")
     rng = np.random.default_rng(1)
-    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.DRAWN))
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.DRAWN_DAYS))
     days = [d for d in span if d.weekday() < 5]
     with bars.writing(home / bars.LIVE) as opened:
         for i, fund in enumerate(jb.funds()):

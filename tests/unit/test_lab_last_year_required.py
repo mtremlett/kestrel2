@@ -35,18 +35,25 @@ ANSWERS = (
     (None, False),
     ("refused by luck", False),
     ("paper trial (luck)", False),
+    ("no answer", False),
+    (NO_YEAR, False),
     ("passed", True),
 )
+
+
+def _pass_the_seal(data: Path) -> None:
+    """The ladder as it is now, counted, passes the strategy on the sealed prices."""
+    code = judge_counted.mark()
+    judge_counted.keep(data, code, {}, (), AT)
+    judge_final.record(data, NAME, Final(Verdict.PASSED, (), 0.3), {"luck": LUCK}, AT, "", code)
+    rungs: dict[str, list[object]] = {"luck": [True, 4.5, 3.88], "costs": [True, None, None]}
+    judge_results.keep(data, NAME, "passed", rungs, AT.date(), code)
 
 
 @pytest.fixture(params=ANSWERS, ids=[str(said) for said, _ in ANSWERS])
 def home(request: pytest.FixtureRequest, tmp_path: Path) -> tuple[Path, bool]:
     """A strategy the counted ladder passed on the sealed prices, its last year as told."""
-    code = judge_counted.mark()
-    judge_counted.keep(tmp_path, code, {}, (), AT)
-    judge_final.record(tmp_path, NAME, Final(Verdict.PASSED, (), 0.3), {"luck": LUCK}, AT, "", code)
-    rungs: dict[str, list[object]] = {"luck": [True, 4.5, 3.88], "costs": [True, None, None]}
-    judge_results.keep(tmp_path, NAME, "passed", rungs, AT.date(), code)
+    _pass_the_seal(tmp_path)
     said, real = request.param
     if said is not None:
         answered(tmp_path, NAME, said)
@@ -56,7 +63,8 @@ def home(request: pytest.FixtureRequest, tmp_path: Path) -> tuple[Path, bool]:
 def test_the_full_ticket_needs_the_last_year_passed_and_one_share_does_not(
     home: tuple[Path, bool],
 ) -> None:
-    """Unopened, or a paper trial there, it keeps the trial's one share; refused there, nothing."""
+    """Unopened, on trial there, or its one look hung or without prices, it keeps the trial's one
+    share, as a run that died before answering does; refused there, nothing."""
     data, real = home
     assert judge_trial.passed(data) == ((NAME,) if real else ())
     refused = (data / judge_trial.OPENED).exists() and "refused" in judge_trial.last_years(data)[
@@ -82,6 +90,43 @@ def test_promotion_needs_the_last_year_passed(home: tuple[Path, bool]) -> None:
         return
     with pytest.raises(ValueError, match=NAME):
         promotion.graduates(plan, data)
+
+
+@pytest.mark.parametrize(("said", "trial"), [("passed", (NAME,)), ("refused by luck", ())])
+def test_a_last_year_passed_by_an_older_ladder_opens_no_real_money_and_its_refusal_stands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    said: str,
+    trial: tuple[str, ...],
+) -> None:
+    """A rung changes after the year was answered; the new ladder is counted and passes the strategy
+    on the sealed prices. It never saw the year, so every door is shut again."""
+    _pass_the_seal(tmp_path)
+    answered(tmp_path, NAME, said)
+    assert judge_trial.passed(tmp_path) == ((NAME,) if said == "passed" else ())
+    monkeypatch.setattr(judge_counted, "mark", lambda: "a rung since changed")
+    _pass_the_seal(tmp_path)
+    assert judge_trial.passed(tmp_path) == () and judge_trial.on_trial(tmp_path) == trial
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
+    assert ": none passed," in capsys.readouterr().out
+    with pytest.raises(ValueError, match=NAME):
+        promotion.graduates(
+            f"{{graduate: {NAME}; declared: 2026-12-20; fall: 1; losers: 5}}", tmp_path
+        )
+
+
+def test_a_last_year_opens_no_real_money_once_its_ladders_count_is_found_red(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The same ladder, its newest count outside a band: nothing it said of the year is taken."""
+    _pass_the_seal(tmp_path)
+    answered(tmp_path, NAME)
+    assert judge_trial.seen_whole(tmp_path, [NAME]) == (NAME,)
+    judge_counted.keep(tmp_path, judge_counted.mark(), {}, ("none: 9 passed",), AT)
+    assert judge_trial.seen_whole(tmp_path, [NAME]) == ()
+    assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
+    assert ": none passed," in capsys.readouterr().out
 
 
 def test_a_last_year_is_answered_once_for_its_own_window_and_only_after_it_was_opened(
@@ -121,7 +166,8 @@ def test_the_board_keeps_what_its_own_row_said_of_the_opened_year(
     judge_board.keep_last_year(tmp_path, NAME, (row, "holding US shares"), AT.date())
     assert judge_trial.last_years(tmp_path) == {NAME: said}
     (kept,) = opening.parent.glob("*.answer.json")
-    assert json.loads(kept.read_text(encoding="utf-8"))["to"] == ladder.END.isoformat()
+    row_kept = json.loads(kept.read_text(encoding="utf-8"))
+    assert row_kept["to"] == ladder.END.isoformat() and row_kept["code"] == judge_counted.mark()
 
 
 def test_a_year_is_seen_only_when_every_session_of_it_is_in_the_prices() -> None:
@@ -170,7 +216,7 @@ def test_a_store_that_lacks_a_day_of_the_last_year_is_refused_and_spends_no_look
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A stale store: the strategy is told the day, nothing is written, and its look is kept."""
-    monkeypatch.setattr(judge_path, "SPAN", judge_path.SPAN - 7)
+    monkeypatch.setattr(judge_path, "PLANTED_DAYS", judge_path.PLANTED_DAYS - 7)
     judge_path.plant(tmp_path)
     code, who = judge_counted.mark(), judge_path.STRATEGY
     judge_counted.keep(tmp_path, code, {}, (), AT)

@@ -106,12 +106,14 @@ def said(answer: Answer) -> str:
 FILE_A_ROW = "file a row"  #: a wired step that breaks is a new fault: no open box owns it
 STRATEGY = "dual momentum"  #: the one real strategy of the board's four the market is planted for
 SEED, FIRST = 1, date(2006, 1, 2)  #: every named crash inside
-SPAN = (ladder.END - FIRST).days + 1  #: days to the window's end, its sealed last year with them
-DRAWN = 5675  #: days to mid-2021, whose draws the drifts below were chosen on; later ones are apart
+PLANTED_DAYS = (ladder.END - FIRST).days + 1  #: days to the window's end, its last year with them
+DRAWN_DAYS = 5675  #: days to mid-2021, whose draws chose the drifts below; later ones are apart
 DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
 #: the night after the planted market's last session: when its ticket is made
-PLANTED_NIGHT = datetime.combine(FIRST + timedelta(SPAN), datetime.min.time(), UTC)
-DRAWN_NIGHT = PLANTED_NIGHT - timedelta(SPAN - DRAWN)  #: the night after the first draws' end
+PLANTED_NIGHT = datetime.combine(FIRST + timedelta(PLANTED_DAYS), datetime.min.time(), UTC)
+DRAWN_NIGHT = PLANTED_NIGHT - timedelta(
+    PLANTED_DAYS - DRAWN_DAYS
+)  #: the night after the first draws' end
 SPELL, SPELLS = 1000, (0.0015, -0.0007)  #: up, then down, four years each: an edge in the order
 #: of days chance sees (rising alike, chance passed 0 seeds of 10; walk and chance pass 11 of 11)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
@@ -126,8 +128,8 @@ def plant(home: Path, fall: float = 0.0) -> None:
     writer, on which the planted strategy passes every rung asked, its last year with it; or, told
     a `fall`, loses that share of US shares, which it then holds, in one night of that last year."""
     rng, later = np.random.default_rng(SEED), np.random.default_rng(SEED + 1)
-    days = [d for d in (FIRST + timedelta(n) for n in range(SPAN)) if d.weekday() < 5]
-    drawn = sum(d < FIRST + timedelta(DRAWN) for d in days)
+    days = [d for d in (FIRST + timedelta(n) for n in range(PLANTED_DAYS)) if d.weekday() < 5]
+    drawn = sum(d < FIRST + timedelta(DRAWN_DAYS) for d in days)
     crash = np.array([d == history_bars.SEALED_TO + timedelta(200) for d in days])
     spells = np.where(np.arange(len(days)) // SPELL % 2 == 0, *SPELLS)  #: EFA's trend
     with bars.writing(home / bars.LIVE) as opened:
