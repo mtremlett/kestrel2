@@ -63,6 +63,7 @@ from desk import (
 )
 from desk import conformance_tape as tape
 from desk import day as days
+from desk.bars_parts import StoreWait
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -86,6 +87,7 @@ NAMED = (
     kill.Failed,
     messenger.Undelivered,
     paper.NotPaper,
+    StoreWait,
 )
 RUN_SECONDS = 3300  #: a rehearsal's own limit: the runner ends it at 3600 s, its cancel unrun
 #: The longest one step can take at the rehearsal's account: its orders' waits and the knock.
