@@ -1,0 +1,28 @@
+card = "calendar/g2748-earnings-quarter-month-composite-1.md"
+card_sha256 = "266979527476906bf6443ad63f1c3b961c9e0aa14c4bc34ecfad5cea76a2e061"
+variant = "Composite No. 1"
+lines = ["SPY"]
+when = "month_end"
+fill = "same_close"
+# Next month opens a quarter: the month that opened this one was up. It is a quarter's second: the
+# month just ended was up. A quarter's third month is always cash.
+gate = { any = [
+  { gain = "SPY", months = 1, ago = 2, over = 0, in = [3, 6, 9, 12] },
+  { gain = "SPY", months = 1, over = 0, in = [1, 4, 7, 10] },
+] }
+
+# The card's months, October to May: +2, -1, +3, -4, +5, +1, +2, +1%, from September's end.
+[[cases]]
+first = "2019-09"
+closes.SPY = [100, 102, 100.98, 104.01, 99.85, 104.84, 105.89, 108.01, 109.09]
+wants = ["", "SPY", "", "SPY", "", "", "", "SPY", ""]
+
+[[cases]] # ours: every month up, so two months in three are held all the year round
+first = "2019-09"
+closes.SPY = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114]
+wants = ["", "SPY", "", "SPY", "SPY", "", "SPY", "SPY", "", "SPY", "SPY", "", "SPY", "SPY", ""]
+
+[[cases]] # the card's month of exactly nought gives cash; a bad January after a good December too
+first = "2019-09"
+closes.SPY = [100, 100, 90, 99, 95.04]
+wants = [""]
