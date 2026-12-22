@@ -6,7 +6,11 @@ wanted is bought, one share, and each line no longer wanted is sold.
 It is one more source of intended orders and no second road: the incubation's side of the book and
 its limits (incubation.buy: at most two lines open, 250 pounds each), every buyer's refusals
 (day_send.refusal), the one send, the gate, the halts, the kill switch, the stop and the ledger. An
-order's id is its session, strategy and line, so one day's ticket goes once whatever dies."""
+order's id is its session, strategy and line, so one day's ticket goes once whatever dies.
+
+A ticket with terms of its own (`Own`: a faithful card's) names when its card buys and its part of
+the capital in each line. A fill this round cannot make, a line with no part and a part that does
+not pay for one share are each refused by name, never bought at another time or size."""
 
 from __future__ import annotations
 
@@ -24,7 +28,7 @@ from desk.broker import Broker
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocked, Blocker, note
 from desk.lines import TRADED, Line
-from desk.orders import Refused, Sale, Settings, order_id_of, traded_value
+from desk.orders import Refused, Sale, Settings, order_id_of, size, traded_value
 from desk.risk import fall_limit, loss_limit
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -39,6 +43,20 @@ TIERS = ("passed", "paper trial", "top five")
 JUDGED_AT = "US"  #: the board decides on its United States funds' closes
 LAPSE = 5  #: sessions after which a file no one wrote again gives no strategy its standing
 TICKET_SHARES = 1  #: a ticket's buy, whatever its tier, until the desk's size is ruled for a pass
+#: when a card buys, and why the round after London opens cannot ("" where it can)
+FILLS = {
+    "next_open": "",
+    "next_close": "its card buys at the next close, and this round at the open",
+    "same_close": "its card buys at the close it was decided on, which is gone",
+}
+
+
+@dataclass(frozen=True)
+class Own:
+    """A ticket's own terms: when its card buys, and each line's part of the capital."""
+
+    fill: str  #: of FILLS; "" with no part at all: its prices were late, so nothing is bought
+    parts: Mapping[str, Decimal]
 
 
 @dataclass(frozen=True)
@@ -50,6 +68,7 @@ class Ticket:
     symbols: tuple[str, ...]
     answer: Mapping[str, object]  #: the board's newest answer when the ticket was made
     judged: str  #: what the strategy's figures were judged in (DOLLARS)
+    own: Own | None = None  #: a card's own terms; None: the desk's
 
 
 @dataclass(frozen=True)
@@ -71,6 +90,20 @@ def said(strategy: str) -> str:
     return strategy.replace("-", " ")
 
 
+def _own(row: Mapping[str, object]) -> Own | None:
+    """A row's own terms, refused unless its fill is known and each part one of the capital."""
+    if "own" not in row:
+        return None
+    if not isinstance(own := row["own"], dict) or not isinstance(own["parts"], dict):
+        raise TypeError(f"{row['strategy']!r} names terms of its own that are none")
+    parts = {line: Decimal(part) for line, part in own["parts"].items()}
+    if (own["fill"] or parts) and own["fill"] not in FILLS:
+        raise ValueError(f"{row['strategy']!r} buys at {own['fill']!r}, none of {tuple(FILLS)}")
+    if any(not part.is_finite() or part <= 0 for part in parts.values()):
+        raise ValueError(f"{row['strategy']!r} asks no part of the capital by {own['parts']}")
+    return Own(own["fill"], parts)
+
+
 def _ticket(row: Mapping[str, object]) -> Ticket:
     """One strategy's row, refused unless each part of it is what a ticket needs."""
     name, tier, symbols, answer = (row[k] for k in ("strategy", "tier", "symbols", "answer"))
@@ -82,7 +115,8 @@ def _ticket(row: Mapping[str, object]) -> Ticket:
         raise ValueError(f"{name!r} names a line by {symbols}")
     if not isinstance(judged := row["judged"], str) or not judged:
         raise ValueError(f"{name!r} does not say what it was judged in")
-    return Ticket(said(name), str(tier), tuple(dict.fromkeys(symbols)), answer, judged)
+    lines = tuple(dict.fromkeys(symbols))
+    return Ticket(said(name), str(tier), lines, answer, judged, _own(row))
 
 
 def _newest(root: Path, names: set[str]) -> dict[str, Mapping[str, object]]:
@@ -110,7 +144,7 @@ def handed(root: Path) -> Handed:
         if not isinstance(no_buys := kept.get("no_buys", ""), str):
             raise TypeError(f"no buys, for {no_buys!r}")
         return Handed(date.fromisoformat(kept["day"]), made, _newest(root, set(names)), no_buys)
-    except (KeyError, TypeError, ValueError) as wrong:
+    except (KeyError, TypeError, ValueError, ArithmeticError) as wrong:
         raise ValueError(f"{path}: {wrong!r}") from wrong
 
 
@@ -194,7 +228,7 @@ def trade(
             name = order_id_of(own)
             made = book.intend(root, name, (own.strategy, symbol, bar.day), bar)
             price = bar.close, rates[line.currency], (live or {}).get(symbol)
-            no = stop or _unlike(given, one)
+            no = stop or _unlike(given, one) or _unmet(one, own, line, price, room)
             no = no and (f"{name}: not sent, {no[0]}", no[1])
             no = no or refusal(root, name, line, book.positions(root), archive[line], by_symbol)
             no = no or sold_refusal(root, name, symbol, told[0], ("zoo", "inc", "desk"))
@@ -209,6 +243,27 @@ def _unlike(given: Handed, one: Ticket) -> tuple[str, Blocker] | None:
     if given.newest.get(one.strategy) == one.answer:
         return None
     return "its newest answer is not the one its ticket was made on", Blocker.GATE
+
+
+def _unmet(
+    one: Ticket,
+    asked: Decision,
+    line: Line,
+    price: tuple[Decimal, Decimal, Decimal | None],
+    room: Settings,
+) -> tuple[str, Blocker] | None:
+    """Why a ticket's own terms cannot be met now: its fill, or a part under one share."""
+    if one.own is None:
+        return None
+    if (part := one.own.parts.get(line.symbol)) is None:
+        return "its ticket names no size for it, its prices were late", Blocker.GATE
+    if late := FILLS[one.own.fill]:
+        return late, Blocker.GATE
+    try:
+        size(asked, line, *price[:2], Settings(room.capital * part, holdings=1), {}, price[2])
+    except Refused as under:
+        return f"its own size, {part} of the capital, is refused: {under}", Blocker.GATE
+    return None
 
 
 def _buy(
