@@ -3773,3 +3773,13 @@ Check: tests/unit/test_lab_judge_top.py::test_a_planted_strategy_that_only_rides
 ## 2026-12-21 - A ticket reads fresh prices (RB-389)
 `ladder.END` is frozen on purpose (#198). Options: move it (uncounted trials); a ticket alone reads on: built.
 Check: tests/unit/test_lab_judge_fresh.py::test_the_ticket_reads_on_the_board_stays_frozen
+
+## 2026-12-22 - The board's book trades when the rule does, and trims drift only past a published band (RB-457)
+Written before the code, and before any figure was read on the changed book. Until now the book bought and sold every line back to its share of the account at every close, paying a fee for each penny of drift.
+The rule: a line trades at the close its strategy's own ask of it changes (at its market's next sitting if shut). Between changes it trades only when its part of the account is away from its ask by more than 5 points of the account, or a quarter of the ask, whichever is less; then once, back to the ask. A line that asks nothing is sold whole. When a change cannot be paid for because other lines have grown, the whole account goes back to its asks, as before. One rule for every strategy, simply holding, planted markets, doubled costs and the tenth-size probe, in dollars and in pounds.
+Source: Larry Swedroe's 5/25 rule, "Think, Act, and Invest Like Warren Buffett": "greater than either an absolute 5 or 25 percent of the original target allocation, whichever is less". SECOND-HAND: read in Ben Carlson's post of 29 March 2014 (awealthofcommonsense.com/2014/03/larry-swedroe-525-rebalancing-rule), not in the book. Beside it, opened: Jaconetti, Kinniry and Zilbering of Vanguard, "Best Practices for Portfolio Rebalancing" (aaii.com): 5% thresholds, watched once or twice a year, are a reasonable balance of risk and cost, and no threshold is best. Both watch less often than daily; the book looks at every close, which trims more, never less.
+Not a tuned number: both figures are the author's, no other band was tried, and no strategy's result chose it or was looked at. It is never moved to help a pass.
+Options: 5 points alone (a tenth-size line could grow by half untrimmed, and the probe's would never trim); 5/25 (chosen, it fits lines of every size); trimming to the band's edge (more small fees, not the source's rule).
+With it, idle money earns the cash fund's gain on no more than the account truly has idle, since a line may now stand over its ask.
+Check: tests/unit/test_lab_judge_book.py::test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once
+Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds
