@@ -219,16 +219,18 @@ def test_the_names_the_board_prints_are_each_accepted_once_the_four_first_then_e
     head, *names = capsys.readouterr().out.splitlines()
     assert ended.value.code == 0 and head == f"NAMES {len(names)}"
     assert len(set(names)) == len(names) and names[:4] == list(judge_strategies.THE_FOUR)
+    four = len(judge_strategies.THE_FOUR)
+    assert all(n.endswith(" at month ends") for n in names[four : 2 * four])
     epon = [n for n in ladder_epon.eponymous() if n in names]
-    assert len(epon) >= 20 and names[4 : 4 + len(epon)] == epon
-    rest = names[4 + len(epon) :]
+    assert len(epon) >= 20 and names[2 * four : 2 * four + len(epon)] == epon
+    rest = names[2 * four + len(epon) :]
     assert rest == sorted(rest)
     monkeypatch.setattr(jb, "_tried_with", lambda _, tries: tries)
     for name in names:
         with pytest.raises(jb.Refused, match="not held"):  #: taken by name, stopped at the prices
             jb.command(lambda _: [], RAN, only=name)
     flat = [[Bar(RAN + timedelta(n), *(Decimal(100),) * 4, 0) for n in range(5)]] * 10
-    for name in names[4:]:
+    for name in names[2 * four :]:
         assert judge_catalogue.decided(name, flat).shape == (5, 10)
     left = set(rulebook.daily()) - set(names)
     assert left and all(judge_catalogue.refusal(name) for name in left)

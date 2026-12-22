@@ -177,7 +177,7 @@ def test_one_strategy_judged_alone_reads_no_other_and_gives_the_answer_it_gives_
         asked.append(name)
         return real(name, closes, *rest)
 
-    monkeypatch.setattr(jb, "held", spied)
+    monkeypatch.setattr(judge_strategies, "held", spied)
     got = jb.command(built.door, RUN, only="strong")
     assert got == (built.rows["strong"], built.holding)
     assert set(asked) == {"strong"}
@@ -444,3 +444,12 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         json.loads(kept[0])["strategy"] == "idle"
         and json.loads(kept[0])["rungs"]["costs"] == "fail"
     )
+
+
+def test_the_board_can_be_asked_each_of_the_four_at_its_authors_month_ends_beside_its_daily_form(
+    built: Built,
+) -> None:
+    assert built.rows
+    four = tuple(judge_strategies.THE_FOUR)
+    asked = jb.askable()
+    assert asked[: 2 * len(four)] == (*four, *(f"{name} at month ends" for name in four))

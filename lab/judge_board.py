@@ -50,9 +50,9 @@ from lab import (
     universe,
 )
 from lab.judge_book import FULL
-from lab.judge_holdings import Holdings
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 from lab.judge_kept import Store
-from lab.judge_strategies import THE_FOUR, held
+from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
 
@@ -163,12 +163,13 @@ def askable() -> tuple[str, ...]:
     funds can feed, then every other such rule of the catalogue, by name."""
     fed = judge_catalogue.fed()
     epon = (name for name in ladder_epon.eponymous() if name in fed)
-    return tuple(dict.fromkeys((*THE_FOUR, *epon, *fed)))
+    month_ends = (f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR)
+    return tuple(dict.fromkeys((*THE_FOUR, *month_ends, *epon, *fed)))
 
 
 def _is_rule(only: str | None) -> bool:
     """Whether one name is asked and it is a catalogue rule's, not one of the four's."""
-    return only is not None and only not in THE_FOUR
+    return only is not None and only.removesuffix(AT_MONTH_ENDS_TAIL) not in THE_FOUR
 
 
 def _catalogue(
@@ -248,10 +249,7 @@ def rows(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
             if name not in kept
             else _cells(name, up, kept[name])
-            + _figures(
-                judge_costs.read(closes, held(name, closes), judge.CAPITAL, judge_book.Costs()),
-                len(closes),
-            )
+            + _costed(name, closes, days)
             + _luck_figure(name, closes, mark)
             + judge_board_crash.said(days)
             + told[name]
@@ -260,6 +258,13 @@ def rows(
         ),
         _holding(closes) + f"; judged {judged}",
     )
+
+
+def _costed(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> str:
+    """One strategy's cost figures, on the holdings it makes on its own days."""
+    held = Holdings(name, closes, days).held()
+    read = judge_costs.read(closes, held, judge.CAPITAL, judge_book.Costs())
+    return _figures(read, len(closes))
 
 
 def _rung_files() -> dict[str, ModuleType]:
@@ -700,7 +705,7 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
 _BY_CLOSES = {  #: rungs the board asks by its own hand
     "crash": lambda name, closes, days, _: judge_board_crash.stands(
-        held(name, closes), closes, days
+        Holdings(name, closes, days).held(), closes, days
     ),
 }
 
