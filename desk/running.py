@@ -4,17 +4,12 @@ alive asks for a step every few minutes. A step remembers nothing: what is done 
 records, what is not is done by the next, so a desk that died restarts by a step.
 
 What a step owes, in this order, and only of a gateway that says it is ready:
-- THE LEDGER brought up to date with the broker's fills, at each step while a market is open.
-- THE KILL SWITCH'S DRILL (`_drill`), once a day (UTC): no order goes on a day it failed.
-- THE DAY'S CHECK (clearance.check), from the hour he wakes, before each round and record.
-  What it names is put right (`recover`) and checked again; not clean, no order goes.
-- THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades, on the bars
-  saved before today; the send path asks the broker of every order first, so a round begun
-  twice sends nothing twice. A store fault in one market's round is told after the others.
-- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own, by the same check and gate;
-  with ZOO_ON the zoo's rules too, one share each: a MACHINERY TEST, NOT EVIDENCE (CANON B6).
-- THE DAY'S RECORD (day.publish), once every market that traded has its closes kept
-  (keeper.HELD) and the price store has readied the day; a missed session gets its own first.
+- THE LEDGER takes the broker's fills; THE KILL SWITCH'S DRILL (`_drill`) runs once a day.
+- THE DAY'S CHECK (clearance.check) before each round, put right by `recover`: unclean, no order.
+- THE DAY'S ORDERS (desk/rounds.py), a round for each venue while it trades; the send path asks
+  the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
+  ROUNDS (desk/bar_rounds.py) follow; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE.
+- THE DAY'S RECORD (day.publish), once each market that traded has its closes kept.
 """
 
 from __future__ import annotations
