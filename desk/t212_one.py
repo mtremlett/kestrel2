@@ -102,7 +102,7 @@ class Mind:
     split: date | None = None
     dip: Decimal | None = None  #: the last normal dip measured
     gap: date | None = None  #: the last gap up taken up
-    past: date | None = None  #: a gap up whose trail was hit and then bought into: done with
+    past: date | None = None  #: a gap up before a buy at the stop or under it: done with
     high: Decimal = ZERO  #: the highest price since the gap
     top: Decimal = ZERO  #: the high the trailing stop was last worked out at
     trails: bool = False
@@ -143,12 +143,13 @@ class One:
         him, and what happened is owed."""
         now = self.mind
         if delivered:
-            if now.ask is not None and self.order.kind not in (Kind.ALL, Kind.NOTHING):
+            if now.ask is not None and self.order.kind in (Kind.TWO, Kind.HALF, Kind.THIRD):
                 now = replace(now, ask=replace(now.ask, told=True))
             return replace(now, owed=())
-        w = self.was or Mind(now.day, now.shares, now.cost, now.start)
         #: What a buy, a split or the first look began anew is begun anew again.
-        same = self.was is not None and w.split == now.split and not self.anew
+        first = self.was is None or _first(self.seen, self.was)
+        w = Mind(now.day, now.shares, now.cost, now.start) if first else self.was or now
+        same = not first and w.split == now.split and not self.anew
         #: He still holds a call to sell all: it ends only when its end reaches him.
         holds = same and w.out and w.order is not None and w.order.kind is Kind.ALL
         return replace(
@@ -174,6 +175,11 @@ class One:
         w, now = self.was, self.mind
         over = w is not None and w.stop is not None and self.seen.price > w.stop
         return w is not None and _bought(w, now.shares, now.cost) and not over
+
+
+def _first(s: Seen, was: Mind) -> bool:
+    """Whether the mind is of a holding he has sold since, and this one is seen first now."""
+    return s.held.since > was.day
 
 
 def _bought(was: Mind, shares: Decimal, cost: Decimal) -> bool:
@@ -208,7 +214,7 @@ class _Look:
     def __init__(self, s: Seen, was: Mind | None) -> None:
         self.s, self.unit = s, s.held.unit
         self.events: list[tuple[datetime, str]] = list(was.owed) if was else []
-        self.first = was is None or s.held.since > was.day
+        self.first = was is None or _first(s, was)
         self.now = self._begun(was)
 
     def worked(self) -> tuple[Mind, Order, list[tuple[datetime, str]]]:
@@ -249,6 +255,7 @@ class _Look:
             return now
         if now.trails:
             self.note("Bought with the price at its trailing stop: it no longer trails")
+        if now.gap is not None:  #: trailing or not yet: its high is from before the buy
             now = replace(now, past=now.gap, gap=None)
         return replace(now, stop=None, out=False, sold=ZERO, trails=False, top=ZERO)
 
@@ -509,7 +516,7 @@ def decide(s: Seen, was: Mind | None) -> One:
     news = news or now.stop != stop or bool(events) or bool(set(troubles) - set(before))
     if now.stop != stop:
         now = replace(now, since=s.at, to=s.at)
-    if news and now.out:
+    if news and now.out and not s.doubt:  #: in doubt he is not told to sell
         now = replace(now, sold=s.price)
     now = replace(now, order=kept, marks=tuple(troubles), blind=isinstance(s.plan, str))
     return One(s, order, news, tuple(events), troubles, now, was)

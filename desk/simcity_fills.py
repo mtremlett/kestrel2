@@ -428,8 +428,7 @@ def _levels(
     `rules.grid`, as its day set it, unrounded) and of the lock, the floor alone if neither."""
     trail = restop.chandelier(line, seen, f.day)
     if on < rules.grid and trail is not None:
-        held = [b.high for b in seen if b.day > f.day]
-        trail = max(held) - restop.TRAIL_ATRS * orders.atr(line, seen, restop.TRAIL_WINDOW)
+        trail = restop.trailed(line, seen, f.day)
     return [max(x for x in (floor, trail, _lock(f, seen, on, rules)) if x)]
 
 

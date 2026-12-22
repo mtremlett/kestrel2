@@ -71,12 +71,14 @@ def drawn(seed: int) -> random.Random:
     return random.Random(seed)  # noqa: S311 - a repeatable draw
 
 
-def busy(patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...]) -> simcity.Night:
-    """The ten weeks in some worlds, with something done to the desk every morning it is fit
-    for it and a fault waiting for every order."""
+def busy(
+    patch: pytest.MonkeyPatch, root: Path, worlds: tuple[int, ...], market: simcity.Archive = SHORT
+) -> simcity.Night:
+    """The ten weeks, or the market given, in some worlds, with something done to the desk
+    every morning it is fit for it and a fault waiting for every order."""
     patch.setattr(simcity, "EVENTFUL", 1)
     patch.setattr(simcity_world, "FAULTY", 1)
-    return simcity.run(root, SHORT, ROOM, RATES, NOW, worlds)
+    return simcity.run(root, market, ROOM, RATES, NOW, worlds)
 
 
 @pytest.fixture(scope="module")

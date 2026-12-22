@@ -217,3 +217,42 @@ def test_a_sale_that_never_reached_him_is_not_said_to_have_been_asked_for() -> N
     late = t.look("104", day=date(2026, 12, 22))
     assert not [w for _, w in late.events if "asked for" in w]
     assert "did not reach you, and it lapses" in late.events[-1][1]
+
+
+def test_a_lost_first_message_never_brings_back_the_stop_of_a_holding_he_sold() -> None:
+    for delivered in (True, False):
+        t, day = Told(), date(2026, 12, 23)
+        t.look("100")
+        assert t.look("96.90").order.kind is Kind.ALL  #: he sells it all, and buys it again later
+        t.seen = replace(t.seen, at=AT + timedelta(days=2), day=day, plan=_plan("90"))
+        t.stops(())
+        held = replace(HELD, cost=D("97.5"), since=day)
+        assert t.look("97.50", delivered, held=held).order.level == D(90)
+        again = t.look("97.50")
+        assert (again.order.kind, again.mind.stop, again.mind.out) == (Kind.SET, D(90), False)
+
+
+def test_a_split_in_doubt_never_moves_the_price_a_call_to_sell_was_told_at() -> None:
+    t = Told()
+    t.look("100")
+    t.look("96.90")
+    assert t.look("160", doubt="a jump").order.kind is Kind.LOOK
+    assert t.look("100", doubt="").order.kind is Kind.NOTHING
+
+
+def test_after_a_buy_under_his_stop_no_high_from_before_it_lifts_the_new_one() -> None:
+    t = Told()
+    t.look("100")
+    t.look("107", gap=replace(GAP, high=D(120)))  #: its normal dip is not known: nothing trails
+    more, far = replace(HELD, shares=D(20), cost=D("98.45")), (D(130), D(140), D(150))
+    t.look("96.90", held=more, plan=replace(_plan("90"), tps=far))
+    t.look("100", dip=D("0.05"))
+    assert t.look("116").mind.stop == D(90)
+
+
+def test_a_part_sale_not_named_while_a_split_is_in_doubt_was_never_told() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("104", delivered=False).mind.ask is not None
+    t.look("104", doubt="a jump")
+    assert t.mind is not None and t.mind.ask is not None and not t.mind.ask.told

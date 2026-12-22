@@ -104,7 +104,11 @@ def test_a_changed_doc_runs_every_unit_test_that_reads_it() -> None:
         }
         got = set(check.changed_tests([f"docs/{doc}"]))
         assert readers <= got, f"docs/{doc}'s readers never run on its change: {readers - got}"
-    assert "tests/unit/test_lab_promotion.py" in check.changed_tests(["docs/PLAN.md"])
+    plan = check.changed_tests(["docs/PLAN.md"])
+    through = [f for f in unit.glob("test_*.py") if "plan_cards" in f.read_text(encoding="utf-8")]
+    assert {f.relative_to(ROOT).as_posix() for f in through} <= set(plan), "a reader through render"
+    assert check.changed_tests(["docs/cards/data/00001-data-x.md"]) == plan, "a card is the plan's"
+    assert "tests/unit/test_lab_promotion.py" in plan
     assert "tests/unit/test_keeper.py" not in check.changed_tests(["docs/PLAN.md"])
 
 

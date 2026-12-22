@@ -91,6 +91,14 @@ def _branch() -> str:
     return _git("rev-parse", "--abbrev-ref", "HEAD").strip()
 
 
+def _plan(at: str = "") -> str:
+    """The whole plan, its cards in place, now or at a commit. Imported here and not above: the
+    runner loads this file from a folder of guards alone (its ready.py) to ask whose a file is."""
+    from lab.plan_cards import rendered, rendered_at
+
+    return rendered_at(ROOT, at) if at else rendered(ROOT)
+
+
 def _changes() -> dict[str, tuple[int, int]]:
     """Each file this branch changes against main, with its lines added and removed. No
     main to compare with is a failure, never a pass."""
@@ -233,7 +241,7 @@ def test_the_books_notes_can_be_handed_out() -> None:
     """A box the runner cannot read, or one waiting for a box that does not exist, would
     sit unworked with nobody told. Each note parses, each id is unique, and each `after`
     names an id in the plan."""
-    notes = _notes((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    notes = _notes(_plan())
     alone = [
         n["id"][0]
         for n in notes
@@ -301,7 +309,7 @@ def test_every_open_box_names_its_check() -> None:
     box with no check is work nobody can prove done, handed out again and again (failure
     patterns 12 and 22). The check is a test id the box's own files may hold, so the session
     can write it."""
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = _plan()
     unproven = []
     for lane, boxes in _open_work(plan).items():
         for text in boxes:
@@ -321,7 +329,7 @@ def test_no_open_box_hides_outside_its_lanes_book() -> None:
     """A box the runner cannot see is never handed out. A lane's book ends at its next `##`,
     so a `####` inside it (5 Dec, O314) cut off 12 RUNGS boxes: the runner said 'nothing in
     its book' all night. Every open box with a note sits in a lane's book, as the runner reads."""
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = _plan()
     seen = {
         n[1] for boxes in _open_work(plan).values() for text in boxes if (n := NOTE.search(text))
     }
@@ -338,7 +346,7 @@ def test_every_ticked_box_names_a_test_that_exists() -> None:
     this tree defines. paper-collect-callers (#2498) and paper-running-move (#2502) were ticked
     naming tests no file held, so money-time-gaps and money-small, waiting on them, would
     start on work nobody proved (failure pattern 3). A drives: check is the runner's to run."""
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = _plan()
     missing = []
     for lane, boxes in _open_work(plan, "x").items():
         for text in boxes:
@@ -361,7 +369,7 @@ def test_a_runner_box_changes_only_the_runner_and_a_box_elsewhere_never_does() -
     files and a `drives:` drive as its check, which the runner runs; a lane box of this
     repository names neither, and its check stays a test this repository runs."""
     wrong = []
-    for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
+    for lane, boxes in _open_work(_plan()).items():
         for text in boxes:
             fields = _box_fields(text)
             name = (fields.get("id") or [text[:60]])[0]
@@ -387,7 +395,7 @@ def test_every_open_box_names_only_files_its_lane_may_change() -> None:
     comes after the box that does. The test it is `check:`ed by is one of those files (GRID, 12 Dec
     20:06: "the fix is in a test file my lane doesn't own")."""
     wrong = []
-    for lane, boxes in _open_work((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")).items():
+    for lane, boxes in _open_work(_plan()).items():
         if lane == RUNNER:
             continue
         owned, fragment = _owned(lane), f"manifest/{lane}.toml"
@@ -451,8 +459,8 @@ def test_a_box_opened_here_fails_its_check_on_main() -> None:
     changed, must not pass on main: a test not yet written, or one that fails there. The
     runner calls this on a branch that opens boxes, before the train."""
     base = _git("merge-base", "HEAD", "origin/main").strip()
-    was = _checks(_git("show", f"{base}:docs/PLAN.md"))
-    now = _checks((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    was = _checks(_plan(base))
+    now = _checks(_plan())
     opened = sorted(
         (box, c) for box, checks in now.items() for c in checks if c not in was.get(box, [])
     )
@@ -471,7 +479,7 @@ def test_every_open_box_names_its_outcome_and_a_new_one_its_evidence() -> None:
     words by date (his-2026-12-10), or a red record (records-, job-, ladder-, check-<id>); seven
     older MONEY boxes passed with none while only new ones were asked (4-week review, 10 Dec). Its
     id starts with its book's lane. No reason, no card: the machine never writes its own supply."""
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = _plan()
     aimless, unproved, astray = [], [], []
     for lane, boxes in _open_work(plan).items():
         for text in boxes:
@@ -505,8 +513,8 @@ def test_a_new_card_says_what_must_be_true_its_failure_and_its_test_and_quotes_n
     in this change holds the three parts in words and quotes no code, file or line outside its
     note, whose `files:` and `check:` are held to main by the guards above."""
     base = _git("merge-base", "HEAD", "origin/main").strip()
-    was = set(re.findall(r"\{id: ([a-z0-9-]+)", _git("show", f"{base}:docs/PLAN.md")))
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    was = set(re.findall(r"\{id: ([a-z0-9-]+)", _plan(base)))
+    plan = _plan()
     poor = {
         name: wrong
         for boxes in _open_work(plan).values()
@@ -573,6 +581,6 @@ def test_every_new_box_names_its_goal_and_enablers_are_at_most_half_a_lane() -> 
     numbers' own work, or `goal: enabler` for work that enables them; and a change may not leave a
     lane with more enablers than half its open boxes, once it has two. Old boxes are not asked."""
     base = _git("merge-base", "HEAD", "origin/main").strip()
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    faults = _goal_faults(plan, _git("show", f"{base}:docs/PLAN.md"))
+    plan = _plan()
+    faults = _goal_faults(plan, _plan(base))
     assert not faults, f"boxes with no goal or a wrong one, or too many enablers: {faults}"
