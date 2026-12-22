@@ -62,6 +62,48 @@ def _latest(
     return bars
 
 
+def _trading(desk: Desk, venue: str, now: datetime) -> bool:
+    """Whether the venue still trades by the desk's clock (a pretend day's: the step's moment),
+    an early close included: a round that waited may have begun before the close."""
+    at = desk.clock() if desk.clock else now
+    hours = venues.open_at(venue, at)
+    return hours is not None and at < hours.close
+
+
+def _lines(name: str, venue: str) -> dict[str, Line]:
+    """The venue's lines a rule decides on: those of its pool with a quoted spread."""
+    return {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
+
+
+def _owed(desk: Desk, venue: str, at: datetime) -> list[Line]:
+    """The venue's lines some rule decides on at a moment whose latest whole bar is not held; none
+    before the session's first bar can have ended, or once the venue has closed."""
+    hours, spans = venues.hours(venue, at.date()), dict[intraday.Span, dict[str, Line]]()
+    for name, make in _rules(desk).items():
+        spans.setdefault(make().span, {}).update(_lines(name, venue))
+    owed: dict[Line, None] = {}
+    for span, lines in spans.items():
+        length = timedelta(minutes=span.value)
+        if hours.open + length <= at < hours.close:
+            held = _latest(desk, lines, span, at)
+            owed.update((line, None) for symbol, line in lines.items() if symbol not in held)
+    return list(owed)
+
+
+def _freshened(desk: Desk, venue: str, now: datetime) -> datetime:
+    """THE BAR IS ASKED FOR BEFORE IT IS DECIDED ON (RB-371: on 21 December the keeper and the step
+    ran on clocks of their own, and the bar that had just ended was not yet asked for). The lines
+    owed one are asked of the broker once, for every rule together; the moment the rules are judged
+    at is given back. A line still without its bar is left out, its reason on the record."""
+    if desk.fresh is None:
+        return now
+    at, told = desk.fresh(partial(_owed, desk, venue))
+    if told:
+        words = f"Not given: {'; '.join(told)}."
+        _note(desk.root, now, f"{ZOO_NOTE} counts {venue} {now:%H%M} asked", words)
+    return at
+
+
 def _restop(
     desk: Desk,
     broker: placing.Paper,
@@ -81,7 +123,8 @@ def _restop(
     first = len(placed)
     if book.killed(desk.root) is not None:
         return placed[first:]
-    restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell, venue)
+    open_ = partial(_trading, desk, venue, now)  #: a third is sold only while the market trades
+    restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell, venue, open_)
     restop.settle(desk.root, now, venue, placed, partial(_note, desk.root, now))
     answers = placed[first:]
     refused = [s for s in answers if s.order_id.endswith("-stop") and s.blocker is Blocker.BROKER]
@@ -91,6 +134,33 @@ def _restop(
         if what not in said:
             _note(desk.root, now, what, f"A stop the broker refused: {s.reason}.")
     return [s for s in answers if s not in refused]
+
+
+def _stops(
+    desk: Desk, broker: placing.Paper, venue: str, now: datetime, placed: list[book.Sent]
+) -> list[book.Sent]:
+    """An intraday round's pass over its venue's stops, on the daily bars fit to decide on."""
+    today = now.date()  #: the thirds by the venue's lines fit to decide on
+    fit = _fit(desk.held(today), venue, today)[0]
+    told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
+    return _restop(desk, broker, venue, now, fit, today, placed, told)
+
+
+def stops_first(
+    desk: Desk, broker: placing.Paper, live: Sequence[str], now: datetime, placed: list[book.Sent]
+) -> None:
+    """NO STOP WAITS ON A RULE'S BAR (RB-371): before any venue's round asks the broker for a bar,
+    which can take seconds, every live venue's stops are moved and thirds sold. They read the
+    daily bars alone, so none needs the bar asked for. Each answer is noted once a day."""
+    if desk.fresh is None:
+        return
+    for venue in live:
+        answers = _stops(desk, broker, venue, now, placed)
+        said = {n.what for n in notes(desk.root) if n.at.date() == now.date()} if answers else set()
+        for s in answers:
+            if (what := f"stops-first {s.order_id}") not in said:
+                words = f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})."
+                _note(desk.root, now, what, f"{VENUES[venue]}, a stop pass: {words}")
 
 
 def _rules(desk: Desk) -> Rules:
@@ -130,15 +200,16 @@ def _intraday(
     the broker, shared by its venues: capped at MAX_ORDERS."""
     book.record_rates(desk.root, now.date(), desk.rates(now.date()))
     _unquoted(desk, venue, now)
+    at = _freshened(desk, venue, now)
     said: dict[bool, list[str]] = {False: [], True: []}  #: the desk's rules' words; the zoo's
-    for name, make in _rules(desk).items():
+    if not (open_ := _trading(desk, venue, now)):
+        what = f"{ZOO_NOTE} counts {venue} {now:%H%M} shut"
+        _note(desk.root, now, what, f"{VENUES[venue]} shut before this bar was judged: no order.")
+    for name, make in _rules(desk).items() if open_ else ():
         machine = name in intraday.ZOO_RULES
-        said[machine] += _rule_round(desk, broker, venue, now, name, make, placed)
+        said[machine] += _rule_round(desk, broker, venue, now, name, make, placed, at)
     if said[False] or said[True]:
-        today = now.date()  #: the thirds by the venue's lines fit to decide on
-        fit = _fit(desk.held(today), venue, today)[0]
-        told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
-        answers = _restop(desk, broker, venue, now, fit, today, placed, told)
+        answers = _stops(desk, broker, venue, now, placed)  #: for this round's own fills
         said[False] += [
             f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in answers
         ]
@@ -186,6 +257,39 @@ def _counted(
         )
 
 
+def _sent(
+    desk: Desk,
+    broker: placing.Paper,
+    now: datetime,
+    d: intraday.IntradayDecision,
+    order: Order | Sale,
+    bar: Candle,
+    placed: list[book.Sent],
+) -> str:
+    """One intraday order put to the broker by the one send path, its chain kept and its answer in
+    words; none goes once its market has shut. One the broker has not seen counts in `placed`;
+    past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
+    underlying and correlation caps (day._watch)."""
+    root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
+    machine = d.strategy in intraday.ZOO_RULES
+    if not _trading(desk, venue, now):
+        return f"{oid}: not sent, {VENUES[venue]} shut before the order"
+    new = broker.report(oid) is None
+    stand = day.standing(root, today, machine)
+    caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
+    if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
+        caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+    made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
+    traded = _traded(desk, today, order) if isinstance(order, Order) else None
+    room = ZOO_DAY if machine else desk.room
+    sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
+    if made is not None:
+        book.chain(root, made, sent)
+    placed += [sent] * new
+    tag = f" ({MACHINERY})" * machine
+    return f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}"
+
+
 def _rule_round(
     desk: Desk,
     broker: placing.Paper,
@@ -194,16 +298,16 @@ def _rule_round(
     name: str,
     make: Callable[[], intraday.IntradayRule],
     placed: list[book.Sent],
+    at: datetime | None = None,
 ) -> list[str]:
-    """One rule's orders at the bar, each said, the book read afresh. A zoo rule decides on the
-    zoo's lines and buys one share on ZOO_DAY, its total within day._zoo_full's pounds; the desk's
-    buy meets the daily one's underlying and correlation caps (day._watch). An order
-    the broker has not seen counts in `placed`; past MAX_ORDERS it is carried to the next round."""
+    """One rule's orders at the bar latest `at` a moment (default now), each said (_sent), the
+    book read afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its
+    total within day._zoo_full's pounds."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
-    lines = {ln.symbol: ln for ln in _pool(name) if ln.venue == venue and ln.symbol in QUOTED}
+    lines = _lines(name, venue)
     room = ZOO_DAY if machine else desk.room
-    bars = _latest(desk, lines, make().span, now)
+    bars = _latest(desk, lines, make().span, at or now)
     _counted(desk, venue, now, name, make().span, lines, bars)
     side = book.Side.ZOO if machine else book.Side.DESK  #: each side's own holder (zoo-own-side)
     mine = {s: holder for s, (holder, _) in day._holders(root, side).items()}
@@ -219,20 +323,8 @@ def _rule_round(
             order = day._zoo_full(root, order, desk.rates(today)) or order
         if isinstance(order, str):
             said.append(order)
-            continue
-        new = broker.report(order.order_id) is None
-        stand = day.standing(root, today, machine)
-        caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
-        if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
-            caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
-        made = book.intend(root, oid, (name, d.symbol, today), bars[d.symbol][-1]) if new else None
-        traded = _traded(desk, today, order) if isinstance(order, Order) else None
-        sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
-        if made is not None:
-            book.chain(root, made, sent)
-        placed += [sent] * new
-        tag = f" ({MACHINERY})" * machine
-        said.append(f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}")
+        else:
+            said.append(_sent(desk, broker, now, d, order, bars[d.symbol][-1], placed))
     return said
 
 

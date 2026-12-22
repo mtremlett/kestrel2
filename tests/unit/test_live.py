@@ -291,6 +291,7 @@ def test_the_greenkeepers_client_id_is_in_the_one_table_and_no_two_jobs_share_on
         *conformance.CLIENTS.values(),
         *sum(live.POLLED_CLIENTS.values(), ()),
         *live.ROUND_CLIENTS[1:],
+        *live.INTRADAY_CLIENTS,
     ]
     assert len(set(ids)) == len(ids), ids
     assert live.GREEN_CLIENT == 231 and live.ROUND_CLIENTS[0] == live.CLIENT

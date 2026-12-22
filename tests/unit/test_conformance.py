@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import zip_longest
@@ -69,7 +70,7 @@ def _reference_lines_outside_lines(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _pretend(shares: int) -> dict[str, str]:
-    """The run's words at the broker, the desk's size (whatever its capital) in shares."""
+    """The run's words at the broker, its second buy of so many shares (each run's is one)."""
     return {
         "a refusal": f"{NO}: not sent, SPY is recorded as a line no stocks and shares ISA "
         f"can hold; {NONE}",
@@ -81,7 +82,7 @@ def _pretend(shares: int) -> dict[str, str]:
         f"fills: {ZOO.format(4)} +1 at 110; held: VUAG 1; stops: VUAG 1",
         "its stop moved, then the share sold": f"stop moved to 98.01; {ZOO.format(5)}: 1 of 1 "
         f"shares done; fills: {ZOO.format(5)} -1 at 110; held: none; stops: none",
-        "a buy of the desk's size, a part fill if given": f"{ID.format(3)}: {shares} of {shares} "
+        "a second market buy, for the stop to sell": f"{ID.format(3)}: {shares} of {shares} "
         f"shares done; fills: {ID.format(3)} +{shares} at 110; held: VUAG {shares}; "
         f"stops: VUAG {shares}",
         "the stop triggered": f"done; fills: {ID.format(3)}-stop -{shares} at 99.00; "
@@ -94,8 +95,7 @@ def _pretend(shares: int) -> dict[str, str]:
 #: words (Monday's tape: the real broker's rejection of SPY, before the gate refused it), one none.
 WHY = {"20261113-conf0lse1005-SPY": "Rejected: no retail trading", "20261113-conf1lse1005-VUAG": ""}
 
-#: the words, at the shares a fifth of the desk's capital buys at 110 (the plan test ties it)
-PRETEND = _pretend(int(CAPITAL / 5 // 110))
+PRETEND = _pretend(1)  #: the words of a run as it is planned: one share a buy (O661)
 
 
 def _fetch(line: Line, before: date) -> tuple[Bar, ...]:
@@ -140,11 +140,12 @@ def test_the_runs_desk_size_buy_is_sized_within_the_open_risk_cap_the_gate_holds
 ) -> None:
     """MSTR, 11 Dec: the room's shares took open risk past 3%; the gate refused the run's buy."""
     at: Callable[[Order], Decimal] = lambda o: o.quantity * (o.price - o.stop)  # noqa: E731
-    whole, cap = _plan(monkeypatch).second, Decimal("0.01")
+    one, cap = _plan(monkeypatch).second, Decimal("0.01")
+    whole = replace(one, quantity=int(CAPITAL / 5 // one.price))  #: the desk's size, as it was
     assert risk.open_risk_limit({}, at(whole), CAPITAL, cap)
     monkeypatch.setattr(parts, "ROOM", Settings(CAPITAL, open_risk=cap))
     capped = conformance.plan([ISF, VUAG], SPY, MON.date(), FX, STAMP, HOME).second
-    assert 0 < capped.quantity < whole.quantity
+    assert capped.quantity == 1  #: one share, whatever the room and the cap (O661)
     assert not risk.open_risk_limit({}, at(capped), CAPITAL, cap)
 
 
@@ -206,7 +207,7 @@ def test_a_link_lost_inside_one_conformance_step_skips_it_by_name_and_the_rest_r
     moved = "its stop moved, then the share sold"
     assert conformance.live(side, run, said.__setitem__) == [moved]
     assert said[moved] == f"{parts.SKIPPED}2110 (order {ZOO.format(5)})"
-    assert not said["a buy of the desk's size, a part fill if given"].startswith("not tried")
+    assert not said["a second market buy, for the stop to sell"].startswith("not tried")
     assert said["the account left as found"].startswith(ID.format(9))
 
 
@@ -507,6 +508,7 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
     IB1T's stop, 13:16, sold 50 of 12,828 in 30 s. The pretend is given each real fill, as it is
     the real stop's price, and fills that many: both sides name the same shares at each step."""
     run, steps = _plan(monkeypatch), list(PRETEND)
+    run = replace(run, second=replace(run.second, quantity=100))  #: a tape of the days it was big
     monkeypatch.setattr(conformance, "reasons", lambda _door: {})
     beside = conformance.pretend(run)
     _, differ, note = conformance._noted(

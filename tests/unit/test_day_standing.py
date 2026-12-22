@@ -715,6 +715,28 @@ def test_a_line_the_master_trades_beyond_the_desks_gets_bars_a_listing_and_a_day
     assert zoox in collect.call_args.args[2]  # its stop's gap past the loss limit is checked
 
 
+def test_the_desks_own_rules_are_never_given_a_board_line_the_paper_account_may_trade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-396: EIMI, CMOD, IWDP and ERNS joined lines.TRADED for the zoo and a board ticket. Each
+    has its bar today, and the step still hands the desk's own rules the desk's lines alone."""
+    board = {line for line in lines.TRADED if line in lines.BOARD}
+    assert {line.symbol for line in board} == {"EIMI", "CMOD", "IWDP", "ERNS"}
+    archive = {line: BARS[A] for line in (YARDSTICK, *board)}
+    given, decide = list[str](), strategy.today
+
+    def today(bars: dict[str, Sequence[Bar]], *args: Any, **kwargs: Any) -> Any:
+        given.extend(bars)
+        return decide(bars, *args, **kwargs)
+
+    monkeypatch.setattr(strategy, "today", today)
+    broker, rates = Pretend(archive, {}), {"GBP": Decimal(1), "USD": Decimal(1)}
+    broker.open(TUE)
+    book.record_rates(tmp_path, TUE, rates)
+    day.run(tmp_path, archive, broker, ROOM, TUE, rates)
+    assert given and set(given) == {YARDSTICK.symbol}
+
+
 def _kept_two_days(root: Path, zoo_close: int | None) -> None:
     """Monday: a desk buy, an INCUBATE buy, a zoo buy held and a zoo round trip. Tuesday: D falls 50
     pounds, INCUBATE's I 10 (no desk side), the zoo's one to zoo_close (None: no bar)."""
