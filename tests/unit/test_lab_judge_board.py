@@ -19,7 +19,6 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     judge,
-    judge_board_crash,
     judge_book,
     judge_costs,
     judge_counted,
@@ -494,11 +493,13 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
     )
     seen: list[NDArray[np.int64]] = []
 
-    def record(held: NDArray[np.int64], *_: Any) -> bool:
-        seen.append(held)
-        return True
+    book = jb.Holdings.book
 
-    monkeypatch.setattr(judge_board_crash, "stands", record)
+    def record(self: jb.Holdings, *how: Any) -> Any:
+        seen.append(self.held())
+        return book(self, *how)
+
+    monkeypatch.setattr(jb.Holdings, "book", record)
     jb._asked(month, next(r for r in jb.BOARD_RUNGS if r.name == "crash"), closes, days)
     held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
     assert np.array_equal(seen[0], held)
