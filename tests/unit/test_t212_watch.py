@@ -12,12 +12,23 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import messenger, venues
+from desk import bars, messenger, venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.store import Bar
 from desk.t212 import KEY_FILE, Client, Refused, Side, keys
-from desk.t212_watch import Priced, Reader, begun, cci_of, ended, failed, rsi_of, watch, zones
+from desk.t212_watch import (
+    Priced,
+    Reader,
+    begun,
+    cci_of,
+    ended,
+    failed,
+    rsi_of,
+    store_bars,
+    watch,
+    zones,
+)
 
 ISIN = "IE00BK5BR626"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
@@ -369,7 +380,7 @@ def test_a_watch_that_keeps_failing_says_so_once_an_hour(tmp_path: Path) -> None
         said.append(text)
         return len(said)
 
-    for minute in range(0, 60, 3):
+    for minute in range(0, 48, 3):
         begun(tmp_path, post, AT + timedelta(minutes=minute))
         failed(tmp_path, "Trading 212 answered 401")
         assert len(said) == (minute >= 9)  #: a failure or two are only tried again
@@ -386,6 +397,20 @@ def test_a_watch_that_keeps_failing_says_so_once_an_hour(tmp_path: Path) -> None
     ended(tmp_path, post, AT + timedelta(hours=3))
     ended(tmp_path, post, AT + timedelta(hours=3))
     assert len(said) == 4 and "T212 WATCH BACK" in said[3]
+    for minute in range(3, 15, 3):
+        begun(tmp_path, post, AT + timedelta(hours=3, minutes=minute))
+    assert len(said) == 5 and "T212 WATCH FAILED 3 looks" in said[4]
+    ended(tmp_path, post, AT + timedelta(hours=3, minutes=20))
+    for minute in range(23, 35, 3):  #: and again, within the hour of the last alarm
+        begun(tmp_path, post, AT + timedelta(hours=3, minutes=minute))
+    assert len(said) == 7 and "T212 WATCH FAILED 3 looks" in said[6]
+
+
+def test_the_minute_that_dates_a_price_is_read_from_the_store_itself(tmp_path: Path) -> None:
+    bar = Timed("1m", AT, *(Decimal(100),) * 4, 5)
+    with bars.writing(tmp_path / bars.LIVE) as round_:
+        round_.timed(LINE, "1m", [bar])
+    assert list(store_bars(tmp_path, LINE, "1m", AT + timedelta(minutes=2))) == [bar]
 
 
 def test_the_state_kept_in_the_old_form_is_read_so_no_fill_is_told_again(tmp_path: Path) -> None:
