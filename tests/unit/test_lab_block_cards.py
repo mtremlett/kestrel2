@@ -152,7 +152,45 @@ def _after_rise() -> dict[str, Any]:
     return _row("down_after_rise", params, cases)
 
 
+def _pair(entry: str, leave: str, params: dict[str, Any], *cases: Any) -> dict[str, Any]:
+    """A row in on one part and out on another, its cases closes and the days held as digits."""
+    made = [{"bars": [[c, c, c] for c in case], "wants": [*map(int, held)]} for case, held in cases]
+    row = _row(entry, params, made)
+    return row | {"exit": leave, "stop": "no_stop"}
+
+
+def _channel() -> dict[str, Any]:
+    """g74: the card's two cases at its own length of 3, then what pins the 3 each way."""
+    return _pair(
+        "close_at_channel_low",
+        "close_at_channel_high",
+        {"entry": {"n": 3}, "exit": {"n": 3}},
+        ([10, 11, 12, 10, 11, 12.5], "000110"),
+        ([10, 10, 10, 10, 10], "00000"),
+        ([10, 10, 10, 9], "0000"),  # its step 2: U = D, do nothing, however far the close is
+        ([12, 13, 11, 10, 10, 10, 12, 12], "00011110"),  # held, U = D on day 7 alone: no sale
+        ([10, 12, 13, 11], "0000"),
+        ([20, 12, 13, 11, 13], "00010"),
+        ([12, 13, 11, 10, 12], "00011"),
+    )
+
+
+def _three_averages() -> dict[str, Any]:
+    """g72: the card's case at its own lengths of 1, 2 and 3, long only; then a dear close four
+    back, which the slow average must not see, and a dip under the middle average alone."""
+    return _pair(
+        "averages_stacked",
+        "average_not_over",
+        {"entry": {"n": 1, "middle": 2, "slow": 3}, "exit": {"n": 1, "slow": 2}},
+        ([10, 10, 10, 11, 12, 11, 9, 8], "00011000"),
+        ([20, 10, 10, 11], "0001"),
+        ([10, 10, 10, 11, 13, 12.5], "000110"),
+    )
+
+
 ROWS = {
+    "g74": _channel,
+    "g72": _three_averages,
     "g2148": _outside,
     "g2151": _fresh_above,
     "g2152": _fresh_alone,
@@ -179,5 +217,15 @@ def test_a_card_passes_its_own_made_up_test_and_no_number_of_it_can_move(card: s
     row = ROWS[card]()
     assert Spec.parse(row).entry in CARD_BLOCKS
     for what, other in _moved(row):
-        with pytest.raises(ValueError, match=r"gives|outside"):
+        with pytest.raises(ValueError, match=r"gives|outside|each longer"):
             assert not Spec.parse(other), f"{card} stands with {what}"
+
+
+def test_a_bar_counts_from_the_first_shown_and_a_close_on_its_average_is_not_under_it() -> None:
+    """The two filters by themselves: from bar 3 on, and strictly under the mean of three closes."""
+    late = _row("every_close", {"stop": {"n": 9}}, [_case([10.0] * 5, 2, 9)])
+    late["params"]["filter"] = {"n": 3}
+    assert Spec.parse(late | {"filter": "bar_or_later"}).filter == "bar_or_later"
+    under = _row("every_close", {"stop": {"n": 9}}, [_case([10.0, 10.0, 10.0, 9.0], 3, 9)])
+    under["params"]["filter"] = {"n": 3}
+    assert Spec.parse(under | {"filter": "close_under_average"}).filter == "close_under_average"
