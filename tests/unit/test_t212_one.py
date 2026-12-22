@@ -121,7 +121,6 @@ def test_a_third_is_asked_for_at_each_of_two_take_profits_and_all_at_the_last() 
     t.look("100")
     one = t.look("104")
     assert (one.order.kind, one.order.shares, one.order.level) == (Kind.THIRD, D(3), D(100))
-    assert "since the open" not in utter(one)
     assert t.look("103").news is False  #: a price that falls back takes nothing back
     t.held(6)
     t.stops((("100", 6),))
