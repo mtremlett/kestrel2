@@ -78,3 +78,25 @@ def test_a_jump_that_may_be_a_split_is_in_doubt_until_the_line_records_it() -> N
     real = replace(LINE, real_moves=frozenset({(TODAY, Decimal(200))}))
     kept, doubt = one_unit(real, _seen("200", "200"), Decimal(200), SINCE, None, AT)
     assert doubt == "" and len(kept) == 61
+
+
+def test_a_break_is_excused_by_its_own_record_alone() -> None:
+    def line(*days: date) -> Line:
+        return replace(LINE, splits=frozenset((day, Decimal(2)) for day in days))
+
+    friday = BEFORE[-1]  #: its bars are missing, and the split is recorded on it
+    holed = [b for b in _seen("200", "200") if b.start.date() != friday]
+    assert _doubt(line(friday), holed, "200") == ""
+    announced = line(date(2027, 1, 11))  #: entered ahead of its day: it explains nothing now
+    assert "a gap up or a share split" in _doubt(announced, _seen("200", "200"), "200")
+    older = line(BEFORE[10])
+    assert "a gap up or a share split" in _doubt(older, _seen("200", "200"), "200")
+    #: Trading 212 changed his account a day after the recorded one: the same split
+    assert _doubt(line(friday), _seen(), "108", split=TODAY) == ""
+
+
+def test_a_jump_from_before_he_bought_is_no_doubt_of_his() -> None:
+    seen = _seen("200", "200")
+    kept, doubt = one_unit(LINE, seen, Decimal(200), TODAY, None, AT)
+    assert doubt == "" and len(kept) == 1
+    assert one_unit(LINE, seen, Decimal(400), TODAY, None, AT)[1]  #: the price since: his
