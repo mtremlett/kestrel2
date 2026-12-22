@@ -122,8 +122,8 @@ def move(
     index: str, lane: str, cards: Mapping[str, str], cap: int, leave: Collection[str] = ()
 ) -> tuple[str, dict[str, str]]:
     """PLAN.md's text without the lane's finished boxes, and each as a new card, in their order.
-    A box stays that has no id or one in `leave`, holds an open part, or is over `cap` bytes. Refused whole unless
-    the plan then read holds every piece it held, no more and no fewer, to the letter."""
+    A box stays that has no id or one in `leave`, holds an open part, or is over `cap` bytes.
+    Refused whole unless the plan then read holds every piece it held, to the letter."""
     book = re.search(rf"^### The {lane} lane's book.*\n(?:(?!##).*\n)*", index, re.MULTILINE)
     if book is None:
         raise ValueError(f"{PLAN} has no book of the {lane} lane")
@@ -150,10 +150,8 @@ def main(argv: list[str]) -> int:
     """`python -m lab.plan_cards <lane> [<id> ...]` in a checkout: its finished boxes, moved."""
     if not argv:
         sys.exit("usage: python -m lab.plan_cards <lane> [<id to leave> ...]")
-    plan, budget = (
-        Path(PLAN),
-        json.loads(Path("BUDGET.json").read_text("utf-8")),
-    )  # bounded: one small file
+    plan, limits = Path(PLAN), Path("BUDGET.json")
+    budget = json.loads(limits.read_text(encoding="utf-8"))  # bounded: one small file
     index = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
     after, moved = move(index, argv[0], files(plan), int(budget["max_bytes_per_card"]), argv[1:])
     for path, text in {**moved, PLAN: after}.items():
