@@ -168,8 +168,8 @@ def test_the_luck_mark_a_catalogue_rule_must_beat_counts_every_rule_tried_and_19
     None
 ):
     """The tries the board itself counts for a catalogue rule hold every rule of the book, every
-    filed setting, every daily rule and the eight, beside any it is handed; the four's are left as
-    handed."""
+    filed setting, every daily rule and the eight, beside any it is handed; the four's are as
+    handed beside the four's month-end forms."""
     counted = {t.rule for t in jb._tried_with(RULE, ())}
     book = rulebook.specs()
     assert counted >= {*book, *rulebook.daily(), *judge_strategies.EIGHT}
@@ -177,7 +177,8 @@ def test_the_luck_mark_a_catalogue_rule_must_beat_counts_every_rule_tried_and_19
     assert judge_tries.count(jb._tried_with(RULE, ())) == len(counted) >= 193
     mine = (judge_tries.Try("mine", ()),)
     assert judge_tries.count(jb._tried_with(RULE, mine)) == len(counted) + 1
-    assert tuple(jb._tried_with("trend blend", mine)) == mine
+    month_ends = tuple(judge_tries.Try(f"{n} at month ends", ()) for n in judge_strategies.THE_FOUR)
+    assert tuple(jb._tried_with("trend blend", mine)) == (*mine, *month_ends)
 
 
 def test_the_boards_own_mark_passes_a_planted_true_edge_and_none_of_193_no_edge_rules(
@@ -219,16 +220,18 @@ def test_the_names_the_board_prints_are_each_accepted_once_the_four_first_then_e
     head, *names = capsys.readouterr().out.splitlines()
     assert ended.value.code == 0 and head == f"NAMES {len(names)}"
     assert len(set(names)) == len(names) and names[:4] == list(judge_strategies.THE_FOUR)
+    four = len(judge_strategies.THE_FOUR)
+    assert all(n.endswith(" at month ends") for n in names[four : 2 * four])
     epon = [n for n in ladder_epon.eponymous() if n in names]
-    assert len(epon) >= 20 and names[4 : 4 + len(epon)] == epon
-    rest = names[4 + len(epon) :]
+    assert len(epon) >= 20 and names[2 * four : 2 * four + len(epon)] == epon
+    rest = names[2 * four + len(epon) :]
     assert rest == sorted(rest)
     monkeypatch.setattr(jb, "_tried_with", lambda _, tries: tries)
     for name in names:
         with pytest.raises(jb.Refused, match="not held"):  #: taken by name, stopped at the prices
             jb.command(lambda _: [], RAN, only=name)
     flat = [[Bar(RAN + timedelta(n), *(Decimal(100),) * 4, 0) for n in range(5)]] * 10
-    for name in names[4:]:
+    for name in names[2 * four :]:
         assert judge_catalogue.decided(name, flat).shape == (5, 10)
     left = set(rulebook.daily()) - set(names)
     assert left and all(judge_catalogue.refusal(name) for name in left)
