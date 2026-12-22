@@ -110,11 +110,11 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     assert f"kept for ladder {judge_counted.mark()[:12]}" in said
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
-    assert "edge-1.0 misses its bands: passed 129" in judge_counted.standing(tmp_path).why
+    assert "edge-1.0 misses its bands: passed 138" in judge_counted.standing(tmp_path).why
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [65, 102] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [73, 138] and row["faults"] == []
     assert row["asked"] == sorted(judge_counted.landed())
 
 

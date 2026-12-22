@@ -8,25 +8,43 @@ row may be judged. A row that may not be judged is refused with the reason."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import tomllib
 from pathlib import Path
 
-from desk import eponymous_breakouts, eponymous_clenow_momentum, strategy, strategy_parts
 from lab import card_dates, card_rows, search_sums
 from lab.card_rows import CARDS
 
 LAB = Path(__file__).parent
 
 FROZEN_ROWS = Path(__file__).with_name("cards_frozen.toml")  #: its `[rows]`: card id = `mark`
-RULES = (card_rows, card_dates, search_sums, strategy, strategy_parts)
-HELPERS = (eponymous_breakouts, eponymous_clenow_momentum)  #: whose sums the blocks read
+NO_SUMS = {"lines", "store", "store_parts", "venues"}  #: the desk's lists, bars and calendar
+
+
+def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
+    """These files, then the desk's own modules they take their arithmetic from, and theirs."""
+    found, todo = dict.fromkeys(files), list(files)
+    while todo:
+        tree = ast.parse(todo.pop().read_text(encoding="utf-8"))  # bounded: one source file
+        for node in (n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)):
+            home, _, module = str(node.module).partition(".")
+            named = {module} if module else {alias.name for alias in node.names}
+            for name in sorted(named - NO_SUMS) if home == "desk" else ():
+                if (path := LAB.parent / "desk" / f"{name}.py") not in found:
+                    found[path] = None
+                    todo.append(path)
+    return tuple(found)
+
+
 #: what turns a row into holdings, the calendar and the ladder's own files aside
-ENGINE = (
-    *(Path(str(m.__file__)) for m in (*RULES, *HELPERS)),
-    LAB / "card_board.py",
-    LAB / "spec.py",
-    *sorted(LAB.glob("block*.py")),
+ENGINE = _with_sums(
+    (
+        *(Path(str(m.__file__)) for m in (card_rows, card_dates, search_sums)),
+        LAB / "card_board.py",
+        LAB / "spec.py",
+        *sorted(LAB.glob("block*.py")),
+    )
 )
 
 
