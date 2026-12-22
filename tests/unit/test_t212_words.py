@@ -46,7 +46,7 @@ def _told(price: str, stops: Pending | None, was: Mind | None = None, **new: obj
     """One look at ten made-up shares bought at 100, with an agreed stop at 97."""
     held = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
     plan = Plan(held, Bar(TODAY, *(D(100),) * 4, 1), D(2), D(97), D(4), (D(104), D(108), D(112)),
-                0, D(0), D(0))  # fmt: skip
+                0, D(0), D(0), D(97))  # fmt: skip
     seen = Seen(AT, TODAY, held, D(price), stops, plan)
     return decide(replace(seen, **new), was)  # type: ignore[arg-type]
 
@@ -80,7 +80,7 @@ def test_what_did_not_reach_him_comes_below_what_is_true_now_with_its_own_time()
     said = message(one, ("", "Price 3 min old.")).split("\n")
     assert "SET STOP TO £97.00" in said[0] and "cancel your stop order at £90.00" in said[0]
     assert said[2].startswith("SENT LATE, of Mon 21 Dec 09:00 UK: Held")
-    assert said[4].startswith("BACK OVER ITS STOP £97.00")
+    assert said[3].endswith("09:00 UK: AT ITS STOP: £97.00, with the price £96.00.")
 
 
 def test_a_stop_nearer_than_a_normal_dip_is_a_fact_with_the_pounds_at_the_wider_one() -> None:
