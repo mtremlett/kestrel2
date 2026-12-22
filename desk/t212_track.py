@@ -65,6 +65,7 @@ class Plan:
     reached: int
     risk: Decimal  #: pounds (or dollars) lost if the stop is hit now; none once it is above cost
     sell: Decimal  #: shares to sell to lose MANUAL_RISK at the stop; all once its plan ends
+    swing: Decimal  #: the agreed stop with no lift of a take-profit
 
 
 def fills(lines: Iterator[str]) -> list[Fill]:
@@ -153,7 +154,8 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
     reached = sum(high >= tp for tp in tps)
     floor = (first, held.cost, tps[0], tps[1])[reached]
     today, width = stop_for(line, seen)
-    stop = max(first, today, floor)
+    swing = max(first, today)
+    stop = max(swing, floor)
     loss = held.cost - stop
     ended = reached == len(tps) or stop >= seen[-1].close  #: TP3 sells the rest, a stop hit all
     keep = Decimal(0) if ended else risk / loss if loss > 0 else held.shares
@@ -167,6 +169,7 @@ def plan(line: Line, held: Holding, seen: Sequence[Bar], risk: Decimal = MANUAL_
         reached,
         max(loss, Decimal(0)) * held.shares,
         max(held.shares - keep, Decimal(0)),
+        swing,
     )
 
 
@@ -189,9 +192,10 @@ def plans(
 
 def shown(value: Decimal, unit: str) -> str:
     """A level as Trading 212 quotes it: pence for a GBX line, else pounds or dollars."""
-    if unit == "GBX":
-        return f"{value * 100:,.2f}p"
-    return f"{'£' if unit == 'GBP' else '$'}{value:,.2f}"
+    quoted = value * 100 if unit == "GBX" else value
+    fine = 0 < quoted < 1 and round(quoted, 2) != quoted  #: a price is never cut down to 0.00
+    text = f"{max(quoted, Decimal('0.0001')):.4f}" if fine else f"{quoted:,.2f}"
+    return f"{text}p" if unit == "GBX" else f"{'£' if unit == 'GBP' else '$'}{text}"
 
 
 def _sizing(p: Plan) -> str:
