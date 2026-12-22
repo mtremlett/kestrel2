@@ -360,7 +360,10 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     ready, wrong, red = list[str](), list[str](), False
     for name, probe in probes:
         try:
-            ready.append(f"{name}: {probe()}")
+            said = probe()
+            if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
+                raise Stale("not run: a record not on file is never ready")
+            ready.append(f"{name}: {said}")
         except NAMED as why:
             wrong.append(f"{name}: {type(why).__name__}: {why}")
             red |= halts(name, why)
