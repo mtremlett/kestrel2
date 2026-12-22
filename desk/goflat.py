@@ -89,4 +89,8 @@ def _sold(root: Path, broker: Broker, room: Settings, sale: Sale) -> str:
         filled = book.send(root, broker, sale, room).filled
     except (Stopped, Refused, placing.Unprotected) as refused:
         return str(refused)
+    except TimeoutError:  # silent after the send: told as gone when the broker holds the sale
+        if broker.report(sale.order_id) is None:
+            raise
+        return f"{sale.order_id}: sent and taken by the broker, which then went silent"
     return f"{sale.order_id}: {filled} of {sale.quantity} shares sold"
