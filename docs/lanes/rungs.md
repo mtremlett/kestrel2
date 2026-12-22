@@ -19,17 +19,13 @@ Settled entries folded by the scribe (git keeps every word); each is one decisio
 Settled entries folded by the scribe (git keeps every word): wiring tests for the ladder's registries each driven against a planted break; the shuffle rung and the verdict's one home; Monte Carlo and its command; folds pooled over lines with a rule's hash in a trial's name; the verdict refusing a step of units or a short history. Each taken as the recommended option.
 - Settled: a failed cell is retried when its key changes; EPON and its eponymous files; kept rates and the published book; measures that never gate; folds pooled with the author's figure handed in; the ladder on all cores; the stop's extra trade; the spec book's first blocks; the rung map and registry; rungs 1-5, 8, 9, 11 and the deflated Sharpe proven alone; the pool's unit and a clean stop. Git keeps every word.
 - Settled: trials grouped at likeness 0.75 (options 0.5, 0.9), a trial no better than its group's Sharpe, best of fifty look-alikes passing 8-11%; a rule run once from a line's first bar to its last and every window cut from that tape by date; a refusal is a `refusal` field on `Verdict` (`.refused` the judged outcome).
-
-### 2026-11-16 — folded: sizing blocks left out, R-RUNNER-186/187 declined then done, the ladder's blind review (B1, L1, #396-#425)
 - Sizing blocks stay out (a guessed sizer is a fake, A5); 186 an alias is evasion; 187 a planted loss gapping the stop; "goes forward" needs no rung named unrun. Git keeps every word.
+- "Built" counted as module plus its own proof, not as wired (options: count only wired rungs); the wiring gap is stated (#427 later counts wired: 0, then 3 of 11).
+- rungs-promotion: no placeholder kill numbers for strategies without a ladder pass (they would be the limit chosen after the fact the module exists to prevent). rungs-feasibility: the number is the sum of passed rules' net pounds a day, an upper bound (options: discount by correlated bets, count only).
 
 ### 2026-11-16 — the market rung's faults, key waits, tapes (R-RUNNER-183, -174, -138, #405, #410, #407, #411, #414)
 - A missing market day: FAULT with a named `fault` (options: keep raising; fill from a second source). A failed cell under an unchanged key is kept and not appended again (the key holds every input that could mend it); keyless errors retry after 30 minutes.
 - "Rungs built: n of 11" is counted by parsing the rung map (one home, not a second list). Set EPON reports tapes on disk; compression was a separate step (#555).
-
-### 2026-11-16 — rungs-trustworthy and the waiting boxes (#412, #413, #414, #415, #416)
-- "Built" counted as module plus its own proof, not as wired (options: count only wired rungs); the wiring gap is stated (#427 later counts wired: 0, then 3 of 11).
-- rungs-promotion: no placeholder kill numbers for strategies without a ladder pass (they would be the limit chosen after the fact the module exists to prevent). rungs-feasibility: the number is the sum of passed rules' net pounds a day, an upper bound (options: discount by correlated bets, count only).
 
 ### 2026-11-16 — set LEV: trend rules on the leveraged lines (STR-18, #423)
 - Leveraged trend rules get their own register and count (rules times lines) instead of 63,920 trials; the family is six trend rules fixed in advance (options: all 20; a hand-picked winner, refused). Leveraged = `Line.leverage > 1`. Inverse ETPs need a Line type (requests to MONEY and DATA).
