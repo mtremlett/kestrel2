@@ -4,15 +4,29 @@ a recorded size, stop or signal that differs fails naming the fill and the field
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from desk import bars, book, command, day, intraday, keeper, orders, restop, simcity_fills, venues
+from desk import (
+    bars,
+    book,
+    command,
+    day,
+    day_parts,
+    intraday,
+    keeper,
+    orders,
+    restop,
+    simcity_fills,
+    venues,
+)
 from desk.broker import Fill, Pretend
 from desk.lines import YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
@@ -314,6 +328,143 @@ def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_se
     assert [m.field for m in found] == ["stop move"]
 
 
+def test_a_judged_strategys_share_replays_apart_from_the_desks_and_a_wrong_one_is_named(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-388: its share spends no room of the desk's and its own size, line and stop are proved;
+    go flat's sale of it, alone or beside the desk's, leaves the desk's holdings as they were. No
+    stop kept is named, and one since raised is the level the stop rule reaches, or is named."""
+    fills, stops = lived
+    line, bars = YARDSTICK, CLEAN[YARDSTICK]
+    first = next(b for b in bars if b.day >= CLEAN_FIRST)
+    oid, at = f"{first.day:%Y%m%d}-inc_board trend blend-{line.symbol}", first.close
+    buy, due = Fill("t1", oid, line.symbol, 1, at, first.day), stop_under(line, at)
+    raised = [
+        max(x for x in (due, restop.chandelier(line, seen, first.day), gain) if x)
+        for seen in (bars[: i + 1] for i, b in enumerate(bars) if b.day > first.day)
+        for gain in (restop.locked(at, seen[-1].close),)
+    ]
+    trail = next(x for x in raised if x > due)  #: the first level the stop rule raises it to
+
+    def said(one: Fill, go: str = "goflat", **kept: Decimal) -> list[str]:
+        name = f"{first.day:%Y%m%d}-{go}-{one.symbol}"
+        sold = replace(one, execution_id="t2", order_id=name, quantity=-one.quantity)
+        levels = {**stops, **{f"{oid}-{k}": v for k, v in kept.items()}}
+        return [m.field for m in replay(STORE, CLEAN, [one, sold, *fills], levels, ROOM, RATES)]
+
+    assert said(buy, stop=due) == said(buy, stop=trail, trail=trail) == []
+    assert said(buy, go="inc_goflat", stop=due) == []
+    assert said(buy) == said(buy, stop=due - 1) == said(buy, stop=due + 1) == ["stop"]
+    assert said(buy, stop=at * 2, trail=at * 2) == ["stop move"]
+    assert said(replace(buy, symbol="VTI")) == ["rule"]
+    assert "size" in said(replace(buy, quantity=2), stop=due)
+    twice = [buy, replace(buy, execution_id="t3", order_id=oid.replace("blend", "dual"))]
+    levels = {**stops, **{f"{f.order_id}-stop": due for f in twice}}
+    (more,) = replay(STORE, CLEAN, twice, levels, ROOM, RATES)
+    assert (more.fill, more.field) == ("t3", "shares")
+
+
+#: Each plant: its fills (the id's strategy, the line, the shares), and those named, by place.
+MINE, OTHER, VUAG, RULE = "inc_board blend", "inc_board dual", YARDSTICK.symbol, "inc_rule"
+LINED = [x.symbol for x in list(CLEAN)[:3]]
+COUNTS: dict[str, tuple[list[tuple[str, str, int]], list[str]]] = {
+    "a judged strategy sells what it bought": ([(MINE, VUAG, 1), (MINE, VUAG, -1)], []),
+    "and buys again once flat": (
+        [(MINE, VUAG, 1), (MINE, VUAG, -1), (OTHER, VUAG, 1), (OTHER, VUAG, -1)],
+        [],
+    ),
+    "a judged strategy sells more than it holds": (
+        [(MINE, VUAG, 1), (MINE, VUAG, -2)],
+        ["1 shares"],
+    ),
+    "or a line it never bought": ([(MINE, VUAG, -1)], ["0 shares"]),
+    "or the desk's shares": ([("stranger", VUAG, 3), (MINE, VUAG, -1)], ["1 shares"]),
+    "it buys a second and a third share": (
+        [(MINE, VUAG, 1), (MINE, VUAG, 1), (OTHER, VUAG, 1)],
+        ["1 shares", "2 shares"],
+    ),
+    "a line past the side's two": (
+        [(MINE, LINED[0], 1), (MINE, LINED[1], 1), (OTHER, LINED[2], 1)],
+        ["2 lines"],
+    ),
+    "the zoo sells more than it holds": ([("zoo_x", VUAG, -1)], ["0 shares"]),
+    "the zoo's sale is not the desk's": (
+        [("stranger", VUAG, 3), ("zoo_x", VUAG, -1)],
+        ["1 shares"],
+    ),
+    "the desk sells more than it holds": (
+        [("stranger", VUAG, 3), ("rsi2", VUAG, -4)],
+        ["1 shares"],
+    ),
+    "an INCUBATE rule sells more than it holds": ([(RULE, VUAG, -1)], ["0 shares"]),
+    "an over-sale bought back is settled": ([("zoo_x", VUAG, -1), ("buyback", VUAG, 1)], []),
+    "a buy-back past flat": ([("zoo_x", VUAG, -1), ("buyback", VUAG, 2)], ["1 size"]),
+    "go flat of a line one side holds": ([(MINE, VUAG, 1), ("goflat", VUAG, -1)], []),
+    "go flat of a line two sides hold": (
+        [
+            ("stranger", VUAG, 3),
+            (MINE, VUAG, 1),
+            ("goflat", VUAG, -3),
+            ("inc_goflat", VUAG, -1),
+        ],
+        [],
+    ),
+    "go flat sells one side's share twice": (
+        [(MINE, VUAG, 1), ("inc_goflat", VUAG, -1), ("inc_goflat", VUAG, -1)],
+        ["2 shares"],
+    ),
+    "the zoo's shares sold under the incubation's name": (
+        [("stranger", VUAG, 1), ("inc_goflat", VUAG, -1)],
+        ["1 shares"],
+    ),
+}
+
+
+@pytest.mark.parametrize("what", COUNTS)
+def test_each_owners_shares_are_counted_after_every_fill_and_a_wrong_count_names_its_fill(
+    what: str,
+) -> None:
+    """RB-388: the desk, the zoo, an INCUBATE rule and a judged strategy each answer for their own
+    shares of a line, sales as well as buys."""
+    rows, want = COUNTS[what]
+    price = {x.symbol: CLEAN[x][0].close for x in CLEAN}
+    told = [
+        Fill(str(n), f"20240902-{who}-{at}", at, shares, price[at], CLEAN_FIRST)
+        for n, (who, at, shares) in enumerate(rows)
+    ]
+    counts, wrong = simcity_fills._Counts(), list[Mismatch]()
+    for f in told:
+        wrong += counts.add(f)
+    wrong += [m for left in counts.short.values() for m in left]
+    assert [f"{m.fill} {m.field}" for m in wrong] == want
+    total = Counter[str]()
+    for f in told:
+        total[f.symbol] += f.quantity
+    assert counts.of(*simcity_fills._Owner) == {x: n for x, n in total.items() if n}
+    sales = [f for f in told if f.quantity < 0]
+    if len(sales) == len(told):  #: the replay itself tells them, a sale having no decision
+        found = replay(STORE, CLEAN, told, {}, ROOM, RATES)
+        assert [f"{m.fill} {m.field}" for m in found] == want
+
+
+def test_the_owners_counts_add_up_to_the_brokers_own_shares_after_every_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The months lived: at each day's end the four counts together are what the broker holds."""
+    seen, publish = list[int](), day.publish
+
+    def checked(root: Path, *rest: Any) -> day_parts.Record:
+        counts = simcity_fills._Counts()
+        assert [m for f in book.fills(root) for m in counts.add(f)] == []
+        assert counts.of(*simcity_fills._Owner) == dict(rest[1].holdings())
+        seen.append(len(rest[1].holdings()))
+        return publish(root, *rest)
+
+    monkeypatch.setattr(day, "publish", checked)
+    _lived(tmp_path)
+    assert len(seen) > 50 and max(seen) >= 3
+
+
 def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept(
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:
@@ -374,3 +525,33 @@ def test_a_london_buy_made_before_the_fee_changed_replays_on_the_fee_of_its_day(
     out = replace(f, quantity=f.quantity - 2)
     found = replay(STORE, CLEAN, [out], stops, room, RATES, rules=rules)
     assert [m.field for m in found] == ["size"], "a share out not named"
+
+
+def test_a_trail_raised_before_trails_kept_the_price_grid_replays_unrounded_as_the_rule_of_its_day(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """A stop raised before the desk floored a trail onto the price grid (8 Dec; 3LGO's, 5 Dec)
+    rests at the unrounded trail: here L04's of 3 Oct 2024, a literal (the grid floors it)."""
+    fills, stops = lived
+    buy = next(f for f in fills if f.quantity > 0 and f"{f.order_id}-trail" in stops)
+    held = next(x for x in CLEAN if x.symbol == buy.symbol)
+    seen, floor = CLEAN[held], stop_under(held, buy.price)
+    raws = []
+    for k in range(restop.TRAIL_WINDOW, len(seen)):
+        top = [b.high for b in seen[: k + 1] if b.day > buy.day]
+        if not top:
+            continue
+        raw = max(top) - restop.TRAIL_ATRS * orders.atr(held, seen[: k + 1], restop.TRAIL_WINDOW)
+        if floor < raw < seen[k].close and raw != restop.chandelier(held, seen[: k + 1], buy.day):
+            raws.append(raw)
+    assert buy.symbol == "L04", "the fixture's first trailed buy moved"
+    assert raws[:1] == [Decimal("52.67909090909090909090909091")], "the unrounded trail moved"
+    mine = {k: v for k, v in stops.items() if k.rpartition("-")[0] == buy.order_id}
+    raised = {**mine, f"{buy.order_id}-stop": raws[0]}
+    rules = simcity_fills.STOP_RULES  #: the command's own table: these months predate the grid
+    assert replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=rules) == ()
+    today = replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=Rules())
+    assert [m.field for m in today] == ["stop move"]
+    nowhere = {**mine, f"{buy.order_id}-stop": raws[0] + Decimal("0.00005")}
+    found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
+    assert [m.field for m in found] == ["stop move"]

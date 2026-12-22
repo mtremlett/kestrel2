@@ -30,6 +30,7 @@ from lab import (
     judge_rung_chance,
     judge_rung_command,
     judge_rung_crash,
+    judge_rung_market,
     judge_rung_stress,
     judge_years,
 )
@@ -107,11 +108,8 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 
 def _market(h: Holdings, marks: Marks) -> Figure:
     """The lower of what is left after the market's share and after every fund held equally."""
-    moves = h.closes[1:] / h.closes[:-1] - 1
-    over = moves - moves[:, -1:]
-    lines = [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
     own = judge_book.Book((), h.own_book()[0].returns[1:])
-    got = judge_market.read(own, over[:, 0], lines)
+    got, _ = judge_rung_market.at_own_risk(own, h.closes)
     if not isinstance(got, judge_market.Read):
         return None, marks["left"]
     return float(min(got.after_market_errors, got.after_lines_errors)), marks["left"]

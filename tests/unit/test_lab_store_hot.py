@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 
-from desk import audit, bars
+from desk import audit, bars, venues
 from desk.spans import Timed
 from desk.store import Bar
 from lab import store_hot
@@ -91,7 +91,11 @@ def test_a_span_fresh_at_its_end_but_begun_weeks_after_its_source_is_told_too_sh
         for symbol, first in begun.items():
             line = audit.line_of("US", symbol)
             held.days(line, [Bar(day, one, one + 1, one - 1, one, 1000) for day in days])
-            ends = (datetime.combine(first, time(15), UTC), newest)
+            ends = (
+                datetime.combine(first, time(15), UTC),
+                datetime.combine(date(2026, 11, 9), time(15), UTC),
+                newest,
+            )
             held.timed(line, "2m", [Timed("2m", at, one, one, one, one, 5) for at in ends])
 
     said, _ = store_hot.report(path, now)
@@ -100,3 +104,29 @@ def test_a_span_fresh_at_its_end_but_begun_weeks_after_its_source_is_told_too_sh
     assert "1 of 2 short spans too shallow (2m 1)" in said
     assert "QQQ/2m (from 2026-11-09, its source holds 2026-09-18)" in said
     assert "SPY/2m" not in said
+
+
+def test_a_span_with_a_week_missing_in_its_middle_is_counted_and_named_by_its_first_missing_session(
+    tmp_path: Path,
+) -> None:
+    now, one = datetime.combine(date(2026, 11, 17), time(), UTC), Decimal(600)
+    path = tmp_path / bars.LIVE
+    days = list(venues.sessions("US", date(2026, 9, 18), date(2026, 11, 16)))
+    gone = {date(2026, 10, d) for d in (12, 13, 14, 15, 16)}
+    with bars.writing(path, bars.Source.IBKR) as held:
+        for symbol in ("SPY", "QQQ", "GLD"):
+            line = audit.line_of("US", symbol)
+            traded = [d for d in days if symbol != "GLD" or d not in gone]  # GLD did not trade
+            held.days(line, [Bar(d, one, one + 1, one - 1, one, 1000) for d in traded])
+            short = [d for d in days if symbol == "SPY" or d not in gone]
+            ends = [datetime.combine(d, time(15), UTC) for d in short]
+            ends.append(datetime(2026, 11, 16, 20, 58, tzinfo=UTC))
+            held.timed(line, "2m", [Timed("2m", at, one, one, one, one, 5) for at in ends])
+
+    said, _ = store_hot.report(path, now)
+
+    assert "0 of 6 held cells short" in said  # both ends are there; only the middle is not
+    assert "1 of 3 short spans with sessions missing mid-history (2m 1)" in said
+    assert "QQQ/2m (5 missing, first 2026-10-12)" in said
+    assert "SPY/2m" not in said
+    assert "GLD/2m" not in said  # a day the line did not trade is no hole

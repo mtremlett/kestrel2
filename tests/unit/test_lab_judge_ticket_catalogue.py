@@ -15,16 +15,19 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from desk import bars, orders
-from desk.command import CAPITAL
+from desk import bars, book, day, incubation, orders, strategy, tickets, venues
+from desk.broker import Pretend
+from desk.command import CAPITAL, PREFLIGHTS, ROOT
 from desk.grimes import GRIMES
-from desk.lines import TAG, Line
+from desk.lines import LINES, TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import (
     history_bars,
     judge_catalogue,
     judge_counted,
+    judge_fresh,
+    judge_handoff,
     judge_path,
     judge_rates,
     judge_ticket,
@@ -143,6 +146,49 @@ def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_proc
     kept = (planted / judge_ticket.TICKETS).read_text(encoding="utf-8").splitlines()
     assert len(kept) == len(want)
     assert {json.loads(k)["order"]: json.loads(k)["shares"] for k in kept} == want
+
+
+def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_cost(
+    planted: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-388 end to end: the board passes the planted rule, its ticket is handed over, and the
+    desk's own round next session buys one share a London fund held, two lines at most, at a
+    pretend broker; the day's record carries the cost. The round made again sends nothing."""
+    assert jb.PASSED in _judge(planted, EDGE).rpartition(jb.FINAL)[2]
+    root = planted / ROOT
+    root.mkdir()
+    night = judge_path.PLANTED_NIGHT
+    door = judge_fresh.reader(planted, night)
+    rates = {"GBP": Decimal(1), "USD": FX}
+    book.record_rates(root, door(jb.funds()[0])[-1].day, rates)
+    judge_handoff.hand(planted, door, night)
+    given = tickets.handed(root)
+    assert [(t.strategy, t.tier) for t in given.tickets] == [(EDGE, "passed")]
+    assert given.day is not None
+    on = venues.sessions("LSE", given.day + timedelta(1), given.day + timedelta(9))[0]
+    fifty = Decimal(50)
+    saved = {x: [Bar(d, *(fifty,) * 4, 10**7) for d in (given.day, on)] for x in LINES}
+    broker = Pretend(saved, {})
+    broker.open(on)
+    (root / PREFLIGHTS).write_text(f"PREFLIGHT {on:%a %d %b}: READY. all.\n", encoding="utf-8")
+    monkeypatch.setattr(strategy, "STRATEGIES", {})  #: the desk's own rules decide nothing here
+    before = {x: held[:1] for x, held in saved.items()}
+
+    def round_() -> dict[str, int]:
+        sent = day.trade(root, before, broker, orders.Settings(CAPITAL), on, rates, handed=given)
+        return {s.order_id: s.filled for s in sent if s.filled}
+
+    traded = [s for s in given.tickets[0].symbols if s in {x.symbol for x in LINES}]
+    want = {f"{given.day:%Y%m%d}-inc_board {EDGE}-{s}": 1 for s in traded[: incubation.MOST_OPEN]}
+    assert want and round_() == want
+    assert dict(broker.holdings()) == dict(broker.stops()) == {i.split("-")[2]: 1 for i in want}
+    asked = broker.submitted()
+    assert len(asked) == len(set(asked)) == len(want)
+    assert round_() == {}
+    assert broker.submitted() == asked
+    kept = day.publish(root, saved, broker, orders.Settings(CAPITAL), on)
+    assert kept.costs.total > 0 and kept.profit is not None and kept.profit < 0
+    assert day.records(root) == (kept,)
 
 
 def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:

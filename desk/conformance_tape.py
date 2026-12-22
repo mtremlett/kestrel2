@@ -17,7 +17,7 @@ from decimal import Decimal
 from itertools import islice
 from pathlib import Path
 
-from desk import paper, venues
+from desk import order_times, paper, venues
 from desk.broker import Fill
 
 RUNS_HOME = "conformance"  #: its records' folder, beside the desk's (command.ROOT)
@@ -176,7 +176,8 @@ def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | 
 
 def told(root: Path, now: datetime) -> str:
     """His hourly line: each market's clean runs in a row and the last fault, in its own words;
-    and a market open with no run begun for two rounds, said as a FAULT, never silence."""
+    and a market open with no run begun for two rounds, said as a FAULT, never silence; and each of
+    today's orders that ended unfilled with none of the broker's words kept (wordless)."""
     kept = streaks(root)
     said = "\nConformance: " + ", ".join(f"{MARKET_NAMES[m]} {s.clean}" for m, s in kept.items())
     said += " clean in a row"
@@ -191,4 +192,8 @@ def told(root: Path, now: datetime) -> str:
                 f"\n🚨 Conformance FAULT: no {MARKET_NAMES[market]} run begun for {minutes} minutes"
             )
             said += " while its market is open"
+    uk = venues.uk_time(now)
+    midnight = datetime.combine(uk.date(), hour(0), uk.tzinfo)
+    if (root / order_times.TIMES).exists() and (unsaid := order_times.wordless(root, midnight)):
+        said += "\n🚨 Conformance: unfilled, no word of the broker kept: " + ", ".join(unsaid)
     return said
