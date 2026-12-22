@@ -103,9 +103,14 @@ BOTH = "own-merit mark 3.16 {}, many-tries mark 3.88 {}"
         (SHORT, {}, ("not cleared", "not cleared"), f"{jb.TRIAL} ({TRIED}luck)"),
         (NONE, {}, ("not cleared", "not cleared"), "refused by luck"),
         (BETWEEN, {WALK: 1.99}, ("cleared", "not cleared"), "refused by luck, walk"),
-        (BETWEEN, {SURVIVAL: 1.99}, ("cleared", "not cleared"), "refused by luck, survival"),
+        (
+            BETWEEN,
+            {SURVIVAL: 1.99},
+            ("cleared", "not cleared"),
+            f"{jb.TRIAL} ({TRIED}luck, survival)",
+        ),
         (OVER, {WALK: 1.99}, ("cleared", "cleared"), "refused by walk"),
-        (OVER, {SURVIVAL: 1.99}, ("cleared", "cleared"), "refused by survival"),
+        (OVER, {SURVIVAL: 1.99}, ("cleared", "cleared"), f"{jb.TRIAL} ({TRIED}survival)"),
     ],
 )
 def test_a_catalogue_rule_between_its_two_luck_marks_is_a_paper_trial_and_over_both_is_passed(
@@ -117,7 +122,8 @@ def test_a_catalogue_rule_between_its_two_luck_marks_is_a_paper_trial_and_over_b
     said: str,
 ) -> None:
     """Through the board's own command: the row tells both marks and which the figure clears; a
-    walk or survival that fails under the trial's floor is never a trial, whatever luck says."""
+    walk that fails under the trial's floor is never a trial, whatever luck says; survival that
+    fails but names a size is told, for paper asks it for the size alone (RB-631), and no pass."""
     assert max(near.values(), default=0) < TRIAL_FLOOR
     _holds(monkeypatch, {RULE: on})
     _others(monkeypatch, near)

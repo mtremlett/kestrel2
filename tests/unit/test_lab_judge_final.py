@@ -222,7 +222,8 @@ def test_paper_asks_luck_once_and_real_money_still_asks_every_rung() -> None:
         assert final(names, {**passed, one: short}) == (trial, (one,), 0.2)
     ride = judge_final.walk_of(judge_final.riding(0, 25))
     planted = judge_final.walk_of(judge_final.crashed(0, 1.0)[0])
-    assert (ride.mark, ride.share, planted.share) == (3.16, pytest.approx(share), 1.0)
+    assert ride.mark == 3.16 and planted.share == 1.0
+    assert ride.share == pytest.approx(share)
     told = judge_final.walk_of(judge_final.crashed(0, 1.0, judge_final.SHORT_YEARS)[0])
     assert told.figure is not None and told.mark is not None and told.mark >= 3.16
 
