@@ -17,7 +17,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -235,18 +235,21 @@ def _keep(path: Path, what: Mapping[str, Any]) -> None:
         raise failed_[0]
 
 
-def pending(client: t212.Client) -> tuple[dict[str, Pending] | None, str]:
-    """His pending sell stops by ISIN, each its level in the store's units and its shares. None with
-    the reason when Trading 212 will not give them, so stops unread are never stops missing."""
+def pending(client: t212.Client) -> tuple[dict[str, tuple[Pending, Pending]] | None, str]:
+    """His pending sales by ISIN, those at a stop and those at a limit, each its level in the
+    store's units and its shares. None with the reason when Trading 212 will not give them, so
+    stops unread are never stops missing."""
     try:
-        found, names = client.stops(), client.instruments()
+        found, names = client.sales(), client.instruments()
     except t212.Refused as err:  # reason: told to him; his prices and fills go on
         return None, str(err)
-    out = dict[str, Pending]()
+    out = dict[str, tuple[Pending, Pending]]()
     for s in found:
         isin, unit = names.get(s.ticker, ("", ""))
         if unit in PER_UNIT:  #: a holding in any other currency is refused by desk.t212_track.live
-            out[isin] = (*out.get(isin, ()), (s.level * PER_UNIT[unit], s.quantity))
+            stops, limits = out.get(isin, ((), ()))
+            one = ((s.level * PER_UNIT[unit], s.quantity),)
+            out[isin] = (stops + one, limits) if s.stop else (stops, limits + one)
     return out, ""
 
 
@@ -300,7 +303,7 @@ def looked(
 ) -> tuple[Looked, list[str]]:
     """His account read once and each holding decided, and the lines whose daily bars were not read.
     His stops come before his holdings: one that fires in between is never a stop missing."""
-    stops, why = pending(client)
+    sales, why = pending(client)
     held, now = live(client)
     made, unread = _planned(held, lines, daily)
     ones, states = {}, account(why, told)
@@ -310,9 +313,10 @@ def looked(
             bars_ = [b for b in read(line, MINUTE) if isinstance(b, Timed)] if line else []
         except UNREAD as err:  # reason: told by desk.t212_seen as a dip or a gap not known
             sys.stdout.write(f"{h.ticker}: one-minute bars not read: {err}\n")
-        his = None if stops is None else stops.get(h.isin, ())
+        stops, limits = ((), ()) if sales is None else sales.get(h.isin, ((), ()))
         mind = was[h.isin][1] if h.isin in was else None
-        one = decide(seen(h, price, line, bars_, his, p, mind, at), mind)
+        state = seen(h, price, line, bars_, None if sales is None else stops, p, mind, at)
+        one = decide(replace(state, limits=limits), mind)
         ones[h.isin] = (one, aged(line, bars_, at))
         states |= crossings(h, price, line, read, at) if line else {}
     return Looked(ones, states, {k: v for k, v in was.items() if k not in ones}), unread

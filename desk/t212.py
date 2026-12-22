@@ -83,18 +83,24 @@ class Fill:
 
 
 @dataclass(frozen=True)
-class Stop:
-    """A pending order to sell at a stop: its ticker, the shares it sells (above zero) and its
-    level, in the instrument's own currency."""
+class Sale:
+    """A pending order to sell: its ticker, the shares it sells (above zero), its level, in the
+    instrument's own currency, and whether that is a stop or a limit."""
 
     ticker: str
     quantity: Decimal
     level: Decimal
+    stop: bool
 
 
-#: The kinds of pending order Trading 212 names, and whether each is a stop. A kind not here is
-#: refused, so a stop of a new kind is never read as no stop.
-PENDING_KINDS = {"LIMIT": False, "MARKET": False, "STOP": True, "STOP_LIMIT": True}
+#: The kinds of pending order Trading 212 names, and the level each names. A kind not here is
+#: refused, so a stop of a new kind is never read as no stop. A market order names none.
+PENDING_KINDS = {
+    "LIMIT": "limitPrice",
+    "MARKET": "",
+    "STOP": "stopPrice",
+    "STOP_LIMIT": "stopPrice",
+}
 
 
 def authorization(side: Side, env: Mapping[str, str]) -> str:
@@ -140,7 +146,7 @@ def fetch(address: str, headers: Mapping[str, str]) -> bytes:
 
 
 class Client:
-    """Read-only access to one account: `cash`, `holdings`, `fills`, `stops` and
+    """Read-only access to one account: `cash`, `holdings`, `fills`, `sales` and
     `instruments`."""
 
     def __init__(self, side: Side, env: Mapping[str, str], wire: Wire = fetch) -> None:
@@ -205,17 +211,19 @@ class Client:
             )
         return self._names
 
-    def stops(self) -> tuple[Stop, ...]:
-        """Every pending order that sells at a stop."""
+    def sales(self) -> tuple[Sale, ...]:
+        """Every pending order that sells, at a stop or at a limit."""
         answer = self._get(T212_PATHS[4])
-        return _read(T212_PATHS[4], partial(_stops, answer))
+        return _read(T212_PATHS[4], partial(_sales, answer))
 
 
-def _stops(answer: Any) -> tuple[Stop, ...]:
+def _sales(answer: Any) -> tuple[Sale, ...]:
     return tuple(
-        Stop(row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row["stopPrice"]))
+        Sale(
+            row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row[at]), at == "stopPrice"
+        )
         for row in answer
-        if PENDING_KINDS[row["type"]] and _sells(row)
+        if (at := PENDING_KINDS[row["type"]]) and _sells(row)
     )
 
 

@@ -317,16 +317,26 @@ def test_a_locked_daily_store_fails_the_look_and_the_stop_he_knows_is_still_watc
     with pytest.raises(ValueError, match="daily bars of TST not read"):
         phone.look(_client(10, 90, None), time(10, 3), daily=locked)
     (told,) = phone.said
-    assert "SELL ALL" in told and "NOT PLANNED" in told and "Its stop is still £97.00" in told
-    (back,) = phone.look(_client(10, 90, None), time(10, 6))
+    assert "SELL ALL" in told and "Its stop: £97.00" in told
+    with pytest.raises(ValueError, match="daily bars of TST not read"):
+        phone.look(_client(10, 90, None), time(10, 6), daily=locked)
+    (told,) = phone.said  #: from the second look in a row
+    assert "NOT PLANNED" in told and "Its stop is still £97.00" in told
+    (back,) = phone.look(_client(10, 90, None), time(10, 9))
     assert "Its signals are back" in back
 
 
 def test_a_holding_with_no_plan_and_no_line_says_that_no_stop_of_it_is_watched(
     tmp_path: Path,
 ) -> None:
-    (told,) = Phone(tmp_path).look(_client(10, 100, 80), time(10), daily=lambda _l: [])
-    assert "NOTHING to do" in told and "NO STOP OF IT IS WATCHED" in told
+    phone, account = Phone(tmp_path), _client(10, 100, 80)
+    (told,) = phone.look(account, time(10), daily=lambda _l: [])
+    head = "TST £100.00: LOOK IN THE APP: the desk watches no stop for it"
+    assert _heads([told]) == [head] and "NO STOP OF IT IS WATCHED" in told
+    (table,) = phone.look(account, time(14, 15), daily=lambda _l: [])  #: and in each table again
+    assert head in table
+    (back,) = phone.look(account, time(14, 18))
+    assert "Its signals are back" in back and "SET STOP TO £97.00" in back
 
 
 def test_a_record_unreadable_hides_no_sale_and_one_not_replaced_repeats_nothing(

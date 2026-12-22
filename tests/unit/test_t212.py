@@ -21,7 +21,7 @@ READS = {
     "holdings",
     "fills",
     "instruments",
-    "stops",
+    "sales",
 }  #: the client's whole public surface, held here
 ANSWERS = {
     "/equity/account/cash": {"free": 90.5, "total": 100},
@@ -83,7 +83,7 @@ def test_the_client_can_only_read_and_only_the_listed_messages() -> None:
     wire = Wire()
     client = Client(Side.DEMO, ENV, wire)
     client.cash(), client.holdings(), client.fills(), client.instruments()
-    client.stops()
+    client.sales()
     assert {a.removeprefix(Side.DEMO.value).split("?")[0] for a, _ in wire.asked} <= set(
         t212.T212_PATHS
     )
@@ -98,9 +98,10 @@ def test_answers_are_read_into_exact_typed_values() -> None:
     held = t212.Holding("VOD_EQ", Decimal(3), Decimal("71.25"), Decimal("72.5"), since)
     assert client.holdings() == (held,)
     assert client.instruments() == {"VOD_EQ": ("GB00BH4HKS39", "GBX")}
-    assert client.stops() == (  #: his sell stops alone: no buy, no limit
-        t212.Stop("VOD_EQ", Decimal(2), Decimal("70.5")),
-        t212.Stop("VOD_EQ", Decimal(1), Decimal(69)),
+    assert client.sales() == (  #: his pending sales alone, each a stop or a limit: no buy
+        t212.Sale("VOD_EQ", Decimal(2), Decimal("70.5"), stop=True),
+        t212.Sale("VOD_EQ", Decimal(1), Decimal(69), stop=True),
+        t212.Sale("VOD_EQ", Decimal(3), Decimal(90), stop=False),
     )
     assert client.fills() == (
         t212.Fill(
@@ -133,7 +134,7 @@ def test_an_answer_the_desk_cannot_read_is_refused() -> None:
             client.cash() if body.startswith(b"{") else client.holdings()
     odd = b'[{"ticker": "X", "type": "TRAILING_STOP", "quantity": -1}]'
     with pytest.raises(Refused, match="TRAILING_STOP"):  #: a kind not known is never "no stop"
-        Client(Side.DEMO, ENV, fixed(odd)).stops()
+        Client(Side.DEMO, ENV, fixed(odd)).sales()
     wire = Wire()
     client = Client(Side.DEMO, ENV, wire)
     assert client.instruments() == client.instruments()
