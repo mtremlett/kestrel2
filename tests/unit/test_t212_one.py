@@ -544,3 +544,11 @@ def test_a_lower_stop_still_there_is_cancelled_whatever_the_one_looked_at_did() 
     t.look("107", gap=GAP, dip=D("0.1"))
     t.stops(None)
     assert "or where yours was" not in utter(t.look("103.90"))
+
+
+def test_a_stop_rises_only_to_a_level_one_per_cent_under_the_price() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("107", gap=GAP, dip=D("0.1")).mind.stop == D(99)
+    near = t.look("112", gap=replace(GAP, high=D(112)), dip=D("0.005"))  #: would be 111.44
+    assert near.mind.stop == D(99)
