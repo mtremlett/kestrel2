@@ -26,6 +26,7 @@ MAY = {
         "BIG_DOCS",  # the file's own size, under its ceiling
         "test_the_plans_prose_remainders_never_rise",  # a diff's paths
     },
+    "tests/guards/test_requirements.py": {"HISTORY"},  # a heading to skip; all docs are read
     "tests/guards/test_waits.py": {"test_a_wait_on_him_names_his_hard_line"},  # a message's word
     "tests/guards/test_workflow.py": {  # changed paths handed to the check; a scratch plan
         "test_a_change_to_a_module_the_world_is_lived_on_runs_the_lived_world",
