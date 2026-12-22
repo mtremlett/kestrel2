@@ -12,7 +12,7 @@ from functools import partial
 from itertools import pairwise
 
 from desk.store import Bar
-from desk.strategy import ZERO
+from desk.strategy import ZERO, _Window, lower_band
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 
 Bars = tuple[Bar, ...]  #: the last few bars, oldest first
@@ -178,6 +178,46 @@ class HouseTurn(Block):
         return bar.close > self._line and last <= was
 
 
+class SqueezeBreakout(Block):
+    """Fires on a close over its upper band, 2 deviations over the `n`-bar average, when one of the
+    last `ago` bars, this one's included, was a Squeeze day: its band width in the lowest `pct` per
+    cent of the range the widths made over the `look` bars that end with it."""
+
+    def __init__(self, n: int, look: int, pct: int, ago: int) -> None:
+        self._closes, self._widths = _Window(n), _Window(look)
+        self._squeezed: deque[bool] = deque(maxlen=ago)
+        self._pct = pct
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._closes.add(bar.close)
+        if not self._closes.full:
+            return False
+        mean, dev = self._closes.mean(), self._closes.deviation()
+        width = 4 * dev / mean
+        self._widths.add(width)
+        if not self._widths.full:
+            return False
+        low, high = self._widths.low(), self._widths.high()
+        self._squeezed.append(100 * (width - low) <= self._pct * (high - low))
+        return any(self._squeezed) and bar.close > mean + 2 * dev
+
+
+class LowTouchesBand(Block):
+    """Fires on a low at or under the same bar's lower band, 2 deviations under the `n`-bar
+    average of the close, wherever the bar closes."""
+
+    def __init__(self, n: int) -> None:
+        self._closes = _Window(n)
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._closes.add(bar.close)
+        if not self._closes.full:
+            return False
+        return bar.low <= lower_band(self._closes.mean(), self._closes.deviation())
+
+
 _ANY, _TIMES = Param(int, 1, 400), Param(Decimal, Decimal("0.1"), 10)
 #: the parts by name, to be spread into `lab.blocks.BLOCKS` as each family's table is
 CARD_BLOCKS: Mapping[str, Spot] = {
@@ -231,4 +271,9 @@ CARD_BLOCKS: Mapping[str, Spot] = {
     "house_supertrend_down": Spot(
         Kind.EXIT, partial(HouseTurn, under=True), {"n": DAYS_RANGE, "mult": _TIMES}
     ),
+    #: our squeeze breakout and its own exit (T5-7)
+    "squeeze_breakout": Spot(
+        Kind.ENTRY, SqueezeBreakout, {"n": DAYS_RANGE, "look": DAYS_RANGE, "pct": _ANY, "ago": _ANY}
+    ),
+    "low_touches_band": Spot(Kind.EXIT, LowTouchesBand, {"n": DAYS_RANGE}),
 }
