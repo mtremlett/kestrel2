@@ -8,18 +8,21 @@ No broker, no clock and no file is asked here."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
+from typing import TypeVar
 
 from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.strategy_parts import ZERO
-from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, whole
+from desk.t212_dip import GAP_UP, Gap, gap_up, normal_dip, one_unit, whole
 from desk.t212_track import Holding
 
+T = TypeVar("T")  #: what a measure gives
 STOP_STEP = Decimal("0.01")  #: a stop is raised, and a holding's part counted, in steps of 1%
 
 
@@ -48,9 +51,10 @@ class Memory:
     steps: tuple[tuple[datetime, Decimal], ...] = ()  #: each level of the trail, and when told
     done: Decimal = ZERO  #: the trail he was last told was hit
     shares: Decimal = ZERO  #: his shares at the last look, and
-    cost: Decimal = ZERO  #: their cost, which only a buy or a split moves
+    cost: Decimal = ZERO  #: their cost, which only a buy or a split moves, and
+    price: Decimal = ZERO  #: their price
     split: date | None = None  #: the day his account showed a split
-    doubt: str = ""  #: why no instruction is given
+    doubt: str = ""  #: why no instruction is given: the rest then stays as it was before
     stop: Decimal = ZERO  #: his highest pending stop, and
     fair: Decimal = ZERO  #: the highest level one dip under a price since that stop was first seen
 
@@ -69,6 +73,7 @@ class Guide:
     aim: Decimal | None  #: where the stop should sit, None when not known or not under the price
     memory: Memory
     missing: tuple[str, ...]  #: what could not be measured, and why
+    agreed: Decimal | None = None  #: the agreed stop of desk.t212_track
     crossed: tuple[Timed, Decimal] | None = None  #: a low between looks at the trail, and the trail
 
     @property
@@ -79,7 +84,7 @@ class Guide:
     @property
     def hit(self) -> bool:
         """The price is at or under the trailing stop: the rest is to be sold."""
-        return self.memory.out
+        return self.memory.out and not self.doubt
 
     @property
     def bare(self) -> Decimal:
@@ -102,26 +107,24 @@ class Guide:
         return self.aim if self.aim >= self.stops.level * (1 + STOP_STEP) else None
 
 
-def _split(held: Holding, was: Memory | None, today: date) -> date | None:
-    """The day Trading 212 changed his shares and their cost and left what he paid as it was: a
-    split, which no sale (the cost stays) and no buy (what he paid grows) looks like."""
-    if was is None or not was.cost or not was.shares:
-        return was.split if was else None
-    paid = held.shares * held.cost / (was.shares * was.cost)
-    moved = abs(held.cost / was.cost - 1) > STOP_STEP
-    return today if moved and abs(paid - 1) < STOP_STEP / 2 else was.split
+def _split(held: Holding, price: Decimal, was: Memory, today: date) -> date | None:
+    """The day a split shows in his account: his shares and their cost changed, what he paid did
+    not, and the price moved as the cost did. A buy, a sale or the holding bought anew does not
+    look so: the price stays where it was."""
+    if not was.cost or not was.shares or not was.price or was.day <= held.since:
+        return was.split
+    paid, went = held.shares * held.cost / (was.shares * was.cost), price / was.price
+    ratio = held.cost / was.cost
+    alike = abs(went / ratio - 1) < abs(went - 1)  #: nearer to the split's move than to none
+    split = abs(ratio - 1) > GAP_UP / 2 and abs(paid - 1) < STOP_STEP / 2 and alike
+    return today if split else was.split
 
 
-def _carried(
-    held: Holding, line: Line | None, was: Memory | None, today: date, doubt: str
-) -> Memory | None:
-    """The look before in the unit of today: after a split (recorded, seen in his account, or in
-    doubt) no level of it is a level now, so its trail and its stop are dropped whole."""
-    if was is None:
-        return None
-    split = _split(held, was, today)
+def _carried(line: Line | None, was: Memory, today: date, split: date | None) -> Memory:
+    """The look before in the unit of today: after a split, recorded or seen in his account, no
+    level of it is a level now, so its trail and its stop are dropped whole."""
     known = {day for day, _ in line.splits} | line.requoted if line else set()
-    if doubt or split != was.split or any(was.day < day <= today for day in known):
+    if split != was.split or any(was.day < day <= today for day in known):
         return Memory(was.day, was.start, was.sure, split=split)
     return was
 
@@ -194,6 +197,15 @@ def _crossed(now: Memory, seen: Sequence[Timed]) -> tuple[Timed, Decimal] | None
     return found
 
 
+def _known(missing: list[str], measure: Callable[[], T]) -> T | None:
+    """A measure, or None with why it is not known kept: what else is known is still told."""
+    try:
+        return measure()
+    except ValueError as err:  # reason: told to him by name, and the rest goes on
+        missing.append(str(err))
+        return None
+
+
 def guide(
     held: Holding,
     price: Decimal,
@@ -206,20 +218,21 @@ def guide(
 ) -> Guide:
     """A HOLDING'S GUIDANCE from its one-minute bars, his pending stops, the agreed stop of
     desk.t212_track when it is planned, and the look before."""
-    dip, sessions, gap, missing, doubt = None, 0, None, list[str](), was.doubt if was else ""
-    today = venues.uk_time(at).date()
-    try:
-        if line is None:
-            raise ValueError("normal dip not known: not a line the desk keeps prices for")
+    today, missing = venues.uk_time(at).date(), list[str]()
+    split = _split(held, price, was, today) if was else None
+    dip, sessions, gap, doubt = None, 0, None, was.doubt if was else ""
+    if line is None:
+        missing.append("normal dip not known: not a line the desk keeps prices for")
+    else:
         if seen:  #: unread, a doubt stands
-            split = _split(held, was, today)
             seen, doubt = one_unit(line, seen, price, held.since, split, at)
         days = whole(line, seen, today)
-        gap = None if doubt else gap_up(line, days, held.since)
-        dip, sessions = normal_dip(line, days, today)
-    except ValueError as err:  # reason: told to him by name; his missing stop is told all the same
-        missing.append(str(err))
-    was = _carried(held, line, was, today, doubt)
+        dip, sessions = _known(missing, partial(normal_dip, line, days, today)) or (None, 0)
+        gap = None if doubt else _known(missing, partial(gap_up, line, days, held.since))
+    was = _carried(line, was, today, split) if was else None
+    if doubt and was and was.cost:  #: nothing is forgotten, and nothing learnt, until it ends
+        was, why = replace(was, doubt=doubt), tuple(missing)
+        return Guide(held, price, dip, sessions, None, ZERO, stops, None, was, why, agreed)
     now = _gapped(_remembered(held, line, was, at), gap, held)
     if now.gap is not None and dip is not None:
         now = _raised(now, max(now.high, gap.high if gap else ZERO, price), dip, price, at)
@@ -227,7 +240,7 @@ def guide(
     now = _judged(now, was, stops, under)
     out = price < now.told * (1 + STOP_STEP) if now.out else ZERO < now.told >= price
     base, done = held.shares if out and not now.out else now.base, now.told if out else now.done
-    now = replace(now, out=out, base=base, done=done, doubt=doubt)
+    now = replace(now, out=out, base=base, done=done, doubt=doubt, price=price)
     if price <= (now.told or agreed or ZERO):  #: after a gap the trail alone is his stop
         now = replace(now, half=now.half or now.gap == today)
     #: The lower of the two: an agreed stop nearer than one dip would only be TOO TIGHT.
@@ -235,4 +248,6 @@ def guide(
     aim = next((x for x in sorted(known)[:1] if x < price and not doubt), None)
     sell = held.shares - now.base / 2 if now.gap == today and not now.half else ZERO
     low = None if out else _crossed(now, seen)
-    return Guide(held, price, dip, sessions, gap, sell, stops, aim, now, tuple(missing), low)
+    return Guide(
+        held, price, dip, sessions, gap, sell, stops, aim, now, tuple(missing), agreed, low
+    )

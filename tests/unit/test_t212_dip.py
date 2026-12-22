@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -14,6 +14,7 @@ from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, whole
+from desk.t212_track import APART
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
 TODAY = date(2026, 12, 21)
@@ -63,12 +64,20 @@ def test_a_gap_up_is_an_open_five_per_cent_over_the_last_close_while_he_held() -
     assert gap_up(LINE, whole(LINE, _seen("104.9"), TODAY), SINCE) is None
     assert gap_up(LINE, whole(LINE, _seen(), TODAY), TODAY) is None  #: bought that day
     apart = [b for b in _seen() if b.start.date() != BEFORE[-1]]  #: a session between is missing
-    assert gap_up(LINE, whole(LINE, apart, TODAY), SINCE) is None
+    with pytest.raises(ValueError, match="gap up not known"):  #: never read as no gap
+        gap_up(LINE, whole(LINE, apart, TODAY), SINCE)
+    assert gap_up(LINE, whole(LINE, apart, TODAY), TODAY) is None  #: he did not hold it then
+    holed = [b for b in _seen("100") if b.start.date() != BEFORE[-3]]
+    assert gap_up(LINE, whole(LINE, holed, TODAY), SINCE) is None  #: an older hole ends the look
 
 
 def test_a_jump_that_may_be_a_split_is_in_doubt_until_the_line_records_it() -> None:
     assert _doubt(LINE, _seen(), "108") == ""
-    assert "a gap up or a share split" in _doubt(LINE, _seen("200", "200"), "200")
+    assert "a gap up or a share split" in _doubt(LINE, _seen("150", "150"), "150")
+    assert _doubt(LINE, _seen("149", "149"), "149") == ""  #: under half as much again: a gap up
+    third = str(Decimal(100) / APART)
+    assert "a crash" in _doubt(LINE, _seen(third, third), third)
+    assert _doubt(LINE, _seen("34", "34"), "34") == ""  #: a fall short of a third keeps its stop
     assert "a gap up or a share split" in _doubt(LINE, _seen(), "212")  #: the bars not yet in
     assert "a crash or a share split" in _doubt(LINE, _seen("10", "10"), "10")
     assert "your account" in _doubt(LINE, _seen(), "108", split=TODAY)
@@ -93,6 +102,18 @@ def test_a_break_is_excused_by_its_own_record_alone() -> None:
     assert "a gap up or a share split" in _doubt(older, _seen("200", "200"), "200")
     #: Trading 212 changed his account a day after the recorded one: the same split
     assert _doubt(line(friday), _seen(), "108", split=TODAY) == ""
+
+
+def test_a_doubt_ends_when_his_account_has_shown_no_split_for_some_days() -> None:
+    seen = _seen("155", "155")
+    for days, doubted in ((0, True), (5, True), (6, False)):
+        kept, doubt = one_unit(LINE, seen, Decimal(155), SINCE, None, AT + timedelta(days=days))
+        assert bool(doubt) is doubted
+        assert len(kept) == (1 if doubted else 61)  #: a real move: the bars before it count again
+    later = AT + timedelta(days=6)
+    assert one_unit(LINE, seen, Decimal(155), SINCE, TODAY, later)[1]  #: his account showed one
+    kept, doubt = one_unit(LINE, _seen("1000", "1000"), Decimal(1000), SINCE, None, later)
+    assert doubt == "" and len(kept) == 1  #: ten times over is no market's move: another unit
 
 
 def test_a_jump_from_before_he_bought_is_no_doubt_of_his() -> None:

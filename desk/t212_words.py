@@ -56,8 +56,8 @@ def said(g: Guide) -> dict[str, str]:
     """Each guidance state that stands now, by its key and the words he is told when it is new."""
     h, u, out = g.held, g.held.unit, {}
     name, price = h.ticker, shown(g.price, u)
-    if g.missing:
-        out[f"{h.isin} guide unread"] = f"T212 DATA: {name}: {'; '.join(g.missing)}"
+    for why in () if g.doubt else g.missing:  #: the doubt is why
+        out[f"{h.isin} unread {' '.join(why.split()[:2])}"] = f"T212 DATA: {name}: {why}"
     out.update(_noted(g))
     if g.hit:
         out[f"{h.isin} trail hit"] = (
@@ -90,9 +90,10 @@ def _noted(g: Guide) -> dict[str, str]:
     h, u, out = g.held, g.held.unit, {}
     name, price = h.ticker, shown(g.price, u)
     if g.doubt:
+        fact = f". If it was no split, its agreed stop is {shown(g.agreed, u)}" if g.agreed else ""
         out[f"{h.isin} doubt"] = (
             f"T212 NOT SURE: {name} {price}: {g.doubt}. The desk has no record of it, so it gives"
-            " no instruction for this holding: look at it in the app"
+            f" no instruction for this holding: look at it in the app{fact}"
         )
     if g.crossed:
         bar, stop = g.crossed
