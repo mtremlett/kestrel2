@@ -39,8 +39,9 @@ def read(
     rates: NDArray[np.int64] | None = None,
     open_: NDArray[np.bool_] | None = None,
     splits: NDArray[np.int64] | None = None,
+    how: judge_book.How | None = None,
 ) -> Read:
-    """The book of `weights` made at `costs` and again at twice every one of them."""
+    """The book of `weights`, traded as `how` says, at `costs` and again at twice every one."""
     twice = replace(
         costs,
         commission_bp=2 * costs.commission_bp,
@@ -48,7 +49,7 @@ def read(
         half_spread_bp=2 * costs.half_spread_bp,
     )
     single, double = (
-        _gain(judge_book.run(closes, weights, capital, c, rates, open_, splits), capital)
+        _gain(judge_book.run(closes, weights, capital, c, rates, open_, splits, how), capital)
         for c in (costs, twice)
     )
     if single <= 0:
