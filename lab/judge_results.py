@@ -118,7 +118,7 @@ def _market(h: Holdings, marks: Marks) -> Figure:
 def _crash(h: Holdings, marks: Marks) -> Figure:
     """The worst named crash's cost; none when one could not be tested and no other refused."""
     book = judge_book.run(h.closes, h.held(), judge.CAPITAL, judge_book.Costs())
-    named = judge_board_crash.named(h.days)
+    named = judge_board_crash.named(h.days, getattr(h, "warm", judge_board_crash.WARM))
     fell = [judge_rung_crash._from_peak(book, judge.CAPITAL, c) for c in named if c.first]
     worst = max(fell, default=0.0)
     if len(fell) < len(named) and worst <= marks["limit"]:

@@ -8,7 +8,7 @@ import pytest
 from numpy.typing import NDArray
 
 from lab import judge_board as jb
-from lab import judge_results, judge_strategies
+from lab import judge_board_crash, judge_results, judge_strategies
 from lab.judge_holdings import Holdings
 
 DAYS = tuple(d for d in (date(2006, 1, 2) + timedelta(n) for n in range(5800)) if d.weekday() < 5)
@@ -57,3 +57,19 @@ def test_the_boards_kept_crash_figure_charges_no_fall_that_ended_before_the_cras
     assert jb._asked("fell before", crash, closes, DAYS)
     figure, mark = judge_results._crash(Holdings("fell before", closes, DAYS), dict(crash.marks))
     assert mark == 0.20 and figure is not None and 0.05 < figure < 0.10
+
+
+def test_a_crash_before_a_strategy_can_trade_on_its_own_warm_up_is_untested_never_survived() -> (
+    None
+):
+    """The 2008 crash begins about 460 sessions in. A strategy needing 300 sessions has traded
+    through it, one needing 500 has not: untested, so no pass, no figure, and said by name. One
+    needing 20 is tested on a history a year's warm-up would leave out; with none declared, the
+    ladder's own longest look-back stands."""
+    closes = np.full((len(DAYS), 10), 10_000, dtype=np.int64)
+    held, late = _holds(1)(closes), DAYS.index(date(2007, 6, 1))
+    stands, said = judge_board_crash.stands, judge_board_crash.said
+    assert stands(held, closes, DAYS, 300) and not said(DAYS, 300)
+    assert not stands(held, closes, DAYS, 500) and "the 2008 crash" in said(DAYS, 500)
+    assert stands(held[late:], closes[late:], DAYS[late:], 20)
+    assert not stands(held[late:], closes[late:], DAYS[late:])
