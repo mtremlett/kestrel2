@@ -365,3 +365,19 @@ def test_the_nights_worlds_are_lived_by_spawned_processes_across_cores_and_give_
     assert opened == []  #: one core lives the worlds here, as before
     apart = simcity.run(tmp_path / "apart", SHORT, ROOM, RATES, NOW, worlds=(0, 1), cores=2)
     assert opened == ["spawn"] and apart == alone
+
+
+def test_a_night_is_set_beside_each_worlds_own_last_night_never_a_night_of_other_worlds() -> None:
+    key = "book not the broker's, PARTIAL"
+    other = simcity_night.Past(
+        "2026-12-19T22:38", 40, "RED", {key: 2}, "range(40, 80)", None, {key: {41: 2}}
+    )
+    own = simcity_night.Past(
+        "2026-12-21T00:51", 20, "RED", {key: 9}, "range(0, 20)", None, {key: {3: 9}}
+    )
+    nights = [other, own]
+    same = {key: simcity_night.Finding(9, 3, {3: 9})}
+    assert simcity_night.alarms(same, 40, nights, "range(0, 40)") == ()
+    doubled = {key: simcity_night.Finding(18, 3, {3: 18})}
+    said = simcity_night.alarms(doubled, 40, nights, "range(0, 40)")
+    assert any(s.startswith(f"DOUBLED: {key}") for s in said)

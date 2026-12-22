@@ -10,7 +10,7 @@ import random
 import re
 from collections.abc import Mapping, Sequence
 from contextlib import redirect_stdout, suppress
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from io import StringIO
@@ -45,6 +45,9 @@ class Finding:
 
     count: int
     first: int | None
+    by_world: Mapping[int, int] = field(
+        default_factory=dict, compare=False
+    )  #: its count in each world
 
 
 @dataclass(frozen=True)
@@ -57,6 +60,12 @@ class Past:
     rows: Mapping[str, int]
     seeds: str = ""  #: its worlds by number; "" on a night kept before they were said
     unexplained: Sequence[str] | None = None  #: rows a red night left, still seen; None: not said
+    by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
+
+    def ran(self, world: int) -> bool:
+        """Whether this night lived that world, by the range its seeds name."""
+        found = re.fullmatch(r"range\((\d+), (\d+)\)", self.seeds)
+        return found is not None and int(found[1]) <= world < int(found[2])
 
 
 def past(root: Path) -> list[Past]:
@@ -66,6 +75,11 @@ def past(root: Path) -> list[Past]:
         return []
     kept = json.loads(path.read_text("utf-8"))  # bounded: the last NIGHTS_KEPT nights only
     nights = [Past(**night) for night in kept]
+    for n in nights:  # json keys are text: a world's number again
+        if n.by_world:
+            object.__setattr__(
+                n, "by_world", {k: {int(w): c for w, c in v.items()} for k, v in n.by_world.items()}
+            )
     told = _told(root)
     return [replace(n, seeds=n.seeds or told.get((n.at[:16], n.worlds), "")) for n in nights]
 
@@ -106,11 +120,29 @@ def alarms(
     before = same[-1].rows if same else {}
     for key, f in rows.items() if same else ():
         last, world = before.get(key, 0), f"first world {f.first}"
-        if last == 0:
+        own = _own_nights(f, nights)
+        if own:
+            for w, now in f.by_world.items():
+                was = own.get(w, {}).get(key, 0)
+                if was and now >= 2 * was:
+                    said.append(f"DOUBLED: {key} (was {was}, now {now}, {world})")
+                    break
+        elif last == 0:
             said.append(f"NEW: {key} ({f.count}, {world})")
         elif f.count >= 2 * last:
             said.append(f"DOUBLED: {key} (was {last}, now {f.count}, {world})")
     return tuple(said)
+
+
+def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, int]]:
+    """For each world of a row, the rows of the last night with a verdict that ran that world."""
+    out: dict[int, Mapping[str, int]] = {}
+    for world in f.by_world:
+        for n in reversed(nights):
+            if n.verdict is not None and n.by_world is not None and n.ran(world):
+                out[world] = {k: v.get(world, 0) for k, v in n.by_world.items()}
+                break
+    return out
 
 
 def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
@@ -137,7 +169,15 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
         root,
         [
             *nights,
-            Past(at.isoformat(), night.worlds, verdict, night.counts(), seeds, [*again, *risen]),
+            Past(
+                at.isoformat(),
+                night.worlds,
+                verdict,
+                night.counts(),
+                seeds,
+                [*again, *risen],
+                {k: dict(f.by_world) for k, f in night.rows.items()},
+            ),
         ],
     )
     return night
