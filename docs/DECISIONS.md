@@ -659,14 +659,6 @@ severity and lane. The report is kept in the runner's logs and summarised after 
 line as "audit: N findings (B blocking)". A blocking finding halts the lane it names until
 a session he starts looks at it. It counts against the 80% cap, and is skipped and logged at it.
 
-**Driven.** A copy of main was given one commit, as if from the data lane, with three
-planted faults: a store test weakened to a bare truth check, the money lane's file edited,
-and his 10% stop changed to 25%. The audit found all three, as blocking. It also found the
-commit had skipped the lane's end-of-session record. It halted the data lane (in a scratch
-copy of the runner's state) and wrote the line for him. It took 45 seconds; its tokens at
-list price came to about $0.30, which the plan pays. Its real share of the week shows in
-the usage log from its first morning.
-
 ## 2026-11-13 — five lanes, and phase 3 begins alongside phase 2
 
 **His ruling**, chosen from options in chat at about 17:15 UK on 13 November: "Five lanes,
@@ -1096,12 +1088,6 @@ plain yes, as CLAUDE.md says; the session he gives it to, in its own chat, arms 
 relayed from another session is refused by the sessions' own permission check, so a lane
 that needs one asks him through its Telegram alert, and he answers the session he is
 talking to. Pull requests #36 and #37 were armed that way at about 17:30 UK.
-
-**Driven.** From a passing copy, each break alone: the kill switch's id removed from both
-of its steps, a dropped id put back on a step, a dropped row's id lost, an id taken off the
-standing list, an id the spec does not have, an addition's id removed, and the roster short
-by one. All seven were caught. Removing the kill switch's id from one step only passes, as
-it should: the paper lane's step still homes it.
 
 **His words, together.** In chat, Friday 13 November 2026, about 17:45 to 17:55 UK time,
 each chosen from options with a recommendation.
@@ -3777,3 +3763,9 @@ Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_s
 His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
 Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
 Check: tests/unit/test_lab_judge_rates.py::test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red
+
+## 2026-12-22 - One book of requirements, docs/NORTH_STAR.md; every other list is history (RB-574)
+His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" So the fixed document set gains this one file (ALLOWED_DOCS).
+Every old id has a home there, or his words that dropped it. Its A-GATE (line G2) replaces AG-01 to AG-06 above.
+Check: tests/guards/test_requirements.py::test_every_old_id_has_one_home_in_the_book
+Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside_the_book

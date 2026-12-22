@@ -3081,11 +3081,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 
 ## The requirements
 
-Every requirement of his spec (`DESK_REQUIREMENTS_V2`, 226 rows, ratified 31 October 2026)
-and the eleven best-in-class additions he took on 13 November (BIC-01 to BIC-11,
-`docs/DECISIONS.md`) has one home: a step in a lane's book or a phase above, the standing
-practice listed here, or a decision in `docs/DECISIONS.md` that dropped or replaced it. A
-guard (`tests/guards/test_requirements.py`) fails the check when any of the 237 has none.
+The requirements live in `docs/NORTH_STAR.md`, which maps every old id. Here is only where the work
+on each of the 237 old ids stands: a step above, the standing practice below, or a decision in
+`docs/DECISIONS.md` that dropped or replaced it (`tests/guards/test_requirements.py`).
 
 **Standing, delivered by the canon, the guards, the scenes or code already built:** BT-08
 BT-10 BT-15 CODE-01 CODE-02 CODE-03 CODE-05 CODE-06 CODE-07 CODE-08 CODE-09 DQ-02 DQ-06
