@@ -135,8 +135,6 @@ def test_bars_unread_keep_the_trail_and_the_gaps_own_shares() -> None:
     first = _guide(stops=_stop("92.4"))
     lost = _guide(seen=(), was=first.memory, stops=None)
     assert lost.memory == first.memory and lost.sell == 5  #: half is still to go
-    odd = _guide("10600", was=first.memory, stops=_stop("92.4"))  #: a price in another unit, too
-    assert odd.memory.told == first.memory.told and odd.memory.base == first.memory.base
 
 
 def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -> None:
@@ -145,6 +143,11 @@ def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -
     later = _guide("92", broke, _stop("80"), first.memory, at=AT + timedelta(days=1))
     assert later.gap is None and later.hit and not later.tight  #: the gap's day broke off at once
     assert _guide("9.2", stops=_stop("8"), was=first.memory).memory.told == 0  #: ten to one
+    assert _guide("1000", stops=_stop("8"), was=first.memory).memory.told == 0  #: one for ten
+    dipped = guide(
+        HELD, Decimal(102), LINE, _gapped(), _stop("92.4"), Decimal(103), first.memory, AT
+    )
+    assert not dipped.hit and not dipped.memory.half  #: the plan's lifted stop is not his now
     calmer = [replace(b, low=max(b.low, Decimal(99))) for b in _gapped()]
     assert _guide("100", calmer, was=first.memory).memory.told == first.memory.told  #: no new high
     creep = _guide("108", _gapped(high="110.9"), _stop("92.4"), first.memory).memory

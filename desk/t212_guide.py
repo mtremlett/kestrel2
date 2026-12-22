@@ -162,17 +162,16 @@ def _remembered(
     """What this look starts from: the day's first shares, and a known gap with its trail, which
     only a buy since or a split (recorded, or a stop APART times over the price) ends."""
     today, venue = venues.uk_time(at).date(), line.venue if line else "LSE"
+    trades = venues.sessions(venue, today, today) == (today,)
+    new = Memory(today, held.shares, not trades or at < venues.hours(venue, today).open)
     if was is not None and was.day == today:
-        start, sure = was.start, was.sure
-    else:
-        trades = venues.sessions(venue, today, today) == (today,)
-        start, sure = held.shares, not trades or at < venues.hours(venue, today).open
-    new = Memory(today, start, sure)
-    if was is None or was.gap is None or was.gap <= held.since or was.told >= price * APART:
+        new = replace(new, start=was.start, sure=was.sure)
+    if was is None or was.gap is None or was.gap <= held.since:
         return new
     marks = {day for day, _ in line.splits} | line.requoted if line else set()
-    split = any(was.gap < day <= today for day in marks)
-    return new if split else replace(was, day=today, start=start, sure=sure)
+    apart = was.told > 0 and not price / APART < was.told < price * APART
+    split = apart or any(was.gap < day <= today for day in marks)
+    return new if split else replace(was, day=today, start=new.start, sure=new.sure)
 
 
 def _gapped(now: Memory, gap: Gap | None, held: Holding) -> Memory:
@@ -227,7 +226,7 @@ def guide(
         now = replace(now, high=high, told=trail if rises else now.told)
     under = price * (1 - dip) if dip is not None else ZERO
     now = _judged(now, was, stops, under)
-    if price <= max(agreed or ZERO, now.told):
+    if price <= (now.told or agreed or ZERO):  #: after a gap the trail alone is his stop
         now = replace(now, half=now.half or now.gap == today)
     known = [now.told] if now.told else [x for x in (agreed, under) if x]
     aim = next((x for x in sorted(known)[:1] if x < price), None)
