@@ -135,8 +135,8 @@ class AtrRatchet(_Walked):
 
 class StopFromPaid(Block):
     """Fires on a close UNDER the price paid, the open of the first bar held, less `k` times the
-    plain mean of the `n` true ranges known at the close before it; never moved. Only for a rule
-    filled at the next open."""
+    plain mean of the `n` true ranges known at the close before it; never moved. Nothing is bought
+    before those `n` are known (`ready`). Only for a rule filled at the next open."""
 
     def __init__(self, n: int, k: Decimal) -> None:
         self._ranges: deque[Decimal] = deque(maxlen=n)
@@ -144,12 +144,16 @@ class StopFromPaid(Block):
         self._last: Decimal | None = None  #: the close before, for the true range
         self._level: Decimal | None = None
 
+    @property
+    def ready(self) -> bool:
+        """Whether every range a buy's stop is set by is known."""
+        return len(self._ranges) == self._ranges.maxlen
+
     def see(self, bar: Bar, holding: bool) -> bool:
         """Shown the next bar: whether the block fires."""
         if holding and not self._held:
             n = self._ranges.maxlen or 0
-            known = len(self._ranges) == n
-            self._level = bar.open - self._k * sum(self._ranges) / n if known else None
+            self._level = bar.open - self._k * sum(self._ranges) / n if self.ready else None
         self._held = holding
         if self._last is not None:
             self._ranges.append(max(bar.high, self._last) - min(bar.low, self._last))

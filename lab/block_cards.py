@@ -30,7 +30,7 @@ class Pattern(Block):
         """Shown the next bar: whether the block fires."""
         self._seen.append(bar)
         full = len(self._seen) == self._seen.maxlen
-        return full and holding is self._leaves and self._test(tuple(self._seen))
+        return full and bool(holding) == self._leaves and self._test(tuple(self._seen))
 
 
 def _outside(bars: Bars) -> bool:
@@ -66,7 +66,10 @@ def _down_after_rise(n: int, run: int, bars: Bars) -> bool:
 
 
 def _at_channel(top: bool, bars: Bars) -> bool:
-    """The last close is at or beyond an end of the closes before it, which are not all equal."""
+    """The last close is at or beyond an end of the closes before it. Where those are all equal
+    there is no channel and nothing is done, however far the last one lies. So g74's card, U and D
+    being the highest and lowest of the days before: its step 2, "If U = D: do nothing today", and
+    its point 9, "Band of no width (the T earlier closes all equal) ... OURS: no trade"."""
     *before, now = (bar.close for bar in bars)
     low, high = min(before), max(before)
     return low < high and (now >= high if top else now <= low)
@@ -82,6 +85,18 @@ def _over(short: int, long: int, bars: Bars) -> bool:
 def _stacked(n: int, middle: int, slow: int, bars: Bars) -> bool:
     """The three plain averages stand shortest over middle over longest."""
     return _over(n, middle, bars) and _over(middle, slow, bars)
+
+
+def _averages(leaves: bool, test: Callable[..., bool], *days: int) -> Pattern:
+    """A pattern on plain averages of so many days, each longer than the one before or refused."""
+    if list(days) != sorted(set(days)):
+        raise ValueError(f"averages of {days} days: not each longer than the one before")
+    return Pattern(days[-1], partial(test, *days), leaves)
+
+
+def _not_over(n: int, slow: int, bars: Bars) -> bool:
+    """The shorter plain average is at or under the longer."""
+    return not _over(n, slow, bars)
 
 
 class _Alike(Block):
@@ -253,7 +268,8 @@ CARD_BLOCKS: Mapping[str, Spot] = {
         lambda n, run: Pattern(max(n, run + 1) + 1, partial(_down_after_rise, n, run)),
         {"n": DAYS_RANGE, "run": _ANY},
     ),
-    #: a close at or beyond the lowest, or the highest, of the `n` closes before it (g74)
+    #: a close at or beyond the lowest, or the highest, of the `n` closes before it, unless those
+    #: are all equal (g74, its step 2)
     "close_at_channel_low": Spot(
         Kind.ENTRY, lambda n: Pattern(n + 1, partial(_at_channel, False)), {"n": DAYS_RANGE}
     ),
@@ -263,12 +279,12 @@ CARD_BLOCKS: Mapping[str, Spot] = {
     #: three plain averages stacked, and the first no longer over the second (g72)
     "averages_stacked": Spot(
         Kind.ENTRY,
-        lambda n, middle, slow: Pattern(max(n, middle, slow), partial(_stacked, n, middle, slow)),
+        lambda n, middle, slow: _averages(False, _stacked, n, middle, slow),
         {"n": _ANY, "middle": DAYS_RANGE, "slow": DAYS_RANGE},
     ),
     "average_not_over": Spot(
         Kind.EXIT,
-        lambda n, slow: Pattern(max(n, slow), lambda bars: not _over(n, slow, bars), True),
+        lambda n, slow: _averages(True, _not_over, n, slow),
         {"n": _ANY, "slow": DAYS_RANGE},
     ),
     #: a close under its `n`-bar plain average, as a filter (T5-5b)
