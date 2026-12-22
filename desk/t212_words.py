@@ -62,8 +62,9 @@ def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, s
 def message(one: One, age: tuple[str, str]) -> str:
     """What he is sent of a holding: the instruction, the age of its price, what happened, what is
     so. What did not reach him before comes with its own time, below what is true now."""
-    happened = _happened(one.events, one.seen.at)
-    return "\n".join([_head(one, age[0]), age[1], *happened, *_facts(one)])
+    return "\n".join(
+        [_head(one, age[0]), age[1], *_happened(one.events, one.seen.at), *_facts(one)]
+    )
 
 
 def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
