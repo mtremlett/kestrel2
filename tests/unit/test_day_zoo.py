@@ -215,3 +215,20 @@ def test_a_zoo_switched_off_sells_what_it_holds_once_through_the_gate_and_then_s
     assert steps == [[("20251111-zoo_down-A", 1)], []]
     assert book.side(tmp_path, book.positions(tmp_path), "20251111-zoo_in-A") == {}
     assert (book.positions(tmp_path), broker.sides()) == ({"A": 10}, ((("A", 10),), ()))
+
+
+@pytest.mark.parametrize(("volume", "filled"), [(50, 1), (49, 0), (0, 0)])
+def test_a_zoo_buy_over_one_per_cent_of_what_its_line_trades_is_refused_at_the_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, volume: int, filled: int
+) -> None:
+    """RB-388: its one share is 1% of 100 shares, here two days of 50; a line with no trade known
+    is refused too."""
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (LINE,))
+    monkeypatch.setattr(day_zoo, "POLLED_LINES", (LINE,))
+    bars = {LINE: tuple(Bar(d, P, P, P, P, volume) for d in (MON, TUE))}
+    broker, sent = Pretend(BARS, {}), list[book.Sent]()
+    broker.open(TUE)
+    day_zoo._zoo(tmp_path, broker, TUE, None, {"A": LINE}, bars, {"GBP": Decimal(1)}, sent)
+    (one,) = sent
+    assert (one.filled, "1% of the" in str(one.reason)) == (filled, not filled)

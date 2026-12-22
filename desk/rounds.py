@@ -22,6 +22,7 @@ from desk import (
     incubation,
     placing,
     restop,
+    tickets,
     trend,
     venues,
     watch,
@@ -167,7 +168,18 @@ def _trade(
         incubating=incubating,
         market=market,
         judged=judged,
+        handed=_handed(desk.root, tell),
     )
+
+
+def _handed(root: Path, tell: book.Tell) -> tickets.Handed | None:
+    """The judged strategies' tickets (tickets.handed); a file refused is told, and hands None: no
+    judged strategy's order goes this round, a buy or a sale, and the desk's day goes on."""
+    try:
+        return tickets.handed(root)
+    except (OSError, ValueError) as refused:
+        tell(f"{tickets.TICKETS_ON} refused", f"{refused}; no judged strategy trades this round.")
+        return None
 
 
 def _killed(root: Path) -> frozenset[str]:
