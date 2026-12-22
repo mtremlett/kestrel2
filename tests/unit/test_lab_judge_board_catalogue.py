@@ -52,7 +52,7 @@ def _given(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def closes() -> Grid:
     """Ten kinds' closes, whole pence, each a driftless random walk but the one that rises."""
     steps = np.random.default_rng(2).normal(0, 0.01, (DAYS, judge_strategies.KINDS))
-    steps[:, EDGE] += 0.0012  #: a true edge, its yearly Sharpe under the 2 stopped as too good
+    steps[:, EDGE] += 0.00125  #: a true edge, its yearly Sharpe under the 2 stopped as too good
     return np.asarray(np.round(10_000 * np.exp(np.cumsum(steps, axis=0))), dtype=np.int64)
 
 
