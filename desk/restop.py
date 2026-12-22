@@ -14,7 +14,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import TypeVar
 
-from desk import book, day_send, halt, placing
+from desk import book, day_send, halt, placing, strategy
 from desk.bars_form import PLACES
 from desk.book_parts import keep
 from desk.broker import Broker, Restopping
@@ -102,6 +102,13 @@ def _trail(line: Line, seen: Sequence[Bar], entered: date, at: Decimal) -> Decim
     return max((x for x in levels if x is not None), default=None)
 
 
+def _faithful(order_id: str) -> bool:
+    """Whether a buy is one of the five's (strategy.STRATEGIES), run as its author wrote it (his
+    22 Dec: 'as we are in a purely test phase then let the strategies run faithfully'): the desk
+    takes no third of it and trails no stop under it; it is sold only by its rule or its stop."""
+    return order_id.split("-")[1:2] != [] and order_id.split("-")[1] in strategy.STRATEGIES
+
+
 def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
     """The level a buy's stop is due: 10% under its fill, or, for a zoo buy, the tighter level its
     rule kept that is still under the fill: a zoo rule's stop is never loosened to the floor."""
@@ -159,7 +166,7 @@ def _due(
         was = kept.get(name := f"{order_id}-stop")
         line = named[symbol]
         seen = bars.get(line, ())
-        trail = _trail(line, seen, entered, at)
+        trail = None if _faithful(order_id) else _trail(line, seen, entered, at)
         fresh = not seen or entered >= seen[-1].day
         under = _level(name, line, at, was)
         if (
@@ -396,7 +403,12 @@ def _profits(
     kept = book.levels(root)
     for order_id, (symbol, shares, at, entered) in held.items():
         closed = [bar for bar in bars.get(named[symbol], ()) if bar.day <= day]
-        if book.kind(order_id) != "desk" or not closed or closed[-1].day < entered:
+        if (
+            book.kind(order_id) != "desk"
+            or _faithful(order_id)
+            or not closed
+            or closed[-1].day < entered
+        ):
             continue
         if (risk := kept.get(f"{order_id}-risk")) is None:
             words = f"{order_id}-tp1: no first stop to measure R by: no profit taken"

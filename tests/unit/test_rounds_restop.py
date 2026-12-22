@@ -15,7 +15,7 @@ import pytest
 import test_placing as tp
 from test_paper import AAPL_STOP
 from test_reports import AAPL, CENT, IITU
-from test_running import DAY, DIP, FLAT_, ID, MON, RATES, VOLUME, WEEK, _desk
+from test_running import DAY, DIP, FLAT_, MON, RATES, VOLUME, WEEK, _desk
 
 from desk import (
     bar_rounds,
@@ -47,6 +47,8 @@ from desk.placing import NotCancelled, Stop, Unprotected
 from desk.rollup import Candle
 from desk.store import Bar
 from desk.strategy import Action
+
+ID = "20261113-ema_9_21-IITU"  #: the WIRING rule's: the five take no third (restop._faithful)
 
 
 def test_a_round_moves_each_held_lines_stop_under_its_fill_once(
@@ -266,7 +268,7 @@ def _world(
     broker.open(bought)
     book.record_rates(root, bought, RATES)
     for line in (BBB,) if buys else (bad, BBB):
-        name, fx = f"{bought:%Y%m%d}-rsi2_pullback-{line.symbol}", RATES[line.currency]
+        name, fx = f"{bought:%Y%m%d}-ema_9_21-{line.symbol}", RATES[line.currency]
         order = Order(name, line, 3, Decimal(44), fx, Decimal(35), session=bought)
         assert book.send(root, broker, order, desk.room).filled == 3
     broker.open(today)
@@ -594,7 +596,7 @@ def test_a_broker_fault_on_one_lines_profit_names_it_and_every_other_line_goes_o
     named and owed, and nothing is raised."""
     bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    ids = {n: f"{bought:%Y%m%d}-ema_9_21-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(44 if n == "C" else 40), bought) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
     keep(tmp_path / book.STOPS, [book.LEVELS, *((f"{i}-stop", Decimal(36)) for i in ids.values())])
@@ -639,7 +641,7 @@ def test_a_broker_that_refuses_its_list_of_stops_is_named_and_no_level_is_lost(
     words once a stop, the levels kept as they were, both stops owed, nothing moved, no fault."""
     day_, names = LEVEL[0].day, "AB"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{day_:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    ids = {n: f"{day_:%Y%m%d}-ema_9_21-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), day_) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
     raised = place == "raise to the buy price"
@@ -688,7 +690,7 @@ def test_every_broker_call_the_stop_pass_makes_failing_on_one_line_names_it_and_
     other two go on."""
     bought, today, names = LEVEL[0].day, LEVEL[-1].day, "ABC"
     lines = [Line(n, "LSE", "GBP", 1) for n in names]
-    ids = {n: f"{bought:%Y%m%d}-rsi2_pullback-{n}" for n in names}
+    ids = {n: f"{bought:%Y%m%d}-ema_9_21-{n}" for n in names}
     rows = [Fill(f"x-{n}", ids[n], n, 9, Decimal(40), bought) for n in names]
     keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, rows)])
     level, held = Decimal({"report": 44}.get(call, 36)), call != "restop"  #: none else due

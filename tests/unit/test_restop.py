@@ -482,3 +482,36 @@ def test_the_desks_trail_is_the_one_unrounded_trail_floored_onto_the_grid(
     assert simcity_fills._levels(buy, line, up, date(2026, 12, 8), Decimal(9), rules) == [
         Decimal("10.9000")
     ], "from the grid's day the replay reads the desk's floored trail"
+
+
+def test_a_holding_of_the_five_sells_no_third_and_trails_no_stop(tmp_path: Path) -> None:
+    """His 22 Dec ruling (root-blocker row 539): 'as we are in a purely test phase then let the
+    strategies run faithfully'. Bought 9 at 10 by each of the five, a stop at 9 (R = 1); closes
+    of 11 and 12 pass +1R and +2R. The desk sells no third, raises no stop, and the stop the
+    holding has stays resting where it is, for every share."""
+    from dataclasses import replace
+
+    from desk import strategy
+
+    rows = (("10", "10", "10"), ("10", "11", "11"), ("11.5", "12", "12"), ("12.5", "12", "12"))
+    bars = [
+        Bar(DAYS[i], Decimal(o), Decimal(max(o, c)), Decimal(lo), Decimal(c), 10**7)
+        for i, (o, c, lo) in enumerate(rows)
+    ]
+    assert "bollinger_pullback" in strategy.STRATEGIES and len(strategy.STRATEGIES) == 5
+    for name in strategy.STRATEGIES:
+        root, broker = tmp_path / name, Pretend({LINE: bars}, {})
+        root.mkdir()
+        book.record_rates(root, DAYS[0], POUNDS)
+        broker.open(DAYS[0])
+        buy = Order(f"{DAYS[0]:%Y%m%d}-{name}-A", LINE, 9, Decimal(10), Decimal(1), Decimal(9))
+        book.send(root, broker, replace(buy, session=DAYS[0]), ROOM)
+        told: list[book.Sent] = []
+        for i in (0, 1, 2, 3):
+            if i:
+                broker.open(DAYS[i])
+            restop.move(root, broker, [LINE], {LINE: bars[:i]}, ROOM, told, DAYS[i - 1])
+            book.collect(root, broker, [LINE], ROOM)
+        assert book.positions(root) == {"A": 9}, f"{name}: the desk sold a third no author set"
+        assert broker.resting_stops()["A"] == (9, Decimal(9)), f"{name}: its stop was moved"
+        assert told == [], f"{name}: {told}"
