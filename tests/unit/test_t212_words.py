@@ -84,15 +84,17 @@ def test_what_did_not_reach_him_comes_below_what_is_true_now_with_its_own_time()
 
 
 def test_a_stop_nearer_than_a_normal_dip_is_a_fact_with_the_pounds_at_the_wider_one() -> None:
-    one = _told("103.5", ((D(102), D(10)),), dip=D("0.1"))
+    one = _told("103.5", ((D(102), D(10)),), dip=D("0.1"), limits=((D(120), D(5)),))
     said = message(one, ("", "Price 3 min old."))
     assert "NOTHING to do" in said and "SET" not in said
+    assert "Your own stop: £102.00 on 10 shares; a sale at £120.00 on 5 shares." in said
     assert "At £97.00 an ordinary dip would not, with £50.00 more at risk." in said
 
 
 def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -> None:
     gap = Gap(TODAY, D(100), D(106), D(110))
-    mind = _told("107", ((D(97), D(10)),), gap=gap, dip=D("0.1")).after(delivered=False)
+    first = _told("100", ((D(97), D(10)),)).after(delivered=True)
+    mind = _told("107", ((D(97), D(10)),), first, gap=gap, dip=D("0.1")).after(delivered=False)
     assert mind.ask and mind.owed and unpacked(json.loads(json.dumps(packed(mind)))) == mind
     told = _told("107", None, mind, gap=gap).after(delivered=True)
     assert unpacked(json.loads(json.dumps(packed(told)))) == told
