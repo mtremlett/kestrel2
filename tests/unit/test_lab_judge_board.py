@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -19,15 +19,19 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     judge,
+    judge_board_crash,
     judge_book,
     judge_costs,
     judge_counted,
     judge_final,
     judge_rung_costs,
     judge_rung_luck,
+    judge_rung_walk,
     judge_strategies,
+    judge_walk,
 )
 from lab import judge_board as jb
+from lab.judge_holdings import Holdings
 
 RAN = date(2026, 12, 14)
 
@@ -80,7 +84,7 @@ def test_a_strategys_file_dated_after_its_first_run_is_refused() -> None:
         jb.accept({}, first)
 
 
-def _only(line: int) -> object:
+def _only(line: int) -> Callable[[NDArray[np.int64]], NDArray[np.int64]]:
     return lambda c: np.where(np.arange(c.shape[1]) == line, 9000, 0) * np.ones(c.shape, int)
 
 
@@ -177,7 +181,7 @@ def test_one_strategy_judged_alone_reads_no_other_and_gives_the_answer_it_gives_
         asked.append(name)
         return real(name, closes, *rest)
 
-    monkeypatch.setattr(jb, "held", spied)
+    monkeypatch.setattr(judge_strategies, "held", spied)
     got = jb.command(built.door, RUN, only="strong")
     assert got == (built.rows["strong"], built.holding)
     assert set(asked) == {"strong"}
@@ -367,7 +371,9 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
 
     many = [judge_tries.Try("rule", (("n", float(n)),)) for n in range(100_000)]
     raised = jb.command(door, RAN, tries=many)[0]
-    mark = judge_tries.mark(100_000)
+    mark = judge_tries.mark(
+        judge_tries.count(jb._tried_with(None, many))
+    )  #: the four month-end too
     figure = float(raised.split("luck figure ")[1].split(" ")[0])
     assert 3.16 <= figure < mark  #: it would pass at one try
     assert (
@@ -419,19 +425,24 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     to_come = [n for n in to_come if n not in {r.name for r in up}]
     assert to_come, "the test needs a rung still to come"
     every = {r.name: jb.Cell(True, RUN) for r in up}
-    waits = jb.answered("strong", up, every, closes)
+    waits = jb.answered("strong", up, every, closes, tuple(DAYS[-len(closes) :]))
     assert waits.final is None and list(waits.to_come) == to_come
     assert waits.words() == f"{jb.FINAL}{jb.NONE_YET}{', '.join(to_come)}"
     high = tuple(r._replace(marks=(("mark", 8.0),)) if r.name == "luck" else r for r in up)
     shy = every | {"luck": jb.Cell(False, RUN)}  #: its figure 5.99 from 2 to the mark 8
-    assert jb.answered("strong", high, shy, closes).final is None, "no trial while rungs come"
-    assert jb.answered("strong", up, shy, closes).words() == f"{jb.FINAL}refused by luck"
+    assert (
+        jb.answered("strong", high, shy, closes, tuple(DAYS[-len(closes) :])).final is None
+    ), "no trial while rungs come"
+    assert (
+        jb.answered("strong", up, shy, closes, tuple(DAYS[-len(closes) :])).words()
+        == f"{jb.FINAL}refused by luck"
+    )
     monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
     monkeypatch.setattr(judge, "WRITTEN", tuple(r for r in judge.WRITTEN if r.name not in to_come))
-    whole = jb.answered("strong", up, every, closes)
+    whole = jb.answered("strong", up, every, closes, tuple(DAYS[-len(closes) :]))
     assert whole.final is not None and whole.words() == jb.FINAL + jb.PASSED
     assert whole.final.size == whole.said["survival"].size and whole.to_come == ()
-    trial = jb.answered("strong", high, shy, closes).words()
+    trial = jb.answered("strong", high, shy, closes, tuple(DAYS[-len(closes) :])).words()
     assert trial == f"{jb.FINAL}{jb.TRIAL} (short of the mark: luck)"
     monkeypatch.undo()
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
@@ -444,3 +455,84 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         json.loads(kept[0])["strategy"] == "idle"
         and json.loads(kept[0])["rungs"]["costs"] == "fail"
     )
+    read: list[Path | None] = []
+
+    def standing(at: Path | None) -> judge_counted.Standing:
+        read.append(at)
+        return judge_counted.Standing("c" * 64)
+
+    monkeypatch.setattr(judge_counted, "standing", standing)
+    month = jb.command(built.door, RUN, only="idle at month ends", keep=tmp_path)
+    assert read == [tmp_path], "the ladder's proof is read under the data folder all the same"
+    assert month[-1] == f"idle at month ends: {jb.NOT_KEPT}"
+    assert (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines() == kept
+
+
+def test_the_board_can_be_asked_each_of_the_four_at_its_authors_month_ends_beside_its_daily_form(
+    built: Built,
+) -> None:
+    assert built.rows
+    four = tuple(judge_strategies.THE_FOUR)
+    asked = jb.askable()
+    assert asked[: 2 * len(four)] == (*four, *(f"{name} at month ends" for name in four))
+
+
+def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_holdings(
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a strategy that changes its mind every day, the month-end name's cost figures and luck
+    figure differ from the daily name's, and its crash rung is handed the month-end holdings."""
+    flip = lambda c: np.where(np.arange(len(c))[:, None] % 2, _only(1)(c), _only(2)(c))  # noqa: E731
+    monkeypatch.setattr(judge_strategies, "THE_FOUR", {"trend blend": flip})
+    monkeypatch.setattr(jb, "THE_FOUR", {"trend blend": flip})
+    closes = built.closes()
+    days = tuple(DAYS[-len(closes) :])
+    month = "trend blend at month ends"
+    assert jb._costed("trend blend", closes, days) != jb._costed(month, closes, days)
+    assert jb._luck_figure("trend blend", closes, days, 3.2) != jb._luck_figure(
+        month, closes, days, 3.2
+    )
+    seen: list[NDArray[np.int64]] = []
+
+    def record(held: NDArray[np.int64], *_: Any) -> bool:
+        seen.append(held)
+        return True
+
+    monkeypatch.setattr(judge_board_crash, "stands", record)
+    jb._asked(month, next(r for r in jb.BOARD_RUNGS if r.name == "crash"), closes, days)
+    held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
+    assert np.array_equal(seen[0], held)
+    assert not np.array_equal(seen[0], judge_strategies.held("trend blend", closes))
+    month_ends = {f"{n} at month ends" for n in judge_strategies.THE_FOUR}
+    for asked in (month, "trend blend", None):  #: each form and the whole board count both
+        assert {t.rule for t in jb._tried_with(asked, ())} == month_ends, asked
+    told: Callable[[tuple[str, ...]], tuple[str, ...]] = lambda rows: (*rows, "told")  # noqa: E731
+    assert jb.beside_traded(month, ("row",), told) == ("row", f"{month}: {jb.NOT_TRADED}")
+    assert jb.beside_traded("trend blend", ("row",), told) == ("row", "told")
+
+
+def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The walk rung reads a month-end name on its month-end holdings, each step deciding on the
+    closes known so far with their own days, so a later close changes no earlier row."""
+    closes = built.closes()
+    days = tuple(DAYS[-len(closes) :])
+    monkeypatch.setattr(judge_rung_walk, "OWN_YEARS", 1)
+    monkeypatch.setattr(judge_rung_walk, "YEAR", len(closes) // 4)
+    rules: list[Callable[[NDArray[np.int64], int], NDArray[np.int64]]] = []
+    real = judge_walk.walk
+
+    def spy(c: NDArray[np.int64], rule: Any, *a: Any) -> Any:
+        rules.append(rule)
+        return real(c, rule, *a)
+
+    monkeypatch.setattr(judge_walk, "walk", spy)
+    month = Holdings("trend blend at month ends", closes, days)
+    figure, _ = judge_rung_walk.read(month, {"mark": 3.16})
+    n, dates = len(closes) // 2, np.array(days, dtype="datetime64[D]")
+    got = rules[0](closes[:n], 0)
+    assert np.array_equal(got, judge_strategies.held("trend blend", closes[:n], dates[:n]))
+    assert np.array_equal(got, judge_strategies.held("trend blend", closes, dates)[:n])
+    assert not np.array_equal(got, judge_strategies.held("trend blend", closes[:n]))
+    assert figure is not None
