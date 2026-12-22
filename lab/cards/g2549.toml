@@ -11,6 +11,7 @@ gate = { all = [{ score = "VWO", over = 0 }, { score = "BND", over = 0 }] }
 map = { SPY = "SSO", QQQ = "QLD", IWM = "UWM", VNQ = "URE", TLT = "UBT", IEF = "UST" }
 else = { best = ["SHY", "IEF"] }
 fill = "next_open"
+prices = "with_dividends" # the card: total return
 
 [pick]
 top = 6

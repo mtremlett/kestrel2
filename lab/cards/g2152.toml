@@ -1,0 +1,30 @@
+card = "reversal/g2152-first-5-day-low-in-a-while.md"
+card_sha256 = "dce20bde2217402f07460dd400f880feb4a8f9be873c88d25173b074466a63bf"
+variant = "our exit on a published entry: held 2 days"
+tried = ["held 1", "held 3", "held 4", "held 5", "held 6", "held 7", "held 8", "held 9", "held 10"] # the other exit days its page's table shows
+judged_from = "2000-01-01" # the card's KILL IT IF
+lines = ["QQQ"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "fresh_low"
+exit = "no_exit"
+stop = "time_stop"
+filter = "no_filter"
+params = { entry = { n = 5, quiet = 10 }, stop = { n = 2 } }
+
+[[cases]] # the card: in at D21's close, D22's lower one ignored, out at D23's
+closes = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 115, 114, 116, 117]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0]
+
+[[cases]] # ours: over the fourth close back, so no 5-day low
+closes = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 116.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: another 5-day low, itself a trade, ten days before
+closes = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 105, 110, 112, 114, 116, 118, 120, 122, 124, 126, 119]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: eleven days before
+closes = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 105, 110, 112, 114, 116, 118, 120, 122, 124, 126, 128, 121]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]

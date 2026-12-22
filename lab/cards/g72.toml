@@ -1,0 +1,43 @@
+card = "trend/g72-three-moving-averages.md"
+card_sha256 = "af656e33b09fd2d3f417c6d420e8a1e6e08cd1be49c2308102437a51d1893a02"
+variant = "our long-only SPY form of three moving averages, 3, 10 and 21 days"
+lines = ["SPY"] # the card says funds; the fund is ours
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "averages_stacked"
+exit = "average_not_over"
+stop = "no_stop"
+filter = "no_filter"
+# The card's own test runs at lengths 1, 2 and 3: tests/unit/test_lab_block_cards.py.
+params = { entry = { n = 3, middle = 10, slow = 21 }, exit = { n = 3, slow = 10 } }
+
+[[cases]] # each worked by the card's steps
+before = { bars = 21, close = 100 }
+closes = [100.2, 100, 103, 102.5, 99.5, 100, 100.5, 101]
+wants = [1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours
+before = { bars = 21, close = 100 }
+closes = [102, 100, 101, 99, 101, 98, 95, 94]
+wants = [1, 1, 1, 0, 1, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 21, close = 100 }
+closes = [102, 102.2, 100.2, 99.7, 102.7, 99.7, 99.2, 99.4]
+wants = [1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours
+before = { bars = 21, close = 100 }
+closes = [103, 103.2, 102.7, 102.9, 100.9, 101.4, 101.6, 102.1]
+wants = [1, 1, 1, 1, 1, 1, 0, 0]
+
+[[cases]] # ours
+before = { bars = 21, close = 100 }
+closes = [102, 101.8, 102.3, 99.3, 101.3, 101.1, 100.1, 99.9, 97.9, 99.9, 100.9, 100.7]
+wants = [1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: over the middle average, not in until that is over the slow one
+before = { bars = 21, close = 100 }
+closes = [97, 96, 99, 100, 98, 98.2, 99.2, 100.2, 102.2, 102.4, 101.9, 102.4]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]

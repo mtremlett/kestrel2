@@ -1,8 +1,10 @@
 card = "calendar/g2715-gold-at-christmas.md"
 card_sha256 = "63fe7c5c0b6989f747da487d0c13cd535d7ea133d81e56665f16185eead2d277"
+variant = "our form of gold at Christmas: in at D-3's close, out at D+5's"
 lines = ["GLD"]
 when = { window = { anchor = "12-25", from = -3, to = 5 } }
 fill = "same_close"
+prices = "as_traded"
 
 [[cases]] # the card: Christmas on a Friday
 from = "2026-12-01"
