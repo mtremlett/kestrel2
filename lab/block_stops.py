@@ -9,6 +9,8 @@ for that position.
 floor rises and never lowered (his 5 and 0.5).
 `atr_ratchet`: the buying close less `k` times Wilder's `n`-bar average true range then, raised
 by `step` times that range each time the close gains another `step` of it (his 14, 2 and 1).
+
+A fourth is a card's own (T4-33): `stop_from_paid`, the open bought at less `k` plain mean ranges.
 """
 
 from __future__ import annotations
@@ -131,14 +133,43 @@ class AtrRatchet(_Walked):
             self._ranges.add(max(bar.high, last) - min(bar.low, last))
 
 
+class StopFromPaid(Block):
+    """Fires on a close UNDER the price paid, the open of the first bar held, less `k` times the
+    plain mean of the `n` true ranges known at the close before it; never moved. Nothing is bought
+    before those `n` are known (`ready`). Only for a rule filled at the next open."""
+
+    def __init__(self, n: int, k: Decimal) -> None:
+        self._ranges: deque[Decimal] = deque(maxlen=n)
+        self._k, self._held = Decimal(k), False
+        self._last: Decimal | None = None  #: the close before, for the true range
+        self._level: Decimal | None = None
+
+    @property
+    def ready(self) -> bool:
+        """Whether every range a buy's stop is set by is known."""
+        return len(self._ranges) == self._ranges.maxlen
+
+    def see(self, bar: Bar, holding: bool) -> bool:
+        """Shown the next bar: whether the block fires."""
+        if holding and not self._held:
+            n = self._ranges.maxlen or 0
+            self._level = bar.open - self._k * sum(self._ranges) / n if self.ready else None
+        self._held = holding
+        if self._last is not None:
+            self._ranges.append(max(bar.high, self._last) - min(bar.low, self._last))
+        self._last = bar.close
+        return holding and self._level is not None and bar.close < self._level
+
+
 _PLACE = Decimal("0.0001")  #: the ATR fixed at the buy to a price's places: a decayed one is 0
 #: 0 is the support itself, or a ratchet that never steps: each still a question. A stop's width
 #: from the buying close is at least a tenth: 0 sells on the first flat close, asking nothing.
 _BELOW, _ATRS = Param(Decimal, 0, 50), Param(Decimal, 0, 10)
 _WIDE, _KS = Param(Decimal, Decimal("0.1"), 50), Param(Decimal, Decimal("0.1"), 10)
-#: His three stops by name, with their parameters' ranges, for `lab.blocks.BLOCKS`.
+#: His three stops and the card's by name, with their parameters' ranges, for `lab.blocks.BLOCKS`.
 WALKED_STOPS: Mapping[str, Spot] = {
     "fixed_stop": Spot(Kind.STOP, FixedStop, {"pct": _WIDE}),
     "support_trail": Spot(Kind.STOP, SupportTrail, {"n": DAYS_RANGE, "pct": _BELOW}),
     "atr_ratchet": Spot(Kind.STOP, AtrRatchet, {"n": DAYS_RANGE, "k": _KS, "step": _ATRS}),
+    "stop_from_paid": Spot(Kind.STOP, StopFromPaid, {"n": DAYS_RANGE, "k": _KS}),
 }

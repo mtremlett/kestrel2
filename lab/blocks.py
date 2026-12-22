@@ -29,6 +29,7 @@ from lab.block_bands import (
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 from lab.block_box import DarvasBreakout, DarvasStop
 from lab.block_breadth import BreadthThrust
+from lab.block_cards import CARD_BLOCKS
 from lab.block_daily import OverDailyEma
 from lab.block_months import (
     MonthEndNotOverAgo,
@@ -364,6 +365,7 @@ BLOCKS: Mapping[str, Spot] = {
     "trend_template": Spot(Kind.FILTER, TrendTemplate, {}),
     **_vwap(DAYS_RANGE),  #: the VWAP family, its own table in lab.block_vwap
     **OSCILLATOR_BLOCKS,
+    **CARD_BLOCKS,  #: what the faithful cards' daily rows need, its own table in lab.block_cards
     **WALKED_STOPS,  #: his three stops, walked with the position (lab.block_stops)
     **_trend(DAYS_RANGE, _PCT),  #: the trend family, its own table in lab.block_trend
 }

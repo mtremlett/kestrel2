@@ -1,7 +1,8 @@
 """trend - THE TREND AND MARKET FILTERS ON A NEW BUY (his 26 Nov, R-RUNNER-544): no buy in a line
 whose last close is under its own 200-day average, nor while its venue's index line is under its
 own. A line or index with under 200 closes cannot be judged and does not refuse. Sales never
-pass here."""
+pass here, nor the five daily strategies' buys, whose published rules name no such filter (his
+18 Dec: "The index filter is the desk's own addition too"; day_send.rule_refusal)."""
 
 from __future__ import annotations
 

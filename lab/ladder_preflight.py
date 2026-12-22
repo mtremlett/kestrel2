@@ -18,7 +18,7 @@ from pathlib import Path
 
 from desk.lines import Line
 from desk.store import Bar
-from lab import folds, market, progress
+from lab import folds, market, plan_cards, progress
 from lab.batch import Bars
 from lab.cell import Cell
 from lab.ladder_parts import FAILED, MARKETS, UNRATED, _resolve
@@ -158,7 +158,7 @@ def _pool() -> list[str]:
     return []
 
 
-def main(env: Mapping[str, str], plan: Path = Path(progress.PLAN)) -> int:
+def main(env: Mapping[str, str], plan: Path = Path(plan_cards.PLAN)) -> int:
     """The runner's call at each landing: EPON's cells on the store's lines (`ladder_set_epon`),
     their `refusals` one a line, or that it would start; 1 when it would not."""
     if pool := _pool():  #: the set's own modules import the pool: named before they are
@@ -173,7 +173,7 @@ def main(env: Mapping[str, str], plan: Path = Path(progress.PLAN)) -> int:
     home = Path(env["KESTREL2_DATA"])
     make, _, held = ladder_set_epon.store(home)
     todo, _ = survivors(eponymous(), held, members.RECORDS)
-    text = plan.read_text("utf-8")  # bounded: one repository document, as `progress` reads it
+    text = plan_cards.read_plan(plan)  # bounded: one repository document and its cards
     said = refusals(text, todo, make(), market.named(home))
     sys.stdout.write(chr(10).join(said or ("EPON would start",)) + chr(10))
     return int(bool(said))
