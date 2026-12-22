@@ -4,6 +4,7 @@ variant = "Composite No. 1"
 lines = ["SPY"]
 when = "month_end"
 fill = "same_close"
+prices = "with_dividends" # the card: total return
 # Next month opens a quarter: the month that opened this one was up. It is a quarter's second: the
 # month just ended was up. A quarter's third month is always cash.
 gate = { any = [
