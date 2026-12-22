@@ -231,6 +231,7 @@ def send(
     standing: Standing | None = None,
     exposure: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
+    traded: Decimal | None = None,
 ) -> Sent:
     """Ask the broker what it did with the order's id, so a desk that restarts never sends it
     twice; if it never received it, gate it and send it. Fills are recorded, a buy's stop rests
@@ -243,10 +244,13 @@ def send(
     lines, and, given the pounds controlled per underlying (exposure), one past its market's cap,
     and given the daily returns of the line and the lines held (moves), one correlated with a
     held line past the cap (orders.gate). A desk buy taking the open risk of the desk's own
-    lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d))."""
+    lines (book_parts2.at_risk) past its share of the capital is refused (O236 (d)). Given the
+    pounds the line traded (orders.traded_value; 0 when none is known), a buy over LIQUIDITY of
+    them is refused, never a sale; None, a drill's or an order test's, checks nothing."""
     judged = partial(collect, lines=(*TRADED, order.line), settings=settings, tell=tell)
     try:  #: every broker read before the place: nothing placed by this send, it ends alone
-        order, report = _cleared(root, broker, order, settings, standing, exposure, moves, judged)
+        limits = standing, exposure, moves, traded
+        order, report = _cleared(root, broker, order, settings, *limits, judged)
     except Disconnected as lost:
         return Sent(order.order_id, 0, str(lost), Blocker.BROKER)
     if report is None:
@@ -272,6 +276,7 @@ def _cleared(
     standing: Standing | None,
     exposure: Exposure | None,
     moves: Mapping[str, tuple[float, ...]] | None,
+    traded: Decimal | None,
     judged: Callable[[Path, Broker], None],
 ) -> tuple[Order | Sale, Report | None]:
     """Every broker read before the place: the order's report, the account; the gate and the kill
@@ -289,7 +294,7 @@ def _cleared(
         try:
             mine = held if isinstance(order, Sale) else side(root, held, order.order_id)
             risk = at_risk(root, mine, order, kind)
-            gate(order, settings, {**mine, **below}, standing, exposure, moves, at_risk=risk)
+            gate(order, settings, {**mine, **below}, standing, exposure, moves, traded, risk)
         except Refused as refused:
             raise Stopped(Blocker.GATE, str(refused)) from refused
         _unless_stopped(root, order)  #: read again, at the last moment before it goes
