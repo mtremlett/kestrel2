@@ -24,6 +24,7 @@ from desk.orders import (
     Settings,
     is_zoo,
     size,
+    traded_value,
     zoo_level,
 )
 from desk.risk import Exposure
@@ -225,7 +226,8 @@ def _rule_round(
         if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
             caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
         made = book.intend(root, oid, (name, d.symbol, today), bars[d.symbol][-1]) if new else None
-        sent = day._send(root, broker, order, room, None, stand, *caps, round_=placed)
+        traded = _traded(desk, today, order) if isinstance(order, Order) else None
+        sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
         if made is not None:
             book.chain(root, made, sent)
         placed += [sent] * new
@@ -259,6 +261,12 @@ def zoo_hour(root: Path, now: datetime, down: bool = False) -> str:
     done = sum(w.count(" shares done") - w.count(", 0 shares done") for w in words)
     told = sum(w.count("; ") + 1 for w in words)
     return f"\nZoo ({MACHINERY}): {done} of {told} orders filled in the last hour."
+
+
+def _traded(desk: Desk, today: date, order: Order) -> Decimal:
+    """The pounds the order's line traded, by its saved daily bars; 0 when none are known."""
+    saved = {line.symbol: bars for line, bars in desk.held(today)[0].items()}
+    return traded_value(saved.get(order.line.symbol, ()), order.fx)
 
 
 def _order(
