@@ -1,0 +1,138 @@
+"""Contract tests for desk.t212_seen: a holding's state measured from its one-minute bars and his
+account, and what desk.t212_one makes of it. Every holding and price here is made up."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
+
+import pytest
+
+from desk import venues
+from desk.lines import Line
+from desk.spans import Timed
+from desk.t212_one import Kind, Mind, One, decide
+from desk.t212_seen import Pending, seen, session
+from desk.t212_track import Holding
+
+D = Decimal
+TODAY = date(2026, 12, 21)
+BEFORE = venues.sessions("LSE", TODAY - timedelta(days=28), TODAY - timedelta(days=1))
+LINE = Line("TST", "LSE", "GBP", 1)
+HELD = Holding("X", "TST", Decimal(10), Decimal(90), date(2026, 12, 1), "GBP")
+AT = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)
+
+
+def _at(day: date, clock: time, *ohlc: str | Decimal) -> Timed:
+    o, h, low, c = (Decimal(x) for x in ohlc)
+    return Timed("1m", datetime.combine(day, clock, UTC), o, h, low, c, 100)
+
+
+def _sessions(days: Sequence[date] = BEFORE) -> list[Timed]:
+    """Sessions of three bars about 100 whose dips are 1%, 2% ... 20%, out of order."""
+    out = []
+    for i, day in enumerate(days):
+        low = Decimal(100 - (i * 7 % 20 + 1))
+        out += [
+            _at(day, time(8), "100", "100", "99", "100"),
+            _at(day, time(11), "100", "100", low, "100"),
+            _at(day, time(16, 29), "100", "100", "100", "100"),
+        ]
+    return out
+
+
+def _gapped(opened: str = "106", high: str = "110") -> list[Timed]:
+    return [*_sessions(), _at(TODAY, time(8), opened, high, opened, opened)]
+
+
+def _look(
+    price: str = "108",
+    bars: Sequence[Timed] | None = None,
+    was: Mind | None = None,
+    held: Holding = HELD,
+    minutes: int = 0,
+    line: Line | None = LINE,
+    stops: Pending | None = (),
+) -> One:
+    """One look with no agreed plan, so that every level comes from the bars."""
+    at, got = AT + timedelta(minutes=minutes), _gapped() if bars is None else bars
+    return decide(seen(held, Decimal(price), line, got, stops, "no plan", was, at), was)
+
+
+def test_a_gap_up_is_measured_and_half_is_to_go_with_the_rest_a_normal_dip_under_the_high() -> None:
+    one = _look()
+    assert one.seen.dip == Decimal("0.16")  #: the 16th of 20 falls
+    assert one.seen.gap and (one.seen.gap.open, one.seen.gap.high) == (D(106), D(110))
+    assert (one.order.kind, one.order.shares, one.order.level) == (
+        Kind.HALF,
+        D(5),
+        Decimal("92.40"),
+    )
+
+
+def test_a_jump_that_may_be_a_split_is_a_doubt_and_gives_no_instruction() -> None:
+    for price in ("160", "31", "50"):
+        one = _look(price, _sessions())
+        assert one.order.kind is Kind.NOTHING and "share split" in one.seen.doubt, price
+    calm = _look("100", _sessions()).mind
+    unread = _look("100", (), replace(calm, doubt="may be a split"))
+    assert unread.seen.doubt == "may be a split"  #: with no bars read, a doubt stands
+
+
+def test_a_split_in_his_account_is_seen_by_its_shares_and_cost_and_a_trade_is_not_one() -> None:
+    was = _look().after(delivered=True)
+    assert was.stop == Decimal("92.40")
+    for shares, cost, split in ((100, 9, TODAY), (5, 90, None), (20, 95, None), (1, 900, TODAY)):
+        held = replace(HELD, shares=Decimal(shares), cost=Decimal(cost))
+        got = _look("108", was=was, held=held, minutes=3)
+        assert got.seen.split == split, shares
+        assert (got.order.kind is Kind.NOTHING) == (split is not None)
+    known = replace(LINE, splits=frozenset({(TODAY, Decimal(10))}))
+    before = replace(was, day=BEFORE[-1])
+    after = _look("10.8", was=before, held=replace(HELD, shares=Decimal(100), cost=Decimal(9)),
+                  line=known, bars=())  # fmt: skip
+    assert after.seen.split == TODAY and after.mind.stop is None and not after.seen.doubt
+
+
+def test_a_low_between_two_looks_at_the_stop_he_was_told_is_found_with_its_time() -> None:
+    was = _look().after(delivered=True)
+    low = _at(TODAY, time(9, 1), "107", "107", "92", "107")
+    one = _look("107", [*_gapped(), low], was, minutes=3)
+    assert one.seen.low == (low.start, D(92))
+    assert one.news and any("a stop there would have sold" in w for _, w in one.events)
+    again = _look("107", [*_gapped(), low], one.after(delivered=True), minutes=6)
+    assert again.seen.low is None and not again.news
+    early = _at(TODAY, time(8, 59), "107", "107", "92", "107")
+    assert _look("107", [*_gapped(), early], was, minutes=3).seen.low is None  #: before he knew
+
+
+def test_a_dip_once_measured_keeps_the_trail_when_the_bars_are_unread() -> None:
+    was = _look().after(delivered=True)
+    one = _look("120", (), was, minutes=3)
+    assert one.mind.trails and one.mind.stop == Decimal("100.80")  #: 120 less 16%
+    assert "dip" not in one.troubles and one.seen.missing[0][0] == "dip"
+
+
+@pytest.mark.parametrize(("minutes", "told"), [(-40, False), (0, True)])
+def test_a_day_with_no_bars_is_named_only_after_half_an_hour_of_trading(
+    minutes: int, told: bool
+) -> None:
+    one = _look("100", _sessions(), minutes=minutes)
+    assert ("gap" in one.troubles) == told
+    assert "dip" in _look("100", _sessions(BEFORE[-4:])).troubles
+    assert "not a line" in _look("100", line=None).troubles["dip"]
+
+
+def test_his_day_begins_at_0740_uk_and_a_weekend_is_its_friday() -> None:
+    assert session(datetime(2026, 12, 21, 7, 39, tzinfo=UTC)) == date(2026, 12, 18)
+    assert session(datetime(2026, 12, 21, 7, 41, tzinfo=UTC)) == TODAY
+    assert session(datetime(2026, 12, 20, 12, 0, tzinfo=UTC)) == date(2026, 12, 18)
+
+
+def test_one_bad_print_is_no_split_no_gap_and_no_touch_of_his_stop() -> None:
+    odd = _at(TODAY, time(8, 30), "0.5", "0.5", "0.5", "0.5")
+    after = _at(TODAY, time(8, 31), "106", "106", "106", "106")
+    one = _look(bars=[*_gapped(), odd, after])
+    assert one.order == _look().order and not one.seen.doubt
