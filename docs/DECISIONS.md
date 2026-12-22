@@ -3765,7 +3765,7 @@ Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily f
 Check: tests/unit/test_lab_judge_rates.py::test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red
 
 ## 2026-12-22 - One book of requirements, docs/NORTH_STAR.md; every other list is history (RB-574)
-His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" So the fixed document set gains this one file (ALLOWED_DOCS).
+His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" And, the draft before him, about 13:12: "i agree to the requirements." So the fixed document set gains this one file (ALLOWED_DOCS).
 Every old id has a home there, or his words that dropped it. Its A-GATE (line G2) replaces AG-01 to AG-06 above.
 Check: tests/guards/test_requirements.py::test_every_old_id_has_one_home_in_the_book
 Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside_the_book
