@@ -146,6 +146,7 @@ def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_
     read = judge_rung_market.at_own_risk(late, closes[h.warm - 2 :])[0]
     assert judge_rung_market.earns(read, {"left": 2.0}), "read late, it would stand"
     assert not judge_rung_market.stands_holdings(h.own_book()[0], closes, {"left": 2.0})
+    assert not judge_rung_market.holdings(h, {"left": 2.0})
     figure = judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0]
     assert figure is not None and figure < 2.0
 
