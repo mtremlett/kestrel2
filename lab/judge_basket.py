@@ -32,7 +32,7 @@ APART_A_MONTH = 0.03  #: the most their returns may differ in the worst month
 
 #: A day whose close is the line's price in dollars, though the line is quoted in pounds, as the
 #: archive gives seven of XMWX's: off its neighbours' middle by the day's rate, within NEAR.
-AROUND, NEAR, STEP = 5, Decimal("0.05"), Decimal("1.15")
+AROUND, NEAR, STEP = 5, Decimal("0.05"), Decimal("1.06")
 
 #: SMEA's units in the archive, each day set against the issuer's NAV in euros (ishares.com, read
 #: 21 December 2026) and the ECB's pound rate: a hundredth of its pounds up to 24 November 2023
@@ -40,6 +40,7 @@ AROUND, NEAR, STEP = 5, Decimal("0.05"), Decimal("1.15")
 #: on 24 October 2025; else pounds (90.29 beside 90.33). Before 5 August 2011 the three are mixed.
 SMEA_FROM, HUNDREDTH_TO = date(2011, 8, 5), date(2023, 11, 24)
 EUROS = ((date(2023, 11, 27), date(2024, 4, 24)), (date(2025, 10, 24), date(2025, 10, 24)))
+EURO_STEP = Decimal("1.13")  #: a euro day stands 1.15 to 1.20 times its neighbours in pounds
 ISA_UNCONFIRMED = frozenset({"SJPA", "CCAU"})  #: no issuer's page seen to say so: no ticket yet
 
 #: Each index's market value in millions of dollars in MSCI's factsheets of 30 November 2026
@@ -80,12 +81,16 @@ class Fit:
         return f"{self.days} days both hold: {near} {fits} {worst}"
 
 
+def _off(held: Sequence[Bar]) -> dict[date, Decimal]:
+    """Each day's close over the middle of its neighbours'."""
+    near = (held[max(0, n - AROUND) : n + AROUND + 1] for n in range(len(held)))
+    return {b.day: b.close / median(o.close for o in by) for b, by in zip(held, near, strict=True)}
+
+
 def dollar_days(line: Line, held: Sequence[Bar], rates: Rates) -> tuple[date, ...]:
     """The days a line quoted in pounds is priced in dollars, by the rule above: to be left out as
     if its market were shut, never turned back by a guess."""
-    near = (held[max(0, n - AROUND) : n + AROUND + 1] for n in range(len(held)))
-    off = {b.day: b.close / median(o.close for o in by) for b, by in zip(held, near, strict=True)}
-    dear = {day: by for day, by in off.items() if by > STEP and line.currency == "GBP"}
+    dear = {day: by for day, by in _off(held).items() if by > STEP and line.currency == "GBP"}
     return tuple(
         day for day, by in dear.items() if day in rates and abs(by * rates[day] - 1) < NEAR
     )
@@ -93,15 +98,23 @@ def dollar_days(line: Line, held: Sequence[Bar], rates: Rates) -> tuple[date, ..
 
 def put_right(line: Line, held: Sequence[Bar]) -> Sequence[Bar]:
     """SMEA's bars in pounds by the record above, a day in euros left out; any other line's as they
-    are. The store keeps the raw ones; if they are ever restated, the change of scale refuses it."""
+    are. The store keeps the raw ones. Every raw close is first proved to stand on its recorded side
+    of one pound, and none since to jump as a euro day does: else refused, never turned."""
     if line.symbol != "SMEA":
         return held
-    return [
+    read = [b for b in held if b.day >= SMEA_FROM]
+    if moved := [b.day for b in read if (b.close < 1) != (b.day <= HUNDREDTH_TO)]:
+        raise Lacks(f"SMEA is no longer in its recorded units, first on {moved[0]}")
+    right = [
         Bar(b.day, b.open * by, b.high * by, b.low * by, b.close * by, b.volume)
-        for b in held
-        if b.day >= SMEA_FROM and not any(first <= b.day <= last for first, last in EUROS)
+        for b in read
+        if not any(first <= b.day <= last for first, last in EUROS)
         for by in (100 if b.day <= HUNDREDTH_TO else 1,)
     ]
+    late = [b for b in right if b.day > EUROS[0][1]]
+    if euros := [day for day, by in _off(late).items() if by > EURO_STEP]:
+        raise Lacks(f"SMEA may be in euros on {euros[0]}, a day not in its record")
+    return right
 
 
 def in_pounds(line: Line, held: Sequence[Bar], rates: Rates) -> dict[date, Decimal]:
@@ -138,7 +151,9 @@ def compare(mine: Mapping[date, Decimal], theirs: Mapping[date, Decimal]) -> Fit
 def _kept(pounds: Pounds, days: Sequence[date]) -> Iterator[tuple[list[Decimal], Decimal]]:
     """Each day's worth of each line held, and of them all: bought at the weights, kept as shares,
     put back at each reset. A line with no close that day keeps its last."""
-    now = [next(one[day] for day in days if day in one) for one in pounds]
+    if not days or any(min(one, default=date.max) > days[0] for one in pounds):
+        raise Lacks("a line of the basket has no price yet on its first day")
+    now = [one[max(day for day in one if day <= days[0])] for one in pounds]
     shares, month = [Decimal(0)] * len(now), 0
     for day in days:
         now = [one.get(day, last) for one, last in zip(pounds, now, strict=True)]

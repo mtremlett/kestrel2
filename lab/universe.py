@@ -539,7 +539,8 @@ def nightly(
     said = refresh(data / bars.LIVE, day, lines, ask, second)
     if whole:
         said += keep_scored_adjusted(data, day, whole)
-        keep(data / bars.LIVE, day, BASKET, ask)  #: a fault in one is said where it is judged
+        parked = keep(data / bars.LIVE, day, BASKET, ask)
+        said += f"; basket lines parked: {', '.join(ln.symbol for ln in parked)}" if parked else ""
     names = sorted(f"{line.venue}:{line.symbol}" for line in lines)
     finger = hashlib.sha256(" ".join(names).encode()).hexdigest()[:12]
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())

@@ -424,6 +424,27 @@ def test_a_pence_lines_dividend_is_taken_out_at_its_true_size() -> None:
     assert [bar.close / 5 for bar in paid] == [Decimal(x) for x in ("0.99", "0.99", "1", "1")]
 
 
+def test_the_baskets_lines_are_kept_each_night_and_one_the_archive_refuses_is_said(
+    tmp_path: Path,
+) -> None:
+    """RB-400: the four lines developed shares are held as, kept with the funds' dividends."""
+
+    def refuses(line: Line, day: date) -> tuple[Bar, ...]:
+        if line.symbol == "CCAU":
+            raise TimeoutError("the archive did not answer")
+        return _ask(line, day)
+
+    def whole(line: Line, day: date, since: date) -> tuple[Bar, ...]:
+        return _ask(line, day)
+
+    night = universe.nightly(tmp_path, DAY, (MMM,), refuses, whole=whole)
+    assert "; basket lines parked: CCAU" in night
+    night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=whole)
+    assert "basket" not in night
+    path = tmp_path / database.LIVE
+    assert all(database.daily(path, line) == _ask(line, DAY) for line in universe.BASKET)
+
+
 def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_traded(
     tmp_path: Path,
 ) -> None:

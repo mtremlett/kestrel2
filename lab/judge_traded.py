@@ -152,8 +152,11 @@ def _own(line: Line, door: Door, rates: Rates) -> Held:
     if line in universe.LONDON_PAYERS:
         try:
             twin = door(replace(line, symbol=line.symbol + TAG, adjusted=True))
-            bars = [bar for bar in twin if bar.day not in wrong] or traded
-        except ValueError:  #: not kept with dividends yet: as traded, and said
+            bars = [bar for bar in twin if bar.day not in wrong]
+        except ValueError:  #: not kept with dividends yet
+            bars = []
+        if not bars:  #: as traded, and said
+            bars = traded
             notes.append(f"{line.symbol}'s dividends not counted")
     run = universe_parts._history(tuple(bars), line)  #: the research list's rule
     if run.bars[-1].day != bars[-1].day:
@@ -180,7 +183,8 @@ def _basket_stands(held: Sequence[Held], door: Door, rates: Rates) -> str:
     if not fit.inside():
         raise Lacks(f"the basket may not stand for {BASKET_FOR.symbol}, {fit.words()}")
     named = "+".join(line.symbol for line in universe.BASKET)
-    return f"{BASKET_FOR.symbol} held as {named}, {fit.a_year:+.2%} a year from it"
+    held_as = f"{BASKET_FOR.symbol} held as {named} at November 2026's weights"
+    return f"{held_as}, {fit.a_year:+.2%} a year from it"
 
 
 def _held(kinds: Sequence[int], door: Door, rates: Rates) -> list[list[Held]]:
