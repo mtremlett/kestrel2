@@ -142,7 +142,7 @@ CARD_BLOCKS: Mapping[str, Spot] = {
     "averages_stacked": Spot(
         Kind.ENTRY,
         lambda n, middle, slow: _averages(False, _stacked, n, middle, slow),
-        {"n": _ANY, "middle": DAYS_RANGE, "slow": DAYS_RANGE},
+        {"n": _ANY, "middle": DAYS_RANGE, "slow": Param(int, 3, 400)},  #: each longer: 1, 2, 3
     ),
     "average_not_over": Spot(
         Kind.EXIT,
