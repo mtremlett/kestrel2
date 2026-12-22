@@ -128,7 +128,7 @@ CLIENT = CLIENTS["london"]  #: the read-only `why` and the London run
 ROOT, HEAD = tape.RUNS_HOME, ("at", "step", "real", "pretend", "it said")
 WHOLE = "the run"
 UNSOLD = "still held"  #: how a finding of an earlier run's shares ends
-SITS = "its sale unfilled: the line sits out this run"  #: a leftover of this market's own line
+SITS = " sat out: "  #: a leftover of this market's own line: it alone sits the run out, named
 LEFT_OVER = "an earlier run's order settled"  #: its row: what it left at the broker, cancelled
 ABOVE, WAITS = Decimal("1.05"), 30  #: a stop this far above the price paid; its seconds to sell
 Wait = Callable[[float], None]  #: what lets a second pass
@@ -356,7 +356,7 @@ def _plain(
 
 def _sat(aside: Sequence[str]) -> frozenset[str]:
     """The lines of this market sat out, each by its symbol."""
-    return frozenset(a.split(":")[0] for a in aside if a.endswith(SITS))
+    return frozenset(a.split(SITS)[0] for a in aside if SITS in a)
 
 
 def _told(
@@ -458,14 +458,14 @@ def _quiet(
     found, aside = _other(market, (*(clearance.check(root, now, door).found or ()), *_left(root)))
     out = [f for f in found if f.endswith(UNSOLD)]  #: its sale was sent: the line alone sits out
     found = [f for f in found if f not in out]
-    aside += [f"{f}, {SITS}" for f in out]
+    aside += [f"{f.replace(': ', SITS, 1)}, its sale unfilled" for f in out]
     return BARRED.format(market) + _not_quiet(found, settled) if found else "", settled, aside
 
 
 def _aside(aside: Sequence[str]) -> str:
     """What was named and left, for the run's line: this market's sat out, then the other's."""
-    out, away = [a for a in aside if a.endswith(SITS)], [a for a in aside if not a.endswith(SITS)]
-    said = f" Sat out: {'; '.join(out)}." * bool(out)
+    out, away = [a for a in aside if SITS in a], [a for a in aside if SITS not in a]
+    said = f" {'; '.join(out)}." * bool(out)
     return said + f" Left, on the other market's lines: {'; '.join(away)}." * bool(away)
 
 
