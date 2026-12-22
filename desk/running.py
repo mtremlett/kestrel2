@@ -4,26 +4,21 @@ alive asks for a step every few minutes. A step remembers nothing: what is done 
 records, what is not is done by the next, so a desk that died restarts by a step.
 
 What a step owes, in this order, and only of a gateway that says it is ready:
-- THE LEDGER brought up to date with the broker's fills, at each step while a market is open.
-- THE KILL SWITCH'S DRILL (`_drill`), once a day (UTC): no order goes on a day it failed.
-- THE DAY'S CHECK (clearance.check), from the hour he wakes, before each round and record.
-  What it names is put right (`recover`) and checked again; not clean, no order goes.
-- THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades, on the bars
-  saved before today; the send path asks the broker of every order first, so a round begun
-  twice sends nothing twice. A store fault in one market's round is told after the others.
-- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own, by the same check and gate;
-  with ZOO_ON the zoo's rules too, one share each: a MACHINERY TEST, NOT EVIDENCE (CANON B6).
-- THE DAY'S RECORD (day.publish), once every market that traded has its closes kept
-  (keeper.HELD) and the price store has readied the day; a missed session gets its own first.
-- HIS MESSAGES (desk/running_say.py), last: no trading waits on one, and one not taken fails
-  no step.
+- THE LEDGER takes the broker's fills; THE KILL SWITCH'S DRILL (`_drill`) runs once a day.
+- THE DAY'S CHECK (clearance.check) before each round, put right by `recover`: unclean, no order.
+- THE DAY'S ORDERS (desk/rounds.py), a round for each venue while it trades; the send path asks
+  the broker of every order first, so a round begun twice sends nothing twice. THE INTRADAY
+  ROUNDS (desk/bar_rounds.py) follow; ZOO_ON adds the zoo's: a MACHINERY TEST, NOT EVIDENCE.
+- THE DAY'S RECORD (day.publish), once each market that traded has its closes kept.
+- HIS MESSAGES (desk/running_say.py), last: no trading waits on one, none untaken fails a step.
 """
 
 from __future__ import annotations
 
 import sqlite3
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -169,10 +164,11 @@ def _listed(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
     return listing.kept(desk.root, now, TRADED, desk.door)
 
 
-def _listed_or_flat(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
-    """The listings; if they cannot be read, go flat's halt is still called, nothing is sold."""
+@contextmanager
+def _or_flat(desk: Desk, now: datetime) -> Iterator[None]:
+    """A read the step needs before go flat; if it fails, the halt is still called, nothing sold."""
     try:
-        return _listed(desk, now)
+        yield
     except Exception:  #: the fault is the step's own, raised once the halt stands
         goflat.step(desk.root, _paper(desk, {}, now), desk.room, now, sell=False)
         raise
@@ -193,7 +189,8 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     """What a step owes of a ready gateway, in the module's order; the paper account is asked
     only when something is owed. Each round and record has the check before it, the drill first."""
     root = desk.root
-    due, owed = rounds._pending(root, now, seen), _owed(desk, now)
+    with _or_flat(desk, now):
+        due, owed = rounds._pending(root, now, seen), _owed(desk, now)
     last = clearance.checks(root)[-1:]
     checked = bool(last) and last[0].at.date() == now.date() and last[0].found is not None
     checked = checked and not unrested(root, last[0])  #: a line left under no stop: tried again
@@ -203,7 +200,9 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     check = bool(due or owed or live or again) or (awake and not checked)
     if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
         return
-    broker = _paper(desk, listings := _listed_or_flat(desk, now), now)
+    with _or_flat(desk, now):
+        listings = _listed(desk, now)
+    broker = _paper(desk, listings, now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:

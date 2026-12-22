@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
-from lab import judge_counted, search_door
+from lab import history_bars, judge_board, judge_counted, search_door
 from lab.judge_board import Refused
+from lab.judge_kept import Store
 
 ROWS_FILE = Path(
     "judge", "search_run.jsonl"
@@ -75,3 +77,12 @@ def run(ask: Callable[[str], tuple[str, ...]], data: Path) -> tuple[Row, ...]:
     with path.open("a", encoding="utf-8") as out:
         out.writelines(json.dumps(row._asdict()) + "\n" for row in rows)
     return tuple(rows)
+
+
+def main(data: Path, judged: date) -> tuple[Row, ...]:
+    """The one run on the store's prices under `data`: the board's own command is asked for each
+    rule by name with the day judged, each final answer kept under `data` as the board keeps it."""
+    bars, store = history_bars.reader(data), Store(data / "judge_kept")
+    return run(
+        lambda name: judge_board.command(bars, judged, store=store, only=name, keep=data), data
+    )

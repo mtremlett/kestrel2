@@ -3,6 +3,7 @@ the round ends well, and each message goes once when the door is back (RB-470)."
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -250,13 +251,16 @@ def test_a_message_held_since_its_call_was_cut_never_holds_back_the_hours_profit
     assert _told(post) == ["the profit"]
 
 
+@pytest.mark.parametrize(
+    "broken", ["not the record\n", f"at,what,words\n{'x' * 200_000}\n"], ids=["torn", "too long"]
+)
 def test_a_note_record_that_cannot_be_read_holds_back_no_word_of_the_crash_watch(
-    tmp_path: Path,
+    broken: str, tmp_path: Path
 ) -> None:
     desk, post = _desk(tmp_path)
-    (tmp_path / "running.csv").write_text("not the record\n", encoding="utf-8")
+    (tmp_path / "running.csv").write_text(broken, encoding="utf-8")
     messenger.ask(tmp_path, MON - timedelta(days=1), {"unclean x": "old", "watch old": "old"})
-    with pytest.raises(ValueError, match="not the record"):
+    with pytest.raises((ValueError, csv.Error), match="not the record|field larger"):
         running._say(desk, MON, READY, {"watch now": "a crash"})
     told = _told(post)
     assert told[0] == "a crash" and any(words.startswith("🌅") for words in told)

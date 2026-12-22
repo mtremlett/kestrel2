@@ -92,7 +92,7 @@ def test_every_rule_written_in_the_code_is_judged_or_refused_with_its_reason() -
     assert set(PORTS.values()) <= set(listed)
     assert set(listed) == set(judge_listing.written())
     judged = {name for name, one in listed.items() if one.lacks is None}
-    assert judged == set(jb.askable())
+    assert judged == set(jb.rules())
     for name in set(listed) - judged:
         assert listed[name].why and listed[name].lacks in judge_listing.FED_BY
         if listed[name].lacks is not Lacks.FROZEN:
@@ -107,7 +107,7 @@ def test_a_rule_neither_judged_nor_refused_stops_the_listing_by_name(
     """One nobody knows, and one the funds feed that the board leaves out of what it takes."""
     with pytest.raises(ValueError, match="stray_rule: neither judged"):
         judge_listing.listing(["stray_rule", "ema_cross"])
-    monkeypatch.setattr(jb, "askable", lambda: ("trend blend",))
+    monkeypatch.setattr(jb, "rules", lambda: ("trend blend",))
     with pytest.raises(ValueError, match="ema_cross: neither judged"):
         judge_listing.listing(["ema_cross", "trend blend"])
 
@@ -132,8 +132,8 @@ def test_each_of_grimess_ten_is_taken_and_counted_as_a_try_and_no_refused_rule_i
     """The ten were not in the count before; the eight and the book's rules were, so the count
     grows by the ten and by nothing else."""
     counted = {one.rule for one in judge_catalogue_tries.tried()}
-    assert set(GRIMES) <= counted and set(GRIMES) <= set(jb.askable())
-    assert set(jb.askable()) <= counted
+    assert set(GRIMES) <= counted and set(GRIMES) <= set(jb.rules())
+    assert set(jb.rules()) <= counted
     assert not counted & {"ema_9_21", "zoo_gap_fade_5m", "opening_range_breakout"}
 
 

@@ -6,6 +6,7 @@ waits an hour (messenger.send). Alarms of days gone by, never taken, go as one l
 
 from __future__ import annotations
 
+import csv
 import sqlite3
 from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
@@ -86,7 +87,7 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     kept: Sequence[Note] | None = None
     try:
         kept = notes(root)
-    except (OSError, ValueError) as unread:  #: raised once the rest is told
+    except (OSError, ValueError, csv.Error) as unread:  #: raised once the rest is told
         faults.append(unread)
     watched, did = _owed(root, now, owed or {}, post, kept)
     late = {n.what for n in kept or () if n.what.startswith(WAITED) and n.at.date() == now.date()}
