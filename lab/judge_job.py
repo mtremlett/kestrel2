@@ -21,9 +21,10 @@ def run(
     place. Handed `names`, those alone are judged in that order, each with its figure on the
     traded lines, as `python -m lab.judge_board <name>` says it, in one start: each fund read from
     the store once and the pound table made once, whatever the names. A rule the board refuses is
-    one line naming it and why; any other fault stays loud."""
+    one line naming it and why; any other fault stays loud. The last year is sealed: this job
+    never reads it."""
     door()
-    bars, store = _once(history_bars.reader(data)), Store(data / "judge_kept")
+    bars, store = _once(history_bars.reader(data, sealed=True)), Store(data / "judge_kept")
     if names is None:
         rows = jb.command(bars, judged, store=store, keep=data)
         return rows + _each(sorted(rulebook.specs()), bars, judged, store, data, lambda _n, r: r)
