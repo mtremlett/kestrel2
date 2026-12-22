@@ -94,9 +94,10 @@ class Life:
 
     def acts(self) -> None:
         r = self.r
-        sold = sum((n for x, n in self.stops if x >= self.price), D(0))
-        self.shares = max(self.shares - sold, D(0))
-        self.stops = tuple(x for x in self.stops if x[0] < self.price)
+        if r.random() > 0.1:  #: one in ten is still to sell as he is looked at
+            sold = sum((n for x, n in self.stops if x >= self.price), D(0))
+            self.shares = max(self.shares - sold, D(0))
+            self.stops = tuple(x for x in self.stops if x[0] < self.price)
         if r.random() < 0.02 and not self.limits:  #: he asks for a sale at a limit of his own
             self.limits = ((self.price * 2, self.shares * D("0.4")),)
         more = self.shares * D(r.choice(("0.2", "1", "3")))
@@ -153,7 +154,8 @@ def _check(one: One, life: Life) -> None:
     assert not re.search(r"£0\.0+(?!\d)|\b0\.0+p", words + below), words + below
     assert o.kind is not Kind.ALL or WITHDRAWN not in below
     assert "NOTHING" not in words or now.stop and "NO STOP" not in below, words + below
-    _stops_named(one, words)
+    _stops_named(one)
+    _followed(one, words)
     if was and was.stop and s.price > was.stop and was.split == now.split:
         assert now.stop and now.stop >= was.stop  #: no buy takes away a stop he knows
     assert one.news or phone and set(one.troubles) <= set(phone.troubles)  #: nothing in silence
@@ -170,18 +172,60 @@ def _check(one: One, life: Life) -> None:
             _still_true(one, phone)
 
 
-def _stops_named(one: One, words: str) -> None:
-    """Never a lower stop than his own; a stop cancelled is always a stop to set again."""
+def _stops_named(one: One) -> None:
+    """Never a lower stop than his own."""
     s, o = one.seen, one.order
     own = max((at for at, _ in s.stops or () if at < s.price), default=D(0))
     if o.kind is Kind.SET:
         assert o.level and (s.stops is None or bare(s, o.level))
     elif o.kind in SELLS[1:]:
         assert (o.level or 0) >= own
-        stays = sum((n for at, n in s.stops or () if at >= (o.level or 0)), D(0))
-        whole = stays + o.shares >= s.held.shares * D("0.99")  #: what he has covers what is left
-        assert o.cancel == () and whole or "set a new stop" in words, words
         assert o.kind is Kind.HALF or (o.kind is Kind.THIRD) == (o.shares <= one.mind.base / 2)
+
+
+def _followed(one: One, words: str) -> None:
+    """THE APP: it takes no order on a share that a pending stop or limit holds. Each step of the
+    words is done as it stands there; the app never refuses, and the end is what was decided."""
+    s, o = one.seen, one.order
+    if o.kind in (Kind.LOOK, Kind.NOTHING):
+        return
+    limits = " and ".join(shown(at, s.held.unit) for at in o.limits)
+    assert not limits or f"If the app refuses, cancel your order to sell at {limits}," in words
+    held, sold, near = s.held.shares, D(0), D("0.0002")
+    stops = [] if s.stops is None else list(s.stops)
+    waits = D(0) if o.limits else sum((n for _, n in s.limits), D(0))
+    assert s.stops is not None or "cancel any stop order" in words or "cancel the old one" in words
+    first = "look in the app" in words
+    assert first or o.kind is Kind.SET or not any(at >= s.price for at, _ in stops)
+    head, *steps = re.split(r"; \d\) |: 1\) |: (?=sell|set|cancel)", words.split(". If the app")[0])
+    for step in steps if o.kind in SELLS or len(steps) > 1 else ["set the new one"]:
+        free = held - sold - sum((n for _, n in stops), D(0)) - waits
+        if step.startswith("look in the app") or "cancel any stop order" in step:
+            pass  #: what it finds there is nothing sold; stops unread are none here
+        elif "cancel" in step:
+            gone = set(re.split(r" and ", step.split(" at ")[1]))
+            assert gone <= {shown(at, s.held.unit) for at, _ in stops}, words
+            stops = [x for x in stops if shown(x[0], s.held.unit) not in gone]
+        elif "set " in step:
+            n = o.shares if "new one" in step else D(_number(r"the ([\d.]+) share", step))
+            assert n <= free + near and (o.level is None or shown(o.level, s.held.unit) in words)
+            stops.append((o.level or s.price, n))
+        elif "sell" in step:
+            n = held if o.kind is Kind.ALL else D(_number(r"sell ([\d.]+) share", step))
+            assert n <= free + near, words
+            sold += n
+    assert abs(sold - (o.shares if o.kind in SELLS else 0)) <= near, words
+    safe = sum((n for at, n in stops if at * (1 + STEP) > (o.level or 0)), D(0))
+    assert o.kind is Kind.SET and s.stops is None or safe >= (held - sold) * D("0.99") - near, words
+    part = D(_number(r"([\d.]+) of your", head)) if "of your" in head else held
+    assert abs(part - o.shares) <= near, words
+
+
+def _number(what: str, step: str) -> str:
+    """The shares a step names; under a ten-thousandth none is written."""
+    found = re.search(what, step)
+    assert found or "under 0.0001" in step, step
+    return found[1] if found else "0"
 
 
 def _due(one: One, life: Life) -> None:
@@ -210,10 +254,11 @@ def _agreed(one: One, life: Life, plan: Plan) -> None:
     s, was, now = one.seen, one.was, one.mind
     top = max(life.peak, D(0) if life.bought else life.high)  #: a high from before a buy is gone
     hits = sum(top >= tp for tp in plan.tps)
-    level = tick(max(life.swing(), (life.first, life.cost, *plan.tps)[hits]), s.held.unit) or D(0)
+    raw = max(life.swing(), (life.first, life.cost, *plan.tps)[hits])
+    level = tick(raw, s.held.unit) or D(0)
     low = tick(life.swing(), s.held.unit) or D(0)  #: without the lift of the take-profits
     if not (now.out or now.ended):
-        room = level * (1 + STEP) <= s.price
+        room = raw * (1 + STEP) <= s.price
         assert now.stop in (level, was and was.stop) or not room and now.stop in (None, low)
         assert not room or (now.stop or 0) * (1 + STEP) >= level
         assert now.stop or low * (1 + STEP) > s.price  #: a stop that can be watched is
@@ -249,7 +294,7 @@ def _not_undone(one: One, phone: One) -> None:
         assert one.events or s.doubt  #: a call to sell never ends in silence
     if o.kind is p.kind and p.cancel and not (o.cancel is None or o.cancel or o.limits):
         #: Half way: the step left is named.
-        assert one.news and "cancel" not in utter(one)
+        assert one.news and "cancel" not in utter(one).split("sell ")[0]
 
 
 def _still_true(one: One, phone: One) -> None:  #: with no word, the last still holds
