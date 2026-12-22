@@ -126,13 +126,12 @@ def alarms(
                 said.append(f"NEW: {key} ({now}, world {w})")
             elif w in own and now >= 2 * was:
                 said.append(f"DOUBLED: {key} (was {was}, now {now}, world {w})")
-        rest = sum(c for w, c in f.by_world.items() if w not in own) if f.by_world else f.count
-        if not rest:
-            continue
+        if f.by_world and all(w in own for w in f.by_world):
+            continue  # every world had its own night: nothing is left to set beside a whole one
         if last == 0:
-            said.append(f"NEW: {key} ({rest}, {world})")
-        elif rest >= 2 * last:
-            said.append(f"DOUBLED: {key} (was {last}, now {rest}, {world})")
+            said.append(f"NEW: {key} ({f.count}, {world})")
+        elif f.count >= 2 * last:
+            said.append(f"DOUBLED: {key} (was {last}, now {f.count}, {world})")
     return tuple(said)
 
 

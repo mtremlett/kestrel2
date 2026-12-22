@@ -390,3 +390,16 @@ def test_a_row_new_to_a_world_its_own_last_night_ran_clean_is_said_new() -> None
     assert any(
         s.startswith(f"NEW: {key}") for s in simcity_night.alarms(new, 20, [clean], "range(0, 20)")
     )
+
+
+def test_worlds_no_night_of_their_own_ran_are_set_beside_the_whole_board_of_an_older_night() -> (
+    None
+):
+    key = "book not the broker's, PARTIAL"
+    whole = simcity_night.Past("2026-12-19T22:38", 40, "RED", {key: 3}, "range(0, 40)", None)
+    half = simcity_night.Past(
+        "2026-12-21T00:51", 20, "RED", {key: 2}, "range(0, 20)", None, {key: {3: 2}}
+    )
+    now = {key: simcity_night.Finding(7, 3, {3: 2, 25: 5})}  # 7 against the whole 3
+    said = simcity_night.alarms(now, 40, [whole, half], "range(0, 40)")
+    assert any(s.startswith(f"DOUBLED: {key}") for s in said)

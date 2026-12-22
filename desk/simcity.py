@@ -449,7 +449,7 @@ def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[
     """EVERY FINDING OF THE NIGHT AS A ROW, with its count and first world: each promise broken
     (in worlds), the days the book was not the broker's by what was done that day, the days left
     unlived at the world's end and the lines left out."""
-    seen = {f"promise: {words}": (len(w), w[0], dict.fromkeys(w, 1)) for words, w in broke.items()}
+    seen = {f"promise: {words}": (len(w), w[0], dict(Counter(w))) for words, w in broke.items()}
     for life in lives:
         found = [f"unlived: {s}" for s in life.owing] + [f"left out: {s}" for s in life.left]
         found += ["the desk stops on no day"] * bool(life.stopped)
