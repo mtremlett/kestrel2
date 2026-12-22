@@ -4,18 +4,22 @@ desk.t212_track, and Wilder's RSI(14) and Lambert's CCI(20) read on its 5-minute
 1-hour, 4-hour and daily bars from the price store. He is sent one Telegram, through the desk's
 one door (desk.messenger), for each thing NEW since the last look: a fill (a holding new, changed
 or gone), a price at or under its stop, a take-profit reached, an RSI or CCI entering oversold or
-overbought. A state that holds is not told again until it has cleared. Plain code, no model, and
-no order path: what it reads is told to him and never fed to a trading decision."""
+overbought. A state that holds is not told again until it has cleared. Every
+message says how old its price is (his 22 Dec), and looks that keep failing are told too. Plain
+code, no model, and no order path: what it reads is told to him and never fed to a trading
+decision."""
 
 from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import bars, messenger, t212
 from desk.lines import POLLED_LINES, Line
@@ -23,6 +27,7 @@ from desk.spans import FIVE, SPANS, Five, Timed
 from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
 from desk.t212_track import Holding, Plan, live, plans, shown, state
+from desk.t212_words import dated
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -35,6 +40,9 @@ SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a 
 BARS_BACK = (
     2000  #: bars of a span read back, enough for both indicators across weekends and holidays
 )
+MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
+UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
+FAILING, FAILS = "failing.json", 3  #: looks failed in a row before he is told
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
 
@@ -78,6 +86,8 @@ def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[P
     if stored == "daily":
         return bars.daily(path, line)[-BARS_BACK:]
     since = now - timedelta(seconds=SPANS[stored].seconds * BARS_BACK)
+    if stored == MINUTE:
+        since = now - MINUTES_BACK
     if stored == FIVE:
         return bars.five(path, line, since, now)
     return bars.timed(path, line, stored, since, now)
@@ -129,7 +139,7 @@ def crossings(p: Plan, price: Decimal, line: Line, read: Reader, at: datetime) -
     for name, stored in TIMEFRAMES:
         try:
             seen, why = read(line, stored), ""
-        except (LookupError, OSError) as err:  # reason: one span unread is told, the rest go on
+        except UNREAD as err:  # reason: one span unread is told, the rest go on
             seen, why = (), str(err)
         last = seen[-1] if seen else None
         when = last.day if isinstance(last, Bar) else last.start.date() if last else None
@@ -158,6 +168,66 @@ def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
     return told
 
 
+def ages(
+    held: Sequence[Holding], lines: Mapping[str, Line], read: Reader, at: datetime
+) -> dict[str, tuple[str, str]]:
+    """How old each holding's price is, by ISIN: the head and the last line of its messages."""
+    out = {}
+    for h in held:
+        line, seen = lines.get(h.isin), []
+        try:
+            seen = [b for b in read(line, MINUTE) if isinstance(b, Timed)] if line else []
+        except UNREAD as err:  # reason: told to him as an age not known
+            sys.stdout.write(f"{h.ticker}: one-minute bars not read: {err}\n")
+        out[h.isin] = dated(line, seen, h.unit, at)
+    return out
+
+
+def _aged(key: str, words: str, aged: Mapping[str, tuple[str, str]]) -> str:
+    """A state's words with how old its price is: first when LATE, and in full on the last line."""
+    late, age = aged.get(key.split()[0], ("", ""))
+    return f"{late}{words}\n{age}" if age else words
+
+
+def tell(
+    folder: Path,
+    messages: Iterable[tuple[str, str, str]],
+    post: messenger.Post,
+    at: datetime,
+) -> tuple[int, list[str]]:
+    """Each (key, name, words) through the one door: how many went, and the keys it refused."""
+    sent, refused = 0, []
+    for key, name, words in messages:
+        try:
+            messenger.send(folder, at, name, words, post)
+            sent += 1
+        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
+            refused.append(key)
+            sys.stdout.write(f"{key}: {err}\n")
+    return sent, refused
+
+
+def _kept(path: Path) -> dict[str, Any]:
+    """A JSON file of the watch's own, empty before its first look, or when it cannot be read: then
+    every state is told anew, never none."""
+    if not path.is_file():
+        return {}
+    try:
+        found: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))  # bounded: few states
+    except ValueError as err:  # reason: said here, and he is told every state again
+        sys.stdout.write(f"{path.name} not read, begun again: {err}\n")
+        return {}
+    return found
+
+
+def _keep(path: Path, what: Mapping[str, Any]) -> None:
+    """A JSON file of the watch's own, put in place whole: a look cut short leaves the last."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = path.with_suffix(".new")
+    fresh.write_text(json.dumps(what, indent=1, default=str), encoding="utf-8")
+    fresh.replace(path)
+
+
 def watch(
     folder: Path,
     client: t212.Client,
@@ -173,22 +243,19 @@ def watch(
     could not be planned (each told in its fill), so the command exits 1 on any."""
     held, now = live(client)
     made = plans(held, lines, daily)
-    kept = folder / "last.json"
-    text = kept.read_text(encoding="utf-8") if kept.is_file() else "{}"  # bounded: a few states
-    was = json.loads(text)
+    was = _kept(folder / "last.json")
     is_ = states(held, made, now, lines, read, at)
-    sent = 0
-    for key, words in new(was, is_).items():
-        try:
-            messenger.send(folder, at, f"t212 {key} {at:%Y%m%d%H%M}", words, post)
-            sent += 1
-        except messenger.Undelivered as err:  # reason: told again at the next look, never lost
-            if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
-                is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
-            is_.pop(key, None)
-            sys.stdout.write(f"{key}: {err}\n")
-    folder.mkdir(parents=True, exist_ok=True)
-    kept.write_text(json.dumps(is_, indent=1), encoding="utf-8")  #: its one writer and reader
+    aged = ages(held, lines, read, at)
+    states_ = [
+        (key, f"t212 {key} {at:%Y%m%d%H%M}", _aged(key, words, aged))
+        for key, words in new(was, is_).items()
+    ]
+    sent, refused = tell(folder, states_, post, at)
+    for key in refused:
+        if key.endswith(" gone"):  #: the holding is kept as held, so its going is told again
+            is_[key.removesuffix(" gone")] = was[key.removesuffix(" gone")]
+        is_.pop(key, None)
+    _keep(folder / "last.json", is_)
     unplanned = sum(isinstance(p, str) for p in made)
     sys.stdout.write(
         f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"
@@ -196,24 +263,66 @@ def watch(
     return unplanned
 
 
+def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
+    """A look counts as failed until it ends well, so one killed at its time limit counts too. After
+    FAILS in a row he is told, once an hour, that no signal is coming: silence is never calm."""
+    was = _kept(folder / FAILING)
+    count = int(was.get("count", 0))
+    why = str(was.get("why", "")) or "it did not end"
+    _keep(folder / FAILING, {"count": count + 1, "why": "", "back": was.get("back", False)})
+    if count >= FAILS:
+        words = (
+            f"T212 WATCH FAILED {count} looks running, so NO signal is reaching you: watch your"
+            f" stops in the app. The last one: {why}"
+        )
+        name = f"t212 watch failed {at:%Y%m%d%H}"
+        tell(folder, [("watch failed", name, words)], post, at)
+
+
+def ended(folder: Path, post: messenger.Post, at: datetime) -> None:
+    """The look begun ended well; after an alarm he is told that signals are back, and is told
+    again at the next good look when that was not delivered."""
+    was, refused = _kept(folder / FAILING), list[str]()
+    if int(was.get("count", 0)) > FAILS or was.get("back"):
+        words = "T212 WATCH BACK: your account is read again and signals reach you"
+        back = ("watch back", f"t212 watch back {at:%Y%m%d%H%M}", words)
+        refused = tell(folder, [back], post, at)[1]
+    _keep(folder / FAILING, {"count": 0, "back": bool(refused)})
+
+
+def failed(folder: Path, why: str) -> None:
+    """Why the look begun did not end well."""
+    _keep(folder / FAILING, {**_kept(folder / FAILING), "why": why})
+
+
 def main(home: Path, env: Mapping[str, str]) -> int:
     """THE COMMAND, `python -m desk.t212_watch`, run every few minutes by his scheduled task."""
-    client = t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE))
-    now = datetime.now(UTC)
+    now, folder, post = datetime.now(UTC), home / WATCH_HOME, messenger.telegram(env)
     lines = {ln.isin: ln for ln in POLLED_LINES if ln.isin}
-    post = messenger.telegram(env)
-    return int(
-        watch(
-            home / WATCH_HOME,
-            client,
+    begun(folder, post, now)
+    try:
+        unplanned = watch(
+            folder,
+            t212.Client(t212.Side.LIVE, t212.keys(env, home / t212.KEY_FILE)),
             lines,
             lambda ln, span: store_bars(home, ln, span, now),
-            lambda ln: bars.daily(home / bars.LIVE, ln),
+            lambda ln: daily_bars(home, ln),
             post,
             now,
         )
-        > 0
-    )
+    except (t212.Refused, ValueError, *UNREAD) as err:
+        failed(folder, str(err))
+        raise
+    ended(folder, post, now)
+    return int(unplanned > 0)
+
+
+def daily_bars(home: Path, line: Line) -> Sequence[Bar]:
+    """A line's daily bars; a store that cannot be read is that line's fault alone, by name."""
+    try:
+        return bars.daily(home / bars.LIVE, line)
+    except UNREAD as err:
+        raise ValueError(f"its daily bars not read: {err}") from None
 
 
 if __name__ == "__main__":
