@@ -5,7 +5,7 @@
  "reds": {"2026-12-11": "A true gap, not a unit fault: the one second source is 2.5% above the store's close of 2MU, over the 2% mark, and above the day's whole range as the broker gave it. A thinly traded leveraged line. Buying would have halted that morning; which close is right is not settled, and #6484 names it too."}
 },
 "the order test": {
- "code": "550ed71adfa9324d",
+ "code": "337ae5b71fb264e7",
  "answers": {"2026-11-23": "GREEN", "2026-11-24": "GREEN", "2026-11-25": "GREEN", "2026-11-26": "RED", "2026-11-27": "RED", "2026-11-30": "RED", "2026-12-01": "GREEN", "2026-12-02": "GREEN", "2026-12-03": "GREEN", "2026-12-04": "GREEN", "2026-12-07": "RED", "2026-12-08": "GREEN", "2026-12-09": "GREEN", "2026-12-10": "GREEN", "2026-12-11": "GREEN", "2026-12-14": "GREEN", "2026-12-15": "GREEN", "2026-12-16": "GREEN", "2026-12-17": "GREEN", "2026-12-18": "GREEN"},
  "reds": {"2026-11-26": "True: New York was shut and London's 23 runs each answered 'nothing done', so no order was tested that day.", "2026-11-27": "True: the order test's kill switch was on, then its account was not quiet, then his 14:20 'Stop paper rounds' held it; every run was not begun.", "2026-11-30": "True: all 53 runs in market hours were not begun, the paper account not being quiet, so no order was tested.", "2026-12-07": "True: every run in market hours was not begun or timed out, an order not the desk's own resting at the broker, so no order was tested."}
 },

@@ -320,7 +320,8 @@ def _tested(root: Path, today: date) -> str:
     or since, read from its tapes' names (trades-<market>-<day>-<hhmm>.csv). Else ValueError
     saying how old the newest is, or that there is none."""
     since = _last(today)
-    tapes = (root.parent / RECORD_HOMES["trades"]).glob("trades-*-*-*.csv")
+    runs = root.parent / RECORD_HOMES["trades"]
+    tapes = runs.glob("trades-*-*-*.csv")
     newest = max((p.stem.split("-")[2] for p in tapes), default="")
     if not newest:
         raise ValueError("there is no conformance run on record")
@@ -328,6 +329,10 @@ def _tested(root: Path, today: date) -> str:
     said = f"the newest conformance run is {(today - day).days} days old, of {day:%a %d %b}"
     if day < since:
         raise ValueError(f"{said}, none since {since:%a %d %b}")
+    if (runs / tape.LEDGER).exists() and not any(
+        s.clean and s.begun and s.begun.date() >= since for s in tape.streaks(runs).values()
+    ):
+        raise ValueError(f"{said}, but no run finished clean since {since:%a %d %b}")
     return said
 
 
