@@ -19,6 +19,7 @@ from desk.bars_read import within
 
 SECONDS = 30  #: wait per step
 DOOR_SECONDS = 5.0  #: the most a round waits on his doors, all its messages together
+SUMMARY_SECONDS = 20.0  #: the most the evening's summary email waits: the markets are shut
 P = ParamSpec("P")
 T = TypeVar("T")
 SMTP = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_TO")

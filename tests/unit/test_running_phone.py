@@ -20,8 +20,10 @@ from test_reports import END
 from test_running import ASKED, DIP, ENDED, FILL, MADE, MON, UNDER, _desk, _step, _told, fast_store
 
 from desk import (
+    bar_rounds,
     book,
     command,
+    conformance_tape,
     gateway,
     keeper,
     messenger,
@@ -265,3 +267,53 @@ def test_a_note_record_that_cannot_be_read_holds_back_no_word_of_the_crash_watch
     told = _told(post)
     assert told[0] == "a crash" and any(words.startswith("🌅") for words in told)
     assert not any("older" in words for words in told), "a line that missed the unread notes"
+
+
+@pytest.mark.parametrize("hung", [False, True])
+def test_an_hours_profit_his_phone_never_took_is_noted_counted_and_said_in_the_next_he_gets(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, hung: bool
+) -> None:
+    """The next hour's figure replaces a lost one, so the lost one is said, never dropped: in the
+    next hour's message, once; the last hour of a day in the evening message."""
+    desk, post = _desk(tmp_path)
+    monkeypatch.setattr(pnl, "told", Mock(return_value="the day so far"))
+    monkeypatch.setattr(conformance_tape, "told", lambda *_: "")
+    monkeypatch.setattr(bar_rounds, "zoo_hour", lambda *_, **__: "")
+    monkeypatch.setattr(gateway, "known", Mock(return_value=READY))
+    dead = replace(desk, post=Mock(side_effect=Undelivered("refused, 403: blocked")))
+    hour = timedelta(hours=1)
+    if hung:  # the door hung on another message of this very round: the hour's is not tried
+        cut = Mock(side_effect=messenger_parts.Unsure("may have arrived"))
+        with pytest.raises(messenger_parts.Unsure):
+            messenger.send(tmp_path, MON, "orders LSE x", "orders", cut)
+    for at in (MON, MON + FIVE, MON + hour):
+        command.hourly(dead, at)  # and nothing is raised: a sound round never fails for it
+    waits = [n.what for n in notes(tmp_path) if n.what.startswith("waited pnl")]
+    assert waits == ["waited pnl 2026-11-16 09", "waited pnl 2026-11-16 10"], "lost unsaid"
+    for at in (MON + 2 * hour, MON + 3 * hour):
+        command.hourly(desk, at)
+    lost = "📭 Profit messages your phone never confirmed: 09:00, 10:00 UK\n"
+    assert _told(post) == [f"{lost}the day so far", "the day so far"]
+    command.hourly(dead, MON.replace(hour=20, minute=50))
+    running._say(desk, MON.replace(hour=21, minute=6), READY)
+    (evening,) = [words for words in _told(post) if words.startswith("🌙")]
+    assert "📭 Profit messages your phone never confirmed: 20:00 UK\n" in evening
+    assert f"📭 Messages today that waited for your phone: {3 + hung}\n" in evening
+    command.hourly(desk, MON + timedelta(days=1))
+    assert _told(post)[-1] == "the day so far", "told lost twice"
+
+
+def test_a_hanging_phone_never_costs_the_summary_email_and_a_refused_one_is_noted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(running_say, "DOOR_SECONDS", 0.2)
+    desk, free, mail = _desk(tmp_path)[0], Event(), Mock()
+    evening = MON.replace(hour=21, minute=6)
+    refused = Mock(side_effect=Undelivered("the server refused it"))
+    for _ in range(2):
+        running._say(replace(desk, post=_hanging(free), mail=refused), evening, READY)
+    waits = [n for n in notes(tmp_path) if n.what == "waited summary"]
+    assert len(waits) == 1 and "the server refused it" in waits[0].words
+    running._say(replace(desk, post=_hanging(free), mail=mail), evening + FIVE, READY)
+    free.set()
+    assert mail.call_count == 1 and "summary evening 2026-11-16" in mail.call_args.args[0]

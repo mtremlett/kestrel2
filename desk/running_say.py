@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import csv
 import sqlite3
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
 from desk import gateway, messenger, rsi_alarm, venues
 from desk.gateway import Known, State
-from desk.messenger_parts import DOOR_SECONDS, Patience, Unsure
+from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, Unsure
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 
 Tell = Callable[[], object]  #: one message, sent when called
@@ -104,7 +104,6 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     if gateway.WAKES <= local.time() < messenger.SLEEPS:
         told.append(partial(messenger.remind, root, now, post))
     told += did
-    told += [partial(messenger.summary, root, now, patience(desk.mail))] if desk.mail else []
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
             tell()
@@ -114,18 +113,41 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         rsi_alarm.tell(root, desk.hot, now, post)
     except (OSError, ValueError, sqlite3.Error, messenger.Undelivered) as refused:  # a shut door
         _note(root, now, f"{TROUBLE} rsi alarm", f"the RSI alarms were not told: {refused}")
-    _raise_or_note(root, now, faults, late)
+    if desk.mail:
+        _mail_summary(root, now, desk.mail, faults)
+    _raise_or_note(root, now, faults)
 
 
-def _raise_or_note(
-    root: Path, now: datetime, faults: Sequence[Exception], late: Collection[str]
-) -> None:
+def _mail_summary(root: Path, now: datetime, mail: Mail, faults: list[Exception]) -> None:
+    """The daily summary email, in seconds of its own: a phone that hangs never costs it, and it
+    goes from the evening's hour, when no market is open. One refused is noted, once a day, and
+    goes at a later step."""
+    try:
+        messenger.summary(root, now, Patience(SUMMARY_SECONDS)(mail))
+    except messenger.Undelivered as refused:
+        _once(root, now, f"{WAITED} summary", f"the summary email waits: {refused}")
+    except (OSError, ValueError, sqlite3.Error) as fault:
+        faults.append(fault)
+
+
+def _once(root: Path, now: datetime, what: str, words: str) -> None:
+    """A note kept once a day under its name."""
+    if not any((n.what, n.at.date()) == (what, now.date()) for n in notes(root)):
+        _note(root, now, what, words)
+
+
+def note_waiting(root: Path, now: datetime, why: str) -> None:
+    """Each message asked for at this moment that no door took, noted by name once a day."""
+    for asked in (a for a in messenger.waiting(root) if a.at == now):
+        cut = "it may have arrived, its call cut short"
+        _once(root, now, f"{WAITED} {asked.name}", cut if asked.cut else why)
+
+
+def _raise_or_note(root: Path, now: datetime, faults: Sequence[Exception]) -> None:
     """A message that could not be made, or a door with no key, is an error raised. One his phone
-    did not take is none: each still waiting is noted by name, the day's first time (late)."""
+    did not take is none: each still waiting is noted by name, the day's first time."""
     for fault in faults:
         if not isinstance(fault, messenger.Undelivered) or messenger.UNSET in str(fault):
             raise fault
-    for asked in (a for a in messenger.waiting(root) if a.at == now):
-        if (what := f"{WAITED} {asked.name}") not in late:
-            why = f"sent at a later step: {faults[-1] if faults else 'his phone did not take it'}"
-            _note(root, now, what, "it may have arrived, its call cut short" if asked.cut else why)
+    why = f"sent at a later step: {faults[-1] if faults else 'his phone did not take it'}"
+    note_waiting(root, now, why)

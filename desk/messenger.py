@@ -87,6 +87,8 @@ MAIL_SECONDS = 3.0  #: the most the fallback email holds back the Telegram try a
 AGAIN = timedelta(hours=1)  #: how long a message that may have arrived is not sent again
 REPEAT = "🔁 Repeat, it may have reached you at {:%H:%M}: "
 UNSET = "his to set"  #: said of a door with no key: a fault of the desk's, not a lost message
+HOUR_WORD = "pnl"  #: the first word of each hour's profit message
+MISSED = "📭 Profit messages your phone never confirmed: {} UK\n"
 WAITED_LINE = "📭 Messages today that waited for your phone: {}\n"
 
 
@@ -400,29 +402,45 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
     )
     stale = "" if known else f"\n{STALE.format(known.words.rstrip('.'))}"
     fills = f"{_stopped(root, today)}🧾 Fills today{dealt or ': none'}\n{_lost(root, today)}"
-    waited = WAITED_LINE.format(late) if late else ""
+    waited = _missed(root, now) + (WAITED_LINE.format(late) if late else "")
     told = f"{opens}{stale}\n{fills}{_extras(root, today)}{waited}{_gate(root)}"
     told += f"\n{_state(root, today)}"
     return send(root, now, name, told, post)
 
 
+def _missed(root: Path, now: datetime, this: str = "") -> str:
+    """The hours whose profit message no door took and no message since has said so, but this
+    one: a new hour's figure replaces an old one's, so a lost one is said, never dropped."""
+    kinds = (HOUR_WORD, EVENING.name)
+    asked = [a for a in waiting(root) if a.name.split()[0] == HOUR_WORD and a.name != this]
+    said = max((d.at for d in deliveries(root) if d.name.split()[0] in kinds), default=None)
+    days = venues.uk_time(now).date()
+    lost = [venues.uk_time(a.at) for a in asked if said is None or a.at > said]
+    each = (f"{at:%H}:00" if at.date() == days else f"{at:%a %d %b %H}:00" for at in lost)
+    return MISSED.format(", ".join(each)) if lost else ""
+
+
 def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> Delivery | None:
-    """HIS HOURLY PROFIT AND LOSS (desk/pnl.py), once in each UK hour a venue of the desk's
+    """HIS HOUR_WORD PROFIT AND LOSS (desk/pnl.py), once in each UK hour a venue of the desk's
     trades, at the first asking; words is asked only for one not yet delivered, else None. A
     door that does not take it in a round's seconds, or hung on a message of this same round,
-    fails nothing: None, and it is asked again at the hour's next step."""
-    sound(now, "pnl", "pnl")
+    fails nothing: None, and it is asked again at the hour's next step. It waits on the record
+    either way; one its hour never delivered is said in the next message he gets (_missed)."""
+    sound(now, HOUR_WORD, HOUR_WORD)
     if not any(venues.open_at(v, now) for v in {line.venue for line in LINES}):
         return None
-    name = f"pnl {venues.uk_time(now):%Y-%m-%d %H}"
+    name = f"{HOUR_WORD} {venues.uk_time(now):%Y-%m-%d %H}"
     with _record(root) as record:
         taken = "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL"
         if record.execute(taken, (name,)).fetchone():
             return None
-    if any(asked.cut == now for asked in waiting(root)):
+    hung = any(asked.cut == now for asked in waiting(root))
+    text = _missed(root, now, name) + words()
+    if hung:
+        ask(root, now, {name: text})
         return None
     try:
-        return send(root, now, name, words(), Patience(DOOR_SECONDS)(post))
+        return send(root, now, name, text, Patience(DOOR_SECONDS)(post))
     except Undelivered as lost:
         if UNSET in str(lost):
             raise
