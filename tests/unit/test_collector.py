@@ -307,3 +307,38 @@ def test_a_waiter_refused_while_the_collector_writes_the_history_store_is_told_t
     assert seen and all(f"held by: pid {os.getpid()}" in told for told in seen), seen
     assert all("source fred" in told and "holder unknown" not in told for told in seen), seen
     assert not list(tmp_path.glob("*.holder"))  # the collector's tag goes as its write ends
+
+
+def test_a_run_after_the_close_asks_its_price_sources_for_that_days_session_and_the_canarys_reader_finds_it(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
+) -> None:
+    """22 Dec: Monday's 22:15 run asked for Friday, so Tuesday's canary had no second opinion.
+    Each market's sessions asked, by its own calendar; the one before is asked too (RB-468)."""
+    env = {"MASSIVE_API_KEY": "k", "EODHD_API_KEY": "k"}  # one New York source, one London
+    asked: list[str] = []
+
+    def ask(address: str) -> bytes:
+        asked.append(address)
+        rows = [{"T": "AAPL", "c": 190.5}] if "massive" in address else []
+        return json.dumps({"results": rows} if rows else []).encode()
+
+    def run(home: Path, now: datetime) -> dict[str, set[str]]:
+        asked.clear()
+        home.mkdir()
+        assert collector.run(home, env, now, ask) == 0
+        days = {"New York": set[str](), "London": set[str]()}
+        for address in asked:
+            days["New York" if "massive" in address else "London"] |= set(
+                re.findall(r"\d{4}-\d\d-\d\d", address)
+            )
+        return days
+
+    evening = run(tmp_path / "evening", datetime(2026, 11, 16, 22, 15, tzinfo=UTC))
+    assert all("2026-11-16" in days for days in evening.values()), evening
+    priced, refused = collector.prices(tmp_path / "evening", date(2026, 11, 16))
+    assert [p.subject for p in priced] == ["AAPL"] and not refused  # what the canary reads
+    trading = run(tmp_path / "trading", datetime(2026, 11, 16, 15, 0, tzinfo=UTC))
+    assert all("2026-11-13" in d and "2026-11-16" not in d for d in trading.values()), trading
+    holiday = run(tmp_path / "holiday", datetime(2026, 11, 26, 22, 15, tzinfo=UTC))
+    assert max(holiday["New York"]) == "2026-11-25", holiday  # Thanksgiving: its last session
+    assert max(holiday["London"]) == "2026-11-26", holiday  # London traded that Thursday
