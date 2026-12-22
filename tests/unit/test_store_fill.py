@@ -222,9 +222,9 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     assert order == [
         ("IITU", "30m"),
         ("IITU", "15m"),
+        ("III", "15m"),
         ("MMM", "30m"),
         ("AOS", "30m"),
-        ("III", "15m"),
         ("AI3", "30m"),
     ]
     assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
@@ -233,10 +233,12 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     assert re.search(figures + spans + "; store work left: ", said), said
 
 
-def test_inside_a_tier_the_hour_goes_first_then_30m_4h_and_weeklies_then_15m(rig: Rig) -> None:
+def test_inside_a_tier_the_hour_goes_first_and_15m_has_its_turn_before_30m_has_a_second(
+    rig: Rig,
+) -> None:
     rig.tiers = [{("US", "AOS"), ("US", "MMM"), ("LSE", "III"), ("LSE", "IITU")}]
     rig.run()
-    assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "MMM", "AOS", "III", "AI3"]
+    assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "III", "MMM", "AOS", "AI3"]
 
 
 def test_a_session_is_asked_for_only_once_its_daily_bar_is_held_and_then_it_lands(
@@ -328,6 +330,24 @@ def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines
     rig.put(rig.long, "1h", near, OLD)
     rig.run()
     assert [s for s, _ in rig.asked] == ["ZZZ", "AAA"]
+
+
+def test_a_stale_one_minute_span_is_owed_among_the_first_four_of_forty_one_asks_of_one_tier(
+    tmp_path: Path,
+) -> None:
+    rig, due = Rig(tmp_path), NIGHT.date()
+    week, old = due - timedelta(days=due.weekday()), due - timedelta(days=1)
+    coarse, fine = [line(f"L{n:02d}") for n in range(40)], line("ZZZ")
+    rig.lines, rig.tiers = {("US", x.symbol): x for x in (*coarse, fine)}, [set()]
+    held = {"daily": (due, True), "1wk": (week, True)}
+    seen: store_fill.Seen = {("US", x.symbol): {**held, "30m": (old, False)} for x in coarse}
+    seen["US", "ZZZ"] = {**held, "1m": (old, False)}
+    notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
+    todo = store_fill.owed(seen, {"US": due}, rig.given(), notes, due)
+    asks = [(want.line.symbol, want.frame) for want in todo]
+    assert len(asks) == 41 and asks.count(("ZZZ", "1m")) == 1  # nothing owed is dropped
+    assert sorted(frame for _, frame in asks) == ["1m"] + ["30m"] * 40
+    assert asks.index(("ZZZ", "1m")) < 4  # each kind has a turn before any has a second
 
 
 def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_rolled_from_dailies(
