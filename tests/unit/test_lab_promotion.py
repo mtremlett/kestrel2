@@ -477,3 +477,29 @@ def test_a_board_strategy_the_final_judge_passed_is_named_by_promotion_by_the_bo
         promotion.graduates(plan, tmp_path)
     with pytest.raises(ValueError, match="no strategy of the desk's"):
         promotion.named(_plan("trend nowhere"))
+
+
+def test_a_strategy_the_final_judge_put_on_trial_is_named_for_the_small_paper_line_and_no_other(
+    tmp_path: Path,
+) -> None:
+    """A kept paper trial named in the plan is given its own small line, size and kill condition; a
+    refused strategy is not, and a trial is never a graduate nor counted as passed."""
+    at = datetime(2026, 12, 21)
+    near = {
+        "luck": judge_final.Said(False, 2.5, 3.16),
+        "survival": judge_final.Said(True, size=0.5),
+    }
+    got = judge_final.final(near, near)
+    assert got.verdict is judge_final.Verdict.PAPER_TRIAL
+    judge_final.record(tmp_path, "dual momentum", got, near, at)
+    far = {"luck": judge_final.Said(False, 1.0, 3.16)}
+    judge_final.record(tmp_path, "trend blend", judge_final.final(far, far), far, at)
+    plan = "{{{}: {}; declared: 2026-12-13; fall: 100; losers: 5}}"
+    (one,) = promotion.on_trial(plan.format("incubate", "dual momentum"), tmp_path)
+    assert (one.strategy, one.size) == (INC + "dual momentum", 0.5)
+    assert (one.declared, one.kill) == (date(2026, 12, 13), Kill(Decimal(100), 5))
+    with pytest.raises(ValueError, match="trend blend"):
+        promotion.on_trial(plan.format("incubate", "trend blend"), tmp_path)
+    with pytest.raises(ValueError, match="dual momentum"):
+        promotion.graduates(plan.format("graduate", "dual momentum"), tmp_path)
+    assert judge_final.passed_strategies(tmp_path / judge_final.VERDICTS) == ()

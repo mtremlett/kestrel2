@@ -25,6 +25,7 @@ from desk.orders import (
     cost,
     order_id_of,
     size,
+    traded_value,
     zoo_level,
 )
 from desk.store import Bar
@@ -188,4 +189,5 @@ def _zoo_buy(
             raise Refused(full)
     except Refused as refused:
         return book.Sent(name, 0, str(refused), Blocker.GATE)
-    return _send(root, broker, order, ZOO_DAY, tell, standing(root, day, True), round_=round_)
+    limits = standing(root, day, True), None, None, round_, traded_value(bars, price[1])
+    return _send(root, broker, order, ZOO_DAY, tell, *limits)

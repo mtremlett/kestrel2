@@ -17,6 +17,7 @@ import pytest
 
 from desk import bars, orders
 from desk.command import CAPITAL
+from desk.grimes import GRIMES
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -42,10 +43,12 @@ FRESH = """
 import sys
 from decimal import Decimal
 from pathlib import Path
-from lab import history_bars, judge_ticket, promotion
+from lab import judge_fresh, judge_path, judge_ticket, promotion
 home, name, plan = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 (one,) = promotion.graduates(plan, home)
-made = judge_ticket.make(one.strategy, history_bars.reader(home), home, Decimal("0.8"))
+after = judge_path.PLANTED_NIGHT
+door = judge_fresh.reader(home, after)
+made = judge_ticket.make(one.strategy, door, home, Decimal("0.8"), now=after)
 print("MADE", len(made))
 """
 
@@ -109,8 +112,8 @@ def _no_ticket(home: Path, name: str) -> None:
     """Neither promotion's door nor the ticket's own gives it one, and nothing is written."""
     with pytest.raises(ValueError, match=name):
         promotion.graduates(_plan(name), home)
-    with pytest.raises(ValueError, match=f"^{name}: no paper ticket, "):
-        judge_ticket.make(name, history_bars.reader(home), home, FX)
+    with pytest.raises(ValueError, match=f"^{name}: no paper ticket, its newest answer from"):
+        judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.PLANTED_NIGHT)
     assert not (home / judge_ticket.TICKETS).exists()
 
 
@@ -144,7 +147,7 @@ def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_proc
 
 def test_a_catalogue_rule_the_board_refuses_gets_no_ticket(planted: Path) -> None:
     row = _judge(planted, NO_WALK)
-    assert f"{jb.FINAL}refused by walk; judged" in row, row
+    assert f"{jb.FINAL}refused by luck, walk; judged" in row, row  #: both, as too good to be true
     _no_ticket(planted, NO_WALK)
 
 
@@ -175,13 +178,13 @@ def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
         return door(line)[:-1] if line.symbol.endswith(TAG) else door(line)
 
     with pytest.raises(ValueError, match=f"{EDGE}: no paper ticket, .* another day"):
-        judge_ticket.make(EDGE, behind, planted, FX)
+        judge_ticket.make(EDGE, behind, planted, FX, now=judge_path.PLANTED_NIGHT)
 
 
 def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:
     """Each catalogue rule the funds can feed, its settings in its name or not; one they cannot
     feed, and that no author's or the board's own table holds, is refused."""
-    names = {*jb.askable(), *promotion.JUDGEABLE}
+    names = {*jb.askable(), *promotion.JUDGEABLE} - set(GRIMES)  #: a machinery test is never named
     assert {"asset-class ranking", "ten-month average"} <= names  #: RB-379: named with hyphens
     for name in sorted(names):
         assert list(promotion.named(_plan(name))) == [name]

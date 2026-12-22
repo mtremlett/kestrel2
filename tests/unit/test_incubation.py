@@ -181,3 +181,17 @@ def test_the_incubate_file_refuses_a_symbol_no_traded_line_has_naming_it(tmp_pat
     (tmp_path / incubation.INCUBATE_ON).write_text("rsi2_pullback VUAG VAUG\n")
     with pytest.raises(ValueError, match="'rsi2_pullback' names 'VAUG', on no traded line"):
         incubation.handed(tmp_path)
+
+
+@pytest.mark.parametrize(("volume", "filled"), [(2_400, 24), (2_399, 0), (0, 0)])
+def test_an_incubating_buy_over_one_per_cent_of_what_its_line_trades_is_refused_at_the_gate(
+    tmp_path: Path, volume: int, filled: int
+) -> None:
+    """RB-388: 250 pounds, costs in, buys 24 shares at 10: 1% of 2,400 shares traded."""
+    broker, bars = Pretend({LINES[0]: (BAR,)}, {}), [replace(BAR, volume=volume)]
+    broker.open(MON)
+    d, price = _decision("r", "A"), (Decimal(10), Decimal(1))
+    whole = incubation.buy(tmp_path, d, LINES[0], *price, None).quantity
+    sent = incubation._bought(tmp_path, broker, (MON, None), d, LINES[0], price, (), bars, {})
+    assert whole == 24
+    assert (sent.filled, "1% of the" in str(sent.reason)) == (filled, not filled)

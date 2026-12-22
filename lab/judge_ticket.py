@@ -1,15 +1,17 @@
 """The paper ticket: a promoted board strategy's holding at the last close, made into the buys the
 desk's own sizing rule makes on the desk's own capital, kept once a day; nothing here can send.
 
-A strategy that passed is sized as the desk sizes its own; one on paper trial (`judge_trial`) buys
-one share a line. Neither gets one while a halt is in force or the last pre-flight was a NO-GO.
-What to hold is decided on the prices the board judged, each fund's with its dividends in; the buy
-is priced at the fund's price as traded. The board keeps no decision: each is made anew here."""
+A strategy that passed is sized as the desk sizes its own; one on paper trial (`judge_trial`),
+or among the best five of the weather now (`judge_top`), buys one share a line. None gets one while
+a halt is in force or the last pre-flight was a NO-GO.
+What to hold is decided on the board's own series, each fund's with its dividends in, read up to
+the last finished session (`judge_fresh.reader`), and refused by name when older; the buy is priced
+at the fund's price as traded. The board keeps no decision: each is made anew here."""
 
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,7 +21,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_trial
+from lab import judge_catalogue, judge_fresh, judge_top, judge_trial
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
@@ -64,8 +66,11 @@ def _decided(
     return decision
 
 
-def _stopped(root: Path) -> str | None:
-    """Why the desk in `root` buys nothing now: a halt in force, or its last pre-flight a NO-GO."""
+def _stopped(root: Path, strategy: str) -> str | None:
+    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, a halt is
+    in force, or the last pre-flight is a NO-GO."""
+    if judge_catalogue.machinery_test(strategy):
+        return judge_catalogue.NOT_EVIDENCE
     if halts := halt.in_force(root):
         return f"a halt is in force: {halts[-1].why}"
     kept = root / PREFLIGHTS
@@ -74,26 +79,45 @@ def _stopped(root: Path) -> str | None:
     return "the last pre-flight is NO-GO" if ": NO-GO" in newest[:NO_GO_WITHIN] else None
 
 
+def _keep(root: Path, made: Sequence[orders.Order], tier: dict[str, str]) -> None:
+    """Add each order to the tickets kept in `root`, with its tier; one already there is left."""
+    path = root / TICKETS
+    kept: set[str] = set()
+    if path.exists():
+        with path.open(encoding="utf-8") as rows:
+            kept = {json.loads(row)["order"] for row in rows}
+    with path.open("a", encoding="utf-8") as out:
+        for order in made:
+            if order.order_id not in kept:
+                row = {"order": order.order_id, "shares": order.quantity} | tier
+                out.write(json.dumps(row) + "\n")
+
+
 def make(
     strategy: str,
     door: Callable[[Line], Sequence[Bar]],
     root: Path,
     fx: Decimal,
     data: Path | None = None,
+    now: datetime | None = None,
 ) -> tuple[orders.Order, ...]:
     """The buys of `strategy`'s holding at the last close, each kept once in `root`: for one whose
     newest answer kept in `data` (`root` unless told) is a pass, sized as the desk sizes its own on
     each fund's share of the capital (fx: pounds per dollar); for one on paper trial, one share a
-    line of that same order. Any other name is refused, and every name while buying is stopped."""
-    if why := _stopped(root):
+    line of that same order. Any other name is refused, and every name while buying is stopped or
+    the prices are not those of the last session finished by `now` (the clock's, unless told)."""
+    if why := _stopped(root, strategy):
         raise ValueError(f"{strategy}: no paper ticket, {why}")
-    passed = strategy in judge_trial.passed(data or root)
-    if not passed and strategy not in judge_trial.on_trial(data or root):
+    if found := judge_fresh.faults(door, now or datetime.now(UTC)):
+        raise ValueError(f"{strategy}: no paper ticket, {found[0]}")
+    data, funds = data or root, jb.funds()
+    last = _last(door, funds)
+    passed = strategy in judge_trial.passed(data)
+    trial = judge_trial.on_trial(data) + judge_top.on_trial(data, last[0].day)
+    if not passed and strategy not in trial:
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
-    funds = jb.funds()
-    last = _last(door, funds)
     held = _decided(strategy, door, funds, last[0].day)
     said = strategy.replace("-", " ")  #: an order's id is day-strategy-line, read by its hyphens
     made = tuple(
@@ -110,15 +134,5 @@ def make(
     )
     if not passed:
         made = tuple(replace(order, quantity=TRIAL_SHARES) for order in made)
-    tier = {} if passed else {"tier": "paper trial"}
-    path = root / TICKETS
-    kept: set[str] = set()
-    if path.exists():
-        with path.open(encoding="utf-8") as rows:
-            kept = {json.loads(row)["order"] for row in rows}
-    with path.open("a", encoding="utf-8") as out:
-        for order in made:
-            if order.order_id not in kept:
-                row = {"order": order.order_id, "shares": order.quantity} | tier
-                out.write(json.dumps(row) + "\n")
+    _keep(root, made, {} if passed else {"tier": "paper trial"})
     return made

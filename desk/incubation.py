@@ -19,7 +19,7 @@ from desk.broker import Broker
 from desk.day_send import _answer, _holders, _send, refusal, sold_refusal
 from desk.halt import Blocker
 from desk.lines import TRADED, Line
-from desk.orders import Order, Refused, Sale, Settings, order_id_of, size
+from desk.orders import Order, Refused, Sale, Settings, order_id_of, size, traded_value
 from desk.risk import Standing
 from desk.store import Bar
 from desk.strategy import Action, Decision, Rule
@@ -181,4 +181,5 @@ def _bought(
         order = buy(root, d, line, *price, None)
     except Refused as refused:
         return book.Sent(name, 0, str(refused), Blocker.GATE)
-    return _send(root, broker, order, SMALL, tell, standing(root, day), round_=round_)
+    limits = standing(root, day), None, None, round_, traded_value(bars, price[1])
+    return _send(root, broker, order, SMALL, tell, *limits)

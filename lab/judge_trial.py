@@ -13,14 +13,15 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from lab import judge_counted, judge_final, judge_results, judge_rung_luck
+from lab import judge_catalogue, judge_counted, judge_final, judge_results, judge_rung_luck
 
 OWN_MARK = dict(judge_rung_luck.LUCK.marks)["mark"]  #: luck's mark for one rule judged alone
 
 
 def sound(data: Path) -> dict[str, dict[str, Any]]:
     """Each strategy's newest full answer kept in `data`, only those the ladder as it is now gave
-    and both keepers agree on; none at all while that ladder's pass rates are not counted."""
+    and both keepers agree on; none at all while that ladder's pass rates are not counted, and
+    never a machinery test's (`judge_catalogue.machinery_test`), which has no paper standing."""
     ladder = judge_counted.standing(data)
     if not ladder.proven:
         return {}
@@ -30,7 +31,9 @@ def sound(data: Path) -> dict[str, dict[str, Any]]:
     return {
         name: row
         for name, row in full.items()
-        if row["ladder"] == ladder.ladder and row["verdict"] == final.get(name)
+        if row["ladder"] == ladder.ladder
+        and row["verdict"] == final.get(name)
+        and not judge_catalogue.machinery_test(name)
     }
 
 

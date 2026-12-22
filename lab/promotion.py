@@ -81,12 +81,12 @@ from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
 from lab import basket, judge_catalogue, ladder_sets, trials
-from lab.judge_final import VERDICTS, passed_strategies
+from lab.judge_final import VERDICTS, passed_strategies, trial_sizes
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
 from lab.progress import PLAN
-from lab.rulebook import daily, eponymous
+from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
 from lab.verdict import INCUBATE, five_checks
 from lab.verdict_parts import _keep
@@ -94,7 +94,8 @@ from lab.verdict_parts import _keep
 #: The rules that may graduate to paper: the desk's five, every eponymous rule and the board's.
 RULES = frozenset(STRATEGIES) | frozenset(eponymous()) | frozenset(EIGHT)
 #: and those the plan may name on the board's own pass alone (`Judged`): the catalogue's it judges
-JUDGEABLE = RULES | {name for name in daily() if judge_catalogue.refusal(name) is None}
+#: save a machinery test, never promoted by his ruling whatever the board says of it
+JUDGEABLE = RULES | {n for n in judge_catalogue.fed() if not judge_catalogue.machinery_test(n)}
 
 #: The desk-wide stop's fall (AG-05, pounds): its share of the capital, both the desk's own, read
 #: here; no candidate's kill condition may sit beneath it.
@@ -203,6 +204,12 @@ GRADUATE, MEANT = (
 )
 
 
+def _no_test(rule: str) -> None:
+    """Refuse a machinery test by name, with its label."""
+    if judge_catalogue.machinery_test(rule):
+        raise ValueError(f"{rule}: never promoted, {judge_catalogue.NOT_EVIDENCE}")
+
+
 def named(plan: str) -> dict[str, tuple[date, Kill]]:
     """The graduates the plan names, each once, with the day and kill condition written there."""
     found: dict[str, tuple[date, Kill]] = {}
@@ -210,10 +217,51 @@ def named(plan: str) -> dict[str, tuple[date, Kill]]:
         if not (said := GRADUATE.fullmatch(meant)):
             raise ValueError(f"{meant}: a graduate is named as {GRADUATE.pattern}")
         rule, day, fall, losers = said.groups()
+        _no_test(rule)
         if rule in found or rule not in JUDGEABLE:
             raise ValueError(f"{rule}: named twice in the plan, or no strategy of the desk's")
         found[rule] = date.fromisoformat(day), Kill(Decimal(fall), int(losers))
     return found
+
+
+@dataclass(frozen=True)
+class Trial:
+    """A strategy the new ladder put on paper trial: its own small line, apart from the desk's
+    rules, at the size its survival rung named. Never a graduate, never counted as passed."""
+
+    rule: str
+    size: float
+    declared: date
+    kill: Kill
+
+    @property
+    def strategy(self) -> str:
+        """Its name on the book: its own line."""
+        return INC + self.rule
+
+
+TRIAL = re.compile(
+    r"\{incubate: (\w+(?:[ -]\w+)*(?:\[\w+=[\w.]+\])?); "
+    r"declared: (\d{4}-\d\d-\d\d); fall: ([\d.]+); losers: (\d+)\}"
+)
+
+
+def on_trial(plan: str, home: Path) -> tuple[Trial, ...]:
+    """The strategies the plan names for trial (`{incubate: ...}`, kill condition written first),
+    each on its newest kept PAPER TRIAL answer: one without it is refused by name."""
+    sizes, trials_, seen = trial_sizes(home / VERDICTS), [], set[str]()
+    for meant in re.findall(r"\{incubate:[^}]*\}", plan):
+        if not (said := TRIAL.fullmatch(meant)):
+            raise ValueError(f"{meant}: a trial is named as {TRIAL.pattern}")
+        rule, day, fall, losers = said.groups()
+        _no_test(rule)
+        if rule in seen or rule not in sizes:
+            raise ValueError(f"{rule}: named twice, or its newest answer is no paper trial")
+        seen.add(rule)
+        trials_.append(
+            Trial(rule, sizes[rule], date.fromisoformat(day), Kill(Decimal(fall), int(losers)))
+        )
+    return tuple(trials_)
 
 
 def graduate(plan: str, row: Mapping[str, Any], register: int) -> Candidate:
@@ -275,6 +323,7 @@ class Judged:
     kill: Kill
 
     def __post_init__(self) -> None:
+        _no_test(self.strategy)
         if self.strategy not in JUDGEABLE:
             raise ValueError(f"{self.strategy}: no strategy of the desk's to put on paper")
 

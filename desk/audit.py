@@ -17,9 +17,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import lines, listing, store, store_parts, store_scope, venues
-from desk.bars import DAILY, EPOCH, FIVE, HISTORY, LIVE, WAIT, checked, daily, files, five
-from desk.collector import PRICE
+from desk import lines, store, store_parts, store_scope, venues
+from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
+from desk.collector import prices
 from desk.lines import LINES, Line
 from desk.snapshot import DATABASES
 from desk.store import AGREE
@@ -179,36 +179,27 @@ def _close_of(data: Path, symbol: str, day: date) -> Decimal | None:
 
 
 def canary(data: Path, day: date) -> str:
-    """Each line the collector priced for `day` (its `fact` rows of kind price) set beside the
-    store's daily close: all within `store.AGREE` is one green line with the count; one apart
-    raises `Broken` naming the line and both prices; no second opinion, or a line with no store
-    close, raises `Unknown`, never green. A source's price is read in the unit the broker's
-    newest kept listing gives the line (100: pence), or in its currency if none is kept."""
-    kept = [x for x in (data / "desk" / listing.KEPT).glob("*.json") if x.stem <= str(day)]
-    listed = listing._load(max(kept), LINES)[1] if kept else {}
-    with closing(
-        sqlite3.connect(f"{(data / HISTORY).as_uri()}?mode=ro", uri=True, timeout=WAIT)
-    ) as db:
-        told = db.execute(
-            "SELECT subject, source, value FROM fact WHERE kind = ? AND at = ? ORDER BY 1, 2",
-            (PRICE, str(day)),
-        ).fetchall()
-    if not told:
+    """Each line the collector priced for `day` (`collector.prices`: in the line's currency) set
+    beside the store's daily close: all within `store.AGREE` is one green line with the count;
+    one apart, or refused as its unit is not known, raises `Broken` naming it; no second opinion,
+    or a line with no store close, raises `Unknown`, never green."""
+    told, refused = prices(data, day)
+    if not told and not refused:
         raise Unknown(f"no second opinion for {day}: the collector priced no line")
-    red, blind = [], []
-    for symbol, source, value in told:
-        held = _close_of(data, symbol, day)
+    red, blind = refused, []
+    for one in told:
+        held = _close_of(data, one.subject, day)
         if held is None:
-            blind.append(symbol)
-        elif abs(Decimal(value) / getattr(listed.get(symbol), "magnifier", 1) / held - 1) > AGREE:
-            red.append(f"{symbol} {day} store {held} against {source} {value}")
+            blind.append(one.subject)
+        elif abs(one.close / held - 1) > AGREE:
+            red.append(f"{one.subject} {day} store {held} against {one.source} {one.close}")
     if red:
         raise Broken(f"canary RED: {'; '.join(red)}")
     if blind:
         raise Unknown(
             f"no second opinion for {day}: no store close of {', '.join(sorted(set(blind)))}"
         )
-    return f"canary green: {len({symbol for symbol, _, _ in told})} lines agree on {day}"
+    return f"canary green: {len({one.subject for one in told})} lines agree on {day}"
 
 
 if __name__ == "__main__":

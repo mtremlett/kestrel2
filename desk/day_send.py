@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from desk import book, halt, handpark, paper, placing, trend
@@ -130,6 +131,7 @@ def _send(
     pounds: Exposure | None = None,
     moves: Mapping[str, tuple[float, ...]] | None = None,
     round_: Sequence[book.Sent] = (),
+    traded: Decimal | None = None,
 ) -> book.Sent:
     """Send through the one door; its refusal is the order's answer, kept with the day's
     under the blocker the send path names, else the broker door's. So is a broker's word that did
@@ -141,7 +143,7 @@ def _send(
         words = f"{order.order_id}: not sent today, the round's {paper.MAX_ORDERS} orders spent"
         return book.Sent(order.order_id, 0, f"{words} (the step's time)", Blocker.CARRIED)
     try:
-        sent = book.send(root, broker, order, settings, tell, held, pounds, moves)
+        sent = book.send(root, broker, order, settings, tell, held, pounds, moves, traded)
     except Stopped as stopped:
         sent = book.Sent(order.order_id, 0, str(stopped), stopped.blocker)
     except Refused as refused:
