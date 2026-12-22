@@ -113,6 +113,25 @@ def test_costs_crash_and_chance_read_a_next_open_strategy_at_its_opens(
         judge_rung_chance.beaten(h)
 
 
+def test_chance_charges_the_very_first_buy_from_its_open_to_that_days_close() -> None:
+    """Two rules alike but for the open of their first buy, twice that day's close in one: nothing
+    else in the history says so, and the dear one beats fewer of its shuffles."""
+    rng = np.random.default_rng(0)
+    line = np.rint(10_000 * np.exp(np.cumsum(0.004 * rng.standard_normal(500))))
+    closes = np.column_stack([line, np.full(500, 10_000)]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[np.arange(500) % 10 < 5, 0] = FULL * 9 // 10
+    asked[:20] = 0
+    dear = closes.copy()
+    dear[21, 0] = 2 * closes[21, 0]  #: decided on day 20, the first; bought at the next open
+    beat = []
+    for fills in (closes, dear):
+        judge_strategies.register(NAME, closes, asked, how=How(fills=fills))
+        beat.append(judge_rung_chance.beaten(Holdings(NAME, closes, ())))
+    judge_strategies.REGISTERED.clear()
+    assert beat[1] < beat[0]
+
+
 def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> None:
     """The verdicts themselves, not the figures kept beside them: the crash cell at the strategy's
     own opens and after its own warm-up, and both cells over its whole history, though it is judged
