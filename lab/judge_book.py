@@ -289,15 +289,15 @@ def _trade(
 
 
 def _sold(
-    shares: list[int], asked: list[int], stop: list[int], costs: Costs
+    shares: list[int], asked: list[int], stop: list[int], cash: int, costs: Costs
 ) -> tuple[list[int], list[int], int]:
     """After each resting stop met that day (its pence, nothing where none): the shares left, what
-    was asked (nothing, so the next ask is traded afresh) and the money the sales bring."""
+    was asked (nothing, so the next ask is traded afresh) and the cash with the sales in it."""
     gone = [h * s for h, s in zip(shares, stop, strict=True) if h and s]
     return (
         [0 if s else h for h, s in zip(shares, stop, strict=True)],
         [0 if s else a for a, s in zip(asked, stop, strict=True)],
-        sum(gone) - sum(map(costs.stopped, gone)),
+        cash + sum(gone) - sum(map(costs.stopped, gone)),
     )
 
 
@@ -329,9 +329,9 @@ def run(
     `how` it trades default to pounds, always open, none, at the close; refused when a day holds
     over the whole account or the money to buy it is not there; a day with no rate for a line held
     or asked for, or a share under a penny, is refused by line."""
-    ones, how = np.ones(closes.shape, dtype=np.int64), how or AT_CLOSE
+    ones, how = np.ones_like(closes), how or AT_CLOSE
     rates, splits = (ones * PPM if rates is None else rates), (ones if splits is None else splits)
-    sat = np.ones(closes.shape, dtype=np.bool_) if open_ is None else open_
+    sat = ones > 0 if open_ is None else open_
     _refuse(closes, sat, weights, rates, splits, closes if how.fills is None else how.fills)
     marks, pences, thin = _days_pence(closes, rates, sat, how)
     norate, bad = rates < 1, (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
@@ -357,8 +357,7 @@ def run(
             raise ValueError(f"day {day} is over-invested by {-cash} pence")
         asked = [was if k else a for was, k, a in zip(asked, row.keeps, row.ask, strict=True)]
         if how.stops is not None:
-            shares, asked, sold = _sold(shares, asked, stop, costs)
-            cash += sold
+            shares, asked, cash = _sold(shares, asked, stop, cash, costs)
         held.append(tuple(shares))
         equity.append(cash + sum(map(mul, shares, mark)))
     prior = [capital, *equity[:-1]]
