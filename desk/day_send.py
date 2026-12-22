@@ -97,12 +97,22 @@ def refusal(
     bars: Sequence[Bar],
     by_symbol: Mapping[str, Sequence[Bar]],
 ) -> tuple[str, Blocker] | None:
-    """THE ONE HOME of a buy's refusals before sizing, daily or intraday (R-RUNNER-436): a line
-    no ISA can hold (line.isa no) or no retail customer may buy (line.retail no), one parked by
-    hand, one held already, or one whose newest close is WRONG_UNIT_TIMES times or more from the one
-    before (pence read as pounds), then his 26 Nov trend and market filters
-    (trend.refusal) on the line's bars (by_symbol: bars by symbol); each said with its blocker.
-    None: the buy may be sized."""
+    """THE ONE HOME of a buy's refusals before sizing, daily or intraday (R-RUNNER-436): the
+    refusals of every rule (rule_refusal), then his 26 Nov trend and market filters
+    (trend.refusal) on the line's bars (by_symbol: bars by symbol), kept for the zoo, the
+    incubation and the rounds; each said with its blocker. None: the buy may be sized."""
+    return rule_refusal(root, name, line, held, bars) or trend.refusal(name, line, bars, by_symbol)
+
+
+def rule_refusal(
+    root: Path, name: str, line: Line, held: Mapping[str, int], bars: Sequence[Bar]
+) -> tuple[str, Blocker] | None:
+    """A buy's refusals with no trend or market filter, as the five daily strategies are run (his
+    18 Dec: "The index filter is the desk's own addition too"; a rule whose published text names
+    a 200-day filter, Connors' RSI-2, applies it in its own signal): a line no ISA can hold
+    (line.isa no) or no retail customer may buy (line.retail no), one parked by hand, one held
+    already, or one whose newest close is WRONG_UNIT_TIMES times or more from the one before
+    (pence read as pounds); each said with its blocker. None: the buy may be sized."""
     if line.isa is False or line.retail is False:
         why = (
             "is recorded as a line no stocks and shares ISA can hold"
@@ -118,7 +128,7 @@ def refusal(
     if last and max(last) >= WRONG_UNIT_TIMES * min(last):
         why = f"its newest price is {last[-1]} after {last[0]}: its unit looks wrong"
         return f"{name}: not sent, {line.symbol} {why}", Blocker.GATE
-    return trend.refusal(name, line, bars, by_symbol)
+    return None
 
 
 def _send(

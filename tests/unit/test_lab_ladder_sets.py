@@ -104,9 +104,9 @@ def test_the_door_says_the_faults_of_every_set_that_keeps_a_results_file(
     """The door reads each set's results file by its `plan` in `ladder_sets.SETS`, one home."""
     rows = [{"cell": ["r", f"L{i}"], "rungs": {"folds": ["FAULT", "no years"]}} for i in range(3)]
     (tmp_path / "ladder").mkdir()
-    (tmp_path / "ladder" / "TRAWL.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
+    (tmp_path / "ladder" / "TEN1.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
-    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["trawl"]) == 1
+    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["ten1"]) == 1
     assert "FAULT: 3 of 3 cells at rung folds: no years" in capsys.readouterr().out
     monkeypatch.setattr(ladder_sets, "main", lambda *_: ladder_sets.WAITS)  #: no plan: its own
     assert {ladder.door({"KESTREL2_DATA": str(tmp_path)}, [w]) for w in ("gap", "no")} == {3}

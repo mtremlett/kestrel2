@@ -221,7 +221,7 @@ def table(home: Path, tag: str) -> Path:
 def register(home: Path, tag: str, question: str, todo: Sequence[str]) -> Path:
     """The set's register, begun on its true first run only, with every trial of this run
     entered. One missing beside an earlier table is refused: begun again, its luck count would
-    forget the earlier runs' trials (canon B6, as `lab/trawl.py` refuses)."""
+    forget the earlier runs' trials (canon B6)."""
     path = home / ladder.FOLDER / f"{tag}.trials.jsonl"
     if not path.exists():
         if (earlier := table(home, tag)).exists():
