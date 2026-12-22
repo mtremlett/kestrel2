@@ -312,3 +312,27 @@ def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_se
     nowhere = {**mine, f"{buy.order_id}-stop": level + Decimal("0.00005")}
     found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
     assert [m.field for m in found] == ["stop move"]
+
+
+def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept(
+    lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
+) -> None:
+    """RB-273's sizes: ISF's 3 Dec buy, 186 recorded, replayed 187 at its bar alone; its shares
+    were counted at the live 10.704. A buy sized again at its kept counted price replays clean;
+    one with none kept is named not judged, never a wrong size; one share out is still named."""
+    fills, stops = lived
+    i = next(k for k, f in enumerate(fills) if f.quantity > 0)
+    f = fills[i]
+    line = next(x for x in CLEAN if x.symbol == f.symbol)
+    live = [b for b in CLEAN[line] if b.day < f.day][-1].close * Decimal("1.05")
+    kept = {f.order_id: live}
+    (told,) = replay(STORE, CLEAN, fills[: i + 1], stops, ROOM, RATES, counted=kept)
+    assert told.field == "size" and int(told.replayed) < f.quantity, "the live price not used"
+    gapped = [*fills[:i], replace(f, quantity=int(told.replayed))]
+    assert replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted=kept) == ()
+    unjudged: list[str] = []
+    none = replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={}, unjudged=unjudged)
+    assert none == () and unjudged == [f.execution_id], "a buy with no kept price was judged"
+    short = [*fills[:i], replace(f, quantity=int(told.replayed) - 1)]
+    found = replay(STORE, CLEAN, short, stops, ROOM, RATES, counted=kept)
+    assert [m.field for m in found] == ["size"], "a share out not named"
