@@ -54,31 +54,6 @@ def test_the_us_index_line_is_read_from_the_references() -> None:
     assert "SPY, the US index line" in str(trend.refusal("o-1", us, _bars(UP), seen))
 
 
-def test_the_day_refuses_a_filtered_buy_on_the_morning_list_and_sends_an_unfiltered_one(
-    tmp_path: Path,
-) -> None:
-    """Through day.trade: the signal buys 9 after a flat 10 (Bollinger); 200 sessions before it
-    at 20 put the line under its average, at 5 over it; the index falling is under its own."""
-    days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 6, 30))
-    closes = [10] * 20 + [9, 10.5, 10.5]
-    for n, (before, index, blocker) in enumerate(
-        ((20, UP, Blocker.GATE), (5, DOWN, Blocker.GATE), (5, UP, None))
-    ):
-        line = Line("A", "LSE", "GBP", 1)
-        series = [before] * 200 + closes
-        archive = {
-            line: _bars(series, days),
-            Line("ISF", "LSE", "GBP", 1): _bars(index + [index[-1]] * 30, days),
-        }
-        on = days[len(series) - 2]
-        past = {k: tuple(b for b in v if b.day < on) for k, v in archive.items()}
-        broker = Pretend(archive, {})
-        broker.open(on)
-        settings = Settings(Decimal(10_000), new_lines=5, correlation=Decimal(2))
-        first = day.trade(tmp_path / str(n), past, broker, settings, on, {"GBP": Decimal(1)})[0]
-        assert (first.order_id.endswith("A"), first.blocker) == (True, blocker)
-
-
 class _AlwaysIn:
     """A zoo rule that always wants to be in."""
 
@@ -108,3 +83,40 @@ def test_the_zoo_refuses_a_filtered_buy_too(
             {"GBP": Decimal(1)}, sent,
         )  # fmt: skip
         assert (n == 0) == any("200-day" in str(s.reason) for s in sent)
+
+
+def test_a_buy_by_the_five_under_a_falling_index_is_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His 18 Dec: the index filter is the desk's own addition, as is a line's own 200-day gate
+    on a rule that names none. A band buy and a 50/200 cross, each closing under its own 200-day
+    average, are both sent while the index falls; a zoo rule keeps the gate, refused as before."""
+    days = venues.sessions("LSE", date(2024, 1, 2), date(2025, 6, 30))
+    index = Line("ISF", "LSE", "GBP", 1)
+    settings = Settings(Decimal(10_000), new_lines=5, correlation=Decimal(2))
+    planted = {
+        "bollinger_pullback": [20] * 200 + [10] * 20 + [9, 10.5, 10.5],
+        "trend_50_200": [10] * 170 + [8] * 40 + [14] * 16 + [9.5, 9.5, 9.5],
+    }
+    for rule, series in planted.items():
+        line = Line("A", "LSE", "GBP", 1)
+        archive = {line: _bars(series, days), index: _bars(DOWN + [DOWN[-1]] * 60, days)}
+        on = days[len(series) - 2]
+        past = {k: tuple(b for b in v if b.day < on) for k, v in archive.items()}
+        broker = Pretend(archive, {})
+        broker.open(on)
+        sent_ = day.trade(tmp_path / rule, past, broker, settings, on, {"GBP": Decimal(1)})
+        (own,) = [s for s in sent_ if f"-{rule}-" in s.order_id]
+        assert own.blocker is None, own.reason
+    held = intraday.zoo_lines()[0]
+    monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo-t": _AlwaysIn})
+    monkeypatch.setattr(intraday, "zoo_lines", lambda: (held,))
+    zoo_days = days[:210]
+    archive = {held: _bars(UP + [999] * 10, zoo_days), index: _bars(DOWN + [1] * 10, zoo_days)}
+    sent: list[book.Sent] = []
+    (tmp_path / "zoo").mkdir()
+    day_zoo._zoo(
+        tmp_path / "zoo", Pretend(archive, {}), zoo_days[-1], None, {held.symbol: held}, archive,
+        {"GBP": Decimal(1)}, sent,
+    )  # fmt: skip
+    assert any("ISF, the LSE index line, closed under" in str(s.reason) for s in sent)
