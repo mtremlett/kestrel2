@@ -41,8 +41,9 @@ def _read(kind: Any, kept: Any) -> Any:
         parts = [options[0]] * len(kept) if options[-1] is Ellipsis else options
         return tuple(_read(part, one) for part, one in zip(parts, kept, strict=True))
     if is_dataclass(kind):
-        hints = get_type_hints(kind)
-        return kind(**{f.name: _read(hints[f.name], kept[f.name]) for f in fields(kind)})  # type: ignore[operator]
+        hints, made = get_type_hints(kind), {f.name: kept[f.name] for f in fields(kind)}
+        whole: Any = kind
+        return whole(**{name: _read(hints[name], one) for name, one in made.items()})
     if kind in (date, datetime):
         return kind.fromisoformat(kept)
     if kind is Decimal or issubclass(kind, Enum):
