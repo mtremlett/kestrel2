@@ -17,11 +17,14 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import repeat
+from math import ceil
 from operator import add, floordiv, mul, sub
 from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
+
+from desk.orders import CONVERSION, FEES, HALF_SPREAD, SLIPPAGE
 
 FULL = 10_000  #: whole account, in basis points of the account
 TAKEN = 9_000  #: what `take` invests, a tenth left for costs
@@ -30,13 +33,31 @@ A_QUARTER = 4  #: or a quarter of what is asked of it, the less (Swedroe's 5/25 
 PPM = 1_000_000  #: a rate of 1_000_000 is one pound a unit: pence = price * rate // PPM
 
 
+def table(currency: str) -> tuple[int, int, int]:
+    """The desk's one cost table for a plain London line quoted in pounds or in dollars, as
+    `Costs` takes it, each part rounded up, so a trade here is never cheaper than there: the
+    commission with the exchange's fee (and the change of dollars), the least of it with the
+    clearing (dollars read as pounds, dearer than the truth), and the half spread and slippage."""
+    fee = FEES[("LSE", currency)]
+    turned = CONVERSION if currency != "GBP" else 0
+    return (
+        ceil((fee.of_value + fee.market + turned) * FULL),
+        ceil((fee.minimum + fee.market_least + fee.clearing) * 100),
+        ceil((HALF_SPREAD + SLIPPAGE) * FULL),
+    )
+
+
+POUNDS = table("GBP")
+
+
 @dataclass(frozen=True)
 class Costs:
-    """What one trade costs, in pence: a commission with a floor, and half the spread."""
+    """What one trade costs, in pence: a commission with a floor, and half the spread with the
+    slippage. Unsaid, the desk's own table for a pound line."""
 
-    commission_bp: int = 5
-    minimum: int = 100
-    half_spread_bp: int = 5
+    commission_bp: int = POUNDS[0]
+    minimum: int = POUNDS[1]
+    half_spread_bp: int = POUNDS[2]
 
     def of(self, traded: int) -> int:
         """The pence charged for a trade of `traded` pence, each part rounded half up."""

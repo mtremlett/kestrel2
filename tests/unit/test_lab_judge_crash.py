@@ -99,3 +99,17 @@ def test_a_fall_that_ended_before_a_named_crash_is_not_charged_to_it_and_one_ins
     fell_inside = judge_book.Book(tuple(int(x) for x in inside), np.zeros(200))
     assert rung.read(fell_before, CAPITAL, named) is rung.Verdict.SURVIVED
     assert rung.read(fell_inside, CAPITAL, named) is rung.Verdict.FAILED
+
+
+def test_an_account_that_has_already_lost_is_never_safer_in_a_crash_than_one_that_has_not() -> None:
+    """The same 22% fall inside the crash on an account whole, grown by half and down by a third to
+    its dearer costs: refused in all three, a fall of what it held (RB-655). At 19% none is."""
+    from lab import judge_rung_crash as rung
+
+    named = [judge_crash.Crash("planted", 60, 90)]
+    for fall, said in ((0.22, rung.Verdict.FAILED), (0.19, rung.Verdict.SURVIVED)):
+        for stands in (1.0, 1.5, 0.65):
+            path = np.r_[np.linspace(1, stands, 59), np.linspace(1, 1 - fall, 32) * stands]
+            path = np.r_[path, np.full(109, path[-1])]
+            book = judge_book.Book(tuple(int(x) for x in path * CAPITAL), np.zeros(200))
+            assert rung.read(book, CAPITAL, named) is said, (fall, stands)
