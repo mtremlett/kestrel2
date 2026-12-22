@@ -268,6 +268,7 @@ class Stale(ValueError):
 
 PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step asks again
 UNHEARD = f"{PHONE}: {messenger.Undelivered.__name__}"  #: a key set, its message not taken
+HALTS_TOLD = "halts"  #: what the pre-flight says of halts, told after it lifts its own
 PREFLIGHT = "pre-flight"  #: who the pre-flight is when it halts buying, and lifts its own halt
 CLEARED = "the pre-flight's NO-GO cause is gone"  #: why it lifts its own halt, READY or NOT
 ORDER_TEST = "the order test"  #: stale or none: no buy till one has run
@@ -337,6 +338,20 @@ def halts(name: str, why: Exception) -> bool:
     return not late and f"{name}: {type(why).__name__}: {why}".startswith(REDS)
 
 
+def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list[str]) -> bool:
+    """Ask one probe of the pre-flight: its answer added to `ready`, or its error to `wrong`;
+    whether that error halts buying (`halts`)."""
+    try:
+        said = probe()
+        if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
+            raise Stale("not run: a record not on file is never ready")
+        ready.append(f"{name}: {said}")
+    except NAMED as why:
+        wrong.append(f"{name}: {type(why).__name__}: {why}")
+        return halts(name, why)
+    return False
+
+
 def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, str]:
     """THE MORNING'S PRE-FLIGHT: each thing a step leans on asked and named in one line, no order
     sent. A NO-GO (`halts`) halts buying; the next whose CLEARS pass lifts that halt alone."""
@@ -350,23 +365,15 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         ("prices", lambda: _prices(desk, today)),
         ("the pound", lambda: _pound(desk, today)),
         (ORDER_TEST, lambda: _tested(root, today)),
-        ("halts", lambda: halt.said(root, today) or "none in force"),
+        (HALTS_TOLD, lambda: HALTS_TOLD),  #: its place in the line, told once any lift is done
         (THE_CODE, lambda: _code(root, now)),
         *((name, partial(_fresh, root, file, now)) for name, file in JOB_RECORDS),
         (SUMS, lambda: audit.whole(root.parent)),
         (CANARY, lambda: audit.canary(root.parent, _last(today))),
         *((name, lambda: NOT_BUILT) for name in UNBUILT),
     )
-    ready, wrong, red = list[str](), list[str](), False
-    for name, probe in probes:
-        try:
-            said = probe()
-            if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
-                raise Stale("not run: a record not on file is never ready")
-            ready.append(f"{name}: {said}")
-        except NAMED as why:
-            wrong.append(f"{name}: {type(why).__name__}: {why}")
-            red |= halts(name, why)
+    ready, wrong = list[str](), list[str]()
+    red = any([_asked(name, probe, ready, wrong) for name, probe in probes])
     head = f"PREFLIGHT {today:%a %d %b}: "
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
@@ -374,6 +381,9 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")
+    told, at = list[str](), ready.index(f"{HALTS_TOLD}: {HALTS_TOLD}")
+    _asked(HALTS_TOLD, lambda: halt.said(root, today) or "none in force", told, wrong)
+    ready[at : at + 1] = told
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     if wrong:
         fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
