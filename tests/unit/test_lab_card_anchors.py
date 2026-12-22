@@ -113,7 +113,9 @@ def test_later_days_change_no_earlier_answer() -> None:
             assert window.held(days[:cut]).tolist() == whole[:cut]
 
 
-@pytest.mark.parametrize(("window", "ends"), [(EVEN, "2027-01-20"), (NEW, "2027-12-06")])
+@pytest.mark.parametrize(
+    ("window", "ends"), [(EVEN, "2027-01-20"), (NEW, "2027-12-06"), (GOLD, "2026-12-18")]
+)
 def test_no_day_is_answered_for_near_a_lists_end_or_after_it(
     window: dict[str, Any], ends: str
 ) -> None:
@@ -122,6 +124,18 @@ def test_no_day_is_answered_for_near_a_lists_end_or_after_it(
     assert len(held(venues.sessions("US", end - timedelta(20), end)))
     with pytest.raises(ValueError, match=f"its dates end on {end}"):
         held(venues.sessions("US", end - timedelta(20), end + timedelta(4)))
+
+
+@pytest.mark.parametrize(
+    ("window", "starts"), [(EVEN, "1993-12-21"), (NEW, "2003-01-21"), (GOLD, "2005-01-03")]
+)
+def test_no_day_is_answered_for_before_a_list_begins(window: dict[str, Any], starts: str) -> None:
+    """A day before its first date is not a day out of the market: nobody has said."""
+    first, asked = date.fromisoformat(starts), Window.parse(window)
+    days = venues.sessions("US", first - timedelta(9), first + timedelta(60))
+    assert any(asked.held(tuple(d for d in days if d >= first)))
+    with pytest.raises(ValueError, match="its dates begin on"):
+        asked.held(tuple(d for d in days if d >= max(e for e in days if e < first)))
 
 
 @pytest.mark.parametrize(
@@ -144,7 +158,7 @@ def test_a_day_shut_without_warning_is_traded_at_the_next_close_there_is(
 
 
 def test_a_window_to_the_next_anchor_holds_nothing_in_a_month_too_short_for_it() -> None:
-    """From the 20th session to the last but one: 21 sessions in April 2025, 19 in February 2023; a
+    """From the 20th session to the month's last: 21 sessions in April 2025, 19 in February 2023; a
     window that ends at or after the next anchor is refused."""
     twentieth = {"anchor": "month_end", "from": 20, "to_next": -1}
     assert _turns(twentieth, date(2023, 2, 1), date(2023, 2, 28)) == []

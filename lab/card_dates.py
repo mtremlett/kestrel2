@@ -23,7 +23,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from desk import venues
-from lab.card_anchors import DATED, last_known, planned
+from lab.card_anchors import DATED, first_known, last_known, planned
 
 MOST_SESSIONS = 250  #: from an anchor: under a year, so the anchors a year each way are enough
 EASTER_MONTHS = (3, 4)  #: Good Friday is the exchange's only holiday in them, and no card's here
@@ -97,6 +97,11 @@ class Window:
             raise ValueError(f"window anchor {window.anchor!r}: no MM-DD nor of {known}") from None
         return window
 
+    @property
+    def known(self) -> date:
+        """The first day it can answer for."""
+        return first_known(self.anchor)
+
     def _anchors(self, year: int) -> list[date]:
         """The anchor's days in one year."""
         if self.anchor in ANCHORS:
@@ -124,7 +129,11 @@ class Window:
         """Whether it is held after each day's close. A trade whose buying close came before the
         first day is not joined late. Counted in sessions `held`, a day shut without warning is one
         more to wait. A day New York was shut, a trading day missing from inside the days, and a day
-        after the last its anchor is known for are refused by date."""
+        before the first or after the last its anchor is known for are refused by date."""
+        if days[0] < self.known:
+            raise ValueError(
+                f"window {self.anchor}: its dates begin on {self.known}, not {days[0]}"
+            )
         if days[-1] > (known := last_known(self.anchor)):
             raise ValueError(f"window {self.anchor}: its dates end on {known}, before {days[-1]}")
         inside, trades = set[date](), set[date]()

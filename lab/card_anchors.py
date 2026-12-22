@@ -1,8 +1,8 @@
 """card_anchors - THE DATED DAYS A FAITHFUL CARD'S WINDOW MAY SIT AT.
 
 Each is known beforehand: New York's calendar as planned, a rule of the month, or a list under
-`lab/card_lists` with its source beside it. A list ends, and no day is answered for near its end or
-after it (`last_known`)."""
+`lab/card_lists` with its source beside it. A list begins and ends, and no day
+is answered for before it (`first_known`), near its end or after it (`last_known`)."""
 
 from __future__ import annotations
 
@@ -37,7 +37,11 @@ def listed(name: str) -> tuple[date, ...]:
     text = (DATE_LISTS / f"{name}.toml").read_text("utf-8")  # bounded: one list
     years = tomllib.loads(text)["days"]
     days = [date.fromisoformat(f"{year}-{day}") for year in years for day in years[year]]
-    if days != sorted(set(days)) or len(years) != days[-1].year - days[0].year + 1:
+    if (
+        days != sorted(set(days))
+        or not all(years.values())
+        or len(years) != days[-1].year - days[0].year + 1
+    ):
         raise ValueError(f"{name}: a date out of its order, or a year left out")
     return tuple(days)
 
@@ -84,3 +88,11 @@ def last_known(anchor: str) -> date:
     """The last day an anchor can be asked for: a week before its list's last date, or no end."""
     named, _ = DATED.get(anchor, ("", None))
     return listed(named)[-1] - A_WEEK if named else date.max
+
+
+def first_known(anchor: str) -> date:
+    """The first day an anchor can be asked for: its list's first date, for the days counted between
+    two; gold's holidays, each its own, from the start of their first year; or no beginning."""
+    named, _ = DATED.get(anchor, ("", None))
+    first = listed(named)[0] if named else date.min
+    return first.replace(month=1, day=1) if anchor == "gold_holidays" else first
