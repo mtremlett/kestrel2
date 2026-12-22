@@ -146,9 +146,41 @@ def _unconfirmed(
             faults.append(Fault(last.day, f"{last.day} unconfirmed: a step the pound's size"))
 
 
+def _opening(line: Line, sound: Sequence[Bar], rates: Rates) -> int:
+    """How many of a line's first bars are a short run in another unit: dollars before a long run of
+    pounds that follows (XMWX, 27 and 28 August 2024). The run is under BLIP bars, agrees within
+    itself and traded (untraded bars give way in `_untraded`), and the RECENT sessions after it
+    agree with each other in the other unit."""
+    for k in range(1, min(BLIP - 1, len(sound) - RECENT - 1) + 1):
+        rate = pound_on(rates, sound[k].day) if line.leverage == 1 else None
+        if _far(sound[k], sound[0].close, rate) and any(b.volume for b in sound[:k]):
+            links = [
+                _agree(line, sound[n], sound[n + 1 :], rates) for n in range(k - 1, k + RECENT)
+            ]
+            return (
+                k
+                if links[1:] == [True] * RECENT and not links[0] and _inside(line, sound[:k], rates)
+                else 0
+            )
+    return 0
+
+
+def _opened(line: Line, sound: Sequence[Bar], faults: list[Fault], rates: Rates) -> Sequence[Bar]:
+    """The bars after a short opening run in another unit, that run named as the wrong unit."""
+    opening = _opening(line, sound, rates)
+    faults += [Fault(odd.day, f"{odd.day} {ASTRAY}") for odd in sound[:opening]]
+    return sound[opening:]
+
+
+def _inside(line: Line, run: Sequence[Bar], rates: Rates) -> bool:
+    """The bars of a run each agree with the next."""
+    return all(_agree(line, run[n], run[n + 1 :], rates) for n in range(len(run) - 1))
+
+
 def _priced(line: Line, sound: Sequence[Bar], faults: list[Fault], rates: Rates) -> list[Bar]:
     """Drop a bar, or a short run, a hundredfold out of line with the days either side or in the
     other currency; keep any other move, a one-day crash too, as a lasting fault until recorded."""
+    sound = _opened(line, sound, faults, rates)
     links = [_agree(line, sound[n], sound[n + 1 :], rates) for n in range(len(sound) - 1)]
     kept: list[Bar] = []
     resume = 0
