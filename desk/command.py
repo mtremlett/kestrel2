@@ -72,6 +72,7 @@ from desk.messenger_parts import SMTP, Mail
 from desk.orders import Settings
 from desk.running import ZOO_ON
 from desk.running_notes import DAY, VENUES, Desk, Saved, _note
+from desk.running_parts import order_test_leftovers
 from desk.store import Bar
 from desk.trading_hours import trading
 
@@ -193,11 +194,13 @@ def _switch(root: Path, now: datetime) -> str:
 
 
 def _account(root: Path, now: datetime, door: paper.Door) -> str:
+    cleared = order_test_leftovers(root, now)  # the desk step's own clear-up, asked first
     found = clearance.check(root, now, door).found or ()
     if wide := clearance.account_wide(found):
         raise ValueError(f"it is not the desk's book: {'; '.join(wide)}")
     parked = sorted({line for f in found if (line := clearance.line_of(f))})
-    return "it is the desk's book" + (f", but {', '.join(parked)} parked alone" if parked else "")
+    said = "it is the desk's book" + (f", but {', '.join(parked)} parked alone" if parked else "")
+    return said + (f"; cleared first: {'; '.join(cleared)}" if cleared else "")
 
 
 def _prices(desk: Desk, today: date) -> str:
