@@ -217,6 +217,18 @@ def test_one_bar_far_off_both_its_neighbours_moves_no_trail_and_crosses_none() -
         assert odd == clean and odd.rise == Decimal("96.60") and odd.crossed is None
 
 
+def test_a_day_with_no_bar_yet_is_told_only_once_trading_has_run_half_an_hour() -> None:
+    for clock, told in ((time(7), False), (time(8, 20), False), (time(8, 31), True)):
+        got = _guide("100", _sessions(), at=datetime.combine(TODAY, clock, UTC))
+        assert any("gap up not known" in why for why in got.missing) is told
+
+
+def test_a_split_in_his_account_is_in_doubt_with_no_bars_read() -> None:
+    halved = replace(HELD, shares=Decimal(20), cost=Decimal(45))
+    got = _guide("53", (), _stop("80"), _guide().memory, held=halved)
+    assert "your account" in got.doubt and not got.hit and got.aim is None
+
+
 def test_a_doubt_mutes_the_trail_and_does_not_forget_it() -> None:
     first = _guide(stops=_stop("80"))
     odd = _guide("160", stops=_stop("80"), was=first.memory, at=AT.replace(minute=3))
