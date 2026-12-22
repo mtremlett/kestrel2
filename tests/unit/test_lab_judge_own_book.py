@@ -129,9 +129,7 @@ def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_
     assert told[0] == told[1]
 
 
-def test_a_history_inside_the_warm_up_is_refused_by_the_market_rung_with_no_figure() -> (
-    None
-):
+def test_a_history_inside_the_warm_up_is_refused_by_the_market_rung_with_no_figure() -> None:
     closes = _closes(0.08, 0.0)[:200]
     judge_strategies.register(NAME, closes, _asks(np.ones(200, dtype=bool), closes), warm=200)
     h = Holdings(NAME, closes, DAYS[:200])
