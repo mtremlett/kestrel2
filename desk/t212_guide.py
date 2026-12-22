@@ -192,6 +192,15 @@ def _crossed(now: Memory, seen: Sequence[Timed]) -> tuple[Timed, Decimal] | None
     return found
 
 
+def _hit(now: Memory, price: Decimal, shares: Decimal, agreed: Decimal) -> Memory:
+    """Whether the price is at the trailing stop he was told, until it is a STOP_STEP over it; at a
+    stop, half is no longer asked for. After a gap the trail alone is his stop."""
+    out = price < now.told * (1 + STOP_STEP) if now.out else ZERO < now.told >= price
+    base, done = shares if out and not now.out else now.base, now.told if out else now.done
+    half = now.half or price <= (now.told or agreed) and now.gap == now.day
+    return replace(now, out=out, base=base, done=done, half=half)
+
+
 def guide(
     held: Holding,
     price: Decimal,
@@ -233,16 +242,12 @@ def guide(
         now = _raised(now, max(now.high, gap.high if gap else ZERO, price), dip, price, at)
     under = price * (1 - dip) if dip is not None else ZERO
     now = _judged(now, was, stops, under)
-    out = price < now.told * (1 + STOP_STEP) if now.out else ZERO < now.told >= price
-    base, done = held.shares if out and not now.out else now.base, now.told if out else now.done
-    now = replace(now, out=out, base=base, done=done, doubt=doubt)
-    if price <= (now.told or agreed or ZERO):  #: after a gap the trail alone is his stop
-        now = replace(now, half=now.half or now.gap == today)
+    now = _hit(replace(now, doubt=doubt), price, held.shares, agreed or ZERO)
     #: The lower of the two: an agreed stop nearer than one dip would only be TOO TIGHT.
     known = [now.told] if now.told else [x for x in (agreed, under) if x]
     aim = next((x for x in sorted(known)[:1] if x < price and not doubt), None)
     sell = held.shares - now.base / 2 if now.gap == today and not now.half else ZERO
-    low = None if out else _crossed(now, seen)
+    low = None if now.out else _crossed(now, seen)
     return Guide(
         held, price, dip, sessions, gap, sell, stops, aim, now, tuple(missing), agreed, low
     )
