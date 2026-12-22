@@ -18,7 +18,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from functools import cache, partial
 from pathlib import Path
 from types import ModuleType
@@ -805,15 +805,31 @@ def beside_traded(
     return beside(got)
 
 
-if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> | --names]`
+def _door(data: Path, asked: Sequence[str]) -> Callable[[Line], Sequence[Bar]]:
+    """The command's prices: the last year sealed, but for `--open-last-year <name>`, the one look
+    at it a strategy the ladder passed is given, written down before a bar is read."""
+    if asked[:1] != [OPEN_LAST_YEAR]:
+        return history_bars.reader(data, sealed=True)
+    from lab import judge_trial  #: it reads this board's own kept answers
+
+    try:
+        return judge_trial.open_last_year(data, asked[1], datetime.now(UTC))
+    except (IndexError, ValueError) as why:
+        raise Refused(f"the last year stays sealed: {why}") from why
+
+
+OPEN_LAST_YEAR = "--open-last-year"
+
+#: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
+if __name__ == "__main__":
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
         every = askable()
         sys.stdout.write(chr(10).join((f"NAMES {len(every)}", *every)) + chr(10))
         sys.exit(0)
     try:
         data = Path(os.environ["KESTREL2_DATA"])
-        reader = history_bars.reader(data, sealed=True)  #: the last year is for one look
-        only = sys.argv[1] if len(sys.argv) > 1 else None
+        reader = _door(data, sys.argv[1:])
+        only = sys.argv[-1] if len(sys.argv) > 1 else None
         got = command(
             reader,
             date.today(),

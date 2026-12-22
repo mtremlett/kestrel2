@@ -298,3 +298,19 @@ def test_every_rung_answers_a_strategy_of_one_fund_and_cash(cards: Path, store: 
         fed, _ = _held(name, store)
         got = judge_board.asked_whole(name, fed.closes, fed.days)
         assert cards and set(got.said) == {rung.name for rung in judge_board.BOARD_RUNGS}
+
+
+def test_the_boards_command_reads_a_sealed_door_and_opens_the_last_year_by_the_one_way_past_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Any name is judged with its last year shut; asked to open it, the board goes to the one
+    function that writes it down first, and says its refusal."""
+    monkeypatch.setattr(
+        judge_board.history_bars, "reader", lambda _home, **how: how or pytest.fail("not sealed")
+    )
+    for asked in ([], ["g1"]):
+        assert judge_board._door(tmp_path, asked) == {"sealed": True}
+    for asked in (["--open-last-year", "g1"], ["--open-last-year"]):
+        with pytest.raises(judge_board.Refused, match="the last year stays sealed"):
+            judge_board._door(tmp_path, asked)
+    assert not list(tmp_path.rglob("*.json"))
