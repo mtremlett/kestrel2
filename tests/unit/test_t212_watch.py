@@ -481,7 +481,10 @@ def test_whether_his_orders_can_be_read_is_said_by_its_code_and_nothing_he_holds
         return orders_readable(client)
 
     row = {"ticker": "TSTl_EQ", "type": "STOP", "quantity": -7, "stopPrice": 91}
-    assert said(json.dumps([row]).encode()) == said(b"[]") == "orders readable: yes, code 200"
+    yes = "orders readable: yes, code 200;"
+    assert said(b"[]") == f"{yes} 0 pending: none"
+    three = [row, {**row, "quantity": -3}, {"type": "LIMIT", "side": "BUY", "quantity": 2}]
+    assert said(json.dumps(three).encode()) == f"{yes} 3 pending: 1 LIMIT buy, 2 STOP sell"
     assert said("Trading 212 answered 403 to /api/v0/equity/orders") == (
         "orders readable: no, code 403"
     )
