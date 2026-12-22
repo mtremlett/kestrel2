@@ -80,7 +80,7 @@ def test_no_holding_moves_when_later_days_are_added(name: str) -> None:
     row = card_rows.rows(CARDS)[name]
     days = venues.sessions("US", date(2024, 1, 2), date(2026, 6, 30))
     moves = np.random.default_rng(5).normal(0.0005, 0.01, (len(days), len(row.reads)))
-    closes = 100 * np.exp(np.cumsum(moves, axis=0))
+    closes = np.asarray(100 * np.exp(np.cumsum(moves, axis=0)), dtype=np.float64)
     whole = row.decide(closes, days)
     assert whole.any() and whole.sum(axis=1).max() <= 1 + 1e-9
     for cut in range(1, len(days), 7):
@@ -117,6 +117,7 @@ def test_a_fund_not_yet_listed_holds_the_whole_row_back() -> None:
         ("g2344", {"cases": []}, "cases"),
         ("g2344", {"lines": ["GLD", "GLD"]}, "twice"),
         ("g1402", {"score": {"mean": 3}}, "mean"),
+        ("g1402", {"score": {"blend": 3, "divide": 1}}, "items"),
         ("g1402", {"pick": {"top": 6}}, "top"),
         ("g2549", {"map": {"SPY": "UPRO"}}, "UPRO"),
         ("g2343", {"map": {"SLV": "GLD"}}, "SLV"),

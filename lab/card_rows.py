@@ -143,7 +143,7 @@ class Row:
                 raise ValueError("cases: none, so nothing proves the row")
             for n, case in enumerate(raw["cases"]):
                 row._hold(f"case {n}", case)
-        except (TypeError, ValueError) as why:
+        except (AttributeError, TypeError, ValueError) as why:
             raise ValueError(f"{name}: {why}") from why
         return row
 

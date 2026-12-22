@@ -17,7 +17,7 @@ top = 6
 of = ["SPY", "QQQ", "IWM", "VGK", "EWJ", "VWO", "GSG", "GLD", "VNQ", "HYG", "LQD", "TLT"]
 
 # In every case SPY's closes are the card's: 100 a year ago, 110, 115, 118 and 120 now score 0.1898.
-[[cases]] # the card's A: both canaries up, the best six held, four of them doubled
+[[cases]] # the card's A: both canaries up, the best six held, three of them doubled
 first = "2018-11"
 closes.SPY = [100, 102, 104, 105, 107, 108, 110, 112, 113, 115, 116, 118, 120]
 closes.QQQ = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 103]
