@@ -409,8 +409,8 @@ def evening(root: Path, now: datetime, known: Known, post: Post, late: int = 0) 
 def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> Delivery | None:
     """HIS HOURLY PROFIT AND LOSS (desk/pnl.py), once in each UK hour a venue of the desk's
     trades, at the first asking; words is asked only for one not yet delivered, else None. A
-    door that does not take it in a round's seconds, or did not take a message of this same
-    round, fails nothing: None, and it is asked again at the hour's next step."""
+    door that does not take it in a round's seconds, or hung on a message of this same round,
+    fails nothing: None, and it is asked again at the hour's next step."""
     sound(now, "pnl", "pnl")
     if not any(venues.open_at(v, now) for v in {line.venue for line in LINES}):
         return None
@@ -419,7 +419,7 @@ def hourly(root: Path, now: datetime, words: Callable[[], str], post: Post) -> D
         taken = "SELECT 1 FROM messages WHERE name = ? AND number IS NOT NULL"
         if record.execute(taken, (name,)).fetchone():
             return None
-    if any(asked.at == now for asked in waiting(root)):
+    if any(asked.cut == now for asked in waiting(root)):
         return None
     try:
         return send(root, now, name, words(), Patience(DOOR_SECONDS)(post))

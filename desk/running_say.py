@@ -15,7 +15,7 @@ from pathlib import Path
 from desk import gateway, messenger, rsi_alarm, venues
 from desk.gateway import Known, State
 from desk.messenger_parts import DOOR_SECONDS, Patience, Unsure
-from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, _note, notes
+from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 
 Tell = Callable[[], object]  #: one message, sent when called
 WAITED = "waited"  #: a message his phone did not take, once a day each: counted, never itself told
@@ -37,24 +37,30 @@ OLDER_SAID = "📭 {} older message{} never delivered, from {:%a %d %b}: see the
 
 
 def _owed(
-    root: Path, now: datetime, owed: Mapping[str, str], post: messenger.Post
+    root: Path,
+    now: datetime,
+    owed: Mapping[str, str],
+    post: messenger.Post,
+    did: Sequence[Note] | None,
 ) -> tuple[list[Tell], list[Tell]]:
     """The crash watch's messages; and, in his waking hours, each thing the desk did in the last
-    day (notes), after one line for all of either still untaken from the days before today and
-    in no such line he has had. Today's are put on the record as asked before any is sent."""
+    day (did; None when its record cannot be read: the watch's alone), after one line for all of
+    either still untaken from the days before today and in no such line he has had. Today's are
+    put on the record as asked before any is sent."""
     done, fresh = set[str](), dict(owed)
-    if awake := gateway.WAKES <= venues.uk_time(now).time() < messenger.SLEEPS:
+    awake = gateway.WAKES <= venues.uk_time(now).time() < messenger.SLEEPS
+    if told := awake and did is not None:
         past = {a.name for a in messenger.waiting(root) if a.at.date() < now.date()}
-        for note in (n for n in notes(root) if n.what.split()[0] not in (ZOO_NOTE, WAITED)):
+        for note in (n for n in did or () if n.what.split()[0] not in (ZOO_NOTE, WAITED)):
             done.add(name := f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}")
             if now - note.at < DAY and name not in past:
                 fresh.setdefault(name, note.words)
     messenger.ask(root, now, fresh)
     left = [a for a in messenger.waiting(root) if a.name in done or a.name.split()[0] == WATCH_WORD]
     lines = [d.at for d in messenger.deliveries(root) if d.name.split()[0] == OLDER]
-    old = [a.at for a in left if a.at.date() < now.date() and all(a.at > at for at in lines)]
+    old = [a.at for a in left if a.at.date() < now.date() and all(a.at >= at for at in lines)]
     first, then = list[Tell](), list[Tell]()
-    if old and awake:
+    if old and told:
         words = OLDER_SAID.format(len(old), " was" if len(old) == 1 else "s were", min(old))
         then.append(partial(messenger.send, root, now, f"{OLDER} {now.date()}", words, post))
     for asked in (a for a in left if a.at.date() == now.date()):
@@ -76,8 +82,14 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
     reminder and what the desk did (_owed). One his phone does not take waits, and is noted."""
     root, local, patience = desk.root, venues.uk_time(now), Patience(DOOR_SECONDS)
     post = patience(desk.post)
-    watched, did = _owed(root, now, owed or {}, post)
-    late = {n.what for n in notes(root) if n.what.startswith(WAITED) and n.at.date() == now.date()}
+    faults: list[Exception] = []  #: one that cannot be made or sent holds back no other
+    kept: Sequence[Note] | None = None
+    try:
+        kept = notes(root)
+    except (OSError, ValueError) as unread:  #: raised once the rest is told
+        faults.append(unread)
+    watched, did = _owed(root, now, owed or {}, post, kept)
+    late = {n.what for n in kept or () if n.what.startswith(WAITED) and n.at.date() == now.date()}
     told: list[Tell] = [
         *watched,
         partial(messenger.morning, root, now, known, post, desk.room.capital),
@@ -92,7 +104,6 @@ def _say(desk: Desk, now: datetime, known: Known, owed: Mapping[str, str] | None
         told.append(partial(messenger.remind, root, now, post))
     told += did
     told += [partial(messenger.summary, root, now, patience(desk.mail))] if desk.mail else []
-    faults: list[Exception] = []  #: one that cannot be made or sent holds back no other
     for tell in (t for t in told if sum(map(_shut, faults)) < 2):
         try:  #: a door shut twice is knocked on no more
             tell()

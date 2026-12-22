@@ -182,11 +182,11 @@ def test_the_whole_command_ends_well_with_his_phone_dead_and_the_hours_profit_go
     at, door = MON.replace(hour=9, minute=5), Mock(side_effect=Undelivered("down"))
     monkeypatch.setattr(messenger, "telegram", lambda _env: door)
     assert _run(tmp_path, at, **KEYS) == 0 and "done." in capsys.readouterr().out
-    assert door.call_count == 2, "the hour's message knocked on a door this round found shut"
+    assert door.call_count == 3  # shut twice, and the hour's own try
     door.side_effect = count(1)
     for later in (at + FIVE, at + 2 * FIVE):
         assert _run(tmp_path, later, **KEYS) == 0
-    told = [call.args[0] for call in door.call_args_list[2:]]
+    told = [call.args[0] for call in door.call_args_list[3:]]
     assert sum(words.startswith("the day so far") for words in told) == 1
     assert len(told) == len(set(told)) and any(words.startswith("🌅") for words in told)
     # a door shut at the hour's own message alone fails nothing either
@@ -222,3 +222,42 @@ def test_a_telegram_that_hangs_is_a_strike_and_an_email_that_hangs_holds_back_no
     assert messenger.with_mail(tmp_path, MON, Mock(return_value=7), slow)("b") == 7
     assert slow.called and not mail.called
     free.set()
+
+
+def test_an_alarm_refused_in_the_very_step_that_told_of_older_ones_is_told_the_next_day(
+    tmp_path: Path,
+) -> None:
+    desk, post = _desk(tmp_path)
+    messenger.ask(tmp_path, MON - timedelta(days=1), {"watch old": "old"})
+    messenger.ask(tmp_path, MON, {"watch new": "new"})  # refused at the moment the line was taken
+    messenger.send(tmp_path, MON, f"older {MON:%F}", "1 older message", Mock(return_value=1))
+    running._say(desk, MON + timedelta(days=1), READY)
+    line = "📭 1 older message was never delivered, from Mon 16 Nov: see the record"
+    assert _told(post).count(line) == 1, "an alarm was lost"
+
+
+def test_a_message_held_since_its_call_was_cut_never_holds_back_the_hours_profit(
+    tmp_path: Path,
+) -> None:
+    post, words = Mock(side_effect=count(1)), Mock(return_value="the profit")
+    with pytest.raises(messenger_parts.Unsure):
+        cut = Mock(side_effect=messenger_parts.Unsure("may have arrived"))
+        messenger.send(tmp_path, MON, "orders LSE x", "orders", cut)
+    messenger.hourly(tmp_path, MON, words, post)  # the door hung in this very round: not tried
+    post.assert_not_called()
+    messenger.ask(tmp_path, MON + FIVE, {"orders LSE x": "orders"})  # as each step asks again
+    messenger.hourly(tmp_path, MON + FIVE, words, post)
+    assert _told(post) == ["the profit"]
+
+
+def test_a_note_record_that_cannot_be_read_holds_back_no_word_of_the_crash_watch(
+    tmp_path: Path,
+) -> None:
+    desk, post = _desk(tmp_path)
+    (tmp_path / "running.csv").write_text("not the record\n", encoding="utf-8")
+    messenger.ask(tmp_path, MON - timedelta(days=1), {"unclean x": "old", "watch old": "old"})
+    with pytest.raises(ValueError, match="not the record"):
+        running._say(desk, MON, READY, {"watch now": "a crash"})
+    told = _told(post)
+    assert told[0] == "a crash" and any(words.startswith("🌅") for words in told)
+    assert not any("older" in words for words in told), "a line that missed the unread notes"
