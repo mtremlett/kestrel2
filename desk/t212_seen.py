@@ -16,8 +16,10 @@ from desk.strategy_parts import ZERO
 from desk.t212_dip import (
     HALF,
     HALF_HOUR,
+    JUMPED,
     NEAR_HALF,
     SAME_SPLIT,
+    _splits,
     gap_up,
     normal_dip,
     one_unit,
@@ -28,9 +30,7 @@ from desk.t212_one import Mind, Seen
 from desk.t212_track import Holding, Plan
 
 SPLIT_LEAST, SAME_PAID = Decimal("1.2"), Decimal("0.0005")  #: five for four, to 0.05%
-#: Two doubts worked out afresh at each look, for neither needs bars to end; any other stands on.
-UNSHOWN = "and your account does not show it yet"
-HALVED = "the price is about half its stop or less, and no bars are read to tell a split by"
+FAR = "the price is far from its last, and no bars are read to tell a split by"
 HIS_DAY = timedelta(hours=7, minutes=40)  #: his day begins with his morning table: he sleeps before
 Pending = tuple[tuple[Decimal, Decimal], ...]
 
@@ -67,9 +67,18 @@ def _split(held: Holding, line: Line | None, was: Mind, today: date) -> tuple[da
         if times >= SPLIT_LEAST and abs(paid - 1) <= SAME_PAID:
             return day if new else today, ""
     if new and day in days and day and today - day <= SAME_SPLIT:
-        told = f"a share split is recorded for {day}, {UNSHOWN}"
+        told = f"a share split is recorded for {day}, and your account does not show it yet"
         return was.split, told
     return day, ""
+
+
+def _far(price: Decimal, plan: Plan | str, was: Mind | None) -> bool:
+    """Whether a price may be a split's where no bars tell: far from the last daily close, or about
+    half his stop or less. A call to sell already made stands: that fall was seen begin."""
+    if was and was.out:
+        return False
+    half = was.stop * HALF * (1 + NEAR_HALF) if was and was.stop else ZERO
+    return price <= half or isinstance(plan, Plan) and _splits(price / plan.last.close, True)
 
 
 def _touched(was: Mind | None, bars: Sequence[Timed]) -> tuple[datetime, Decimal] | None:
@@ -95,8 +104,9 @@ def seen(
     measured is named, never passed over."""
     today, day, missing = venues.uk_time(at).date(), session(at), list[tuple[str, str]]()
     split, waits = _split(held, line, was, today) if was else (None, "")
-    dip, gap, doubt = None, None, was.doubt if was else ""
-    doubt = "" if doubt == HALVED or UNSHOWN in doubt else doubt
+    dip, gap = None, None
+    #: Only a jump between bars needs bars to end: any other doubt is worked out afresh.
+    doubt = was.doubt if was and JUMPED in was.doubt else ""
     if line is None:
         missing.append(("dip", "its normal dip is not known: not a line the desk keeps prices for"))
         blank = Seen(at, day, held, price, stops, plan, missing=tuple(missing), split=split)
@@ -104,9 +114,8 @@ def seen(
     read = bool(bars)
     bars, found = one_unit(line, steady(bars), price, held.since, split, at)
     doubt = waits or (found if read else found or doubt)  #: with no bars read, a doubt stands
-    told = was.stop if was and was.stop and not was.out and was.split == split else ZERO
-    if not read and not doubt and price <= told * HALF * (1 + NEAR_HALF):
-        doubt = HALVED
+    if not (read or doubt or split and today - split <= SAME_SPLIT) and _far(price, plan, was):
+        doubt = FAR
     days = whole(line, bars, today)
     try:
         dip, _ = normal_dip(line, days, today)

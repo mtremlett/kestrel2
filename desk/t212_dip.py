@@ -24,6 +24,7 @@ HALF_HOUR = timedelta(minutes=30)
 GAP_UP = Decimal("0.05")  #: an open this share or more over the last close is a gap up (his 21 Dec)
 MAY_SPLIT = Decimal("1.5")  #: a rise this many times over may be a consolidation: DOUBT
 HALF, NEAR_HALF = Decimal("0.5"), Decimal("0.1")  #: two for one, within a tenth
+JUMPED = "times its last"  #: the words of a doubt that only bars can end
 SAME_SPLIT = timedelta(days=5)  #: his account may show a recorded split some days off its date
 
 
@@ -144,7 +145,7 @@ def one_unit(
             continue
         elif _splits(opened / close, was < day):
             move = "a gap up" if opened > close else "a crash"
-            told = f"the price went to {opened / close:.2f} times its last on {day}: {move} or a"
+            told = f"the price went to {opened / close:.2f} {JUMPED} on {day}: {move} or a"
             his = day > since or i == len(seen)  #: after he bought, the price now always so
             first, jump = i, f"{told} share split" if his else ""
     return seen[first:], shown or jump
