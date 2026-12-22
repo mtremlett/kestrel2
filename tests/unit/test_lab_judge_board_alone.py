@@ -12,7 +12,7 @@ import pytest
 
 from desk.lines import TAG
 from desk.store import Bar
-from lab import judge, judge_kept
+from lab import history_bars, judge, judge_kept
 from lab import judge_board as jb
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR
@@ -77,3 +77,19 @@ def test_one_strategy_on_forty_lines_of_twenty_years_is_answered_within_two_minu
     needed = 2 * len(jb.BOARD_RUNGS)  # each rung's proof and this strategy's answer to it, no more
     assert len(opened) == needed, f"a fresh start opened {len(opened)} kept pieces, not {needed}"
     assert took < 120, f"one strategy took {took:.0f}s from a fresh start, over two minutes"
+
+
+def test_the_boards_command_reads_a_sealed_door_and_opens_the_last_year_by_the_one_way_past_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Any name is judged with its last year shut; asked to open it, the board goes to the one
+    function that writes it down first, and says its refusal."""
+    asked_for: list[dict[str, object]] = []
+    monkeypatch.setattr(history_bars, "reader", lambda _home, **how: asked_for.append(how))
+    for asked in ([], ["g1"]):
+        jb._door(tmp_path, asked)
+    assert asked_for == [{"sealed": True}] * 2
+    for asked in (["--open-last-year", "g1"], ["--open-last-year"]):
+        with pytest.raises(jb.Refused, match="the last year stays sealed"):
+            jb._door(tmp_path, asked)
+    assert not list(tmp_path.rglob("*.json"))
