@@ -12,16 +12,18 @@ import hashlib
 import tomllib
 from pathlib import Path
 
-from desk import strategy
+from desk import eponymous_breakouts, eponymous_clenow_momentum, strategy, strategy_parts
 from lab import card_dates, card_rows, search_sums
 from lab.card_rows import CARDS
 
 LAB = Path(__file__).parent
 
 FROZEN_ROWS = Path(__file__).with_name("cards_frozen.toml")  #: its `[rows]`: card id = `mark`
-#: what turns a row into holdings, the calendar aside
+RULES = (card_rows, card_dates, search_sums, strategy, strategy_parts)
+HELPERS = (eponymous_breakouts, eponymous_clenow_momentum)  #: whose sums the blocks read
+#: what turns a row into holdings, the calendar and the ladder's own files aside
 ENGINE = (
-    *(Path(str(m.__file__)) for m in (card_rows, card_dates, search_sums, strategy)),
+    *(Path(str(m.__file__)) for m in (*RULES, *HELPERS)),
     LAB / "spec.py",
     *sorted(LAB.glob("block*.py")),
 )

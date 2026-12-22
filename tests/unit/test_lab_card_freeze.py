@@ -1,6 +1,7 @@
 """Known answers for the freeze: a row not frozen, or changed since with its card or its engine, is
 refused by name."""
 
+import ast
 import tomllib
 from pathlib import Path
 
@@ -98,3 +99,24 @@ def test_the_mark_covers_everything_a_daily_row_is_run_by() -> None:
     assert names >= {"card_rows.py", "blocks.py", "block_cards.py", "block_stops.py", "spec.py"}
     assert names >= {"strategy.py", "block_base.py", "search_sums.py"}
     assert all(path.exists() for path in card_freeze.ENGINE)
+
+
+#: imported by the engine and no part of a rule: prices, the calendar, the ladder's own (its mark
+#: is `judge_counted`'s) and the lists of funds
+NO_RULE = {"lines", "store", "store_parts", "venues", "judge_book", "judge_strategies", "worlds"}
+NO_RULE |= {"universe", "universe_parts", "bills", "card_freeze"}
+
+
+def test_no_module_the_engine_imports_is_left_out_of_the_mark() -> None:
+    """Read off the engine's own imports, so sums moved to another file are still under the mark."""
+    named: set[str] = set()
+    for path in card_freeze.ENGINE:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.module in ("desk", "lab"):
+                named |= {alias.name for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and str(node.module).startswith(
+                ("desk.", "lab.")
+            ):
+                named.add(str(node.module).split(".")[1])
+    assert named > {"strategy_parts", "block_cards"}
+    assert named - NO_RULE <= {path.stem for path in card_freeze.ENGINE}
