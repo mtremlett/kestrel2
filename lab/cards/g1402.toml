@@ -5,6 +5,7 @@ when = "month_end"
 score = { months = 3 }
 pick = { top = 1 }
 fill = "next_open"
+prices = "with_dividends" # the card: total return
 
 # The card's three-month gains: +2, +5, +1, 0, +0.5% holds TLT; -3, -6, -2, -1, +0.3% holds SHY.
 [[cases]]

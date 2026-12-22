@@ -1,11 +1,13 @@
 card = "trend/g2344-gold-when-gold-and-bonds-rise.md"
 card_sha256 = "a7db4d820bf20ad67db3a8ab07548e066b1f33d3a27a7d7bba8e3ac6f36959b4"
+variant = "our next-open form of gold when gold and Treasuries are both up over 12 months"
 family = "gold timed by Treasuries"
 lines = ["GLD"]
 reads = ["GLD", "IEF"]
 when = "month_end"
 gate = { all = [{ gain = "GLD", months = 12, over = 0 }, { gain = "IEF", months = 12, over = 0 }] }
 fill = "next_open"
+prices = "with_dividends" # the card: total return
 
 # The card's four: a year ago 100, now as named. The months between are ours: they pin the 12.
 [[cases]]
