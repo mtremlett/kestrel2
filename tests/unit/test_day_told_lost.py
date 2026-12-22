@@ -136,8 +136,10 @@ def test_a_day_that_counts_or_was_already_told_or_is_past_his_bedtime_sends_noth
     tmp_path: Path,
 ) -> None:
     post, late = Mock(side_effect=range(1, 9)), EVENING + timedelta(minutes=43)
-    good = _root(tmp_path / "good", [*LOST[:-1], _day(14)])
-    assert messenger.lost(good, late, post) is None
+    good = _root(tmp_path / "good", LOST[:-1])  # the evening message goes, then the day counts
+    messenger.evening(good, EVENING, READY, post)
+    book._write(good / day.RECORDS, [day.HEADER, *map(day._row, [*LOST[:-1], _day(14)])])
+    assert messenger.lost(good, late, post) is None, "a day that counts was called lost"
     told = _root(tmp_path / "told", LOST)  # its record was made before the evening message
     messenger.evening(told, EVENING, READY, post)
     assert messenger.lost(told, late, post) is None
@@ -182,6 +184,10 @@ def test_the_evening_message_never_calls_a_missing_price_a_broker_difference(
     root = _root(tmp_path, [_day(14, ("VUSA" + day_money.NO_CLOSE_OWED,))])
     told = messenger.evening(root, EVENING, READY, Mock(return_value=1))
     assert told and "broker" not in told.text and "No profit published" in told.text
+    both = _root(tmp_path / "both", [_day(14, ("NVDA", "VUSA" + day_money.NO_CLOSE_OWED))])
+    told = messenger.evening(both, EVENING, READY, Mock(return_value=1))
+    line = "No profit published: book differs from broker on NVDA; VUSA: no close owed\n"
+    assert told and line in told.text
 
 
 def test_the_desks_own_step_sends_the_lost_days_message(tmp_path: Path) -> None:
