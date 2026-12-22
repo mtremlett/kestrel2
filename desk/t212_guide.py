@@ -271,14 +271,13 @@ def guide(
     now = _agreed(now, was, held, agreed, price)
     if now.gap is not None and dip is not None:
         high = max(now.high, gap.high if gap else ZERO, price)
-        #: A trail never starts under a stop he was told; with none told before, it starts of itself.
-        now = _raised(now, high, dip, price, at, now.plan if was and was.plan else ZERO)
+        least = now.plan if was and was.plan else ZERO  #: never under a stop he was told
+        now = _raised(now, high, dip, price, at, least)
     under = price * (1 - dip) if dip is not None else ZERO
     now = _judged(now, was, stops, under)
     now = _hit(replace(now, doubt=doubt), price, held.shares)
-    aim = next(
-        (x for x in (now.told or now.plan or under,) if ZERO < x < price and not doubt), None
-    )
+    to = ZERO if doubt else now.told or now.plan or under
+    aim = to if ZERO < to < price else None
     sell = held.shares - now.base / 2 if now.gap == today and not now.half else ZERO
     low = None if now.out else _crossed(now, seen)
     return Guide(
