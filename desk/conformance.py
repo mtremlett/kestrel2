@@ -128,6 +128,7 @@ CLIENT = CLIENTS["london"]  #: the read-only `why` and the London run
 ROOT, HEAD = tape.RUNS_HOME, ("at", "step", "real", "pretend", "it said")
 WHOLE = "the run"
 UNSOLD = "still held"  #: how a finding of an earlier run's shares ends
+SITS = "its sale unfilled: the line sits out this run"  #: a leftover of this market's own line
 LEFT_OVER = "an earlier run's order settled"  #: its row: what it left at the broker, cancelled
 ABOVE, WAITS = Decimal("1.05"), 30  #: a stop this far above the price paid; its seconds to sell
 Wait = Callable[[float], None]  #: what lets a second pass
@@ -340,14 +341,22 @@ def _plain(
     fits: tuple[str, int, bool],
     busy: set[str],
     held: Mapping[str, Decimal],
+    aside: Sequence[str] = (),
 ) -> list[Line]:
-    """The venue's plain lines open to retail that the desk neither holds nor has an order on."""
+    """The venue's plain lines open to retail that the desk neither holds nor has an order on, and
+    none sat out: no order of the run names a line whose leftover's sale went unfilled."""
     return [
         line
         for line in listed
         if (line.venue, line.leverage, line.retail) == fits
         if listed[line].contract not in busy and paper.own(line) not in held
+        if line.symbol not in _sat(aside)
     ]
+
+
+def _sat(aside: Sequence[str]) -> frozenset[str]:
+    """The lines of this market sat out, each by its symbol."""
+    return frozenset(a.split(":")[0] for a in aside if a.endswith(SITS))
 
 
 def _told(
@@ -447,12 +456,17 @@ def _quiet(
     except Unsettled as unsettled:
         return f"{BARRED.format(market)}{unsettled}", (), []
     found, aside = _other(market, (*(clearance.check(root, now, door).found or ()), *_left(root)))
+    out = [f for f in found if f.endswith(UNSOLD)]  #: its sale was sent: the line alone sits out
+    found = [f for f in found if f not in out]
+    aside += [f"{f}, {SITS}" for f in out]
     return BARRED.format(market) + _not_quiet(found, settled) if found else "", settled, aside
 
 
 def _aside(aside: Sequence[str]) -> str:
-    """What was named on the other market's lines and left, for the run's line."""
-    return f" Left, on the other market's lines: {'; '.join(aside)}." * bool(aside)
+    """What was named and left, for the run's line: this market's sat out, then the other's."""
+    out, away = [a for a in aside if a.endswith(SITS)], [a for a in aside if not a.endswith(SITS)]
+    said = f" Sat out: {'; '.join(out)}." * bool(out)
+    return said + f" Left, on the other market's lines: {'; '.join(away)}." * bool(away)
 
 
 def _not_quiet(found: Sequence[str], settled: Sequence[str]) -> str:
@@ -524,14 +538,14 @@ def trade(
     if refusal:
         return False, refusal
     listed = {x.line: x for x in listings.values() if isinstance(x, Listing)}
-    if not (plain := _plain(listed, fits, busy, held)) and _plain(listed, fits, set(), {}):
+    if not (plain := _plain(listed, fits, busy, held, aside)) and _plain(listed, fits, set(), {}):
         return False, NOTHING.format(market, NO_LINE_FREE) + NOT_MADE  #: not made is a failure
     try:  #: with no price of today nothing can be sized: the run was not made, so it fails
         run = plan(plain, refused, today, command.rates(home, today), f"{now:%H%M}", home, seed)
     except Unpriced as unpriced:
         return False, NOTHING.format(market, unpriced) + NOT_MADE
     beside, fall = pretend(run), _raised(broker, root, listed[run.second.line], wait, door)
-    side = Side(root, broker, partial(_barring, market, root, clock, door), fall)
+    side = Side(root, broker, partial(_barring, market, root, clock, door), fall, _sat(aside))
     record = root / f"trades-{market}-{now:%Y%m%d-%H%M}.csv"
     rows, differ, note = _noted(root, record, run, beside, clock, door, (*caught, *settled))
     failed = _lived(side, run, note, record)
