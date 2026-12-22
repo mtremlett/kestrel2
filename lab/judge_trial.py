@@ -78,22 +78,18 @@ def _own_merit(rungs: Mapping[str, Any]) -> bool:
     told = (judge_final.LUCK, *judge_final.TOLD_ON_PAPER)
     if any(not answer[0] for name, answer in rungs.items() if name not in told):
         return False
-    _, figure, *_ = rungs.get(judge_final.LUCK, (False, None))
+    figure = rungs[judge_final.LUCK][1]
     return figure is not None and float(figure) >= OWN_MARK
 
 
 def on_trial(data: Path) -> tuple[str, ...]:
     """The strategies on paper trial by their own merit, one share a line, and those passed whose
     last year is not seen; none that its last year refused."""
-    whole, years = passed(data), last_years(data)
-    trial = _said(data, judge_final.Verdict.PAPER_TRIAL) | _said(data, judge_final.Verdict.PASSED)
-    return tuple(
-        name
-        for name, row in trial.items()
-        if name not in whole
-        and _own_merit(row["rungs"])
-        and years.get(name, PASSED).startswith((PASSED, judge_final.Verdict.PAPER_TRIAL.value))
-    )
+    trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
+    merit = [name for name, row in trial.items() if _own_merit(row["rungs"])]
+    years, sat = last_years(data), (PASSED, judge_final.Verdict.PAPER_TRIAL.value)
+    sealed = set(_said(data, judge_final.Verdict.PASSED)) - set(passed(data))
+    return tuple(n for n in (*merit, *sorted(sealed)) if years.get(n, PASSED).startswith(sat))
 
 
 def _opening(data: Path, strategy: str) -> Path:
