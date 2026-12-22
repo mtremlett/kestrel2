@@ -13,8 +13,7 @@ from desk.t212_dip import Gap
 from desk.t212_one import Kind, Mind, One, Seen, decide, tick, utter
 from desk.t212_track import Holding, Plan, shown
 
-AT = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
-D = Decimal
+AT, D = datetime(2026, 12, 21, 10, 0, tzinfo=UTC), Decimal
 HELD = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
 GAP = Gap(AT.date(), D(100), D(106), D(110))
 
