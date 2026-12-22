@@ -17,7 +17,7 @@ from desk import venues
 from desk.lines import Line
 from desk.spans import Timed
 from desk.strategy_parts import ZERO
-from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, whole
+from desk.t212_dip import Gap, gap_up, normal_dip, one_unit, steady, whole
 from desk.t212_track import Holding
 
 SPLIT_LEAST, SAME_PAID = Decimal("1.2"), Decimal("0.0005")  #: five for four, to 0.05%
@@ -210,6 +210,7 @@ def guide(
     if line is None:
         missing.append("normal dip not known: not a line the desk keeps prices for")
     else:
+        seen = steady(seen)
         if seen:  #: unread, a doubt stands
             seen, doubt = one_unit(line, seen, price, held.since, split, at)
         days = whole(line, seen, today)
