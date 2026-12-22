@@ -34,7 +34,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from desk.command import CAPITAL
-from lab import judge_catalogue
+from lab import judge_catalogue, judge_trial
 from lab.judge_final import VERDICTS, passed_strategies
 from lab.ladder_table import NL
 
@@ -130,8 +130,10 @@ def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
     if argv:
         sys.stderr.write(f"takes no argument, got: {' '.join(argv)}" + NL)
         return 2
-    path = Path(env["KESTREL2_DATA"]) / VERDICTS
-    passed = tuple(n for n in passed_strategies(path) if not judge_catalogue.machinery_test(n))
+    data = Path(env["KESTREL2_DATA"])
+    path = data / VERDICTS
+    whole = judge_trial.seen_whole(data, passed_strategies(path))  #: the last year passed too
+    passed = tuple(n for n in whole if not judge_catalogue.machinery_test(n))
     cleared = reviewed(path.with_suffix(".reviewed"))
     sys.stdout.write(_say("new ladder", passed, cleared, passed))
     return 0
