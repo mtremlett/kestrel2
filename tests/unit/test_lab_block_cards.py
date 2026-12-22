@@ -1,15 +1,20 @@
 """Known answers for the parts the one-fund cards need: each card's own made-up test, given to the
 spec book's own door as a row, and every number of every row pinned by a case."""
 
+import random
 from collections.abc import Iterator, Mapping
 from copy import deepcopy
+from datetime import date, timedelta
+from decimal import Decimal
+from statistics import fmean
 from typing import Any
 
 import pytest
 
+from desk.store import Bar
 from lab import blocks
 from lab.block_cards import CARD_BLOCKS
-from lab.spec import Spec
+from lab.spec import Spec, SpecRule
 
 
 @pytest.fixture(autouse=True)
@@ -221,6 +226,155 @@ def test_a_card_passes_its_own_made_up_test_and_no_number_of_it_can_move(card: s
             assert not Spec.parse(other), f"{card} stands with {what}"
 
 
+Shape = tuple[float, float, float]  #: a day's high, low and close
+
+
+def _days(closes: list[float], beyond: float) -> list[Shape]:
+    """The house cards' bars: open at the close before, high and low `beyond` the outer two."""
+    pairs = zip([closes[0], *closes], closes, strict=False)
+    return [(max(o, c) + beyond, min(o, c) - beyond, c) for o, c in pairs]
+
+
+def _signals(row: Mapping[str, Any], days: list[Shape]) -> list[int]:
+    """The days, the first being 1, whose closes the row buys or sells on."""
+    rule, holding, turned = SpecRule(Spec.parse(row)), False, []
+    for n, (high, low, close) in enumerate(days, 1):
+        top, foot, last = (Decimal(str(x)) for x in (high, low, close))
+        now = rule.step(Bar(date(2020, 1, 1) + timedelta(n), last, top, foot, last, 1000), holding)
+        turned += [n] if now != holding else []
+        holding = now
+    return turned
+
+
+def _house(
+    entry: str, leave: str, numbers: dict[str, int], out: dict[str, int], late: int
+) -> dict[str, Any]:
+    """A house row, bought from its bar `late` on."""
+    case = {"bars": [[1, 1, 1]], "wants": [0]}
+    params = {"entry": numbers, "exit": out, "filter": {"n": late}}
+    parts = {"exit": leave, "stop": "no_stop", "filter": "bar_or_later"}
+    return _row(entry, params, [case]) | parts
+
+
+def _cci_row(n: int = 20, level: int = 100, ema: int = 100, late: int = 121) -> dict[str, Any]:
+    """g411, both of its filters asked."""
+    row = _house("house_cci_over", "house_cci_under_zero", {"n": n, "level": level}, {"n": n}, late)
+    del row["filter"], row["params"]["filter"]
+    row["params"]["filters"] = [{"n": late}, {"n": ema}]
+    return row | {"filters": ["bar_or_later", "close_over_house_ema"]}
+
+
+def _turn_row(n: int = 10, mult: int = 3, late: int = 121) -> dict[str, Any]:
+    """g368."""
+    numbers = {"n": n, "mult": mult}
+    return _house("house_supertrend_up", "house_supertrend_down", numbers, numbers, late)
+
+
+CCI_UP = [101.0, 102, 103, 104, 104, 104, 100, 99]
+TURN = [96.0, 92, 90, 90, 90, 94, 98, 102, 106]
+TURN_BACK = [104.0, 100, 96, 94, 92]
+
+
+def test_the_house_cci_card_passes_its_own_test_and_waits_for_bar_121() -> None:
+    """g411's two cases. On the second its CCI only reaches -20, so a steeper rise that does cross
+    +100 under the average is ours; then a cross at bar 121 is bought and one at 120 never is."""
+    assert _signals(_cci_row(), _days([100.0] * 130 + CCI_UP, 0)) == [131, 138]
+    falling = [200 - 0.5 * n for n in range(130)]
+    assert _signals(_cci_row(), _days([*falling, 137.0, 139.0], 0)) == []
+    assert _signals(_cci_row(), _days([*falling, 145.0, 150.0], 0)) == []
+    assert _signals(_cci_row(ema=2), _days([*falling, 145.0, 150.0], 0)) == [132]
+    assert _signals(_cci_row(), _days([100.0] * 120 + CCI_UP, 0)) == [121, 128]
+    assert _signals(_cci_row(), _days([100.0] * 119 + CCI_UP, 0)) == []
+
+
+def test_the_house_supertrend_card_passes_its_own_test_and_never_buys_an_early_turn_late() -> None:
+    """g368's two cases, then its turn at bar 121 and at bar 120."""
+    assert _signals(_turn_row(), _days([100.0] * 130 + TURN + TURN_BACK, 1)) == [138, 144]
+    assert _signals(_turn_row(), _days([100.0] * 30 + TURN + [106.0] * 90, 1)) == []
+    assert _signals(_turn_row(), _days([100.0] * 113 + TURN + TURN_BACK, 1)) == [121, 127]
+    assert _signals(_turn_row(), _days([100.0] * 112 + TURN + TURN_BACK, 1)) == []
+
+
+def _walk(seed: int) -> list[Shape]:
+    """900 made-up days."""
+    dice, closes = random.Random(seed), [100.0]  # noqa: S311 - made-up prices
+    for _ in range(899):
+        closes.append(round(closes[-1] * (1 + dice.gauss(0, 0.012)), 2))
+    return _days(closes, 0.5)
+
+
+def _held(buys: list[bool], sells: list[bool]) -> list[int]:
+    """The days a trade opens or closes on, one trade at a time, none opened before bar 121."""
+    turned: list[int] = []
+    for n, (buy, sell) in enumerate(zip(buys, sells, strict=True), 1):
+        if sell if len(turned) % 2 else buy and n >= 121:
+            turned.append(n)
+    return turned
+
+
+def _cci_by_the_card(days: list[Shape]) -> list[int]:
+    """g411's steps 0 to 2 done the long way: whole windows cut afresh for every day."""
+    typical = [sum(day) / 3 for day in days]
+    mean = {n: fmean(typical[n - 19 : n + 1]) for n in range(19, len(days))}
+    cci, ema = [0.0] * len(days), [days[0][2]]
+    for n in range(38, len(days)):
+        spread = fmean(abs(typical[k] - mean[k]) for k in range(n - 19, n + 1))
+        cci[n] = (typical[n] - mean[n]) / (0.015 * spread)
+    for _, _, close in days[1:]:
+        ema.append(ema[-1] * 99 / 101 + close * 2 / 101)
+    was = [0.0, *cci]
+    buys = [
+        c > 100 and w <= 100 and day[2] > e
+        for c, w, day, e in zip(cci, was, days, ema, strict=False)
+    ]
+    return _held(buys, [c < 0 and w >= 0 for c, w in zip(cci, was, strict=False)])
+
+
+def _lines_by_the_card(days: list[Shape]) -> list[float]:
+    """g368's steps 0 to 2 done apart from the engine: the line on each day from day 2."""
+    ranges = [days[0][0] - days[0][1]]
+    for (high, low, _), (_, _, last) in zip(days[1:], days, strict=False):
+        ranges.append(max(high - low, abs(high - last), abs(low - last)))
+    atr, up, lines = ranges[0], True, [float("nan")]
+    for (high, low, close), spread in zip(days[1:], ranges[1:], strict=True):
+        atr = 0.9 * atr + 0.1 * spread
+        under, over = (high + low) / 2 - 3 * atr, (high + low) / 2 + 3 * atr
+        kept = lines[-1] if len(lines) > 1 else (under if up else over)
+        line = max(under, kept) if up else min(over, kept)
+        if close < line if up else close > line:
+            up = not up
+            line = under if up else over
+        lines.append(line)
+    return lines
+
+
+def _turns_by_the_card(days: list[Shape]) -> list[int]:
+    """g368's steps 3 to 5 on those lines."""
+    gaps = [day[2] - line for day, line in zip(days, _lines_by_the_card(days), strict=True)]
+    was = [float("nan"), *gaps]
+    return _held(
+        [g > 0 and w <= 0 for g, w in zip(gaps, was, strict=False)],
+        [g < 0 and w >= 0 for g, w in zip(gaps, was, strict=False)],
+    )
+
+
+def test_the_house_rules_trade_the_days_their_cards_steps_give_and_no_other_numbers_do() -> None:
+    """On made-up walks, against the steps worked the long way; that way first gives g368's own two
+    printed levels, 98.15 and 93.42."""
+    lines = _lines_by_the_card(_days([100.0] * 130 + TURN + TURN_BACK, 1))
+    assert (round(lines[136], 2), round(lines[142], 2)) == (98.15, 93.42)
+    for seed in range(3):
+        days = _walk(seed)
+        for row, by_the_card in ((_cci_row, _cci_by_the_card), (_turn_row, _turns_by_the_card)):
+            assert len(wanted := by_the_card(days)) > 6
+            assert _signals(row(), days) == wanted
+    days = _walk(0)
+    for near in (_cci_row(n=19), _cci_row(n=21), _cci_row(level=90), _cci_row(level=110)):
+        assert _signals(near, days) != _cci_by_the_card(days)
+    for near in (_turn_row(n=9), _turn_row(n=11), _turn_row(mult=2), _turn_row(mult=4)):
+        assert _signals(near, days) != _turns_by_the_card(days)
+
+
 def test_a_bar_counts_from_the_first_shown_and_a_close_on_its_average_is_not_under_it() -> None:
     """The two filters by themselves: from bar 3 on, and strictly under the mean of three closes."""
     late = _row("every_close", {"stop": {"n": 9}}, [_case([10.0] * 5, 2, 9)])
@@ -229,3 +383,43 @@ def test_a_bar_counts_from_the_first_shown_and_a_close_on_its_average_is_not_und
     under = _row("every_close", {"stop": {"n": 9}}, [_case([10.0, 10.0, 10.0, 9.0], 3, 9)])
     under["params"]["filter"] = {"n": 3}
     assert Spec.parse(under | {"filter": "close_under_average"}).filter == "close_under_average"
+
+
+def _squeezed(odd: float, even: float, *after: float) -> list[Shape]:
+    """T5-7's sessions: 1 to 140 at `odd` and `even`, 141 to 162 at 99 and 101, then as given, each
+    low 0.2 under its close."""
+    closes = [odd if n % 2 else even for n in range(1, 141)]
+    closes += [99.0 if n % 2 else 101.0 for n in range(141, 163)] + list(after)
+    return [(close, round(close - 0.2, 2), close) for close in closes]
+
+
+def test_our_squeeze_breakout_passes_its_cards_four_cases_and_no_number_of_it_can_move() -> None:
+    """T5-7. A: bought on session 165's close, three after the last Squeeze; 168's low of 97.50 is
+    over the band, 169's of 96.00 touches it though the close is not under it. B: ten sessions after
+    the last Squeeze, nothing. C: a width 1.1% over the lowest is still a Squeeze. D: the 3% is of
+    the range the widths made, not of the lowest. Then what pins each number."""
+    numbers = {"n": 20, "look": 125, "pct": 3, "ago": 5}
+    case = {"bars": [[1, 1, 1]], "wants": [0]}
+    row = _row("squeeze_breakout", {"entry": numbers, "exit": {"n": 20}}, [case])
+    row |= {"exit": "low_touches_band", "stop": "no_stop", "filter": "no_filter"}
+    flips = [99.0 if n % 2 else 101.0 for n in range(164, 172)]
+    first = _squeezed(98, 102, 98.1, 101, 104, 105, 106, 100, 98)
+    first[167], first[168] = (100, 97.5, 100), (98, 96, 98)
+    flat = [(100.0, 100.0, 100.0)]
+    late = [(100, 98.09, 100), (100, 98.05, 100)]
+    spike = [(60.0, 60.0, 60.0), *flat * 18, (101.43, 101.43, 101.43), *flat, (110, 110, 110)]
+    cases: list[tuple[list[Shape], list[int]]] = [
+        (first, [165, 169]),
+        (_squeezed(98, 102, 98.1, *flips, 104), []),
+        (_squeezed(98, 102, 98.8, *flips, 104), [172]),
+        (_squeezed(96, 104, 98.1, *flips, 104), [172]),
+        ([*flat * 143, (105, 105, 105)], []),
+        ([*flat * 144, (105, 105, 105), *late], [145, 147]),
+        ([*flat * 150, (95, 95, 95), *flat * 3, (110, 110, 110)], []),
+        ([*flat * 150, (95, 95, 95), *flat * 2, (110, 110, 110)], [154]),
+        ([*flat * 150, *spike], []),
+    ]
+    assert [_signals(row, days) for days, _ in cases] == [wanted for _, wanted in cases]
+    for what, other in _moved(row):
+        said = [_signals(other, days) for days, _ in cases]
+        assert said != [wanted for _, wanted in cases], f"it stands with {what}"
