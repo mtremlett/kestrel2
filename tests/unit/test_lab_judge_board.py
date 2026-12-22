@@ -19,16 +19,15 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     judge,
-    judge_board_crash,
     judge_book,
     judge_costs,
     judge_counted,
     judge_final,
+    judge_luck,
     judge_rung_costs,
     judge_rung_luck,
     judge_rung_walk,
     judge_strategies,
-    judge_walk,
 )
 from lab import judge_board as jb
 from lab.judge_holdings import Holdings
@@ -494,11 +493,13 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
     )
     seen: list[NDArray[np.int64]] = []
 
-    def record(held: NDArray[np.int64], *_: Any) -> bool:
-        seen.append(held)
-        return True
+    book = Holdings.book
 
-    monkeypatch.setattr(judge_board_crash, "stands", record)
+    def record(self: Holdings, *how: Any) -> Any:
+        seen.append(self.held())
+        return book(self, *how)
+
+    monkeypatch.setattr(Holdings, "book", record)
     jb._asked(month, next(r for r in jb.BOARD_RUNGS if r.name == "crash"), closes, days)
     held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
     assert np.array_equal(seen[0], held)
@@ -514,25 +515,18 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
 def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
     built: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The walk rung reads a month-end name on its month-end holdings, each step deciding on the
-    closes known so far with their own days, so a later close changes no earlier row."""
+    """The walk rung reads a month-end name on its month-end holdings, which a later close never
+    changes in an earlier row, and its daily form on its own."""
     closes = built.closes()
     days = tuple(DAYS[-len(closes) :])
     monkeypatch.setattr(judge_rung_walk, "OWN_YEARS", 1)
     monkeypatch.setattr(judge_rung_walk, "YEAR", len(closes) // 4)
-    rules: list[Callable[[NDArray[np.int64], int], NDArray[np.int64]]] = []
-    real = judge_walk.walk
-
-    def spy(c: NDArray[np.int64], rule: Any, *a: Any) -> Any:
-        rules.append(rule)
-        return real(c, rule, *a)
-
-    monkeypatch.setattr(judge_walk, "walk", spy)
     month = Holdings("trend blend at month ends", closes, days)
-    figure, _ = judge_rung_walk.read(month, {"mark": 3.16})
+    figure, *_ = judge_rung_walk.read(month, {"mark": 3.16})
+    year = len(closes) // 4
+    assert figure == judge_luck.stand(month.own_book()[0].returns[year : 4 * year])
+    assert figure != judge_rung_walk.read(month._replace(name="trend blend"), {"mark": 3.16})[0]
     n, dates = len(closes) // 2, np.array(days, dtype="datetime64[D]")
-    got = rules[0](closes[:n], 0)
-    assert np.array_equal(got, judge_strategies.held("trend blend", closes[:n], dates[:n]))
+    got = Holdings(month.name, closes[:n], days[:n]).held()
     assert np.array_equal(got, judge_strategies.held("trend blend", closes, dates)[:n])
     assert not np.array_equal(got, judge_strategies.held("trend blend", closes[:n]))
-    assert figure is not None

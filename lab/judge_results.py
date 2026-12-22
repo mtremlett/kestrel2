@@ -53,7 +53,7 @@ def _span(h: Holdings, marks: Marks) -> Figure:
 
 
 def _costs(h: Holdings, marks: Marks) -> Figure:
-    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs())
+    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs(), how=h.how)
     return float(read.doubled), marks["floor"]
 
 
@@ -69,11 +69,7 @@ def _years(h: Holdings, marks: Marks) -> Figure:
 
 
 def _stress(h: Holdings, marks: Marks) -> Figure:
-    prices, held = h.closes.T.astype(np.float64), h.held().T > 0
-    n = judge_rung_stress.SESSIONS
-    through = np.lib.stride_tricks.sliding_window_view(held[:, :-1], n, axis=1).all(axis=2)
-    after = prices[:, n:] / prices[:, :-n]
-    return float(1 - np.fmin.reduce(after[through], initial=1.0)), marks["most"]
+    return float(1 - judge_rung_stress.worst(h.whole)), marks["most"]
 
 
 def _alive(h: Holdings, marks: Marks) -> Figure:
@@ -89,21 +85,7 @@ def _command(h: Holdings, marks: Marks) -> Figure:
 
 
 def _chance(h: Holdings, marks: Marks) -> Figure:
-    held = h.held()
-    first = int(np.argmax(held.any(axis=1)))
-    moves = np.nan_to_num(np.diff(np.log(_prices(h).T), axis=0))[first:]
-    on = (held[first:-1] > 0).astype(np.float64)
-    rng = np.random.default_rng(judge_rung_chance.DRAW_SEED)
-    got = float((on * moves).mean())
-    drawn = np.array(
-        [
-            float((on * moves[rng.permutation(len(moves))]).mean())
-            for _ in range(judge_rung_chance.ORDERINGS)
-        ]
-    )
-    return float(np.mean((drawn < got) | np.isclose(drawn, got, rtol=1e-9, atol=0.0))), marks[
-        "beaten"
-    ]
+    return judge_rung_chance.beaten(h), marks["beaten"]
 
 
 def _market(h: Holdings, marks: Marks) -> Figure:
@@ -117,8 +99,9 @@ def _market(h: Holdings, marks: Marks) -> Figure:
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
     """The worst named crash's cost; none when one could not be tested and no other refused."""
-    book = judge_book.run(h.closes, h.held(), judge.CAPITAL, judge_book.Costs())
-    named = judge_board_crash.named(h.days)
+    h = h.whole  #: every crash held, as the board asks it
+    book = h.book(judge.CAPITAL, judge_book.Costs())
+    named = judge_board_crash.named(h.days, h.warm)
     fell = [judge_rung_crash._from_peak(book, judge.CAPITAL, c) for c in named if c.first]
     worst = max(fell, default=0.0)
     if len(fell) < len(named) and worst <= marks["limit"]:

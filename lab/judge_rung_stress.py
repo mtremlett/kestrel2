@@ -7,19 +7,47 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
+from lab import judge_book
 from lab.judge_holdings import Holdings
-from lab.judge_rung import Answer, Placed, Rung
+from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.worlds import World
 
 SESSIONS = 5  #: the sessions a fall is counted across
 
 
+def _least(
+    before: NDArray[np.float64], after: NDArray[np.float64], held: NDArray[np.bool_], days: int
+) -> float:
+    """The least any line (a row of sessions) kept from a price before to the one beside it after,
+    where it was held through `days` sessions from the first; no price is no fall."""
+    through = np.lib.stride_tricks.sliding_window_view(held, days, axis=1).all(axis=2)
+    n = min(through.shape[1], after.shape[1])
+    share = after[:, :n] / before[:, :n]
+    return float(np.fmin.reduce(share[through[:, :n]], initial=1.0))
+
+
 def stands(prices: NDArray[np.float64], held: NDArray[np.bool_], marks: dict[str, float]) -> bool:
     """No line (a row of sessions) held long into each of `SESSIONS` closes, a holding earning the
     move to the next close as the book's does, lost more than the mark; no price is no fall."""
-    after = prices[:, SESSIONS:] / prices[:, :-SESSIONS]
-    through = np.lib.stride_tricks.sliding_window_view(held[:, :-1], SESSIONS, axis=1).all(axis=2)
-    return bool(np.fmin.reduce(after[through], initial=1.0) >= 1 - marks["most"])
+    return _least(prices, prices[:, SESSIONS:], held, SESSIONS) >= 1 - marks["most"]
+
+
+def worst(h: Holdings) -> float:
+    """The least a strategy's held lines kept over five sessions. One that says `how` it trades is
+    charged on what its own book held: from its fill to the fifth close and to the fill after it,
+    from a close to the fifth fill after it, and, while held on, from close to close. A stop's own
+    price inside a day is not read."""
+    closes = h.closes.T.astype(np.float64)
+    if h.how is None:
+        return _least(closes, closes[:, SESSIONS:], h.held().T > 0, SESSIONS)
+    held = np.array(h.book(BOOK_PENCE, judge_book.Costs()).held).T > 0
+    fills = closes if h.how.fills is None else np.where(h.how.fills.T > 0, h.how.fills.T, closes)
+    return min(
+        _least(fills, closes[:, SESSIONS - 1 :], held, SESSIONS),
+        _least(fills, fills[:, SESSIONS:], held, SESSIONS),
+        _least(closes, fills[:, SESSIONS:], held, SESSIONS),
+        _least(closes, closes[:, SESSIONS:], held, SESSIONS + 1),
+    )
 
 
 def calm(world: World, marks: dict[str, float]) -> bool:
@@ -40,5 +68,5 @@ def placed() -> Placed:
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's own holdings: its held lines' falls."""
-    return stands(h.closes.T.astype(np.float64), h.held().T > 0, marks)
+    """This rung asked of a strategy's own holdings: its held lines' falls, at its own fills."""
+    return worst(h) >= 1 - marks["most"]
