@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
+from lab.judge_rung_command import used
 
 
 def lives(prices: NDArray[np.float64], marks: dict[str, float]) -> bool:
@@ -17,9 +18,11 @@ def lives(prices: NDArray[np.float64], marks: dict[str, float]) -> bool:
     return bool((np.nanmax(tail, axis=1) > np.nanmin(tail, axis=1)).all())
 
 
-def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's closes: a close of nothing is a hole, never a still day."""
-    return lives(np.where(h.closes > 0, h.closes, np.nan).T, marks)
+def holdings(h: Holdings, marks: dict[str, float], paper: bool = False) -> bool:
+    """This rung asked of a strategy's closes: a close of nothing is a hole, never a still day. For
+    a `paper` trial, only of the lines it `used`: a dead one it never held is refused alone."""
+    closes = h.closes[:, used(h)] if paper else h.closes
+    return lives(np.where(closes > 0, closes, np.nan).T, marks)
 
 
 ALIVE = Rung("alive", (("sessions", 252.0),), lambda world, marks: lives(world.prices, marks))

@@ -218,15 +218,14 @@ def on_paper(
     return stands_holdings(book, closes, marks, lines, most)
 
 
-def answers(h: Holdings, marks: dict[str, float], plain: Plain = NO_GEAR) -> tuple[bool, bool]:
-    """Paper's answer and real money's of a strategy's own holdings: real money's needs paper's and
-    its book past every fund of the grid held equally, a leveraged or inverse one left out."""
+def holdings(
+    h: Holdings, marks: dict[str, float], paper: bool = False, plain: Plain = NO_GEAR
+) -> bool:
+    """This rung asked of a strategy's own holdings, for a `paper` trial or for real money, which
+    needs paper's yes and its book past every fund of the grid held equally, a leveraged or inverse
+    one (`plain`) left out."""
     book = h.own_book()[0]
-    paper = on_paper(book, h.held(), h.closes, marks, plain)
+    if not on_paper(book, h.held(), h.closes, marks, plain):
+        return False
     every = [c for c in range(h.closes.shape[1]) if c not in plain]
-    return paper, paper and stands_holdings(book, h.closes, marks, every)
-
-
-def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's own holdings: real money's answer."""
-    return answers(h, marks)[1]
+    return paper or stands_holdings(book, h.closes, marks, every)

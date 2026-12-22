@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import numpy as np
+from numpy.typing import NDArray
 
-from lab import judge, judge_final, judge_rung
+from lab import judge, judge_final, judge_rung, judge_rung_alive, judge_rung_command
 from lab.judge_holdings import Holdings
 from lab.worlds import Plant, make
 
@@ -50,3 +51,37 @@ def test_a_market_in_pence_young_missing_or_adjusted_is_refused_by_the_command_r
         closes = np.nan_to_num(np.round(prices.T * 100), nan=0.0).astype(np.int64)
         days = tuple(date(2000, 1, 3) + timedelta(days=d) for d in range(len(closes)))
         assert own_file.holdings(Holdings("held", closes, days), marks) is passes, plant
+
+
+def test_a_bad_line_refuses_itself_and_the_strategy_only_if_it_was_held() -> None:
+    """Four lines, the third too young and dead for two years: for a paper trial a strategy that
+    never held it stands on both data rungs, one that held it a day does not, nor does one whose
+    market or cash line is the bad one; for real money any bad line still refuses it (RB-507)."""
+    prices = make(0, Plant(1.0)).prices[:4]
+    closes = np.round(prices.T * 100).astype(np.int64)
+    days = tuple(date(2000, 1, 3) + timedelta(days=d) for d in range(len(closes)))
+    marks = {**dict(judge_rung_command.COMMAND.marks), **dict(judge_rung_alive.ALIVE.marks)}
+
+    class Held(Holdings):
+        """Holdings that held the second line, and `also` for one day."""
+
+        also: int = 1
+
+        def held(self) -> NDArray[np.int64]:
+            grid = np.zeros(self.closes.shape, dtype=np.int64)
+            grid[1:, 1], grid[5, self.also] = 4_000, 4_000
+            return grid
+
+    class HeldBad(Held):
+        """The same, and the bad line for a day."""
+
+        also = 2
+
+    for bad, kind, stands in ((2, Held, True), (2, HeldBad, False), (0, Held, False)):
+        spoiled = closes.copy()
+        spoiled[:400, bad], spoiled[-500:, bad] = 0, spoiled[-500, bad]
+        for rung in (judge_rung_command, judge_rung_alive):
+            h = kind("held", spoiled, days)
+            assert rung.holdings(h, marks, paper=True) is stands, (bad, kind, rung)
+            assert not rung.holdings(h, marks), "real money: any bad line refuses"
+            assert rung.holdings(kind("held", closes, days), marks), "none is bad"
