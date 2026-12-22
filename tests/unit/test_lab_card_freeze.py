@@ -97,7 +97,7 @@ def test_the_mark_covers_everything_a_daily_row_is_run_by() -> None:
     """A block or the spec book changed after the freeze would be another rule under one mark."""
     names = {path.name for path in card_freeze.ENGINE}
     assert names >= {"card_rows.py", "blocks.py", "block_cards.py", "block_stops.py", "spec.py"}
-    assert names >= {"strategy.py", "block_base.py", "search_sums.py"}
+    assert names >= {"strategy.py", "card_board.py", "block_base.py", "search_sums.py"}
     assert all(path.exists() for path in card_freeze.ENGINE)
 
 
