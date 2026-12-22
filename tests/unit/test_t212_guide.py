@@ -73,15 +73,15 @@ def test_after_a_gap_up_half_is_to_go_and_the_rest_trails_one_normal_dip_under_t
 
 def test_the_trail_only_rises_and_by_one_per_cent_or_more_at_a_time() -> None:
     first = _guide(stops=_stop("80"))
-    assert first.rise == Decimal("92.40")
+    assert first.low and first.counts == Decimal("92.40")
     lower = _guide("100", _gapped(high="106"), _stop("80"), first.memory)
     assert lower.memory.told == first.memory.told  #: a lower high never lowers the stop
     little = _guide("108", _gapped(high="110.5"), _stop("92.4"), first.memory)
-    assert little.memory.told == first.memory.told and little.rise is None
+    assert little.memory.told == first.memory.told and not little.low
     raised = _guide("112", _gapped(high="115"), _stop("92.4"), first.memory)
-    assert raised.rise == Decimal("96.60")
+    assert raised.low and raised.counts == Decimal("96.60")
     hit = _guide("92", stops=_stop("80"), was=first.memory)
-    assert hit.hit and hit.rise is None and hit.aim is None
+    assert hit.hit and hit.aim is None
 
 
 def test_a_stop_nearer_than_one_normal_dip_is_too_tight_and_no_stop_is_unprotected() -> None:
@@ -101,7 +101,7 @@ def test_a_jump_that_may_be_a_split_is_never_a_gap_up_and_gives_no_instruction()
     for seen, price in ((_gapped("200", "200"), "200"), (_gapped("1000", "1000"), "1000")):
         odd = _guide(price, seen, _stop("80"))  #: two for one, ten for one: nothing recorded
         assert odd.gap is None and odd.doubt and not odd.sell and odd.aim is None
-        assert not odd.tight and odd.rise is None
+        assert not odd.tight and not odd.low
         assert "a gap up or a share split" in odd.doubt
         assert _guide(price, (), _stop("80"), odd.memory).doubt  #: bars unread: still in doubt
     day = date(2026, 12, 22)  #: a gap up the day after is no instruction either, still in doubt
@@ -214,7 +214,7 @@ def test_one_bar_far_off_both_its_neighbours_moves_no_trail_and_crosses_none() -
             )
             for more in ([after], [bad, after])
         )
-        assert odd == clean and odd.rise == Decimal("96.60") and odd.crossed is None
+        assert odd == clean and odd.low and odd.counts == Decimal("96.60") and odd.crossed is None
 
 
 def test_a_day_with_no_bar_yet_is_told_only_once_trading_has_run_half_an_hour() -> None:
@@ -250,7 +250,7 @@ def test_a_trail_is_only_ever_hit_at_a_level_he_was_told() -> None:
     late = _guide("95", _gapped(high="116"), _stop("92.4"), first.memory)  #: 97.44, over the price
     assert not late.hit and late.memory.told == Decimal("92.40")
     again = _guide("99", _gapped(high="116"), _stop("92.4"), late.memory)
-    assert again.rise == Decimal("97.44")  #: told once the price is over it
+    assert again.low and again.counts == Decimal("97.44")  #: told once the price is over it
     unheard = _guide("92")
     assert not unheard.hit and not unheard.memory.told
 
@@ -284,7 +284,7 @@ def test_a_gap_up_says_sell_half_and_trail_the_rest_under_the_high_by_the_funds_
     now = _guide(was=before.memory)
     words = said(now)[f"{LINE.isin} gap 2026-12-21"]
     assert "opened £106.00, 6.0% over its last close £100.00" in words
-    assert words.endswith("SELL HALF now, 5.0000 of 10.0000 sh, and a stop on the rest at £92.40")
+    assert "SELL HALF now, 5 of your 10 shares. Then set the stop on the rest at £92.40" in words
     assert _guide(seen=_gapped("104.9")).gap is None  #: under 5% is no gap up
     assert _guide(held=replace(HELD, since=TODAY)).gap is None  #: bought after it opened
     sold = _guide(was=now.memory, held=replace(HELD, shares=Decimal(5)))

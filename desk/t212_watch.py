@@ -32,7 +32,7 @@ from desk.store import Bar
 from desk.strategy_parts import ZERO, _Wilder, rsi
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import PER_UNIT, Holding, Plan, live, plans, shown, state
-from desk.t212_words import SELL_ALL, dated, level, said, sells
+from desk.t212_words import SELL_ALL, count, dated, level, lifted, reached, said, sells
 
 #: The spans he named, shortest first, each with the stored span it is read from.
 TIMEFRAMES = (("5m", FIVE), ("15m", "15m"), ("1h", "1h"), ("4h", "4h"), ("1d", "daily"))
@@ -57,6 +57,7 @@ UNSENT, TRIES = "unsent.csv", 3  #: messages owed, and the refusals after which 
 ROW_MARK = (
     ""  #: the key of the first row of each record, so that one of no bytes is known as cut short
 )
+STOPS_UNREAD = "account stops-unread"  #: the key of his stops unread, and the day it is told
 MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
 
@@ -111,47 +112,68 @@ def store_bars(home: Path, line: Line, stored: str, now: datetime) -> Sequence[P
 Reader = Callable[[Line, str], Sequence[Priced]]
 
 
+@dataclass(frozen=True)
+class Looked:
+    """One holding's guidance at this look, the plan it stands beside, how old its price is (the
+    head and the last line of a message), and whether its one-minute bars were read."""
+
+    guide: Guide
+    plan: Plan | str
+    late: str
+    age: str
+    read: bool
+
+
 def states(
     held: Sequence[Holding],
-    made: Sequence[Plan | str],
-    now: Mapping[str, Decimal],
+    looked: Mapping[str, Looked],
     lines: Mapping[str, Line],
     read: Reader,
     at: datetime,
-    trails: Mapping[str, Decimal],
 ) -> dict[str, str]:
-    """Everything that stands now, each by a key and the words he is told when it is new: every
-    holding's fill, planned or not (one unplanned says why), and a planned one's stop, TP and
-    crossings. A holding on a trailing stop after a gap up is told that one, not its plan's."""
+    """Everything that stands now but the guidance, each by a key and the words he is told when it
+    is new: every holding's fill with the one stop that counts, planned or not (one unplanned says
+    why), and a planned one's TP and crossings."""
     out: dict[str, str] = {}
-    for h, p in zip(held, made, strict=True):
-        u, price = h.unit, now[h.isin]
-        plan = f"NOT PLANNED: {p}" if isinstance(p, str) else f"stop {shown(p.stop, u)}"
-        trail = trails.get(h.isin)
-        tp = "" if isinstance(p, str) or trail else f", TP1 {shown(p.tps[0], u)}"
-        plan = f"trailing stop {level(trail, u)}" if trail else plan
+    for h in held:
+        g, p, u = looked[h.isin].guide, looked[h.isin].plan, h.unit
+        price, stop = shown(g.price, u), level(g.counts, u) if g.counts else ""
+        tp = "" if isinstance(p, str) or g.memory.told else _next(p, u)
         out[f"{h.isin} held {h.shares} {h.ticker}"] = (
-            f"T212 FILL: {h.ticker} held {h.shares:.4f} sh at {shown(h.cost, u)}, now"
-            f" {shown(price, u)}; {plan}{tp}"
+            f"T212 FILL: {h.ticker} held {count(h.shares)} at {shown(h.cost, u)}, now {price};"
+            f" {f'its stop is {stop}' if stop else f'NOT PLANNED: {p}'}{tp}"
         )
-        if isinstance(p, str):  #: a state of its own: his fill was told long before
-            out[f"{h.isin} unchecked"] = (
-                f"T212 STOP NOT CHECKED: {h.ticker} {shown(price, u)}: {p}. No agreed stop or"
-                " take-profit of it is watched until you are told so: watch it in the app"
-            )
+        if isinstance(p, str):
+            if not g.doubt:  #: a doubt says so itself, and what stands when it ends
+                out[f"{h.isin} unchecked"] = _unchecked(h, price, p, stop)
             continue
-        if price <= p.stop:
-            out[f"{h.isin} stop"] = (
-                f"T212 STOP: {h.ticker} {shown(price, u)} at or under"
-                f" its stop {shown(p.stop, u)}: sell"
-            )
-        hit = sum(price >= tp for tp in p.tps)
+        hit = reached(p, g.price)
         if hit > p.reached:  #: a take-profit not yet taken: told as the plan says to act on it
+            lift = f" to {stop}" if hit < len(p.tps) else ""
             out[f"{h.isin} tp{hit}"] = (
-                f"T212 TP{hit}: {h.ticker} {shown(price, u)}: {state(p, price)}"
+                f"T212 TP{hit}: {h.ticker} {price}: {state(p, g.price)}{lift}"
             )
-        out.update(crossings(p, price, lines[h.isin], read, at))
+        out.update(crossings(p, g.price, lines[h.isin], read, at))
     return out
+
+
+def _next(p: Plan, unit: str) -> str:
+    """The next take-profit, none once all three are reached."""
+    left = p.tps[p.reached : p.reached + 1]
+    return f", TP{p.reached + 1} {shown(left[0], unit)}" if left else ""
+
+
+def _unchecked(h: Holding, price: str, why: str, stop: str) -> str:
+    """A plan that cannot be worked out: what still counts, and what is no longer watched."""
+    if stop:
+        return (
+            f"T212 PLAN NOT READ: {h.ticker} {price}: {why}. Its stop is still {stop}, and still"
+            " watched; no new level or take-profit is, until you are told so"
+        )
+    return (
+        f"T212 STOP NOT CHECKED: {h.ticker} {price}: {why}. No stop of it is watched until you are"
+        " told so: watch it in the app"
+    )
 
 
 def crossings(p: Plan, price: Decimal, line: Line, read: Reader, at: datetime) -> dict[str, str]:
@@ -180,18 +202,37 @@ def crossings(p: Plan, price: Decimal, line: Line, read: Reader, at: datetime) -
     return out
 
 
-def new(was: Mapping[str, str], is_: Mapping[str, str]) -> dict[str, str]:
-    """What to tell: each state new since the last look, each holding no longer held, and each whose
-    stop is checked again."""
+def new(
+    was: Mapping[str, str], is_: Mapping[str, str], looked: Mapping[str, Looked]
+) -> dict[str, str]:
+    """What to tell: each state new since the last look, each holding no longer held, and the end of
+    each that left him with something not to do or not to count on."""
     told = {k: v for k, v in is_.items() if k not in was}
-    held = {k.split()[0] for k in is_ if " held " in k}
-    for k in was:
-        if " held " in k and k.split()[0] not in held:
+    ended = [k for k in was if k not in is_]
+    if any(k.startswith(STOPS_UNREAD) for k in ended) and "account" not in {
+        k.split()[0] for k in is_
+    }:
+        told["account stops read"] = "T212 DATA: your pending stops are read again"
+    for k in ended:
+        isin, kind = k.split(maxsplit=1)
+        one = looked.get(isin)
+        if kind.startswith("held ") and one is None:
             told[k + " gone"] = f"T212 FILL: {k.split()[3]} no longer held"
-        if k.endswith(" unchecked") and k not in is_ and k.split()[0] in held:
-            name = was[k].split(": ")[1].split()[0]
-            told[k + " over"] = f"T212 STOP CHECKED AGAIN: {name}: its stop is watched again"
+        elif one and (words := _over(kind, one.guide, isin, is_)):
+            told[f"{k} over"] = words
     return told
+
+
+def _over(kind: str, g: Guide, isin: str, is_: Mapping[str, str]) -> str:
+    """The end of a call to sell or of a time with no signals, and the stop that counts then."""
+    muted = {f"{isin} doubt", f"{isin} unchecked"} & set(is_)
+    stop = f"its stop is {level(g.counts, g.held.unit)}" if g.counts else "no stop is known for it"
+    name = f"{g.held.ticker} {shown(g.price, g.held.unit)}"
+    if kind in ("stop", "trail hit") and not muted:
+        return f"T212 BACK OVER ITS STOP: {name}: the call to sell no longer stands; {stop}"
+    if kind in ("doubt", "unchecked") and not muted:
+        return f"T212 STOP CHECKED AGAIN: {name}: its signals are back; {stop}"
+    return ""
 
 
 def pending(client: t212.Client) -> tuple[dict[str, Stops] | None, str]:
@@ -209,18 +250,6 @@ def pending(client: t212.Client) -> tuple[dict[str, Stops] | None, str]:
             was = out.get(isin, Stops())
             out[isin] = Stops(max(was.level, s.level * PER_UNIT[unit]), was.shares + s.quantity)
     return out, ""
-
-
-@dataclass(frozen=True)
-class Looked:
-    """One holding's guidance at this look, the plan it stands beside, how old its price is (the
-    head and the last line of a message), and whether its one-minute bars were read."""
-
-    guide: Guide
-    plan: Plan | str
-    late: str
-    age: str
-    read: bool
 
 
 def looks(
@@ -243,22 +272,35 @@ def looks(
         except UNREAD as err:  # reason: told by the guide as sessions not held
             sys.stdout.write(f"{h.ticker}: one-minute bars not read: {err}\n")
         his = None if stops is None else stops.get(h.isin, Stops())
-        agreed = None if isinstance(p, str) else p.stop
+        agreed = None if isinstance(p, str) else lifted(p, now[h.isin])
         g = guide(h, now[h.isin], line, seen, his, agreed, was.get(h.isin), at)
         if g.doubt:
             p = f"{h.ticker}: {g.doubt}"
+        elif not isinstance(p, str):  #: the one stop, in every word that reads the plan, and the
+            hit, told = reached(p, g.price), g.memory.taken  #: take-profits not yet told alone
+            p = replace(p, stop=g.counts, reached=max(p.reached, told))
+            g = replace(g, memory=replace(g.memory, taken=max(told, hit)))
         if sells(g, p) in SELL_ALL:  #: sell all: no stop to set
             g = replace(g, aim=None)
         out[h.isin] = Looked(g, p, *dated(line, seen, h.unit, at), bool(seen))
     return out
 
 
-def guidance(looked: Mapping[str, Looked], why: str, was: Mapping[str, str]) -> dict[str, str]:
+def guidance(
+    looked: Mapping[str, Looked], why: str, was: Mapping[str, str], at: datetime
+) -> dict[str, str]:
     """Each guidance state that stands, one that could not be looked at staying as it was: so an
     unread minute is never told as a state cleared and come again."""
-    out = {"account stops unread": f"T212 DATA: your pending stops not read: {why}"} if why else {}
+    out = {}
+    if why:  #: a day of his begins at his morning table's hour, so that none is told in the night
+        day = (venues.uk_time(at) - timedelta(hours=7, minutes=40)).date()
+        out[f"{STOPS_UNREAD} {day}"] = (
+            "T212 DATA: your pending stops cannot be read, so the desk cannot see one that is"
+            " missing or too tight: check them in the app. It still tells you each new stop level"
+            f" and each sale. ({why})"
+        )
     for isin, one in looked.items():
-        blind = {"tight", "unprotected", "trail"} if why else set()
+        blind = {"tight", "unprotected"} if why else set()
         blind |= set() if one.read else {"gap", "tight", "crossed"}
         mine = {k: v for k, v in was.items() if k.split()[0] == isin and not k.endswith(" hit")}
         out.update({k: v for k, v in mine.items() if k.split()[1] in blind})
@@ -275,7 +317,7 @@ def one_sale(is_: Mapping[str, str], looked: Mapping[str, Looked]) -> dict[str, 
         one = looked.get(isin)
         sale = sells(one.guide, one.plan) if one else ""
         sold = kind in ("stop", "trail hit") or kind.startswith(("gap ", "tp"))
-        moves = kind.startswith(("tight ", "trail ")) and kind != "trail hit"
+        moves = kind.startswith("tight ")
         whole = sale in SELL_ALL
         if one and (sold and not kind.startswith(sale or "none") or moves and whole):
             continue
@@ -422,21 +464,34 @@ def _memory(m: Mapping[str, Any]) -> Memory:
     return Memory(**whole | {"steps": steps})
 
 
+def _rank(key: str) -> int:
+    """The order of one look's messages: what to sell, what he holds, a call that no longer stands,
+    his stops, and the RSI and CCI last; the first is what goes when little can."""
+    kind = key.split()[1]
+    if key.endswith(" over"):
+        return 2
+    if kind in ("stop", "trail", "gap") or kind.startswith("tp"):
+        return 0
+    return 1 if kind == "held" else 4 if kind in dict(TIMEFRAMES) else 3
+
+
 def _news(
     was: Mapping[str, str], is_: Mapping[str, str], looked: Mapping[str, Looked], at: datetime
 ) -> list[tuple[str, str, str]]:
     """What is new since the last look, each with its message's name and the age of its price. A new
-    trail is in its gap's own message, a stop not checked in its doubt's; stops that stay unread
-    are told once a day."""
-    news = new(was, is_)
-    gaps = {key.split()[0] for key in news if key.split()[1] == "gap"}
-    out = []
-    for key, words in news.items():
-        isin, kind = key.split()[:2]
-        if kind == "trail" and isin in gaps or kind == "unchecked" and f"{isin} doubt" in is_:
+    level of his stop is told once: here, or in the fill, gap, take-profit or missing stop told at
+    the same look; and again when his own stop is moved and is still too low."""
+    news, out = new(was, is_, looked), []
+    carried = {k.split()[0] for k in news if k.split()[1][:2] in ("ga", "tp", "un")}
+    bought = {k.split()[0] for k in news if k.split()[1] == "held"}
+    known = {tuple(k.split()[:3]) for k in was if k.split()[1] == "level"}
+    for key, words in sorted(news.items(), key=lambda told: _rank(told[0])):
+        isin, kind, *more = key.split()
+        told = ((isin, kind, *more[:1]) in known or isin in bought) and "own" not in more
+        whole = isin in looked and sells(looked[isin].guide, looked[isin].plan) in SELL_ALL
+        if kind == "level" and (isin in carried or told or whole):
             continue
-        stamp = f"{at:%Y%m%d}" if key == "account stops unread" else f"{at:%Y%m%d%H%M}"
-        out.append((key, f"t212 {key} {stamp}", _aged(key, words, looked)))
+        out.append((key, f"t212 {key} {at:%Y%m%d%H%M}", _aged(key, words, looked)))
     return out
 
 
@@ -463,21 +518,13 @@ def watch(
     lost = was is None and any(p.stat().st_size for p in _found(kept))
     was = was or {}
     looked = looks(held, made, now, lines, read, stops, remembered(folder / MEMORY), at)
-    made = [looked[h.isin].plan for h in held]  #: a plan in doubt gives no stop and no target
-    trails = {
-        isin: o.guide.memory.told
-        for isin, o in looked.items()
-        if o.guide.memory.told and not o.guide.doubt
-    }
-    is_ = one_sale(
-        states(held, made, now, lines, read, at, trails) | guidance(looked, why, was), looked
-    )
+    is_ = one_sale(states(held, looked, lines, read, at) | guidance(looked, why, was, at), looked)
     if lost:
         is_["account record lost"] = RECORD_LOST
     sent, owed = send(folder, _news(was, is_, looked, at), post, at)
     _keep(kept, is_)
     _keep(folder / MEMORY, {isin: asdict(one.guide.memory) for isin, one in looked.items()})
-    unplanned = sum(isinstance(p, str) for p in made)
+    unplanned = sum(isinstance(one.plan, str) for one in looked.values())
     sys.stdout.write(
         f"{at:%Y-%m-%d %H:%M} UTC: {len(is_)} states, {sent} told, {unplanned} unplanned\n"
     )
