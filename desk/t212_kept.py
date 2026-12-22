@@ -44,9 +44,19 @@ def _read(kind: Any, kept: Any) -> Any:
         hints, made = get_type_hints(kind), {f.name: kept[f.name] for f in fields(kind)}
         whole: Any = kind
         return whole(**{name: _read(hints[name], one) for name, one in made.items()})
+    return _plain(kind, kept)
+
+
+def _plain(kind: Any, kept: Any) -> Any:
+    """One value; one that could not be reckoned with (no number, no time zone) is refused."""
     if kind in (date, datetime):
-        return kind.fromisoformat(kept)
+        read = kind.fromisoformat(kept)
+        if kind is datetime and read.tzinfo is None:
+            raise ValueError(f"{kept!r} has no time zone")
+        return read
     if kind is Decimal or issubclass(kind, Enum):
+        if kind is Decimal and not Decimal(kept).is_finite():
+            raise ValueError(f"{kept!r} is no number")
         return kind(kept)
     if type(kept) is not kind:
         raise ValueError(f"{kept!r} is no {kind.__name__}")

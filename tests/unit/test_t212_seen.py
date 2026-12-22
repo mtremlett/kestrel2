@@ -151,3 +151,46 @@ def test_one_bad_print_is_no_split_no_gap_and_no_touch_of_his_stop() -> None:
 def test_a_sale_asked_for_after_the_close_may_be_made_in_the_next_session() -> None:
     assert _look(minutes=0).seen.until == TODAY
     assert _look(minutes=9 * 60).seen.until == TODAY + timedelta(days=1)
+
+
+def test_a_recorded_split_his_account_does_not_show_yet_is_a_doubt_and_then_the_split() -> None:
+    next_day, asked = 24 * 60, _look(was=_look("100", _sessions(), minutes=-70).mind, minutes=480)
+    was = asked.after(delivered=True)  #: a half asked for after the close stands on the next day
+    for times in (D(10), D("0.1")):
+        line = replace(LINE, splits=frozenset({(TODAY + timedelta(days=1), times)}))
+        early = _look("108", was=was, minutes=next_day - 70, line=line)
+        assert early.order.kind is Kind.LOOK and "does not show it yet" in early.seen.doubt
+        new = replace(HELD, shares=10 * times, cost=90 / times)
+        mind = early.after(delivered=True)
+        one = _look(str(D(108) / times), was=mind, held=new, minutes=next_day - 40, line=line)
+        assert (one.order.kind, one.order.shares) == (Kind.HALF, 5 * times)
+        assert one.mind.trails and one.mind.stop == D("92.4") / times
+    line = replace(LINE, splits=frozenset({(TODAY, D(10))}))
+    late = _look("108", was=replace(was, day=BEFORE[-1]), minutes=6 * next_day, line=line)
+    assert "does not show it yet" not in late.seen.doubt and late.seen.split == TODAY
+
+
+def test_a_recorded_split_first_seen_in_his_account_days_later_is_no_lasting_doubt() -> None:
+    day = date(2026, 12, 14)
+    line, new = replace(LINE, splits=frozenset({(day, D(10))})), (D(100), D(9))
+    old = replace(_look("100", _sessions()).mind, day=date(2026, 12, 11))
+    bars = [
+        b if b.start.date() < day else _at(b.start.date(), b.start.time(), "10", "10", "9.9", "10")
+        for b in _sessions()
+    ]
+    held = replace(HELD, shares=new[0], cost=new[1])
+    one = _look("10", bars, old, held, line=line)
+    assert one.seen.split == day and not one.seen.doubt
+
+
+def test_a_share_that_cost_nothing_and_a_price_halved_with_no_bars_stop_no_look() -> None:
+    free = replace(HELD, cost=D(0))
+    was = _look("100", _sessions(), held=free).mind
+    assert not _look("100", _sessions(), was, free, minutes=3).seen.doubt
+    line = replace(LINE, splits=frozenset({(TODAY - timedelta(days=7), D(2))}))
+    before = replace(was, day=date(2026, 12, 11))
+    assert _look("100", _sessions(), before, free, line=line).order.kind is not Kind.ALL
+    told = _gap_day().after(delivered=True)  #: its stop: 92.40
+    odd = _look("10.8", (), told, minutes=3)
+    assert odd.order.kind is Kind.LOOK and "no bars" in odd.seen.doubt
+    assert _look("80", (), told, minutes=3).order.kind is Kind.ALL

@@ -456,3 +456,38 @@ def test_a_buy_before_his_day_begins_is_new_once_and_a_risen_stop_waits_for_no_l
     assert t.look("99", plan=_plan("90", reached=1)).mind.stop == D(90)
     assert t.look("99", plan=_plan("95", reached=1)).mind.stop == D(95)  #: the lift is to 100
     assert t.look("102", plan=_plan("95", reached=1)).mind.stop == D(100)
+
+
+def test_a_new_stop_is_set_only_on_shares_no_old_one_still_covers() -> None:
+    t = Told((("90", 5),))
+    t.look("100")
+    half = t.look("107", gap=GAP, dip=D("0.1"))
+    assert utter(half) == (
+        "SELL HALF: 5 of your 10 shares. Do these one after another, now: 1) sell 5 shares, less"
+        " any you sold since the open; 2) cancel your stop order at £90.00; 3) set a new stop at"
+        " £99.00 for the 5 shares left"
+    )
+    t.stops((("99", 2), ("90", 3)))
+    assert "£90.00; 3) set a new stop at £99.00 for the 3 shares no stop then covers" in utter(
+        t.look("107")
+    )
+
+
+def test_a_part_sale_looks_first_where_his_own_stop_should_be_selling() -> None:
+    for shares, cancel in ((5, ""), (10, "2) if it has not, cancel your stop order at £104.00; ")):
+        t = Told((("104", shares),))
+        t.look("105", plan="no bars of it are held")
+        t.look("107", gap=GAP, dip=D("0.1"))
+        words = utter(t.look("103.90"))
+        assert "1) look in the app: your own stop at £104.00 may have sold them, or be" in words
+        assert cancel in words and "if it has not, sell 5 shares" in words
+    t = Told((("90", 5), ("97", 5)))
+    t.look("100")
+    words = utter(t.look("96.50"))
+    assert "2) cancel your stop orders still there, of those at £90.00 and £97.00; 3) sell" in words
+
+
+def test_a_split_of_a_share_that_cost_nothing_breaks_no_look() -> None:
+    t = Told(())
+    t.look("100", held=replace(HELD, cost=D(0)))
+    assert t.look("50", split=AT.date()).order.kind is not Kind.ALL
