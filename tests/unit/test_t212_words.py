@@ -14,6 +14,7 @@ from desk.spans import Timed
 from desk.store import Bar
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import Holding
+from desk.t212_track import plan as plan_of
 from desk.t212_words import SELL_ALL, dated, row, said, sells, told_to_do
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="GB00BH4HKS39")
