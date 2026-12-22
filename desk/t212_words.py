@@ -105,6 +105,7 @@ def _facts(one: One) -> list[str]:
             for at, n in sorted(s.stops, reverse=True)
         ]
         own = "; ".join(levels) or "none pending"
+        own += "".join(f"; a sale at {shown(at, unit)} on {count(n)}" for at, n in s.limits)
     return [*out, f"Your own stop: {own}.", *_near(one), *troubles]
 
 

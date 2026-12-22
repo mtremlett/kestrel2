@@ -61,8 +61,13 @@ def _look(
     return decide(seen(held, Decimal(price), line, got, stops, "no plan", was, at), was)
 
 
+def _gap_day() -> One:
+    """A look before the open, and then the one that sees the gap up."""
+    return _look(was=_look("100", _sessions(), minutes=-70).after(delivered=True))
+
+
 def test_a_gap_up_is_measured_and_half_is_to_go_with_the_rest_a_normal_dip_under_the_high() -> None:
-    one = _look()
+    one = _gap_day()
     assert one.seen.dip == Decimal("0.16")  #: the 16th of 20 falls
     assert one.seen.gap and (one.seen.gap.open, one.seen.gap.high) == (D(106), D(110))
     assert (one.order.kind, one.order.shares, one.order.level) == (
@@ -75,21 +80,23 @@ def test_a_gap_up_is_measured_and_half_is_to_go_with_the_rest_a_normal_dip_under
 def test_a_jump_that_may_be_a_split_is_a_doubt_and_gives_no_instruction() -> None:
     for price in ("160", "31", "50"):
         one = _look(price, _sessions())
-        assert one.order.kind is Kind.NOTHING and "share split" in one.seen.doubt, price
+        assert one.order.kind is Kind.LOOK and "share split" in one.seen.doubt, price
     calm = _look("100", _sessions()).mind
     unread = _look("100", (), replace(calm, doubt="may be a split"))
     assert unread.seen.doubt == "may be a split"  #: with no bars read, a doubt stands
 
 
 def test_a_split_in_his_account_is_seen_by_its_shares_and_cost_and_a_trade_is_not_one() -> None:
-    was = _look().after(delivered=True)
+    was = _gap_day().after(delivered=True)
     assert was.stop == Decimal("92.40")
     for shares, cost, split in ((100, 9, TODAY), (5, 90, None), (20, 95, None), (1, 900, TODAY)):
         held = replace(HELD, shares=Decimal(shares), cost=Decimal(cost))
         got = _look("108", was=was, held=held, minutes=3)
         assert got.seen.split == split, shares
-        assert (got.order.kind is Kind.NOTHING) == (split is not None)
+        assert (got.order.kind is Kind.LOOK) == (split is not None)
     known = replace(LINE, splits=frozenset({(TODAY, Decimal(10))}))
+    told = replace(was, day=BEFORE[-1], split=BEFORE[-1])  #: his account showed it days before
+    assert _look("108", was=told, minutes=3, line=known).seen.split == BEFORE[-1]
     before = replace(was, day=BEFORE[-1])
     after = _look("10.8", was=before, held=replace(HELD, shares=Decimal(100), cost=Decimal(9)),
                   line=known, bars=())  # fmt: skip
@@ -139,3 +146,8 @@ def test_one_bad_print_is_no_split_no_gap_and_no_touch_of_his_stop() -> None:
     after = _at(TODAY, time(8, 31), "106", "106", "106", "106")
     one = _look(bars=[*_gapped(), odd, after])
     assert one.order == _look().order and not one.seen.doubt
+
+
+def test_a_sale_asked_for_after_the_close_may_be_made_in_the_next_session() -> None:
+    assert _look(minutes=0).seen.until == TODAY
+    assert _look(minutes=9 * 60).seen.until == TODAY + timedelta(days=1)
