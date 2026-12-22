@@ -211,10 +211,12 @@ def _agreed(one: One, life: Life, plan: Plan) -> None:
     top = max(life.peak, D(0) if life.bought else life.high)  #: a high from before a buy is gone
     hits = sum(top >= tp for tp in plan.tps)
     level = tick(max(life.swing(), (life.first, life.cost, *plan.tps)[hits]), s.held.unit) or D(0)
+    low = tick(life.swing(), s.held.unit) or D(0)  #: without the lift of the take-profits
     if not (now.out or now.ended):
         room = level * (1 + STEP) <= s.price
-        assert now.stop in (level, was and was.stop) or now.stop is None and not room
+        assert now.stop in (level, was and was.stop) or not room and now.stop in (None, low)
         assert not room or (now.stop or 0) * (1 + STEP) >= level
+        assert now.stop or low * (1 + STEP) > s.price  #: a stop that can be watched is
     if was and was.stop and now.stop and now.stop > was.stop and not one.anew:
         assert was.stop * (1 + STEP) <= now.stop <= s.price / (1 + STEP)
 
