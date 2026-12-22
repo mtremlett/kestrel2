@@ -48,7 +48,7 @@ def _read(kind: Any, kept: Any) -> Any:
 
 
 def _plain(kind: Any, kept: Any) -> Any:
-    """One value, refused by name where it could not be reckoned with: no number, or no time zone."""
+    """One value; one that could not be reckoned with (no number, no time zone) is refused."""
     if kind in (date, datetime):
         read = kind.fromisoformat(kept)
         if kind is datetime and read.tzinfo is None:
