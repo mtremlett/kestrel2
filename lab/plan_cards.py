@@ -1,6 +1,7 @@
 """THE PLAN'S ONE READER (O546; his 22 Dec: "have cards always available"). `docs/PLAN.md` is one
 file under one size ceiling, so its writers queue for it; a card may live in a file of its own
-instead, `docs/cards/<lane>/<seq>-<id>.md`, its box's lines verbatim, open or ticked.
+instead, `docs/cards/<lane>-lane/<seq>-<id>.md`, its box's lines verbatim, open or ticked
+(`-lane`: git ignores every folder named `data`, and that rule stays whole).
 
 `docs/PLAN.md` then holds one marker line per lane, `<!-- cards: data -->`. `render` puts the
 lane's cards in the marker's place, by <seq> and then id, so a box moved to a file leaves the plan
@@ -22,7 +23,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 
 PLAN, CARDS = "docs/PLAN.md", "docs/cards"
-CARD = re.compile(rf"{CARDS}/([a-z]+)/(\d+)-([a-z0-9-]+)\.md")
+CARD = re.compile(rf"{CARDS}/([a-z]+)-lane/(\d+)-([a-z0-9-]+)\.md")
 MARKER = re.compile(r"^<!-- cards: ([a-z]+) -->\n", re.MULTILINE)
 BOX_LINE = re.compile(r"[ \t]*- \[[ x]\] ")
 BOX_ID = re.compile(r"\{id:\s*([a-z0-9-]+)")
@@ -138,7 +139,7 @@ def move(
         if not moved and marker not in book[0]:
             kept.append(marker)
         number = max(mine, default=0) + len(moved) + 1
-        moved[f"{CARDS}/{lane}/{number:05}-{note[1]}.md"] = piece
+        moved[f"{CARDS}/{lane}-lane/{number:05}-{note[1]}.md"] = piece
     after = index[: book.start()] + "".join(kept) + index[book.end() :]
     was, now = render(index, cards), render(after, {**cards, **moved})
     if Counter(pieces(was)) != Counter(pieces(now)):

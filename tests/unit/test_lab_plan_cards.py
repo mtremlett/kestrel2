@@ -42,7 +42,7 @@ def desk(tmp_path: Path) -> Path:
     _plant(tmp_path, BOOK, {})
     _commit(tmp_path, "2026-12-20")
     marked = BOOK + "<!-- cards: data -->\n"
-    _plant(tmp_path, marked, {"docs/cards/data/00001-data-x.md": CARD})
+    _plant(tmp_path, marked, {"docs/cards/data-lane/00001-data-x.md": CARD})
     _commit(tmp_path, "2026-12-22")
     return tmp_path
 
@@ -93,7 +93,8 @@ def test_with_no_card_file_the_plan_is_docs_plan_md_byte_for_byte() -> None:
 
 def test_cards_stand_at_their_lanes_marker_by_number_then_id(desk: Path) -> None:
     marked = "a\n<!-- cards: data -->\nb\n<!-- cards: grid -->\n<!-- cards: money -->\nc\n"
-    names = {"money/2-money-a": "m", "data/10-data-a": "z", "data/9-data-b": "y", "data/9-a": "x"}
+    names = {"money-lane/2-money-a": "m", "data-lane/10-data-a": "z", "data-lane/9-data-b": "y"}
+    names["data-lane/9-a"] = "x"
     cards = {f"docs/cards/{name}.md": f"{text}\n" for name, text in names.items()}
     assert plan_cards.render(marked, cards) == "a\nx\ny\nz\nb\nm\nc\n"
     assert plan_cards.rendered_at(desk, "main") == plan_cards.rendered(desk) == BOOK + CARD
@@ -103,10 +104,10 @@ def test_cards_stand_at_their_lanes_marker_by_number_then_id(desk: Path) -> None
 @pytest.mark.parametrize(
     ("plan", "path", "text"),
     [
-        (BOOK, "docs/cards/data/1-data-x.md", CARD),
-        ("<!-- cards: data -->\n" * 2, "docs/cards/data/1-data-x.md", CARD),
-        ("<!-- cards: data -->\n", "docs/cards/data/data-x.md", CARD),
-        ("<!-- cards: data -->\n", "docs/cards/data/1-data-x.md", CARD.rstrip()),
+        (BOOK, "docs/cards/data-lane/1-data-x.md", CARD),
+        ("<!-- cards: data -->\n" * 2, "docs/cards/data-lane/1-data-x.md", CARD),
+        ("<!-- cards: data -->\n", "docs/cards/data-lane/data-x.md", CARD),
+        ("<!-- cards: data -->\n", "docs/cards/data-lane/1-data-x.md", CARD.rstrip()),
     ],
     ids=["no marker", "two markers", "no number", "no last newline"],
 )
@@ -130,7 +131,7 @@ def test_a_lanes_finished_boxes_move_to_files_and_nothing_is_lost(
     other = "\n### The grid lane's book\n\n- [x] {id: grid-a;}\n"
     plan = "### The data lane's book\n\n" + first + "".join(stay) + second + other
     after, moved = plan_cards.move(plan, "data", {}, 200)
-    folder = "docs/cards/data/"
+    folder = "docs/cards/data-lane/"
     assert moved == {folder + "00001-data-a.md": first, folder + "00002-data-b.md": second}
     marker = "<!-- cards: data -->\n"
     assert after == "### The data lane's book\n\n" + marker + "".join(stay) + other
@@ -143,7 +144,7 @@ def test_a_lanes_finished_boxes_move_to_files_and_nothing_is_lost(
 
     (desk / "BUDGET.json").write_text('{"max_bytes_per_card": 200}', encoding="utf-8")
     _plant(desk, plan, {})
-    (desk / "docs/cards/data/00001-data-x.md").unlink()
+    (desk / "docs/cards/data-lane/00001-data-x.md").unlink()
     monkeypatch.chdir(desk)
     assert plan_cards.main(["data"]) == 0
     assert plan_cards.rendered(desk) == plan_cards.render(after, moved)

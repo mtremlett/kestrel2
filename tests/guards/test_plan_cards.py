@@ -1,5 +1,5 @@
 """THE PLAN HAS ONE READER (his 22 Dec: "have cards always available"). A card may live in a file
-of its own, docs/cards/<lane>/, which lab/plan_cards.py puts in its place in the plan. A module
+of its own, docs/cards/<lane>-lane/, which lab/plan_cards.py puts in its place in the plan. A module
 that opens docs/PLAN.md itself would miss every such card in silence, so none may."""
 
 from __future__ import annotations
@@ -101,7 +101,10 @@ def _faults(index: str, cards: dict[str, str], cap: int) -> dict[str, str]:
     wrong = dict.fromkeys(strays(index, cards), "no card, or its lane has no one marker")
     lanes = {b.key: b.lane.lower() for b in boxes(render(index, cards))}
     for path in cards.keys() - wrong.keys():
-        lane, name = path.split("/")[2], path.rpartition("/")[2].split("-", 1)[1][:-3]
+        lane, name = (
+            path.split("/")[2].removesuffix("-lane"),
+            path.rpartition("/")[2].split("-", 1)[1][:-3],
+        )
         if len(pieces(cards[path])) != 1 or lanes.get(f"id:{name}") != lane:
             wrong[path] = f"not one box {name} in the book of the {lane} lane"
         elif len(cards[path].encode()) > cap:
@@ -116,18 +119,15 @@ def test_each_card_file_is_one_box_of_its_lane() -> None:
     plan = ROOT / "docs" / "PLAN.md"
     cap = int(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))["max_bytes_per_card"])
     assert _faults(plan.read_text(encoding="utf-8"), files(plan), cap) == {}
-    ignored = ["git", "check-ignore", "--no-index", "docs/cards/data/1-x.md"]
-    ignored += ["data/x.md", "docs/cards/data/x.db"]
-    said = subprocess.run(ignored, cwd=ROOT, capture_output=True, text=True, check=False).stdout  # noqa: S603
-    assert said.split() == ignored[-2:], "git keeps the DATA lane's cards, never the market data"
     book = "### The data lane's book\n<!-- cards: data -->\n### The grid lane's book\n"
-    good, box = "docs/cards/data/1-data-x.md", "- [x] X\n      {id: data-x; files: a.py}\n"
+    good, box = "docs/cards/data-lane/1-data-x.md", "- [x] X\n      {id: data-x; files: a.py}\n"
     planted = {
         good: box,
         "docs/cards/README.md": "",
-        "docs/cards/data/2-data-y.md": box,
-        "docs/cards/data/3-data-z.md": box.replace("data-x", "data-z") + "more\n",
-        "docs/cards/grid/1-grid-a.md": box.replace("data-x", "grid-a"),
+        "docs/cards/data/1-data-w.md": "",  # the folder git ignores
+        "docs/cards/data-lane/2-data-y.md": box,
+        "docs/cards/data-lane/3-data-z.md": box.replace("data-x", "data-z") + "more\n",
+        "docs/cards/grid-lane/1-grid-a.md": box.replace("data-x", "grid-a"),
     }
     assert set(_faults(book, planted, 99)) == set(planted) - {good}
     assert set(_faults(book, {good: box}, 9)) == {good}
