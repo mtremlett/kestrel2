@@ -65,7 +65,7 @@ class Fed:
         return {"same_close": self.same_close, "how": self.how, "warm": self.warm}
 
     def register(self, name: str) -> None:
-        """Put the row where every rung reads the strategy being judged, its whole history beside."""
+        """Put the row where every rung reads the strategy judged, its whole history beside."""
         whole = self.whole and judge_strategies.Decided(
             self.whole.closes, self.whole.decided, **self.whole.trades(), days=self.whole.days
         )
