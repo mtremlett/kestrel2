@@ -78,6 +78,9 @@ class Settings:
     holdings: int = HOLDINGS  #: the parts the capital is cut in; one line's room is a part
     lines: int = HOLDINGS  #: the most lines held at once: the desk's five, the zoo's own twenty
     fees: Schedule | None = None  #: the broker's fees a buy is sized under; None is today's (FEES)
+    #: His 22 Dec (root-blocker row 633): the most shares of one line a buy holds it to, held
+    #: shares counted; None sizes by the room alone.
+    shares: int | None = None
 
     def __post_init__(self) -> None:
         if not self.capital.is_finite() or self.capital <= 0:
@@ -88,6 +91,8 @@ class Settings:
             raise ValueError(f"a correlation cap of {self.correlation}")
         if not (0 < self.day_loss <= self.week_loss <= 1) or min(self.new_lines, self.lines) < 1:
             raise ValueError(f"limits of {self.day_loss}, {self.week_loss} and {self.new_lines}")
+        if self.shares is not None and self.shares < 1:
+            raise ValueError(f"a share limit of {self.shares}")
 
 
 def _whole(kind: str, order_id: str, shares: int) -> None:
@@ -293,7 +298,7 @@ def size(
     at_risk = None if bars is None else risk_cap(risk, settings, counted - stop, fx)
     liquid = None if traded is None else int(LIQUIDITY * traded / (counted * fx))
     sized = Sizing(space, fits, at_risk, liquid, already := held.get(line.symbol, 0))
-    fits = min(cap for cap in (fits, at_risk, liquid) if cap is not None)
+    fits = min(cap for cap in (fits, at_risk, liquid, settings.shares) if cap is not None)
     if fits <= already:
         raise Refused(f"{order_id}: {already} shares held leave no room for more")
     bought = replace(order(fits - already), sized=sized)
