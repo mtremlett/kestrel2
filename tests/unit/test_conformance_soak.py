@@ -39,6 +39,7 @@ def test_two_rounds_of_a_day_send_distinct_ids_and_both_are_recorded_and_a_desk_
 ) -> None:
     _world(monkeypatch)
     assert _run_soak(tmp_path, MON, "london") == 0
+    monkeypatch.setattr(conformance_tape, "ORDER_CODE", "changed")  # so a second run is owed
     _run_soak(tmp_path, MON + timedelta(hours=1), "london")
     first, second = sorted((tmp_path / "conformance").glob("trades-london-*.csv"))
     ids = [path.read_text(encoding="utf-8") for path in (first, second)]
