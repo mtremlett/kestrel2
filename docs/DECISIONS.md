@@ -2084,21 +2084,9 @@ pinned), seen red on main first; `tests/unit/test_day_standing.py`'s zoo-total t
 The zoo's loss limits stay 2% a day and 5% a week of its capital, so they rise with it, to 100 and 250 pounds
 (was 20 and 50): decided by his "loosen ... portfolio sizes as required"; paper only, the desk's own are unchanged.
 
-## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling)
+## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling, since passed)
 
-**His words.** In chat, Thursday 26 November 2026, about 13:45 UK, offered 20,000 (recommended),
-22,000 or 18,000 kept, he chose "Raise to 22,000".
-
-**His words, about 14:00 the same day.** "if we need to add more code to build the desk then this is ok. go to a limit that is sensible. what we need to be careful about is doon loops, bloat and sprawl. if we can monitor those things closely then line limits can grow as they are needed to ... if we need 50,000 lines to build the desk then this is fine as long as we know there is no doon loops, bloat and sprawl."
-
-**Decided.** `BUDGET.json`'s phase 3 `product_lines` goes from 18,000 to 30,000, sized for the
-money features and the five lane books; it rises again, by his words above, when the desk needs
-it and the doom-loop (`tests/guards/test_churn.py`), bloat and sprawl checks are green. The guard
-stays and still fails one line past the new ceiling; files stay under 800 lines each.
-
-**Why.** The desk stood at 18,000 of 18,000, so every money feature had first to delete as
-much as it added; his rulings of the same hour (risk-based sizing, trend and market filters,
-TP1/TP2/TP3 take-profits: R-RUNNER-543 to 545) and the money fixes need room to land.
+**His words.** About 13:45, of 20,000, 22,000 or 18,000 kept: "Raise to 22,000". About 14:00 the same day: "if we need to add more code to build the desk then this is ok. go to a limit that is sensible. what we need to be careful about is doon loops, bloat and sprawl. if we can monitor those things closely then line limits can grow as they are needed to ... if we need 50,000 lines to build the desk then this is fine as long as we know there is no doon loops, bloat and sprawl."
 
 ## 26 Nov - doom loops, bloat and sprawl held by code, not prose (his ruling)
 
@@ -3769,3 +3757,7 @@ His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list 
 Every old id has a home there, or his words that dropped it. Its A-GATE (line G2) replaces AG-01 to AG-06 above.
 Check: tests/guards/test_requirements.py::test_every_old_id_has_one_home_in_the_book
 Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside_the_book
+## 2026-12-22 - desk/'s ceiling rises by the measured need of his Trading 212 guidance: 32,301 to 32,909
+His words for the work, 22 Dec 2026: "i need to manually trade on t212 in the interim. if you can watch my fills and send me signals then this helps me a lot." On size, 21 Dec 2026: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale."; 17 Dec 2026: "if it is justified you can auto-increase the limit." So `product_lines` for `3-money-paper` rises by 608, no other limit.
+Measured, not rounded: desk/ holds 32,123 on main 7bb843a6 and 32,909 with #6689, seat/t212-guidance, seat/t212-signals and seat/t212-table merged. What they leave unused comes back out. Room made here: the 26 Nov ceiling entry keeps his words alone.
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
