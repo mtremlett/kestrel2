@@ -792,3 +792,40 @@ def test_only_the_named_per_line_readers_read_the_quality_score_and_no_sizing_ga
     assert found == set(quality.READERS)
     gate = {"risk", "halt", "orders", "sizing", "day_send"}
     assert not gate & {Path(reader).stem for reader in quality.READERS}
+
+
+def test_a_week_missing_mid_history_in_the_long_databases_one_minute_bars_reads_red_naming_its_first_session(  # noqa: E501 - the card names this test
+    tmp_path: Path,
+) -> None:
+    """The nightly check reads both databases: sessions missing between a line's first and newest
+    one-minute bar in the long database are red, named by line, span and first session; once
+    they are held, green."""
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    now = datetime.combine(date(2026, 11, 17), time(), UTC)
+    price = Decimal(600)
+
+    def none(_line: object, _day: date) -> Refused:
+        return Refused("none")
+
+    def minutes(*days: int) -> list[Timed]:
+        ends = [datetime(2026, 11, d, 15, 0, tzinfo=UTC) for d in days]
+        return [Timed("1m", t, price, price, price, price, 5) for t in ends]
+
+    with bars.writing(tmp_path / bars.LIVE, bars.Source.IBKR) as held:
+        held.days(
+            spy,
+            [
+                Bar(date(2026, 11, d), price, price, price, price, 1000)
+                for d in (10, 11, 12, 13, 16)
+            ],
+        )
+    with bars.writing(tmp_path / bars.HISTORY, bars.Source.IBKR) as held:
+        held.timed(spy, "1m", minutes(10, 13))
+    said = quality.monitor(tmp_path / bars.LIVE, [spy], none, none, now)
+    assert said.startswith("quality: RED, ")
+    assert "SPY: 2 sessions with no 1m bar, the first 2026-11-11" in said
+    with bars.writing(tmp_path / bars.HISTORY, bars.Source.IBKR) as held:
+        held.timed(spy, "1m", minutes(11, 12))
+    assert quality.monitor(tmp_path / bars.LIVE, [spy], none, none, now).startswith(
+        "quality: green, "
+    )
