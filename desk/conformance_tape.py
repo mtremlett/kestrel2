@@ -8,8 +8,9 @@ clean in a row, read from that ledger by one function (streaks), told in his hou
 from __future__ import annotations
 
 import csv
+import hashlib
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as hour
@@ -32,6 +33,20 @@ FAULT_MARKS = (" Its fault: ", "nothing sent: ", "FIRST-LIGHT FAULT: ", "the run
 EVERY = timedelta(minutes=15)  #: the runner's round of each soak (its daily.py: every=900)
 LEAD = 10  #: minutes before a desk round's start from which no run begins
 RUNS_A_DAY = 3  #: runs of one market begun in a day, no more (his 18 Dec)
+CODE_TRIES = 2  #: of one order code in a day: the roll call, and one more if it was not clean
+#: THE ROLL CALL's hour (UK, his 22 Dec): from when a market's one run a day may begin. Before the
+#: desk's first round there is no room: New York's begins as it opens, and before 09:00 4 of 20
+#: of London's test buys filled, 334 of 341 after. So it is next after it (December's: 09:01-09:11).
+ROLL_CALL = {"london": hour(9, 30), "us": hour(15, 0)}
+#: The files an order goes through: a change to one is owed a run of its own.
+ORDER_FILES = "book* broker clearance conformance* gateway kill order* paper placing* restop"
+ORDER_CODE = hashlib.sha256(  #: a hash of them as this run loaded them, kept in its end mark
+    b"\0".join(
+        f.read_bytes().replace(b"\r\n", b"\n")  # bounded: a source file, capped by a guard
+        for name in ORDER_FILES.split()
+        for f in sorted(Path(__file__).parent.glob(f"{name}.py"))
+    )
+).hexdigest()
 #: A desk round's hours (UK), when the read of the day's cancelled orders is not made.
 ROUNDS = ((hour(8, 0), hour(8, 30)), (hour(14, 30), hour(15, 0)))
 #: When each venue's round of orders may begin (UK): no London market order sent before 09:00 has
@@ -43,8 +58,8 @@ RUN_LONGEST = timedelta(minutes=30)  #: a tape with no end mark, older than this
 
 
 def tape_end(record: Path) -> Path:
-    """The mark a run leaves beside its tape when it ends, however it ends: only its existence is
-    asked, so no reader ever holds the tape a run is replacing (Windows, pattern 19)."""
+    """The mark a run leaves beside its tape when it ends, however it ends, the order code it ran
+    in it: no reader ever holds the tape a run is replacing (Windows, pattern 19)."""
     return record.with_name(record.name.replace("trades-", "ended-", 1))
 
 
@@ -57,6 +72,26 @@ def running(root: Path, now: datetime) -> str | None:
     _, market, day, at = tapes[-1].stem.split("-")
     began = datetime.strptime(day + at, "%Y%m%d%H%M").replace(tzinfo=UTC)
     return market if timedelta(0) <= now - began <= RUN_LONGEST else None
+
+
+def made(root: Path, market: str, now: datetime) -> tuple[str, bool]:
+    """Why the market is owed no more runs today (empty: one is owed), and whether a clean one is
+    why. ONE clean run of the order code as it is now; a second try when the first was not clean;
+    a change to the order code is owed its own, RUNS_A_DAY in all."""
+    ran = [t.name for t in root.glob(f"trades-{market}-{now:%Y%m%d}-*.csv")]
+    ends = {name: tape_end(root / name) for name in ran}
+    #: a run that died left no mark: it is counted a try of the code as it is
+    code = dict.fromkeys(ran, "")
+    code |= {
+        name: end.read_text()  # bounded: one hash
+        for name, end in ends.items()
+        if end.exists()
+    }
+    ours = [name for name in ran if code[name] in ("", ORDER_CODE)]
+    if any(_clean(said) and name in said for _, _, said in _rows(root) for name in ours):
+        return "today's run is made, clean", True
+    spent = len(ours) >= CODE_TRIES or len(ran) >= RUNS_A_DAY
+    return f"{len(ran)} runs are made today, none clean of the order code as it is" * spent, False
 
 
 def round_at(now: datetime, lead: int) -> bool:
@@ -144,13 +179,17 @@ def streaks(root: Path) -> dict[str, Streak]:
     fault, from the soak ledger. A round that did nothing for a ruled reason (NOTHING) is
     neither; every other row
     that is not a run done clean is a fault, and the count starts again."""
-    path, kept = root / LEDGER, {m: Streak(0, None, None) for m in MARKETS}
-    if not path.exists():
-        return kept
-    with path.open(newline="", encoding="utf-8") as ledger:  #: a line at a time, as it grows
-        for at, market, said in islice(csv.reader(ledger), 1, None):
-            kept[market] = _after(kept[market], market, datetime.fromisoformat(at), said)
+    kept = {m: Streak(0, None, None) for m in MARKETS}
+    for at, market, said in _rows(root):
+        kept[market] = _after(kept[market], market, datetime.fromisoformat(at), said)
     return kept
+
+
+def _rows(root: Path) -> Iterator[list[str]]:
+    """The soak ledger's rows (at, market, answer), a line at a time, as it grows."""
+    if (path := root / LEDGER).exists():
+        with path.open(newline="", encoding="utf-8") as ledger:
+            yield from islice(csv.reader(ledger), 1, None)
 
 
 def _clean(said: str) -> bool:
@@ -165,13 +204,8 @@ def _clean(said: str) -> bool:
 def last_clean(root: Path) -> datetime | None:
     """THE ONE ANSWER: the moment of the newest run, in either market, that finished every step
     clean, or None. A failed, part, barred, empty or stopped round is never one."""
-    path, newest = root / LEDGER, None
-    if path.exists():
-        with path.open(newline="", encoding="utf-8") as ledger:
-            for at, _market, said in islice(csv.reader(ledger), 1, None):
-                if _clean(said):
-                    newest = datetime.fromisoformat(at)
-    return newest
+    clean = [at for at, _market, said in _rows(root) if _clean(said)]
+    return datetime.fromisoformat(clean[-1]) if clean else None
 
 
 def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
@@ -191,21 +225,21 @@ def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
 
 
 def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | None:
-    """How long the market has been open with no run begun, from its runs' start, a desk round's
-    end or its last run, when that is two rounds (EVERY) or more; else None."""
+    """How long the market's roll call has been owed today with no run begun, from its hour, when
+    that is two rounds (EVERY) or more; else None. A day whose run was begun is owed no other."""
     hours = venues.open_at(MARKETS[market], now)
     if hours is None or now >= hours.close or round_at(now, LEAD):
         return None
     uk = venues.uk_time(now)
-    starts = [datetime.combine(uk.date(), STARTS[MARKETS[market]], uk.tzinfo), hours.open]
-    ends = [datetime.combine(uk.date(), end, uk.tzinfo) for _, end in ROUNDS]
-    since = max(*starts, *(end for end in ends if end <= now), begun or hours.open)
+    if begun and venues.uk_time(begun).date() == uk.date():
+        return None
+    since = max(datetime.combine(uk.date(), ROLL_CALL[market], uk.tzinfo), hours.open)
     return now - since if now - since >= 2 * EVERY else None
 
 
 def told(root: Path, now: datetime) -> str:
     """His hourly line: each market's clean runs in a row and the last fault, in its own words;
-    and a market open with no run begun for two rounds, said as a FAULT, never silence; and each of
+    and a market whose roll call is two rounds late, said as a FAULT, never silence; and each of
     today's orders that ended unfilled with none of the broker's words kept (wordless)."""
     kept = streaks(root)
     said = "\nConformance: " + ", ".join(f"{MARKET_NAMES[m]} {s.clean}" for m, s in kept.items())

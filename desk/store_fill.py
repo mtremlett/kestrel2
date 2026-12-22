@@ -126,7 +126,7 @@ def owed(
     today: date,
     first: Mapping[Key, Mapping[str, date]] | None = None,
 ) -> list[Want]:
-    """What the store owes, by tier, _owes' kind, then the least behind: most lines a page."""
+    """What the store owes, by tier, each timeframe's turn, _owes' kind, then the least behind."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
     for key, got in seen.items():
         tier = next((n for n, t in enumerate(given.tiers) if key in t), len(given.tiers))
@@ -142,7 +142,18 @@ def owed(
                 out.append(
                     ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
                 )
-    return [want for _, want in sorted(out, key=lambda x: x[0])]
+    return _in_turns(out)
+
+
+def _in_turns(out: list[tuple[tuple[int, int, int, str], Want]]) -> list[Want]:
+    """Inside a tier each timeframe asked has a turn before any has a second: a 1m never waits
+    behind every line's 30m (22 Dec: AAL's 1m, 2m, 10m ten days behind)."""
+    turns: dict[tuple[int, str], int] = {}
+    ranked = []
+    for (tier, *rest), want in sorted(out, key=lambda x: x[0]):
+        turns[tier, want.frame] = turn = turns.get((tier, want.frame), -1) + 1
+        ranked.append(((tier, turn, *rest), want))
+    return [want for _, want in sorted(ranked, key=lambda x: x[0])]
 
 
 def dailies(
