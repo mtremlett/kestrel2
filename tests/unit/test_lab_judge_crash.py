@@ -113,3 +113,5 @@ def test_an_account_that_has_already_lost_is_never_safer_in_a_crash_than_one_tha
             path = np.r_[path, np.full(109, path[-1])]
             book = judge_book.Book(tuple(int(x) for x in path * CAPITAL), np.zeros(200))
             assert rung.read(book, CAPITAL, named) is said, (fall, stands)
+    gone = judge_book.Book((CAPITAL,) * 50 + (0,) * 150, np.zeros(200))
+    assert rung.read(gone, CAPITAL, named) is rung.Verdict.FAILED, "nothing left is no survivor"

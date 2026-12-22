@@ -3,9 +3,9 @@ market's share, and again after its own lines held equally, must each stand 2 wi
 nothing, both read on the days the lines are judged. Its column is frozen in `placed()`.
 
 The market is the grid's first fund, traded or not. A strategy's book must stand beside every fund
-of the grid held equally, as it always has, and beside the funds it traded itself: a strategy of one
-fund not beside that fund held, which is itself, but past its own share of the fund (RB-506). Asked
-alike for paper and for real money."""
+of the grid held equally, as it always has, and beside the funds it traded itself: past its share of
+them all together, and, of two or more, past them held equally (RB-506). Asked alike for paper and
+for real money."""
 
 from __future__ import annotations
 
@@ -138,17 +138,6 @@ def stands_holdings(
     return earns(at_own_risk(own, closes, lines)[0], marks)
 
 
-def past_one(
-    book: judge_book.Book, closes: NDArray[np.int64], fund: int, marks: dict[str, float]
-) -> bool:
-    """A strategy of one fund: what is left after the market's share, and again after its share of
-    the fund it trades (the same figure when that is the market), each stands `apart`."""
-    over, own = _over(closes), judge_book.Book((), book.returns[1:])
-    line = [judge_market.Line(over[:, fund], 0, len(over) - 1)]
-    reads = [judge_market.read(own, over[:, k], line) for k in sorted({0, fund})]
-    return all(apart(got, marks) for got in reads)
-
-
 @dataclass(frozen=True, kw_only=True)
 class Strategy(World):
     """A planted strategy as a world of its ten lines, with its own book and the market beside."""
@@ -207,11 +196,19 @@ def past_own(
     closes: NDArray[np.int64],
     marks: dict[str, float],
 ) -> bool:
-    """The rung beside the funds the strategy held on any day, cash left out, at its own risk."""
+    """The rung beside the funds the strategy held on any day, cash left out. What is left once the
+    book's share of all of them together is taken off stands `apart`, so a fixed mix, or one day in
+    a second fund, has nothing of its own; and of two or more, it stands past them held equally."""
     lines = [int(c) for c in np.flatnonzero((held[:, :-1] > 0).any(axis=0))]
-    if len(lines) == 1:
-        return past_one(book, closes, lines[0], marks)
-    return bool(lines) and stands_holdings(book, closes, marks, lines)
+    if not lines:
+        return False
+    funds, own = _over(closes)[:, lines], book.returns[1:]
+    shares = np.linalg.lstsq(funds - funds.mean(axis=0), own - own.mean(), rcond=None)[0]
+    alone = judge_book.Book((), own - funds @ shares)  #: no share of any of them is in it
+    first = judge_market.Line(funds[:, 0], 0, len(funds) - 1)
+    if not apart(judge_market.read(alone, funds[:, 0], [first]), marks):
+        return False
+    return len(lines) == 1 or stands_holdings(book, closes, marks, lines)
 
 
 FEWEST = 3  #: days beside the one kept in front, under which no figure is read

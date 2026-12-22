@@ -44,7 +44,7 @@ def test_the_boards_kept_crash_figure_charges_no_fall_that_ended_before_the_cras
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A fund that lost a third over 2019 and a tenth inside the 2020 crash: the board says yes
-    and keeps about a tenth, the fall it judged by."""
+    and keeps nine tenths of that, the fall it judged by, a share of what the account then held."""
     closes = np.full((len(DAYS), 10), 10_000, dtype=np.int64)
     before = [i for i, d in enumerate(DAYS) if d.year == 2019]
     inside = [i for i, d in enumerate(DAYS) if date(2020, 2, 20) <= d <= date(2020, 3, 23)]
@@ -56,7 +56,7 @@ def test_the_boards_kept_crash_figure_charges_no_fall_that_ended_before_the_cras
     crash = next(r for r in jb.BOARD_RUNGS if r.name == "crash")
     assert jb._asked("fell before", crash, closes, DAYS)
     figure, mark = judge_results._crash(Holdings("fell before", closes, DAYS), dict(crash.marks))
-    assert mark == 0.20 and figure is not None and 0.05 < figure < 0.10
+    assert mark == 0.20 and figure is not None and 0.08 < figure < 0.10
 
 
 def test_a_crash_before_a_strategy_can_trade_on_its_own_warm_up_is_untested_never_survived() -> (
