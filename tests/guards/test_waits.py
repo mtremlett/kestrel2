@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 BOX = re.compile(r"^- \[ \] (.*(?:\n[ \t]+\S.*)*)", re.MULTILINE)
 WAITS = re.compile(r"waits:([^;}]*)")
@@ -33,7 +35,7 @@ MAX_ASKS = 5
 
 
 def test_every_request_a_box_waits_on_is_a_request_line() -> None:
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = rendered(ROOT)
     status = (ROOT / "docs" / "STATUS.md").read_text(encoding="utf-8")
     lines = set(re.findall(r"^\s*- \[[ x]\] (R-[A-Z]+-\d+)\b", status, re.MULTILINE))
     waited = {
@@ -48,7 +50,7 @@ def test_every_request_a_box_waits_on_is_a_request_line() -> None:
 def test_a_wait_on_him_names_his_hard_line() -> None:
     """Every line of docs/PLAN.md, and every open request line of docs/STATUS.md, that waits on
     the operator names a hard line beside it; anything else is decided by rule or a session."""
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8").splitlines()
+    plan = rendered(ROOT).splitlines()
     status = (ROOT / "docs" / "STATUS.md").read_text(encoding="utf-8").splitlines()
     lines = [("PLAN", n, t) for n, t in enumerate(plan, 1)] + [
         ("STATUS", n, t) for n, t in enumerate(status, 1) if t.lstrip().startswith("- [ ] R-")

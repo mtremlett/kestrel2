@@ -85,7 +85,7 @@ from lab.judge_final import VERDICTS, passed_strategies, trial_sizes
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
-from lab.progress import PLAN
+from lab.plan_cards import rendered
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
 from lab.verdict import INCUBATE, five_checks
@@ -441,8 +441,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     in root (`book.fills`, `book.round_trips`), the ones killed kept in its file; run each round."""
     if len(argv) != 2 or argv[0] != "killed":
         raise SystemExit("usage: python -m lab.promotion killed <the desk's root>")
-    root, plan = Path(argv[1]), Path(__file__).parents[1] / PLAN
-    text = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
+    root = Path(argv[1])
+    text = rendered(Path(__file__).parents[1])  # bounded: BUDGET.json's max_bytes_per_doc caps it
     on_paper = graduates(text, Path(env["KESTREL2_DATA"]))
     keep(root, killed(on_paper, book.fills(root), book.round_trips(root, TRADED)))
     return 0
