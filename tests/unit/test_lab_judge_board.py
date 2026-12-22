@@ -26,9 +26,11 @@ from lab import (
     judge_final,
     judge_rung_costs,
     judge_rung_luck,
+    judge_rung_walk,
     judge_strategies,
 )
 from lab import judge_board as jb
+from lab.judge_holdings import Holdings
 
 RAN = date(2026, 12, 14)
 
@@ -489,3 +491,15 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
     assert not np.array_equal(seen[0], judge_strategies.held("trend blend", closes))
     counted = {t.rule for t in jb._tried_with(month, ())}
     assert {f"{n} at month ends" for n in judge_strategies.THE_FOUR} == counted
+
+
+def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
+    built: Built, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The walk rung reads a month-end name without refusing it for want of days."""
+    closes = built.closes()
+    days = tuple(DAYS[-len(closes) :])
+    monkeypatch.setattr(judge_rung_walk, "OWN_YEARS", 1)
+    monkeypatch.setattr(judge_rung_walk, "YEAR", len(closes) // 4)
+    month = Holdings("trend blend at month ends", closes, days)
+    assert judge_rung_walk.read(month, {"mark": 3.16})[1] == 3.16
