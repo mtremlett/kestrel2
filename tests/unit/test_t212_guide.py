@@ -203,6 +203,20 @@ def test_a_gap_up_not_known_never_hides_the_dip_or_the_other_way_round() -> None
     assert _guide(seen=few).sell == 5 and "dip not known" in _guide(seen=few).missing[0]
 
 
+def test_one_bar_far_off_both_its_neighbours_moves_no_trail_and_crosses_none() -> None:
+    first = _guide(stops=_stop("80")).memory
+    after = _at(TODAY, time(9, 9), "110", "110", "110", "110")
+    for wild in ("11000", "1.1"):
+        bad = _at(TODAY, time(9, 7), wild, wild, wild, wild)
+        clean, odd = (
+            _guide(
+                "112", [*_gapped(high="115"), *more], _stop("80"), first, at=AT.replace(minute=20)
+            )
+            for more in ([after], [bad, after])
+        )
+        assert odd == clean and odd.rise == Decimal("96.60") and odd.crossed is None
+
+
 def test_a_doubt_mutes_the_trail_and_does_not_forget_it() -> None:
     first = _guide(stops=_stop("80"))
     odd = _guide("160", stops=_stop("80"), was=first.memory, at=AT.replace(minute=3))

@@ -92,6 +92,22 @@ def gap_up(
     return None, unknown
 
 
+def steady(seen: Sequence[Timed]) -> list[Timed]:
+    """The bars less any one APART times off both the bar before it and the one after: a bad print,
+    which no split is, for a split lasts."""
+
+    def off(bar: Timed, beside: Timed) -> bool:
+        ends = (bar.high / beside.close, bar.low / beside.close)
+        return any(not 1 / Decimal(APART) < x < APART for x in ends)
+
+    last = len(seen) - 1
+    return [
+        bar
+        for i, bar in enumerate(seen)
+        if not (0 < i < last and off(bar, seen[i - 1]) and off(bar, seen[i + 1]))
+    ]
+
+
 def _splits(times: Decimal, overnight: bool) -> bool:
     """A price this many times its last may be a split: a rise of MAY_SPLIT, a fall of APART times,
     or, from one session to the next, a fall to about a half, which two for one is."""
