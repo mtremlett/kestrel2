@@ -17,7 +17,7 @@ from desk.t212_one import One, clock, count, reached, utter
 from desk.t212_track import shown
 
 TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
-TABLE_ROWS = 6  #: holdings to one Telegram, which cuts a message at 4,096 characters
+TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
 PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
 
 
@@ -80,6 +80,7 @@ def _facts(one: One) -> list[str]:
             for at, n in sorted(s.stops, reverse=True)
         ]
         own = "; ".join(levels) or "none pending"
+        own += "".join(f"; a sale at {shown(at, unit)} on {count(n)}" for at, n in s.limits)
     return [*out, f"Your own stop: {own}.", *_near(one), *troubles]
 
 
