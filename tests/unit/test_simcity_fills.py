@@ -326,15 +326,15 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     line = next(x for x in CLEAN if x.symbol == f.symbol)
     live = [b for b in CLEAN[line] if b.day < f.day][-1].close * Decimal("1.05")
     kept = {f.order_id: live}
-    (told,) = replay(STORE, CLEAN, fills[: i + 1], stops, ROOM, RATES, counted=kept)
+    (told,) = replay(STORE, CLEAN, fills[: i + 1], stops, ROOM, RATES, counted=kept, unjudged=[])
     assert told.field == "size" and int(told.replayed) < f.quantity, "the live price not used"
     gapped = [*fills[:i], replace(f, quantity=int(told.replayed))]
-    assert replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted=kept) == ()
+    assert replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted=kept, unjudged=[]) == ()
     unjudged: list[str] = []
     none = replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={}, unjudged=unjudged)
     assert none == () and unjudged == [f.execution_id], "a buy with no kept price was judged"
     short = [*fills[:i], replace(f, quantity=int(told.replayed) - 1)]
-    found = replay(STORE, CLEAN, short, stops, ROOM, RATES, counted=kept)
+    found = replay(STORE, CLEAN, short, stops, ROOM, RATES, counted=kept, unjudged=[])
     assert [m.field for m in found] == ["size"], "a share out not named"
     stopped = {**stops, f"{f.order_id}-stop": f.price * 2}
     again = replay(STORE, CLEAN, gapped, stopped, ROOM, RATES, counted={}, unjudged=[])
@@ -343,3 +343,6 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     ], "a buy with no kept price had its stop unchecked"
     with pytest.raises(ValueError):
         replay(STORE, CLEAN, gapped, stops, ROOM, RATES, counted={})
+    shut = replace(ROOM, capital=Decimal(100))
+    refused = replay(STORE, CLEAN, gapped, stops, shut, RATES, counted={}, unjudged=[])
+    assert [m.field for m in refused] == ["refusal"], "a buy with no kept price skipped the gate"

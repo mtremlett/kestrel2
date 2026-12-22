@@ -91,14 +91,14 @@ def replay(
     rules: Rules = UNDATED,
     counted: Mapping[str, Decimal] | None = None,
 ) -> tuple[Mismatch, ...]:
-    """Every rule buy in fills (the ledger's order; stops are its levels, "<buy>-stop"), decided
-    again from the bars before its day with the book the fills before it left; a zoo intraday buy
-    from `sessions` up to its bar; a buy-back (orders.BUYBACK) must leave its line flat. `read`:
-    each zoo order's decision bar close as kept (book.chains): a bar rewritten since is named, a
-    five-minute buy with none kept goes to `unjudged`. Each buy is sized with its day's capital,
-    fees and pound (`capitals`, `fees`, `kept`); a desk buy at its `counted` live price, as kept."""
+    """Every rule buy in fills (stops are its levels, "<buy>-stop"), decided again from the bars
+    before its day with the book before it; a zoo intraday buy from `sessions`; a buy-back must
+    leave its line flat. `read`: each zoo order's decision bar close as kept; a buy with none
+    kept goes to `unjudged`. Sized with its day's capital, fees, pound; a desk buy at `counted`."""
+    if counted is not None and unjudged is None:
+        raise ValueError("`counted` needs `unjudged` to name the buys it leaves unsized")
     found, held, holders = list[Mismatch](), dict[str, int](), dict[str, str]()
-    zoo = dict[str, int]()  #: the zoo's own shares by line, counted apart from the desk's
+    zoo = dict[str, int]()  #: the zoo's own shares by line
     for f in fills:
         name = orders.strategy_of(f.order_id)
         sized, fx = _of_day(f.day, room, rates, capitals, kept, fees)
@@ -143,9 +143,7 @@ def _desk_buy(
 ) -> list[Mismatch]:
     """One desk buy decided again at its counted live price; with none kept it is not judged."""
     live = None if counted is None else counted.get(_RESENT.sub("", f.order_id))
-    if counted is not None and live is None:
-        if unjudged is None:
-            raise ValueError("a replay given `counted` must be given `unjudged` to name the rest")
+    if unjudged is not None and counted is not None and live is None:
         unjudged.append(f.execution_id)  #: its size alone is not judged; rule, signal, stop are
     before = {x: [b for b in bars if b.day < f.day] for x, bars in archive.items()}
     own = {x: n - zoo.get(x, 0) for x, n in held.items() if n - zoo.get(x, 0)}
@@ -201,17 +199,19 @@ def _one(
         return differs("rule", name, "no decision from today()")
     if decision.action is not Action.BUY:
         return differs("signal", Action.BUY.name, decision.action.name)
-    if sized:
-        price, fx = before[line][-1].close if live is None else live, rates[line.currency]
-        try:
-            order = orders.size(decision, line, price, fx, room, held)
-            orders.gate(order, room, held, moves=orders.moves(set(held), before, f.symbol))
-        except Refused as refused:
-            return differs(
-                "correlation" if "above the cap" in str(refused) else "refusal", "bought", refused
-            )
-        if order.quantity != f.quantity:
-            return differs("size", f.quantity, order.quantity)
+    price = (before[line][-1].close if live is None else live) if sized else f.price
+    fx = rates[line.currency]
+    try:
+        order = orders.size(decision, line, price, fx, room, held)
+        if not sized:  #: no price kept: the gate still judges the buy at the size it was made
+            order = replace(order, quantity=f.quantity)
+        orders.gate(order, room, held, moves=orders.moves(set(held), before, f.symbol))
+    except Refused as refused:
+        return differs(
+            "correlation" if "above the cap" in str(refused) else "refusal", "bought", refused
+        )
+    if sized and order.quantity != f.quantity:
+        return differs("size", f.quantity, order.quantity)
     level, due = _first(f, stops), orders.stop_under(line, f.price)
     if level is not None and level != due:
         return differs("stop", level, due)
