@@ -57,7 +57,7 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
         real = (name for name in names if not judge_catalogue.machinery_test(name))
         tier_of |= {name: tier for name in real if name not in tier_of}
     no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
-    rows, whole = [], judge_trial.last_years(data)
+    rows, whole = [], judge_trial.seen_whole(data, judge_trial.last_years(data))
     for name, tier in tier_of.items():
         if no_buys:
             held = zip(funds, judge_ticket._decided(name, door, funds, day), strict=True)

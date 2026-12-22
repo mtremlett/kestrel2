@@ -14,7 +14,7 @@ strategy until that one run has passed there too (`last_years`); a paper trial d
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -126,15 +126,24 @@ def answer_last_year(data: Path, strategy: str, said: str, at: datetime) -> None
         raise VaultSeen(f"{strategy}: its last year was answered once already") from twice
 
 
-def open_last_year(data: Path, strategy: str, at: datetime) -> history_bars.Daily:
+def open_last_year(
+    data: Path,
+    strategy: str,
+    at: datetime,
+    lacking: Callable[[history_bars.Daily], str | None] = lambda _: None,
+) -> history_bars.Daily:
     """The prices with their last year, for one strategy's one run. Its name, the day, the ladder's
     code mark and the days opened are written, in a file only one run can make, before the door is
-    given, so a run that dies has spent it: a second asking, under any code, raises `VaultSeen`."""
+    given, so a run that dies has spent it: a second asking, under any code, raises `VaultSeen`. A
+    store `lacking` part of that year, as the caller words it, is refused first, no look spent."""
     path = _opening(data, strategy)
     if path.exists():
         raise VaultSeen(_seen(strategy, path))
     if strategy not in _said(data, judge_final.Verdict.PASSED):
         raise NotEarned(f"{strategy}: the ladder as it is now has not passed it, counted")
+    door = history_bars.Daily(history_bars.database(data))
+    if why := lacking(door):
+        raise NotEarned(f"{strategy}: {why}")
     first, code = history_bars.SEALED_TO + timedelta(1), judge_counted.mark()
     row = {"strategy": strategy, "opened": at.isoformat(), "code": code}
     row |= {"from": first.isoformat(), "to": ladder.END.isoformat()}
@@ -144,7 +153,7 @@ def open_last_year(data: Path, strategy: str, at: datetime) -> history_bars.Dail
             out.write(json.dumps(row) + "\n")
     except FileExistsError as beaten:  #: another run opened it since it was looked for
         raise VaultSeen(_seen(strategy, path)) from beaten
-    return history_bars.Daily(history_bars.database(data))
+    return door
 
 
 def _seen(strategy: str, path: Path) -> str:

@@ -4,28 +4,32 @@ full ticket, the A-GATE's count and promotion each need it opened once and passe
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from last_year import answered
 
+from desk import venues
 from lab import (
     feasibility,
     history_bars,
     judge_board,
     judge_counted,
     judge_final,
+    judge_path,
+    judge_rates,
     judge_results,
-    judge_ticket,
     judge_trial,
     ladder,
     promotion,
 )
 from lab.judge_final import Final, Said, Verdict
+from lab.judge_kept import Store
 
 AT, NAME = datetime(2026, 12, 22, tzinfo=UTC), "trend blend"
 LUCK = Said(True, 4.5, 3.88)
+NO_YEAR = "no answer, its last year was not in the prices"
 #: what a last year may have said, and whether real money may follow
 ANSWERS = (
     (None, False),
@@ -97,10 +101,15 @@ def test_a_last_year_is_answered_once_for_its_own_window_and_only_after_it_was_o
 @pytest.mark.parametrize(
     ("row", "said"),
     [
-        (f"{NAME}: luck yes{judge_board.FINAL}passed; judged 2026-12-22", "passed"),
-        (f"{NAME}: x{judge_board.FINAL}refused by luck; judged 2026-12-22", "refused by luck"),
+        (f"{NAME}: x{judge_board.SEEN}{judge_board.FINAL}passed; judged 2026-12-22", "passed"),
+        (f"{NAME}: x{judge_board.NOT_SEEN}{judge_board.FINAL}passed; judged 2026-12-22", NO_YEAR),
+        (f"{NAME}: luck yes{judge_board.FINAL}passed; judged 2026-12-22", NO_YEAR),
+        (
+            f"{NAME}: x{judge_board.SEEN}{judge_board.FINAL}refused by luck; judged 2026-12-22",
+            "refused by luck",
+        ),
         (f"{NAME}: hung, stopped after 600s and given no answer; judged 2026-12-22", "no answer"),
-        (f"another: x{judge_board.FINAL}passed; judged 2026-12-22", "no answer"),
+        (f"another: x{judge_board.SEEN}{judge_board.FINAL}passed; judged 2026-12-22", "no answer"),
     ],
 )
 def test_the_board_keeps_what_its_own_row_said_of_the_opened_year(
@@ -115,7 +124,58 @@ def test_the_board_keeps_what_its_own_row_said_of_the_opened_year(
     assert json.loads(kept.read_text(encoding="utf-8"))["to"] == ladder.END.isoformat()
 
 
-def test_a_row_on_sealed_prices_says_the_last_year_was_not_seen() -> None:
-    assert judge_board.unseen((history_bars.SEALED_TO,)) == "; last year not seen"
-    assert judge_board.unseen((history_bars.SEALED_TO, ladder.END)) == ""
-    assert judge_ticket.TRIAL_SHARES == 1
+def test_a_year_is_seen_only_when_every_session_of_it_is_in_the_prices() -> None:
+    """One bar past the seal is no year: all New York's sessions to the window's end are asked."""
+    year = venues.sessions("US", history_bars.SEALED_TO + timedelta(1), ladder.END)
+    assert len(year) > 245 and judge_board.unseen(year) == []
+    assert judge_board.unseen((history_bars.SEALED_TO,)) == list(year)
+    assert judge_board.unseen((history_bars.SEALED_TO, ladder.END)) == list(year[:-1])
+    assert judge_board.unseen((*year[:100], *year[101:])) == [year[100]]
+
+
+def _run_on_the_last_year(home: Path, store: Store, fall: float) -> tuple[str, str]:
+    """The planted strategy judged on the sealed prices, then on its year opened: both rows."""
+    judge_path.plant(home, fall)
+    judge_counted.keep(home, judge_counted.mark(), judge_rates.MEASURED, (), AT)
+    who, on = judge_path.STRATEGY, judge_path.JUDGED
+    sealed = history_bars.reader(home, sealed=True)
+    before = judge_board.command(sealed, on, only=who, store=store, keep=home)
+    assert judge_trial.passed(home) == ()
+    door = judge_board._door(home, who, opened=True)
+    after = judge_board.command(door, on, only=who, store=store, keep=home)
+    judge_board.keep_last_year(home, who, after, on)
+    return before[0], after[0]
+
+
+def test_a_strategy_that_falls_in_its_last_year_never_reaches_real_money_though_it_passed_before_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The board's own path on planted prices, one kept store for all of it (the rungs' own proofs
+    are not this test's). Both markets are one to the seal, and there the strategy passes; one then
+    loses 70% in a night of the last year. Opened, the first passes again; the second is refused:
+    the opened run read that year, and no answer kept from the sealed one stood in for it."""
+    monkeypatch.setattr(judge_board, "_proved", lambda _: judge_board.BOARD_RUNGS)
+    store, who = Store(tmp_path / "judge_kept"), judge_path.STRATEGY
+    end = f"{judge_board.FINAL}{judge_board.PASSED}; judged {judge_path.JUDGED}"
+    good = _run_on_the_last_year(tmp_path / "a", store, 0.0)
+    bad = _run_on_the_last_year(tmp_path / "b", store, 0.7)
+    assert good[0] == bad[0] and good[0].endswith(judge_board.NOT_SEEN + end)
+    assert good[1].endswith(judge_board.SEEN + end)
+    assert judge_board.SEEN in bad[1] and not bad[1].endswith(end)
+    assert judge_trial.passed(tmp_path / "a") == (who,) and judge_trial.passed(tmp_path / "b") == ()
+    assert judge_trial.last_years(tmp_path / "b")[who].startswith("refused by")
+
+
+def test_a_store_that_lacks_a_day_of_the_last_year_is_refused_and_spends_no_look(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stale store: the strategy is told the day, nothing is written, and its look is kept."""
+    monkeypatch.setattr(judge_path, "SPAN", judge_path.SPAN - 7)
+    judge_path.plant(tmp_path)
+    code, who = judge_counted.mark(), judge_path.STRATEGY
+    judge_counted.keep(tmp_path, code, {}, (), AT)
+    judge_final.record(tmp_path, who, Final(Verdict.PASSED, (), 0.3), {"luck": LUCK}, AT, "", code)
+    judge_results.keep(tmp_path, who, "passed", {"luck": [True, 4.5, 3.88]}, AT.date(), code)
+    with pytest.raises(judge_board.Refused, match="stays sealed: .* has no bar on 2026-11-09"):
+        judge_board._door(tmp_path, who, opened=True)
+    assert not (tmp_path / judge_trial.OPENED).exists()

@@ -18,7 +18,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import cache, partial
 from pathlib import Path
 from types import ModuleType
@@ -27,6 +27,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
@@ -706,23 +707,32 @@ def _told(
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
     label = judge_catalogue.label  #: a machinery test's own words, or none
     return {
-        name: label(name) + ladder.words() + unseen(days) + one.words()
+        name: label(name) + ladder.words() + (NOT_SEEN if unseen(days) else SEEN) + one.words()
         for name, one in told.items()
     }
 
 
-def unseen(days: Sequence[date]) -> str:
-    """The row's words where its prices stop before the last year: no road to real money yet."""
-    return "; last year not seen" if days[-1] <= history_bars.SEALED_TO else ""
+SEEN, NOT_SEEN = "; last year seen", "; last year not seen"  #: what a row says of the sealed year
+
+
+def unseen(days: Sequence[date]) -> list[date]:
+    """New York's sessions of the sealed last year that these days lack, oldest first."""
+    seal = history_bars.SEALED_TO
+    year = venues.sessions("US", seal + timedelta(1), seal + history_bars.VAULT)
+    return sorted(set(year) - set(days))
 
 
 def keep_last_year(data: Path, name: str, board: Sequence[str], judged: date) -> None:
-    """Keep the final answer the board's own row gave a strategy on its last year opened; a row with
-    none (hung, or a rung still to come) is no pass."""
+    """Keep the final answer the board's own row gave a strategy on its last year opened. A row with
+    none (hung, or a rung still to come), or one not judged on every session of that year, is no
+    pass."""
     from lab import judge_trial  #: it reads this board's own kept answers
 
     head, _, said = board[0].removesuffix(f"; judged {judged}").rpartition(FINAL)
-    said = said if head.startswith(f"{name}: ") else "no answer"
+    if not head.startswith(f"{name}: "):
+        said = "no answer"
+    elif not head.endswith(SEEN):
+        said = "no answer, its last year was not in the prices"
     at = datetime.combine(judged, datetime.min.time())
     judge_trial.answer_last_year(data, name, said, at)
 
@@ -786,15 +796,25 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
     return (names[0] if names else None), opened
 
 
+def _lacking(door: Callable[[Line], Sequence[Bar]]) -> str | None:
+    """The first of the board's funds with a session of the last year missing, and which, its days
+    alone looked at: no look is spent on a year that is not there."""
+    for fund in funds():
+        bars = door(replace(fund, symbol=fund.symbol + TAG))
+        if lacking := unseen([bar.day for bar in bars]):
+            return f"{fund.symbol} has no bar on {lacking[0]}, {len(lacking)} such days"
+    return None
+
+
 def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequence[Bar]]:
     """The command's prices: the last year sealed, but for the one look at it a strategy the ladder
-    passed is given, written down before a bar is read."""
+    passed is given, written down before a price is read."""
     if not opened:
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers
 
     try:
-        return judge_trial.open_last_year(data, str(only), datetime.now(UTC))
+        return judge_trial.open_last_year(data, str(only), datetime.now(UTC), _lacking)
     except ValueError as why:
         raise Refused(f"the last year stays sealed: {why}") from why
 
