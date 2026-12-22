@@ -35,6 +35,14 @@ class Holdings(NamedTuple):
         rule = judge_strategies.REGISTERED.get(self.name)
         return judge_strategies.WARM_UP if rule is None else rule.warm
 
+    @property
+    def whole(self) -> Holdings:
+        """The same strategy over all the history it is held for, what a crash is read on: a card
+        judged from the year it was printed still traded, and fell, before it. Any other, itself."""
+        name = self.name + judge_strategies.WHOLE
+        rule = judge_strategies.REGISTERED.get(name)
+        return self if rule is None else Holdings(name, rule.closes, rule.days)
+
     def book(self, capital: int, costs: judge_book.Costs) -> judge_book.Book:
         """Its one daily book: every rung that needs one asks for it here, so none can judge a
         strategy at a price it does not trade at."""

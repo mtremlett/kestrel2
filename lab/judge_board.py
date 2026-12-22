@@ -276,7 +276,7 @@ def _rows(
             else _cells(name, up, kept[name])
             + _costed(name, closes, days)
             + _luck_figure(name, closes, days, mark)
-            + judge_board_crash.said(days, Holdings(name, closes, days).warm)
+            + _untested(Holdings(name, closes, days).whole)
             + said
             + told[name]
             + f"; judged {judged}"
@@ -557,8 +557,7 @@ def _card(
         fed = card_board.read(name, door)
     except card_board.Waits as lacks:
         return (f"{name}: {lacks}",)
-    trades = {"same_close": fed.same_close, "how": fed.how, "warm": fed.warm}
-    judge_strategies.register(name, fed.closes, fed.decided, **trades)
+    fed.register(name)
     try:
         return _rows((name,), fed.closes, fed.days, judged, tries, keep=keep, said=fed.said)
     except ValueError as why:  #: too short a history for a rung
@@ -772,11 +771,16 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+def _untested(h: Holdings) -> str:
+    """The row's words for the named crashes its strategy's whole history cannot test."""
+    return judge_board_crash.said(h.days, h.warm)
+
+
 def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
     """The crash rung of a strategy's own book, at the price it trades at, once its own warm-up is
     over."""
-    h = Holdings(name, closes, days)
-    book, named = h.book(judge.CAPITAL, judge_book.Costs()), judge_board_crash.named(days, h.warm)
+    h = Holdings(name, closes, days).whole
+    book, named = h.book(judge.CAPITAL, judge_book.Costs()), judge_board_crash.named(h.days, h.warm)
     rung = EVERY_FILE["crash"]
     return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
 
@@ -792,7 +796,9 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
         return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
     if rung.name not in RUNG_FILES:
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
-    return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
+    h = Holdings(name, closes, days)
+    h = h.whole if rung.name == "stress" else h  #: a fall is a fall, whenever; a gain is not
+    return bool(RUNG_FILES[rung.name].holdings(h, dict(rung.marks)))
 
 
 NOT_KEPT = (

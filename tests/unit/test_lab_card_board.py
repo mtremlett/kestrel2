@@ -115,8 +115,7 @@ def _write(folder: Path, name: str, fund: str, fill: str, more: str = "") -> Non
 def _held(name: str, store: Store) -> tuple[card_board.Fed, Holdings]:
     """The row as the board registers it."""
     fed = card_board.read(name, store)
-    trades = {"same_close": fed.same_close, "how": fed.how, "warm": fed.warm}
-    judge_strategies.register(name, fed.closes, fed.decided, **trades)
+    fed.register(name)
     return fed, Holdings(name, fed.closes, fed.days)
 
 
@@ -383,3 +382,64 @@ def test_the_command_told_two_names_opens_no_last_year_at_all(
         runpy.run_module("lab.judge_board", run_name="__main__")
     assert not opened, f"the last year was opened for {opened}"
     assert "one name at a time" in str(ended.value)
+
+
+HELD = """entry = "every_close"
+exit = "no_exit"
+filter = "no_filter"
+params = {}
+[[cases]]
+closes = [10, 9, 8]
+wants = [1, 1, 1]
+"""
+SOLD = """entry = "every_close"
+exit = "close_below_average"
+filter = "close_above_average"
+params = { exit = { n = 20 }, filter = { n = 20 } }
+[[cases]]
+before = { bars = 20, close = 10 }
+closes = [11, 12, 8]
+wants = [1, 1, 0]
+"""
+
+
+def _through_2008(fell: float) -> Store:
+    """The made-up store, its one fund from 2003 to 2021: rising a little but for the 2008 crash,
+    when it loses `fell` of its price between October 2007 and March 2009."""
+    store = Store()
+    days = venues.sessions("US", date(2003, 1, 2), date(2021, 12, 30))
+    crash = [date(2007, 10, 9) <= d <= date(2009, 3, 9) for d in days]
+    price = 100 * np.exp(np.cumsum(np.where(crash, np.log(1 - fell) / sum(crash), 0.0002)))
+    for fund, line in (("SPY", price), ("SHY", np.full(len(days), 80.0))):
+        cents = [Decimal(str(round(float(p), 2))) for p in line]
+        store.held[fund] = [Bar(d, c, c, c, c, 1) for d, c in zip(days, cents, strict=True)]
+        store.held[fund + TAG] = store.held[fund]
+    return store
+
+
+@pytest.mark.parametrize(("rule", "stands"), [(HELD, False), (SOLD, True)])
+def test_a_card_judged_from_2013_still_answers_for_what_it_lost_in_2008(
+    cards: Path, rule: str, stands: bool
+) -> None:
+    """Its gains count from the year its card asks, its falls whenever it took them: the one that
+    held all through 2008 lost 30% and is refused by crash, the one that had sold is not. Every
+    other rung is handed the judged days alone."""
+    _write(cards, "g5", "SPY", "same_close", more='judged_from = "2013-01-02"')
+    head = (cards / "g5.toml").read_text("utf-8")
+    judged = 'judged_from = "2013-01-02"\nstop = "no_stop"\n'
+    (cards / "g5.toml").write_text(head[: head.index("entry = ")] + judged + rule, "utf-8")
+    fed, h = _held("g5", _through_2008(0.3))
+    assert fed.days[0] == date(2013, 1, 2) and h.whole.days[0] == date(2003, 1, 2)
+    assert fed.said.endswith("crash and stress read from 2003-01-02")
+    assert "untested" not in judge_board._untested(h.whole)
+    crash = next(rung for rung in judge_board.BOARD_RUNGS if rung.name == "crash")
+    assert judge_board._asked("g5", crash, fed.closes, fed.days) is stands
+    assert len(h.own_book()[0].returns) == len(h.closes) == len(fed.days)
+
+
+def test_a_card_asked_over_all_its_years_is_its_own_whole_history(
+    cards: Path, store: Store
+) -> None:
+    """Nothing is kept beside it, and a crash before its fund began is untested, never survived."""
+    _, h = _held("g1", store)
+    assert cards and h.whole is h and "the 2008 crash" in judge_board._untested(h)
