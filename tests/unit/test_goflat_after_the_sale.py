@@ -65,3 +65,23 @@ def test_go_flat_tells_a_sale_the_broker_took_before_it_went_silent_as_gone_and_
     goflat.step(tmp_path, broker, room, noon)
     assert book.positions(tmp_path) == {}, "shares left held once the broker answered"
     assert sorted(o for o in broker.submitted() if "goflat" in o) == sorted(sales), "a sale twice"
+
+
+def test_go_flat_says_a_sale_is_unknown_when_the_broker_is_silent_on_its_report_too(
+    tmp_path: Path,
+) -> None:
+    """A silence on the report of a sent sale is told as unknown, never as asked again."""
+
+    class Mute(SilentAfter):
+        """Silent on fills and on every report."""
+
+        def report(self, order_id: str) -> Report | None:  # noqa: ARG002 (the pretend ignores it)
+            """No answer."""
+            raise TimeoutError("the broker did not answer")
+
+    x = next(y for y in TRADED if y.venue == "LSE" and y.currency == "GBP")
+    sale = Sale("20261113-goflat-X", x, 10, session=date(2026, 11, 13))
+    broker = Mute({}, {})
+    broker.deaf = broker.owed = True
+    said = goflat._sold(tmp_path, broker, Settings(Decimal(100_000)), sale)
+    assert "unknown" in said and "asked again" not in said
