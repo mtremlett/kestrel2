@@ -189,9 +189,10 @@ def plans(
 
 def shown(value: Decimal, unit: str) -> str:
     """A level as Trading 212 quotes it: pence for a GBX line, else pounds or dollars."""
-    if unit == "GBX":
-        return f"{value * 100:,.2f}p"
-    return f"{'£' if unit == 'GBP' else '$'}{value:,.2f}"
+    quoted = value * 100 if unit == "GBX" else value
+    fine = 0 < quoted < 1 and round(quoted, 2) != quoted  #: a price is never cut down to 0.00
+    text = f"{max(quoted, Decimal('0.0001')):.4f}" if fine else f"{quoted:,.2f}"
+    return f"{text}p" if unit == "GBX" else f"{'£' if unit == 'GBP' else '$'}{text}"
 
 
 def _sizing(p: Plan) -> str:
