@@ -190,6 +190,35 @@ def test_a_holding_with_no_level_known_says_so_and_no_price_is_cut_down_to_nothi
     assert shown(D("0.5"), "GBP") == "£0.50"
 
 
+def test_the_last_take_profit_passed_before_the_desk_followed_it_is_one_fact() -> None:
+    t = Told()
+    one = t.look("110", plan=_plan(reached=3))
+    assert one.order.kind is Kind.SET and one.order.level == D(108)
+    passed = "It passed its third take-profit before the desk followed it"
+    assert [w for _, w in one.events].count(passed) == 1 and not t.look("110").events
+
+
+def test_a_split_carries_a_standing_sale_into_the_new_unit() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("104").order.shares == D(10) / 3
+    day = AT.date()
+    new = replace(HELD, shares=D(100), cost=D(10))
+    tps = (D("10.4"), D("10.8"), D("11.2"))
+    plan = Plan(new, _plan().last, D(2), D("9.7"), D("0.4"), tps, 1, D(0), D(0), D("9.7"))
+    one = t.look("10.4", held=new, split=day, plan=plan, stops=())
+    assert one.news and (one.order.kind, round(one.order.shares, 6)) == (Kind.THIRD, D("33.333333"))
+
+
+def test_a_sale_that_never_reached_him_is_not_said_to_have_been_asked_for() -> None:
+    t = Told()
+    t.look("100")
+    t.look("104", delivered=False)
+    late = t.look("104", day=date(2026, 12, 22))
+    assert not [w for _, w in late.events if "asked for" in w]
+    assert "did not reach you, and it lapses" in late.events[-1][1]
+
+
 def test_a_lost_first_message_never_brings_back_the_stop_of_a_holding_he_sold() -> None:
     for delivered in (True, False):
         t, day = Told(), date(2026, 12, 23)
@@ -380,3 +409,11 @@ def test_a_lower_stop_still_there_is_cancelled_whatever_the_one_looked_at_did() 
     t.look("107", gap=GAP, dip=D("0.1"))
     t.stops(None)
     assert "or where yours was" not in utter(t.look("103.90"))
+
+
+def test_a_stop_rises_only_to_a_level_one_per_cent_under_the_price() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("107", gap=GAP, dip=D("0.1")).mind.stop == D(99)
+    near = t.look("112", gap=replace(GAP, high=D(112)), dip=D("0.005"))  #: would be 111.44
+    assert near.mind.stop == D(99)
