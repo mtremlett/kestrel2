@@ -14,7 +14,7 @@ import pytest
 
 from desk import bars, book, command, day, intraday, keeper, orders, restop, simcity_fills, venues
 from desk.broker import Fill, Pretend
-from desk.lines import TRADED, YARDSTICK
+from desk.lines import YARDSTICK
 from desk.orders import Settings, stop_under, zoo_level
 from desk.rollup import Candle
 from desk.simcity_fills import SCHEDULES, Mismatch, Rules, replay
@@ -318,21 +318,30 @@ def test_a_judged_strategys_share_replays_apart_from_the_desks_and_a_wrong_one_i
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:
     """RB-388: its share spends no room of the desk's and its own size, line and stop are proved;
-    go flat's sale of it leaves the desk's holdings as they were."""
+    go flat's sale of it, alone or beside the desk's, leaves the desk's holdings as they were. No
+    stop kept is named, and one since raised is the level the stop rule reaches, or is named."""
     fills, stops = lived
-    oid, at = f"{CLEAN_FIRST:%Y%m%d}-inc_board trend blend-VUSA", Decimal(50)
-    line = next(x for x in TRADED if x.symbol == "VUSA")
-    buy = Fill("t1", oid, "VUSA", 1, at, CLEAN_FIRST)
-    out = Fill("t2", f"{CLEAN_FIRST:%Y%m%d}-goflat-VUSA", "VUSA", -1, at, CLEAN_FIRST)
-    due = stop_under(line, at)
+    line, bars = YARDSTICK, CLEAN[YARDSTICK]
+    first = next(b for b in bars if b.day >= CLEAN_FIRST)
+    oid, at = f"{first.day:%Y%m%d}-inc_board trend blend-{line.symbol}", first.close
+    buy, due = Fill("t1", oid, line.symbol, 1, at, first.day), stop_under(line, at)
+    raised = [
+        max(x for x in (due, restop.chandelier(line, seen, first.day), gain) if x)
+        for seen in (bars[: i + 1] for i, b in enumerate(bars) if b.day > first.day)
+        for gain in (restop.locked(at, seen[-1].close),)
+    ]
+    trail = next(x for x in raised if x > due)  #: the first level the stop rule raises it to
 
-    def said(one: Fill, **kept: Decimal) -> list[str]:
-        sold = replace(out, symbol=one.symbol, quantity=-one.quantity)
+    def said(one: Fill, go: str = "goflat", **kept: Decimal) -> list[str]:
+        name = f"{first.day:%Y%m%d}-{go}-{one.symbol}"
+        sold = replace(one, execution_id="t2", order_id=name, quantity=-one.quantity)
         levels = {**stops, **{f"{oid}-{k}": v for k, v in kept.items()}}
         return [m.field for m in replay(STORE, CLEAN, [one, sold, *fills], levels, ROOM, RATES)]
 
-    assert said(buy, stop=due) == said(buy) == said(buy, stop=due + 1, trail=due + 1) == []
-    assert said(buy, stop=due - 1) == said(buy, stop=due + 1) == ["stop"]
+    assert said(buy, stop=due) == said(buy, stop=trail, trail=trail) == []
+    assert said(buy, go="inc_goflat", stop=due) == []
+    assert said(buy) == said(buy, stop=due - 1) == said(buy, stop=due + 1) == ["stop"]
+    assert said(buy, stop=at * 2, trail=at * 2) == ["stop move"]
     assert said(replace(buy, symbol="VTI")) == ["rule"]
     assert "size" in said(replace(buy, quantity=2), stop=due)
 

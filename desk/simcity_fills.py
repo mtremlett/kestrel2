@@ -97,7 +97,7 @@ def replay(
     kept goes to `unjudged`. Sized with its day's capital, fees, pound; a desk buy at `counted`."""
     if counted is not None and unjudged is None:
         raise ValueError("`counted` needs `unjudged` to name the buys it leaves unsized")
-    found, fills = _tickets(fills, stops)  #: the judged strategies', apart
+    found, fills = _tickets(fills, archive, stops, rules)  #: the judged strategies', apart
     held, holders, zoo = dict[str, int](), dict[str, str](), dict[str, int]()  #: zoo: its shares
     for f in fills:
         name = orders.strategy_of(f.order_id)
@@ -128,27 +128,34 @@ def replay(
 
 
 def _tickets(
-    fills: Sequence[Fill], stops: Mapping[str, Decimal]
+    fills: Sequence[Fill],
+    archive: Mapping[Line, Sequence[Bar]],
+    stops: Mapping[str, Decimal],
+    rules: Rules,
 ) -> tuple[list[Mismatch], list[Fill]]:
     """What the judged strategies' fills differ in (_ticket), and every fill not theirs; go flat's
-    sale of a line they alone hold is theirs."""
+    sale of their share is theirs, by its own name where the desk holds the line too (goflat)."""
     found, others = list[Mismatch](), list[Fill]()
     board, held = dict[str, int](), dict[str, int]()
     for f in fills:
         name = orders.strategy_of(f.order_id)
-        flat = name == "goflat" and board.get(f.symbol, 0) and not held.get(f.symbol)
+        alone = name == "goflat" and not held.get(f.symbol)
+        flat = board.get(f.symbol, 0) and (alone or name == f"{book.INC}goflat")
         if name.startswith(tickets.FRONT) or flat:
-            found, board = found + _ticket(f, stops), _with(board, f)
+            found, board = found + _ticket(f, archive, stops, rules), _with(board, f)
         else:
             others.append(f)
             held = _with(held, f)
     return found, others
 
 
-def _ticket(f: Fill, stops: Mapping[str, Decimal]) -> list[Mismatch]:
+def _ticket(
+    f: Fill, archive: Mapping[Line, Sequence[Bar]], stops: Mapping[str, Decimal], rules: Rules
+) -> list[Mismatch]:
     """A judged strategy's buy (desk.tickets): its decision is the board's, not the desk's, so what
-    is proved again is the desk's part: a line it trades, one share, its stop 10% under its fill
-    or since raised to the trail, never lower."""
+    is proved again is the desk's part: a line it trades, one share, its stop 10% under its fill,
+    or since raised to a level the stop rule reaches (_moved). A buy with no stop kept is named:
+    every buy's is kept as it goes (book_parts2.rest)."""
     if f.quantity <= 0:
         return []
     line = next((x for x in TRADED if x.symbol == f.symbol), None)
@@ -157,8 +164,9 @@ def _ticket(f: Fill, stops: Mapping[str, Decimal]) -> list[Mismatch]:
     if f.quantity != tickets.TICKET_SHARES:
         return _differs(f, "size", f.quantity, tickets.TICKET_SHARES)
     level, due = stops.get(f"{f.order_id}-stop"), orders.stop_under(line, f.price)
-    raised = level is not None and level > due and f"{f.order_id}-trail" in stops
-    return [] if level in (None, due) or raised else _differs(f, "stop", level, due)
+    if level is not None and f"{f.order_id}-trail" in stops:
+        return _moved(f, archive, stops, rules)
+    return [] if level == due else _differs(f, "stop", level or "none kept", due)
 
 
 def _desk_buy(
