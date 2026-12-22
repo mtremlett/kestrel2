@@ -379,11 +379,24 @@ def _collect(
     return kept, said
 
 
+def _blind(store: sqlite3.Connection, asked: list[Source], now: datetime) -> list[str]:
+    """If price vendors were asked and none gave a close of any line for its market's last
+    ended session, that in words: the canary would read no second opinion next morning."""
+    told = "SELECT 1 FROM fact WHERE kind = ? AND at = ? AND source = ?"
+    days = {source.name: _ended(source.venue, now)[0] for source in asked}
+    if any(store.execute(told, (PRICE, str(day), name)).fetchone() for name, day in days.items()):
+        return []
+    return [
+        f"{name} priced no line of {day}: ask again before the canary" for name, day in days.items()
+    ]
+
+
 def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> int:
     """One collection into the store under root. Returns the command's exit code."""
     skipped: list[str] = []
     failed: list[str] = []
     kept = 0
+    asked: list[Source] = []
     file = root / bars.HISTORY  # a wait for its lock ends in StoreWait: who, which, how long
     with closing(sqlite3.connect(file, timeout=bars.WAIT)) as store:
         with named(file, bars.WAIT):  # held at the start: loud, and nothing is asked or kept
@@ -394,6 +407,7 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             if not key:
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
+            asked += [source] if source.kind == PRICE else []
             got, said = _collect(store, file, source, key, now, ask)
             kept += got
             failed += said
@@ -406,9 +420,10 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
                     failed += refused
             except (bars.StoreWait, ValueError) as fault:  # the facts are kept: `prices` turns them
                 failed.append(f"prices not entered: {fault}")
+        blind = _blind(store, asked, now)
     failed.extend(_disagreements(root, now))
-    sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
-    return int(not kept and (bool(failed) or len(skipped) == len(SOURCES)))
+    sys.stderr.write("".join(f"{line}\n" for line in skipped + failed + blind))
+    return int(bool(blind) or not kept and (bool(failed) or len(skipped) == len(SOURCES)))
 
 
 def _answers(root: Path, kind: str, moment: datetime) -> Iterator[tuple[str, str, Fact]]:

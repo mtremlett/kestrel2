@@ -75,9 +75,9 @@ def test_each_market_is_asked_for_the_last_session_it_has_ended(
         assert newest == {"LSE": london, "US": new_york}
 
 
-def _vendors(root: Path, now: datetime, published: date) -> list[str]:
+def _vendors(root: Path, now: datetime, published: date, ends: int = 0) -> list[str]:
     """One run, each vendor telling SPY at 600 up to the day it has published, and refusing
-    (Massive) or silent (Tiingo) beyond it. Returns the days asked of the two."""
+    (Massive) or silent (Tiingo) beyond it; it ends as `ends`. Returns the days asked of the two."""
     asked = list[str]()
 
     def ask(address: str) -> bytes:
@@ -93,7 +93,7 @@ def _vendors(root: Path, now: datetime, published: date) -> list[str]:
             return b'{"results": [{"T": "SPY", "c": 600}]}'
         return json.dumps([{"date": day, "close": 600}]).encode()
 
-    assert collector.run(root, KEYS, now, ask) == 0
+    assert collector.run(root, KEYS, now, ask) == ends
     return asked
 
 
@@ -126,9 +126,9 @@ def test_a_close_not_published_at_night_is_said_and_asked_again_until_it_is_told
     asks again; if there was none, the next night's still does; once told, it is not asked."""
     _store(tmp_path)
     night = datetime(2026, 12, 21, 22, 15, tzinfo=UTC)
-    _vendors(tmp_path, night, date(2026, 12, 18))
+    _vendors(tmp_path, night, date(2026, 12, 18), ends=1)  # red that evening (RB-468)
     assert f"tiingo: no close of {MON} yet for" in (err := capsys.readouterr().err)
-    assert "massive: OSError" in err
+    assert "massive: OSError" in err and f"tiingo priced no line of {MON}" in err
     with pytest.raises(audit.Unknown, match="priced no line"):
         audit.canary(tmp_path, MON)
     asked = _vendors(tmp_path, night + timedelta(hours=8), MON)  # 06:15, the same session
@@ -139,6 +139,6 @@ def test_a_close_not_published_at_night_is_said_and_asked_again_until_it_is_told
 
     (late := tmp_path / "late").mkdir()
     _store(late)
-    _vendors(late, night, date(2026, 12, 18))
+    _vendors(late, night, date(2026, 12, 18), ends=1)
     assert set(_vendors(late, night + timedelta(days=1), TUE)) == {str(MON), str(TUE)}
     assert audit.canary(late, MON).startswith("canary green")

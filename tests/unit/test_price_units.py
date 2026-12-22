@@ -98,7 +98,7 @@ def _collected(source: str) -> Hear:
         _keep_listings(root, date(2026, 8, 31))
         day, code = _collect(root, source, line, told)
         priced, refused = collector.prices(root, day)
-        assert code == 0 and not refused
+        assert code == int(not priced) and not refused  # priced nothing: red (RB-468)
         assert [p.told for p in priced if p.subject == line.symbol] in ([told], [])
         return next((p.close for p in priced if p.subject == line.symbol), None)
 

@@ -30,7 +30,11 @@ ANSWERS = {
     "api.massive.com": {"results": [{"T": "AAPL", "c": 190.5}, {"T": "ZZZZ", "c": 1}]},
     "api.tiingo.com": [{"date": "DAYT00:00:00.000Z", "close": 190.4}],
     "eodhd.com": [{"date": "DAY", "close": 51.2}],
-    "alphavantage.co": {"Time Series (Daily)": {"2026-11-16": {"4. close": "52.3"}}},
+    "alphavantage.co": {  # told whole, its days in it: the earnings tests' later runs are priced
+        "Time Series (Daily)": {
+            at: {"4. close": "52.3"} for at in ("2026-11-16", "2026-11-17", "2026-11-23")
+        }
+    },
     "api.stlouisfed.org": {"observations": [{"date": "2026-11-13", "value": "4.1"}]},
     "api.bls.gov": {
         "Results": {"series": [{"data": [{"year": "2026", "period": "M10", "value": "3"}]}]}
@@ -342,3 +346,27 @@ def test_a_run_after_the_close_asks_its_price_sources_for_that_days_session_and_
     holiday = run(tmp_path / "holiday", datetime(2026, 11, 26, 22, 15, tzinfo=UTC))
     assert max(holiday["New York"]) == "2026-11-25", holiday  # Thanksgiving: its last session
     assert max(holiday["London"]) == "2026-11-26", holiday  # London traded that Thursday
+
+
+def test_a_run_whose_price_vendors_priced_no_line_of_its_session_ends_red_saying_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Vendors that answer with no close for the session asked leave the canary blind next
+    morning: the run says so by the session's date and ends 1, never 0; one priced line, or
+    no price vendor's key at all, ends as before (RB-468)."""
+
+    def ask(address: str) -> bytes:
+        return json.dumps({"results": []} if "massive" in address else []).encode()
+
+    env = {"MASSIVE_API_KEY": "k", "TIINGO_API_KEY": "k"}
+    now = datetime(2026, 12, 22, 5, 34, tzinfo=UTC)  # Tuesday morning: Monday's session
+    assert collector.run(tmp_path, env, now, ask) == 1
+    said = capsys.readouterr().err
+    assert "priced no line" in said and "2026-12-21" in said
+    assert collector.prices(tmp_path, date(2026, 12, 21)) == ([], [])
+    for home in ("keyless", "priced"):
+        (tmp_path / home).mkdir()
+    assert collector.run(tmp_path / "keyless", {"FRED_API_KEY": HIDDEN}, now, _ask) == 0
+    assert "priced no line" not in capsys.readouterr().err
+    assert collector.run(tmp_path / "priced", dict.fromkeys(env, HIDDEN), now, _ask) == 0
+    assert "priced no line" not in capsys.readouterr().err
