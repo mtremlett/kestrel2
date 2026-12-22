@@ -1,0 +1,31 @@
+name: planted-count
+# On a count/ branch alone, never main: the ladder of the commit under it asked one reading of the planted count.
+on:
+  push:
+    branches: ["count/**"]
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [200, 220, 240, 260, 280, 300, 320, 340, 360, 380]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - env:
+          KESTREL2_DATA: ${{ runner.temp }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: python count_shard.py b ${{ matrix.first }} $(( ${{ matrix.first }} + 20 )) count-${{ matrix.first }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: count-${{ matrix.first }}
+          path: count-${{ matrix.first }}.json
+          if-no-files-found: error
