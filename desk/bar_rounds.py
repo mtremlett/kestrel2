@@ -123,7 +123,8 @@ def _restop(
     first = len(placed)
     if book.killed(desk.root) is not None:
         return placed[first:]
-    restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell, venue)
+    open_ = partial(_trading, desk, venue, now)  #: a third is sold only while the market trades
+    restop.move(desk.root, broker, TRADED, fit, desk.room, placed, last, tell, venue, open_)
     restop.settle(desk.root, now, venue, placed, partial(_note, desk.root, now))
     answers = placed[first:]
     refused = [s for s in answers if s.order_id.endswith("-stop") and s.blocker is Blocker.BROKER]
@@ -256,6 +257,39 @@ def _counted(
         )
 
 
+def _sent(
+    desk: Desk,
+    broker: placing.Paper,
+    now: datetime,
+    d: intraday.IntradayDecision,
+    order: Order | Sale,
+    bar: Candle,
+    placed: list[book.Sent],
+) -> str:
+    """One intraday order put to the broker by the one send path, its chain kept and its answer in
+    words; none goes once its market has shut. One the broker has not seen counts in `placed`;
+    past MAX_ORDERS it is carried to the next round. The desk's buy meets the daily one's
+    underlying and correlation caps (day._watch)."""
+    root, today, oid, venue = desk.root, now.date(), order.order_id, order.line.venue
+    machine = d.strategy in intraday.ZOO_RULES
+    if not _trading(desk, venue, now):
+        return f"{oid}: not sent, {VENUES[venue]} shut before the order"
+    new = broker.report(oid) is None
+    stand = day.standing(root, today, machine)
+    caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
+    if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
+        caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
+    made = book.intend(root, oid, (d.strategy, d.symbol, today), bar) if new else None
+    traded = _traded(desk, today, order) if isinstance(order, Order) else None
+    room = ZOO_DAY if machine else desk.room
+    sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
+    if made is not None:
+        book.chain(root, made, sent)
+    placed += [sent] * new
+    tag = f" ({MACHINERY})" * machine
+    return f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}"
+
+
 def _rule_round(
     desk: Desk,
     broker: placing.Paper,
@@ -266,11 +300,9 @@ def _rule_round(
     placed: list[book.Sent],
     at: datetime | None = None,
 ) -> list[str]:
-    """One rule's orders at the bar latest `at` a moment (default now), each said, the book read
-    afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its total within
-    day._zoo_full's pounds; the desk's buy meets the daily one's underlying and correlation caps
-    (day._watch). An order the broker has not seen counts in `placed`; past MAX_ORDERS it is
-    carried to the next round."""
+    """One rule's orders at the bar latest `at` a moment (default now), each said (_sent), the
+    book read afresh. A zoo rule decides on the zoo's lines and buys one share on ZOO_DAY, its
+    total within day._zoo_full's pounds."""
     root, today, said = desk.root, now.date(), list[str]()
     machine, held = name in intraday.ZOO_RULES, book.positions(desk.root)
     lines = _lines(name, venue)
@@ -291,23 +323,8 @@ def _rule_round(
             order = day._zoo_full(root, order, desk.rates(today)) or order
         if isinstance(order, str):
             said.append(order)
-            continue
-        if not _trading(desk, venue, now):
-            said.append(f"{oid}: not sent, {VENUES[venue]} shut before the order")
-            continue
-        new = broker.report(order.order_id) is None
-        stand = day.standing(root, today, machine)
-        caps: tuple[Exposure | None, Mapping[str, tuple[float, ...]] | None] = (None, None)
-        if not machine and isinstance(order, Order):  #: the daily buy's exposure and moves (Q4)
-            caps = day._watch(root, desk.held(today)[0], desk.rates(today), d.symbol)
-        made = book.intend(root, oid, (name, d.symbol, today), bars[d.symbol][-1]) if new else None
-        traded = _traded(desk, today, order) if isinstance(order, Order) else None
-        sent = day._send(root, broker, order, room, None, stand, *caps, placed, traded)
-        if made is not None:
-            book.chain(root, made, sent)
-        placed += [sent] * new
-        tag = f" ({MACHINERY})" * machine
-        said.append(f"{sent.order_id}, {sent.filled} shares done ({sent.reason or 'sent'}){tag}")
+        else:
+            said.append(_sent(desk, broker, now, d, order, bars[d.symbol][-1], placed))
     return said
 
 
