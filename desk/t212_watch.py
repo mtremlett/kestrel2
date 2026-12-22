@@ -266,8 +266,8 @@ def watch(
 
 
 def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
-    """A look counts as failed until it ends well, so one killed at its time limit counts too. After
-    FAILS_TOLD in a row he is told, once an hour, that no signal is coming: silence is never calm."""
+    """A look counts as failed until it ends well, so one killed at its time limit counts too: after
+    FAILS_TOLD in a row he is told, once an hour, that no signal comes: silence is never calm."""
     was = _kept(folder / LOOKS_FAILED)
     count = int(was.get("count", 0))
     why = str(was.get("why", "")) or "it did not end"
