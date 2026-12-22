@@ -15,6 +15,7 @@ from desk import collector, lines
 from desk.lines import (
     ADJUSTED,
     BOARD,
+    BROKER_LISTINGS,
     FUNDS,
     IRISH_DUTY,
     ISA_CITED,
@@ -101,7 +102,7 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
     kinds = {ln.symbol: "fund" if ln.symbol in FUNDS else "note" for ln in london}
     assert not FUNDS & NOTES and {*FUNDS, *NOTES} == set(kinds), "each London line has one kind"
     assert {ln.uk_tax for ln in london} == {NO_TAX}, "a fund or a note pays nil"
-    assert len(london) == 39 and sum(k == "fund" for k in kinds.values()) == 20
+    assert len(london) == 40 and sum(k == "fund" for k in kinds.values()) == 21
 
 
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
@@ -238,6 +239,7 @@ ISSUERS = {
     "XMWX": "https://etf.dws.com/download/asset/5f54ef99-b467-4ee2-8c6a-fdf6668f4a06",
     "EIMI": f"{_ISHARES}264659",
     "CBU7": f"{_ISHARES}253744",
+    "CBU0": f"{_ISHARES}253745",
     "CMOD": "https://www.invesco.com/content/dam/invesco/uk/en/product-documents/etf/share-class/"
     "factsheet/IE00BD6FTQ80_factsheet_en-uk.pdf",
     "IWDP": f"{_ISHARES}251801",
@@ -245,20 +247,24 @@ ISSUERS = {
 }
 
 
-def test_the_boards_six_london_lines_are_watched_with_their_issuers_facts() -> None:
+def test_the_boards_london_lines_are_watched_with_their_issuers_facts() -> None:
     """RB-396: the London line of each kind the board judges and the desk could not buy."""
     facts = {ln.symbol: (ln.currency, ln.isa, ln.isin) for ln in BOARD}
     assert facts == {
         "XMWX": ("GBP", None, "IE0006WW1TQ4"), "EIMI": ("USD", True, "IE00BKM4GZ66"),
         "CBU7": ("USD", True, "IE00B3VWN393"), "CMOD": ("USD", True, "IE00BD6FTQ80"),
         "IWDP": ("GBP", True, "IE00B1FZS350"), "ERNS": ("GBP", True, "IE00BCRY6441"),
+        "CBU0": ("USD", True, "IE00B3VWN518"),
     }  # fmt: skip
     assert all((ln.venue, ln.leverage, ln.uk_tax) == ("LSE", 1, NO_TAX) for ln in BOARD)
     assert all(ln.source.endswith("read 22 Dec 2026") for ln in BOARD) and set(ISSUERS) == set(
         facts
     )
     assert set(BOARD) <= set(WATCHED) and set(BOARD) <= set(POLLED_LINES), "its listing is asked"
-    assert set(BOARD).isdisjoint(TRADED), "none has a kept listing yet"
+    #: the broker's listing, kept 22 Dec: IWDP in pence, ERNS in pounds, the other two in dollars
+    units = {"EIMI": 1, "CMOD": 1, "IWDP": 100, "ERNS": 1}
+    assert {ln.symbol: BROKER_LISTINGS[ln.symbol][1] for ln in TRADED if ln in BOARD} == units
+    assert set(BOARD).isdisjoint(LINES), "the desk's own rules never buy one"
     priced = {*collector.US, *collector.LONDON}  #: all the canary can price, so all it can red on
     assert priced.isdisjoint(facts), "a line whose unit is not known halts no buying"
 
@@ -267,7 +273,7 @@ def test_a_line_with_no_kept_listing_or_no_isa_answer_is_refused_as_tradable_by_
     """RB-450: refused as it is made tradable, never by a halt the next morning."""
     assert untradable(TRADED) == [], "each traded line's listing is recorded"
     said = untradable((*TRADED, *BOARD))
-    assert [why.partition(":")[0] for why in said] == [ln.symbol for ln in BOARD]
+    assert [why.partition(":")[0] for why in said] == ["XMWX", "CBU7", "CBU0"]
     assert all("no kept broker listing" in why for why in said)
     xmwx = next(ln for ln in BOARD if ln.symbol == "XMWX")
     listed = {"XMWX": ("1", 100), "EIMI": ("2", 1), "CBU7": ("3", 100)}
@@ -279,8 +285,9 @@ def test_a_line_with_no_kept_listing_or_no_isa_answer_is_refused_as_tradable_by_
 
 def test_a_new_traded_line_with_no_listing_stops_the_master_as_it_loads() -> None:
     source = Path(lines.__file__).read_text(encoding="utf-8")
-    assert source.count("] = LINES\n") == 1
-    planted = source.replace("] = LINES\n", "] = (*LINES, *BOARD)\n")
+    named = 'BOARD_TRADED = "'
+    assert source.count(named) == 1
+    planted = source.replace(named, f"{named}XMWX ")
     with pytest.raises(ValueError, match="not tradable: XMWX: no kept broker listing"):
         exec(compile(planted, lines.__file__, "exec"), {"__name__": "desk.lines"})  # noqa: S102
 
