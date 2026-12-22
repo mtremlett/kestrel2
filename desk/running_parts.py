@@ -10,9 +10,11 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from desk import book, clearance, kill, paper, placing, reports
+from desk import book, clearance, kill, listing, paper, placing, reports
 from desk import conformance_tape as tape
+from desk.broker import Fill
 from desk.clearance import Check
+from desk.lines import TRADED
 from desk.listing import Listing, Unlisted
 from desk.orders import is_zoo
 from desk.paper import Resting
@@ -22,6 +24,8 @@ from desk.running_notes import RECOVERED, notes
 PUT_RIGHT = "The desk put right what a desk that stopped part-way left at the paper broker: {}."
 #: how a line recovery could not leave under its one stop is told (unrested)
 UNRESTED = "NOT left under its one stop, tried again at the next step"
+
+ANSWER = 10.0  #: the seconds of silence a round gives the broker on the order tests' fills
 
 
 class NotAsked(TimeoutError):
@@ -37,31 +41,21 @@ def _silent_kinds(kind: type[TimeoutError] = TimeoutError) -> Iterator[type[Time
 
 
 def order_test_leftovers(root: Path, now: datetime) -> list[str]:
-    """Shares a died order test (conformance) left held are booked to its own book from its kept
-    trail (`conformance_parts.booked`), never the desk's; then what it left resting on a line its
+    """Shares a died order test (conformance) left held, or its stop has since sold, are booked to
+    its own book from the broker's fills (`_test_fills`) or its kept trail
+    (`conformance_parts.booked`), never the desk's; then what it left resting on a line its
     own book does not hold is cancelled through the client that placed it. Each said; nothing is
     sent to buy or sell, nor asked where no test ran or one may be going."""
     from desk import conformance_parts  # imports the command, which imports the desk's step
 
     beside = root.parent / clearance.BESIDE
-    going = any(
-        now - datetime.strptime("".join(t.stem.split("-")[2:]), "%Y%m%d%H%M").replace(tzinfo=UTC)
-        <= tape.RUN_LONGEST
-        and not tape.tape_end(t).exists()
-        for t in beside.glob("trades-*-*-*.csv")
-    )
-    if going or not beside.exists():
+    if _going(beside, now) or not beside.exists():
         return []
     try:
         account = paper.whole()
     except OSError as down:  # the broker's link or silence
         return [f"the order tests' orders were not read: {down}"]
-    said = [  # shares a died run left held, booked to its own book first: never its stop cancelled
-        f"order test's own book: {s}"
-        for client in clearance.CONFORMANCE
-        for s in conformance_parts.booked(beside, account, paper.Door(int(client)), now.date())
-    ]
-    held = set(book.positions(beside))
+    said, account, held = _booked_first(root, now, account)
     for client in clearance.CONFORMANCE:
         try:
             said += conformance_parts.cancel_leftovers(paper.Door(int(client)), account, held)
@@ -70,6 +64,52 @@ def order_test_leftovers(root: Path, now: datetime) -> list[str]:
         except OSError as down:  # its client id taken, or the link lost
             said.append(f"client {client}'s orders were not cancelled: {down}")
     return said
+
+
+def _going(beside: Path, now: datetime) -> bool:
+    """Whether an order test may be running: a tape begun lately, with no end mark."""
+    return any(
+        now - datetime.strptime("".join(t.stem.split("-")[2:]), "%Y%m%d%H%M").replace(tzinfo=UTC)
+        <= tape.RUN_LONGEST
+        and not tape.tape_end(t).exists()
+        for t in beside.glob("trades-*-*-*.csv")
+    )
+
+
+def _booked_first(
+    root: Path, now: datetime, account: paper.Account
+) -> tuple[list[str], paper.Account, set[str]]:
+    """The order tests' shares booked to their own book before any cancel, each said; the account
+    as last read; and the lines whose stops stay: those their book holds, and, while the fills are
+    unread, each line in no book, where nothing is guessed (the desk's check names its shares)."""
+    from desk import conformance_parts  # as order_test_leftovers
+
+    beside, said = root.parent / clearance.BESIDE, list[str]()
+    gaps = conformance_parts.unbooked(beside, account)
+    try:
+        told, account = _test_fills(root, now, account, gaps)
+    except (OSError, ValueError) as unread:
+        said.append(f"the order tests' fills were not read: {unread}")
+        return said, account, {*gaps, *book.positions(beside)}
+    for door in (paper.Door(int(client)) for client in clearance.CONFORMANCE):
+        booked = conformance_parts.booked(beside, account, door, now.date(), told)
+        said += [f"order test's own book: {s}" for s in booked]
+    return said, account, set(book.positions(beside))
+
+
+def _test_fills(
+    root: Path, now: datetime, account: paper.Account, gaps: Collection[str]
+) -> tuple[tuple[Fill, ...], paper.Account]:
+    """The order tests' own fills the broker tells today on the lines in no book (gaps), by the
+    client that placed each, through the desk's one door, and the account as it is once they are
+    read; nothing is asked when every line is booked."""
+    if not gaps:
+        return (), account
+    door, lines = paper.Door(paper.DESK), [x for x in TRADED if x.symbol in gaps]
+    listings = listing.kept(root, now, lines, door, ANSWER)
+    made = reports.read(door, ANSWER)
+    each = (reports.fills(made, listings, paper.Door(int(c))) for c in clearance.CONFORMANCE)
+    return tuple(f for fills in each for f in fills.ours), paper.whole(seconds=ANSWER)
 
 
 def recover(

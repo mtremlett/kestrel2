@@ -5,7 +5,7 @@ these to its callers under the same names."""
 from __future__ import annotations
 
 import csv
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from operator import attrgetter
@@ -108,6 +108,14 @@ def _record(root: Path, new: Iterable[Fill]) -> None:
         latest[name] = max(latest.get(name, fill), fill, key=lambda f: _revision(f.execution_id)[1])
     if tuple(latest.values()) != tuple(kept.values()):
         keep(root / LEDGER, [COLUMNS, *map(_row, latest.values())])
+
+
+def swap(root: Path, out: Collection[str], new: Iterable[Fill]) -> None:
+    """The fills of the ids out (stand-ins, whose real fills are now told) replaced by new, in one
+    write: a reader never sees the shares gone, nor counted twice."""
+    real = {f.execution_id: f for f in new}
+    kept = [f for f in _ledger(root).values() if f.execution_id not in {*out, *real}]
+    keep(root / LEDGER, [COLUMNS, *map(_row, (*kept, *real.values()))])
 
 
 _row = attrgetter(*COLUMNS)  #: a fill as the ledger keeps it: its fields, never deep-copied

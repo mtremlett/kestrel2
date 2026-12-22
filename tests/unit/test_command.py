@@ -80,7 +80,7 @@ def _world(
     each keeper's store the desk reads is noted in the caller's own `read`."""
     answers: dict[bytes, Said] = {b"": [], tp.FILLS: [END], tp.ACCOUNT: tp.EMPTY}
 
-    def dial(talk: Callable[[BinaryIO, paper.Send], object]) -> object:
+    def dial(talk: Callable[[BinaryIO, paper.Send], object], **_: float) -> object:
         asked: list[bytes] = []
         with suppress(ConnectionError):  # what it asks is learnt from a gateway that hangs up
             talk(_wire(HELLO, ACCOUNTS, NEXT), asked.append)
