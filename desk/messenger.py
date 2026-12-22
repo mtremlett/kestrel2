@@ -6,9 +6,9 @@ sent again. One the door did not take is an error raised, and is asked again. Th
 one SQLite file: the desk and the watch outside it are two processes, each write whole.
 
 Two messages are owed on every day a venue of the desk's trades, each by an hour on a UK
-clock inside his waking day (he sleeps 22:00 to 08:00). THE MORNING MESSAGE, owed by 08:30:
+clock (he sleeps 22:00 to 08:00). THE MORNING MESSAGE, from 05:40, owed by 05:50:
 whether anything the desk can ask before the open would stop today's orders. THE EVENING
-MESSAGE, from 21:05, owed by 21:30: fills, blocked signals, the week's cost against its net
+MESSAGE, from 21:05, owed by 21:15: fills, blocked signals, the week's cost against its net
 profit, what is held, the last day on record. One that is late still goes, until 22:00.
 
 THE ALARM ON SILENCE (`watch`), from outside the desk's process: a daily message not
@@ -67,6 +67,7 @@ SILENT = (
     "🚨 DESK SILENT\n{} message, {:%a %d %b}: owed by {:%H:%M} UK, not on the delivery record "
     "at {:%H:%M}\nThe watcher is checking the desk's supervisor and will start it through its task"
 )
+CAME_LATE = "🕒 {} message came late, not missing: sent {:%H:%M} UK, owed by {:%H:%M}"
 CLEAR = (
     "✅ Ready for today (paper)\nGateway answered · account check clean · kill switch off, drilled"
 )
@@ -74,6 +75,7 @@ BEFORE_CHECK = (
     "⏳ Not checked yet: the day's account check runs from {:%H:%M} UK, and its verdict follows"
 )
 NOT_TRADING = "🚨 The desk is not trading: no fill on the ledger for today by 09:30 UK"
+NOT_READY = "⛔ NOT ready: the desk would send NO order today"
 PUT_BACK = "; put back "  #: where day._bare's reason names the stop to put back
 STALE = "⚠️ Paper Gateway not ready just now: ledger as last read ({})"
 Post = Callable[[str], int]  #: the door: words to his phone, Telegram's number for them back
@@ -95,8 +97,8 @@ class Delivery:
             raise ValueError(f"the message {self.name!r}: {self.number!r} is not Telegram's number")
 
 
-MORNING = Daily("morning", time(5, 40), time(8, 30))
-EVENING = Daily("evening", time(21, 5), time(21, 30))
+MORNING = Daily("morning", time(5, 40), time(5, 50))  #: owed 10 minutes on: alarmed in 15 (MSG-08)
+EVENING = Daily("evening", time(21, 5), time(21, 15))
 SLEEPS = time(22)  #: the hour he sleeps, on a UK clock: from then a late daily message is not sent
 
 
@@ -193,7 +195,7 @@ def _goes(daily: Daily, now: datetime) -> tuple[str | None, str]:
 
 def _awaiting(root: Path, now: datetime) -> bool:
     """Is the day's account check not yet due (before gateway.WAKES UK) and not begun today
-    (UTC)? Then there is no verdict to give; after the wake an unbegun check is a stop."""
+    (UTC)? Then it is still to come; after the wake an unbegun check is a stop."""
     begun = any(check.at.date() == now.date() for check in clearance.checks(root)[-1:])
     return venues.uk_time(now).time() < gateway.WAKES and not begun
 
@@ -204,8 +206,7 @@ def stops(root: Path, now: datetime, known: Known) -> tuple[str, ...]:
     ready. The send path also asks what the broker lists (desk/placing.py)."""
     unchecked = None
     try:
-        if not _awaiting(root, now):
-            clearance.require(root, now, "today's orders")
+        clearance.require(root, now, "today's orders")
     except Refused as refusal:
         unchecked = str(refusal)
     drilled = kill.drilled(root, now.date())
@@ -310,10 +311,11 @@ def morning(
     name, opens = _goes(MORNING, now)
     if name is None:
         return None
-    reasons = "".join(f"\n• {reason.rstrip('.')}" for reason in stops(root, now, known))
-    said = f"⛔ NOT ready: the desk would send NO order today{reasons}" if reasons else CLEAR
-    if not reasons and _awaiting(root, now):
-        said = BEFORE_CHECK.format(gateway.WAKES)
+    found, said = stops(root, now, known), CLEAR
+    if found:  #: the account check still to come is said at any hour, alone it is no stop yet
+        due = len(found) == 1 and _awaiting(root, now)
+        head = BEFORE_CHECK.format(gateway.WAKES) if due else NOT_READY
+        said = head + "".join(f"\n• {reason.rstrip('.')}" for reason in found)
     today = venues.uk_time(now).date()
     why = halt.said(root, today)
     halts = f"\n{why}" if why else ""
@@ -390,14 +392,20 @@ def remind(root: Path, now: datetime, post: Post) -> Delivery | None:
 
 def watch(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
     """THE ALARM ON SILENCE, asked from outside the desk every few minutes: each daily message
-    owed and not delivered is told to him, once, at any hour. Given back: each alarm standing."""
+    owed and not delivered is told to him, once, at any hour; one that comes after its alarm is
+    then told as late, not missing, once. Given back: each alarm standing."""
     owed = [(d, *_today(d, now)) for d in (MORNING, EVENING)]
     with _record(root) as record:
-        taken = record.execute("SELECT name FROM messages WHERE number IS NOT NULL").fetchall()
+        rows = record.execute("SELECT name, at FROM messages WHERE number IS NOT NULL")
+        taken = dict(rows.fetchall())
+    for d, name, _ in owed:
+        if name in taken and f"silence {name}" in taken:
+            came = venues.uk_time(datetime.fromisoformat(taken[name]))
+            send(root, now, f"late {name}", CAME_LATE.format(d.name.title(), came, d.owed), post)
     return tuple(
         send(root, now, f"silence {name}", SILENT.format(d.name.title(), at, d.owed, at), post)
         for d, name, at in owed
-        if name and at.time() >= d.owed and (name,) not in taken
+        if name and at.time() >= d.owed and name not in taken
     )
 
 
