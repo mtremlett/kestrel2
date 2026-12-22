@@ -24,7 +24,7 @@ from typing import Any, NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from desk.orders import CONVERSION, FEES, HALF_SPREAD, SLIPPAGE
+from desk.orders import CONVERSION, FEES, HALF_SPREAD, SLIPPAGE, STOP_SLIPS
 
 FULL = 10_000  #: whole account, in basis points of the account
 TAKEN = 9_000  #: what `take` invests, a tenth left for costs
@@ -48,6 +48,7 @@ def table(currency: str) -> tuple[int, int, int]:
 
 
 POUNDS = table("GBP")
+A_STOP = ceil((HALF_SPREAD + STOP_SLIPS * SLIPPAGE) / (HALF_SPREAD + SLIPPAGE))  #: its slip, times
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,10 @@ class Costs:
             commission = self.minimum
         return commission + (traded * self.half_spread_bp + FULL // 2) // FULL
 
+    def stopped(self, traded: int) -> int:
+        """The same for a resting stop's sale, which slips further, as the desk's table says."""
+        return replace(self, half_spread_bp=A_STOP * self.half_spread_bp).of(traded)
+
 
 @dataclass(frozen=True)
 class Book:
@@ -80,14 +85,22 @@ class Book:
 class How:
     """How a strategy trades where its card says other than the close: `fills`, the price each day's
     trades are done at, in the closes' own unit, 0 for none that day (then the close); `fixed`, a
-    weight is a part of the starting capital and what it bought is never topped up or trimmed."""
+    weight is a part of the starting capital and what it bought is never topped up or trimmed;
+    `stops`, the level resting through each day, 0 for none, met by that day's `lows`: a line that
+    fills at or under it is not bought, one held is sold there, and one whose low meets it later is
+    sold at it. The book remembers no stop: what is asked the next day is traded."""
 
     fills: NDArray[np.int64] | None = None
     fixed: bool = False
+    stops: NDArray[np.int64] | None = None
+    lows: NDArray[np.int64] | None = None
 
     def days(self, part: slice) -> How:
         """The same on some of the days."""
-        return replace(self, fills=None if self.fills is None else self.fills[part])
+        fills, stops, lows = (
+            None if g is None else g[part] for g in (self.fills, self.stops, self.lows)
+        )
+        return How(fills, self.fixed, stops, lows)
 
 
 AT_CLOSE = How()  #: every strategy that says nothing
@@ -247,6 +260,47 @@ def _days(
     )
 
 
+def _resting(
+    how: How, sat: NDArray[np.bool_], rates: NDArray[np.int64], pences: NDArray[np.int64]
+) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:
+    """Where a line trades at or under its stop, and the pence of each stop met later in its day
+    (nothing where none is); refused when stops come without lows."""
+    if how.stops is None:
+        return np.zeros(sat.shape, dtype=np.bool_), np.zeros(sat.shape, dtype=np.int64)
+    if how.lows is None or how.lows.shape != sat.shape or how.stops.shape != sat.shape:
+        raise ValueError(f"stops need the days' lows, one grid of days by lines: {sat.shape}")
+    level = how.stops * rates // PPM
+    rests = sat & (how.stops > 0)
+    under = rests & (pences <= level)
+    met = rests & ~under & (how.lows > 0) & (how.lows <= how.stops)
+    return under, np.where(met, level, 0)
+
+
+def _trade(
+    targets: Targets, shares: list[int], pence: list[int], cash: int, costs: Costs
+) -> tuple[list[int], int, int]:
+    """The first of the targets the cash pays for (else the last), its money and its fees."""
+    for target in targets:
+        trade = list(map(mul, map(sub, target, shares), pence))
+        fees = sum(map(costs.of, map(abs, filter(None, trade))))
+        if sum(trade) + fees <= cash:
+            break
+    return target, sum(trade), fees
+
+
+def _sold(
+    shares: list[int], asked: list[int], stop: list[int], costs: Costs
+) -> tuple[list[int], list[int], int]:
+    """After each resting stop met that day (its pence, nothing where none): the shares left, what
+    was asked (nothing, so the next ask is traded afresh) and the money the sales bring."""
+    gone = [h * s for h, s in zip(shares, stop, strict=True) if h and s]
+    return (
+        [0 if s else h for h, s in zip(shares, stop, strict=True)],
+        [0 if s else a for a, s in zip(asked, stop, strict=True)],
+        sum(gone) - sum(map(costs.stopped, gone)),
+    )
+
+
 def _refuse(closes: NDArray[np.int64], sat: NDArray[np.bool_], *grids: NDArray[Any]) -> None:
     """Refused: grids not all days by lines as the closes are, a price under nothing, or a split
     (the last grid but one) that is no whole number or falls on a day its market did not sit."""
@@ -282,28 +336,29 @@ def run(
     marks, pences, thin = _days_pence(closes, rates, sat, how)
     norate, bad = rates < 1, (weights < 0).any(axis=1) | (weights.sum(axis=1) > FULL)
     odd = (bad | (norate | thin).any(axis=1) | (splits != 1).any(axis=1)).tolist()
-    days = zip(_days(weights, pences, sat), splits.tolist(), odd, marks.tolist(), strict=True)
+    under, met = _resting(how, sat, rates, pences)
+    asks = _days(np.where(under, 0, weights), pences, sat)
+    days = zip(asks, splits.tolist(), odd, marks.tolist(), met.tolist(), strict=True)
     shares, cash, equity, held = [0] * closes.shape[1], capital, [], []
     asked = [0] * closes.shape[1]  #: of each line, when its market last sat
-    for day, (row, split, rare, mark) in enumerate(days):
+    for day, (row, split, rare, mark, stop) in enumerate(days):
         if rare:
             shares = _check(day, weights[day], shares, split, norate[day], thin[day])
         worth = cash + sum(map(mul, shares, row.pence))
         kept = _kept(worth, row, shares, asked, how.fixed)
-        for target in (
+        targets = (
             _fixed(worth, capital, row, shares, kept, costs)
             if how.fixed
             else _targets(worth, row, shares, kept, costs)
-        ):
-            trade = list(map(mul, map(sub, target, shares), row.pence))
-            fees = sum(map(costs.of, map(abs, filter(None, trade))))
-            if sum(trade) + fees <= cash:
-                break
-        cash -= sum(trade) + fees
+        )
+        shares, paid, fees = _trade(targets, shares, row.pence, cash, costs)
+        cash -= paid + fees
         if cash < 0:
             raise ValueError(f"day {day} is over-invested by {-cash} pence")
-        shares = target
         asked = [was if k else a for was, k, a in zip(asked, row.keeps, row.ask, strict=True)]
+        if how.stops is not None:
+            shares, asked, sold = _sold(shares, asked, stop, costs)
+            cash += sold
         held.append(tuple(shares))
         equity.append(cash + sum(map(mul, shares, mark)))
     prior = [capital, *equity[:-1]]

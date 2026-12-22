@@ -362,3 +362,43 @@ def test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk() -> None
         assert sum(legs) - 2 <= ours <= sum(legs) * Decimal("1.03") + 2, pounds
         if pounds == 10_000:
             assert (sum(legs), ours) == (5_502, 5_600)
+
+
+def _stopped(
+    opens: list[int], lows: list[int], closes: list[int], asks: list[int], stops: list[int]
+) -> judge_book.Book:
+    """One line's book in fixed sums without costs, a stop resting at a level each day."""
+    fills, low, ends, held, stop = (
+        np.array(row, dtype=np.int64)[:, None] for row in (opens, lows, closes, asks, stops)
+    )
+    how = judge_book.How(fills, True, stop, low)
+    return judge_book.run(ends, held, CAPITAL, judge_book.Costs(0, 0, 0), how=how)
+
+
+def test_a_resting_stop_is_sold_at_it_or_at_a_lower_open_and_an_open_under_it_buys_nothing() -> (
+    None
+):
+    """5,000 shares bought at 100p with a stop at 90p. A low of 88p sells them at 90p, the entry
+    day included, though the day closes at 95p; an open of 80p sells at 80p; a low of 91p sells
+    none. An open at the stop buys nothing. The next day's ask is traded afresh. A stop's sale pays
+    its longer slip, and a level without the days' lows is refused."""
+    asks, stops = [5_000, 5_000, 0], [90, 90, 0]
+    later = _stopped([100, 100, 95], [91, 88, 95], [100, 95, 95], asks, stops)
+    assert [h[0] for h in later.held] == [5_000, 0, 0]
+    assert later.equity == (1_000_000, 950_000, 950_000)
+    entry = _stopped([100, 95, 95], [89, 95, 95], [95, 95, 95], [5_000, 0, 5_000], [90, 0, 0])
+    assert [h[0] for h in entry.held] == [0, 0, 5_263] and entry.equity[0] == 950_000
+    gap = _stopped([100, 80, 85], [95, 78, 85], [100, 85, 85], asks, stops)
+    assert gap.equity == (1_000_000, 900_000, 900_000) and gap.held[1] == (0,)
+    none = _stopped([90, 100, 100], [85, 100, 100], [99, 100, 100], [5_000, 0, 0], [90, 0, 0])
+    assert none.held == ((0,),) * 3 and none.equity == (CAPITAL,) * 3
+    again = _stopped([100, 100, 100], [89, 100, 100], [100, 100, 100], [5_000] * 3, [90, 0, 0])
+    assert [h[0] for h in again.held] == [0, 5_000, 5_000]
+    #: 10,000 pounds sold at a stop: the desk's half spread and three times its slip, 44 points
+    assert HAND.stopped(1_000_000) - HAND.of(1_000_000) == 500
+    line = Line("L", "LSE", "GBP", 1)
+    desk = charges(line, Leg.STOP, 1, Decimal(10_000), Decimal(1)).published().total * 100
+    assert desk <= judge_book.Costs().stopped(1_000_000) <= desk + 50
+    with pytest.raises(ValueError, match="stops need"):
+        flat = np.full((3, 1), 100, dtype=np.int64)
+        judge_book.run(flat, flat, CAPITAL, HAND, how=judge_book.How(stops=flat))
