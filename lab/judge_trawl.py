@@ -5,7 +5,9 @@ daily prices."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
@@ -15,12 +17,33 @@ from desk import lines
 from desk.store import Bar
 from lab import cell, judge, judge_board_crash, judge_book, judge_crash, judge_final, judge_tries
 from lab.judge_planted import PlantedMarket
-from lab.ladder_set_trawl import winners
-from lab.trawl_board import TICKER, Winner
 
 SURVIVAL_DRAW = (
     0  #: the one seed of the survival rung's redrawn histories, so a rerun answers alike
 )
+
+WINNERS_FILE = "trawl-winners.json"  #: the board the old wide search wrote, in the data folder
+TICKER = "ticker-specific"  #: a winner of one line's own settings, never pooled
+
+
+@dataclass(frozen=True)
+class Winner:
+    """A line's winner for a row: its setting and the figures that earned it."""
+
+    line: str
+    row: str
+    rule: str  #: the setting's own strategy name
+    setting: tuple[str, ...]
+    depth: int  #: steps inside its plateau
+    trials: int  #: every trial of the row's family, the count it was corrected for
+    chance: float  #: the deflated Sharpe's chance of beating luck's best
+    yearly: float  #: the yearly Sharpe, never over the flag
+    worst_in: str | None  #: the worst fold's in-sample t
+    worst_out: str | None  #: the worst fold's out-of-sample t
+    kind: str = TICKER
+    lines: int = 1  #: the lines its verdict is pooled over: one for a ticker's own winner
+    shuffled: str = ""  #: the share of searches on shuffled history as good (information only)
+
 
 #: a winner -> its daily book and the named crashes it is read against
 BookOf = Callable[[Winner], tuple[PlantedMarket, list[judge_crash.Crash]]]
@@ -33,6 +56,16 @@ class Judged(NamedTuple):
     row: str
     mark: float
     final: judge_final.Final
+
+
+def winners(home: Path) -> tuple[Winner, ...]:
+    """The board's winners as they were written; its refused lines are not read."""
+    path = home / WINNERS_FILE
+    if not path.exists():
+        raise FileNotFoundError(f"no {WINNERS_FILE} in {home}: there is no winner to judge")
+    text = path.read_text(encoding="utf-8")  # bounded: one entry per line and row, rewritten whole
+    rows = json.loads(text)["winners"]
+    return tuple(Winner(**row | {"setting": tuple(row["setting"])}) for row in rows)
 
 
 def judged(home: Path, book_of: BookOf) -> list[Judged]:
