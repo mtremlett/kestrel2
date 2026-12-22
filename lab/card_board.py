@@ -26,6 +26,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import card_freeze, card_rows, judge_strategies, universe
 from lab.bills import RATE_LINE
+from lab.card_dates import Window
 from lab.card_rows import Row
 from lab.judge_book import FULL, How
 
@@ -98,6 +99,9 @@ def read(name: str, door: Door) -> Fed:
     held = {f: _bars(door, f, True) for f in dict.fromkeys((*lines, *row.reads))}
     adjusted = row.says["prices"] == "with_dividends"
     signals = {f: held[f] if adjusted else _bars(door, f, False) for f in row.reads}
+    if isinstance(row.when, Window):  #: a list's dates are needed as its prices are
+        known = row.when.known
+        signals = {f: [bar for bar in bars if bar.day >= known] for f, bars in signals.items()}
     if geared := [f for f in row.lines if _listed(f).leverage != 1]:
         raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
     own = [held[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
