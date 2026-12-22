@@ -1,6 +1,6 @@
 card = "reversal/T5-5b-three-day-high-low-quantifiedstrategies-spy.md"
 card_sha256 = "41f62fe4828048acca8e60ee34b842f7d072b4f3cdc29b4129b28988e1de761c"
-variant = "our SPY form, as QuantifiedStrategies prints it"
+variant = "our SPY form of a three-day high and low pullback"
 lines = ["SPY"]
 when = "every_close"
 fill = "same_close"

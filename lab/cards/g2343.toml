@@ -1,5 +1,6 @@
 card = "trend/g2343-gold-on-treasury-momentum.md"
 card_sha256 = "19dbb480567e596cc7c0921aada5539e71f0e0f686eccc7fd986298a0d08b4f2"
+variant = "our 12-month form of gold held on Treasury momentum"
 family = "gold timed by Treasuries"
 judged_from = "2005-01-01" # the card's KILL IT IF
 lines = ["GLD"]
