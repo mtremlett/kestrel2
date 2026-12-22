@@ -27,8 +27,8 @@ def _at_measured(job: tuple[str, int]) -> Final:
 def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    #: safety: no edge and a ride reach the trial in none of 200, and the counts fall as the edge
-    #: falls; each band is its count two binomial spreads either side
+    #: safety: no edge reaches the trial in none of 200 and a ride in two at most (his 22 Dec), and
+    #: the counts fall as the edge falls; each band is its count two binomial spreads either side
     bands, measured = judge_rates.BANDS, judge_rates.MEASURED
     assert {k: s for k, (s, _) in judge_rates.RATE_KINDS.items()} == {
         "edge-1.0": 1.0,
@@ -37,7 +37,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none": 0.0,
         "ride": 0.0,
     } and judge_rates.RATE_KINDS["ride"][1]
-    assert bands["none"] == bands["ride"] == ((0, 0), (0, 0))
+    assert bands["none"] == ((0, 0), (0, 0)) and bands["ride"] == ((0, 2), (0, 2))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
     assert bands["edge-1.0"] == ((136, 162), (156, 178))
@@ -69,7 +69,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none misses its bands: passed 0 (frozen 0-0), trial or better 1 (frozen 0-0) of 200, "
         "refused most by luck"
     ]
-    finals["ride"] = (loose, *finals["ride"][1:])
+    finals["ride"] = (loose,) * 3 + finals["ride"][3:]
     #: a size short of its band names the rung that refused it most; a short count is a miss
     finals["edge-0.4"] = tuple(Final(Verdict.REFUSED, ("walk",), None) for _ in range(200))
     finals["none"] = finals["none"][:199]
@@ -80,6 +80,18 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     ]
     assert "passed 0 (frozen 1-13)" in judge_rates.missed(finals)[0]
     assert judge_rates.missed(finals)[0].endswith("refused most by walk")
+
+
+def test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red() -> None:
+    """His 22 Dec ruling: 0 to 2 of 200 rides, passed and on trial alike; no edge exactly none."""
+    jobs = [(kind, seed) for kind in judge_rates.RATE_KINDS for seed in judge_rates.FRESH_SEEDS]
+    said = [_at_measured(job) for job in jobs]
+    finals = {k: tuple(s for (n, _), s in zip(jobs, said, strict=True) if n == k) for k, _ in jobs}
+    for got in (Final(Verdict.PASSED, (), 0.3), Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)):
+        for kind, most in (("ride", 2), ("none", 0)):
+            for n in (most, most + 1):
+                red = judge_rates.missed({**finals, kind: (got,) * n + finals[kind][n:]})
+                assert [m.split(" misses")[0] for m in red] == [kind] * (n > most), (kind, n)
 
 
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
