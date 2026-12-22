@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import re
 import sqlite3
@@ -816,3 +817,39 @@ def test_two_and_ten_minute_bars_held_only_as_deep_as_the_one_minute_are_asked_b
 
     assert asked(furthest) == {}  # each as deep as its source: nothing is owed
     assert asked(month) == {"2m": furthest, "10m": furthest}
+
+
+def test_the_store_fill_keeps_no_turn_record_itself_and_tells_the_turns_home_which_kind_of_ask_it_finished(  # noqa: E501
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """22 Dec: the fill read the turn in one place and wrote it in two, each its own way."""
+    source = Path(store_fill.__file__).read_text("utf-8")
+    assert '["asked"]' not in source, "the store fill reads or writes the turn record itself"
+    turns = importlib.import_module("desk.store_turns")
+    name, last = "US/ABT/1m", NIGHT.date()
+    notes: dict[str, Any] = {"asked": {}}
+    assert not turns.taken(notes, turns.NEWEST, name, last)
+    turns.mark(notes, [turns.NEWEST], name, last)
+    assert turns.taken(notes, turns.NEWEST, name, last)  # taken for that session
+    assert not turns.taken(notes, turns.NEWEST, name, last + timedelta(1))  # free for the next
+    assert notes == {"asked": {name: f"to {last}"}}  # the record on disk reads as it did
+    with pytest.raises(ValueError, match="told kind"):  # a turn marked for no kind, or an unknown
+        turns.mark(notes, ["middle"], name, last)
+    monkeypatch.undo()
+    rig.lines = {("US", "ABT"): W}
+    for day in (23, 24):  # one session behind, and a month of older bars owed
+        rig.put(rig.long, "1m", W, datetime(2026, 11, day, 14, 30, tzinfo=UTC))
+    marked: list[tuple[str, list[str]]] = []
+    real = turns.mark
+
+    def spy(kept: dict[str, Any], kinds: Any, of: str, to: date) -> None:
+        marked.append((of, sorted(kinds)))
+        real(kept, kinds, of, to)
+
+    monkeypatch.setattr(turns, "mark", spy)
+    monkeypatch.setattr(store_fill, "PAGES_PER_MINUTE", 0)  # a batch of one page: the newest
+    rig.run()
+    assert rig.asked == [("ABT", "1m")] and (name, [turns.NEWEST]) in marked
+    monkeypatch.setattr(store_fill, "PAGES_PER_MINUTE", 60)
+    rig.run(NIGHT + timedelta(minutes=1))
+    assert not rig.asked  # pure restructuring: the two asks still share one turn, as on main
