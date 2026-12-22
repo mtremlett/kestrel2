@@ -451,7 +451,8 @@ def _plan_anew(now: Mind) -> Mind:
 def _split(was: Mind, s: Seen) -> Mind:
     """The mind over a split: his stops and the one he was told go, and what is reckoned in shares
     or in highs is carried in the new unit, so that a sale asked for still stands."""
-    h, up = s.held, was.cost / s.held.cost if was.cost and s.held.cost else Decimal(1)
+    h = s.held
+    up = was.cost / h.cost if was.cost and h.cost else h.shares / was.shares
     ask = was.ask
     if ask is not None:
         ask = replace(ask, leaves=ask.leaves * up, base=ask.base * up)
@@ -598,7 +599,16 @@ def _look_first(one: One) -> bool:
     if due and (s.stops is None or s.stops == () and one.was and one.was.own is not None):
         return True
     least = min(s.price, due or s.price, s.low[1] if s.low else s.price)
-    return any(at >= least for at, _ in s.stops or ())
+    return any(at >= least for at in _his_stops(one))
+
+
+def _his_stops(one: One) -> list[Decimal]:
+    """The levels of his own stops: those read now, and the highest of the look before, which may
+    have sold and be read no more, until his shares show it."""
+    levels, was = {at for at, _ in one.seen.stops or ()}, one.was
+    if was and was.own and one.seen.held.shares >= was.shares:
+        levels.add(was.own)
+    return sorted(levels)
 
 
 def _part(one: One, first: list[str], look: bool) -> list[str]:
@@ -610,14 +620,16 @@ def _part(one: One, first: list[str], look: bool) -> list[str]:
     sold = ", less any you sold since the open" if o.kind is Kind.HALF and not one.mind.sure else ""
     sale = [*first, "sell them by hand" if every else f"sell {count(o.shares)}{sold}"]
     if look:
-        at = " and ".join(shown(at, unit) for at, _ in sorted(s.stops or ()) if at >= s.price)
+        at = " and ".join(shown(at, unit) for at in _his_stops(one) if at >= s.price)
         own = f"your own stop{f' at {at}' if at and not every else ''}"
-        sale = [f"if it has not, {step}" for step in sale]
-        if every and len(o.cancel or ()) > 1:
+        if len(o.cancel or ()) > 1:
             levels = " and ".join(shown(level, unit) for level in o.cancel or ())
-            sale = [f"cancel your stop orders still there, of those at {levels}", ""]
-        sale = [f"look in the app: {own} may have sold them, or be selling them now", *sale]
-        sale[-1] = "sell by hand what is left" if every else sale[-1]
+            first = [f"cancel your stop orders still there, of those at {levels}"]
+        else:
+            first = [f"if it has not, {step}" for step in first]
+        rest = "is left" if every else f"it has not, up to {count(o.shares)}{sold}"
+        head = f"look in the app: {own} may have sold them, or be selling them now"
+        sale = [head, *first, f"sell by hand what {rest}"]
     left, goal = s.held.shares - o.shares, o.level or ZERO
     stays = () if first else tuple(s.stops or ())
     good = sum((n for at, n in stays if at * (1 + PER_CENT) > goal), ZERO)

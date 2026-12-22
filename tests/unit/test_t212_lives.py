@@ -211,7 +211,7 @@ def _followed(one: One, words: str) -> None:
             assert n <= free + near and (o.level is None or shown(o.level, s.held.unit) in words)
             stops.append((o.level or s.price, n))
         elif "sell" in step:
-            n = held if o.kind is Kind.ALL else D(_number(r"sell ([\d.]+) share", step))
+            n = held if o.kind is Kind.ALL else D(_number(r"(?:sell|up to) ([\d.]+) share", step))
             assert n <= free + near, words
             sold += n
     assert abs(sold - (o.shares if o.kind in SELLS else 0)) <= near, words
