@@ -38,9 +38,12 @@ FUNDS = judge_board.funds()
 
 
 def _bars(line: Line, days: Sequence[date] = DAYS) -> list[Bar]:
-    """US and developed shares rise; the last, cash, stands still, and so do the others."""
+    """US and developed shares rise, developed dipping for thirty days, so a rule has trades of its
+    own; the last, cash, stands still, and so do the others."""
     rising = line.symbol.removesuffix(TAG) in [f.symbol for f in FUNDS[:2]]
     at = [Decimal(100) + (Decimal(k) / 10 if rising else 0) for k in range(len(days))]
+    if line.symbol.removesuffix(TAG) == FUNDS[1].symbol:
+        at[250:280] = [close - 10 for close in at[250:280]]
     return [Bar(d, c, c, c, c, 0) for d, c in zip(days, at, strict=True)]
 
 

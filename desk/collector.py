@@ -13,7 +13,11 @@ A key is read from the environment as <NAME>_API_KEY and goes into an address an
 else: nothing prints or stores an address. A source with no key is skipped, saying which; one
 that fails is told by name and kind of fault, and the others carry on. The command ends 0 if
 every source with a key was kept, 1 with the reason otherwise or if no source had a key.
-NewsAPI and Trading 212 are never asked."""
+NewsAPI and Trading 212 are never asked.
+
+A price is asked of the last session its own market has ENDED by the moment of the run, by the
+one calendar, and of the one before it where its vendor had not told that yet: at 22:15 UK many
+have not published the day, so a silence is said and asked again, never kept as an answer."""
 
 from __future__ import annotations
 
@@ -35,7 +39,7 @@ from typing import Any, NamedTuple
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from desk import bars, listing
+from desk import bars, listing, venues
 from desk.bars_parts import holding, named
 from desk.lines import LINES
 
@@ -95,6 +99,7 @@ class Source:
     parse: Callable[[bytes], Any] = field(
         default=lambda body: json.loads(body, parse_float=Decimal)
     )
+    venue: str = "US"  #: the market whose sessions its days are
 
 
 def _utc(moment: str | int) -> str:
@@ -237,8 +242,8 @@ _gnews = _page("business", _GNEWS)
 SOURCES = (
     Source("massive", "MASSIVE", PRICE, _massive, _massive_read),
     Source("tiingo", "TIINGO", PRICE, _tiingo, _tiingo_read),
-    Source("eodhd", "EODHD", PRICE, _eodhd, _tiingo_read),
-    Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read),
+    Source("eodhd", "EODHD", PRICE, _eodhd, _tiingo_read, venue="LSE"),
+    Source("alphavantage", "ALPHAVANTAGE", PRICE, _alpha, _alpha_read, venue="LSE"),
     Source("fred", "FRED", MACRO, _fred, _fred_read),
     Source("bls", "BLS", MACRO, _bls, _bls_read),
     Source("eia", "EIA", MACRO, _eia, _eia_read),
@@ -252,12 +257,13 @@ SOURCES = (
 NAMES = tuple(dict.fromkeys(source.key for source in SOURCES))
 
 
-def _last_session(now: datetime) -> date:
-    """The last weekday before today: the day a price is asked for. A holiday gives no bars."""
-    day = now.date() - timedelta(days=1)
-    while day.weekday() >= 5:
-        day -= timedelta(days=1)
-    return day
+def _ended(venue: str, now: datetime) -> tuple[date, date]:
+    """The venue's last two sessions that had ended by now, newest first, by the one calendar
+    (`desk.venues`): never the clock's date alone, which named Friday on a Monday night."""
+    today = now.astimezone(UTC).date()
+    days = venues.sessions(venue, today - timedelta(days=14), today)
+    over = [day for day in days if venues.hours(venue, day).auction <= now]
+    return over[-1], over[-2]
 
 
 def _ask(address: str) -> bytes:
@@ -265,11 +271,25 @@ def _ask(address: str) -> bytes:
         return bytes(answer.read())
 
 
+def _held(store: sqlite3.Connection, source: Source, day: date) -> set[str]:
+    """The subjects whose price of a day the source has told; its grouped answer tells them all."""
+    if source.kind != PRICE:
+        return set()
+    told = "SELECT subject FROM fact WHERE kind = ? AND source = ? AND at = ?"
+    held = {row[0] for row in store.execute(told, (PRICE, source.name, str(day)))}
+    return held | {"grouped"} if held else held
+
+
 def _keep(
     store: sqlite3.Connection, file: Path, source: Source, day: date, key: str, ask: Ask, at: str
-) -> None:
-    """Keep a source's answers: raw first, then each fact it reads."""
-    answers = [(subject, ask(address)) for subject, address in source.asks(key, day)]
+) -> str | None:
+    """Keep a source's answers: raw first, then each fact it reads. A price already told is not
+    asked again: None if none was owed. Returns what a price source has not told, in words."""
+    held = _held(store, source, day)
+    asks = [(subject, address) for subject, address in source.asks(key, day) if subject not in held]
+    if not asks:
+        return None
+    answers = [(subject, ask(address)) for subject, address in asks]
     with store:  # owns the rollback from the BEGIN on: one short write, all or none
         store.execute("BEGIN IMMEDIATE")  # a refusal here is the caller's `named` wait
         with holding(file, source.name, bool):  # taken above: the tag only (pid, job, source)
@@ -283,6 +303,10 @@ def _keep(
                         "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
                         (fact.kind, source.name, fact.subject, fact.at, fact.value),
                     )
+    silent = {subject for subject, _ in asks} - _held(store, source, day)
+    if source.kind != PRICE or not silent:
+        return ""
+    return f"{source.name}: no close of {day} yet for {', '.join(sorted(silent))}: ask again"
 
 
 def _priced(store: sqlite3.Connection, root: Path, day: date) -> tuple[list[Price], list[str]]:
@@ -333,9 +357,30 @@ def _disagreements(root: Path, now: datetime) -> list[str]:
     ]
 
 
+def _collect(
+    store: sqlite3.Connection, file: Path, source: Source, key: str, now: datetime, ask: Ask
+) -> tuple[bool, list[str]]:
+    """One source asked for its market's last ended session, a price source for the one before
+    it too, each day on its own: whether any was kept, and each fault or silence in words."""
+    kept, said, at = False, list[str](), now.astimezone(UTC).isoformat()
+    for day in _ended(source.venue, now)[: 2 if source.kind == PRICE else 1]:
+        try:
+            with named(file, bars.WAIT):  # one namer per wait, never one inside another
+                silence = _keep(store, file, source, day, key, ask, at)
+            kept |= silence is not None  # nothing owed is neither kept nor a fault
+            said += [silence] if silence else []
+        except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
+            said.append(f"{source.name}: {wait}")
+        except HTTPError as refusal:  # its status only: the url holds the key
+            said.append(f"{source.name}: HTTP {refusal.code}")
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, sqlite3.Error) as err:
+            # the fault's words may hold the address, and so the key: only its kind is told
+            said.append(f"{source.name}: {type(err).__name__}")
+    return kept, said
+
+
 def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> int:
-    """One day's collection into the store under root. Returns the command's exit code."""
-    day, at = _last_session(now), now.astimezone(UTC).isoformat()
+    """One collection into the store under root. Returns the command's exit code."""
     skipped: list[str] = []
     failed: list[str] = []
     kept = 0
@@ -349,28 +394,21 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
             if not key:
                 skipped.append(f"no {source.key}_API_KEY: {source.name} skipped")
                 continue
+            got, said = _collect(store, file, source, key, now, ask)
+            kept += got
+            failed += said
+        for day in sorted({day for venue in ("LSE", "US") for day in _ended(venue, now)}):
             try:
-                with named(file, bars.WAIT):  # one namer per wait, never one inside another
-                    _keep(store, file, source, day, key, ask, at)
-                kept += 1
-            except bars.StoreWait as wait:  # its words hold the file and a pid, never the key
-                failed.append(f"{source.name}: {wait}")
-            except HTTPError as refusal:  # its status only: the url holds the key
-                failed.append(f"{source.name}: HTTP {refusal.code}")
-            except (OSError, HTTPException, ValueError, KeyError, TypeError, sqlite3.Error) as err:
-                # the fault's words may hold the address, and so the key: only its kind is told
-                failed.append(f"{source.name}: {type(err).__name__}")
-        try:
-            with named(file, bars.WAIT), store:
-                priced, refused = _priced(store, root, day)
-                rows = [(*one[:5], str(one.close)) for one in priced]
-                store.executemany("INSERT OR IGNORE INTO price VALUES (?, ?, ?, ?, ?, ?)", rows)
-                failed += refused
-        except (bars.StoreWait, ValueError) as fault:  # the facts are kept: `prices` turns them
-            failed.append(f"prices not entered: {fault}")
+                with named(file, bars.WAIT), store:
+                    priced, refused = _priced(store, root, day)
+                    rows = [(*one[:5], str(one.close)) for one in priced]
+                    store.executemany("INSERT OR IGNORE INTO price VALUES (?, ?, ?, ?, ?, ?)", rows)
+                    failed += refused
+            except (bars.StoreWait, ValueError) as fault:  # the facts are kept: `prices` turns them
+                failed.append(f"prices not entered: {fault}")
     failed.extend(_disagreements(root, now))
     sys.stderr.write("".join(f"{line}\n" for line in skipped + failed))
-    return int(not kept)
+    return int(not kept and (bool(failed) or len(skipped) == len(SOURCES)))
 
 
 def _answers(root: Path, kind: str, moment: datetime) -> Iterator[tuple[str, str, Fact]]:
@@ -389,7 +427,8 @@ def _answers(root: Path, kind: str, moment: datetime) -> Iterator[tuple[str, str
             (*by_name, moment.astimezone(UTC).isoformat()),
         ).fetchall()
     for name, subject, fetched, body in rows:
-        source, day = by_name[name], _last_session(datetime.fromisoformat(fetched))
+        source = by_name[name]
+        day = _ended(source.venue, datetime.fromisoformat(fetched))[0]
         for fact in source.read(subject, source.parse(body), day):
             yield name, fetched, fact
 

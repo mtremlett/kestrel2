@@ -72,6 +72,18 @@ def test_a_fully_invested_book_is_not_changed_at_all() -> None:
     assert np.array_equal(book.returns[2:], (_plain(closes, decided) - _hurdle(closes))[2:])
 
 
+def test_a_line_that_grew_past_its_ask_is_paid_cash_only_on_what_is_truly_idle() -> None:
+    #: half asked, drifted to 54.5%: the hurdle is paid back on 45.5% of the account, not on half
+    first = np.full(DAYS, 1_000_000.0)
+    first[2:] = 1_200_000
+    closes = _closes(first)
+    decided = np.zeros(closes.shape, dtype=np.int64)
+    decided[:, 0] = 5_000
+    book, trades = _own(closes, decided)
+    assert trades == 1
+    assert book.returns[3:].sum() == pytest.approx(-_hurdle(closes)[3:].sum() * 6 / 11, rel=1e-3)
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_a_rarely_invested_book_with_no_edge_is_still_refused_by_luck(seed: int) -> None:
     moves = 0.01 * np.random.default_rng(seed).standard_normal(DAYS)

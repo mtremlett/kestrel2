@@ -125,12 +125,18 @@ class Streak:
     clean: int  #: runs done with no fault, in a row: the goal's number
     begun: datetime | None  #: the newest run begun (its steps tried), clean or not
     fault: tuple[datetime, str] | None  #: the newest fault: when, its line and its own words
+    alike: int = 0  #: the newest faults in a row for one reason (`_reason`); a run between ends it
 
 
 def _fault(said: str) -> str:
     """A fault's own words: what follows its last marker (FAULT_MARKS), else the whole line."""
     cut = max(FAULT_MARKS, key=said.rfind)
     return said[said.rfind(cut) + len(cut) :].removesuffix(".") if cut in said else said
+
+
+def _reason(words: str) -> str:
+    """A fault's reason: its words before any bracketed detail (an order id differs run to run)."""
+    return words.split(" (", 1)[0]
 
 
 def streaks(root: Path) -> dict[str, Streak]:
@@ -147,6 +153,27 @@ def streaks(root: Path) -> dict[str, Streak]:
     return kept
 
 
+def _clean(said: str) -> bool:
+    """Whether a ledger line is a run that tried every step and finished with no fault."""
+    return (
+        " steps done on " in said
+        and " PART, " not in said
+        and not any(word in said for word in ("FAILED", "FAULT"))
+    )
+
+
+def last_clean(root: Path) -> datetime | None:
+    """THE ONE ANSWER: the moment of the newest run, in either market, that finished every step
+    clean, or None. A failed, part, barred, empty or stopped round is never one."""
+    path, newest = root / LEDGER, None
+    if path.exists():
+        with path.open(newline="", encoding="utf-8") as ledger:
+            for at, _market, said in islice(csv.reader(ledger), 1, None):
+                if _clean(said):
+                    newest = datetime.fromisoformat(at)
+    return newest
+
+
 def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
     """A market's streak after one more round of the ledger."""
     if said.startswith(NOTHING.format(market, "")[:-3]) and NOT_MADE not in said:
@@ -158,7 +185,9 @@ def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
         return Streak(was.clean + 1, when, was.fault)
     on = re.search(r" steps done on (\S+?),", said)  #: the line it traded, if it began
     who = on[1] if on else MARKET_NAMES[market]
-    return Streak(0, when if done else was.begun, (when, f"{who}: {_fault(said)}"))
+    words = f"{who}: {_fault(said)}"
+    same = was.alike and was.fault and _reason(was.fault[1]) == _reason(words)
+    return Streak(0, when if done else was.begun, (when, words), was.alike + 1 if same else 1)
 
 
 def _stalled(market: str, begun: datetime | None, now: datetime) -> timedelta | None:
@@ -181,10 +210,11 @@ def told(root: Path, now: datetime) -> str:
     kept = streaks(root)
     said = "\nConformance: " + ", ".join(f"{MARKET_NAMES[m]} {s.clean}" for m, s in kept.items())
     said += " clean in a row"
-    faults = [s.fault for s in kept.values() if s.fault]
+    faults = [(s.fault, s.alike) for s in kept.values() if s.fault]
     if faults:
-        at, words = max(faults)
+        (at, words), alike = max(faults)
         said += f"; last fault {venues.uk_time(at):%H:%M} UK, {words}"
+        said += f"; {alike} in a row for the same reason" * (alike > 1)
     for market, s in kept.items():
         if late := _stalled(market, s.begun, now):
             minutes = int(late.total_seconds() // 60)

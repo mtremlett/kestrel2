@@ -55,8 +55,11 @@ def _plain(
     closes: NDArray[np.int64], held: NDArray[np.int64], hard: Hard | None = None
 ) -> list[int]:
     """The account worked by hand: shares as dictionaries, money as exact fractions of a pound; a
-    unit's pounds each day at that day's rate, a shut market's last close, a split's new shares."""
+    unit's pounds each day at that day's rate, a shut market's last close, a split's new shares; a
+    line is traded when what it is asked changed since it last could be, or it is 5 points of the
+    account, or a quarter of what it is asked, away from it."""
     shares: dict[int, int] = {}
+    asked: dict[int, Fraction | int] = {}
     cash = Fraction(CAPITAL)
     seen: dict[int, int] = {}
     out: list[int] = []
@@ -70,11 +73,11 @@ def _plain(
         worth = cash + sum(n * px.get(i, 0) for i, n in shares.items())
         for i in px:
             shut = hard is not None and not hard.open[day][i]
-            want = (
-                shares[i]
-                if shut
-                else (int(worth * int(held[day][i]) / 10_000 / px[i]) if px[i] else 0)
-            )
+            ask = Fraction(int(held[day][i]), 10_000) if px[i] else Fraction(0)
+            away = abs(Fraction(shares[i] * px[i]) / worth - ask)
+            same = asked.get(i, 0) == ask and away <= min(Fraction(5, 100), ask / 4) and px[i]
+            want = shares[i] if shut or same else (int(worth * ask / px[i]) if px[i] else 0)
+            asked[i] = asked.get(i, 0) if shut else ask
             move = (want - shares[i]) * px[i]
             if move:
                 size = abs(Decimal(move))
@@ -188,3 +191,78 @@ def test_the_book_is_right_across_currencies_holidays_splits_deaths_and_copies()
     rates[1, 1] = 0
     with pytest.raises(ValueError, match=r"day 1 has no pound rate for lines \[1\]"):
         _book(flat, held, Hard(rates, sat, np.ones((3, 2), dtype=np.int64)))
+
+
+def _one(prices: list[int], asks: list[int], costs: judge_book.Costs) -> judge_book.Book:
+    """One line's book, its prices in pence and what the rule asks of it each day."""
+    closes, held = (np.array(row, dtype=np.int64)[:, None] for row in (prices, asks))
+    return judge_book.run(closes, held, CAPITAL, costs)
+
+
+def test_a_small_drift_is_never_traded_and_one_past_the_band_is_trimmed_once() -> None:
+    """Half of 10,000 pounds in a line at 100p is 5,000 shares, a fee of 5 pounds. At 120p it is
+    6,000 of 10,995 pounds, 54.6%: kept, free. At 125p it is 6,250 of 11,245, 55.6%: trimmed to
+    4,498 shares, 627.50 pounds sold for a fee of 1.32 (a floor of 1, and 32p of spread); then
+    kept. Downwards alike: at 80p 4,000 of 8,995 is 44.5%, bought back to 5,621 shares."""
+    book = _one([100, 120, 120, 125, 125, 125], [5_000] * 6, judge_book.Costs())
+    assert [h[0] for h in book.held] == [5_000, 5_000, 5_000, 4_498, 4_498, 4_498]
+    assert book.equity == (999_500, 1_099_500, 1_099_500, *(1_124_500 - 131,) * 3)
+    fell = _one([100, 90, 80, 80], [5_000] * 4, judge_book.Costs())
+    assert [h[0] for h in fell.held] == [5_000, 5_000, 5_621, 5_621]
+    #: a tenth-size line's band is a quarter of its ask, 2.5 points: 12.3% is kept, 12.6% is not
+    small = _one([100, 126, 130], [1_000] * 3, judge_book.Costs())
+    assert [h[0] for h in small.held] == [1_000, 1_000, 792]
+
+
+def test_a_rule_that_changes_its_ask_trades_at_once_and_leaves_the_other_lines_alone() -> None:
+    """One point more is bought the same day, however small; the line beside it, drifted inside its
+    band, pays nothing; a line shut on the day of the change trades when it next sits."""
+    closes = np.array([[100, 100], [100, 104], [100, 104], [100, 104]], dtype=np.int64)
+    held = np.array([[4_000, 4_000], [4_100, 4_000], [4_100, 4_000], [0, 4_000]], dtype=np.int64)
+    free = judge_book.Costs(0, 0, 0)
+    book = judge_book.run(closes, held, CAPITAL, free)
+    #: worth 10,160 pounds on the second day: 41% of it is 4,165 shares
+    assert book.held == ((4_000, 4_000), (4_165, 4_000), (4_165, 4_000), (0, 4_000))
+    sat = np.array([[True, True], [False, True], [True, True], [True, True]])
+    late = judge_book.run(closes, held, CAPITAL, free, open_=sat)
+    assert late.held == ((4_000, 4_000), (4_000, 4_000), (4_165, 4_000), (0, 4_000))
+
+
+def test_simply_holding_is_banded_as_any_strategy_in_dollars_and_in_pounds() -> None:
+    """All of it in one line pays for one purchase and never again; nine tenths of it, the planted
+    ride, is trimmed only past 95%. The same prices in dollars at a flat rate trade on the same
+    days, and a move of the rate alone is drift like any other."""
+    rising = [100, 110, 150, 200, 260, 90]
+    whole = _one(rising, [10_000] * 6, judge_book.Costs())
+    assert len({h[0] for h in whole.held}) == 1
+    ride = _one(rising, [9_000] * 6, judge_book.Costs())
+    #: 90% at 100p is 94.7% at 200p and 95.9% at 260p, back to 90%, and at 90p 75.7%
+    assert [a != b for a, b in zip(ride.held, ride.held[1:], strict=False)] == [
+        *(False,) * 3,
+        *(True,) * 2,
+    ]
+    closes = np.array(rising, dtype=np.int64)[:, None] * 100
+    asks = np.full(closes.shape, 9_000, dtype=np.int64)
+    flat = np.full(closes.shape, 500_000, dtype=np.int64)
+    dollars = judge_book.run(closes, asks, CAPITAL, judge_book.Costs(), flat)
+    pounds = judge_book.run(closes // 2, asks, CAPITAL, judge_book.Costs())
+    assert dollars.held == pounds.held and dollars.equity == pounds.equity
+    moved = judge_book.run(closes * 0 + 100, asks, CAPITAL, judge_book.Costs(), closes * 100)
+    assert moved.held == judge_book.run(closes // 100, asks, CAPITAL, judge_book.Costs()).held
+
+
+def test_drift_alone_never_takes_a_line_past_its_band_nor_the_account_past_the_whole() -> None:
+    """On 20 seeded markets, asks that never change: after each close no line is over its ask by
+    more than its band, the lines never add to more than the account, and a change that the grown
+    lines leave no money for is still paid for in full, by trimming them."""
+    for seed in range(20):
+        closes = _market(seed)[0]
+        for ask in (900, 1_000):
+            book = _book(closes, np.full(closes.shape, ask, dtype=np.int64))
+            part = np.array(book.held) * closes / np.array(book.equity)[:, None]
+            assert part.max() <= ask / 10_000 * 1.25 + 1e-3, seed
+            assert part.sum(axis=1).max() <= 1, seed
+    closes = np.array([[100, 100], [118, 100]], dtype=np.int64)
+    held = np.array([[5_000, 0], [5_000, 5_000]], dtype=np.int64)
+    book = judge_book.run(closes, held, CAPITAL, judge_book.Costs(0, 0, 0))
+    assert book.held[1] == (4_618, 5_450)  #: half of 10,900 pounds each

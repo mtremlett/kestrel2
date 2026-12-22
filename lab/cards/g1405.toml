@@ -1,0 +1,27 @@
+card = "momentum-rank/g1405-spx-or-gold-quarterly.md"
+card_sha256 = "f79067a5ac0900a8526e36d0b3bd3e2392a6d79d8b821a90fc34f5c36ba8a05c"
+variant = "SPY/GLD variant of Alvarez's SPX and gold rotation"
+lines = ["SPY", "GLD"]
+when = "quarter_end"
+score = { months = 3 }
+pick = { top = 1 }
+fill = "next_open"
+
+# The card's quarter ends: S&P 100, 105, 103, 110; gold 50, 51, 53, 53. The months between are ours.
+[[cases]]
+first = "2019-03"
+closes.SPY = [100, 110, 104, 105, 100, 104, 103, 105, 108, 110]
+closes.GLD = [50, 50, 50, 51, 50.5, 52, 53, 53, 53, 53]
+wants = ["SPY", "SPY", "SPY", "GLD", "GLD", "GLD", "SPY"]
+
+[[cases]] # the card's tie, both up 2% while gold is held: no trade
+first = "2019-03"
+closes.SPY = [100, 100, 100, 100, 100, 100, 102]
+closes.GLD = [50, 60, 80, 100, 100, 100, 102]
+wants = ["GLD", "GLD", "GLD", "GLD"]
+
+[[cases]] # the card's tie with nothing held yet: the S&P 500
+first = "2019-03"
+closes.SPY = [100, 100, 100, 102]
+closes.GLD = [50, 50, 50, 51]
+wants = ["SPY"]
