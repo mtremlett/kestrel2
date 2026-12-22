@@ -62,7 +62,7 @@ def _lacks(name: str) -> tuple[Lacks, str] | None:
 def listing(names: Iterable[str] | None = None) -> tuple[Listed, ...]:
     """Each rule judged or refused with its reason, the judged first in the board's own order; one
     the board neither takes nor has a reason for is a fault, by name."""
-    taken = judge_board.askable()
+    taken = judge_board.rules()
     every = tuple(written() if names is None else names)
     judged = [Listed(name) for name in taken if name in every]
     refused = []

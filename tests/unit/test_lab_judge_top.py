@@ -33,9 +33,12 @@ BLEND, DUAL = "trend blend", "dual momentum"
 
 
 def _door(line: Line) -> Sequence[Bar]:
-    """US and developed shares climb unevenly all the way, so the weather is up; the rest stand."""
+    """US and developed shares climb unevenly all the way, so the weather is up; the rest stand.
+    Developed shares dip for thirty days, so a rule that follows them has trades of its own."""
     rising = line.symbol.removesuffix(TAG) in [f.symbol for f in judge_board.funds()[:2]]
     at = [Decimal(100) + (Decimal(k + k % 3) / 10 if rising else 0) for k in range(len(DAYS))]
+    if line.symbol.removesuffix(TAG) == judge_board.funds()[1].symbol:
+        at[400:430] = [close - 10 for close in at[400:430]]
     return [Bar(d, c, c, c, c, 0) for d, c in zip(DAYS, at, strict=True)]
 
 

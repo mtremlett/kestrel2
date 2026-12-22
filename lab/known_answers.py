@@ -152,7 +152,7 @@ def ask(on: Prices, luck: float, job: Job) -> Answer:
         kept = judge_board.extend({}, up, rung, judge_board.FILED, names=(BOOK_NAME,))
         if BOOK_NAME not in kept:
             raise judge_board.Hung(f"{kind} {seed}: not answered in {judge_board.HUNG_AFTER:g}s")
-        got = judge_board.answered(BOOK_NAME, up, kept[BOOK_NAME], on.closes)
+        got = judge_board.answered(BOOK_NAME, up, kept[BOOK_NAME], on.closes, on.days)
         gains = Holdings(BOOK_NAME, on.closes, on.days).own_book()[0].returns
     finally:
         judge_strategies.REGISTERED.pop(BOOK_NAME, None)
