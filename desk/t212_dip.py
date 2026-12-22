@@ -1,7 +1,7 @@
 """t212_dip - WHAT A FUND'S OWN ONE-MINUTE BARS SAY FOR HIS STOPS (his 21 and 22 Dec 2026): its
 NORMAL DIP, the DIP_RANK of its last DIP_SESSIONS falls from the first half hour's high to the later
 low; the latest GAP UP since he bought, an open GAP_UP or more over the last close; and whether a
-jump may be a share split and not a gap, when no instruction may be given. the guidance to
+jump may be a share split and not a gap, when no instruction may be given. The guidance to
 come reads these. No broker, no clock and no file is asked here."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ DIP_SESSIONS, DIP_RANK = 20, Decimal("0.8")  #: his 21 Dec: the 80th percentile 
 DIP_LEAST = 10  #: fewer sessions than this measure no dip; under DIP_SESSIONS the count is told
 HALF_HOUR = timedelta(minutes=30)
 GAP_UP = Decimal("0.05")  #: an open this share or more over the last close is a gap up (his 21 Dec)
-DOUBLED = Decimal("1.5")  #: a rise this many times over may be a consolidation: DOUBT
+MAY_SPLIT = Decimal("1.5")  #: a rise this many times over may be a consolidation: DOUBT
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ def one_unit(
     line: Line, seen: Sequence[Timed], price: Decimal, since: date, split: date | None, at: datetime
 ) -> tuple[Sequence[Timed], str]:
     """The bars since the line's last split or change of unit, and why the desk is in DOUBT, "" when
-    it is not: a rise of DOUBLED or a fall of APART times between two bars, or from the last one
+    it is not: a rise of MAY_SPLIT or a fall of APART times between two bars, or from the last one
     to the price now, or a split seen in his account (`split`), while he held and in none of the
     line's records. A split and a gap up look alike, so no instruction is given from either."""
     known = {day for day, _ in line.splits} | line.requoted
@@ -95,7 +95,7 @@ def one_unit(
     ends = [(b.start.date(), b.open, b.close) for b in seen]
     ends += [(venues.uk_time(at).date(), price, price)] if seen else []
     for i, ((was, _, close), (day, opened, _)) in enumerate(pairwise(ends), 1):
-        jumped = day not in real and not close / APART < opened < close * DOUBLED
+        jumped = day not in real and not close / APART < opened < close * MAY_SPLIT
         if jumped or any(was < d <= day for d in (*known, split) if d):
             first, broke, times = i, day, opened / close
     if broke is None and split is None or any((broke or split or since) <= d for d in known):
