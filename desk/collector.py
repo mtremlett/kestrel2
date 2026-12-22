@@ -270,16 +270,19 @@ def _keep(
 ) -> None:
     """Keep a source's answers: raw first, then each fact it reads."""
     answers = [(subject, ask(address)) for subject, address in source.asks(key, day)]
-    store.execute("BEGIN IMMEDIATE")  # a refusal here is the caller's `named` wait
-    with holding(file, source.name, bool), store:  # one short write, all or none, tagged
-        for subject, body in answers:
-            store.execute("INSERT INTO raw VALUES (?, ?, ?, ?)", (source.name, subject, at, body))
-            answer = source.parse(body)
-            for fact in source.read(subject, answer, day):
+    with store:  # owns the rollback from the BEGIN on: one short write, all or none
+        store.execute("BEGIN IMMEDIATE")  # a refusal here is the caller's `named` wait
+        with holding(file, source.name, bool):  # taken above: the tag only (pid, job, source)
+            for subject, body in answers:
                 store.execute(
-                    "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
-                    (fact.kind, source.name, fact.subject, fact.at, fact.value),
+                    "INSERT INTO raw VALUES (?, ?, ?, ?)", (source.name, subject, at, body)
                 )
+                answer = source.parse(body)
+                for fact in source.read(subject, answer, day):
+                    store.execute(
+                        "INSERT OR IGNORE INTO fact VALUES (?, ?, ?, ?, ?)",
+                        (fact.kind, source.name, fact.subject, fact.at, fact.value),
+                    )
 
 
 def _priced(store: sqlite3.Connection, root: Path, day: date) -> tuple[list[Price], list[str]]:
