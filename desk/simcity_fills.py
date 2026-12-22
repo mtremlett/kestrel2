@@ -52,11 +52,12 @@ class Rules:
     tiered: date = (
         date.min
     )  #: the Tiered fee's first day: a London buy before it paid the fixed one
+    grid: date = date.min  #: a trail is floored onto the price grid from here; before, unrounded
 
 
 UNDATED = Rules()  #: today's rules on every day
 #: The days the desk's own ledger met each rule.
-STOP_RULES = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13))
+STOP_RULES = Rules(zoo_atr=date(2026, 12, 5), lock=date(2026, 12, 13), grid=date(2026, 12, 8))
 
 
 @dataclass(frozen=True)
@@ -328,13 +329,24 @@ def _moved(
     floor, bars = orders.stop_under(line, f.price), archive[line]
     days = [b.day for b in bars[1:]] + [b.day + timedelta(days=1) for b in bars[-1:]]
     reached = {
-        max(
-            x for x in (floor, restop.chandelier(line, seen, f.day), _lock(f, seen, on, rules)) if x
-        )
+        x
         for i, on in zip(range(len(bars)), days, strict=True)
         if bars[i].day > f.day and (seen := bars[: i + 1])
+        for x in _levels(f, line, seen, on, floor, rules)
     }
     return [] if kept in reached else _differs(f, "stop move", kept, max(reached, default=floor))
+
+
+def _levels(
+    f: Fill, line: Line, seen: Sequence[Bar], on: date, floor: Decimal, rules: Rules
+) -> list[Decimal]:
+    """What a session's stop may be: the level over the floor of the chandelier (before
+    `rules.grid`, as its day set it, unrounded) and of the lock, the floor alone if neither."""
+    trail = restop.chandelier(line, seen, f.day)
+    if on < rules.grid and trail is not None:
+        held = [b.high for b in seen if b.day > f.day]
+        trail = max(held) - restop.TRAIL_ATRS * orders.atr(line, seen, restop.TRAIL_WINDOW)
+    return [max(x for x in (floor, trail, _lock(f, seen, on, rules)) if x)]
 
 
 def _lock(f: Fill, seen: Sequence[Bar], on: date, rules: Rules) -> Decimal | None:
