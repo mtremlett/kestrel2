@@ -11,9 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from desk import lines
+from desk import collector, lines
 from desk.lines import (
     ADJUSTED,
+    BOARD,
     FUNDS,
     IRISH_DUTY,
     ISA_CITED,
@@ -26,12 +27,14 @@ from desk.lines import (
     SHARE_DUTY,
     STAMP_DUTY,
     STUDIED,
+    TRADED,
     UNKNOWN_TO_BROKER,
     WATCHED,
     YARDSTICK,
     Line,
     held,
     named_duty,
+    untradable,
     valid_isin,
 )
 
@@ -98,7 +101,7 @@ def test_every_london_line_has_its_confirmed_stamp_duty() -> None:
     kinds = {ln.symbol: "fund" if ln.symbol in FUNDS else "note" for ln in london}
     assert not FUNDS & NOTES and {*FUNDS, *NOTES} == set(kinds), "each London line has one kind"
     assert {ln.uk_tax for ln in london} == {NO_TAX}, "a fund or a note pays nil"
-    assert len(london) == 33 and sum(k == "fund" for k in kinds.values()) == 14
+    assert len(london) == 39 and sum(k == "fund" for k in kinds.values()) == 20
 
 
 def test_every_london_share_and_irish_line_has_its_duty_by_name() -> None:
@@ -227,6 +230,59 @@ def test_each_ticker_named_on_14_december_is_a_line_with_its_facts_or_is_named_w
     assert {ln.symbol: ln.leverage for ln in NAMED_14_DEC if ln.leverage > 1} == {
         "3LSI": 3, "5SPY": 5, "MAG5": 5, "3CON": 3, "3TSL": 3, "LPLA": 2,
     }  # fmt: skip
+
+
+_ISHARES = "https://www.ishares.com/uk/individual/en/products/"
+#: Where each fact of a BOARD line was read, 22 Dec 2026: the issuer's own page or factsheet.
+ISSUERS = {
+    "XMWX": "https://etf.dws.com/download/asset/5f54ef99-b467-4ee2-8c6a-fdf6668f4a06",
+    "EIMI": f"{_ISHARES}264659",
+    "CBU7": f"{_ISHARES}253744",
+    "CMOD": "https://www.invesco.com/content/dam/invesco/uk/en/product-documents/etf/share-class/"
+    "factsheet/IE00BD6FTQ80_factsheet_en-uk.pdf",
+    "IWDP": f"{_ISHARES}251801",
+    "ERNS": f"{_ISHARES}258120",
+}
+
+
+def test_the_boards_six_london_lines_are_watched_with_their_issuers_facts() -> None:
+    """RB-396: the London line of each kind the board judges and the desk could not buy."""
+    facts = {ln.symbol: (ln.currency, ln.isa, ln.isin) for ln in BOARD}
+    assert facts == {
+        "XMWX": ("GBP", None, "IE0006WW1TQ4"), "EIMI": ("USD", True, "IE00BKM4GZ66"),
+        "CBU7": ("USD", True, "IE00B3VWN393"), "CMOD": ("USD", True, "IE00BD6FTQ80"),
+        "IWDP": ("GBP", True, "IE00B1FZS350"), "ERNS": ("GBP", True, "IE00BCRY6441"),
+    }  # fmt: skip
+    assert all((ln.venue, ln.leverage, ln.uk_tax) == ("LSE", 1, NO_TAX) for ln in BOARD)
+    assert all(ln.source.endswith("read 22 Dec 2026") for ln in BOARD) and set(ISSUERS) == set(
+        facts
+    )
+    assert set(BOARD) <= set(WATCHED) and set(BOARD) <= set(POLLED_LINES), "its listing is asked"
+    assert set(BOARD).isdisjoint(TRADED), "none has a kept listing yet"
+    priced = {*collector.US, *collector.LONDON}  #: all the canary can price, so all it can red on
+    assert priced.isdisjoint(facts), "a line whose unit is not known halts no buying"
+
+
+def test_a_line_with_no_kept_listing_or_no_isa_answer_is_refused_as_tradable_by_name() -> None:
+    """RB-450: refused as it is made tradable, never by a halt the next morning."""
+    assert untradable(TRADED) == [], "each traded line's listing is recorded"
+    said = untradable((*TRADED, *BOARD))
+    assert [why.partition(":")[0] for why in said] == [ln.symbol for ln in BOARD]
+    assert all("no kept broker listing" in why for why in said)
+    xmwx = next(ln for ln in BOARD if ln.symbol == "XMWX")
+    listed = {"XMWX": ("1", 100), "EIMI": ("2", 1), "CBU7": ("3", 100)}
+    assert untradable([xmwx], listed) == ["XMWX: whether an ISA can hold it is not confirmed"]
+    eimi, cbu7 = (next(ln for ln in BOARD if ln.symbol == s) for s in ("EIMI", "CBU7"))
+    assert untradable([eimi], listed) == []
+    assert untradable([cbu7], listed) == ["CBU7: its kept listing prices USD in 100ths"]
+
+
+def test_a_new_traded_line_with_no_listing_stops_the_master_as_it_loads() -> None:
+    source = Path(lines.__file__).read_text(encoding="utf-8")
+    assert source.count("] = LINES\n") == 1
+    planted = source.replace("] = LINES\n", "] = (*LINES, *BOARD)\n")
+    with pytest.raises(ValueError, match="not tradable: XMWX: no kept broker listing"):
+        exec(compile(planted, lines.__file__, "exec"), {"__name__": "desk.lines"})  # noqa: S102
 
 
 def test_one_ticker_listed_twice_with_different_facts_is_refused_by_name() -> None:
