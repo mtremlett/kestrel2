@@ -36,13 +36,13 @@ def step(root: Path, broker: Broker, room: Settings, now: datetime, sell: bool =
     if called(root) is None or not sell:
         return []
     said, silent = [], 0
-    for symbol, shares in sorted(book.positions(root).items()):  # each line its own turn
+    for symbol, shares in sorted((s, n) for s, n in book.positions(root).items() if n):
         if silent < 2:
             try:
                 said += _held(root, broker, room, now, symbol, shares)
             except TimeoutError:  # before any sale went: asked again at the next step
                 silent, said = silent + 1, said + [f"{symbol}: the broker was silent: asked again"]
-        elif shares:
+        else:
             said.append(f"{symbol}: not asked, the broker is silent: asked again at the next step")
     return said
 
@@ -53,8 +53,6 @@ def _held(
     """What is said of one held line: sold, or why it was not (nothing when nothing is held)."""
     if shares < 0:
         return [f"{symbol}: held short {shares} shares: no order sent, left to the day's buy-back"]
-    if shares == 0:
-        return []
     if (line := next((x for x in TRADED if x.symbol == symbol), None)) is None:
         return [f"{symbol}: {shares} shares held, not a traded line: not sold"]
     if not venues.open_at(line.venue, now):
