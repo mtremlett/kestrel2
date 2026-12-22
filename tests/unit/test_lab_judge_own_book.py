@@ -129,12 +129,35 @@ def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_
     assert told[0] == told[1]
 
 
+def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_days_too() -> None:
+    """A twenty-day rule on the year's warm-up all rules are given: its bad first year is its own."""
+    noise = np.random.default_rng(3).normal(0, 0.004, len(DAYS))
+    noise[21:YEAR] -= noise[21:YEAR].mean() + 0.005  #: two thirds lost in the first year it trades
+    noise[YEAR:] += 0.0006 - noise[YEAR:].mean()
+    market = np.random.default_rng(4).normal(0.0003, 0.01, len(DAYS))
+    moves = np.column_stack([market, noise, np.zeros(len(DAYS))])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[20:, 1] = FULL * 9 // 10
+    judge_strategies.register(NAME, closes, asked)
+    h = Holdings(NAME, closes, DAYS)
+    assert h.warm > 250 and judge_rung_market.judged_days(h).start == 20
+    late = judge_book.Book((), h.own_book()[0].returns[h.warm - 1 :])
+    read = judge_rung_market.at_own_risk(late, closes[h.warm - 2 :])[0]
+    assert judge_rung_market.earns(read, {"left": 2.0}), "read late, it would stand"
+    assert not judge_rung_market.stands_holdings(h.own_book()[0], closes, {"left": 2.0})
+    figure = judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0]
+    assert figure is not None and figure < 2.0
+
+
 def test_a_history_inside_the_warm_up_is_refused_by_the_market_rung_with_no_figure() -> None:
     closes = _closes(0.08, 0.0)[:200]
-    judge_strategies.register(NAME, closes, _asks(np.ones(200, dtype=bool), closes), warm=200)
-    h = Holdings(NAME, closes, DAYS[:200])
-    assert not judge_rung_market.holdings(h, {"left": 2.0})
-    assert judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0] is None
+    for days in (200, 2):  #: nothing held yet, and too few days to read at all
+        part = closes[:days]
+        judge_strategies.register(NAME, part, np.zeros_like(part), warm=200)
+        h = Holdings(NAME, part, DAYS[:days])
+        assert not judge_rung_market.holdings(h, {"left": 2.0})
+        assert judge_results.RUNG_FIGURES["market"](h, {"left": 2.0})[0] is None
 
 
 def test_a_rule_always_in_that_moves_its_weight_by_a_coin_is_no_better_than_chance() -> None:

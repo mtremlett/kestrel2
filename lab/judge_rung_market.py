@@ -231,11 +231,11 @@ FEWEST = 3  #: days beside the one kept in front, under which no figure is read
 
 
 def judged_days(h: Holdings) -> slice:
-    """The strategy's days the funds are judged on: from the first it could trade, its warm-up
-    over, for a fund's rise or fall before that is none of its own. The book's day before them is
-    kept in front, as every read here takes its moves from the day before. A history that ends
-    inside the warm-up has no such day, and is refused."""
-    return slice(max(h.warm - 2, 0), None)
+    """The strategy's days the funds are judged on: from the first it held anything, or could once
+    its warm-up was over, for a fund's rise or fall before that is none of its own. The book's day
+    before them is kept in front, as every read here takes its moves from the day before."""
+    first = int(np.argmax(h.held().any(axis=1)))  #: nothing ever held: its first day
+    return slice(max(min(h.warm - 2, first - 1), 0), None)
 
 
 def holdings(

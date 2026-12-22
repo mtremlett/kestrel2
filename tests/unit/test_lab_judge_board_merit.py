@@ -39,7 +39,7 @@ NONE, SHORT, BETWEEN, OVER = 20, 30, 45, 50
 def door() -> Door:
     """The ten funds with dividends in: the second truly rises, the rest wander."""
     steps = np.random.default_rng(2).normal(0, 0.01, (DAYS, judge_strategies.KINDS))
-    steps[:, 1] += 0.0012
+    steps[:, 1] += 0.00122
     closes = np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
     days = [date(2020, 1, 1) + timedelta(n) for n in range(DAYS)]
     held = {
