@@ -371,7 +371,9 @@ def test_a_raised_count_of_tries_raises_the_luck_mark_the_command_judges_at(
 
     many = [judge_tries.Try("rule", (("n", float(n)),)) for n in range(100_000)]
     raised = jb.command(door, RAN, tries=many)[0]
-    mark = judge_tries.mark(100_000)
+    mark = judge_tries.mark(
+        judge_tries.count(jb._tried_with(None, many))
+    )  #: the four month-end too
     figure = float(raised.split("luck figure ")[1].split(" ")[0])
     assert 3.16 <= figure < mark  #: it would pass at one try
     assert (
