@@ -22,6 +22,24 @@ class Holdings(NamedTuple):
     closes: NDArray[np.int64]
     days: tuple[date, ...]
 
+    @property
+    def how(self) -> judge_book.How | None:
+        """How it trades where its card says other than the close, on these days alone."""
+        rule = judge_strategies.REGISTERED.get(self.name)
+        how = None if rule is None else rule.how
+        return how and how.days(slice(len(self.closes)))
+
+    @property
+    def warm(self) -> int:
+        """The sessions it needs before its first decision."""
+        rule = judge_strategies.REGISTERED.get(self.name)
+        return judge_strategies.WARM_UP if rule is None else rule.warm
+
+    def book(self, capital: int, costs: judge_book.Costs) -> judge_book.Book:
+        """Its one daily book: every rung that needs one asks for it here, so none can judge a
+        strategy at a price it does not trade at."""
+        return judge_book.run(self.closes, self.held(), capital, costs, how=self.how)
+
     def held(self) -> NDArray[np.int64]:
         """The shares the strategy holds in each line on each day."""
         base = self.name.removesuffix(AT_MONTH_ENDS_TAIL)
@@ -41,7 +59,7 @@ class Holdings(NamedTuple):
         holdings changed. So cash alone comes out at nothing, a full book is paid nothing."""
         closes = self.closes
         held = self.held()
-        book = judge_book.run(closes, held, BOOK_PENCE, judge_book.Costs())
+        book = self.book(BOOK_PENCE, judge_book.Costs())
         cash = np.zeros(len(closes))
         cash[1:] = closes[1:, -1] / closes[:-1, -1] - 1
         idle = np.zeros(len(closes))

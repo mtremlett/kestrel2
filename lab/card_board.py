@@ -1,0 +1,227 @@
+"""card_board - A CARD'S ROW ON THE BOARD: ITS OWN FUNDS, YEARS, PRICES AND FILL.
+
+The ten kinds the board judges the old rules on are not what a card's author traded. A row is judged
+on a grid of its own: SPY first, the market every rung reads, held or not; then the row's other
+funds; cash last. Its gains hold dividends always; its signals read the prices its row names, every
+bar of its funds from their first; it trades at the price its card names, or not at all. Before SHY
+began cash earns the US short rate, held by the month (`lab.bills`).
+
+`gate` and `read` are why a row is refused: a card no second reader has confirmed is NOT CONFIRMED,
+one whose series are not held for its years WAITS DATA, each with what is missing."""
+
+from __future__ import annotations
+
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from decimal import Decimal
+
+import numpy as np
+from numpy.typing import NDArray
+
+from desk import venues
+from desk.lines import TAG, Line
+from desk.store import Bar
+from lab import card_freeze, card_rows, universe
+from lab.bills import RATE_LINE
+from lab.card_rows import Row
+from lab.judge_book import FULL, How
+
+Door = Callable[[Line], Sequence[Bar]]
+Grid = NDArray[np.int64]
+Series = dict[str, Sequence[Bar]]  #: a fund -> its bars, oldest first
+MARKET, CASH = "SPY", "SHY"
+WAITS, UNCONFIRMED, UNFROZEN = "WAITS DATA, ", "NOT CONFIRMED, ", "NOT FROZEN, "
+TRADED_AT = {
+    "same_close": "that close",
+    "next_open": "the next open",
+    "next_close": "the next close",
+}
+OPENS_AGREE = Decimal("0.02")  #: two sources' opens of one day differ by up to 0.015; a fund's
+#: dividends, left out of its opens, by far more
+
+
+class Waits(ValueError):
+    """A row whose prices are not held as its card needs them: what is missing, in its words."""
+
+
+@dataclass(frozen=True)
+class Fed:
+    """A row's decisions on its own grid, a day by line, and how it trades them."""
+
+    closes: Grid
+    days: tuple[date, ...]
+    decided: Grid
+    same_close: bool
+    how: How | None
+    warm: int  #: the sessions it still needs, from the grid's first day, before it can decide
+    said: str  #: the row's own words: its variant, funds, years, fill and prices
+
+
+def names() -> frozenset[str]:
+    """Every card written as a row, by its id."""
+    return frozenset(path.stem for path in card_rows.CARDS.glob("*.toml"))
+
+
+def gate(name: str) -> str | None:
+    """Why a name may not enter a set of strategies, before any price is read, or None."""
+    if name not in names():
+        return f"{UNCONFIRMED}it has no faithful card's row"
+    if why := card_freeze.unconfirmed(name):
+        return UNCONFIRMED + why
+    return UNFROZEN + why if (why := card_freeze.refusal(name)) else None
+
+
+def read(name: str, door: Door) -> Fed:
+    """The row on its own grid, from the first day all it needs is held or the first its card asks
+    to be judged; `Waits` names every series and year that is missing."""
+    row = card_rows.one(name, card_rows.CARDS)
+    lines = [MARKET, *(f for f in row.lines if f not in (MARKET, CASH)), CASH]
+    if "prices" not in row.says:
+        raise Waits(f"{WAITS}its row does not say which prices its signals read")
+    whole = {f: _bars(door, f, True) for f in dict.fromkeys((*lines, *row.reads))}
+    adjusted = row.says["prices"] == "with_dividends"
+    signals = {f: whole[f] if adjusted else _bars(door, f, False) for f in row.reads}
+    own = [whole[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
+    first = max(bars[0].day for bars in own)
+    _enough(row, signals, first)
+    first = max(first, row.says.get("judged_from", first))
+    history = _sessions(signals)
+    days = _sessions({f: whole[f] for f in (MARKET, *row.lines, *row.reads)}, first)
+    if days != history[bisect_left(history, first) :]:
+        raise Waits(f"{WAITS}its signals and its gains are not held for the same sessions")
+    wants = row.asked([signals[f] for f in row.reads], history)[-len(days) :]
+    decided = np.zeros((len(days), len(lines)), dtype=np.int64)
+    for at, fund in enumerate(row.lines):
+        decided[:, lines.index(fund)] = np.floor(wants[:, at] * FULL + 1e-6)
+    cash = _cash(whole[CASH], days, door)
+    closes, opens = (
+        np.column_stack([*(_pence(whole[f], days, of) for f in lines[:-1]), cash[n]])
+        for n, of in enumerate(("close", "open"))
+    )
+    if row.fill == "next_open":
+        for fund in row.lines:
+            _opens(fund, whole[fund], _bars(door, fund, False))
+    return Fed(
+        closes=closes,
+        days=days,
+        decided=decided,
+        same_close=row.fill == "same_close",
+        how=_how(row, opens),
+        warm=max(1, row.warm + 1 - (len(history) - len(days))),
+        said=_said(row, days),
+    )
+
+
+def _opens(fund: str, whole: Sequence[Bar], traded: Sequence[Bar]) -> None:
+    """Refused unless every open with dividends in is held, inside its day, and stands to its close
+    as the traded open does to the traded close: one adjusted on another scale is a false price."""
+    at = {bar.day: bar for bar in traded}
+    for bar in whole:
+        if bar.open <= 0 or not bar.low <= bar.open <= bar.high:
+            raise Waits(f"{WAITS}{fund} has no open inside its day on {bar.day}")
+        if (raw := at.get(bar.day)) is None:
+            continue
+        if abs((bar.open * raw.close) / (bar.close * raw.open) - 1) > OPENS_AGREE:
+            raise Waits(f"{WAITS}{fund}'s open on {bar.day} is not adjusted as its close is")
+
+
+def _how(row: Row, opens: Grid) -> How | None:
+    """How the book trades it, where that is not at the close with the whole account compounding."""
+    fixed, fills = (
+        row.says.get("sum") == card_rows.FIXED,
+        opens if row.fill == "next_open" else None,
+    )
+    return How(fills=fills, fixed=fixed) if fixed or fills is not None else None
+
+
+def _said(row: Row, days: Sequence[date]) -> str:
+    """What was judged, so no answer is read for another market, price or form of the rule."""
+    form = f"{row.says['variant']}; " if "variant" in row.says else ""
+    prices = str(row.says["prices"]).replace("_", " ")
+    return (
+        f"; {form}on {', '.join(row.lines)} from {days[0]} to {days[-1]}, decided on prices"
+        f" {prices}, traded at {TRADED_AT[row.fill]}, gains with dividends"
+        + ("; the same sum each trade" if row.says.get("sum") else "")
+    )
+
+
+def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
+    """One fund's bars, with its dividends in or as traded."""
+    listed = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
+    if fund not in listed:
+        raise Waits(f"{WAITS}{fund} is no fund of the desk's list")
+    traded = getattr(door, "traded", None)
+    what = f"{fund} {'with its dividends in' if dividends else 'as traded'}"
+    if not dividends and traded is None:
+        raise Waits(f"{WAITS}{what}: this door does not serve it")
+    try:
+        line = listed[fund]
+        bars = door(replace(line, symbol=fund + TAG)) if dividends or not traded else traded(line)
+    except ValueError as why:  #: the door's own word for a line it lacks
+        raise Waits(f"{WAITS}{what} is not held: {why}") from why
+    if not bars:
+        raise Waits(f"{WAITS}{what} is not held")
+    return list(bars)
+
+
+def _enough(row: Row, signals: Series, first: date) -> None:
+    """Refused, each fund named, when the years the card asks to be judged on, or the sessions its
+    rule reads before them, are not held."""
+    asked = row.says.get("judged_from")
+    if asked is None:
+        return
+    missing = [f"its funds are held together from {first}, not {asked}"] if first > asked else []
+    for fund, bars in signals.items():
+        before = sum(bar.day < asked for bar in bars)
+        if before < row.warm:
+            missing.append(f"{fund} holds {before} sessions before {asked}, {row.warm} are read")
+    if missing:
+        raise Waits(WAITS + "; ".join(missing))
+
+
+def _sessions(series: Series, first: date | None = None) -> tuple[date, ...]:
+    """New York's sessions from `first`, or the earliest bar, to the last; a series that lacks one
+    since it began, ends early, or holds a day the exchange was shut is refused by name."""
+    begun = first or min(bars[0].day for bars in series.values())
+    last = max(bars[-1].day for bars in series.values())
+    days = venues.sessions("US", begun, last)
+    for fund, bars in series.items():
+        since = days[bisect_left(days, bars[0].day) :]
+        held = {bar.day for bar in bars if bar.day >= begun}
+        if odd := sorted(set(since) ^ held):
+            raise Waits(f"{WAITS}{fund}: {len(odd)} days lacking or no session, first {odd[0]}")
+    return days
+
+
+def _pence(bars: Sequence[Bar], days: Sequence[date], of: str) -> Grid:
+    """One price of each day in whole pence."""
+    at = {bar.day: getattr(bar, of) for bar in bars}
+    if lost := [day for day in days if day not in at]:
+        raise Waits(f"{WAITS}{len(lost)} sessions of a fund lacking, first {lost[0]}")
+    return np.array([round(at[day] * 100) for day in days], dtype=np.int64)
+
+
+def _cash(bars: Sequence[Bar], days: Sequence[date], door: Door) -> tuple[Grid, Grid]:
+    """The cash fund's closes and opens; before its first day a price that grows into it at the
+    month's own short rate, the same at both."""
+    lead = [day for day in days if day < bars[0].day]
+    closes, opens = (_pence(bars, days[len(lead) :], of) for of in ("close", "open"))
+    if not lead:
+        return closes, opens
+    try:
+        months = door(RATE_LINE)
+    except ValueError as why:
+        raise Waits(f"{WAITS}cash before {bars[0].day}: {why}") from why
+    starts = [month.day for month in months]
+    if not starts or starts[0] > lead[0]:
+        raise Waits(f"{WAITS}cash before {bars[0].day}: the short rate is not held from {lead[0]}")
+    until, price, grown = bars[0].day, float(bars[0].close) * 100, list[int]()
+    for day in reversed(lead):
+        rate = float(months[bisect_right(starts, day) - 1].close) / 100
+        price /= 1 + rate * (until - day).days / 365
+        grown.append(round(price))
+        until = day
+    early = np.array(grown[::-1], dtype=np.int64)
+    return np.concatenate((early, closes)), np.concatenate((early, opens))

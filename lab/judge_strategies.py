@@ -11,11 +11,12 @@ each rule's author trades month-ends and we decide at every close. No real price
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
-from lab.judge_book import FULL
+from lab.judge_book import FULL, How
 from lab.judge_sources import EVERY_CLOSE, MONTH_TURN
 from lab.judge_sources import SOURCE_OF as SOURCES
 from lab.universe_parts import BROAD
@@ -34,6 +35,8 @@ BLEND, DUAL, RANK, AVERAGE = (
     (63, 126, 252),
     210,
 )  #: sessions: 1, 3, 12, 10 months
+#: sessions before the first holding decided on a whole look-back, for all but a card's own row
+WARM_UP = 1 + max(*BLEND, DUAL, AVERAGE, *RANK)
 
 
 def _past(closes: Grid, lag: int) -> Grid:
@@ -184,35 +187,48 @@ def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
-REGISTERED: dict[str, tuple[Grid, Grid]] = {}  #: a catalogue rule -> the closes it decided on and
-#: its decisions, a day by kind: the one rule being judged (`register`)
+class Decided(NamedTuple):
+    """One rule's decisions, a day by line, on the closes they were made on, and how it trades: at
+    the decision's own close or a session later, at what price, and after how many sessions."""
+
+    closes: Grid
+    decided: Grid
+    same_close: bool = False
+    how: How | None = None
+    warm: int = WARM_UP
 
 
-def register(name: str, closes: Grid, decided: Grid) -> None:
-    """Keep one catalogue rule's decisions beside the closes they were made on; the rule asked
-    before it is forgotten, so no answer outlives its own judging."""
+REGISTERED: dict[str, Decided] = {}  #: the one rule being judged (`register`), by its name
+
+
+def register(name: str, closes: Grid, decided: Grid, **trades: Any) -> None:
+    """Keep one rule's decisions beside the closes they were made on, and how it `trades`
+    (`Decided`'s own names); the rule asked before it is forgotten, so no answer outlives its own
+    judging."""
     if decided.shape != closes.shape:
         raise ValueError(f"{name}: its decisions are {decided.shape}, the closes {closes.shape}")
     REGISTERED.clear()
-    REGISTERED[name] = (closes.copy(), decided)
+    REGISTERED[name] = Decided(closes.copy(), decided, **trades)
 
 
 def _registered(name: str, closes: Grid) -> Grid:
-    """A catalogue rule's decisions on the closes it decided on, or on their first days alone (the
+    """A registered rule's decisions on the closes it decided on, or on their first days alone (the
     walk asks year by year, and a decision reads no later day); any other closes are refused."""
-    seen, decided = REGISTERED[name]
-    if not np.array_equal(seen[: len(closes)], closes):
+    rule = REGISTERED[name]
+    if not np.array_equal(rule.closes[: len(closes)], closes):
         raise ValueError(f"{name}: decided on other closes than the {closes.shape} it is asked on")
-    return decided[: len(closes)]
+    return rule.decided[: len(closes)]
 
 
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision (given `dates`, a month-end rule's last
-    month-end decision), the first day nothing. Without `dates` the first four decide daily until
-    the board passes days (its own card). Refused unless `closes` are whole pence of at least one
-    session for each of the ten kinds, and, for the other four, `dates` are the sessions' own
-    days, one each, rising."""
-    if (
+    month-end decision), the first day nothing; a rule registered as trading at its own
+    `same_close`, that day's. Without `dates` the first four decide daily until the board passes
+    days (its own card). Refused unless `closes` are a registered rule's own, or whole pence of at
+    least one session for each of the ten kinds, and, for the other four, `dates` are the sessions'
+    own days, one each, rising."""
+    own = REGISTERED.get(name)
+    if own is None and (
         closes.ndim != 2
         or closes.shape[1] != KINDS
         or closes.dtype != np.int64
@@ -223,7 +239,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         )
     if name in THE_FOUR:
         decided = THE_FOUR[name](closes)
-    elif name in REGISTERED:  #: a catalogue rule's own decisions, put here by the board (RB-351)
+    elif own is not None:  #: a rule's own decisions, put here by the board (RB-351)
         decided = _registered(name, closes)
     elif (
         dates is None
@@ -236,7 +252,9 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         decided = OTHER_FOUR[name](closes, dates)
     if dates is not None and name in SOURCES and SOURCES[name].our_timing == MONTH_TURN:
         decided = _at_month_ends(decided, dates)
-    return np.vstack([np.zeros((1, KINDS), dtype=np.int64), decided[:-1]])
+    if own is not None and own.same_close:
+        return decided
+    return np.vstack([np.zeros((1, closes.shape[1]), dtype=np.int64), decided[:-1]])
 
 
 ONE_BET_OVER = 0.6  #: days moving together by more than this are one bet

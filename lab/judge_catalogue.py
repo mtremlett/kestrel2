@@ -32,10 +32,6 @@ from lab.judge_strategies import KINDS, OTHER_FOUR, RISKY, _at_month_ends
 from lab.spec import Holding, Reads
 
 Grid = NDArray[np.int64]
-#: the index a ratio row names -> the fund standing for it: the board holds no S&P 500 fund, so
-#: its whole-market US shares fund, the first, is read in its place (and never over itself)
-STANDS_FOR = {"SPY": 0}
-
 
 #: said of Grimes's ten wherever they are shown: his 22 Nov ruling (docs/DECISIONS.md) has them
 #: "never A-GATE, never promoted"; the board may judge them, and only his words lift the label
@@ -82,7 +78,7 @@ def lacks(name: str) -> tuple[Lacks, str] | None:
     spec = rulebook.specs().get(name)
     if spec is None:
         return None
-    if spec.reads is Reads.BREADTH or (spec.reads is Reads.RATIO and spec.index not in STANDS_FOR):
+    if spec.reads is not Reads.OWN:  #: SPY means SPY: none of the ten funds stands for an index
         return Lacks.MARKET, Lacks.MARKET.value.format(spec.reads.value)
     if spec.holding is not Holding.NEXT_OPEN:
         return Lacks.OPENS, Lacks.OPENS.value.format(spec.holding.value)
@@ -112,16 +108,11 @@ def _setup(name: str, bars: Sequence[Bar]) -> list[bool]:
     return held
 
 
-def _inside(name: str, bars: Sequence[Bar], funds: Sequence[Sequence[Bar]]) -> list[bool]:
-    """Whether the rule is in the market after each of one fund's bars; a row reading a ratio is
-    shown the fund over the fund that stands for its index."""
+def _inside(name: str, bars: Sequence[Bar]) -> list[bool]:
+    """Whether the rule is in the market after each of one fund's bars."""
     if name in GRIMES:
         return _setup(name, bars)
-    at = cell.Cell(name, LINES[0], bars[0].day, bars[-1].day)
-    spec = rulebook.specs().get(name)
-    if spec is None or spec.index is None:
-        return cell._held(at, bars)
-    return cell._held(at, cell._decided(at, bars, funds[STANDS_FOR[spec.index]]), fed=True)
+    return cell._held(cell.Cell(name, LINES[0], bars[0].day, bars[-1].day), bars)
 
 
 def _own_weights(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
@@ -154,5 +145,5 @@ def decided(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
         return _own_weights(name, funds)
     held = np.zeros((days, KINDS), dtype=np.int64)
     for fund, bars in enumerate(funds[:RISKY]):
-        held[:, fund] = np.array(_inside(name, bars, funds), dtype=np.int64) * (FULL // RISKY)
+        held[:, fund] = np.array(_inside(name, bars), dtype=np.int64) * (FULL // RISKY)
     return held
