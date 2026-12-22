@@ -472,3 +472,16 @@ def test_an_order_priced_at_dollars_per_pound_instead_of_pounds_per_dollar_is_re
     _order(DOLLAR, 1, "10", "0.79")
     with pytest.raises(ValueError, match="order o: USD at an exchange rate of 1.27"):
         _order(DOLLAR, 1, "10", "1.27")
+
+
+def test_a_buy_under_settings_of_one_share_is_one_share_and_a_line_held_buys_no_more() -> None:
+    """His 22 Dec ruling (root-blocker row 633): the five buy one share each until a judged
+    strategy replaces them. Settings that name a share limit hold a buy to it, the shares held
+    counted; settings that name none size by the room as before."""
+    one = orders.Settings(capital=Decimal(10_000), shares=1)
+    bought = orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), one, {})
+    assert bought.quantity == 1, "a buy under settings of one share was sized by its room"
+    with pytest.raises(orders.Refused, match="held"):
+        orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), one, {"P": 1})
+    roomy = orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, {})
+    assert roomy.quantity > 1, "settings that name no share limit no longer size by the room"
