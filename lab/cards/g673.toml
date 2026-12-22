@@ -1,0 +1,86 @@
+card = "carry/g673-old-code-long-treasury-fund-when-it-beats-short.md"
+card_sha256 = "e7adfddf8c2c00cf5e8a933a8e047439127f6c6b0fb58ad5fe391cb723d8a504"
+variant = "our 0.5%, next-open form of the old house code: TLT while its 20-day lead over SHY grows"
+tried = ["lead 1%", "lead 2%"] # the house code's sweep
+lines = ["TLT"]
+against = "SHY"
+when = "every_close"
+fill = "next_open"
+prices = "with_dividends"
+rule = "growing_lead"
+params = { n = 20, lead = "0.5", mean = 5, rsi = 14, under = 60, over = 75, trail = 3, days = 30, first = 121 }
+
+[[cases]] # the card's A: out on a lead under nought at day 132
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.6, 101, 101.1, 101, 100.8, 100.3, 99.8, 99.5]
+against = [{ times = 133, of = [80] }]
+held = [[127, 131]]
+
+[[cases]] # the card's C: out on an RSI of 75.2 at day 132
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.6, 101, 101.6, 102.4, 103.4, 104.4, 105.4, 106.4]
+against = [{ times = 133, of = [80] }]
+held = [[127, 131]]
+
+[[cases]] # the card's D: 100.1 is under 0.97 of 103.3 at day 129
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.6, 101, 103.3, 100.1, 100.1]
+against = [{ times = 130, of = [80] }]
+held = [[127, 128]]
+
+[[cases]] # the card's E: an RSI of 62 throughout
+closes = [{ times = 62, of = [100, 100.5] }, 100, 102.4, 102.4, 102.5, 102.4, 102.4]
+against = [{ times = 130, of = [80] }]
+held = []
+
+[[cases]] # the card's F: a lead of 1.8% that only falls
+closes = [{ times = 55, of = [100, 100.5] }, 103, 103.38, 102.76, 103.14, 102.52, 102.9, 102.28, 102.66, 102.04, 102.42, 101.8, 102.18, 101.56, 101.94, 101.32, 101.7]
+against = [{ times = 126, of = [80] }]
+held = []
+
+[[cases]] # the card's G: day 157 is the 30th after the signal, and its lead grows again on day 158, when the sale is filled
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.56, 101.12, 100.68, 101.24, 100.8, 101.36, 100.92, 101.48, 101.04, 101.6, 101.16, 101.72, 101.28, 101.84, 101.4, 101.96, 101.52, 102.08, 101.64, 102.2, 101.76, 102.32, 101.88, 102.44, 102, 102.56, 102.12, 102.68, 102.24, 102.8, 102.36, 102.92, 102.48]
+against = [{ times = 158, of = [80] }]
+held = [[127, 156], [158, 158]]
+
+[[cases]] # the card's H: day 103 is too early
+closes = [{ times = 50, of = [100, 100.5] }, 100, 100.6, 101, 101.1, 101, 100.8, 100.3, 99.8, 99.5]
+against = [{ times = 109, of = [80] }]
+held = []
+
+[[cases]] # ours: 100.8 is over 0.97 of 103.3 and under 0.98 of it, so it is held
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.6, 101, 103.3, 100.8, 100.1]
+against = [{ times = 130, of = [80] }]
+held = [[127, 129]]
+
+[[cases]] # ours: an RSI of 74.6 at day 132 is no sale
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.6, 101, 101.6, 102.4, 103.4, 104.4, 105.2]
+against = [{ times = 132, of = [80] }]
+held = [[127, 132]]
+
+[[cases]] # ours: an RSI of 59.4 at day 127 is bought
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.5, 101.7]
+against = [{ times = 127, of = [80] }]
+held = [[127, 127]]
+
+[[cases]] # ours: one of 60.9 is not
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100.5, 102]
+against = [{ times = 127, of = [80] }]
+held = []
+
+[[cases]] # ours: a lead of 1 over the five days' 0.998 (0, 1.493, 2, 0.498 and 1), under the last four's 1.247
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100, 100, 102, 102, 101, 101]
+against = [{ times = 131, of = [80] }]
+held = [[131, 131]]
+
+[[cases]] # ours: a lead of 1 under the five days' 1.197 (0, 1.493, 2, 1.493 and 1), over the six's 0.915
+closes = [{ times = 62, of = [100, 100.5] }, 100, 100, 100, 102, 102, 102, 101]
+against = [{ times = 131, of = [80] }]
+held = []
+
+[[cases]] # ours: day 121 is the first that may buy
+closes = [{ times = 59, of = [100, 100.5] }, 100, 100.6, 101]
+against = [{ times = 121, of = [80] }]
+held = [[121, 121]]
+
+[[cases]] # ours: a lead of 0.995% at day 120 comes a day too early
+closes = [{ times = 59, of = [100, 100.5] }, 101.1, 101.5, 100.2]
+against = [{ times = 121, of = [80] }]
+held = []

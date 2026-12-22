@@ -40,7 +40,7 @@ def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
 #: what turns a row into holdings, the calendar and the ladder's own files aside
 ENGINE = _with_sums(
     (
-        *(LAB / f"card_{part}.py" for part in ("rows", "dates", "anchors", "board")),
+        *(LAB / f"card_{part}.py" for part in ("rows", "dates", "anchors", "pairs", "board")),
         LAB / "search_sums.py",
         LAB / "spec.py",
         *sorted(LAB.glob("block*.py")),
