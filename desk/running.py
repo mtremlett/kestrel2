@@ -190,17 +190,16 @@ def _made(rounds_: Sequence[Callable[[], object]]) -> Exception | None:
 
 
 def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
-    """What a step owes of a ready gateway, in the module's order; the paper account is asked
-    only when something is owed. Each round and record has the check before it, the drill first."""
+    """What a step owes of a ready gateway: the drill and check first, then each round."""
     root = desk.root
     with _or_flat(desk, now):  #: every read before go flat: its failure still calls the halt
         due, owed = rounds._pending(root, now, seen), _owed(desk, now)
         last = clearance.checks(root)[-1:]
         checked = bool(last) and last[0].at.date() == now.date() and last[0].found is not None
         checked = checked and not unrested(root, last[0])  #: a line under no stop: tried again
-        awake = venues.uk_time(now).time() >= gateway.WAKES
         live = rounds._pending(root, now, seen, False) if bar_rounds._rules(desk) else []
         again = rounds._again(root, now, seen)
+        awake = venues.uk_time(now).time() >= gateway.WAKES
         check = bool(due or owed or live or again) or (awake and not checked)
         if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
             return
