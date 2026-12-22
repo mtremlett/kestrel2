@@ -2084,7 +2084,7 @@ pinned), seen red on main first; `tests/unit/test_day_standing.py`'s zoo-total t
 The zoo's loss limits stay 2% a day and 5% a week of its capital, so they rise with it, to 100 and 250 pounds
 (was 20 and 50): decided by his "loosen ... portfolio sizes as required"; paper only, the desk's own are unchanged.
 
-## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling, since passed)
+## 26 Nov - the desk's ceiling raised from 18,000 to 30,000 lines (his ruling)
 
 **His words.** About 13:45, of 20,000, 22,000 or 18,000 kept: "Raise to 22,000". About 14:00 the same day: "if we need to add more code to build the desk then this is ok. go to a limit that is sensible. what we need to be careful about is doon loops, bloat and sprawl. if we can monitor those things closely then line limits can grow as they are needed to ... if we need 50,000 lines to build the desk then this is fine as long as we know there is no doon loops, bloat and sprawl."
 
