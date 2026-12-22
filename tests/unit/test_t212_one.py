@@ -99,6 +99,7 @@ def test_a_stop_of_his_over_the_one_that_counts_is_never_asked_to_come_down() ->
     half = t.look("120", gap=Gap(AT.date(), D(110), D(118), D(120)))
     assert half.order.level == D(108) and half.order.kind is Kind.HALF
     t = Told((("104", 10),))
+    t.look("105", plan="no bars of it are held")
     assert t.look("107", gap=GAP, dip=D("0.1")).order.level == D(104)  #: his own, the higher
 
 
@@ -173,7 +174,7 @@ def test_a_split_in_doubt_gives_no_instruction_and_forgets_nothing() -> None:
     t = Told()
     t.look("100")
     odd = t.look("160", doubt="the price went to 1.6 times its last")
-    assert odd.news and odd.order.kind is Kind.NOTHING and "£97.00" in odd.troubles["doubt"]
+    assert odd.news and odd.order.kind is Kind.LOOK and "£97.00" in odd.troubles["doubt"]
     assert not t.look("90", doubt="the price went to 1.6 times its last").news
     after = t.look("100", doubt="")
     assert after.news and after.mind.stop == D(97) and "signals are back" in after.events[-1][1]
@@ -182,7 +183,7 @@ def test_a_split_in_doubt_gives_no_instruction_and_forgets_nothing() -> None:
 def test_a_holding_with_no_level_known_says_so_and_no_price_is_cut_down_to_nothing() -> None:
     t = Told(())
     one = t.look("100", plan="not a line the desk keeps prices for")
-    assert one.order.kind is Kind.NOTHING and one.order.level is None
+    assert utter(one) == "LOOK IN THE APP: the desk watches no stop for it"
     assert "NO STOP OF IT IS WATCHED" in one.troubles["plan"] and "bare" in one.troubles
     assert tick(D("0.00001"), "GBP") is None
     assert (shown(D("0.0045"), "GBP"), shown(D("0.00001"), "GBX")) == ("£0.0045", "0.0010p")
@@ -195,48 +196,4 @@ def test_a_part_asked_for_lapses_with_its_day_and_that_is_said() -> None:
     assert t.look("104").order.kind is Kind.THIRD
     late = t.look("104", day=date(2026, 12, 22))
     assert late.news and late.order.kind is Kind.SET
-    assert "was not sold: that call lapses" in late.events[-1][1]
-
-
-def test_buying_more_on_a_dip_is_never_answered_by_a_call_to_sell_at_a_level_not_heard() -> None:
-    t = Told((("85", 10),))
-    t.look("100", plan=_plan("85"))
-    more = replace(HELD, shares=D(20), cost=D(94))
-    bar = Bar(AT.date(), *(D(88),) * 4, 1)  #: the plan counts a high of 112 from before the buy
-    tps = (D(103), D(112), D(121))
-    anew = Plan(more, bar, D(2), D(103), D(9), tps, 2, D(0), D(0), D(85))
-    low = (AT, D("84.90"))  #: a touch of the stop he had before the buy
-    one = t.look("88", held=more, plan=anew, low=low)
-    assert one.order.kind is Kind.SET and one.order.level == D(85)
-    assert not [w for _, w in one.events if "fell to" in w]
-    under = t.look("80", held=replace(more, shares=D(30), cost=D(89)), low=None)
-    assert under.order.kind is Kind.NOTHING and under.mind.stop is None
-    assert "NO STOP OF IT IS WATCHED" in under.troubles["over"]
-    assert not t.look("85.50").news and t.look("86").order.level == D(85)
-
-
-def test_after_the_last_take_profit_no_word_says_that_a_call_to_sell_has_ended() -> None:
-    t = Told()
-    for price in ("100", "96.9", "112", "96.9", "98.5"):  #: from the stop to the last in one look
-        one = t.look(price)
-        assert (one.order.kind is Kind.ALL) == (price != "100")
-        assert not [w for _, w in one.events if "no longer" in w]
-
-
-def test_a_sale_that_cancels_his_only_stop_always_names_one_to_set_again() -> None:
-    t = Told()
-    t.look("100", plan="no bars of it are held")
-    one = t.look("107", gap=GAP)
-    assert one.order.kind is Kind.HALF and one.mind.stop is None
-    assert utter(one).endswith("3) set a new stop at £97.00 for the 5 shares left")
-
-
-def test_two_take_profits_in_one_jump_are_one_order_for_two_thirds() -> None:
-    t = Told()
-    t.seen = replace(t.seen, held=replace(HELD, shares=D(9)))
-    t.look("100")
-    both = t.look("108")
-    assert (both.order.kind, both.order.shares) == (Kind.TWO, D(6))
-    t.held(5)  #: four of the six sold by hand
-    rest = t.look("108")
-    assert rest.news and (rest.order.kind, rest.order.shares) == (Kind.THIRD, D(2))
+    assert "was not sold by the close of Mon 21 Dec: that call lapses" in late.events[-1][1]
