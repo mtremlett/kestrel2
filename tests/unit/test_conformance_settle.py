@@ -386,3 +386,35 @@ def test_leftover_orders_are_cancelled_alone_and_nothing_is_sold(
     said = conformance_parts.cancel_leftovers(paper.Door(223), account, {"IITU"})
     assert asked == ["7"]
     assert len(said) == 1 and "left-over-stop" in said[0]
+
+
+def test_a_leftover_sale_the_broker_never_fills_is_tried_once_more_as_a_limit_under_the_last_price(  # noqa: E501 the card names this check
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """21 Dec 08:45 and 08:53: the market sale of the one VUSA share a died run left was
+    accepted and never filled, so the share stayed and barred every London run. One share an
+    earlier run's own book holds; its market sale ends unfilled; the settling tries once more,
+    a limit sale of that one share under the line's last price, and when it fills says so."""
+    root, held = tmp_path / "conformance", {"SMGB": 1}
+    smgb = paper.Account((paper.Holding("DU1", "SMGB", "STK", "GBP", Decimal(1)),), ())
+    monkeypatch.setattr(paper, "read", lambda _door: smgb)
+    monkeypatch.setattr(listing, "kept", lambda *_: {})
+    monkeypatch.setattr(book, "positions", lambda _root, *_: dict(held))
+    monkeypatch.setattr(book, "collect", lambda *_: None)
+    monkeypatch.setattr(conformance_parts, "_live", lambda *_: Decimal("5.000"))
+    sent: list[Sale] = []
+
+    def send(_at: Path, _broker: object, order: Sale, _room: object) -> SimpleNamespace:
+        sent.append(order)
+        if order.limit is None:  # accepted, never filled in its time, then cancelled
+            return SimpleNamespace(order_id=order.order_id, reason="not filled", filled=0)
+        held.clear()
+        return SimpleNamespace(order_id=order.order_id, reason=None, filled=order.quantity)
+
+    monkeypatch.setattr(book, "send", send)
+    said = conformance._settled(root, None, paper.Door(223), smgb, MON, "LSE")  # type: ignore[arg-type]
+    assert [s.limit is None for s in sent] == [True, False], f"one market, one limit: {sent}"
+    retry = sent[1]
+    assert retry.quantity == 1 and retry.order_id != sent[0].order_id, retry
+    assert retry.limit is not None and Decimal(0) < retry.limit < Decimal("5.000"), retry
+    assert any("sold 1 of 1 SMGB" in s for s in said), said
