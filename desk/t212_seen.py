@@ -30,7 +30,7 @@ from desk.t212_one import Mind, Seen
 from desk.t212_track import Holding, Plan
 
 SPLIT_LEAST, SAME_PAID = Decimal("1.2"), Decimal("0.0005")  #: five for four, to 0.05%
-FAR = "the price is far from its last, and no bars are read to tell a split by"
+PRICE_FAR = "the price is far from its last, and no bars are read to tell a split by"
 HIS_DAY = timedelta(hours=7, minutes=40)  #: his day begins with his morning table: he sleeps before
 Pending = tuple[tuple[Decimal, Decimal], ...]
 
@@ -115,7 +115,7 @@ def seen(
     bars, found = one_unit(line, steady(bars), price, held.since, split, at)
     doubt = waits or (found if read else found or doubt)  #: with no bars read, a doubt stands
     if not (read or doubt or split and today - split <= SAME_SPLIT) and _far(price, plan, was):
-        doubt = FAR
+        doubt = PRICE_FAR
     days = whole(line, bars, today)
     try:
         dip, _ = normal_dip(line, days, today)
