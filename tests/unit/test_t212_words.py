@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
+import pytest
+
 from desk.lines import Line
 from desk.spans import Timed
-from desk.t212_words import dated
+from desk.store import Bar
+from desk.t212_dip import Gap
+from desk.t212_kept import packed, unpacked
+from desk.t212_one import Mind, One, Seen, decide
+from desk.t212_seen import Pending
+from desk.t212_track import Holding, Plan
+from desk.t212_words import HIS_CHOICE, aged, dated, message, row
 
-LINE = Line("TST", "LSE", "GBP", 3, isin="IE00BK5BR626")
+LINE = Line("TST", "LSE", "GBP", 3)
+D = Decimal
 TODAY = date(2026, 12, 21)
 AT = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)
 
@@ -30,3 +40,102 @@ def test_a_price_over_five_minutes_old_is_late_and_one_with_no_time_is_not_known
     assert "market is shut" in dated(LINE, [bar], "GBP", AT + timedelta(hours=12))[1]
     carried = replace(bar, start=bar.start + timedelta(minutes=4), volume=0)
     assert "last traded Mon 21 Dec 08:55" in dated(LINE, [bar, carried], "GBP", AT)[1]
+
+
+def _told(price: str, stops: Pending | None, was: Mind | None = None, **new: object) -> One:
+    """One look at ten made-up shares bought at 100, with an agreed stop at 97."""
+    held = Holding("X", "TST", D(10), D(100), date(2026, 12, 1), "GBP")
+    plan = Plan(held, Bar(TODAY, *(D(100),) * 4, 1), D(2), D(97), D(4), (D(104), D(108), D(112)),
+                0, D(0), D(0), D(97))  # fmt: skip
+    seen = Seen(AT, TODAY, held, D(price), stops, plan)
+    return decide(replace(seen, **new), was)  # type: ignore[arg-type]
+
+
+def test_the_second_line_is_the_age_in_five_words_and_a_late_one_heads_the_message() -> None:
+    bar = _at(TODAY, time(8, 57), "100", "100", "100", "100")
+    assert aged(LINE, [bar], AT) == ("", "Price 3 min old.")
+    late = aged(LINE, [bar], AT + timedelta(minutes=9))
+    assert late == ("LATE: ", "LATE: price 12 min old.")
+    assert aged(LINE, [], AT)[0] == "PRICE AGE NOT KNOWN: "
+    assert aged(LINE, [bar], AT + timedelta(hours=12))[1].endswith("; the market is shut.")
+
+
+def test_a_message_and_the_table_begin_with_the_same_instruction_and_hold_no_other() -> None:
+    one = _told("100", ())
+    said = message(one, ("LATE: ", "LATE: price 12 min old.")).split("\n")
+    assert said == [
+        "LATE: T212 TST £100.00: SET STOP TO £97.00 on all 10 shares",
+        "LATE: price 12 min old.",
+        "Held: 10 shares at £100.00.",
+        "Its stop: £97.00, the agreed one.",
+        "Your own stop: none pending.",
+    ]
+    table = row(one, ("LATE: ", "LATE: price 12 min old.")).split("\n  ")
+    assert table[:2] == said[:2] and table[-1] == "Next take-profit: £104.00."
+
+
+def test_what_did_not_reach_him_comes_below_what_is_true_now_with_its_own_time() -> None:
+    lost = _told("96", ((D(97), D(10)),)).after(delivered=False)
+    one = _told("99", ((D(90), D(10)),), lost, at=AT + timedelta(minutes=3))
+    said = message(one, ("", "Price 3 min old.")).split("\n")
+    assert "SET STOP TO £97.00" in said[0] and "cancel your stop order at £90.00" in said[0]
+    assert said[2].startswith("SENT LATE, of Mon 21 Dec 09:00 UK: Held")
+    assert said[3].endswith("09:00 UK: AT ITS STOP: £97.00, with the price £96.00.")
+
+
+def test_a_stop_nearer_than_a_normal_dip_is_a_fact_and_no_advice() -> None:
+    one = _told("103.5", ((D(102), D(10)),), dip=D("0.1"), limits=((D(120), D(5)),))
+    said = message(one, ("", "Price 3 min old."))
+    assert "NOTHING to do" in said and "SET" not in said
+    assert "Your own stop: £102.00 on 10 shares; a sale at £120.00 on 5 shares." in said
+    assert said.endswith(f"dip of 10.0%: an ordinary dip would reach it. {HIS_CHOICE}")
+    assert "at risk" not in said  #: no other level, and no pounds
+    alone = _told("100", ((D(97), D(10)),), dip=D("0.1"), plan="no bars").after(delivered=True)
+    then = _told("100", ((D(97), D(10)),), alone, dip=D("0.1"))  #: the desk's own level: no choice
+    assert then.mind.stop == D(97) and HIS_CHOICE not in message(then, ("", ""))
+
+
+def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -> None:
+    gap = Gap(TODAY, D(100), D(106), D(110))
+    first = _told("100", ((D(97), D(10)),)).after(delivered=True)
+    mind = _told("107", ((D(97), D(10)),), first, gap=gap, dip=D("0.1")).after(delivered=False)
+    assert mind.ask and mind.owed and unpacked(json.loads(json.dumps(packed(mind)))) == mind
+    told = _told("107", None, mind, gap=gap).after(delivered=True)
+    assert unpacked(json.loads(json.dumps(packed(told)))) == told
+    for field, value in (
+        ("out", "yes"),
+        ("stop", "x"),
+        ("stop", "NaN"),
+        ("to", "2026-12-21"),
+        ("order", {"kind": "BUY"}),
+    ):
+        with pytest.raises((KeyError, ValueError, ArithmeticError)):
+            unpacked({**packed(told), field: value})
+
+
+def test_a_stop_is_nearer_than_a_normal_dip_by_this_looks_own_price_alone() -> None:
+    own, dip = ((D(102), D(10)),), D("0.01")
+    near = _told("102.50", own, dip=dip)
+    assert HIS_CHOICE in row(near, ("", ""))
+    was = near.after(delivered=True)
+    assert "nearer" not in row(_told("103.90", own, was, dip=dip), ("", ""))  #: 1.8% under it now
+    assert "nearer" not in row(_told("102.50", None, was, dip=dip), ("", ""))  #: unread: not known
+    far = _told("103.90", own, dip=dip).after(delivered=True)
+    assert HIS_CHOICE in row(_told("102.50", own, far, dip=dip), ("", ""))
+    alone = replace(near.seen, plan="no bars of it are held")
+    look = decide(alone, None)
+    assert "LOOK IN" in row(look, ("", "")) and HIS_CHOICE in row(look, ("", ""))
+    sale = _told("112.50", ((D(110), D(10)),), was, dip=D("0.05"))
+    assert "SELL ALL" in row(sale, ("", "")) and HIS_CHOICE not in row(sale, ("", ""))
+
+
+def test_a_price_carried_since_the_last_trade_says_when_that_was() -> None:
+    def bar(minutes: int, volume: int) -> Timed:
+        return Timed("1m", AT - timedelta(minutes=minutes), *(D(100),) * 4, volume)
+
+    assert aged(None, [bar(90, 5), bar(3, 0)], AT) == (
+        "",
+        "Price 3 min old, last traded Mon 21 Dec 07:30 UK.",
+    )
+    assert aged(None, [bar(90, 5), bar(3, 5)], AT)[1] == "Price 3 min old."
+    assert aged(None, [bar(-1, 5)], AT)[1] == "Price 0 min old."
