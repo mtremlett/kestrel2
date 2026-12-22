@@ -18,7 +18,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import cache, partial
 from pathlib import Path
 from types import ModuleType
@@ -27,6 +27,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
@@ -705,7 +706,35 @@ def _told(
             verdict = one.final.verdict.value
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
     label = judge_catalogue.label  #: a machinery test's own words, or none
-    return {name: label(name) + ladder.words() + one.words() for name, one in told.items()}
+    return {
+        name: label(name) + ladder.words() + (NOT_SEEN if unseen(days) else SEEN) + one.words()
+        for name, one in told.items()
+    }
+
+
+SEEN, NOT_SEEN = "; last year seen", "; last year not seen"  #: what a row says of the sealed year
+
+
+def unseen(days: Sequence[date]) -> list[date]:
+    """New York's sessions of the sealed last year that these days lack, oldest first."""
+    seal = history_bars.SEALED_TO
+    year = venues.sessions("US", seal + timedelta(1), seal + history_bars.VAULT)
+    return sorted(set(year) - set(days))
+
+
+def keep_last_year(data: Path, name: str, board: Sequence[str], judged: date) -> None:
+    """Keep the final answer the board's own row gave a strategy on its last year opened. A row with
+    none (hung, or a rung still to come), or one not judged on every session of that year, is no
+    pass."""
+    from lab import judge_trial  #: it reads this board's own kept answers
+
+    head, _, said = board[0].removesuffix(f"; judged {judged}").rpartition(FINAL)
+    if not head.startswith(f"{name}: "):
+        said = "no answer"
+    elif not head.endswith(SEEN):
+        said = "no answer, its last year was not in the prices"
+    at = datetime.combine(judged, datetime.min.time())
+    judge_trial.answer_last_year(data, name, said, at)
 
 
 def _cells(name: str, up: tuple[judge.Rung, ...], cells: dict[str, Cell]) -> str:
@@ -754,22 +783,61 @@ def beside_traded(
     return beside(got)
 
 
-if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> | --names]`
+OPEN_LAST_YEAR = "--open-last-year"
+
+
+def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
+    """The one name a command judges, None for the four, and whether its last year is to be opened:
+    the name opened is the name judged, so a second name, or none to open for, is refused."""
+    opened = argv[:1] == [OPEN_LAST_YEAR]
+    names = argv[1:] if opened else argv
+    if len(names) > 1 or (opened and not names) or any(name.startswith("--") for name in names):
+        raise Refused(f"one name at a time, {OPEN_LAST_YEAR} for that one alone, not {list(argv)}")
+    return (names[0] if names else None), opened
+
+
+def _lacking(door: Callable[[Line], Sequence[Bar]]) -> str | None:
+    """The first of the board's funds with a session of the last year missing, and which, its days
+    alone looked at: no look is spent on a year that is not there."""
+    for fund in funds():
+        bars = door(replace(fund, symbol=fund.symbol + TAG))
+        if lacking := unseen([bar.day for bar in bars]):
+            return f"{fund.symbol} has no bar on {lacking[0]}, {len(lacking)} such days"
+    return None
+
+
+def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequence[Bar]]:
+    """The command's prices: the last year sealed, but for the one look at it a strategy the ladder
+    passed is given, written down before a price of it is given."""
+    if not opened:
+        return history_bars.reader(data, sealed=True)
+    from lab import judge_trial  #: it reads this board's own kept answers
+
+    try:
+        return judge_trial.open_last_year(data, str(only), datetime.now(UTC), _lacking)
+    except ValueError as why:
+        raise Refused(f"the last year stays sealed: {why}") from why
+
+
+#: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
+if __name__ == "__main__":
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
         every = askable()
         sys.stdout.write(chr(10).join((f"NAMES {len(every)}", *every)) + chr(10))
         sys.exit(0)
     try:
         data = Path(os.environ["KESTREL2_DATA"])
-        reader = history_bars.reader(data)
-        only = sys.argv[1] if len(sys.argv) > 1 else None
+        only, opened = _asked_for(sys.argv[1:])
+        reader = _door(data, only, opened)
         got = command(
             reader,
-            date.today(),
+            today := date.today(),
             store=Store(data / "judge_kept"),
             only=only,
             keep=data,
         )
+        if opened:
+            keep_last_year(data, str(only), got, today)
         from lab import judge_traded  #: it reads this board, so it is read when told
 
         pounds = partial(history_bars.pounds, data)

@@ -46,7 +46,6 @@ from lab import (
 )
 from lab import rung as first_rung
 from lab.cell import Cell, Key, Trade
-from lab.history_bars import Daily
 from lab.judge_planted import (
     FIRST_CLOSE,
     HELD,
@@ -82,26 +81,6 @@ ONE = Decimal(1)  #: the price of a volume bar: the liquidity rung reads its vol
 
 class Silent(ValueError):
     """A rung that stands gave no answer: said by name, never counted a pass."""
-
-
-class VaultSeen(ValueError):
-    """A rule's second look at a line's sealed last year, refused by name."""
-
-
-class Vault:
-    """The final judge's one door to the last twelve months: a rule reads a line there once."""
-
-    def __init__(self, door: Daily) -> None:
-        """Hold the daily door whose vault is read, and what has been read so far."""
-        self.door, self.seen = door, set[tuple[str, Line]]()
-
-    def read(self, rule: str, line: Line) -> list[Bar]:
-        """The line's vault bars for the rule, once; a second read raises `VaultSeen`."""
-        if (rule, line) in self.seen:
-            raise VaultSeen(f"{rule} has read the vault of {line.symbol} once already")
-        got = list(self.door.vault(line))
-        self.seen.add((rule, line))
-        return got
 
 
 class Verdict(Enum):
