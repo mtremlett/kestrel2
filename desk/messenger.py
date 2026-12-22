@@ -226,7 +226,8 @@ def _state(root: Path, today: date | None = None) -> str:
         return f"{now}\n📅 No day on the desk's record yet"
     last, since = kept[-1], ""
     if last.profit is None:
-        told = f"⏸️ No profit published: book differs from broker on {', '.join(last.mismatches)}"
+        why = "book differs from broker on " if day_told.differ(last) else ""
+        told = f"⏸️ No profit published: {why}{', '.join(last.mismatches)}"
     else:
         since = " (withheld days before it)" if any(r.mismatches for r in kept[-2:]) else ""
         told = (

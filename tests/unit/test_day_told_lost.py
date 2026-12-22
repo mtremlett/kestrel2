@@ -8,13 +8,16 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
-from desk import book, day, day_money, day_told, halt, messenger
+import pytest
+from test_running import _desk
+
+from desk import book, day, day_money, day_parts, day_told, halt, messenger, running
 from desk.gateway import Known, State
 from desk.orders import Charges
 
 NONE, COSTS = Decimal(0), Charges(*[Decimal(0)] * 5)
 NVDA, THREE = ("NVDA", "VUSA"), ("MSTR", "NVDA", "VHYG")
-CALLED = datetime(2026, 12, 14, 7, 15, 20, tzinfo=UTC)
+CALLED = datetime(2026, 12, 14, 7, 15, 20, 519748, tzinfo=UTC)
 WHY = (
     "the pre-flight is NO-GO: the last deep run: ValueError: RED: SIMCITY DIED, 2026-12-13 23:00 "
     "UTC: PermissionError: [WinError 5] Access is denied: " + "'worlds, blocked' " * 20
@@ -138,6 +141,53 @@ def test_a_day_that_counts_or_was_already_told_or_is_past_his_bedtime_sends_noth
     told = _root(tmp_path / "told", LOST)  # its record was made before the evening message
     messenger.evening(told, EVENING, READY, post)
     assert messenger.lost(told, late, post) is None
-    asleep = _root(tmp_path / "asleep", LOST)
-    assert messenger.lost(asleep, EVENING.replace(hour=22), post) is None
-    assert messenger.lost(asleep, EVENING.replace(hour=20), post) is None, "before the evening's"
+    root = _root(tmp_path / "late", LOST[:-1])  # owed: told by neither message yet
+    messenger.evening(root, EVENING, READY, post)
+    book._write(root / day.RECORDS, [day.HEADER, *map(day._row, LOST)])
+    assert messenger.lost(root, EVENING.replace(hour=22, minute=0), post) is None, "he is asleep"
+    assert messenger.lost(root, EVENING.replace(hour=20), post) is None, "before the evening's"
+    assert messenger.lost(root, late, post), "nothing was owed: the two refusals prove nothing"
+
+
+@pytest.mark.parametrize("clause", list(day_parts.Clause))
+def test_each_clause_failed_alone_has_a_cause_of_its_own(
+    tmp_path: Path, clause: day_parts.Clause
+) -> None:
+    alone = {
+        day_parts.Clause.BOOK: _day(15, NVDA),
+        day_parts.Clause.HALT: _day(15, halted=True),
+        day_parts.Clause.SENT: _day(15, stopped=None),
+        day_parts.Clause.UNSTOPPED: _day(15, stopped=1),
+    }[clause]
+    assert set(day_parts.Clause) - alone.clauses == {clause}
+    said = day_told.lost(_root(tmp_path, [alone]), alone)
+    assert "did not count: " in said and day_told.UNNAMED not in said
+
+
+def test_a_lost_day_of_a_cause_the_desk_has_no_words_for_says_so_and_costs_no_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    odd = _day(14)
+    object.__setattr__(odd, "counts", False)  # as a clause added later would leave it
+    monkeypatch.setattr(day, "records", lambda _root: (odd,))
+    monkeypatch.setattr(day_told, "records", lambda _root: (odd,))
+    told = messenger.evening(_root(tmp_path, []), EVENING, READY, Mock(return_value=1))
+    assert told and f"Why Mon 14 Dec did not count: {day_told.UNNAMED}\n" in told.text
+    assert f"1 of 1 days: 1 {day_told.UNNAMED}" in told.text
+
+
+def test_the_evening_message_never_calls_a_missing_price_a_broker_difference(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path, [_day(14, ("VUSA" + day_money.NO_CLOSE_OWED,))])
+    told = messenger.evening(root, EVENING, READY, Mock(return_value=1))
+    assert told and "broker" not in told.text and "No profit published" in told.text
+
+
+def test_the_desks_own_step_sends_the_lost_days_message(tmp_path: Path) -> None:
+    desk, post = _desk(_root(tmp_path, LOST[:-1]))
+    running._say(desk, EVENING, READY)
+    book._write(desk.root / day.RECORDS, [day.HEADER, *map(day._row, LOST)])
+    running._say(desk, EVENING + timedelta(minutes=43), READY)
+    told = [c.args[0] for c in post.call_args_list if "❌ Why Mon 14 Dec" in c.args[0]]
+    assert len(told) == 1, "a lost day's cause was not told by the step that recorded it"
