@@ -43,6 +43,7 @@ class Want(NamedTuple):
     line: Line
     frame: str  #: 'roll' asks nothing: it builds the 1h, 4h and weeklies
     since: date | None  #: the first day to ask
+    deep: bool = False  #: the ask back to the source's furthest day, its own turn
 
 
 @dataclass(frozen=True)
@@ -79,20 +80,6 @@ def scan(home: Path, due: Mapping[str, date]) -> Seen:
         fresh = due[venue] - timedelta(due[venue].weekday() + 7 if span == "1wk" else 0)
         seen.setdefault((venue, symbol), {})[span] = day, day >= fresh
     return seen
-
-
-def firsts(home: Path, also: tuple[str, ...] = ()) -> dict[Key, dict[str, date]]:
-    """Each short span's first held day (and that of each span in `also`), in either database."""
-    spans = (*store_depth.HELD_BACK, *also)
-    sql = "SELECT venue, symbol, span, min(at) FROM bar WHERE span IN (%s) GROUP BY 1, 2, 3"
-    out: dict[Key, dict[str, date]] = {}
-    for name in (bars.LIVE, bars.HISTORY):
-        with closing(sqlite3.connect(f"{(home / name).as_uri()}?mode=ro", uri=True)) as db:
-            for venue, symbol, span, at in db.execute(sql % ",".join("?" * len(spans)), spans):
-                day = (EPOCH + timedelta(seconds=at)).date()
-                held = out.setdefault((venue, symbol), {})
-                held[span] = min(day, held.get(span, day))
-    return out
 
 
 def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, date | None]]:
@@ -133,15 +120,15 @@ def owed(
         last = reach(got, due[key[0]])
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
         reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
-        wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
-        for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
+        wants = {(3, d, s if d == reach_of[s] else "roll", d, True) for s, (d, _) in deep.items()}
+        for kind, day, frame, since, back in [(*o, False) for o in _owes(got)] + list(wants):
             name = "/".join(key)
+            rec = store_depth.record(name, frame, back)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
-            asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
-            if not rest and not asked and (frame == "roll" or day < last):
-                out.append(
-                    ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
-                )
+            asked = notes["asked"].get(rec) == f"to {last}"
+            if key in given.known and not rest and not asked and (frame == "roll" or day < last):
+                want = Want(given.known[key], frame, since, back)
+                out.append(((tier, kind, -day.toordinal(), key[1]), want))
     return [want for _, want in sorted(out, key=lambda x: x[0])]
 
 
@@ -189,6 +176,11 @@ def say(seen: Seen, given: Given, left: int) -> str:
     ours = f"{sum(own)} of {len(own)} of their spans fresh; whole store, fresh of held: {store}"
     held = f"; NOT WHOLE: {len(never)} known lines hold no bar at all: {', '.join(never)}"
     return f"; lines we trade: {ours}{held if never else ''}; store work left: {left or 'none'}"
+
+
+def deep(wants: Sequence[Want]) -> set[tuple[Line, str]]:
+    """The lines and frames asked back to their source's depth."""
+    return {(w.line, w.frame) for w in wants if w.deep}
 
 
 def chosen(todo: Sequence[Want], pages: Callable[[Want], int], size: int) -> list[Want]:
@@ -241,6 +233,7 @@ class Batch:
     spared: bool = False  #: the archive turned an ask away: it is asked no more this batch
     archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
+    deep: set[tuple[Line, str]] = field(default_factory=set)  #: asked back to depth this batch
 
     def late(self) -> bool:
         """The batch has ended (a slow write) or is out of its time."""
@@ -351,8 +344,11 @@ class Batch:
             ):  # what the broker cannot give is asked of the archive
                 self.from_archive(page)
         if t["done"] == self.sent[cell]:
-            name = f"{line.venue}/{line.symbol}/{cell.span}"
-            self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
+            base, to = f"{line.venue}/{line.symbol}", f"to {self.last[line.venue, line.symbol]}"
+            name = store_depth.record(base, cell.span)
+            self.notes["asked"][name] = to
+            if (line, cell.span) in self.deep:
+                self.notes["asked"][store_depth.record(base, cell.span, True)] = to
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
@@ -385,7 +381,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
         seen = scan(home, due)
-    first = firsts(home)
+    first = store_depth.firsts(home)
     todo = owed(seen, due, given, notes, now.date(), first)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
@@ -400,7 +396,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row: dict[str, Any] = dict.fromkeys(ROW_KEYS, 0)
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
     last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
-    b = Batch(given, home, now, notes, row, units, last, until)
+    b = Batch(given, home, now, notes, row, units, last, until, deep=deep(asked))
     b.sent.update(a.cell for a in asks)
     try:
         given.fetch(asks, b.answer, open_, b.late)

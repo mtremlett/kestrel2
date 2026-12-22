@@ -16,7 +16,7 @@ from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from desk import audit, bars, keeper, quality, store_depth, store_fill, venues
+from desk import audit, bars, keeper, quality, store_depth, venues
 from desk.lines import TRADED, WATCHED
 from desk.quality_kinds import GOLDEN, UNPRICED_SESSIONS, Finding, Kind
 from desk.spans import DAILY
@@ -67,7 +67,7 @@ def _shallow(live: Path, now: datetime) -> str:
     (a listing later than that day judged from its first daily bar), counted by span and the
     first few named with both days; told, never a failure. A weekend is no shortfall."""
     total, late, named = 0, Counter[str](), []
-    for (venue, symbol), got in sorted(store_fill.firsts(live.parent, (DAILY,)).items()):
+    for (venue, symbol), got in sorted(store_depth.firsts(live.parent, (DAILY,)).items()):
         daily, known = got.pop(DAILY, None), venue in venues.RULES
         total += len(got) if known else 0
         owed = store_depth.owed_back(got, now.date()) if known else {}

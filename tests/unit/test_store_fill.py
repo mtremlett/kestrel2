@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from desk import archive, backfill, bars, history_write, listing, store_fill
+from desk import archive, backfill, bars, history_write, listing, store_depth, store_fill
 from desk.lines import NO_TAX, Line
 from desk.rollup import Candle
 from desk.spans import Timed
@@ -209,7 +209,7 @@ def no_daily_source(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
     made = Rig(tmp_path)
-    monkeypatch.setattr(store_fill, "firsts", lambda _home: {})  # held depth: its own test
+    monkeypatch.setattr(store_depth, "firsts", lambda _home: {})  # held depth: its own test
     made.plant()
     return made
 
@@ -775,7 +775,7 @@ def test_two_and_ten_minute_bars_begun_late_are_built_from_the_older_one_minute_
     rig.run()
 
     assert rolled and min(rolled).date() <= began, "no roll reached back to the older bars"
-    first = store_fill.firsts(rig.home)["US", "MMM"]
+    first = store_depth.firsts(rig.home)["US", "MMM"]
     assert (first["2m"], first["10m"]) == (began, began)
 
 
