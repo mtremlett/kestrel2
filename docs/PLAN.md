@@ -1320,6 +1320,16 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 22 Dec, on main: this one test lives 400 days over two worlds of fifty sessions. Measured on main: 88.96 s for this test, about 190 s for its file alone, at 5fcce12c; thirty sessions of the first world alone turn each planted break red in 120 lived days, twelve and twenty sessions do not.
       Done when: the test shows the unplanted world not red, each planted break turning only its own promise red, and 120 days or fewer lived in all.
       {id: money-simcity-gap-breaks-one-small-world; outcome: fl; goal: enabler; evidence: his-2026-12-22; files: tests/unit/test_simcity_gaps.py, tests/unit/test_simcity.py; check: tests/unit/test_simcity_gaps.py::test_each_gap_promise_turns_red_alone_within_a_small_worlds_days}
+- [ ] **The order's settings can hold a buy to one share, for the paper desk's five** (root-blocker row 633; his 22 Dec: the five buy one share each until a judged strategy replaces them. MONEY's half; PAPER's command then names the limit).
+      Must be true: settings naming a share limit size a buy to no more shares of a line than it, held shares counted; settings naming none size as today. No gate, limit or halt is touched.
+      Seen failing: 22 Dec 09:04, IITU was bought at 1,298 shares; no setting can say one share.
+      Done when: a buy under settings of one share is one share, a line held at one is refused as held, and settings with no limit size by the room.
+      {id: money-settings-hold-a-buy-to-one-share; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-22; check: tests/unit/test_orders.py::test_a_buy_under_settings_of_one_share_is_one_share_and_a_line_held_buys_no_more}
+- [ ] **The desk sells no thirds of a holding of the five and trails no stop under it** (root-blocker row 539, the box lost on 18 Dec; his 22 Dec: "as we are in a purely test phase then let the strategies run faithfully").
+      Must be true: a holding of the five, whose authors state no stop, target or trail, is sold only by its rule. A stop it already has stays resting where it is, never raised or cancelled (decided: no cut-off date for old buys). An author's own stop is kept exactly; gates, limits, halts and kill switches are untouched.
+      Seen failing: 22 Dec on main, nine planted shares of each of the five, past twice their risk, are sold down to three.
+      Done when: nine shares bought by each of the five, lived past one and two times their risk, are all still held, their stop resting at its first level, and no sale said.
+      {id: money-five-no-thirds-no-trail-in-the-test-phase; after: money-trail-one-unrounded-sum; outcome: fl; goal: FL; files: desk/restop.py, tests/unit/test_restop.py; evidence: his-2026-12-22; check: tests/unit/test_restop.py::test_a_holding_of_the_five_sells_no_third_and_trails_no_stop}
 
 ## Phase 3 — the money path, on paper
 
