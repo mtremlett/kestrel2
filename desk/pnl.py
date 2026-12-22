@@ -14,7 +14,7 @@ from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
-from desk import bars, book, halt, venues
+from desk import bars, book, halt, order_times, venues
 from desk.broker import Fill
 from desk.day_parts import records
 from desk.lines import YARDSTICK, Line
@@ -187,9 +187,22 @@ def told(
         mood = Mood.KILLED
     own, base = _records_basis(root, daily, closes, last, rates, today)
     held = book.positions(root)
-    return report(
+    said = report(
         now, closed, list(daily), before, fills, closes, last, rates, capital, mood, own, held, base
     )
+    return said + _wordless(root, now)
+
+
+def _wordless(root: Path, now: datetime) -> str:
+    """A line naming each of the desk's orders sent since midnight UK that ended unfilled with
+    none of the broker's words kept (order_times.wordless), or nothing when there is none."""
+    uk = venues.uk_time(now)
+    midnight = datetime.combine(uk.date(), time(), uk.tzinfo)
+    if not (root / order_times.TIMES).exists() or not (
+        unsaid := order_times.wordless(root, midnight)
+    ):
+        return ""
+    return "\n🚨 Desk: unfilled, no word of the broker kept: " + ", ".join(unsaid)
 
 
 def _records_basis(
