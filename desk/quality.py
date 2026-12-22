@@ -143,13 +143,20 @@ SHORT = (
 
 
 def _starts(path: Path, line: Line, span: str, until: datetime) -> list[datetime]:
-    """When the line's bars of one short span start, as held; a span never held has none."""
-    try:
-        if span == FIVE:
-            return [b.start for b in bars.five(path, line, EPOCH, until)]
-        return [b.start for b in bars.timed(path, line, span, EPOCH, until)]
-    except LookupError:  # the store never held this span for the line: nothing to be short of
-        return []
+    """When the line's bars of one short span start, as held in either database (the short one,
+    or the long one read as its own); a span never held has none."""
+    found: list[datetime] = []
+    for home in (path, path.with_name(bars.HISTORY)):
+        if not home.is_file():
+            continue
+        try:
+            if span == FIVE:
+                found += [b.start for b in bars.five(home, line, EPOCH, until)]
+            else:
+                found += [b.start for b in bars.timed(home, line, span, EPOCH, until)]
+        except LookupError:  # this database never held the span for the line: nothing to add
+            continue
+    return found
 
 
 def thin(path: Path, line: Line, today: date) -> list[str]:

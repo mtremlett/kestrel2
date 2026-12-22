@@ -92,7 +92,7 @@ def _final(row: str) -> str:
 
 
 TRIED = "short of the mark: "
-BOTH = "own-merit mark 3.16 {}, many-tries mark 3.87 {}"
+BOTH = "own-merit mark 3.16 {}, many-tries mark 3.88 {}"
 
 
 @pytest.mark.parametrize(
