@@ -1,0 +1,39 @@
+card = "trend/g2344-gold-when-gold-and-bonds-rise.md"
+card_sha256 = "a7db4d820bf20ad67db3a8ab07548e066b1f33d3a27a7d7bba8e3ac6f36959b4"
+family = "gold timed by Treasuries"
+lines = ["GLD"]
+reads = ["GLD", "IEF"]
+when = "month_end"
+gate = { all = [{ gain = "GLD", months = 12, over = 0 }, { gain = "IEF", months = 12, over = 0 }] }
+fill = "next_open"
+
+# The card's four: a year ago 100, now as named. The months between are ours: they pin the 12.
+[[cases]]
+first = "2018-11"
+closes.GLD = [100, 120, 119, 118, 117, 116, 115, 114, 113, 112, 111, 111, 110]
+closes.IEF = [100, 105, 105, 105, 104, 104, 104, 103, 103, 103, 102, 102, 101]
+wants = ["GLD"]
+
+[[cases]]
+first = "2018-11"
+closes.GLD = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 109, 109, 110]
+closes.IEF = [100, 98, 98, 98, 98, 98, 98, 98, 98, 98, 98, 98, 99]
+wants = [""]
+
+[[cases]] # nought is not above nought
+first = "2018-11"
+closes.GLD = [100, 98, 98, 98, 98, 98, 98, 98, 98, 98, 98, 98, 100]
+closes.IEF = [100, 101, 101, 102, 102, 103, 103, 104, 104, 104, 104, 104, 105]
+wants = [""]
+
+[[cases]]
+first = "2018-11"
+closes.GLD = [100, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 95]
+closes.IEF = [100, 101, 101, 102, 102, 103, 103, 104, 104, 104, 104, 104, 105]
+wants = [""]
+
+[[cases]] # ours: gold up by one in a hundred is enough
+first = "2018-11"
+closes.GLD = [100, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 101]
+closes.IEF = [100, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 101]
+wants = ["GLD"]
