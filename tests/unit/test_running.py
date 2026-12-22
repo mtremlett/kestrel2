@@ -45,7 +45,7 @@ from desk.book import Switch
 from desk.book_parts import keep
 from desk.broker import Fill, Pretend
 from desk.clearance import Check
-from desk.lines import LINES, YARDSTICK, Line
+from desk.lines import LINES, TRADED, YARDSTICK, Line
 from desk.orders import Order, Settings
 from desk.placing_parts import Ended
 from desk.running_notes import Desk, Note
@@ -250,7 +250,7 @@ def test_the_steps_ledger_and_recovery_hand_collect_the_lines_settings_and_tell(
     assert not running._clean(desk, broker, LISTED, MON)  # the recovery's, then no order goes
     assert seen.call_count == 2
     for call in seen.call_args_list:
-        assert call.args[:4] == (tmp_path, broker, LINES, desk.room)
+        assert call.args[:4] == (tmp_path, broker, TRADED, desk.room)
         call.args[4]("gap", "words")  # the tell reaches his notes
     assert [n.what for n in running_notes.notes(tmp_path)].count("gap") == 2
     assert book.rates_kept(tmp_path)[(MON.date(), "USD")] == RATES["USD"]  # rates kept first
@@ -509,16 +509,19 @@ def test_the_days_record_is_made_once_every_market_is_shut_and_a_missed_session_
 def test_a_step_runs_its_rounds_then_names_each_message_his_phone_did_not_take(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    desk, _ = _desk(tmp_path)
-    taken = {"watch a": "phone down", "watch b": "no reply"}
-    monkeypatch.setattr(watch, "look", Mock(return_value=watch.Look(MON, (), {}, unsent=taken)))
-    work = Mock()
+    desk, post = _desk(tmp_path)
+    owed = {"watch a": "a crash", "watch b": "a line's fall"}
+    monkeypatch.setattr(watch, "look", Mock(return_value=watch.Look(MON, (), {}, owed=owed)))
+    post.side_effect = messenger.Undelivered("phone down")
+    work = Mock(side_effect=lambda *_: post.assert_not_called())
     monkeypatch.setattr(running, "_work", work)
     ready = gateway.Known(gateway.State.READY, "ready")
     monkeypatch.setattr(gateway, "known", Mock(return_value=ready))
-    with pytest.raises(messenger.Undelivered, match="watch a: phone down; watch b: no reply"):
-        running.step(desk, MON)
-    work.assert_called_once()  # the rounds ran first; the failure comes after them
+    running.step(desk, MON)  # a message not taken fails no step
+    work.assert_called_once()  # the rounds ran first, no message before them
+    told = {note.what: note.words for note in running_notes.notes(tmp_path)}
+    assert {"waited watch a", "waited watch b"} <= told.keys()
+    assert "phone down" in told["waited watch a"]
 
 
 def test_a_step_that_fails_tells_him_once_and_is_an_error_and_a_silent_gateway_is_his(
@@ -698,10 +701,7 @@ def test_each_rsi_alarm_is_told_once_in_market_hours_and_never_stops_a_trade(
     refused, door = _desk(tmp_path / "refused")
     _rising(refused, lines, now)
     door.side_effect = messenger.Undelivered("door shut")
-    with pytest.raises(
-        messenger.Undelivered
-    ):  # the step's other messages meet the same shut door, as ever
-        running._say(refused, now, running.UNASKED)
+    running._say(refused, now, running.UNASKED)  # nor do the others: each waits
     assert any("RSI alarms were not told" in n.words for n in running_notes.notes(refused.root))
 
 
@@ -770,6 +770,9 @@ def test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_de
         csv.writer(out).writerows(trail)
     held = (paper.Holding("DU1", "NVDA", "STK", "USD", Decimal(486)), paper.Holding("DU1", "VUSA", "STK", "GBP", Decimal(1)))  # fmt: skip # noqa: E501
     monkeypatch.setattr(paper, "whole", lambda *_, **__: paper.Account(held, ()))
+    monkeypatch.setattr(
+        running_parts, "_test_fills", lambda _r, _n, a, _g: ((), a)
+    )  # the broker tells today's
 
     said = running_parts.order_test_leftovers(root, datetime(2026, 12, 21, 7, 15, tzinfo=UTC))
 
