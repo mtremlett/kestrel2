@@ -139,3 +139,14 @@ def waits(root: Path) -> Waits:
         {o: (filled[o] - sent[o]).total_seconds() for o in sent if o in filled},
         tuple(o for o in sent if o not in filled),
     )
+
+
+def wordless(root: Path) -> tuple[str, ...]:
+    """Each order sent and never filled with none of the broker's words kept beside it, in the
+    order sent: a stall nobody can explain, named the day it happens. No record raises."""
+    found = _firsts(root, "sent", "fill")
+    sent, filled = found["sent"], found["fill"]
+    with (root / WORDS).open(encoding="utf-8", newline="") as file:
+        told = {fields[0] for fields in csv.reader(file) if fields}
+    unsaid = (o for o in sent if o not in filled and o not in told)
+    return tuple(sorted(unsaid, key=sent.__getitem__))
