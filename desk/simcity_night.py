@@ -121,16 +121,18 @@ def alarms(
     for key, f in rows.items() if same else ():
         last, world = before.get(key, 0), f"first world {f.first}"
         own = _own_nights(f, nights)
-        if own:
-            for w, now in f.by_world.items():
-                was = own.get(w, {}).get(key, 0)
-                if was and now >= 2 * was:
-                    said.append(f"DOUBLED: {key} (was {was}, now {now}, {world})")
-                    break
-        elif last == 0:
-            said.append(f"NEW: {key} ({f.count}, {world})")
-        elif f.count >= 2 * last:
-            said.append(f"DOUBLED: {key} (was {last}, now {f.count}, {world})")
+        for w, now in f.by_world.items():
+            if w in own and (was := own[w].get(key, 0)) == 0:
+                said.append(f"NEW: {key} ({now}, world {w})")
+            elif w in own and now >= 2 * was:
+                said.append(f"DOUBLED: {key} (was {was}, now {now}, world {w})")
+        rest = sum(c for w, c in f.by_world.items() if w not in own) if f.by_world else f.count
+        if not rest:
+            continue
+        if last == 0:
+            said.append(f"NEW: {key} ({rest}, {world})")
+        elif rest >= 2 * last:
+            said.append(f"DOUBLED: {key} (was {last}, now {rest}, {world})")
     return tuple(said)
 
 
