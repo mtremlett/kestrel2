@@ -1,11 +1,13 @@
 card = "trend/g2343-gold-on-treasury-momentum.md"
 card_sha256 = "19dbb480567e596cc7c0921aada5539e71f0e0f686eccc7fd986298a0d08b4f2"
 family = "gold timed by Treasuries"
+judged_from = "2005-01-01" # the card's KILL IT IF
 lines = ["GLD"]
 reads = ["IEF"]
 when = "month_end"
 gate = { all = [{ gain = "IEF", months = 12, over = 0 }] }
 fill = "next_open"
+prices = "with_dividends" # the card: total return
 
 # The card's months 1 to 27: no answer before month 13, flat at 13, gold from 14, sold at 26.
 [[cases]]

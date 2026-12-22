@@ -1,11 +1,13 @@
 card = "momentum-rank/g1405-spx-or-gold-quarterly.md"
 card_sha256 = "f79067a5ac0900a8526e36d0b3bd3e2392a6d79d8b821a90fc34f5c36ba8a05c"
 variant = "SPY/GLD variant of Alvarez's SPX and gold rotation"
+judged_from = "2005-01-01" # the card's KILL IT IF
 lines = ["SPY", "GLD"]
 when = "quarter_end"
 score = { months = 3 }
 pick = { top = 1 }
 fill = "next_open"
+prices = "with_dividends" # the card: from fund prices with dividends
 
 # The card's quarter ends: S&P 100, 105, 103, 110; gold 50, 51, 53, 53. The months between are ours.
 [[cases]]
