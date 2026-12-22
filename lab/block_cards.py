@@ -1,32 +1,36 @@
-"""block_cards - the spec book's pattern parts that the faithful one-fund cards need, each an entry
-read from the last few bars alone, this one's included, and silent until it has seen them all.
-A close "at an n-day low" is the lowest of `n` closes, its own the last."""
+"""block_cards - the spec book's parts that the faithful one-fund cards need. A pattern is read from
+the last few bars alone, this one's included, and is silent until it has seen them all; a close "at
+an n-day low" is the lowest of `n` closes, its own the last. The house parts (the old code's CCI,
+Supertrend and exponential average) run from the first bar shown, each as its own card writes it."""
 
 from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Mapping
+from decimal import Decimal
 from functools import partial
 from itertools import pairwise
 
 from desk.store import Bar
+from desk.strategy import ZERO
 from lab.block_base import DAYS_RANGE, Block, Kind, Param, Spot
 
 Bars = tuple[Bar, ...]  #: the last few bars, oldest first
 
 
 class Pattern(Block):
-    """Fires when the last `bars` bars, this one the last, have the shape `test` looks for."""
+    """Fires when the last `bars` bars, this one the last, have the shape `test` looks for; an
+    entry's only while out of the market, an exit's (`leaves`) only while in it."""
 
-    def __init__(self, bars: int, test: Callable[[Bars], bool]) -> None:
+    def __init__(self, bars: int, test: Callable[[Bars], bool], leaves: bool = False) -> None:
         self._seen: deque[Bar] = deque(maxlen=bars)
-        self._test = test
+        self._test, self._leaves = test, leaves
 
     def see(self, bar: Bar, holding: bool) -> bool:
-        """Shown the next bar: whether the block fires, never while a trade is open."""
+        """Shown the next bar: whether the block fires."""
         self._seen.append(bar)
         full = len(self._seen) == self._seen.maxlen
-        return full and not holding and self._test(tuple(self._seen))
+        return full and holding is self._leaves and self._test(tuple(self._seen))
 
 
 def _outside(bars: Bars) -> bool:
@@ -61,6 +65,120 @@ def _down_after_rise(n: int, run: int, bars: Bars) -> bool:
     return now < was and rose and was >= max(closes[1 - n :])
 
 
+def _at_channel(top: bool, bars: Bars) -> bool:
+    """The last close is at or beyond an end of the closes before it, which are not all equal."""
+    *before, now = (bar.close for bar in bars)
+    low, high = min(before), max(before)
+    return low < high and (now >= high if top else now <= low)
+
+
+def _over(short: int, long: int, bars: Bars) -> bool:
+    """The mean of the last `short` closes is over that of the last `long`; compared on sums, never
+    divided, so that two equal means are equal."""
+    closes = [bar.close for bar in bars]
+    return sum(closes[-short:]) * long > sum(closes[-long:]) * short
+
+
+def _stacked(n: int, middle: int, slow: int, bars: Bars) -> bool:
+    """The three plain averages stand shortest over middle over longest."""
+    return _over(n, middle, bars) and _over(middle, slow, bars)
+
+
+class BarOrLater(Block):
+    """Allows from the `n`-th bar shown on, the first being bar 1."""
+
+    def __init__(self, n: int) -> None:
+        self._to_go = n
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        self._to_go -= 1
+        return self._to_go <= 0
+
+
+class HouseEma(Block):
+    """Allows a close over its `n`-bar exponential average, started on the first close shown."""
+
+    def __init__(self, n: int) -> None:
+        self._ema: Decimal | None = None
+        self._n = n
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        before = bar.close if self._ema is None else self._ema
+        self._ema = before + (bar.close - before) * 2 / (self._n + 1)
+        return bar.close > self._ema
+
+
+class HouseCci(Block):
+    """Fires when the old code's CCI crosses `level`: over it, or `under` it. Each day's distance is
+    from that day's own `n`-bar mean of the typical price, and `n` such distances are averaged; it
+    is 0 until they are known, and on a flat window."""
+
+    def __init__(self, n: int, level: int = 0, under: bool = False) -> None:
+        self._typical: deque[Decimal] = deque(maxlen=n)
+        self._apart: deque[Decimal] = deque(maxlen=n)
+        self._n, self._level, self._under, self._was = n, level, under, ZERO
+
+    def _cci(self, bar: Bar) -> Decimal:
+        """The figure with this bar in; the typical price is left times three, which cancels."""
+        self._typical.append(bar.high + bar.low + bar.close)
+        if len(self._typical) < self._n:
+            return ZERO
+        gap = self._typical[-1] - sum(self._typical, ZERO) / self._n
+        self._apart.append(abs(gap))
+        spread = sum(self._apart, ZERO) * 15 / 1000 / self._n
+        return gap / spread if len(self._apart) == self._n and spread else ZERO
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        was, self._was = self._was, self._cci(bar)
+        if self._under:
+            return self._was < self._level <= was
+        return was <= self._level < self._was
+
+
+class HouseTurn(Block):
+    """Fires when the close crosses the old code's Supertrend line: over it, or `under` it. The line
+    starts on the second bar, in state up; its range is Wilder's, started on the first bar's own;
+    a close is asked against the line that already holds this bar's."""
+
+    def __init__(self, n: int, mult: Decimal, under: bool = False) -> None:
+        self._n, self._mult, self._under, self._up = n, mult, under, True
+        self._atr = self._last = ZERO
+        self._line: Decimal | None = None
+        self._first = True
+
+    def _move(self, bar: Bar) -> Decimal:
+        """The line after this bar, its state turned where the close is past it."""
+        self._atr += (max(bar.high, self._last) - min(bar.low, self._last) - self._atr) / self._n
+        mid, wide = (bar.high + bar.low) / 2, self._mult * self._atr
+        under, over = mid - wide, mid + wide
+        if self._up:
+            line = under if self._line is None else max(under, self._line)
+        else:
+            line = over if self._line is None else min(over, self._line)
+        if bar.close < line if self._up else bar.close > line:
+            self._up = not self._up
+            return under if self._up else over
+        return line
+
+    def see(self, bar: Bar, holding: bool) -> bool:  # noqa: ARG002 - the one interface of every block
+        """Shown the next bar: whether the block fires."""
+        was, last = self._line, self._last
+        if self._first:
+            self._first, self._atr = False, bar.high - bar.low
+        else:
+            self._line = self._move(bar)
+        self._last = bar.close
+        if was is None or self._line is None:
+            return False
+        if self._under:
+            return bar.close < self._line and last >= was
+        return bar.close > self._line and last <= was
+
+
+_ANY, _TIMES = Param(int, 1, 400), Param(Decimal, Decimal("0.1"), 10)
 #: the parts by name, to be spread into `lab.blocks.BLOCKS` as each family's table is
 CARD_BLOCKS: Mapping[str, Spot] = {
     #: `n` outside days in a row (g2148: two)
@@ -69,7 +187,7 @@ CARD_BLOCKS: Mapping[str, Spot] = {
     "fresh_low": Spot(
         Kind.ENTRY,
         lambda n, quiet: Pattern(n + quiet, partial(_fresh_low, n)),
-        {"n": DAYS_RANGE, "quiet": Param(int, 1, 400)},
+        {"n": DAYS_RANGE, "quiet": _ANY},
     ),
     #: a close at an `n`-day low, then a day that trades at a new one and closes up (g2156)
     "low_turns_up": Spot(Kind.ENTRY, lambda n: Pattern(n + 1, _low_turns_up), {"n": DAYS_RANGE}),
@@ -79,6 +197,34 @@ CARD_BLOCKS: Mapping[str, Spot] = {
     "down_after_rise": Spot(
         Kind.ENTRY,
         lambda n, run: Pattern(max(n, run + 1) + 1, partial(_down_after_rise, n, run)),
-        {"n": DAYS_RANGE, "run": Param(int, 1, 400)},
+        {"n": DAYS_RANGE, "run": _ANY},
+    ),
+    #: a close at or beyond the lowest, or the highest, of the `n` closes before it (g74)
+    "close_at_channel_low": Spot(
+        Kind.ENTRY, lambda n: Pattern(n + 1, partial(_at_channel, False)), {"n": DAYS_RANGE}
+    ),
+    "close_at_channel_high": Spot(
+        Kind.EXIT, lambda n: Pattern(n + 1, partial(_at_channel, True), True), {"n": DAYS_RANGE}
+    ),
+    #: three plain averages stacked, and the first no longer over the second (g72)
+    "averages_stacked": Spot(
+        Kind.ENTRY,
+        lambda n, middle, slow: Pattern(max(n, middle, slow), partial(_stacked, n, middle, slow)),
+        {"n": _ANY, "middle": DAYS_RANGE, "slow": DAYS_RANGE},
+    ),
+    "average_not_over": Spot(
+        Kind.EXIT,
+        lambda n, slow: Pattern(max(n, slow), lambda bars: not _over(n, slow, bars), True),
+        {"n": _ANY, "slow": DAYS_RANGE},
+    ),
+    "bar_or_later": Spot(Kind.FILTER, BarOrLater, {"n": _ANY}),
+    #: the old code's CCI over its exponential average (g411)
+    "house_cci_over": Spot(Kind.ENTRY, HouseCci, {"n": DAYS_RANGE, "level": _ANY}),
+    "house_cci_under_zero": Spot(Kind.EXIT, partial(HouseCci, under=True), {"n": DAYS_RANGE}),
+    "close_over_house_ema": Spot(Kind.FILTER, HouseEma, {"n": DAYS_RANGE}),
+    #: the old code's Supertrend (g368)
+    "house_supertrend_up": Spot(Kind.ENTRY, HouseTurn, {"n": DAYS_RANGE, "mult": _TIMES}),
+    "house_supertrend_down": Spot(
+        Kind.EXIT, partial(HouseTurn, under=True), {"n": DAYS_RANGE, "mult": _TIMES}
     ),
 }
