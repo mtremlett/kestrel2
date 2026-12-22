@@ -92,27 +92,25 @@ WALK = Rung("walk", WALK_MARKS, judged, {f"settings-{k}": Settings(k) for k in (
 
 
 def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
-    """A strategy's own closes walked at its one setting: each year after the fifth held as the
-    strategy decides on the days before it, the years joined read at the rung's mark; the figure
-    (none if unread, or too few years) and the mark."""
+    """The years after the fifth of a strategy's one own book, idle money paid cash and cash taken
+    off as the luck rung reads it, joined and read at the rung's mark; the figure (none if unread,
+    or too few years) and the mark. Nothing is chosen at one setting, so no year starts afresh.
+    Refused by name when a year's holdings change with days after it: they were decided on them."""
     years = len(h.closes) // YEAR
     if years <= OWN_YEARS:
         return None, marks["mark"]
-    windows = tuple(
-        judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR) for y in range(OWN_YEARS, years)
-    )
-
-    def rule(closes: judge_walk.Grid, _: int) -> judge_walk.Grid:
-        """The strategy at its one setting, deciding on the closes known so far."""
-        return Holdings(h.name, closes, h.days[: len(closes)]).held()
-
-    how = h.how or judge_book.AT_CLOSE
-    got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs(), how)
-    said = judge_luck.read(got.joined, 0.0, len(got.steps), marks["mark"])
-    stopped = too_good(got.joined)  #: too good to be true: never a pass or a trial
-    return (said.figure if isinstance(said, judge_luck.Read) and not stopped else None), marks[
-        "mark"
-    ]
+    held = h.held()
+    for end in range((OWN_YEARS + 1) * YEAR, years * YEAR + 1, YEAR):
+        known = Holdings(h.name, h.closes[:end], h.days[:end]).held()
+        if not np.array_equal(known, held[:end]):
+            raise ValueError(f"{h.name}: holdings by day {end} are decided on later days")
+    book, _ = h.own_book()
+    part = slice(OWN_YEARS * YEAR, years * YEAR)
+    joined = judge_book.Book(book.equity[part], book.returns[part])
+    said = judge_luck.read(joined, 0.0, years - OWN_YEARS, marks["mark"])
+    stopped = too_good(joined)  #: too good to be true: never a pass or a trial
+    figure = said.figure if isinstance(said, judge_luck.Read) and not stopped else None
+    return figure, marks["mark"]
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:

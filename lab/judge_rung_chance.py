@@ -51,6 +51,8 @@ def beaten(h: Holdings) -> float:
     at = closes if fills is None else np.where(fills > 0, fills, closes)
     held = h.held()
     first = int(np.argmax(held.any(axis=1)))  #: a strategy holding nothing ever: all tied
+    if fills is not None:  #: the day of its first buy too, from that fill to the close
+        first = max(first - 1, 0)
     nights = np.nan_to_num(np.log(at[1:] / closes[:-1]))[first:]
     rest = np.nan_to_num(np.log(closes[1:] / at[1:]))[first:]
     before, after = ((part > 0).astype(np.float64) for part in (held[first:-1], held[first + 1 :]))
