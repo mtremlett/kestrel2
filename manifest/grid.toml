@@ -18,6 +18,7 @@
 "lab/trawl_resume.py" = "what a board step has judged, kept line by line beside its journal and keyed by the journal and the code, so a stopped step takes up where it was and a finished one leaves nothing"
 "lab/trawl_board.py" = "the trawl's board: of a row's settings on one line, the plateau's centre judged after costs (deflated Sharpe, yearly flag, worst fold, the desk's engine run again) or the reason there is none, written to trawl-winners.json for the ladder"
 "lab/trawl_judged.py" = "each winner of the wide search given the new ladder's answer from the trades its search kept and its line's stored prices, at the luck mark its own tries set; one it cannot read is named with its line and row, the rest still judged"
+"lab/card_freeze.py" = "the freeze of a batch of card rows before any result: a row not frozen, or changed since with its card or its engine, refused by name"
 "lab/trawl_trades.py" = "a trawl winner's own trades, made again over its line's whole stored history by its own cell, or read back from its rule's row its pass kept under the board's code; a line not held, nothing kept, other code or a failed row refused by name"
 "lab/trawl_books.py" = "a trawl winner's daily book: its own trades held on its line's stored closes, every cost taken, the named crashes placed on those days"
 "lab/shuffled_search.py" = "the search a winner came from, run again: the line's days in 200 shuffled orders, every cell run on each, the winner chosen as the board chooses, and the share of searches that find as much in noise"

@@ -1,0 +1,4 @@
+# THE FROZEN BATCH: the card rows that may be judged, each under the mark `lab.card_freeze.mark`
+# gives it. A mark is written here once, after the whole batch is chosen and before any of it has a
+# result. A row changed after its result is a new try. None is frozen yet, so none may be judged.
+[rows]

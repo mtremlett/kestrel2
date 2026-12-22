@@ -14,8 +14,7 @@ import pytest
 from desk import venues
 from lab import card_rows
 
-CARDS = Path(__file__).with_name("cards")  #: the rows, proved here before they go beside the engine
-ROWS = {path.stem: path for path in sorted(CARDS.glob("*.toml"))}
+ROWS = {path.stem: path for path in sorted(card_rows.CARDS.glob("*.toml"))}
 NOT_SETTINGS = {"cases", "card", "card_sha256"}
 
 
@@ -44,7 +43,7 @@ def _steps(part: Any, key: Any = "") -> Iterator[Any]:
 
 def test_the_eight_cards_less_the_one_fund_pattern_are_rows() -> None:
     """Each stands: its own made-up test passed, or it could not have been read."""
-    assert set(card_rows.rows(CARDS)) == set(ROWS)
+    assert set(card_rows.rows()) == set(ROWS)
     assert set(ROWS) >= {"g1402", "g1405", "g2343", "g2344", "g2549", "g2715", "g2748"}
 
 
@@ -77,7 +76,7 @@ def test_the_same_card_on_its_other_basket_holds_what_the_card_says() -> None:
 def test_no_holding_moves_when_later_days_are_added(name: str) -> None:
     """On two years and a half of daily closes, what is held after a day is the same with every
     later day cut off; the row trades, and never holds more than the account."""
-    row = card_rows.rows(CARDS)[name]
+    row = card_rows.rows()[name]
     days = venues.sessions("US", date(2024, 1, 2), date(2026, 6, 30))
     moves = np.random.default_rng(5).normal(0.0005, 0.01, (len(days), len(row.reads)))
     closes = np.asarray(100 * np.exp(np.cumsum(moves, axis=0)), dtype=np.float64)
@@ -91,12 +90,12 @@ def test_closes_of_other_days_or_funds_are_refused() -> None:
     """A grid that is not a day by fund read would shift every answer without a word."""
     days = venues.sessions("US", date(2024, 1, 2), date(2025, 6, 30))
     with pytest.raises(ValueError, match="g2344"):
-        card_rows.rows(CARDS)["g2344"].decide(np.ones((len(days), 1)), days)
+        card_rows.rows()["g2344"].decide(np.ones((len(days), 1)), days)
 
 
 def test_a_fund_not_yet_listed_holds_the_whole_row_back() -> None:
     """Nothing is held until every fund the row reads has the history its figures need."""
-    row = card_rows.rows(CARDS)["g2549"]
+    row = card_rows.rows()["g2549"]
     days = venues.sessions("US", date(2024, 1, 2), date(2026, 6, 30))
     closes = np.exp(np.outer(np.arange(len(days)), np.linspace(0.0001, 0.001, len(row.reads))))
     listed = days.index(date(2025, 1, 31))
