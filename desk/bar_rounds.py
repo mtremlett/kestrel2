@@ -127,6 +127,33 @@ def _restop(
     return [s for s in answers if s not in refused]
 
 
+def _stops(
+    desk: Desk, broker: placing.Paper, venue: str, now: datetime, placed: list[book.Sent]
+) -> list[book.Sent]:
+    """An intraday round's pass over its venue's stops, on the daily bars fit to decide on."""
+    today = now.date()  #: the thirds by the venue's lines fit to decide on
+    fit = _fit(desk.held(today), venue, today)[0]
+    told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
+    return _restop(desk, broker, venue, now, fit, today, placed, told)
+
+
+def stops_first(
+    desk: Desk, broker: placing.Paper, live: Sequence[str], now: datetime, placed: list[book.Sent]
+) -> None:
+    """NO STOP WAITS ON A RULE'S BAR (RB-371): before any venue's round asks the broker for a bar,
+    which can take seconds, every live venue's stops are moved and thirds sold. They read the
+    daily bars alone, so none needs the bar asked for. Each answer is noted once a day."""
+    if desk.fresh is None:
+        return
+    for venue in live:
+        answers = _stops(desk, broker, venue, now, placed)
+        said = {n.what for n in notes(desk.root) if n.at.date() == now.date()} if answers else set()
+        for s in answers:
+            if (what := f"stops-first {s.order_id}") not in said:
+                words = f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})."
+                _note(desk.root, now, what, f"{VENUES[venue]}, a stop pass: {words}")
+
+
 def _rules(desk: Desk) -> Rules:
     """The intraday rules a step trades: the desk's, and the zoo's behind its switch."""
     return {**desk.rules, **(intraday.ZOO_RULES if desk.zoo else {})}
@@ -170,10 +197,7 @@ def _intraday(
         machine = name in intraday.ZOO_RULES
         said[machine] += _rule_round(desk, broker, venue, now, name, make, placed, at)
     if said[False] or said[True]:
-        today = now.date()  #: the thirds by the venue's lines fit to decide on
-        fit = _fit(desk.held(today), venue, today)[0]
-        told = partial(_note, desk.root, now)  #: a disagreement at the broker, on the record
-        answers = _restop(desk, broker, venue, now, fit, today, placed, told)
+        answers = _stops(desk, broker, venue, now, placed)  #: for this round's own fills
         said[False] += [
             f"{s.order_id}, {s.filled} shares done ({s.reason or 'sent'})" for s in answers
         ]
