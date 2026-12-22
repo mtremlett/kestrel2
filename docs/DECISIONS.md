@@ -445,15 +445,6 @@ price, or a stop set from each line's own swings, he chose "Fifth each, 10% stop
 
 ---
 
-## 2026-11-13 — the Telegram line is short: the phase and its step
-
-**Asked** (13 Nov): "for the telegram messages, can you make each much shorter and to the point? just phase or
-sub-phases?" Decided: one line under sixty characters, the phase's ticked steps and the scenes, read from
-`docs/PLAN.md`'s phase checklists, proven then by eleven deliberate breaks. Its head is superseded on 10 Dec
-(the two outcome numbers head every report); the full entry is in git history.
-
----
-
 ## 2026-11-13 — the week's usage on every Telegram line
 
 **His choice.** In chat on 13 November, offered ways to see how much of his plan's weekly
@@ -3298,14 +3289,6 @@ products pay nil), so data-stamp-duty no longer waits on data-isa-twins. data-is
 lab/ladder.py reads (ladder.py:205; a hub no card may claim, G34), so it waits for EPON's run instead of a lab card.
 Check: gate: rungs-epon-first
 
-## 2026-12-04 - The runner lane runs three sessions at once (his ruling, a loosened guard)
-His words (4 Dec 17:3x, to chat 504, answering "how many runner sessions may run at once?"): "3 at once (Recommended)".
-BUDGET.json slots_per_lane runner 1 -> 3, so the speed-up boxes (runner-epon-watch, runner-train-no-wait,
-runner-stacked-no-carry, runner-review-seconds, runner-card-steps) are built beside EPON's gate tonight, not one at a time.
-Two sessions never hold one file: no file is named by more open runner boxes than the lane has slots (G30), and each
-RUNNER session lands on the runner's master only through its drives under the runner's git lock. The runner keeps its
-11,000-line ceiling (10,006 on 4 Dec), so each box still subtracts before it adds.
-Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session (superseded 8 Dec by the one-card setup: three became one, and its first check, test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots, was removed on his go)
 ## 2026-12-04 - No card waits between its steps (his ruling)
 His words (4 Dec 17:0x-17:3x, to chat 504): "chain them all. no prose....not waiting from now on. verify this when done" and "we have to remove the waiting and chain all the steps". Decided: the train merges back to back with no cool-down and a named PR next; a chained box starts on its predecessor's green branch; no carry or scribe session starts (O255-O261). Loaded at every session start as agreement G46.
 Check: gate: runner-train-no-wait
@@ -3645,11 +3628,6 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 The fast check runs its guards on every core: near a minute to 25 s.
 Check: tests/guards/test_workflow.py::test_the_fast_check_runs_its_guards_on_every_core
 
-## 13 and 14 Dec - lab/'s ceiling rises for PLUMB, the new ladder: 22,500 to 24,000, then 25,200 (#899; runner seat #897)
-His words, Sun 13 Dec 21:20, told that 472 lines were left and would not hold the whole ladder: "If plumb needs more lines then this is ok". They cover `lab_lines` for PLUMB alone; the second rise is made on those same words, not on new ones.
-14 Dec 20:30: lab/ held 23,996, so no PLUMB card could land. Options: delete the old ladder first (lab/promotion.py still read its held-out rung); raise (chosen); more (refused). The old modules go as PLUMB's rungs replace them, and the ceiling falls with them.
-Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
-
 ## 2026-12-15 - The survival rung names a size
 Options: name the size (chosen).
 Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on
@@ -3739,3 +3717,33 @@ Check: tests/unit/test_lab_judge_years.py::test_bad_years_halve_the_size_on_pape
 ## 2026-12-22 - Chance is asked on 2,000 shuffles and on paper is told, never a refusal (RB-505)
 His words are the batch's, above. 200 shuffles left a rule at the line to a coin toss. The mark of 0.99 is kept, and a chance no still keeps a strategy from passing for real money.
 Check: tests/unit/test_lab_judge_rung_chance.py::test_a_strategys_chance_figure_is_counted_on_two_thousand_shuffles_and_kept_as_judged
+
+## 2026-12-22 - The ladder's new bands, and the paper answer they were counted on (O701)
+His words, Tue 22 Dec 2026, typed to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts."
+Of 200 planted markets a kind, seeds 200-399, as passed / let in (a paper trial is let in):
+| Kind | Today | New ladder, planted as today | New ladder, planted at the new costs | New band |
+|---|---|---|---|---|
+| no edge | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| ride | 0 / 0 | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
+| edge 0.4 | 6 / 24 | 2 / 11 | 6 / 32 | 3-16 / 22-45 |
+| edge 0.7 | 67 / 103 | 41 / 104 | 71 / 139 | 59-87 / 124-152 |
+| edge 1.0 | 157 / 174 | 149 / 184 | 163 / 190 | 147-170 / 183-197 |
+Today is main b8897377, written down before the new ladder was asked; the new costs plant a bigger edge on the same seed. The bands are `band` on seeds 0-199 and 400-599, written before 200-399 was asked. The proof asks no fake at all; the ride's standing band is his of 22 Dec, below.
+ONE FAKE GOT IN ON THE WAY: no-edge seed 575, a paper trial, its walk at 1.85, let in by a paper mark scaled to the years walked (1.79). The mark went back to a plain 2.0. THIS MEND WAS CHOSEN AFTER SEEING THE FAKE, 15 counts in; it only tightens. So 400-599 is not fresh for fakes: the proof is 200-399 alone, asked once. Counts made in all: 21.
+Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
+
+## 2026-12-22 - Paper asks luck, the walk and survival once (RB-631; RB-502 not taken)
+They ask nearly one question. On paper luck and the walk are asked 2.0, survival only a size; for real money each keeps its mark. RB-502's lower mark for fewer years let in seed 575 and is not taken.
+Check: tests/unit/test_lab_judge_final.py::test_paper_asks_luck_once_and_real_money_still_asks_every_rung
+
+## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
+0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00. Tonight's paper answers are told at 0.20% and 0.24% a leg too, beside it.
+Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk
+
+## 2026-12-22 - What is left after the market must be worth having (RB-506)
+It must be 1% a year as well as sure, on paper and for real money: a ride passed on a tenth of one per cent (seed 185). It is read beside the funds the strategy held, a leveraged line as its plain index.
+Check: tests/unit/test_lab_judge_rung_market.py::test_a_ride_whose_leftover_is_sure_but_tiny_is_refused_and_a_yearly_two_hundredths_stands
+
+## 2026-12-22 - On paper one bad line refuses itself, not the strategy (RB-507)
+Unless the strategy held it. For real money it refuses the strategy, as before.
+Check: tests/unit/test_lab_judge_rung_command.py::test_a_bad_line_refuses_itself_and_the_strategy_only_if_it_was_held
