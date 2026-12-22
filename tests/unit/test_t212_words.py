@@ -13,7 +13,7 @@ from desk.lines import Line
 from desk.spans import Timed
 from desk.t212_guide import Guide, Memory, Stops, guide
 from desk.t212_track import Holding
-from desk.t212_words import dated, said, sells
+from desk.t212_words import SELL_ALL, dated, said, sells
 
 LINE = Line("TST", "LSE", "GBP", 3, isin="GB00BH4HKS39")
 TODAY = date(2026, 12, 21)
@@ -83,6 +83,7 @@ def test_a_raised_trail_and_a_hit_one_are_told_with_their_levels() -> None:
     assert "its stop is £96.60, trailing" in _said(raised, "level 96.60 own 92.4")
     hit = _guide("92", stops=_stop("80"), was=first.memory)
     assert "trailing stop £92.40: SELL all 10 shares now, by hand" in _said(hit, "trail hit")
+    assert sells(hit, "no plan") in SELL_ALL and sells(first, "no plan") == "gap"
     own = _guide("92", stops=_stop("92.4"), was=first.memory)
     assert "your own stop at £92.40 should be selling all 10 shares" in _said(own, "trail hit")
 

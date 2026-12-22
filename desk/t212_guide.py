@@ -262,25 +262,22 @@ def guide(
         gap, unknown = gap_up(line, days, held.since, today)
         gap = None if doubt else gap
         if unknown == today and at >= venues.hours(line.venue, today).open + HALF_HOUR:
-            missing.append(
-                f"gap up not known: no bars to compare for {today}"
-            )  #: older: a trail lost
+            missing.append(f"gap up not known: no bars to compare for {today}")
     was = _carried(line, was, today, split) if was else None
     if doubt and was and was.cost:  #: nothing is forgotten, and nothing learnt, until it ends
         was, why = replace(was, doubt=doubt), tuple(missing)
         return Guide(held, price, dip, sessions, None, ZERO, stops, None, was, why, agreed)
     now = _gapped(_remembered(held, line, was, at), gap, held)
-    first = was is None or not was.plan  #: then a trail starts of itself, under no older stop
     now = _agreed(now, was, held, agreed, price)
     if now.gap is not None and dip is not None:
         high = max(now.high, gap.high if gap else ZERO, price)
-        now = _raised(now, high, dip, price, at, ZERO if first else now.plan)
+        least = now.plan if was and was.plan else ZERO  #: never under a stop he was told
+        now = _raised(now, high, dip, price, at, least)
     under = price * (1 - dip) if dip is not None else ZERO
     now = _judged(now, was, stops, under)
     now = _hit(replace(now, doubt=doubt), price, held.shares)
-    aim = next(
-        (x for x in (now.told or now.plan or under,) if ZERO < x < price and not doubt), None
-    )
+    to = ZERO if doubt else now.told or now.plan or under
+    aim = to if ZERO < to < price else None
     sell = held.shares - now.base / 2 if now.gap == today and not now.half else ZERO
     low = None if now.out else _crossed(now, seen)
     return Guide(
