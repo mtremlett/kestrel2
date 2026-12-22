@@ -106,8 +106,7 @@ def test_a_finding_that_is_new_or_doubled_since_last_night_turns_the_night_red_b
         f"NEW: {simcity.NO_FAULT} (2, first world 5)",
     )
     assert simcity_night.alarms(same, 100, last) == (), "a night of other size is not compared"
-    (said,) = simcity_night.alarms(same, 20, [*last, _past({}, None)])
-    assert "ended with no verdict" in said
+    assert simcity_night.alarms(same, 20, [*last, _past({}, None)]) == (), "a dead night is told"
     simcity_night.keep(tmp_path, last)
     assert simcity_night.past(tmp_path) == last
     assert simcity_night.past(tmp_path / "none") == []
@@ -139,14 +138,14 @@ def test_a_night_is_compared_with_the_last_night_of_the_same_worlds_and_a_real_r
 
 def test_worlds_with_no_night_of_their_own_are_judged_as_strictly_as_before() -> None:
     """No red turns green for want of a night: worlds never lived before, or lived only by a
-    night that died, stay beside the last night of as many, and a dead night is still red."""
+    night that died, stay beside the last night of as many."""
     rows = {APART: simcity_night.Finding(16, 19)}
     others = [_night("2026-12-18", 16, ""), _night("2026-12-19", 5, "40-79")]
     assert simcity_night.alarms(rows, 40, others, "0-39") == simcity_night.alarms(rows, 40, others)
     assert simcity_night.alarms(rows, 40, others, "0-39")[0].startswith("DOUBLED")
     dead = [*others, _night("2026-12-20", 0, "0-39", None)]
-    lost, rise = simcity_night.alarms(rows, 40, dead, "0-39")
-    assert "ended with no verdict" in lost and rise.startswith("DOUBLED")
+    (rise,) = simcity_night.alarms(rows, 40, dead, "0-39")
+    assert rise.startswith("DOUBLED")
 
 
 def test_a_night_kept_before_worlds_were_named_learns_them_from_its_own_deep_line_alone(
@@ -167,18 +166,23 @@ def test_a_night_kept_before_worlds_were_named_learns_them_from_its_own_deep_lin
     assert record.read_bytes() == was
 
 
+def _made(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
+    """A night of 40 worlds with these rows and nothing else in it."""
+    blank: dict[str, Any] = {f.name: () for f in fields(simcity_night.Night)}
+    blank |= {"census": {}, "weeks": {}, "met": dict.fromkeys((None, *RANDOM_FAULTS), 0)}
+    blank |= {"worlds": 40, "days": 1, "deaths": 0, "withheld": 16, "trips": 0, "at": NOW}
+    return simcity_night.Night(**cast("Any", blank | {"rows": rows}))
+
+
 def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_passed_in_silence(
     tmp_path: Path,
 ) -> None:
     """RB-352: 21 Dec's worlds are lived again that night beside their own red run, so nothing is
     new or doubled: green, and its words name each row still standing, each night until gone."""
     row, worlds = simcity_night.Finding, range(40)
-    blank: dict[str, Any] = {f.name: () for f in fields(simcity_night.Night)}
-    blank |= {"census": {}, "weeks": {}, "met": dict.fromkeys((None, *RANDOM_FAULTS), 0)}
-    blank |= {"worlds": 40, "days": 1, "deaths": 0, "withheld": 16, "trips": 0, "at": NOW}
 
     def lived(at: datetime, rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
-        made = simcity_night.Night(**cast("Any", blank | {"rows": rows, "alarms": ()}))
+        made = _made(rows)
         before = simcity_night.begun(tmp_path, at, worlds)
         return simcity_night.ended(tmp_path, at, before, made, str(worlds))
 
@@ -197,6 +201,31 @@ def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_p
     assert not worse.green and worse.again == (), "a row that rose is an alarm, not a repeat"
     gone = lived(NOW, {"left out: V": row(40, 0)})
     assert gone.green and gone.again == () and "UNEXPLAINED" not in gone.words()
+
+
+def test_a_night_after_one_that_died_is_told_of_it_and_is_red_only_for_its_own_findings(
+    tmp_path: Path,
+) -> None:
+    """His 22 Dec: a SimCity night that died is told, never a red of the next night's own. The
+    night after it, with the rows of the last night that ended, is green and names the dead one;
+    a row that doubled beside that last ended night is still red by name."""
+    worlds = range(40)
+    ended = simcity_night.Past("2025-01-01T04:55", 40, "GREEN", {APART: 16}, str(worlds))
+    simcity_night.keep(tmp_path, [ended])
+    simcity_night.begun(tmp_path, NOW, worlds)  #: a night begun that died: no verdict kept
+    nights = simcity_night.past(tmp_path)
+    assert nights[-1].verdict is None
+
+    def lived(count: int) -> simcity_night.Night:
+        made = _made({APART: simcity_night.Finding(count, 19)})
+        return simcity_night.ended(tmp_path / "next", NOW, nights, made, str(worlds))
+
+    after = lived(16)
+    assert after.alarms == () and after.green, after.alarms
+    assert f"night {NOW.isoformat()} ended with no verdict" in after.words()
+    worse = lived(32)
+    assert not worse.green and "ended with no verdict" in worse.words()
+    assert worse.alarms == (f"DOUBLED: {APART} (was 16, now 32, first world 19)",)
 
 
 def test_a_night_keeps_its_worlds_by_number_from_its_start(tmp_path: Path) -> None:

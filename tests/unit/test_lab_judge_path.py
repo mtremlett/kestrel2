@@ -89,7 +89,8 @@ def test_the_path_check_walks_a_strategy_the_board_passes_through_every_real_ste
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With no rung still to come, the planted strategy passes every rung the board asks; the
-    final judge's answer on the board's row is passed, kept once, counted by the A-GATE, named by
+    final judge's answer on the board's row is passed, kept for the sealed prices and for its year
+    opened, counted by the A-GATE, named by
     promotion, and made into its paper ticket, sending nothing."""
     to_come = set(judge_path.TO_COME)
     monkeypatch.setattr(judge, "OWNER", {w: n for w, n in judge.OWNER.items() if n not in to_come})
@@ -102,6 +103,6 @@ def test_the_path_check_walks_a_strategy_the_board_passes_through_every_real_ste
         f"{jb.FINAL}{jb.PASSED}; judged {judge_path.JUDGED}"
     )
     kept = (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
-    assert [json.loads(k)["strategy"] for k in kept] == [judge_path.STRATEGY]
+    assert [json.loads(k)["strategy"] for k in kept] == [judge_path.STRATEGY] * 2
     assert answer.whole, answer.asked
     assert (tmp_path / judge_ticket.TICKETS).read_text(encoding="utf-8").count("\n") == 1
