@@ -45,10 +45,7 @@ SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a 
 BARS_BACK = (
     2000  #: bars of a span read back, enough for both indicators across weekends and holidays
 )
-MINUTE, MINUTES_BACK = (
-    "1m",
-    timedelta(days=7),
-)  #: read back for a price's age: a long weekend passes
+MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for the normal dip's 20 sessions
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
 LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
 MEMORY = "guide.csv"  #: beside the last state: each holding's desk.t212_guide.Memory by ISIN
@@ -338,7 +335,18 @@ def _memory(m: Mapping[str, Any]) -> Memory:
         steps=tuple((datetime.fromisoformat(at), Decimal(x)) for at, x in m["steps"]),
         **{
             k: Decimal(m[k])
-            for k in ("start", "base", "high", "told", "stop", "fair", "done", "shares", "cost")
+            for k in (
+                "start",
+                "base",
+                "high",
+                "told",
+                "stop",
+                "fair",
+                "done",
+                "shares",
+                "cost",
+                "price",
+            )
         },
     )
 

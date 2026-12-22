@@ -346,6 +346,23 @@ def test_after_a_gap_the_trail_replaces_the_plans_stop_and_a_price_across_it_is_
     assert not [t for t in told if "RAISE STOP" in t]
 
 
+def test_a_price_that_may_be_a_split_gives_no_sale_and_the_trail_stands_after(
+    tmp_path: Path,
+) -> None:
+    phone = Phone(tmp_path)
+
+    def look(price: float, minute: int) -> list[str]:
+        read = _fresh(_calm, AT + timedelta(minutes=minute), 106, 110)
+        return phone.look(_client(10, price, 80), time(10, minute), read)
+
+    look(107, 0)
+    odd = look(200, 3)
+    assert [t.split(":")[0] for t in odd] == ["T212 NOT SURE"], odd
+    assert look(200, 6) == []
+    hit = [t for t in look(98, 9) if "sell" in t.lower()]
+    assert len(hit) == 1 and "TRAIL HIT" in hit[0] and "£99.00" in hit[0], hit
+
+
 def test_a_memory_that_does_not_parse_is_begun_again(tmp_path: Path) -> None:
     (tmp_path / "guide.csv").write_text(f'{ISIN},"{{""day"": ""2026-12-21""}}"\n')
     assert Phone(tmp_path).look(_client(10, 100, 80), time(10))

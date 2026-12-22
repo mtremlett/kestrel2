@@ -115,8 +115,8 @@ def test_a_doubt_and_a_low_missed_ask_him_to_look_and_name_no_trade() -> None:
     odd = _guide("200", _gapped("200", "200"), _stop("80"))
     words = _said(odd, "doubt")
     assert "a gap up or a share split" in words and "no instruction" in words
+    assert words.endswith("If it was no split, its agreed stop is £70.00")
     assert sells(odd, "no plan") == "" and set(said(odd)) == {
-        f"{LINE.isin} guide unread",
         f"{LINE.isin} doubt",
     }
     first = _guide(stops=_stop("80"))
