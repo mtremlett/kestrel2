@@ -2,8 +2,10 @@
 fund's own years, traded at the price its card names, and refused by name when its card is not
 confirmed or its prices are not held."""
 
+import runpy
+import sys
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -17,7 +19,16 @@ from lab import (
     card_board,
     card_freeze,
     card_rows,
+    history_bars,
+    judge_board,
     judge_book,
+    judge_catalogue_tries,
+    judge_results,
+    judge_strategies,
+    judge_ticket,
+    judge_top,
+    judge_traded,
+    judge_trial,
 )
 from lab.judge_book import FULL
 from lab.judge_holdings import Holdings
@@ -307,3 +318,203 @@ def test_a_row_whose_prices_are_not_held_waits_with_what_is_missing(
     assert f"first {lost}" in missing("g1")
     del store.held["GLD" + TAG]
     assert "GLD with its dividends in is not held" in missing("g3")
+
+
+def test_every_row_and_every_setting_of_it_ever_run_is_a_try_and_an_exact_copy_is_one(
+    cards: Path,
+) -> None:
+    """A set of cards raises the luck mark for each of its cards, not for itself alone."""
+    before = len(judge_catalogue_tries.tried())
+    _write(cards, "g4", "SPY", "same_close", more='copies = ["connors_double_7"]')
+    assert len(judge_catalogue_tries.tried()) == before
+    _write(cards, "g4", "SPY", "same_close", more='copies = "near: another list"')
+    assert len(judge_catalogue_tries.tried()) == before + 1
+    _write(cards, "g4", "SPY", "same_close", more='tried = ["n = 5", "n = 9"]')
+    assert len(judge_catalogue_tries.tried()) == before + 3
+    _write(cards, "g4", "SPY", "same_close", more="tried = 6")
+    assert len(judge_catalogue_tries.tried()) == before + 7
+
+
+def test_no_ticket_ranking_or_london_figure_takes_a_card_for_one_of_the_old_rules(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each says it trades its own funds, and reads no price for it."""
+    got = judge_traded.read("g1", store, {})
+    assert isinstance(got, judge_traded.NotJudged) and "its own funds" in got.why
+    with pytest.raises(ValueError, match="g1: no paper ticket, a card's row"):
+        judge_ticket.make("g1", store, cards, Decimal(1))
+    sound = {"g1": {"rungs": {}, "verdict": "passed"}}
+    monkeypatch.setattr(judge_trial, "sound", lambda _: sound)
+    monkeypatch.setattr(judge_results, "newest", lambda _: sound)
+    monkeypatch.setattr(judge_top, "why_out", lambda _: "")
+    monkeypatch.setattr(judge_top, "ranked", lambda names, *_: (LAST, "up", dict.fromkeys(names)))
+    row = judge_top.rank(cards, store, datetime(2026, 1, 1))
+    assert "its own funds" in row["out"]["g1"] and not row["figures"]
+
+
+def test_the_board_judges_a_row_on_its_own_grid_and_says_what_was_judged(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Through the command: the row's own two columns, at a mark that counts every rule tried, its
+    funds, years, fill and prices in its own words; one that waits is one line; an unwritten name
+    is still refused."""
+    seen: list[tuple[object, ...]] = []
+
+    def rows(*given: object, **more: object) -> tuple[str, ...]:
+        seen.append((*given, more["said"]))
+        return ("a row",)
+
+    monkeypatch.setattr(judge_board, "_rows", rows)
+    _write(cards, "g2", "SPY", "next_open", more='variant = "our form"')
+    assert judge_board.command(store, RAN, only="g2") == ("a row",)
+    (names, closes, days, judged, tries, said) = seen[0]
+    assert names == ("g2",) and judged == RAN and isinstance(tries, tuple) and len(tries) > 193
+    assert isinstance(days, tuple) and (days[0], days[-1]) == (FIRST, LAST)
+    assert np.array_equal(np.asarray(closes), judge_strategies.REGISTERED["g2"].closes)
+    assert said == (
+        f"; our form; on SPY from {FIRST} to {LAST}, decided on prices as traded, traded at the"
+        " next open, gains with dividends"
+    )
+    with (cards / "g2.toml").open("a", encoding="utf-8") as row:
+        row.write("# changed since it was frozen\n")
+    (shut,) = judge_board.command(store, RAN, only="g2")
+    assert shut.startswith("g2: NOT FROZEN") and len(seen) == 1
+    del store.held["GLD"]
+    (one,) = judge_board.command(store, RAN, only="g3")
+    assert one.startswith("g3: WAITS DATA, GLD as traded is not held")
+    with pytest.raises(judge_board.Refused, match="no such strategy"):
+        judge_board.command(store, RAN, only="g99")
+
+
+def test_every_rung_answers_a_strategy_of_one_fund_and_cash(cards: Path, store: Store) -> None:
+    """No rung takes ten columns for granted, whatever the fill."""
+    for name in ("g1", "g2"):
+        fed, _ = _held(name, store)
+        got = judge_board.asked_whole(name, fed.closes, fed.days)
+        assert cards and set(got.said) == {rung.name for rung in judge_board.BOARD_RUNGS}
+
+
+def test_the_last_year_is_opened_for_the_one_name_judged_and_for_no_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Any name is judged with its last year shut. Asked to open it, the command goes to the one
+    function that writes it down first, for the very name it then judges: opened for one and
+    judging another would spend the first one's only look on the second."""
+    how: list[dict[str, object]] = []
+    monkeypatch.setattr(history_bars, "reader", lambda _home, **given: how.append(given))
+    for asked, name in (([], None), (["g1"], "g1")):
+        assert judge_board._asked_for(asked) == (name, False)
+        judge_board._door(tmp_path, name, opened=False)
+    assert how == [{"sealed": True}] * 2
+    opened: list[str] = []
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, *_: opened.append(name))
+    only, look = judge_board._asked_for(["--open-last-year", "g1"])
+    judge_board._door(tmp_path, only, look)
+    assert only == "g1" and opened == ["g1"]
+    for wrong in (
+        ["--open-last-year", "g1", "g2"],
+        ["--open-last-year"],
+        ["g1", "g2"],
+        ["g1", "--open-last-year"],
+        ["--open-last-year", "--open-last-year"],
+    ):
+        with pytest.raises(judge_board.Refused, match="one name at a time"):
+            judge_board._asked_for(wrong)
+    assert opened == ["g1"]
+
+
+def test_a_year_not_earned_stays_sealed_and_says_so(tmp_path: Path) -> None:
+    """The board says the refusal of the one way past the seal, and nothing is written."""
+    with pytest.raises(judge_board.Refused, match="the last year stays sealed: g1"):
+        judge_board._door(tmp_path, "g1", opened=True)
+    assert not list(tmp_path.rglob("*.json"))
+
+
+def test_a_cards_last_year_is_looked_for_on_its_own_funds_before_its_one_look_is_spent(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its own fund short of that year, or a row that may not be judged, is said first."""
+    said = judge_board._lacking("g3", store)
+    assert said is not None and said.startswith("its funds have no bar on 20")
+    monkeypatch.setattr(judge_board, "unseen", lambda _: [])
+    assert judge_board._lacking("g3", store) is None
+    del store.held["GLD"]
+    assert "GLD as traded is not held" in str(judge_board._lacking("g3", store))
+    card_freeze.FROZEN_ROWS.write_text("[rows]\n[confirmed]\n", "utf-8")
+    assert cards and "NOT CONFIRMED" in str(judge_board._lacking("g3", store))
+
+
+def test_the_command_told_two_names_opens_no_last_year_at_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command itself, run as typed: it stops before either name's one look is spent."""
+    opened: list[str] = []
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, *_: opened.append(name))
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["judge_board", "--open-last-year", "g1", "g2"])
+    monkeypatch.delitem(sys.modules, "lab.judge_board")
+    with pytest.raises(SystemExit) as ended:
+        runpy.run_module("lab.judge_board", run_name="__main__")
+    assert not opened, f"the last year was opened for {opened}"
+    assert "one name at a time" in str(ended.value)
+
+
+HELD = """entry = "every_close"
+exit = "no_exit"
+filter = "no_filter"
+params = {}
+[[cases]]
+closes = [10, 9, 8]
+wants = [1, 1, 1]
+"""
+SOLD = """entry = "every_close"
+exit = "close_below_average"
+filter = "close_above_average"
+params = { exit = { n = 20 }, filter = { n = 20 } }
+[[cases]]
+before = { bars = 20, close = 10 }
+closes = [11, 12, 8]
+wants = [1, 1, 0]
+"""
+
+
+def _through_2008(fell: float) -> Store:
+    """The made-up store, its one fund from 2003 to 2021: rising a little but for the 2008 crash,
+    when it loses `fell` of its price between October 2007 and March 2009."""
+    store = Store()
+    days = venues.sessions("US", date(2003, 1, 2), date(2021, 12, 30))
+    crash = [date(2007, 10, 9) <= d <= date(2009, 3, 9) for d in days]
+    price = 100 * np.exp(np.cumsum(np.where(crash, np.log(1 - fell) / sum(crash), 0.0002)))
+    for fund, line in (("SPY", price), ("SHY", np.full(len(days), 80.0))):
+        cents = [Decimal(str(round(float(p), 2))) for p in line]
+        store.held[fund] = [Bar(d, c, c, c, c, 1) for d, c in zip(days, cents, strict=True)]
+        store.held[fund + TAG] = store.held[fund]
+    return store
+
+
+@pytest.mark.parametrize(("rule", "stands"), [(HELD, False), (SOLD, True)])
+def test_a_card_judged_from_2013_still_answers_for_what_it_lost_in_2008(
+    cards: Path, rule: str, stands: bool
+) -> None:
+    """Its gains count from the year its card asks, its falls whenever it took them: the one that
+    held all through 2008 lost 30% and is refused by crash, the one that had sold is not. Every
+    other rung is handed the judged days alone."""
+    _write(cards, "g5", "SPY", "same_close", more='judged_from = "2013-01-02"')
+    head = (cards / "g5.toml").read_text("utf-8")
+    judged = 'judged_from = "2013-01-02"\nstop = "no_stop"\n'
+    (cards / "g5.toml").write_text(head[: head.index("entry = ")] + judged + rule, "utf-8")
+    fed, h = _held("g5", _through_2008(0.3))
+    assert fed.days[0] == date(2013, 1, 2) and h.whole.days[0] == date(2003, 1, 2)
+    assert fed.said.endswith("crash and stress read from 2003-01-02")
+    assert "untested" not in judge_board._untested(h.whole)
+    crash = next(rung for rung in judge_board.BOARD_RUNGS if rung.name == "crash")
+    assert judge_board._asked("g5", crash, fed.closes, fed.days) is stands
+    assert len(h.own_book()[0].returns) == len(h.closes) == len(fed.days)
+
+
+def test_a_card_asked_over_all_its_years_is_its_own_whole_history(
+    cards: Path, store: Store
+) -> None:
+    """Nothing is kept beside it, and a crash before its fund began is untested, never survived."""
+    _, h = _held("g1", store)
+    assert cards and h.whole is h and "the 2008 crash" in judge_board._untested(h)
