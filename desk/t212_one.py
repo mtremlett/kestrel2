@@ -270,14 +270,17 @@ class _Look:
             now = replace(now, high=max(now.high, seen, s.price))
         self.now = now
 
-    def _agreed(self, lifted: bool = True) -> Decimal | None:
+    def _agreed(self) -> Decimal | None:
         """The agreed stop with the lift of the take-profits reached: the first to the buy, the
-        second to the first, the third to the second (his 20 Dec)."""
+        second to the first, the third to the second (his 20 Dec). Once he was told something, the
+        stop without the lift counts while the lift is over the price."""
         s, plan = self.s, self.s.plan
         if isinstance(plan, str):
             return None
-        hits = reached(plan, s.price, self.now) if lifted else 0
+        hits = reached(plan, s.price, self.now)
         lift = (ZERO, s.held.cost, plan.tps[0], plan.tps[1])[hits]
+        if self.now.order and lift * (1 + PER_CENT) > s.price:
+            lift = ZERO
         return tick(max(plan.swing, lift), self.unit)
 
     def levelled(self) -> None:
@@ -303,12 +306,11 @@ class _Look:
         alone may the price be under it already: a level he never heard is no call to sell."""
         s, now, agreed = self.s, self.now, self._agreed()
         trail, room = self._trail()
-        if now.order:  #: where the lift is over the price, the stop without it is watched
-            both = (agreed, self._agreed(lifted=False))
-            agreed = next((x for x in both if x and x * (1 + PER_CENT) <= s.price), None)
+        if now.order and agreed is not None and agreed * (1 + PER_CENT) > s.price:
+            agreed = None
         to = trail if room else agreed
         out = to is not None and s.price <= to
-        if to is not None and out:
+        if to is not None and out and not any("AT ITS" in w for _, w in self.events):
             at = shown(to, self.unit)
             self.note(f"AT ITS STOP: {at}, with the price {shown(s.price, self.unit)}")
         trails = to is not None and trail is not None
@@ -453,7 +455,8 @@ def _split(was: Mind, s: Seen) -> Mind:
     ask = was.ask
     if ask is not None:
         ask = replace(ask, leaves=ask.leaves * up, base=ask.base * up)
-    now = replace(was, day=s.day, shares=h.shares, cost=h.cost, start=was.start * up, split=s.split)
+    start = (was.start if was.day == s.day else was.shares) * up
+    now = replace(was, day=s.day, shares=h.shares, cost=h.cost, start=start, split=s.split)
     now = replace(now, ask=ask, base=was.base * up, high=was.high / up, top=ZERO, to=s.at, owed=())
     now = replace(now, stop=None, out=False, sold=ZERO, trails=False, own=None, near=False)
     now = replace(now, keep=was.keep and tick(was.keep / up, h.unit))
@@ -488,7 +491,7 @@ def decide(s: Seen, was: Mind | None) -> One:
     """THE ONE INSTRUCTION for a holding at a look, whether he is to be told, and what the next look
     must know. The same answer fills his table: nothing else decides what he is told to do."""
     owed = was.owed if was else ()
-    if was is not None and s.held.since > was.day:
+    if was and s.held.since > max(was.day, was.to.date() if was.to else was.day):
         was = None  #: sold since, and bought again: a new holding, and only what is owed is old
     if s.doubt:  #: nothing is forgotten and nothing learnt until it ends, but for a split seen
         new = Mind(s.day, s.held.shares, s.held.cost, s.held.shares, split=s.split, to=s.at)
@@ -500,8 +503,9 @@ def decide(s: Seen, was: Mind | None) -> One:
     else:
         now, order, events = _Look(s, was, owed).worked()
     troubles, before = _troubles(s, now), was.marks if was else ()
-    if {"doubt", "plan"} & set(before) - set(troubles):
-        events.append((s.at, "Its signals are back"))
+    back = "Its signals are back"
+    if {"doubt", "plan"} & set(before) - set(troubles) and back not in [w for _, w in events]:
+        events.append((s.at, back))
     kept, news = _told(s, order, now, was)
     stop = was.stop if was else None
     own = max((level for level, _ in s.stops or ()), default=None)
