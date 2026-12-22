@@ -3,29 +3,19 @@ whatever the desk owes at the moment it is given, each thing once; whoever keeps
 alive asks for a step every few minutes. A step remembers nothing: what is done is on the
 records, what is not is done by the next, so a desk that died restarts by a step.
 
-THE CRASH WATCH'S LOOK (watch.look) is made first at every step, whatever the gateway says:
-it halts buying on a crash and holds a venue's round till its first bar is read. A look that
-fails holds every round; the rest is done, and the failure raised after.
-
 What a step owes, in this order, and only of a gateway that says it is ready:
 - THE LEDGER brought up to date with the broker's fills, at each step while a market is open.
 - THE KILL SWITCH'S DRILL (`_drill`), once a day (UTC): no order goes on a day it failed.
-- THE DAY'S CHECK (clearance.check), from the hour he wakes, and before each round and record.
-  Test orders left resting are cancelled first; what it names is put right (`recover`)
-  and checked again; not clean, no order goes.
-- THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades: the money
-  path's own day (day.trade), on the bars saved before today. The send path asks the broker
-  of every order first, so a round begun twice sends nothing twice. A store fault in one
-  market's round is told after the others are made; a lost link ends the step.
-- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own: each intraday rule at each
-  whole bar, by the same check, gate, stops and records; with ZOO_ON the zoo's rules too, one
-  share each: a MACHINERY TEST, NOT EVIDENCE OF AN EDGE (CANON B6).
+- THE DAY'S CHECK (clearance.check), from the hour he wakes, before each round and record.
+  What it names is put right (`recover`) and checked again; not clean, no order goes.
+- THE DAY'S ORDERS (desk/rounds.py), one round for each venue while it trades, on the bars
+  saved before today; the send path asks the broker of every order first, so a round begun
+  twice sends nothing twice. A store fault in one market's round is told after the others.
+- THE INTRADAY ROUNDS (desk/bar_rounds.py), after the day's own, by the same check and gate;
+  with ZOO_ON the zoo's rules too, one share each: a MACHINERY TEST, NOT EVIDENCE (CANON B6).
 - THE DAY'S RECORD (day.publish), once every market that traded has its closes kept
-  (keeper.HELD) and the price store has readied the day (else he is told once); a missed
-  session gets its own first.
-
-Then, whatever happened, he is told through the desk's one voice (desk/messenger.py): the
-morning and evening messages, a gateway to look at, his login, each note. A failed step raises."""
+  (keeper.HELD) and the price store has readied the day; a missed session gets its own first.
+"""
 
 from __future__ import annotations
 
@@ -180,6 +170,15 @@ def _listed(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
     return listing.kept(desk.root, now, TRADED, desk.door)
 
 
+def _listed_or_flat(desk: Desk, now: datetime) -> dict[str, Listing | Unlisted]:
+    """The listings; if they cannot be read, go flat's halt is still called, nothing is sold."""
+    try:
+        return _listed(desk, now)
+    except Exception:  #: the fault is the step's own, raised once the halt stands
+        goflat.step(desk.root, _paper(desk, {}, now), desk.room, now, sell=False)
+        raise
+
+
 def _made(
     desk: Desk, broker: placing.Paper, due: list[str], now: datetime, placed: list[book.Sent]
 ) -> sqlite3.Error | None:
@@ -207,7 +206,7 @@ def _work(desk: Desk, now: datetime, seen: watch.Look | None) -> None:
     check = bool(due or owed or live or again) or (awake and not checked)
     if not (check or owed or any(venues.open_at(venue, now) for venue in VENUES)):
         return
-    broker = _paper(desk, listings := _listed(desk, now), now)
+    broker = _paper(desk, listings := _listed_or_flat(desk, now), now)
     bar = placing.Paper(listings, root, lambda: now, desk.door, within=True)  #: R-RUNNER-468
     sound = False  #: a step whose record or drill failed halts buying but sells nothing
     try:
