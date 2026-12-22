@@ -374,6 +374,8 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
         for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")
+            ready[:] = [r for r in ready if not r.startswith("halts: ")]
+            ready.append(f"halts: {halt.said(root, today) or 'none in force'}")
     halted = ", BUT NO BUY GOES: a halt is in force" * bool(halt.in_force(root))
     if wrong:
         fine, said = "; ".join(ready) or "nothing", "NO-GO" if red else f"NOT READY{halted}"
