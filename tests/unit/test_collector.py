@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError
 
 import pytest
@@ -282,7 +283,9 @@ def test_a_waiter_refused_while_the_collector_writes_the_history_store_is_told_t
     file, seen = tmp_path / bars.HISTORY, []
     fred = next(s for s in collector.SOURCES if s.name == "fred")
 
-    def read(subject: str, answer: object, day: date) -> object:  # inside the collector's write
+    def read(
+        subject: str, answer: Any, day: date
+    ) -> Iterator[collector.Fact]:  # inside the collector's write
         other = sqlite3.connect(file, timeout=0, isolation_level=None)
         try:
             with bars.holding(file, "waiter", lambda: other.execute("BEGIN IMMEDIATE")):
