@@ -76,10 +76,10 @@ def test_a_named_set_in_one_start_reads_each_fund_once_and_says_what_each_name_s
     monkeypatch.setattr(judge_traded, "beside", planted.london)
     names, alone = (JUDGED, HUNG, LACKING, JUDGED + " too"), tuple[str, ...]()
     for name in names:
-        alone += judge_job.run(tmp_path, DAY, lambda: None, names=(name,))
+        alone += judge_job.run(tmp_path, DAY, lambda: None, names=(name,), gate=lambda _: None)
     planted.reads.clear()
     planted.tables.clear()
-    said = judge_job.run(tmp_path, DAY, lambda: None, names=names)
+    said = judge_job.run(tmp_path, DAY, lambda: None, names=names, gate=lambda _: None)
     assert said == alone, said
     assert said[:2] == (f"{JUDGED}: {ANSWER}{LONDON}", f"{HUNG}: {SAID[HUNG]}"), said
     assert said[2].startswith(f"{LACKING}: refused") and "not held" in said[2], said

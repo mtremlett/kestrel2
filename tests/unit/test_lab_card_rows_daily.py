@@ -84,6 +84,7 @@ def test_a_daily_row_is_its_cards_own_test_and_says_what_it_wants_after_each_clo
         ({"fill": "at_lunch"}, "fill"),
         ({"prices": "adjusted"}, "prices"),
         ({"judged_from": "soon"}, "isoformat"),
+        ({"sum": "half"}, "sum"),
         ({"gate": {"all": []}}, "gate"),
         ({"copies": []}, "copies"),
         ({"lines": ["SPY", "SPY"]}, "lines"),
@@ -105,7 +106,7 @@ def test_a_case_may_give_whole_bars_so_a_rule_that_reads_the_open_or_the_volume_
     raw["params"] = {"entry": {"n": 2, "pct": 200}, "exit": {"n": 9}}
     raw["cases"] = [
         {
-            "before": {"bars": 2, "close": 10},
+            "before": {"bars": 2, "close": 10, "beyond": 0.5},
             "bars": [[10, 11, 10, 11, 1000], [11, 12, 11, 12, 9000]],
             "wants": [0, 1],
         }

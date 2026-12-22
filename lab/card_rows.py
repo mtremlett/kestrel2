@@ -14,6 +14,7 @@ import tomllib
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -42,8 +43,9 @@ FILLS = (
 )  #: the card's own words, never the engine's choice
 EVERY_CLOSE = "every_close"  #: the `when` of a row that names the spec book's blocks
 PRICES = ("as_traded", "with_dividends")  #: what a row's signals read; its gains hold dividends
+FIXED = "fixed"  #: a row's `sum`: the same cash a trade, never compounded; left out, compounding
 ROW_NEEDS = {"card", "card_sha256", "lines", "when", "fill", "cases"}
-ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from"}
+ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from", "sum"}
 ROW_MAY = {*ROW_SAYS, "reads", "gate", "score", "pick", "map", "else", "each"}
 RULE_PARTS = {*PLACES, "filters", "params"}  #: a daily row's rule, checked by the spec book
 A_MONTH = 21  #: sessions
@@ -267,10 +269,11 @@ class Row:
 
     @property
     def warm(self) -> int:
-        """The sessions of its funds it reads before it can first decide."""
+        """The sessions of its funds it reads before it can first decide, never too few: a block's
+        whole numbers added up."""
         if self.rule is not None:
             sets = (*self.rule.params.values(), *(params for _, params in self.rule.filters))
-            return max((int(v) for given in sets for v in given.values()), default=1)
+            return max(sum(v for v in given.values() if isinstance(v, int)) for given in sets)
         if isinstance(self.when, Window):
             return 0
         looks = [max(c.score.weights) + c.ago for c in self.gate]
@@ -375,6 +378,8 @@ def _says(raw: Mapping[str, Any]) -> dict[str, Any]:
     says = {key: raw[key] for key in ROW_SAYS & raw.keys()}
     if says.get("prices", PRICES[0]) not in PRICES:
         raise ValueError(f"prices {says['prices']!r} is none of {PRICES}")
+    if says.get("sum", FIXED) != FIXED:
+        raise ValueError(f"sum {says['sum']!r} is not {FIXED!r}, the one word for it")
     if not isinstance(says.get("copies", ""), str):
         _among("copies", says["copies"], says["copies"])
     if "tried" in says:
@@ -385,23 +390,28 @@ def _says(raw: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _bars(which: str, case: Any) -> dict[str, Any]:
-    """A daily row's case as the spec book reads one: `before`, so many flat bars on which nothing
-    is wanted, then each bar given, a bare close one that never moved."""
+    """A daily row's case as the spec book reads one: `before`, so many bars at one close, their
+    high and low as far `beyond` it as said, on which nothing is wanted; then each bar given, a bare
+    close one that never moved."""
     given = "bars" if isinstance(case, Mapping) and "bars" in case else "closes"
     _only(which, case, {given, "wants"}, {"before"})
     flat = case.get("before", {"bars": 0, "close": 1})
-    _only(f"{which} before", flat, {"bars", "close"})
+    _only(f"{which} before", flat, {"bars", "close"}, {"beyond"})
+    close, beyond = Decimal(str(flat["close"])), Decimal(str(flat.get("beyond", 0)))
     lead = _whole(f"{which} before", flat["bars"], 0, 1000)
     after = case["bars"] if given == "bars" else [[close] * 3 for close in case["closes"]]
     return {
-        "bars": [[flat["close"]] * 3] * lead + list(after),
+        "bars": [[close + beyond, close - beyond, close]] * lead + list(after),
         "wants": [0] * lead + list(case["wants"]),
     }
 
 
+def one(name: str, folder: Path = CARDS) -> Row:
+    """One row of the folder by its card's id."""
+    text = (folder / f"{name}.toml").read_text("utf-8")  # bounded: one row
+    return Row.parse(name, tomllib.loads(text))
+
+
 def rows(folder: Path = CARDS) -> dict[str, Row]:
     """Every row of the folder by its card's id; one that is wrong stops the reading by its name."""
-    return {
-        path.stem: Row.parse(path.stem, tomllib.loads(path.read_text("utf-8")))  # bounded: one row
-        for path in sorted(folder.glob("*.toml"))
-    }
+    return {path.stem: one(path.stem, folder) for path in sorted(folder.glob("*.toml"))}
