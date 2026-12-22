@@ -202,16 +202,12 @@ def _catalogue(
 def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[judge_tries.Try]:
     """The tries a luck mark counts: a catalogue rule's mark counts every rule and setting ever
     tried, never only the four's; the four at their month ends are tries too, each a second
-    backtest of its strategy."""
-    if only is None:
-        return tries
+    backtest of its strategy, counted whatever is asked: the whole board, a daily form or its
+    month-end one."""
     month_ends = [f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR]
     if not _is_rule(only):
-        return (
-            *tries,
-            *(judge_tries.Try(n, ()) for n in month_ends if only.endswith(AT_MONTH_ENDS_TAIL)),
-        )
-    return (*tries, *judge_catalogue_tries.tried([only, *month_ends]))
+        return (*tries, *(judge_tries.Try(n, ()) for n in month_ends))
+    return (*tries, *judge_catalogue_tries.tried([str(only), *month_ends]))
 
 
 def _whole(read: dict[str, list[Bar]], lines: Sequence[Line]) -> NDArray[np.int64]:
@@ -738,6 +734,19 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
 
 
+NOT_TRADED = "traded beside: not read, the desk trades the four's daily decisions, never these"
+
+
+def beside_traded(
+    only: str | None, got: tuple[str, ...], beside: Callable[[tuple[str, ...]], tuple[str, ...]]
+) -> tuple[str, ...]:
+    """The board's rows with the traded lines' figure `beside` reads, except for a month-end form
+    of the four, whose rows say why they have none: the desk's traded decisions are daily ones."""
+    if only is not None and only.endswith(AT_MONTH_ENDS_TAIL):
+        return (*got, f"{only}: {NOT_TRADED}")
+    return beside(got)
+
+
 if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> | --names]`
     if sys.argv[1:] == ["--names"]:  #: judges nothing: how many names, then one a line
         every = askable()
@@ -745,20 +754,19 @@ if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> |
         sys.exit(0)
     try:
         data = Path(os.environ["KESTREL2_DATA"])
+        reader = history_bars.reader(data)
+        only = sys.argv[1] if len(sys.argv) > 1 else None
         got = command(
-            history_bars.reader(data),
+            reader,
             date.today(),
             store=Store(data / "judge_kept"),
-            only=sys.argv[1] if len(sys.argv) > 1 else None,
+            only=only,
             keep=data,
         )
         from lab import judge_traded  #: it reads this board, so it is read when told
 
         pounds = partial(history_bars.pounds, data)
-        if not (len(sys.argv) > 1 and sys.argv[1].endswith(AT_MONTH_ENDS_TAIL)):
-            got = judge_traded.beside(
-                got, history_bars.reader(data), pounds
-            )  #: reads daily decisions
+        got = beside_traded(only, got, partial(judge_traded.beside, door=reader, pounds=pounds))
     except Refused as why:
         sys.exit(f"refused: {why}")
     sys.stdout.write(chr(10).join(got) + chr(10))

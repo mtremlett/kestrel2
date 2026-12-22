@@ -28,6 +28,7 @@ from lab import (
     judge_rung_luck,
     judge_rung_walk,
     judge_strategies,
+    judge_walk,
 )
 from lab import judge_board as jb
 from lab.judge_holdings import Holdings
@@ -485,21 +486,37 @@ def test_a_month_end_form_is_costed_lucked_and_crashed_on_its_own_month_end_hold
         return True
 
     monkeypatch.setattr(judge_board_crash, "stands", record)
-    jb._asked(month, jb.BOARD_RUNGS[-1], closes, days)
+    jb._asked(month, next(r for r in jb.BOARD_RUNGS if r.name == "crash"), closes, days)
     held = judge_strategies.held("trend blend", closes, np.array(days, dtype="datetime64[D]"))
     assert np.array_equal(seen[0], held)
     assert not np.array_equal(seen[0], judge_strategies.held("trend blend", closes))
-    counted = {t.rule for t in jb._tried_with(month, ())}
-    assert {f"{n} at month ends" for n in judge_strategies.THE_FOUR} == counted
+    month_ends = {f"{n} at month ends" for n in judge_strategies.THE_FOUR}
+    for asked in (month, "trend blend", None):  #: each form and the whole board count both
+        assert {t.rule for t in jb._tried_with(asked, ())} == month_ends, asked
+    told: Callable[[tuple[str, ...]], tuple[str, ...]] = lambda rows: (*rows, "told")  # noqa: E731
+    assert jb.beside_traded(month, ("row",), told) == ("row", f"{month}: {jb.NOT_TRADED}")
+    assert jb.beside_traded("trend blend", ("row",), told) == ("row", "told")
 
 
 def test_a_month_end_form_is_walked_forward_on_its_own_month_end_holdings(
     built: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The walk rung reads a month-end name without refusing it for want of days."""
+    """The walk rung reads a month-end name on its month-end holdings, each step deciding on the
+    closes known so far with their own days, so a later close changes no earlier row."""
     closes = built.closes()
     days = tuple(DAYS[-len(closes) :])
     monkeypatch.setattr(judge_rung_walk, "OWN_YEARS", 1)
     monkeypatch.setattr(judge_rung_walk, "YEAR", len(closes) // 4)
+    rules: list[Callable[[NDArray[np.int64], int], NDArray[np.int64]]] = []
+    real = judge_walk.walk
+    monkeypatch.setattr(
+        judge_walk, "walk", lambda c, rule, *a: rules.append(rule) or real(c, rule, *a)
+    )
     month = Holdings("trend blend at month ends", closes, days)
-    assert judge_rung_walk.read(month, {"mark": 3.16})[1] == 3.16
+    figure, _ = judge_rung_walk.read(month, {"mark": 3.16})
+    n, dates = len(closes) // 2, np.array(days, dtype="datetime64[D]")
+    got = rules[0](closes[:n], 0)
+    assert np.array_equal(got, judge_strategies.held("trend blend", closes[:n], dates[:n]))
+    assert np.array_equal(got, judge_strategies.held("trend blend", closes, dates)[:n])
+    assert not np.array_equal(got, judge_strategies.held("trend blend", closes[:n]))
+    assert figure is not None
