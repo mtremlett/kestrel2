@@ -170,6 +170,38 @@ def test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one(
         tp._paper(tmp_path, MON).place(sales[0])
 
 
+@pytest.mark.parametrize("shut", [True, False])
+def test_a_pass_after_the_close_moves_the_stop_and_sends_no_part_filled_third_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, shut: bool
+) -> None:
+    """RB-371: a round begun before the close can reach its stop pass after it. Two of a third of
+    three are sold: the last is sent again only while the market trades; the stop moves always."""
+    monkeypatch.setattr(bar_rounds, "TRADED", (IITU,))
+    close = venues.hours("LSE", MON.date()).close
+    bought, today = FLAT_[-3].day, FLAT_[-1].day
+    up = (*FLAT_[:-1], Bar(today, *(Decimal(45),) * 4, VOLUME))
+    fills = [
+        Fill("1", ID, "IITU", 9, Decimal(40), bought),
+        Fill("2", f"{ID}-tp1-d{today:%Y%m%d}", "IITU", -2, Decimal(45), today),
+    ]
+    keep(tmp_path / book.LEDGER, [book.COLUMNS, *map(astuple, fills)])
+    keep(tmp_path / book.STOPS, [book.LEVELS, (f"{ID}-stop", Decimal(36))])
+    sold, moved = list[str](), list[str]()
+
+    def sent(_r: Path, _b: object, sale: Sale, *_: object, **__: object) -> book.Sent:
+        sold.append(sale.order_id)
+        return book.Sent(sale.order_id, sale.quantity, None, None)
+
+    monkeypatch.setattr(day_send, "_send", sent)
+    broker = Mock(restop=lambda symbol, *_: moved.append(symbol), report=lambda _: None)
+    broker.sides.return_value = [{"IITU": 7}, {}]
+    now = close - timedelta(seconds=10)
+    desk = replace(_desk(tmp_path, IITU=up)[0], clock=lambda: close if shut else now)
+    bar_rounds._stops(desk, broker, "LSE", now, [])
+    assert moved == ["IITU"]
+    assert len(sold) == (0 if shut else 1), sold
+
+
 AAA, BBB, CCC = (Line(s, "LSE", "GBP", 1) for s in ("AAA", "BBB", "CCC"))
 ISF = next(line for line in LINES if line.symbol == "ISF")
 LEVEL = tuple(Bar(b.day, *(Decimal(40),) * 4, VOLUME) for b in DIP)  #: held through, no signal
