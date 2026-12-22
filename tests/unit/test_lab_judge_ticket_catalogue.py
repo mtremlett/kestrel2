@@ -52,7 +52,7 @@ from pathlib import Path
 from lab import judge_fresh, judge_path, judge_ticket, promotion
 home, name, plan = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 (one,) = promotion.graduates(plan, home)
-after = judge_path.PLANTED_NIGHT
+after = judge_path.DRAWN_NIGHT
 door = judge_fresh.reader(home, after)
 made = judge_ticket.make(one.strategy, door, home, Decimal("0.8"), now=after)
 print("MADE", len(made))
@@ -69,7 +69,7 @@ def planted(tmp_path_factory: pytest.TempPathFactory) -> Path:
     funds; each fund as traded is half its twin's price."""
     home = tmp_path_factory.mktemp("planted")
     rng = np.random.default_rng(1)
-    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.SPAN))
+    span = (judge_path.FIRST + timedelta(n) for n in range(judge_path.DRAWN_DAYS))
     days = [d for d in span if d.weekday() < 5]
     with bars.writing(home / bars.LIVE) as opened:
         for i, fund in enumerate(jb.funds()):
@@ -120,7 +120,7 @@ def _no_ticket(home: Path, name: str) -> None:
     with pytest.raises(ValueError, match=name):
         promotion.graduates(_plan(name), home)
     with pytest.raises(ValueError, match=f"^{name}: no paper ticket, its newest answer from"):
-        judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.PLANTED_NIGHT)
+        judge_ticket.make(name, history_bars.reader(home), home, FX, now=judge_path.DRAWN_NIGHT)
     assert not (home / judge_ticket.TICKETS).exists()
 
 
@@ -163,7 +163,7 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     answered(planted, EDGE)
     root = planted / ROOT
     root.mkdir()
-    night = judge_path.PLANTED_NIGHT
+    night = judge_path.DRAWN_NIGHT
     door = judge_fresh.reader(planted, night)
     rates = {"GBP": Decimal(1), "USD": FX}
     book.record_rates(root, door(jb.funds()[0])[-1].day, rates)
@@ -230,7 +230,7 @@ def test_a_passed_rule_whose_two_prices_end_on_different_days_gets_no_ticket(
         return door(line)[:-1] if line.symbol.endswith(TAG) else door(line)
 
     with pytest.raises(ValueError, match=f"{EDGE}: no paper ticket, .* another day"):
-        judge_ticket.make(EDGE, behind, planted, FX, now=judge_path.PLANTED_NIGHT)
+        judge_ticket.make(EDGE, behind, planted, FX, now=judge_path.DRAWN_NIGHT)
 
 
 def test_every_rule_the_board_can_be_asked_may_be_named_in_the_plan_and_no_other() -> None:
