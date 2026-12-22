@@ -21,6 +21,7 @@ from lab import judge_book, judge_market
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
+from lab.judge_rung_survival import MIN_GAIN
 from lab.worlds import SIDE_SWING, SWING, YEAR, Plant, StrategyMarket, World, strategy_market
 
 MARKET_MARKS = (
@@ -78,12 +79,23 @@ def judged(sm: StrategyMarket, join: int) -> judge_market.Read | judge_market.No
     return judge_market.read(judge_book.Book((), sm.book[f:]), sm.market[f:], lines)
 
 
-def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
-    """The market rung on a read: what is left after the market's share and after the lines held
-    equally each stands `left` errors above nothing; a read that cannot be made is a refusal."""
+def apart(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
+    """What is left after the market's share is sure and is worth having: `left` errors above
+    nothing, and at least `MIN_GAIN` a year of the account (22 Dec: a ride's surest leftover was a
+    sixth of a hundredth a year). A read that cannot be made is a refusal."""
     return (
         isinstance(got, judge_market.Read)
         and got.after_market_errors >= marks["left"]
+        and got.after_market * YEAR >= MIN_GAIN
+    )
+
+
+def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
+    """The market rung on a read: what is left after the market's share stands `apart`, and after
+    the lines held equally stands `left` errors above nothing."""
+    return (
+        apart(got, marks)
+        and isinstance(got, judge_market.Read)
         and got.after_lines_errors >= marks["left"]
     )
 
@@ -137,14 +149,11 @@ def past_one(
     book: judge_book.Book, closes: NDArray[np.int64], fund: int, marks: dict[str, float]
 ) -> bool:
     """A strategy of one fund: what is left after the market's share, and again after its share of
-    the fund it trades (the same figure when that is the market), each stands at the mark."""
+    the fund it trades (the same figure when that is the market), each stands `apart`."""
     over, own = _over(closes), judge_book.Book((), book.returns[1:])
     line = [judge_market.Line(over[:, fund], 0, len(over) - 1)]
     reads = [judge_market.read(own, over[:, k], line) for k in sorted({0, fund})]
-    return all(
-        isinstance(got, judge_market.Read) and got.after_market_errors >= marks["left"]
-        for got in reads
-    )
+    return all(apart(got, marks) for got in reads)
 
 
 @dataclass(frozen=True, kw_only=True)

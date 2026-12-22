@@ -84,3 +84,17 @@ def test_a_leveraged_line_is_read_against_its_plain_index_at_the_same_risk() -> 
     assert capped, "the plain funds capped at full size let three times the rise in"
     assert not _paper(ride, grid, [2, 3], {3: 1})
     assert _paper(ride + gain, grid, [2, 3], {3: 1})
+
+
+def test_a_ride_whose_leftover_is_sure_but_tiny_is_refused_and_a_yearly_two_hundredths_stands() -> (
+    None
+):
+    """A book at half the shares with 0.16% a year beside it and next to no swing of its own, as
+    the surest of 200 planted rides had (seed 185): sure by its errors, worth nothing, refused.
+    The same book with 2% a year beside it stands."""
+    over, closes = _funds(0.0003, 0.0012)
+    quiet = np.random.default_rng(185).normal(0.0, 0.00001, len(over))
+    for traded in ([0], [1]):  #: the shares themselves, and gold past its own share
+        ride = 0.5 * over[:, traded].mean(axis=1) + quiet
+        assert not _paper(ride + 0.0016 / 252, closes, traded), traded
+        assert _paper(ride + 0.02 / 252, closes, traded), traded
