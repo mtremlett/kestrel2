@@ -217,6 +217,10 @@ CARD_BLOCKS: Mapping[str, Spot] = {
         lambda n, slow: Pattern(max(n, slow), lambda bars: not _over(n, slow, bars), True),
         {"n": _ANY, "slow": DAYS_RANGE},
     ),
+    #: a close under its `n`-bar plain average, as a filter (T5-5b)
+    "close_under_average": Spot(
+        Kind.FILTER, lambda n: Pattern(n, partial(_over, n, 1)), {"n": DAYS_RANGE}
+    ),
     "bar_or_later": Spot(Kind.FILTER, BarOrLater, {"n": _ANY}),
     #: the old code's CCI over its exponential average (g411)
     "house_cci_over": Spot(Kind.ENTRY, HouseCci, {"n": DAYS_RANGE, "level": _ANY}),
