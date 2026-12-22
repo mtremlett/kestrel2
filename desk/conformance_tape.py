@@ -147,6 +147,27 @@ def streaks(root: Path) -> dict[str, Streak]:
     return kept
 
 
+def _clean(said: str) -> bool:
+    """Whether a ledger line is a run that tried every step and finished with no fault."""
+    return (
+        " steps done on " in said
+        and " PART, " not in said
+        and not any(word in said for word in ("FAILED", "FAULT"))
+    )
+
+
+def last_clean(root: Path) -> datetime | None:
+    """THE ONE ANSWER: the moment of the newest run, in either market, that finished every step
+    clean, or None. A failed, part, barred, empty or stopped round is never one."""
+    path, newest = root / LEDGER, None
+    if path.exists():
+        with path.open(newline="", encoding="utf-8") as ledger:
+            for at, _market, said in islice(csv.reader(ledger), 1, None):
+                if _clean(said):
+                    newest = datetime.fromisoformat(at)
+    return newest
+
+
 def _after(was: Streak, market: str, when: datetime, said: str) -> Streak:
     """A market's streak after one more round of the ledger."""
     if said.startswith(NOTHING.format(market, "")[:-3]) and NOT_MADE not in said:
