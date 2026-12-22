@@ -506,8 +506,7 @@ def command(
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
-        kept = None if month_end else keep  #: no reader of kept answers knows a month-end form
-        board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=kept)
+        board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
         return (*board, f"{only}: {NOT_KEPT}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
@@ -691,13 +690,14 @@ def _told(
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
     With `keep`, each answer is kept once by its one writer, and each rung's figure beside its
-    mark by `judge_results`' own, a strategy with none yet keeping nothing."""
+    mark by `judge_results`' own, a strategy with none yet keeping nothing, nor a month-end form
+    of the four, which no reader of kept answers knows (`NOT_KEPT`)."""
     ladder = judge_counted.standing(keep)
     told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
     for name, one in told.items():
-        if keep is not None and one.final is not None:
+        if keep is not None and one.final is not None and not name.endswith(AT_MONTH_ENDS_TAIL):
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
             judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder)

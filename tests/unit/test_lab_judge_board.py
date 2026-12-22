@@ -455,7 +455,15 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         json.loads(kept[0])["strategy"] == "idle"
         and json.loads(kept[0])["rungs"]["costs"] == "fail"
     )
+    read: list[Path | None] = []
+
+    def standing(at: Path | None) -> judge_counted.Standing:
+        read.append(at)
+        return judge_counted.Standing("c" * 64)
+
+    monkeypatch.setattr(judge_counted, "standing", standing)
     month = jb.command(built.door, RUN, only="idle at month ends", keep=tmp_path)
+    assert read == [tmp_path], "the ladder's proof is read under the data folder all the same"
     assert month[-1] == f"idle at month ends: {jb.NOT_KEPT}"
     assert (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines() == kept
 
