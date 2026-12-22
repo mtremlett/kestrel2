@@ -79,32 +79,27 @@ def test_a_round_made_again_still_refuses_a_buy_under_its_venues_index_and_never
 def test_every_buyer_of_a_round_made_again_reads_the_index_it_is_handed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The desk's buy and the zoo's, with ISF only in the market handed beside the archive and
-    under its 200-day average, are refused naming it; sent nothing, never filled."""
+    """The zoo's buy, with ISF only in the market handed beside the archive and under its 200-day
+    average, is refused naming it, never filled (the desk's five name no index filter: his 18
+    Dec, tests/unit/test_trend.py)."""
     monkeypatch.setattr(intraday, "ZOO_DAILY", {"zoo_in": _In})
     monkeypatch.setattr(intraday, "zoo_lines", lambda: (A,))
     closes = [*[Decimal(20)] * 199, Decimal(10)]
     market = {"ISF": tuple(Bar(TUE, c, c, c, c, 1) for c in closes)}
     broker, sent, rates = Pretend(BARS, {}), list[book.Sent](), {"GBP": Decimal(1)}
     broker.open(TUE)
-    buy = [Decision("desk", "A", TUE, Action.BUY)]
-    due = {"A": A}
-    day._orders(
-        tmp_path, broker, ROOM, TUE, None, frozenset(), buy, due, BARS, rates, sent, None, market
-    )
     day_zoo._zoo(tmp_path, broker, TUE, None, {"A": A}, BARS, rates, sent, market)
-    assert [(s.order_id, s.filled) for s in sent] == [
-        ("20251111-desk-A", 0),
-        ("20251111-zoo_in-A", 0),
-    ]
-    assert all("ISF, the LSE index line, closed under" in str(s.reason) for s in sent)
+    ((zoo, filled, why),) = [(s.order_id, s.filled, str(s.reason)) for s in sent]
+    assert (zoo, filled) == ("20251111-zoo_in-A", 0)
+    assert "ISF, the LSE index line, closed under" in why
 
 
 def test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_and_still_sells(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """With ISF left out the round hands the buyers its empty market: the London buy is refused
-    naming ISF, the same line's sell goes; with ISF fresh the buy goes."""
+    """With ISF left out the round hands the buyers its empty market, which refuses a filtered buy
+    naming ISF; the same line's sell goes, and the five's buy is never refused for it (his 18
+    Dec); with ISF fresh nothing is refused."""
     seen: list[Mapping[str, Sequence[Bar]]] = []
 
     def trade(*_a: object, **kw: Any) -> tuple[()]:
@@ -127,11 +122,12 @@ def test_a_round_with_its_index_line_parked_refuses_its_buys_naming_the_index_an
     rates = {"GBP": Decimal(1)}
     day._orders(
         tmp_path, broker, ROOM, TUE, None, frozenset(), decided, {"A": A}, BARS, rates, sent, None,
-        seen[0],
     )  # fmt: skip
     sold, bought = sent
     assert sold.filled == 1
-    assert bought.filled == 0 and "ISF, the LSE index line, has no fresh bars" in str(bought.reason)
+    assert bought.filled == 0 and "A was sold this morning" in str(bought.reason)  #: never ISF
+    empty = trend.refusal("x", A, BARS[A], trend.by_symbol(BARS, seen[0]))
+    assert empty and "ISF, the LSE index line, has no fresh bars" in empty[0]
     assert seen[1]["ISF"] and trend.refusal("x", A, BARS[A], trend.by_symbol(BARS, seen[1])) is None
 
 

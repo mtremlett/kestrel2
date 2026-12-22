@@ -387,7 +387,7 @@ class SpecRule:
             allowed = self._filter.see(bar, holding)
             for block in self._filters:
                 allowed = block.see(bar, holding) and allowed
-        return not leave if holding else entry and allowed
+        return not leave if holding else entry and allowed and self._stop.ready
 
 
 def made(spec: Spec) -> type[Rule]:
