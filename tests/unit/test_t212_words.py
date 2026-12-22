@@ -17,7 +17,7 @@ from desk.t212_kept import packed, unpacked
 from desk.t212_one import Mind, One, Seen, decide
 from desk.t212_seen import Pending
 from desk.t212_track import Holding, Plan
-from desk.t212_words import aged, gone, message, row, tables
+from desk.t212_words import HIS_CHOICE, aged, gone, message, row, tables
 
 LINE = Line("TST", "LSE", "GBP", 3)
 D = Decimal
@@ -73,12 +73,13 @@ def test_what_did_not_reach_him_comes_below_what_is_true_now_with_its_own_time()
     assert said[3].endswith("09:00 UK: AT ITS STOP: £97.00, with the price £96.00.")
 
 
-def test_a_stop_nearer_than_a_normal_dip_is_a_fact_with_the_pounds_at_the_wider_one() -> None:
+def test_a_stop_nearer_than_a_normal_dip_is_a_fact_and_no_advice() -> None:
     one = _told("103.5", ((D(102), D(10)),), dip=D("0.1"), limits=((D(120), D(5)),))
     said = message(one, ("", "Price 3 min old."))
     assert "NOTHING to do" in said and "SET" not in said
     assert "Your own stop: £102.00 on 10 shares; a sale at £120.00 on 5 shares." in said
-    assert "At £97.00 an ordinary dip would not, with £50.00 more at risk." in said
+    assert said.endswith(f"dip of 10.0%: an ordinary dip would reach it. {HIS_CHOICE}")
+    assert "at risk" not in said  #: no other level, and no pounds
 
 
 def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -> None:

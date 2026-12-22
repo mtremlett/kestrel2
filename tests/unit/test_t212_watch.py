@@ -34,6 +34,7 @@ from desk.t212_watch import (
     watch,
     zones,
 )
+from desk.t212_words import HIS_CHOICE
 
 ISIN = "GB00BH4HKS39"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
@@ -438,9 +439,10 @@ def test_no_other_place_words_an_instruction() -> None:
     files = sorted(Path(t212_watch.__file__).parent.glob("t212*.py"))
     assert len(files) >= 7
     for path in files:
-        alone = ("Kind", "utter", "_part") if path.name == "t212_one.py" else ()
+        alone = ("Kind", "utter", "_uttered", "_part") if path.name == "t212_one.py" else ()
         for words in _spoken(ast.parse(path.read_text(encoding="utf-8")), alone):
-            assert " " not in words or not ORDERS.search(words), f"{path.name}: {words}"
+            if " " in words and words != HIS_CHOICE:  #: his choice of stop, told as one: no order
+                assert not ORDERS.search(words), f"{path.name}: {words}"
     for words in ("SELL all 5 now", "raise yours from", "set one at", "sell a third"):
         assert ORDERS.search(words)  #: the words of the old eight places
 
