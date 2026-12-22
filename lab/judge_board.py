@@ -755,7 +755,10 @@ if __name__ == "__main__":  #: the command: `python -m lab.judge_board [<name> |
         from lab import judge_traded  #: it reads this board, so it is read when told
 
         pounds = partial(history_bars.pounds, data)
-        got = judge_traded.beside(got, history_bars.reader(data), pounds)
+        if not (len(sys.argv) > 1 and sys.argv[1].endswith(AT_MONTH_ENDS_TAIL)):
+            got = judge_traded.beside(
+                got, history_bars.reader(data), pounds
+            )  #: reads daily decisions
     except Refused as why:
         sys.exit(f"refused: {why}")
     sys.stdout.write(chr(10).join(got) + chr(10))
