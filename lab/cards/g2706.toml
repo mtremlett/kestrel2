@@ -1,0 +1,28 @@
+card = "calendar/g2706-payday-15th-spy.md"
+card_sha256 = "9df83f85e29dc8c3bd18342dc79b8f96fdf119b2d288b543dc33fb09a31e93de"
+variant = "our form of payday: a shut 15th is the session before; no trade in September 2001, when that one was shut without warning, which helps it: the next session, the 17th, fell about 5%; idle money is read against SHY, where the card pays none"
+tried = ["the turn of the month alone", "the Fed's meetings alone", "option expiry week alone", "all four", "all four over the 200-day average"] # what the same page shows beside it
+lines = ["SPY"]
+when = { window = { anchor = "after_the_15th", from = -1, to = 1 } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the card's (a) and (b): a Saturday, then a Tuesday
+from = "2025-03-03"
+to = "2025-04-30"
+trades = ["2025-03-14", "2025-03-17", "2025-04-15", "2025-04-16"]
+
+[[cases]] # the card's (c): the first month, its 15th a holiday
+from = "1993-01-29"
+to = "1993-03-01"
+trades = ["1993-02-12", "1993-02-16"]
+
+[[cases]] # the card's (d): a Thursday
+from = "2023-06-01"
+to = "2023-06-30"
+trades = ["2023-06-15", "2023-06-16"]
+
+[[cases]] # ours: the close it would buy at was not held, and the next is the one it sells at
+from = "2001-09-04"
+to = "2001-09-28"
+trades = []
