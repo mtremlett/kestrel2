@@ -43,6 +43,7 @@ class Want(NamedTuple):
     line: Line
     frame: str  #: 'roll' asks nothing: it builds the 1h, 4h and weeklies
     since: date | None  #: the first day to ask
+    back: bool = False  #: asked back to its source's depth: a turn of its own, kept apart
 
 
 @dataclass(frozen=True)
@@ -133,15 +134,16 @@ def owed(
         last = reach(got, due[key[0]])
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
         reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
-        wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
-        for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
+        frames = {s: s if d == reach_of[s] else "roll" for s, (d, _) in deep.items()}
+        wants = {(3, d, frames[s], d, frames[s] != "roll") for s, (d, _) in deep.items()}
+        newest = [(*one, 0) for one in _owes(got)]
+        for kind, day, frame, since, back in newest + list(wants) if key in given.known else ():
             name = "/".join(key)
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, f"{name}/{frame}"))
-            asked = notes["asked"].get(f"{name}/{frame}") == f"to {last}"
+            asked = notes["asked"].get(f"{name}/{frame}{'/back' * back}") == f"to {last}"
             if not rest and not asked and (frame == "roll" or day < last):
-                out.append(
-                    ((tier, kind, -day.toordinal(), key[1]), Want(given.known[key], frame, since))
-                )
+                want = Want(given.known[key], frame, since, bool(back))
+                out.append(((tier, kind, -day.toordinal(), key[1]), want))
     return [want for _, want in sorted(out, key=lambda x: x[0])]
 
 
@@ -241,6 +243,12 @@ class Batch:
     spared: bool = False  #: the archive turned an ask away: it is asked no more this batch
     archived: set[tuple[Line, str]] = field(default_factory=set)  #: asked of the archive
     cells: dict[Any, dict[str, Any]] = field(default_factory=dict)
+    backs: set[tuple[Line, str]] = field(default_factory=set)  #: asked back to their depth
+
+    def planned(self, asks: Sequence[Page], wants: Sequence[Want]) -> None:
+        """The pages to be answered, by cell, and the cells asked back to their depth."""
+        self.sent.update(a.cell for a in asks)
+        self.backs |= {(w.line, w.frame) for w in wants if w.back}
 
     def late(self) -> bool:
         """The batch has ended (a slow write) or is out of its time."""
@@ -352,7 +360,8 @@ class Batch:
                 self.from_archive(page)
         if t["done"] == self.sent[cell]:
             name = f"{line.venue}/{line.symbol}/{cell.span}"
-            self.notes["asked"][name] = f"to {self.last[line.venue, line.symbol]}"
+            for mark in (name, f"{name}/back")[: 1 + ((line, cell.span) in self.backs)]:
+                self.notes["asked"][mark] = f"to {self.last[line.venue, line.symbol]}"
             if not t["bars"]:
                 _note(self.notes, "quiet", name, t["why"], self.now)
 
@@ -401,7 +410,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     row |= {"at": now.isoformat(), "store": True, "small": small, "pages": len(asks)}
     last = {key: reach(got, due[key[0]]) for key, got in seen.items()}
     b = Batch(given, home, now, notes, row, units, last, until)
-    b.sent.update(a.cell for a in asks)
+    b.planned(asks, asked)
     try:
         given.fetch(asks, b.answer, open_, b.late)
         b.roll(wants)
