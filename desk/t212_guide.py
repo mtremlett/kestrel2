@@ -283,7 +283,8 @@ def _half(g: Guide) -> str:
 
 
 def _room(g: Guide) -> str:
-    """The nearest level that is not too tight, and what moving his stop there risks."""
+    """The nearest level that is not too tight, and the pounds moving his stop there risks: every
+    price here is in pounds, a GBX line's too (t212_track.PER_UNIT); `shown` alone writes pence."""
     more = (g.memory.stop - g.memory.fair) * (g.held.shares - g.bare)
     return (
         "an ordinary dip would sell it; one normal dip under is"

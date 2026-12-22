@@ -108,6 +108,10 @@ def test_a_stop_nearer_than_one_normal_dip_is_too_tight_and_no_stop_is_unprotect
     tight = _guide("100", calm, _stop("96.5"))
     words = said(tight)[f"{LINE.isin} tight 96.5"]
     assert "TOO TIGHT" in words and "3.5% under the price" in words and "£84.00" in words
+    assert "£125 more at risk" in words  #: ten shares, 96.50 to 84.00
+    pence = said(_guide("100", calm, _stop("96.5"), held=replace(HELD, unit="GBX")))
+    told = pence[f"{LINE.isin} tight 96.5"]  #: the same pounds, its levels alone told in pence
+    assert "your stop 9,650.00p" in told and "8,400.00p, £125 more at risk" in told
     wide = _guide("100", calm, _stop("84"))
     assert not wide.tight and said(wide) == {}
     assert not _guide("90", calm, _stop("84"), wide.memory).tight  #: the price fell to it, no fault
