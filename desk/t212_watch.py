@@ -42,7 +42,10 @@ SPAN_STALE = timedelta(days=4)  #: a span whose newest bar is older is stale: a 
 BARS_BACK = (
     2000  #: bars of a span read back, enough for both indicators across weekends and holidays
 )
-MINUTE, MINUTES_BACK = "1m", timedelta(days=60)  #: read back for a price's age and a normal dip
+MINUTE, MINUTES_BACK = (
+    "1m",
+    timedelta(days=7),
+)  #: read back for a price's age: a long weekend passes
 UNREAD = (LookupError, OSError, sqlite3.Error)  #: a store that has no bars, or is locked
 LOOKS_FAILED, FAILS_TOLD = "watch_failing.csv", 3  #: looks failed in a row before he is told
 WATCH_HOME = "t212_watch"  #: under the data folder: the delivery record and the last state
@@ -220,7 +223,7 @@ def _kept(path: Path) -> dict[str, Any]:
             return before
         with path.open(encoding="utf-8", newline="") as rows:
             return {key: json.loads(value) for key, value in csv.reader(rows)}
-    except (ValueError, csv.Error) as err:  # reason: said here, and he is told every state again
+    except (OSError, ValueError, csv.Error) as err:  # reason: said here, and told anew
         sys.stdout.write(f"{path.name} not read, begun again: {err}\n")
         return {}
 
@@ -269,15 +272,16 @@ def begun(folder: Path, post: messenger.Post, at: datetime) -> None:
     """A look counts as failed until it ends well, so one killed at its time limit counts too: after
     FAILS_TOLD in a row he is told, once an hour, that no signal comes: silence is never calm."""
     was = _kept(folder / LOOKS_FAILED)
-    count = int(was.get("count", 0))
+    count, since = int(was.get("count", 0)), str(was.get("since") or at.isoformat())
     why = str(was.get("why", "")) or "it did not end"
-    _keep(folder / LOOKS_FAILED, {"count": count + 1, "why": "", "back": was.get("back", False)})
+    now = {"count": count + 1, "since": since, "why": "", "back": was.get("back", False)}
+    _keep(folder / LOOKS_FAILED, now)
     if count >= FAILS_TOLD:
         words = (
             f"T212 WATCH FAILED {count} looks running, so NO signal is reaching you: watch your"
             f" stops in the app. The last one: {why}"
         )
-        name = f"t212 watch failed {at:%Y%m%d%H}"
+        name = f"t212 watch failed since {since}, {at:%Y%m%d%H}"  #: each run of failures its own
         tell(folder, [("watch failed", name, words)], post, at)
 
 
