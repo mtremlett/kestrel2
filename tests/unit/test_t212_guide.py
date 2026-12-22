@@ -123,6 +123,10 @@ def test_a_split_trading_212_has_made_in_his_account_is_seen_by_its_shares_and_c
     five_for_four = replace(HELD, shares=Decimal(8), cost=Decimal("112.5"))
     got = _guide("125", _gapped("125", "125"), was=before, held=five_for_four)
     assert got.doubt and got.gap is None and not got.sell
+    for shares, cost, since in (("9", "100", TODAY), ("9.2", "97.83", HELD.since)):
+        anew = replace(HELD, shares=Decimal(shares), cost=Decimal(cost), since=since)
+        got = _guide("100", _sessions(), was=before, held=anew)
+        assert not got.doubt  #: the same pounds bought anew, or part sold and part bought
     sold = _guide("125", _gapped("125", "125"), was=before, held=replace(HELD, shares=Decimal(8)))
     assert not sold.doubt and sold.gap is not None  #: a sale leaves the cost as it was
 
@@ -166,7 +170,7 @@ def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -
     broke = [*_gapped(), _at(date(2026, 12, 22), time(8), "100", "100", "100", "100")]
     later = _guide("92", broke, _stop("80"), first.memory, at=AT + timedelta(days=1))
     assert later.gap is None and later.hit and not later.tight  #: the gap's day broke off at once
-    assert _guide("9.2", stops=_stop("8"), was=first.memory).memory.told == 0  #: ten to one
+    assert _guide("9.2", stops=_stop("8"), was=first.memory).hit is False  #: ten to one: in doubt
     turned = replace(LINE, splits=frozenset({(date(2026, 12, 22), Decimal("0.1"))}))
     day = _at(date(2026, 12, 22), time(8), "9.2", "9.2", "9.2", "9.2")
     next_day = AT + timedelta(days=1)
@@ -174,7 +178,7 @@ def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -
         HELD, Decimal("9.2"), turned, [*_gapped(), day], _stop("8"), None, first.memory, next_day
     ).memory
     assert split.told == 0 and split.fair < 10 and not split.doubt  #: no level of the old unit
-    assert _guide("1000", stops=_stop("8"), was=first.memory).memory.told == 0  #: one for ten
+    assert _guide("1000", stops=_stop("8"), was=first.memory).aim is None  #: one for ten
     dipped = guide(
         HELD, Decimal(102), LINE, _gapped(), _stop("92.4"), Decimal(103), first.memory, AT
     )
@@ -183,6 +187,14 @@ def test_the_trail_outlives_the_bars_that_showed_its_gap_and_a_split_ends_it() -
     assert _guide("100", calmer, was=first.memory).memory.told == first.memory.told  #: no new high
     creep = _guide("108", _gapped(high="110.9"), _stop("92.4"), first.memory).memory
     assert not _guide("92.6", _gapped(high="110.9"), _stop("92.4"), creep).hit  #: as told, 92.40
+
+
+def test_a_doubt_mutes_the_trail_and_does_not_forget_it() -> None:
+    first = _guide(stops=_stop("80"))
+    odd = _guide("160", stops=_stop("80"), was=first.memory, at=AT.replace(minute=3))
+    assert odd.doubt and not odd.hit and odd.aim is None and odd.crossed is None
+    after = _guide("91", stops=_stop("80"), was=odd.memory, at=AT.replace(minute=6))
+    assert not after.doubt and after.hit and not after.tight  #: 92.40 stands as he was told it
 
 
 def test_half_is_asked_for_once_a_gap_whatever_he_buys_back_or_the_price_does() -> None:
