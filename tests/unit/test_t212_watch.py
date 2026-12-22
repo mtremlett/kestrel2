@@ -4,17 +4,36 @@ it holds (his 20 Dec)."""
 
 from __future__ import annotations
 
+import csv
 import json
-from collections.abc import Mapping, Sequence
-from datetime import UTC, date, datetime, timedelta
+import sqlite3
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import messenger
+import pytest
+
+from desk import bars, messenger, venues
+from desk.book_parts import keep
 from desk.lines import Line
+from desk.spans import Timed
 from desk.store import Bar
-from desk.t212 import KEY_FILE, Client, Side, keys
-from desk.t212_watch import Priced, cci_of, rsi_of, watch, zones
+from desk.t212 import KEY_FILE, Client, Refused, Side, keys
+from desk.t212_watch import (
+    Priced,
+    Reader,
+    begun,
+    cci_of,
+    ended,
+    failed,
+    orders_readable,
+    rsi_of,
+    store_bars,
+    tell,
+    watch,
+    zones,
+)
 
 ISIN = "IE00BK5BR626"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
@@ -47,8 +66,39 @@ def test_rsi_and_cci_read_their_known_answers_and_name_the_zone_past_each_line()
     assert zones(wavy) == {}
 
 
-def _client(shares: int, price: int) -> Client:
+def _minutes(at: datetime, opened: int = 100, high: int = 100) -> list[Timed]:
+    """Twenty sessions of one-minute bars about 100 with a normal dip of 10%, then the look's own
+    day from its open, the newest bar two minutes old."""
+
+    def bar(day: date, clock: time, o: int, h: int, low: int) -> Timed:
+        start, dear = datetime.combine(day, clock, UTC), Decimal(o)
+        return Timed("1m", start, dear, Decimal(h), Decimal(low), dear, 100)
+
+    out = []
+    for day in venues.sessions("LSE", TODAY - timedelta(days=28), TODAY - timedelta(days=1)):
+        out += [bar(day, time(8), 100, 100, 99), bar(day, time(9), 100, 100, 90)]
+        out.append(bar(day, time(16, 29), 100, 100, 100))
+    if at.time() >= time(8):
+        out.append(bar(TODAY, time(8), opened, high, opened))
+        out.append(bar(TODAY, (at - timedelta(minutes=2)).time(), opened, opened, opened))
+    return out
+
+
+def _fresh(read: Reader, at: datetime, opened: int = 100, high: int = 100) -> Reader:
+    """The reader given, with one-minute bars up to the look."""
+    return lambda line, stored: (
+        _minutes(at, opened, high) if stored == "1m" else read(line, stored)
+    )
+
+
+def _client(shares: int, price: float, stop: int | None = 1, covers: int | None = None) -> Client:
+    """His account: a holding, and a pending stop on all of it unless said (None: no stop; a
+    stop at 0: his orders are refused)."""
+    pending = [
+        {"ticker": "TSTl_EQ", "type": "STOP", "quantity": -(covers or 100), "stopPrice": stop}
+    ]
     answers = {
+        "/equity/orders": pending if stop else [],
         "/equity/metadata/instruments": [
             {"ticker": "TSTl_EQ", "isin": ISIN, "currencyCode": "GBP"}
         ],
@@ -64,7 +114,10 @@ def _client(shares: int, price: int) -> Client:
     }
 
     def wire(address: str, _headers: Mapping[str, str]) -> bytes:
-        return json.dumps(answers[address.removeprefix(Side.LIVE.value)]).encode()
+        path = address.removeprefix(Side.LIVE.value)
+        if stop == 0 and path == "/equity/orders":
+            raise Refused("Trading 212 answered 403 to /equity/orders")
+        return json.dumps(answers[path]).encode()
 
     env = {f"TRADING212_LIVE_API_{part}": "fake" for part in ("KEY", "SECRET")}
     return Client(Side.LIVE, env, wire)
@@ -90,7 +143,7 @@ def test_each_new_state_is_told_once_and_again_only_after_it_has_cleared(tmp_pat
             tmp_path,
             _client(shares, price),
             {ISIN: LINE},
-            read,
+            _fresh(read, AT + timedelta(minutes=minute)),
             lambda _l: calm,
             post,
             AT + timedelta(minutes=minute),
@@ -115,7 +168,8 @@ def test_each_new_state_is_told_once_and_again_only_after_it_has_cleared(tmp_pat
     assert len(look(15, 100, 40)) == 2  #: a new crossing, told again
     del spans["15m"]
     tp = look(15, 113, 42)
-    assert tp == ["T212 TP3: TST £113.00: AT TP3: sell all"], tp
+    assert len(tp) == 1 and tp[0].startswith("T212 TP3: TST £113.00: AT TP3: sell all\nPrice"), tp
+    assert "newest dated price £100.00 at Mon 21 Dec 10:40 UK, 2 min old." in tp[0]
     assert look(0, 100, 45) == ["T212 FILL: TST no longer held"]
 
 
@@ -128,7 +182,7 @@ def test_a_refused_telegram_is_told_again_at_the_next_look(tmp_path: Path) -> No
         tmp_path,
         _client(10, 100),
         {ISIN: LINE},
-        lambda _l, _s: calm,
+        _fresh(lambda _l, _s: calm, AT),
         lambda _l: calm,
         refuses,
         AT,
@@ -144,7 +198,7 @@ def test_a_refused_telegram_is_told_again_at_the_next_look(tmp_path: Path) -> No
         tmp_path,
         _client(10, 100),
         {ISIN: LINE},
-        lambda _l, _s: calm,
+        _fresh(lambda _l, _s: calm, later),
         lambda _l: calm,
         post,
         later,
@@ -180,10 +234,11 @@ def test_a_holding_that_cannot_be_planned_is_still_told_as_a_fill_and_never_as_g
             post,
             AT + timedelta(minutes=minute),
         )
-    assert len(said) == 1 and said[0].startswith(
-        "T212 FILL: TST held 10.0000 sh at £100.00, now £100.00"
+    fill, unchecked = said
+    assert fill.startswith(
+        "PRICE AGE NOT KNOWN, T212 FILL: TST held 10.0000 sh at £100.00, now £100.00"
     )
-    assert "NOT PLANNED" in said[0]
+    assert "NOT PLANNED" in fill and "T212 STOP NOT CHECKED: TST" in unchecked
 
 
 def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path) -> None:
@@ -200,7 +255,238 @@ def test_a_span_unread_short_or_stale_is_told_never_read_as_calm(tmp_path: Path)
             raise LookupError("the store never held 1h bars")
         return calm[:5] if stored == "4h" else calm
 
-    watch(tmp_path, _client(10, 100), {ISIN: LINE}, read, lambda _l: calm, post, AT)
+    bars = _fresh(read, AT)
+    watch(tmp_path, _client(10, 100), {ISIN: LINE}, bars, lambda _l: calm, post, AT)
     data = sorted(s for s in said if s.startswith("T212 DATA"))
     assert [d.split(":")[1].split()[1] for d in data] == ["15m", "1d", "1h", "4h", "5m"], data
     assert "5 bars, 20 needed" in " ".join(data) and "never held" in " ".join(data)
+
+
+class Phone:
+    """His account looked at through a fake door: the messages of each look, by its minute."""
+
+    def __init__(self, home: Path, day: int = 21) -> None:
+        self.home, self.said, self.day = home, [""], day
+
+    def _post(self, text: str) -> int:
+        self.said.append(text)
+        return len(self.said)
+
+    def look(
+        self,
+        client: Client,
+        clock: time,
+        read: Reader | None = None,
+        daily: Callable[[Line], Sequence[Bar]] | None = None,
+    ) -> list[str]:
+        self.said = []
+        at = datetime.combine(date(2026, 12, self.day), clock, UTC)
+        calm = _bars([100, 101] * 30)
+        bars = read or _fresh(lambda _l, _s: calm, at)
+        watch(self.home, client, {ISIN: LINE}, bars, daily or (lambda _l: calm), self._post, at)
+        return self.said
+
+
+def _calm(_line: Line, _span: str) -> Sequence[Priced]:
+    return _bars([100, 101] * 30)
+
+
+def test_a_state_file_cut_short_or_a_locked_store_never_silences_the_watch(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    (tmp_path / "last.csv").write_text('{"IE00', encoding="utf-8")
+
+    def locked(_line: Line, _span: str) -> Sequence[Priced]:
+        raise sqlite3.OperationalError("database is locked")
+
+    told = phone.look(_client(10, 90, 80), time(10, 3), locked)
+    assert [t for t in told if "T212 STOP: TST £90.00" in t], told
+
+
+def test_a_watch_that_keeps_failing_says_so_once_an_hour(tmp_path: Path) -> None:
+    said: list[str] = []
+
+    def post(text: str) -> int:
+        said.append(text)
+        return len(said)
+
+    for minute in range(0, 48, 3):
+        begun(tmp_path, post, AT + timedelta(minutes=minute))
+        failed(tmp_path, "Trading 212 answered 401")
+        assert len(said) == (minute >= 9)  #: a failure or two are only tried again
+    assert "T212 WATCH FAILED 3 looks" in said[0] and said[0].endswith("answered 401")
+    begun(tmp_path, post, AT + timedelta(hours=1))
+    begun(tmp_path, post, AT + timedelta(hours=2))  #: the look before was killed: no reason kept
+    assert len(said) == 3 and said[2].endswith("it did not end")
+
+    def refuses(_text: str) -> int:
+        raise messenger.Undelivered("refused, 502")
+
+    ended(tmp_path, refuses, AT + timedelta(hours=2))
+    begun(tmp_path, post, AT + timedelta(hours=3))  #: no false alarm while the word is owed
+    ended(tmp_path, post, AT + timedelta(hours=3))
+    ended(tmp_path, post, AT + timedelta(hours=3))
+    assert len(said) == 4 and "T212 WATCH BACK" in said[3]
+    for minute in range(3, 15, 3):
+        begun(tmp_path, post, AT + timedelta(hours=3, minutes=minute))
+    assert len(said) == 5 and "T212 WATCH FAILED 3 looks" in said[4]
+    ended(tmp_path, post, AT + timedelta(hours=3, minutes=20))
+    for minute in range(23, 35, 3):  #: and again, within the hour of the last alarm
+        begun(tmp_path, post, AT + timedelta(hours=3, minutes=minute))
+    assert len(said) == 7 and "T212 WATCH FAILED 3 looks" in said[6]
+
+
+def test_the_minute_that_dates_a_price_is_read_from_the_store_itself(tmp_path: Path) -> None:
+    bar = Timed("1m", AT, *(Decimal(100),) * 4, 5)
+    with bars.writing(tmp_path / bars.LIVE) as round_:
+        round_.timed(LINE, "1m", [bar])
+    assert list(store_bars(tmp_path, LINE, "1m", AT + timedelta(minutes=2))) == [bar]
+
+
+def test_the_state_kept_in_the_old_form_is_read_so_no_fill_is_told_again(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    was = csv.reader((tmp_path / "last.csv").read_text(encoding="utf-8").splitlines())
+    old = {key: json.loads(value) for key, value in was}
+    (tmp_path / "last.json").write_text(json.dumps(old, indent=1), encoding="utf-8")
+    for kept in tmp_path.glob("last*.csv"):
+        kept.unlink()
+    assert phone.look(_client(10, 100, 80), time(10, 3)) == []
+
+
+def test_an_old_record_cut_short_is_begun_again(tmp_path: Path) -> None:
+    (tmp_path / "last.json").write_text('{"IE00', encoding="utf-8")
+    told = Phone(tmp_path).look(_client(10, 100, 80), time(10))
+    assert [t.split(":")[0] for t in told] == ["T212 FILL", "T212 DATA"]
+
+
+def _locked(_line: Line) -> Sequence[Bar]:
+    raise sqlite3.OperationalError("database is locked")
+
+
+def test_a_holding_whose_stop_cannot_be_checked_is_told_when_it_begins_and_when_it_ends(
+    tmp_path: Path,
+) -> None:
+    phone, account = Phone(tmp_path), _client(10, 100, 80)
+    phone.look(account, time(10))
+    under = _client(10, 90, 80)  #: under its stop, and the daily store locked: the look has failed
+    with pytest.raises(ValueError, match="daily bars of TST not read"):
+        phone.look(under, time(10, 3), daily=_locked)
+    (told,) = phone.said
+    assert told.startswith("T212 STOP NOT CHECKED: TST") and "locked" in told
+    with pytest.raises(ValueError, match="not read"):
+        phone.look(under, time(10, 6), daily=_locked)
+    assert phone.said == []
+    back = phone.look(under, time(10, 9))
+    assert any(t.startswith("T212 STOP CHECKED AGAIN: TST") for t in back), back
+    assert any("T212 STOP: TST £90.00" in t for t in back), back
+
+
+def test_a_holding_the_desk_has_no_plan_for_is_told_apart_and_is_no_failed_look(
+    tmp_path: Path,
+) -> None:
+    def none(_line: Line) -> Sequence[Bar]:
+        return []
+
+    phone = Phone(tmp_path)
+    told = phone.look(_client(10, 100, 80), time(10), daily=none)
+    assert [t.split(":")[0] for t in told] == ["T212 FILL", "T212 STOP NOT CHECKED"]
+
+
+def test_a_state_file_unreadable_hides_no_sale_and_one_not_replaced_repeats_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    (tmp_path / "last.csv").write_text('{"IE00', encoding="utf-8")
+    (told,) = phone.look(_client(0, 100), time(10, 3))
+    assert told == "T212 FILL: TST no longer held"
+
+    def held_open(path: Path, rows: Iterable[Sequence[object]]) -> None:
+        if path.name == "last.csv":
+            raise PermissionError("open in another program")
+        keep(path, rows)
+
+    monkeypatch.setattr("desk.t212_watch.keep", held_open)
+    assert len(phone.look(_client(10, 100, 80), time(10, 6))) == 1
+    assert phone.look(_client(10, 100, 80), time(10, 9)) == []
+
+
+def test_a_record_lost_whole_says_a_sale_may_have_gone_untold(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    for kept in tmp_path.glob("last*.csv"):
+        kept.write_text('{"IE00', encoding="utf-8")
+    told = phone.look(_client(0, 100), time(10, 3))
+    assert len(told) == 1 and "T212 DATA" in told[0] and "sold since" in told[0]
+    assert phone.look(_client(0, 100), time(10, 6)) == []
+
+
+def test_an_empty_account_kept_in_one_copy_alone_is_not_a_sale_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+
+    def held_open(path: Path, rows: Iterable[Sequence[object]]) -> None:
+        if path.name == "last.csv":
+            raise PermissionError("open in another program")
+        keep(path, rows)
+
+    monkeypatch.setattr("desk.t212_watch.keep", held_open)
+    assert phone.look(_client(0, 100), time(10, 3)) == ["T212 FILL: TST no longer held"]
+    assert phone.look(_client(0, 100), time(10, 6)) == []
+
+
+def test_a_locked_record_of_messages_ends_no_look_and_loses_no_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phone, waits = Phone(tmp_path), list[str]()
+
+    def locked(_root: Path, _now: datetime, name: str, _text: str, _post: messenger.Post) -> None:
+        waits.append(name)
+        raise sqlite3.OperationalError("database is locked")
+
+    with monkeypatch.context() as door:
+        door.setattr("desk.t212_watch.messenger.send", locked)
+        both = [("a", "a", "words"), ("b", "b", "words")]
+        assert tell(tmp_path, both, phone._post, AT) == (0, ["a", "b"])
+        assert waits == ["a"]  #: one wait on the lock, not one for each
+        keep(tmp_path / "watch_failing.csv", [("count", "9")])
+        begun(tmp_path, phone._post, AT)  #: neither the alarm nor its end stops a look
+        ended(tmp_path, phone._post, AT)
+        phone.look(_client(10, 100, 80), time(10, 15))
+    said = phone.look(_client(10, 100, 80), time(10, 18))
+    assert [t.split(":")[0] for t in said] == ["T212 FILL"]
+
+
+def test_a_stop_told_on_a_late_price_says_late_first(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    late = _fresh(_calm, AT - timedelta(minutes=12))
+    told = phone.look(_client(10, 90, 80), time(10), late)
+    stop = [t for t in told if "T212 STOP: " in t]
+    assert len(stop) == 1 and stop[0].startswith("LATE by 14 min, T212 STOP: TST £90.00"), told
+    assert "14 min old: LATE" in stop[0]
+
+
+def test_whether_his_orders_can_be_read_is_said_by_its_code_and_nothing_he_holds() -> None:
+    def said(answer: bytes | str) -> str:
+        def wire(_address: str, _headers: Mapping[str, str]) -> bytes:
+            if isinstance(answer, str):
+                raise Refused(answer)
+            return answer
+
+        client = _client(10, 100)
+        client._wire = wire
+        return orders_readable(client)
+
+    row = {"ticker": "TSTl_EQ", "type": "STOP", "quantity": -7, "stopPrice": 91}
+    assert said(json.dumps([row]).encode()) == said(b"[]") == "orders readable: yes, code 200"
+    assert said("Trading 212 answered 403 to /api/v0/equity/orders") == (
+        "orders readable: no, code 403"
+    )
+    assert said("Trading 212 unreachable at /x: timed out") == (
+        "orders readable: not known, no answer"
+    )
+    for odd in (b"<html>", json.dumps([{**row, "type": "NEW"}]).encode()):
+        assert said(odd).endswith("not in the shape the desk knows")

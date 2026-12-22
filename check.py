@@ -38,6 +38,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
+from lab.plan_cards import CARDS, rendered
+
 ROOT = Path(__file__).resolve().parent
 
 Step = tuple[str, list[str]]
@@ -84,8 +86,11 @@ def changed_tests(paths: list[str]) -> list[str]:
         prefix = PACKAGES.get(path.parent.as_posix()) if path.suffix == ".py" else None
         if path.parent.as_posix() == UNIT_DIR and path.name.startswith("test_"):
             files = [ROOT / path] if (ROOT / path).is_file() else []
-        elif plan_only([path.as_posix()]):  #: a doc's tests are the unit tests that read it
-            files = [f for f in sorted(unit.glob("test_*.py")) if path.name in f.read_text("utf-8")]
+        elif plan_only([path.as_posix()]) or path.is_relative_to(CARDS):
+            #: a doc's tests are the unit tests that read it: a card's, the plan's (lab/plan_cards)
+            plan = path.name == "PLAN.md" or path.is_relative_to(CARDS)
+            said = re.compile(r"PLAN\.md|plan_cards" if plan else re.escape(path.name))
+            files = [f for f in sorted(unit.glob("test_*.py")) if said.search(f.read_text("utf-8"))]
         else:
             files = sorted(unit.glob(f"{prefix}{path.stem}*.py")) if prefix else []
         found |= dict.fromkeys(f.relative_to(ROOT).as_posix() for f in files)
@@ -499,7 +504,7 @@ def scenes(command: list[str]) -> tuple[str, int, float]:
             print("  the scenes wrote no report: pytest did not run them")
             return "scenes", 1, time.monotonic() - started
         passed, total, wrong = judge(report)
-    match = PUBLISHED.search((ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"))
+    match = PUBLISHED.search(rendered(ROOT))
     published = (int(match[1]), int(match[2])) if match else None
     for line in wrong:
         print(f"  WRONG      {line}")

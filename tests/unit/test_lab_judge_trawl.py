@@ -21,7 +21,7 @@ from lab import (
     judge_trawl,
     judge_tries,
 )
-from lab.trawl_board import Winner
+from lab.judge_trawl import Winner
 
 TRIES = 100_000
 
@@ -48,6 +48,11 @@ def test_each_trawl_winner_is_judged_by_the_new_ladder_at_the_mark_its_own_tries
     assert [(g.line, g.mark, g.final.verdict) for g in got] == [
         ("ISF.LSE", bar, judge_final.Verdict.REFUSED)
     ]
+
+
+def test_a_missing_board_is_refused_by_name_never_read_as_no_winners(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="no trawl-winners.json"):
+        judge_trawl.winners(tmp_path)
 
 
 def test_a_trawl_winners_book_is_its_own_rule_on_its_own_lines_stored_prices() -> None:
