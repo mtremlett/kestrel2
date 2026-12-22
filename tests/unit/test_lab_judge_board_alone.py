@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import runpy
+import sys
 import time
 from datetime import date, timedelta
 from decimal import Decimal
@@ -12,7 +14,7 @@ import pytest
 
 from desk.lines import TAG
 from desk.store import Bar
-from lab import history_bars, judge, judge_kept
+from lab import history_bars, judge, judge_kept, judge_trial
 from lab import judge_board as jb
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR
@@ -79,17 +81,52 @@ def test_one_strategy_on_forty_lines_of_twenty_years_is_answered_within_two_minu
     assert took < 120, f"one strategy took {took:.0f}s from a fresh start, over two minutes"
 
 
-def test_the_boards_command_reads_a_sealed_door_and_opens_the_last_year_by_the_one_way_past_it(
+def test_the_last_year_is_opened_for_the_one_name_judged_and_for_no_other(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Any name is judged with its last year shut; asked to open it, the board goes to the one
-    function that writes it down first, and says its refusal."""
-    asked_for: list[dict[str, object]] = []
-    monkeypatch.setattr(history_bars, "reader", lambda _home, **how: asked_for.append(how))
-    for asked in ([], ["g1"]):
-        jb._door(tmp_path, asked)
-    assert asked_for == [{"sealed": True}] * 2
-    for asked in (["--open-last-year", "g1"], ["--open-last-year"]):
-        with pytest.raises(jb.Refused, match="the last year stays sealed"):
-            jb._door(tmp_path, asked)
+    """Any name is judged with its last year shut. Asked to open it, the command goes to the one
+    function that writes it down first, for the very name it then judges: opened for one and
+    judging another would spend the first one's only look on the second."""
+    how: list[dict[str, object]] = []
+    monkeypatch.setattr(history_bars, "reader", lambda _home, **given: how.append(given))
+    for asked, name in (([], None), (["g1"], "g1")):
+        assert jb._asked_for(asked) == (name, False)
+        jb._door(tmp_path, name, opened=False)
+    assert how == [{"sealed": True}] * 2
+    opened: list[str] = []
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, _at: opened.append(name))
+    only, look = jb._asked_for(["--open-last-year", "g1"])
+    jb._door(tmp_path, only, look)
+    assert only == "g1" and opened == ["g1"]
+    for wrong in (
+        ["--open-last-year", "g1", "g2"],
+        ["--open-last-year"],
+        ["g1", "g2"],
+        ["g1", "--open-last-year"],
+        ["--open-last-year", "--open-last-year"],
+    ):
+        with pytest.raises(jb.Refused, match="one name at a time"):
+            jb._asked_for(wrong)
+    assert opened == ["g1"]
+
+
+def test_a_year_not_earned_stays_sealed_and_says_so(tmp_path: Path) -> None:
+    """The board says the refusal of the one way past the seal, and nothing is written."""
+    with pytest.raises(jb.Refused, match="the last year stays sealed: g1"):
+        jb._door(tmp_path, "g1", opened=True)
     assert not list(tmp_path.rglob("*.json"))
+
+
+def test_the_command_told_two_names_opens_no_last_year_at_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command itself, run as typed: it stops before either name's one look is spent."""
+    opened: list[str] = []
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, _at: opened.append(name))
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["judge_board", "--open-last-year", "g1", "g2"])
+    monkeypatch.delitem(sys.modules, "lab.judge_board")
+    with pytest.raises(SystemExit) as ended:
+        runpy.run_module("lab.judge_board", run_name="__main__")
+    assert not opened, f"the last year was opened for {opened}"
+    assert "one name at a time" in str(ended.value)

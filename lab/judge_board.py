@@ -754,20 +754,31 @@ def beside_traded(
     return beside(got)
 
 
-def _door(data: Path, asked: Sequence[str]) -> Callable[[Line], Sequence[Bar]]:
-    """The command's prices: the last year sealed, but for `--open-last-year <name>`, the one look
-    at it a strategy the ladder passed is given, written down before a bar is read."""
-    if asked[:1] != [OPEN_LAST_YEAR]:
+OPEN_LAST_YEAR = "--open-last-year"
+
+
+def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
+    """The one name a command judges, None for the four, and whether its last year is to be opened:
+    the name opened is the name judged, so a second name, or none to open for, is refused."""
+    opened = argv[:1] == [OPEN_LAST_YEAR]
+    names = argv[1:] if opened else argv
+    if len(names) > 1 or (opened and not names) or any(name.startswith("--") for name in names):
+        raise Refused(f"one name at a time, {OPEN_LAST_YEAR} for that one alone, not {list(argv)}")
+    return (names[0] if names else None), opened
+
+
+def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequence[Bar]]:
+    """The command's prices: the last year sealed, but for the one look at it a strategy the ladder
+    passed is given, written down before a bar is read."""
+    if not opened:
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers
 
     try:
-        return judge_trial.open_last_year(data, asked[1], datetime.now(UTC))
-    except (IndexError, ValueError) as why:
+        return judge_trial.open_last_year(data, str(only), datetime.now(UTC))
+    except ValueError as why:
         raise Refused(f"the last year stays sealed: {why}") from why
 
-
-OPEN_LAST_YEAR = "--open-last-year"
 
 #: the command: `python -m lab.judge_board [<name> | --names | --open-last-year <name>]`
 if __name__ == "__main__":
@@ -777,8 +788,8 @@ if __name__ == "__main__":
         sys.exit(0)
     try:
         data = Path(os.environ["KESTREL2_DATA"])
-        reader = _door(data, sys.argv[1:])
-        only = sys.argv[-1] if len(sys.argv) > 1 else None
+        only, opened = _asked_for(sys.argv[1:])
+        reader = _door(data, only, opened)
         got = command(
             reader,
             date.today(),
