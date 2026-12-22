@@ -60,6 +60,7 @@ from desk import (
     rounds,
     running,
     running_notes,
+    running_say,
     supervisor,
     venues,
 )
@@ -544,6 +545,7 @@ def hourly(desk: Desk, now: datetime) -> None:
         return told + bar_rounds.zoo_hour(desk.root, now)  #: the zoo's hour, in this message alone
 
     messenger.hourly(desk.root, now, words, desk.post)
+    running_say.note_waiting(desk.root, now, "the hour's profit was not taken")
 
 
 def main(
