@@ -113,6 +113,48 @@ def test_costs_crash_and_chance_read_a_next_open_strategy_at_its_opens(
         judge_rung_chance.beaten(h)
 
 
+def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> None:
+    """The verdicts themselves, not the figures kept beside them: the crash cell at the strategy's
+    own opens and after its own warm-up, and both cells over its whole history, though it is judged
+    on a later part alone."""
+    days = judge_rates._days(25 * YEAR)
+    crash = judge_board_crash.named(days, 1)[0]
+    closes = np.column_stack([np.full(len(days), 10_000 + k) for k in range(2)]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    for buy in (10, 30, 50):  #: in and out three times inside the first crash
+        asked[crash.first + buy : crash.first + buy + 5, 0] = FULL * 9 // 10
+    dear = closes.copy()
+    for buy in (10, 30, 50):
+        dear[crash.first + buy + 1, 0] = 20_000  #: bought at an open twice its close
+    marks = {r.name: r for r in judge_board.BOARD_RUNGS}
+
+    every = slice(None)
+
+    def cell(rung: str, at: slice = every, **trades: Any) -> bool:
+        judge_strategies.register(NAME, closes[at], asked[at], **trades)
+        return judge_board._asked(NAME, marks[rung], closes[at], days[at])
+
+    assert cell("crash", warm=1) and not cell("crash", warm=1, how=How(fills=dear))
+    assert cell("crash", warm=crash.first) and not cell("crash", warm=crash.first + 1)
+    fell = closes.copy()
+    fell[crash.first + 12 :, 0] = 2500  #: three quarters lost in a night it held
+    whole = judge_strategies.Decided(fell, asked, warm=1, days=days)
+    later = slice(crash.last + 1, None)
+    assert cell("stress", later) and not cell("stress", later, whole=whole)
+    survived = judge_strategies.Decided(closes, asked, warm=1, days=days)
+    assert cell("crash", later, whole=survived) and not cell("crash", later, whole=whole)
+    judge_strategies.REGISTERED.clear()
+
+
+def test_a_decision_at_the_close_is_never_filled_at_that_days_open() -> None:
+    """It would buy at a price already gone when it decided."""
+    closes = np.full((5, 2), 10_000, dtype=np.int64)
+    with pytest.raises(ValueError, match="decided at a close"):
+        judge_strategies.register(
+            NAME, closes, np.zeros_like(closes), same_close=True, how=How(fills=closes)
+        )
+
+
 def test_a_crash_inside_a_strategys_own_warm_up_is_kept_as_untested() -> None:
     """On sessions holding every named crash the kept figure is a loss; with a warm-up that ends
     after the first of them there is no figure, as the board's own row says."""
