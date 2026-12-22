@@ -177,15 +177,16 @@ def test_a_refused_telegram_is_told_again_at_the_next_look(tmp_path: Path) -> No
         raise messenger.Undelivered("refused, 502")
 
     calm: Sequence[Bar] = _bars([100, 101] * 30)
-    watch(
-        tmp_path,
-        _client(10, 100),
-        {ISIN: LINE},
-        _fresh(lambda _l, _s: calm, AT),
-        lambda _l: calm,
-        refuses,
-        AT,
-    )
+    with pytest.raises(ValueError, match="not delivered"):  #: such a look has failed
+        watch(
+            tmp_path,
+            _client(10, 100),
+            {ISIN: LINE},
+            _fresh(lambda _l, _s: calm, AT),
+            lambda _l: calm,
+            refuses,
+            AT,
+        )
     said: list[str] = []
 
     def post(text: str) -> int:
@@ -202,7 +203,7 @@ def test_a_refused_telegram_is_told_again_at_the_next_look(tmp_path: Path) -> No
         post,
         later,
     )
-    assert len(said) == 1 and said[0].startswith("T212 FILL: TST held 10")
+    assert len(said) == 1 and "10:00 UK, T212 FILL: TST held 10" in said[0]
 
 
 def test_his_key_file_fills_only_the_names_the_environment_lacks(tmp_path: Path) -> None:
@@ -267,8 +268,12 @@ class Phone:
 
     def __init__(self, home: Path, day: int = 21) -> None:
         self.home, self.said, self.day = home, [""], day
+        self.out, self.tries = False, 0  #: Telegram is out, and how often it was asked
 
     def _post(self, text: str) -> int:
+        self.tries += 1
+        if self.out:
+            raise messenger.Undelivered("refused, 502")
         self.said.append(text)
         return len(self.said)
 
@@ -447,7 +452,7 @@ def test_the_state_kept_in_the_old_form_is_read_so_no_fill_is_told_again(tmp_pat
     phone = Phone(tmp_path)
     phone.look(_client(10, 100, 80), time(10))
     was = csv.reader((tmp_path / "last.csv").read_text(encoding="utf-8").splitlines())
-    old = {key: json.loads(value) for key, value in was}
+    old = {key: json.loads(value) for key, value in was if key}
     (tmp_path / "last.json").write_text(json.dumps(old, indent=1), encoding="utf-8")
     for kept in tmp_path.glob("last*.csv"):
         kept.unlink()
@@ -497,12 +502,12 @@ def test_a_locked_daily_store_still_tells_a_trailing_stop_that_is_hit(tmp_path: 
 def test_a_holding_the_desk_has_no_plan_for_is_told_apart_and_is_no_failed_look(
     tmp_path: Path,
 ) -> None:
-    def none(_line: Line) -> Sequence[Bar]:
-        return []
+    def never(_line: Line) -> Sequence[Bar]:
+        raise LookupError("the store never held daily bars for TST")
 
-    phone = Phone(tmp_path)
-    told = phone.look(_client(10, 100, 80), time(10), daily=none)
-    assert [t.split(":")[0] for t in told] == ["T212 FILL", "T212 STOP NOT CHECKED"]
+    for name, daily in (("none", lambda _l: list[Bar]()), ("never", never)):
+        told = Phone(tmp_path / name).look(_client(10, 100, 80), time(10), daily=daily)
+        assert [t.split(":")[0] for t in told] == ["T212 FILL", "T212 STOP NOT CHECKED"]
 
 
 def test_a_state_file_unreadable_hides_no_sale_and_one_not_replaced_repeats_nothing(
@@ -550,6 +555,61 @@ def test_an_empty_account_kept_in_one_copy_alone_is_not_a_sale_again(
     assert phone.look(_client(0, 100), time(10, 6)) == []
 
 
+def test_a_stop_touched_and_cleared_while_telegram_was_out_is_told_after_with_its_time(
+    tmp_path: Path,
+) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    phone.out = True
+    with pytest.raises(ValueError, match="1 message not delivered"):
+        phone.look(_client(10, 90, 80), time(10, 3))
+    with pytest.raises(ValueError, match="1 message not delivered"):
+        phone.look(_client(10, 100, 80), time(10, 6))  #: over its stop again, and still untold
+    phone.out = False
+    (told,) = phone.look(_client(10, 100, 80), time(10, 9))
+    assert told.startswith("SENT LATE, of Mon 21 Dec 10:03 UK, T212 STOP: TST £90.00"), told
+    assert phone.look(_client(10, 100, 80), time(10, 12)) == []
+
+
+def test_a_gap_and_a_sale_untold_are_told_after_and_a_long_outage_never_holds_a_look(
+    tmp_path: Path,
+) -> None:
+    phone = Phone(tmp_path)
+
+    def gapped(minute: int) -> Reader:
+        return _fresh(_calm, AT + timedelta(minutes=minute), 106, 110)
+
+    phone.look(_client(10, 100, 80), time(7, 30))
+    phone.out = True
+    with pytest.raises(ValueError, match="not delivered"):
+        phone.look(_client(10, 107, 80), time(10), gapped(0))
+    with pytest.raises(ValueError, match="not delivered"):
+        phone.look(_client(0, 107), time(10, 3), gapped(3))
+    phone.tries = 0
+    with (tmp_path / "unsent.csv").open(encoding="utf-8", newline="") as rows:
+        owed = list(csv.reader(rows))
+    keep(tmp_path / "unsent.csv", [*owed, *([f"x{i}", owed[-1][1]] for i in range(9))])
+    keep(tmp_path / "unsent.copy.csv", [*owed, *([f"x{i}", owed[-1][1]] for i in range(9))])
+    with pytest.raises(ValueError, match="not delivered"):
+        phone.look(_client(0, 107), time(10, 6), gapped(6))
+    assert phone.tries == 3  #: each try may wait: no more than three a look
+    phone.out = False
+    told = " | ".join(phone.look(_client(0, 107), time(10, 9), gapped(9)))
+    assert "of Mon 21 Dec 10:00 UK, T212 GAP UP: TST" in told
+    assert "of Mon 21 Dec 10:03 UK, T212 FILL: TST no longer held" in told
+
+
+def test_a_newest_copy_of_no_bytes_falls_back_to_the_other(tmp_path: Path) -> None:
+    phone = Phone(tmp_path)
+    phone.look(_client(10, 100, 80), time(10))
+    newest = max(tmp_path.glob("last*.csv"), key=lambda p: p.stat().st_mtime_ns)
+    newest.write_bytes(b"")
+    assert phone.look(_client(10, 100, 80), time(10, 3)) == []
+    newest = max(tmp_path.glob("last*.csv"), key=lambda p: p.stat().st_mtime_ns)
+    newest.write_bytes(b"")
+    assert phone.look(_client(0, 100), time(10, 6)) == ["T212 FILL: TST no longer held"]
+
+
 def test_a_locked_record_of_messages_ends_no_look_and_loses_no_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -562,11 +622,12 @@ def test_a_locked_record_of_messages_ends_no_look_and_loses_no_message(
     with monkeypatch.context() as door:
         door.setattr("desk.t212_watch.messenger.send", locked)
         both = [("a", "a", "words"), ("b", "b", "words")]
-        assert tell(tmp_path, both, phone._post, AT) == (0, ["a", "b"])
+        assert tell(tmp_path, both, phone._post, AT) == (0, ["b", "a"])  #: tried last, next time
         assert waits == ["a"]  #: one wait on the lock, not one for each
         keep(tmp_path / "watch_failing.csv", [("count", "9")])
         begun(tmp_path, phone._post, AT)  #: neither the alarm nor its end stops a look
         ended(tmp_path, phone._post, AT)
-        phone.look(_client(10, 100, 80), time(10, 15))
-    said = phone.look(_client(10, 100, 80), time(10, 18))
-    assert [t.split(":")[0] for t in said] == ["T212 FILL"]
+        with pytest.raises(ValueError, match="1 message not delivered"):  #: a failed look
+            phone.look(_client(10, 100, 80), time(10, 15))
+    (said,) = phone.look(_client(10, 100, 80), time(10, 18))
+    assert said.startswith("SENT LATE, of Mon 21 Dec 10:15 UK, T212 FILL: TST")
