@@ -25,7 +25,7 @@ from desk.command import ROOT
 from desk.lines import Line
 from desk.orders import Refused
 from desk.store import Bar
-from lab import judge_board, judge_fresh, judge_ticket, judge_top, judge_trial
+from lab import judge_board, judge_catalogue, judge_fresh, judge_ticket, judge_top, judge_trial
 from lab.universe_parts import BROAD
 from lab.verdict_parts import _keep
 
@@ -45,16 +45,18 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
     a pass first, then a trial, then the weather's best, each once and each its own ticket's lines
     (`judge_ticket.make`, sized at the dollar the desk last kept). A HALT NEVER DELAYS A SALE
     (RB-387): under one, or a NO-GO, no ticket is made and the file says why, its lines there only
-    so the desk sells what a strategy has left. ValueError, by name, on prices not fresh or not
-    whole, or a store that is locked."""
+    so the desk sells what a strategy has left. A machinery test has none.
+    ValueError, by name, on prices not fresh or not whole, or a store that is locked."""
     if found := judge_fresh.faults(door, now):
         raise ValueError("; ".join(found))
     root, sound, funds = data / ROOT, judge_trial.sound(data), judge_board.funds()
-    day, no_buys = judge_ticket._last(door, funds)[0].day, judge_ticket._stopped(data / ROOT) or ""
+    day = judge_ticket._last(door, funds)[0].day
     tiers = (judge_trial.passed(data), judge_trial.on_trial(data), judge_top.on_trial(data, day))
     tier_of: dict[str, str] = {}
     for tier, names in zip(tickets.TIERS, tiers, strict=True):
-        tier_of |= {name: tier for name in names if name not in tier_of}
+        real = (name for name in names if not judge_catalogue.machinery_test(name))
+        tier_of |= {name: tier for name in real if name not in tier_of}
+    no_buys = next((why for name in tier_of if (why := judge_ticket._stopped(root, name))), "")
     rows = []
     for name, tier in tier_of.items():
         if no_buys:

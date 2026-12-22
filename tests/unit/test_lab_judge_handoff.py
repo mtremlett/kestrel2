@@ -19,12 +19,14 @@ from test_lab_judge_trial import AFTER, BLEND, _answer, _count, _door
 from desk import bars, book, day, halt, strategy, tickets, venues
 from desk.broker import Pretend
 from desk.command import PREFLIGHTS, ROOT
+from desk.grimes import GRIMES
 from desk.lines import LINES, TAG, Line
 from desk.orders import Settings
 from desk.store import Bar
 from lab import (
     history_bars,
     judge_board,
+    judge_catalogue,
     judge_fresh,
     judge_handoff,
     judge_results,
@@ -202,6 +204,20 @@ def test_a_buy_left_out_under_a_halt_is_named_and_not_made_once_the_halt_is_lift
     assert broker.submitted() == ()
     named = [b.order_id for listed in halt.morning(root, on).values() for b in listed]
     assert one.order_id in named
+
+
+def test_a_machinery_test_is_left_out_and_stops_no_other_strategys_ticket(home: Path) -> None:
+    """One of Grimes's rules is never judged evidence (`judge_catalogue.machinery_test`), so it has
+    no ticket whatever answer is kept."""
+    name = next(iter(GRIMES))
+    assert judge_catalogue.machinery_test(name)
+    _answer(home, Verdict.PASSED, name=name)
+    _answer(home, Verdict.PASSED)
+    for halted in (False, True):
+        if halted:
+            halt.call(home / ROOT, AFTER, "stopped")
+        judge_handoff.hand(home, _door, AFTER)
+        assert [t.strategy for t in tickets.handed(home / ROOT).tickets] == [BLEND]
 
 
 def test_one_of_the_weathers_best_five_is_handed_over_after_the_passes(
