@@ -41,6 +41,6 @@ def test_a_catalogue_rule_holds_a_ninth_of_the_account_in_each_fund_it_is_in_and
     for seen in (30, 31, 45, 46):
         early = judge_catalogue.decided("donchian_channel_breakout", [f[:seen] for f in funds])
         assert np.array_equal(early, want[:seen])
-    for name in ("no_such_rule", "mansfield_rs_momentum", "zweig_breadth_thrust", "night_gold"):
+    for name in ("no_such_rule", "vwap_mean_revert", "zweig_breadth_thrust", "night_gold"):
         with pytest.raises(ValueError, match=name):
             judge_catalogue.decided(name, funds)

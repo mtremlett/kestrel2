@@ -23,6 +23,7 @@ from lab import (
     judge,
     judge_board_crash,
     judge_book,
+    judge_catalogue,
     judge_costs,
     judge_final,
     judge_market,
@@ -219,7 +220,7 @@ def line(row: Mapping[str, Any]) -> str:
         f"{row['strategy']}: {str(row['verdict']).upper()}"
         f"; FAILED ON {', '.join(failed) or 'no rung'}; passed {', '.join(passed) or 'no rung'}"
         f"; judged {str(row['judged'])[:10]}, ladder {str(row.get('ladder') or 'not kept')[:12]}"
-    )
+    ) + judge_catalogue.label(str(row["strategy"]))
 
 
 def table(rows: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:

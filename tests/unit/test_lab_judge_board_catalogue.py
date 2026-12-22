@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from desk.grimes import GRIMES
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import judge_board as jb
@@ -134,8 +135,8 @@ def test_the_board_judges_a_catalogue_rule_by_its_name_at_the_mark_of_every_rule
     kept = Store(tmp_path)
     assert jb.command(door, RAN, only=RULE, store=kept)[0] == row
     assert "nothing to judge (0 trades" in jb.command(high, RAN, only=RULE, store=kept)[0]
-    skipped = jb.command(door, RAN, only="mansfield_rs_momentum")
-    assert skipped[0].startswith("mansfield_rs_momentum: skipped, ") and len(skipped) == 1
+    skipped = jb.command(door, RAN, only="zweig_breadth_thrust")
+    assert skipped[0].startswith("zweig_breadth_thrust: skipped, ") and len(skipped) == 1
 
     def broken(*_: object) -> Grid:
         raise ValueError("a fault in the rule")
@@ -143,6 +144,24 @@ def test_the_board_judges_a_catalogue_rule_by_its_name_at_the_mark_of_every_rule
     monkeypatch.setattr(judge_catalogue, "decided", broken)
     with pytest.raises(jb.Refused, match="a fault in the rule"):
         jb.command(door, RAN, only=RULE)
+
+
+def test_a_grimes_setup_and_one_of_the_other_four_get_a_row_from_every_rung_and_a_minutes_rule_its_reason(  # noqa: E501
+    door: Door,
+) -> None:
+    """RB-403: through the command, each at the count's own mark; a rule on bars of minutes is
+    skipped with its reason, and a name no rule has is still refused."""
+    mark = judge_tries.mark(judge_tries.count(jb._tried_with(RULE, ())))
+    for name in ("ag08_macd_hook", "risk-balanced holding"):
+        row = jb.command(door, RAN, only=name)[0]
+        assert row.startswith(f"{name}: ") and jb.FINAL in row, row
+        assert all(f"{r.name} yes" in row or f"{r.name} no" in row for r in jb.BOARD_RUNGS), row
+        assert f"luck yes (mark {mark})" in row or f"luck no (mark {mark})" in row, row
+        assert ("; machinery test, not evidence" in row) == (name in GRIMES), row
+    (said,) = jb.command(door, RAN, only="zoo_gap_fade_5m")
+    assert said.startswith("zoo_gap_fade_5m: skipped, ") and "bars of minutes" in said
+    with pytest.raises(jb.Refused, match="no_such_rule: no such strategy"):
+        jb.command(door, RAN, only="no_such_rule")
 
 
 def test_the_luck_mark_a_catalogue_rule_must_beat_counts_every_rule_tried_and_193_no_edge_rules_pass_none() -> (  # noqa: E501 - the card names this check

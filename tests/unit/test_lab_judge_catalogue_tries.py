@@ -1,5 +1,6 @@
 import numpy as np
 
+from desk.grimes import GRIMES
 from lab import judge_book, judge_luck, judge_tries, rulebook, search_door, variants
 from lab.judge_strategies import EIGHT
 
@@ -7,13 +8,14 @@ from lab.judge_strategies import EIGHT
 def test_a_catalogue_rules_luck_mark_counts_every_rule_and_setting_and_193_rules_of_no_edge_all_miss_it() -> (  # noqa: E501 - the card names this check
     None
 ):
-    """Every rule of the research book, every setting its rows try and the board's own eight are
-    each one try, with each rule on record elsewhere, once; the mark that count sets is over the
-    four strategies' 3.16; and of 193 planted books of no edge none reaches it."""
+    """Every rule of the research book, every setting its rows try, Grimes's ten and the board's
+    own eight are each one try, with each rule on record elsewhere, once; the mark that count sets
+    is over the four strategies' 3.16; and of 193 planted books of no edge none reaches it."""
     from lab import judge_catalogue_tries
 
     book = rulebook.specs()
     known = {*book, *rulebook.daily(), *(v.spec.name for v in variants.family(book)), *EIGHT}
+    known |= set(GRIMES)  #: the ten the board also takes (RB-403)
     known |= set(search_door.names())  #: the frozen list's, run or not
     tried = judge_tries.count(judge_catalogue_tries.tried())
     assert tried == len(known) > 800
