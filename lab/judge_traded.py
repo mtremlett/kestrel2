@@ -30,6 +30,8 @@ from lab import judge_board as jb
 from lab.judge_book import FULL, PPM, Costs
 from lab.judge_strategies import THE_FOUR, Grid
 from lab.judge_years import LAST_YEARS
+from lab.search_door import decided as frozen_rule
+from lab.search_door import names as frozen_names
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR
 
@@ -100,8 +102,11 @@ def _decided(name: str, door: Door) -> tuple[list[date], Grid, Grid]:
     start = max(bars[0].day for bars in held)
     held = [[bar for bar in bars if bar.day >= start] for bars in held]
     closes = jb._whole({ln.symbol: b for ln, b in zip(lines, held, strict=True)}, lines)
+    days = [bar.day for bar in held[0]]
+    if name in frozen_names():  #: the frozen list's rules, by the door the board takes
+        return days, closes, frozen_rule(name, closes, tuple(days))
     grid = THE_FOUR[name](closes) if name in THE_FOUR else judge_catalogue.decided(name, held)
-    return [bar.day for bar in held[0]], closes, grid
+    return days, closes, grid
 
 
 def asked(us: Sequence[date], decided: Grid, days: Sequence[date]) -> Grid:
