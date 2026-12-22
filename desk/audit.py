@@ -19,6 +19,7 @@ from typing import Any
 
 from desk import lines, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
+from desk.bars_parts import named as store_wait
 from desk.collector import prices
 from desk.lines import LINES, Line
 from desk.snapshot import DATABASES
@@ -72,9 +73,11 @@ def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[float]:
     """A held line's rows of the span the audit reads (the five-minute's, else the daily's),
     summed in the database, read only."""
     read = FIVE if span == FIVE else DAILY
-    with closing(
-        sqlite3.connect(f"{files(path)[read].as_uri()}?mode=ro", uri=True, timeout=WAIT)
-    ) as db:
+    file = files(path)[read]
+    with (
+        store_wait(file, WAIT),
+        closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as db,
+    ):
         return list(db.execute(_PRINT, (venue, symbol, read)).fetchone())
 
 
@@ -85,7 +88,10 @@ def audit(path: Path) -> str:
     its counts and faults are kept beside the store, in `audit_lines.json`."""
     keys: list[tuple[str, str, str]] = []
     for file in files(path).values():
-        with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held:
+        with (
+            store_wait(file, WAIT),
+            closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as held,
+        ):
             keys += held.execute("SELECT venue, symbol, span FROM held ORDER BY 1, 2, 3")
     memory, rules = path.with_name("audit_lines.json"), _rules()
     kept = _recalled(memory, rules)
