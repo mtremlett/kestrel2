@@ -156,7 +156,7 @@ def test_a_gain_the_least_commission_eats_at_the_rungs_tenth_size_gets_no_ticket
     trade paying the least commission: at full size the 6% a year outlasts it with every cost
     doubled; at the costs rung's tenth it does not, so no ticket. With no least commission the
     same tenth still gains: that floor alone decides."""
-    monkeypatch.setattr(jt.judge, "CAPITAL", 1_000_000)
+    monkeypatch.setattr("lab.judge.CAPITAL", 1_000_000)
     whole, rates = _planted(0.0, rising=2)
     dips = [fund.symbol + TAG for fund in jb.funds()[:2]]
 

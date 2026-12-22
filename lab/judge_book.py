@@ -25,7 +25,7 @@ from numpy.typing import NDArray
 FULL = 10_000  #: whole account, in basis points of the account
 TAKEN = 9_000  #: what `take` invests, a tenth left for costs
 BAND = 500  #: a line's drift is left alone up to 5 points of the account,
-PART = 4  #: or a quarter of what is asked of it, the less (Swedroe's 5/25 rule), never tuned
+A_QUARTER = 4  #: or a quarter of what is asked of it, the less (Swedroe's 5/25 rule), never tuned
 PPM = 1_000_000  #: a rate of 1_000_000 is one pound a unit: pence = price * rate // PPM
 
 
@@ -110,7 +110,11 @@ def _kept(worth: int, day: _Day, shares: list[int], asked: list[int]) -> list[bo
     the line could last trade and its drift is inside the band. A dead line is never kept."""
     return [
         k > 0
-        or (p > 0 and a == was and PART * abs(h * c - a * worth) <= worth * min(PART * BAND, a))
+        or (
+            p > 0
+            and a == was
+            and A_QUARTER * abs(h * c - a * worth) <= worth * min(A_QUARTER * BAND, a)
+        )
         for k, p, a, was, h, c in zip(
             day.keeps, day.pence, day.ask, asked, shares, day.cost, strict=True
         )

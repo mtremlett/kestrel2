@@ -3452,14 +3452,6 @@ now: each unit share prints every test over 1 s, so any main run re-measures the
 Check: tests/guards/test_ratchets.py::test_no_file_gains_a_line_with_a_carriage_return
 Check: tests/guards/test_ratchets.py::test_git_commits_lf_and_unions_only_the_append_only_docs
 
-## 2026-12-05 - Four lane sessions at once until Thursday 13:00 (his ruling)
-His words (5 Dec 17:5x, to chat 505): "Yes, cut to 4", answering: cut lane sessions from 8 at once to 4 until Thursday 10 Dec 13:00, his token reset, with tokens at 80% of the week. Decided: the runner's slots.MAX_SESSIONS 8 -> 4 (runner ops 724, fb4840b in kestrel2_runner_build; its comment names the date), back to 8 on Thu 10 Dec 13:00 by the coordinator's order to runner ops. Not a guard: a capacity setting, tightened. Live when runner.log says 'up to 4 sessions at once' (O306).
-Check: drive: drive_hold
-
-## 2026-12-05 - The 80-second parity test is made quick at its cause, never tiered first (coordinator 725, O308)
-Asked by chat 505 (18:5x): the engine parity test (every variant, under 80 s) reddens pull requests that never touch it (#3358, #3359, #3377, #3386, #3387). Options: (a) tier it, pull requests running only the rows they touch and the night running all; (b) fix the cost where it is produced, rungs-score-quick (`lab/blocks_parts.py` keeps rolling sums, the same digits as the desk's score); (c) widen the 80 s. Decided (b) first: A2, fix where the wrong value is produced; A3, never weaken a test to get green; (a) moves per-change coverage to the night to buy green, and (c) loosens a guard, his alone (default no).
-Replaced 13 Dec: one engine (B2). Check: tests/unit/test_lab_blocks.py::test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows
-
 ## 2026-12-05 - A heading inside a lane's book hides its boxes; a guard now refuses it (coordinator 735, O314)
 Found 23:0x: the 12 RUNGS boxes of chat 506's rung audit (#3396) sat under a `####` heading inside the rungs lane's book. The runner (`slots.boxes`) and `test_lanes` both end a book at its next line starting `##`, so neither saw them: RUNGS said 'nothing in its book it may start' from 22:07 and the EPON rerun's hold waited on boxes nobody could be handed. Options: (a) change the runner's and the guard's end-of-book rule to `^##?#? ` levels only (runner code, the builder's, and two readers changed in step); (b) write the audit's title as a bold line, no heading, and a guard that fails whenever an open box with a note sits outside every lane's book. Decided (b): the plan is the card's home and the coordinator's to fix; the guard catches any future cut-off whatever its cause. A tightening (a new guard), not a loosening.
 Driven red (A7): against main daf52eee's PLAN it fails naming all 12 audit boxes; green with the bold line.
@@ -3470,9 +3462,7 @@ His words: 5 Dec 21:5x, to chat 505/506, "progress all speed-ups cards and token
 Check: drive: drive_memgate
 
 ## 2026-12-06 - Set POWER: the ladder's power curve and its retail bars, pre-registered before the first run (RUNGS, O335)
-His words (6 Dec 17:5x, chat 506): "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ... make sure the tests reflect this and are not too strict ... do it right, with tests", under "I trust your recommendations". RETAIL BARS, fixed here before any run on the store: an edge calibrated to a pooled after-cost annual Sharpe of 1.2 goes forward (INCUBATE or PASS) on at least 80% of its 20 seeds; 0.8 on at least 50%; 0.5 and 1.8 are reported with no bar (a retail history cannot see 0.5); each delayed copy of 1.2 (lag 1, 5, 20) must go forward less often than 1.2 itself; noise goes forward on at most 5% of its 100 seeds. A control with any FAULT has its bar withheld, never met. A bar that fails names the gates that held it back and becomes a RUNGS box fixed at that rung's source, test first; never a threshold moved to meet the table (A2, B6: the noise bar is what stops a loosened rung).
-How the edge was injected: planted in the prices, each year's real moves shuffled by the seed, never by an instrument that reads ahead. The tool is deleted (PLUMB 1a, 13 Dec); git keeps the detail.
-Driven (A7): with the push planted out the calibration refuses the control; with FAIL counted as going forward the noise bar fails; a fixture whose folds years held no trades gave FAULT, now counted on every record line, withholding its bar.
+His words (6 Dec 17:5x, chat 506): "inject an edge into real prices at several strengths and read the pass rate off ... i am one small retail trader ... make sure the tests reflect this and are not too strict ... do it right, with tests", under "I trust your recommendations". The bars and the tool are gone (PLUMB 1a, 13 Dec); git keeps the detail.
 Replaced 13 Dec: PLUMB plants these strengths (1c, 10b). Check: tests/unit/test_lab_ladder_sets.py::test_the_old_power_curve_is_no_set_the_ladder_offers
 
 ## 2026-12-07 - The two-windows rung is SCORED: its WEAK is counted on the scorecard like the weather rung's (RUNGS, O314)
