@@ -866,9 +866,18 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
     return (names[0] if names else None), opened
 
 
-def _lacking(door: Callable[[Line], Sequence[Bar]]) -> str | None:
+def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
     """The first of the board's funds with a session of the last year missing, and which, its days
-    alone looked at: no look is spent on a year that is not there."""
+    alone looked at: no look is spent on a year that is not there. A card's row is asked on its own
+    funds, and may not be judged at all."""
+    if name in card_board.names():
+        if why := card_board.gate(name):
+            return why
+        try:
+            missing = unseen(card_board.read(name, door).days)
+        except card_board.Waits as lacks:
+            return str(lacks)
+        return f"its funds have no bar on {missing[0]}" if missing else None
     for fund in funds():
         bars = door(replace(fund, symbol=fund.symbol + TAG))
         if lacking := unseen([bar.day for bar in bars]):
@@ -883,8 +892,9 @@ def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequen
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers
 
+    name = str(only)
     try:
-        return judge_trial.open_last_year(data, str(only), datetime.now(UTC), _lacking)
+        return judge_trial.open_last_year(data, name, datetime.now(UTC), partial(_lacking, name))
     except ValueError as why:
         raise Refused(f"the last year stays sealed: {why}") from why
 

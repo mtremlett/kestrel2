@@ -96,6 +96,8 @@ def read(name: str, door: Door) -> Fed:
     held = {f: _bars(door, f, True) for f in dict.fromkeys((*lines, *row.reads))}
     adjusted = row.says["prices"] == "with_dividends"
     signals = {f: held[f] if adjusted else _bars(door, f, False) for f in row.reads}
+    if geared := [f for f in row.lines if _listed(f).leverage != 1]:
+        raise Waits(f"{WAITS}{geared[0]} is leveraged, and the market rung is not given its index")
     own = [held[f] for f in (MARKET, *row.lines, *row.reads)] + list(signals.values())
     first = max(bars[0].day for bars in own)
     _enough(row, signals, first)
@@ -115,13 +117,14 @@ def read(name: str, door: Door) -> Fed:
     if row.fill == "next_open":
         for fund in row.lines:
             _opens(fund, held[fund], _bars(door, fund, False))
+    before = min(sum(bar.day < first for bar in bars) for bars in signals.values())
     whole = Fed(
         closes=closes,
         days=days,
         decided=decided,
         same_close=row.fill == "same_close",
         how=_how(row, opens),
-        warm=max(1, row.warm + 1 - (len(history) - len(days))),
+        warm=max(1, row.warm + 1 - before),  #: the youngest fund it reads is the one waited for
         said=_said(row, days),
     )
     return _judged(row, whole)
@@ -179,17 +182,21 @@ def _said(row: Row, days: Sequence[date]) -> str:
     )
 
 
-def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
-    """One fund's bars, with its dividends in or as traded."""
+def _listed(fund: str) -> Line:
+    """The desk's own line for a United States fund."""
     listed = {ln.symbol: ln for ln in universe.UNIVERSE if ln.venue == "US"}
     if fund not in listed:
         raise Waits(f"{WAITS}{fund} is no fund of the desk's list")
-    traded = getattr(door, "traded", None)
+    return listed[fund]
+
+
+def _bars(door: Door, fund: str, dividends: bool) -> Sequence[Bar]:
+    """One fund's bars, with its dividends in or as traded."""
+    line, traded = _listed(fund), getattr(door, "traded", None)
     what = f"{fund} {'with its dividends in' if dividends else 'as traded'}"
     if not dividends and traded is None:
         raise Waits(f"{WAITS}{what}: this door does not serve it")
     try:
-        line = listed[fund]
         bars = door(replace(line, symbol=fund + TAG)) if dividends or not traded else traded(line)
     except ValueError as why:  #: the door's own word for a line it lacks
         raise Waits(f"{WAITS}{what} is not held: {why}") from why

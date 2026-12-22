@@ -190,6 +190,32 @@ def test_an_open_not_adjusted_as_its_close_is_never_a_fill(cards: Path, store: S
     assert cards and card_board.read("g1", store).same_close  #: it fills at no open
 
 
+def test_a_younger_fund_is_waited_for_its_own_sessions_never_the_older_ones(
+    cards: Path, store: Store
+) -> None:
+    """Nothing is held until the youngest fund read can be decided on, so a crash inside that wait
+    is untested: sessions the older fund alone had are no warm-up of the younger's."""
+    _write(cards, "g4", fund='SPY", "GLD', fill="same_close")
+    row = card_rows.one("g4", cards)
+    assert card_board.read("g4", store).warm == row.warm + 1
+    for name in ("GLD", "GLD" + TAG):
+        store.held[name] = store.held[name][400:]
+    young = card_board.read("g4", store)
+    assert young.days[0] == store.held["GLD"][0].day and young.warm == row.warm + 1
+
+
+def test_a_row_that_trades_a_leveraged_fund_waits_for_its_plain_index(
+    cards: Path, store: Store
+) -> None:
+    """Beside itself a doubled fund's rise reads as skill: it is not judged until the market rung is
+    given the index it doubles."""
+    for tail in ("", TAG):
+        store.held["SSO" + tail] = store.held["SPY" + tail]
+    _write(cards, "g4", fund="SSO", fill="same_close")
+    with pytest.raises(card_board.Waits, match="SSO is leveraged"):
+        card_board.read("g4", store)
+
+
 def test_a_day_out_of_the_market_reads_nothing_over_cash_whatever_cash_paid(
     cards: Path, store: Store
 ) -> None:
@@ -367,6 +393,20 @@ def test_a_year_not_earned_stays_sealed_and_says_so(tmp_path: Path) -> None:
     with pytest.raises(judge_board.Refused, match="the last year stays sealed: g1"):
         judge_board._door(tmp_path, "g1", opened=True)
     assert not list(tmp_path.rglob("*.json"))
+
+
+def test_a_cards_last_year_is_looked_for_on_its_own_funds_before_its_one_look_is_spent(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its own fund short of that year, or a row that may not be judged, is said first."""
+    said = judge_board._lacking("g3", store)
+    assert said is not None and said.startswith("its funds have no bar on 20")
+    monkeypatch.setattr(judge_board, "unseen", lambda _: [])
+    assert judge_board._lacking("g3", store) is None
+    del store.held["GLD"]
+    assert "GLD as traded is not held" in str(judge_board._lacking("g3", store))
+    card_freeze.FROZEN_ROWS.write_text("[rows]\n[confirmed]\n", "utf-8")
+    assert cards and "NOT CONFIRMED" in str(judge_board._lacking("g3", store))
 
 
 def test_the_command_told_two_names_opens_no_last_year_at_all(

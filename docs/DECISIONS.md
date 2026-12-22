@@ -3741,7 +3741,7 @@ Check: tests/unit/test_lab_judge_final.py::test_paper_asks_luck_once_and_real_mo
 Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk
 
 ## 2026-12-22 - What is left after the market must be worth having (RB-506)
-It must be 1% a year as well as sure, on paper and for real money: a ride passed on a tenth of one per cent (seed 185). It is read beside the funds the strategy held, a leveraged line as its plain index.
+It must be 1% a year as well as sure, on paper and for real money: a ride passed on a tenth of one per cent (seed 185). It is read beside the funds the strategy held, a leveraged line as its plain index; no row trades one yet, the board refuses it until that index is given.
 Check: tests/unit/test_lab_judge_rung_market.py::test_a_ride_whose_leftover_is_sure_but_tiny_is_refused_and_a_yearly_two_hundredths_stands
 
 ## 2026-12-22 - On paper one bad line refuses itself, not the strategy (RB-507)
