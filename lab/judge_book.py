@@ -264,11 +264,20 @@ def _resting(
     how: How, sat: NDArray[np.bool_], rates: NDArray[np.int64], pences: NDArray[np.int64]
 ) -> tuple[NDArray[np.bool_], NDArray[np.int64]]:
     """Where a line trades at or under its stop, and the pence of each stop met later in its day
-    (nothing where none is); refused when stops come without lows."""
+    (nothing where none is); refused when stops come without lows, or without the fill they rest
+    from: a low may be older than a trade at the close."""
     if how.stops is None:
         return np.zeros(sat.shape, dtype=np.bool_), np.zeros(sat.shape, dtype=np.int64)
     if how.lows is None or how.lows.shape != sat.shape or how.stops.shape != sat.shape:
         raise ValueError(f"stops need the days' lows, one grid of days by lines: {sat.shape}")
+    if how.fills is None:
+        raise ValueError("stops need the day's own fills: a low may be older than its close")
+    blind = sat & (how.stops > 0) & ((how.fills < 1) | (how.lows < 1))
+    if blind.any():
+        day = int(np.argmax(blind.any(axis=1)))
+        raise ValueError(
+            f"day {day} has a stop and no fill or no low for lines {np.flatnonzero(blind[day])}"
+        )
     level = how.stops * rates // PPM
     rests = sat & (how.stops > 0)
     under = rests & (pences <= level)

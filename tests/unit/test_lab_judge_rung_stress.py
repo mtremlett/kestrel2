@@ -105,7 +105,8 @@ def test_a_line_its_resting_stop_sold_is_not_charged_the_fall_after_it() -> None
     goes on asking, the line is not held through the rest."""
     closes = [10_000] * 7 + [9400, 7000, 5000, 4000, 3000] + [3000] * 4
     line = np.array(closes, dtype=np.int64)
+    grid = np.column_stack([line, np.full(len(line), 10_000)])  #: each day opens where it closes
     stops = np.column_stack([np.full(len(line), 9500), np.zeros(len(line))]).astype(np.int64)
     lows = np.column_stack([line, np.full(len(line), 10_000)])
     assert not _asked(closes, None, slice(4, 15))[0]
-    assert _asked(closes, How(stops=stops, lows=lows), slice(4, 15)) == (True, 1.0)
+    assert _asked(closes, How(fills=grid, stops=stops, lows=lows), slice(4, 15)) == (True, 1.0)

@@ -402,3 +402,28 @@ def test_a_resting_stop_is_sold_at_it_or_at_a_lower_open_and_an_open_under_it_bu
     with pytest.raises(ValueError, match="stops need"):
         flat = np.full((3, 1), 100, dtype=np.int64)
         judge_book.run(flat, flat, CAPITAL, HAND, how=judge_book.How(stops=flat))
+
+
+@pytest.mark.parametrize(
+    ("fills", "lows", "said"),
+    [
+        (None, [100, 85, 100], "stops need the day's own fills"),
+        ([100, 0, 100], [100, 85, 100], r"day 1 .* lines \[0\]"),
+        ([100, 100, 100], [100, 0, 100], r"day 1 .* lines \[0\]"),
+    ],
+)
+def test_a_stop_is_never_met_by_a_low_from_before_the_line_was_bought(
+    fills: list[int] | None, lows: list[int], said: str
+) -> None:
+    """Asked at the second close, 100, on a day whose low was 85: bought at 100 and sold at its stop
+    of 90 the same day, it would have lost a tenth to a low it never saw. A stop rests from an open,
+    and a day without an open or a low is no day to rest one."""
+
+    def grid(row: list[int]) -> NDArray[np.int64]:
+        return np.array(row, dtype=np.int64)[:, None]
+
+    how = judge_book.How(
+        fills=None if fills is None else grid(fills), stops=grid([0, 90, 90]), lows=grid(lows)
+    )
+    with pytest.raises(ValueError, match=said):
+        judge_book.run(grid([100] * 3), grid([0, 5_000, 5_000]), CAPITAL, HAND, how=how)
