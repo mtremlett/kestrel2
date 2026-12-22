@@ -4,6 +4,7 @@ that never judged it; one refused, not proven or unknown gets none."""
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from last_year import answered
 
 from desk import bars, book, day, incubation, orders, strategy, tickets, venues
 from desk.broker import Pretend
@@ -31,6 +33,7 @@ from lab import (
     judge_path,
     judge_rates,
     judge_ticket,
+    judge_trial,
     promotion,
 )
 from lab import judge_board as jb
@@ -88,6 +91,7 @@ def _given(monkeypatch: pytest.MonkeyPatch, planted: Path) -> None:
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     for kept in (VERDICTS, RESULTS, judge_counted.KEPT_COUNTS, judge_ticket.TICKETS):
         (planted / kept).unlink(missing_ok=True)
+    shutil.rmtree(planted / judge_trial.OPENED, ignore_errors=True)
 
 
 def _judge(home: Path, name: str, counted: bool = True) -> str:
@@ -128,6 +132,7 @@ def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_proc
     the capital each, sized at the fund's price as traded, each kept once."""
     row = _judge(planted, EDGE)
     assert f"{jb.FINAL}{jb.PASSED}; judged" in row, row
+    answered(planted, EDGE)
     door = history_bars.reader(planted)
     twins = [list(door(replace(f, symbol=f.symbol + TAG))) for f in jb.funds()]
     held = judge_catalogue.decided(EDGE, twins)[-1]
@@ -155,6 +160,7 @@ def test_a_rule_the_board_passes_ends_in_a_placed_paper_order_and_its_recorded_c
     desk's own round next session buys one share a London fund held, two lines at most, at a
     pretend broker; the day's record carries the cost. The round made again sends nothing."""
     assert jb.PASSED in _judge(planted, EDGE).rpartition(jb.FINAL)[2]
+    answered(planted, EDGE)
     root = planted / ROOT
     root.mkdir()
     night = judge_path.PLANTED_NIGHT
