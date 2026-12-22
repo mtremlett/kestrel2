@@ -25,6 +25,7 @@ from lab import (
     judge_fresh,
     judge_rates,
     judge_ticket,
+    ladder,
     promotion,
 )
 from lab import judge_board as jb
@@ -104,10 +105,15 @@ def said(answer: Answer) -> str:
 
 FILE_A_ROW = "file a row"  #: a wired step that breaks is a new fault: no open box owns it
 STRATEGY = "dual momentum"  #: the one real strategy of the board's four the market is planted for
-SEED, FIRST, SPAN = 1, date(2006, 1, 2), 5675  #: days to mid-2021: every named crash inside
+SEED, FIRST = 1, date(2006, 1, 2)  #: every named crash inside
+PLANTED_DAYS = (ladder.END - FIRST).days + 1  #: days to the window's end, its last year with them
+DRAWN_DAYS = 5675  #: days to mid-2021, whose draws chose the drifts below; later ones are apart
 DRIFT = (0.0004, 0.0, *(0.0,) * 7, 0.0001)  #: US shares rise; developed shares trend (`SPELLS`)
 #: the night after the planted market's last session: when its ticket is made
-PLANTED_NIGHT = datetime.combine(FIRST + timedelta(SPAN), datetime.min.time(), UTC)
+PLANTED_NIGHT = datetime.combine(FIRST + timedelta(PLANTED_DAYS), datetime.min.time(), UTC)
+DRAWN_NIGHT = PLANTED_NIGHT - timedelta(
+    PLANTED_DAYS - DRAWN_DAYS
+)  #: the night after the first draws' end
 SPELL, SPELLS = 1000, (0.0015, -0.0007)  #: up, then down, four years each: an edge in the order
 #: of days chance sees (rising alike, chance passed 0 seeds of 10; walk and chance pass 11 of 11)
 SPREAD = (0.0, *(0.01,) * 8, 0.001)  #: cash, last, rises slowly and barely moves
@@ -117,16 +123,22 @@ ROW, KILL = Path("board_row.txt"), "fall: 100; losers: 5"  #: the row said; the 
 TO_COME: dict[str, str] = {}  #: the open box that builds each rung the board does not yet ask
 
 
-def plant(home: Path) -> None:
+def plant(home: Path, fall: float = 0.0) -> None:
     """The known-answer market: the ten funds' dividend-in twins, written by the store's one
-    writer, on which the planted strategy holds developed shares and passes every rung asked."""
-    rng = np.random.default_rng(SEED)
-    days = [d for d in (FIRST + timedelta(n) for n in range(SPAN)) if d.weekday() < 5]
+    writer, on which the planted strategy passes every rung asked, its last year with it; or, told
+    a `fall`, loses that share of US shares, which it then holds, in one night of that last year."""
+    rng, later = np.random.default_rng(SEED), np.random.default_rng(SEED + 1)
+    days = [d for d in (FIRST + timedelta(n) for n in range(PLANTED_DAYS)) if d.weekday() < 5]
+    drawn = sum(d < FIRST + timedelta(DRAWN_DAYS) for d in days)
+    crash = np.array([d == history_bars.SEALED_TO + timedelta(200) for d in days])
     spells = np.where(np.arange(len(days)) // SPELL % 2 == 0, *SPELLS)  #: EFA's trend
     with bars.writing(home / bars.LIVE) as opened:
         for fund, drift, spread in zip(jb.funds(), DRIFT, SPREAD, strict=True):
+            noise = (rng.normal(0, spread, drawn), later.normal(0, spread, len(days) - drawn))
             trend = spells if fund == jb.funds()[1] else 0.0
-            closes = 100 * np.exp(np.cumsum(rng.normal(drift + trend, spread, len(days))))
+            if fund == jb.funds()[0]:
+                trend = crash * np.log(1 - fall)
+            closes = 100 * np.exp(np.cumsum(drift + trend + np.concatenate(noise)))
             line = replace(fund, symbol=fund.symbol + TAG)
             opened.days(
                 line,
@@ -141,7 +153,11 @@ def board(home: Path) -> None:
     ladder = judge_counted.mark()  #: the path is asked here, not the ladder's rates: count planted
     judge_counted.keep(home, ladder, judge_rates.MEASURED, (), datetime.now())
     try:
-        row = jb.command(history_bars.reader(home), JUDGED, only=STRATEGY, keep=home)[0]
+        sealed = history_bars.reader(home, sealed=True)
+        row = jb.command(sealed, JUDGED, only=STRATEGY, keep=home)[0]
+        opened = jb._door(home, STRATEGY, opened=True)
+        again = jb.command(opened, JUDGED, only=STRATEGY, keep=home)
+        jb.keep_last_year(home, STRATEGY, again, JUDGED)
     except ValueError as why:  #: the board's refusal by name
         raise Broken(f"the board refused the planted market: {why}", FILE_A_ROW) from why
     (home / ROW).write_text(row, encoding="utf-8")
@@ -163,14 +179,15 @@ def final(home: Path) -> None:
 
 
 def kept(home: Path) -> None:
-    """The final answer kept once, by its one writer, in the home the board was given."""
+    """The final answer kept by its one writer in the home the board was given: once on the sealed
+    prices and once on the last year opened, passed both times."""
     path = home / judge_final.VERDICTS
     mine: list[dict[str, object]] = []
     if path.exists():
         with path.open(encoding="utf-8") as rows:
             mine = [r for r in map(json.loads, rows) if r["strategy"] == STRATEGY]
-    if [r["verdict"] for r in mine] != [jb.PASSED]:
-        raise Broken(f"{STRATEGY}'s kept answers: {mine}, one passed expected", FILE_A_ROW)
+    if [r["verdict"] for r in mine] != [jb.PASSED] * 2:
+        raise Broken(f"{STRATEGY}'s kept answers: {mine}, two passed expected", FILE_A_ROW)
 
 
 def agate(home: Path) -> None:
