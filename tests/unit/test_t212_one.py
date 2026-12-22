@@ -241,3 +241,32 @@ def test_two_take_profits_in_one_jump_are_one_order_for_two_thirds() -> None:
     t.held(5)  #: four of the six sold by hand
     rest = t.look("108")
     assert rest.news and (rest.order.kind, rest.order.shares) == (Kind.THIRD, D(2))
+
+
+def test_the_last_take_profit_passed_before_the_desk_followed_it_is_one_fact() -> None:
+    t = Told()
+    one = t.look("110", plan=_plan(reached=3))
+    assert one.order.kind is Kind.SET and one.order.level == D(108)
+    passed = "It passed its third take-profit before the desk followed it"
+    assert [w for _, w in one.events].count(passed) == 1 and not t.look("110").events
+
+
+def test_a_split_carries_a_standing_sale_into_the_new_unit() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("104").order.shares == D(10) / 3
+    day = AT.date()
+    new = replace(HELD, shares=D(100), cost=D(10))
+    tps = (D("10.4"), D("10.8"), D("11.2"))
+    plan = Plan(new, _plan().last, D(2), D("9.7"), D("0.4"), tps, 1, D(0), D(0), D("9.7"))
+    one = t.look("10.4", held=new, split=day, plan=plan, stops=())
+    assert one.news and (one.order.kind, round(one.order.shares, 6)) == (Kind.THIRD, D("33.333333"))
+
+
+def test_a_sale_that_never_reached_him_is_not_said_to_have_been_asked_for() -> None:
+    t = Told()
+    t.look("100")
+    t.look("104", delivered=False)
+    late = t.look("104", day=date(2026, 12, 22))
+    assert not [w for _, w in late.events if "asked for" in w]
+    assert "did not reach you: it is no longer due" in late.events[-1][1]
