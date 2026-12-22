@@ -1,7 +1,6 @@
 card = "trend/g2344-gold-when-gold-and-bonds-rise.md"
 card_sha256 = "a7db4d820bf20ad67db3a8ab07548e066b1f33d3a27a7d7bba8e3ac6f36959b4"
 family = "gold timed by Treasuries"
-judged_from = "2005-01-01" # the card's KILL IT IF
 lines = ["GLD"]
 reads = ["GLD", "IEF"]
 when = "month_end"
