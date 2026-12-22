@@ -28,9 +28,12 @@ It trades only a line the desk neither holds nor has an order working on; the de
 and its client's orders are not seen by this run's door (its Door's apart), so its day check and its
 quiet read the account as this desk's own; it ends flat in its own lines, and a desk holding
 found changed at its end is named a FIRST-LIGHT FAULT. It never begins within ten minutes of
-a desk round, or in one (ROUNDS): the desk's round has the account.
+a desk round, or in one (ROUNDS): the desk's round has the account. THE ROLL CALL (his 22 Dec):
+one clean run a market a day, next after the desk's first round there (tape.ROLL_CALL), a second
+try when it was not clean, one more after the order code changed (tape.made).
 
-NOTHING IS DONE, code 0: the market is not in continuous trading, or a desk round is near.
+NOTHING IS DONE, code 0: the market is not in continuous trading, a desk round is near, or no run
+is owed.
 NOTHING IS SENT, code not 0, unless the gateway is ready, both desks' kill switches off,
 this one's drilled, and the account QUIET of this desk's own: nothing of its own held,
 no order of its own open."""
@@ -205,17 +208,18 @@ def _barred(
     door: paper.Door,
     book_died: Callable[[], tuple[str, ...]] = tuple,
 ) -> tuple[bool, str] | None:
-    """Why no run is begun now, and whether that is all well; None when one may begin. A run
-    held back by its switch or its day's runs first books a died run's shares, sending nothing."""
+    """Why no run is begun now, and whether that is all well; None when one may begin. A run held
+    back by its switch or the day's unclean runs first books a died run's shares, no order sent."""
     venue, hours = MARKETS[market], venues.open_at(MARKETS[market], now)
     if hours is None or now >= hours.close:  #: the refusal sends nothing: no calendar gates it
         return True, NOTHING.format(market, f"{VENUES[venue]} is shut")
     if tape.round_at(now, tape.LEAD):
         return True, NOTHING.format(market, "a desk round runs 08:00-08:30 and 14:30-15:00")
-    if len(list(root.glob(f"trades-{market}-{now:%Y%m%d}-*.csv"))) >= tape.RUNS_A_DAY:
-        return True, NOTHING.format(market, f"{tape.RUNS_A_DAY} runs are made today") + _said(
-            book_died()
-        )
+    if venues.uk_time(now).time() < tape.ROLL_CALL[market]:
+        return True, NOTHING.format(market, "the desk's first round goes before the day's run")
+    owed_none, clean = tape.made(root, market, now)
+    if owed_none:  #: after a clean run no share is left to book: the broker is not asked
+        return True, NOTHING.format(market, owed_none) + _said(() if clean else book_died())
     known, killed = (
         gateway.known(now, door=door),
         book.killed(root) or book.killed(root.parent / command.ROOT),
@@ -326,7 +330,7 @@ def _lived(side: Side, run: Plan, note: Callable[[str, str], None], record: Path
         _leave(side, run)
         raise
     finally:
-        tape.tape_end(record).touch()
+        tape.tape_end(record).write_text(tape.ORDER_CODE)
 
 
 def _moved(door: paper.Door, held: Mapping[str, Decimal]) -> str:
