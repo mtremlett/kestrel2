@@ -324,9 +324,8 @@ def watch(
 
     made = plans(held, lines, asked)
     kept = folder / "last.csv"
-    was = _held(kept)
-    lost = was is None and any(p.stat().st_size for p in _found(kept))
-    was = was or {}
+    before = _held(kept)
+    was, lost = before or {}, before is None and any(p.stat().st_size for p in _found(kept))
     is_ = states(held, made, now, lines, read, at)
     if lost:
         is_["account record lost"] = (
