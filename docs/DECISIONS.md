@@ -3729,9 +3729,9 @@ Counts on GitHub: 49 on 22 Dec, 2 cancelled unread; 14 on 23 Dec. The ride's sta
 Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
 
 ## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
-0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00. The first set's answers were told at 0.20% and 0.24% a leg too, one run by hand.
+0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00.
 Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk
 
 ## 2026-12-22 - What is left after the market must be worth having, and be more than its own funds (RB-506)
-It must be 1% a year as well as sure, on paper and for real money: a ride passed on 0.16% (seed 185). The strategy's share of the funds it held is taken off together, and it must beat them held equally and as it held them: asked of the fund held most, then two, to all, so a day in one more fund helps nobody.
+It must be 1% a year as well as sure, on paper and for real money: a ride passed on 0.16% (seed 185). The strategy's share of the funds it held is taken off together, and it must beat them held equally and as it held them: asked of the fund held most, then two, to all, so a day in a fund held least takes no question away. Two ways round stay OPEN, named in the plan's box for the market rung.
 Check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_its_funds
