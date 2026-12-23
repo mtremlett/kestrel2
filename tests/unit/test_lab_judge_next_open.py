@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import date, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,7 @@ from lab import (
     judge_results,
     judge_rung_chance,
     judge_rung_costs,
+    judge_rung_survival,
     judge_rung_walk,
     judge_strategies,
 )
@@ -119,10 +121,15 @@ def test_chance_leaves_a_next_open_rule_held_throughout_at_one_weight_to_the_mar
     judge_strategies.REGISTERED.clear()
 
 
-def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades() -> None:
+def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The verdicts themselves, not the figures kept beside them: the crash cell at the strategy's
     own opens and after its own warm-up, and both cells over its whole history, though it is judged
     on a later part alone."""
+    monkeypatch.setattr(
+        judge_rung_survival, "named", lambda *_a, **_k: SimpleNamespace(size=None)
+    )  #: full size
     days = judge_rates._days(25 * YEAR)
     crash = judge_board_crash.named(days, 1)[0]
     closes = np.column_stack([np.full(len(days), 10_000 + k) for k in range(2)]).astype(np.int64)

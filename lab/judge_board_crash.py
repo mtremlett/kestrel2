@@ -8,14 +8,27 @@ untested: never survived, and said in the row."""
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
+from dataclasses import replace
 from datetime import date
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_crash, judge_rung_crash, judge_strategies, stress
+from lab import (
+    judge,
+    judge_book,
+    judge_crash,
+    judge_rung_crash,
+    judge_rung_survival,
+    judge_strategies,
+    stress,
+)
 from lab.judge_rung import Rung
 from lab.worlds import World
+
+if TYPE_CHECKING:
+    from lab.judge_holdings import Holdings
 
 #: sessions before the first holding decided on a whole look-back, the longest of the board's four
 WARM = 1 + max(
@@ -53,6 +66,18 @@ def named(days: tuple[date, ...], warm: int = WARM) -> list[judge_crash.Crash]:
         whole = warm <= first <= last and days[-1] >= e.last
         out.append(judge_crash.Crash(e.name, first if whole else 0, last if whole else 0))
     return out
+
+
+def traded(h: Holdings) -> judge_book.Book:
+    """The book a crash is read on (his 23 Dec, O738): every crash held, at the size survival
+    names, the most it may ever trade (none named: at its full size), as the planted road asks."""
+    own = h.own_book()[0]
+    size = judge_rung_survival.named(own, judge_rung_survival.SURVIVAL_SEED).size or 1.0
+    book = h.whole.book(judge.CAPITAL, judge_book.Costs())
+    worth = np.asarray(book.equity, dtype=np.float64)
+    moved = np.diff(worth, prepend=worth[0]) / np.r_[worth[0], worth[:-1]]
+    grown = worth[0] * np.cumprod(1 + size * moved)
+    return replace(book, equity=tuple(round(e) for e in grown))
 
 
 def stands(
