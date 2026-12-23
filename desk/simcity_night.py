@@ -33,6 +33,7 @@ MONTH = 20  #: sessions of a line's that stay together, in their saved order, in
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
+WORLD_RISE = 3  #: days a row must rise by in one world alone to count: under it, chance (O731)
 NIGHTS_KEPT = 30  #: nights of rows kept
 
 
@@ -96,27 +97,24 @@ def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
 def alarms(
     rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past], seeds: str = ""
 ) -> tuple[str, ...]:
-    """What turns the night red beside the nights before: a row that is new or has doubled since
-    the last night beside it. None on a first night; a night that died is told, never red (his
-    22 Dec), so this night is judged on its own rows beside the last night that ended."""
-    said: list[str] = []
+    """What turns the night red beside the nights before (O731, his 23 Dec): a row that is new, or
+    has doubled over the whole night since the last beside it, or in one world alone doubled by
+    `WORLD_RISE` days. None on a first night; a night that died is told, never red (his 22 Dec)."""
+    said: list[tuple[str, int, int, str]] = []
     same = beside(worlds, nights, seeds)
-    before = same[-1].rows if same else {}
     for key, f in rows.items() if same else ():
-        last, world = before.get(key, 0), f"first world {f.first}"
-        own = _own_nights(f, nights)
+        own = {w: kept.get(key, 0) for w, kept in _own_nights(f, nights).items()}
+        alone = same[-1].seeds != seeds and len(own) == len(f.by_world) > 0
+        last = sum(own.values()) if alone else same[-1].rows.get(key, 0)
+        if f.count >= 2 * last:
+            said.append((key, last, f.count, f"first world {f.first}"))
         for w, now in f.by_world.items():
-            if w in own and (was := own[w].get(key, 0)) == 0:
-                said.append(f"NEW: {key} ({now}, world {w})")
-            elif w in own and now >= 2 * was:
-                said.append(f"DOUBLED: {key} (was {was}, now {now}, world {w})")
-        if f.by_world and all(w in own for w in f.by_world):
-            continue  # every world had its own night: nothing is left to set beside a whole one
-        if last == 0:
-            said.append(f"NEW: {key} ({f.count}, {world})")
-        elif f.count >= 2 * last:
-            said.append(f"DOUBLED: {key} (was {last}, now {f.count}, {world})")
-    return tuple(said)
+            if w in own and now >= max(2 * own[w], own[w] + WORLD_RISE):
+                said.append((key, own[w], now, f"world {w}"))
+    return tuple(
+        f"DOUBLED: {key} (was {was}, now {now}, {where})" if was else f"NEW: {key} ({now}, {where})"
+        for key, was, now, where in said
+    )
 
 
 def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, int]]:
@@ -138,7 +136,7 @@ def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = night.rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
-        if now >= max(1, 2 * int(was or 0)):  #: as alarms raises it
+        if now >= max(1, 2 * int(was or 0)) and (whole or now - int(was or 0) >= WORLD_RISE):
             yield f"{head}{now}{tail}"
 
 
