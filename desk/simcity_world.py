@@ -159,7 +159,7 @@ class _Wire:
 
     def __init__(self, life: _Life) -> None:
         self.pretend, cent = life.pretend, ((Decimal(0), Decimal("0.01")),)
-        numbered, self.fresh = enumerate(life.market, 1), set[tuple[str, int]]()
+        numbered, self.old = enumerate(life.market, 1), set[tuple[str, int]]()
         self.listed = {x.symbol: Listing(x, str(n), "SMART", 1, cent) for n, x in numbered}
 
     def account(self, *_: object) -> paper.Account:
@@ -174,18 +174,20 @@ class _Wire:
         return paper.Account(tuple(rows), tuple(stops))
 
     def rest(self, _w: Any, _s: Any, x: Listing, due: placing.Stop, by: paper.Door) -> None:
-        self.cancel(_w, _s, (x.contract,), by)  #: this broker rests one stop a side on a line
-        symbol, zoo = x.line.symbol, by.client == paper.ZOO_CLIENT
-        self.pretend.put_stop_back(symbol, due.level, zoo)
-        if stop := self.pretend._side(zoo).get(symbol):  #: for the shares asked, right or wrong
-            self.pretend._side(zoo)[symbol] = replace(stop, shares=int(due.shares))
-        self.fresh.add((x.contract, by.client))  #: the cancel to come is of the one it replaced
+        symbol, side = x.line.symbol, self.pretend._side(by.client == paper.ZOO_CLIENT)
+        if side.pop(symbol, None):  #: this broker holds one a side: the other waits its cancel
+            self.old.add((x.contract, by.client))
+        self.pretend.put_stop_back(symbol, due.level, by.client == paper.ZOO_CLIENT)
+        if stop := side.get(symbol):  #: not sold by the day so far: for the shares asked
+            side[symbol] = replace(stop, shares=int(due.shares))
 
     def cancel(self, _w: Any, _s: Any, ns: Collection[str], by: paper.Door) -> dict[str, str]:
-        for symbol, x in self.listed.items():
-            if x.contract in ns and (x.contract, by.client) not in self.fresh:
-                self.pretend._side(by.client == paper.ZOO_CLIENT).pop(symbol, None)
-        return dict.fromkeys(ns, "Cancelled")
+        said, side = dict[str, str](), self.pretend._side(by.client == paper.ZOO_CLIENT)
+        for symbol, x in ((s, x) for s, x in self.listed.items() if x.contract in ns):
+            ended = (x.contract, by.client) in self.old or bool(side.pop(symbol, None))
+            self.old.discard((x.contract, by.client))
+            said[x.contract] = "Cancelled" if ended else "135: no such order"
+        return said
 
 
 def morning(life: _Life, on: date) -> None:
@@ -203,8 +205,8 @@ def put_right(life: _Life, on: date) -> tuple[str, ...]:
     """THE MORNING AFTER A DAY APART, as the live desk has it (running._clean): the account is
     set beside the book, and what differs is put right by the desk's own recover through its own
     placing.Paper; only the wire is stood in for (_Wire). What was done or refused, noted."""
-    root, wire, door = life.desk, _Wire(life), paper.Door(paper.DESK)
-    at, lines, held = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
+    root, w, door = life.desk, _Wire(life), paper.Door(paper.DESK)
+    at, lines, own = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
     life.census.now(None)  #: the live desk's daily rehearsal of the switch: no scenario's
     try:
         _ = kill.drilled(root, on) or kill.drill(root, at)
@@ -212,17 +214,18 @@ def put_right(life: _Life, on: date) -> tuple[str, ...]:
         _note(root, at, RECOVERED, f"{NOT_DONE}: {broke}")
         return (f"{NOT_DONE}: {broke}",)
     life.census.now(life.caused[-1])  #: `live` keeps a cause beside every record
-    own = book.owners(root)
-    if not clearance.differences(wire.account(), wire.listed, held, lines, door, owners=own):
+    if not clearance.differences(w.account(), w.listed, own, lines, door, owners=book.owners(root)):
         return ()
     collect = partial(book.collect, root, life.pretend, lines, life.room)
     with (
-        patch.multiple(paper, read=wire.account, dial=lambda talk, *_: talk(None, None)),
-        patch.object(placing, "_rest", wire.rest),
-        patch.object(placing_parts, "cancel", wire.cancel),
+        patch.multiple(paper, read=w.account, dial=lambda talk, *_: talk(None, None)),
+        patch.object(placing, "_rest", w.rest),
+        patch.object(placing_parts, "cancel", w.cancel),
     ):
-        broker = placing.Paper(wire.listed, root, lambda: at, door)
-        if did := recover(root, broker, wire.listed, on, door, collect):
+        broker = placing.Paper(w.listed, root, lambda: at, door)
+        did = recover(root, broker, w.listed, on, door, collect)
+        did += (f"{NOT_DONE}: two stops rest on {sorted(w.old)}",) if w.old else ()
+        if did:
             _note(root, at, RECOVERED, PUT_RIGHT.format("; ".join(did)))
     return did
 

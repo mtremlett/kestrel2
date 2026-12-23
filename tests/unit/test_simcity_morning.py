@@ -14,7 +14,17 @@ from unittest.mock import Mock
 import pytest
 from test_simcity import RATES, ROOM, SHORT
 
-from desk import book, book_parts2, kill, orders, placing, running_parts, simcity, simcity_world
+from desk import (
+    book,
+    book_parts2,
+    kill,
+    orders,
+    placing,
+    placing_parts,
+    running_parts,
+    simcity,
+    simcity_world,
+)
 from desk.running_notes import RECOVERED, notes
 from desk.running_parts import UNRESTED
 from desk.simcity_census import Census
@@ -101,6 +111,37 @@ def test_a_repair_that_asks_for_the_wrong_shares_rests_them_and_is_named_the_nex
     assert door.stops() == ((line, 3),), "the broker's own count, not the desk's"
     monkeypatch.setattr(running_parts, "_due", due)
     assert simcity_world.put_right(life, SESSIONS[3]) and door.stops() == ((line, 4),)
+
+
+def test_a_stop_put_back_is_tried_against_that_same_day_and_none_is_put_back_for_shares_sold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The market opens before the repair, so the day's bar must still meet the stop put back."""
+    life = _held(tmp_path / "met", monkeypatch)
+    door, line, on = life.pretend, LINES[0].symbol, SESSIONS[2]
+    level = door.resting_stops()[line][1]
+    door.cancel_stop(line)
+    door._bars[line, on] = replace(door._bars[line, on], low=level - 1)
+    door.open(on)
+    simcity_world.put_right(life, on)
+    assert not door.stops() and line not in dict(door.holdings()), "bare for the day it was mended"
+    sold = _held(tmp_path / "sold", monkeypatch)
+    sold.pretend.cancel_stop(line)
+    sold.pretend.place(orders.Sale("20240101-rsi2_pullback-x", LINES[0], 4))
+    simcity_world.put_right(sold, on)
+    assert not sold.pretend.stops(), "a stop put back for shares no longer held"
+
+
+def test_a_desk_that_rests_a_new_stop_and_never_cancels_the_old_is_told_of_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The desk's own cancel is what ends the stop it replaced; the wire never does it for it."""
+    life = _held(tmp_path, monkeypatch)
+    door, line = life.pretend, LINES[0].symbol
+    door._stops[line] = replace(door._stops[line], shares=1)
+    monkeypatch.setattr(placing.Paper, "_ended", lambda *_: placing_parts.Ended({}))
+    said = simcity_world.put_right(life, SESSIONS[2])
+    assert any("nothing put right: two stops rest" in words for words in said), said
 
 
 def test_a_switch_that_fails_its_drill_leaves_the_line_bare_and_says_so(
