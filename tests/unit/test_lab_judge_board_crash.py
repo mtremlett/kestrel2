@@ -103,3 +103,26 @@ def test_the_board_reads_a_crash_on_the_book_at_the_size_survival_names(
         falls.append(float((1 - worth / np.maximum.accumulate(worth)).max()))
     judge_strategies.REGISTERED.clear()
     assert falls[1] < 0.35 * falls[0]
+
+
+def test_on_the_boards_own_road_an_untested_crash_is_never_real_money() -> None:
+    """RB-719: a flat book passes only when it traded through every named crash. A crash before its
+    prices, or inside its warm-up with later ones survived, leaves it untested: shut."""
+    crash = next(r for r in jb.BOARD_RUNGS if r.name == "crash")
+
+    def cell(first: date, warm: int) -> bool:
+        days = tuple(
+            d
+            for n in range(30 * 366)
+            if (d := first + timedelta(n)).weekday() < 5 and d <= date(2025, 6, 30)
+        )
+        closes = np.full((len(days), 1), 10_000, dtype=np.int64)
+        asked = np.full((len(days), 1), 1_000, dtype=np.int64)
+        judge_strategies.register("flat", closes, asked, warm=warm)
+        said = jb._asked("flat", crash, closes, days)
+        judge_strategies.REGISTERED.clear()
+        return said
+
+    assert cell(date(1996, 1, 1), 1), "every named crash traded through: survived"
+    assert not cell(date(2012, 1, 2), 1), "the earlier crashes are before its prices"
+    assert not cell(date(1996, 1, 1), 4000), "2000 and 2008 inside its warm-up, later ones held"
