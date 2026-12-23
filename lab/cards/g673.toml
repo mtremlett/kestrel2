@@ -1,7 +1,7 @@
 card = "carry/g673-old-code-long-treasury-fund-when-it-beats-short.md"
 card_sha256 = "e7adfddf8c2c00cf5e8a933a8e047439127f6c6b0fb58ad5fe391cb723d8a504"
 variant = "our 0.5%, next-open form of the old house code: TLT while its 20-day lead over SHY grows"
-tried = ["lead 1%", "lead 2%"] # the house code's sweep
+tried = ["the house code's first version", "lead 1%", "lead 2%"] # the house code's sweep, and the version before it
 lines = ["TLT"]
 against = "SHY"
 when = "every_close"
