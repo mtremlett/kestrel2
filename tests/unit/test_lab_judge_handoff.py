@@ -58,12 +58,12 @@ def test_the_desk_reads_the_boards_own_answers_file() -> None:
     [
         (Verdict.PASSED, (), 5.0, "passed"),
         (Verdict.PAPER_TRIAL, ("luck",), 3.2, "paper trial"),
-        (Verdict.PAPER_TRIAL, ("walk",), 4.5, None),
+        (Verdict.PAPER_TRIAL, ("walk",), 4.5, "paper trial"),
         (Verdict.REFUSED, ("costs",), 4.5, None),
         (Verdict.UNPROVEN, (), 4.5, None),
     ],
 )
-def test_only_a_pass_or_a_trial_of_its_own_merit_is_handed_over_with_its_london_twins(
+def test_only_a_pass_or_a_paper_trial_is_handed_over_with_its_london_twins(
     home: Path, verdict: Verdict, refused: tuple[str, ...], luck: float, tier: str | None
 ) -> None:
     """An older pass beneath a newer answer hands nothing over; nor does a rule never judged."""

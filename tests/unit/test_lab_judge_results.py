@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
 from lab import judge_board as jb
-from lab import judge_final, judge_path, judge_results, judge_strategies
+from lab import judge_final, judge_path, judge_results, judge_rung_survival, judge_strategies
 from lab.judge_final import Final, Said, Verdict
 from lab.judge_holdings import Holdings
 
@@ -37,9 +38,14 @@ def _closes(seed: int, drift: float) -> tuple[NDArray[np.int64], tuple[date, ...
     return np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64), days
 
 
-def test_every_rungs_told_figure_stands_to_its_mark_as_the_rung_itself_answers() -> None:
+def test_every_rungs_told_figure_stands_to_its_mark_as_the_rung_itself_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """On markets that rise, wander and fall, one fund of the last stopped dead, each
     figure is on the side of its mark the rung's own answer says, both answers seen for most."""
+    monkeypatch.setattr(
+        judge_rung_survival, "named", lambda *_a, **_k: SimpleNamespace(size=None)
+    )  #: full size
     assert set(judge_results.RUNG_WORDS) == {r.name for r in jb.BOARD_RUNGS}
     final = {judge_final.LUCK, judge_final.WALK, judge_final.SURVIVAL}
     assert set(judge_results.RUNG_FIGURES) == set(judge_results.RUNG_WORDS) - final

@@ -20,7 +20,15 @@ from desk.command import CAPITAL, PREFLIGHTS
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
-from lab import card_board, judge_catalogue, judge_fresh, judge_top, judge_trial, search_door
+from lab import (
+    card_board,
+    judge_catalogue,
+    judge_final,
+    judge_fresh,
+    judge_top,
+    judge_trial,
+    search_door,
+)
 from lab import judge_board as jb
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
@@ -39,11 +47,13 @@ def _last(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> list[
     return [r[days[-1]] for r in read]
 
 
-def _room(weight: int) -> orders.Settings:
+def _room(weight: int, size: float) -> orders.Settings:
     """The desk's settings whose one line's room is the fund's share of the capital, never more
     than the desk's own room for a line (a fifth of the capital)."""
     desk = orders.Settings(CAPITAL)
-    return orders.Settings(min(CAPITAL * weight / FULL, desk.capital / desk.holdings), holdings=1)
+    return orders.Settings(
+        min(CAPITAL * weight * Decimal(str(size)) / FULL, desk.capital / desk.holdings), holdings=1
+    )
 
 
 def _decided(
@@ -127,6 +137,9 @@ def make(
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
+    size = judge_final.judged_size(data / judge_final.VERDICTS, strategy)
+    if not size > 0:  #: never bigger than it was judged at, and never a size guessed (O738)
+        raise ValueError(f"{strategy}: no paper ticket, its answer names no size it was judged at")
     held = _decided(strategy, door, funds, last[0].day)
     said = strategy.replace("-", " ")  #: an order's id is day-strategy-line, read by its hyphens
     made = tuple(
@@ -135,7 +148,7 @@ def make(
             fund,
             bar.close,
             fx,
-            _room(int(weight)),
+            _room(int(weight), size),
             {},
         )
         for fund, bar, weight in zip(funds, last, held, strict=True)

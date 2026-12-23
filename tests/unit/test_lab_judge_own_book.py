@@ -195,7 +195,7 @@ def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
     luck = next(r for r in judge_board.BOARD_RUNGS if r.name == judge_final.LUCK)
     luck = luck._replace(marks=(("mark", 99.0),))
     whole = {r.name: Said(True) for r in judge_board.BOARD_RUNGS}
-    whole |= {"survival": Said(True, 4.0, 3.0, 0.2)}
+    whole |= {"costs": Said(True, 1.0, 0.5), "survival": Said(True, 4.0, 3.0, 0.2)}
 
     def final() -> Verdict:
         said = judge_board._said(NAME, luck, False, closes, DAYS)
@@ -205,3 +205,25 @@ def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
     assert final() is Verdict.REFUSED
     monkeypatch.setattr(judge_rung_luck, "too_good", lambda _: False)
     assert final() is Verdict.PAPER_TRIAL
+
+
+def test_on_the_boards_own_path_a_ride_ties_and_is_shut_and_a_timer_that_beats_it_is_not() -> None:
+    """O734, the figures that decide a ticket: the board's book and its holding benchmark, paid the
+    cash fund's gain alike, on the book's own capital."""
+    costs = next(r for r in judge_board.BOARD_RUNGS if r.name == judge_final.PAID)
+    noise = np.random.default_rng(1).normal(0, 0.003, len(DAYS))
+    up = (np.arange(len(DAYS)) // 250) % 2 == 0
+    moves = noise + np.where(up, 0.002, -0.002)
+    first = np.rint(1_000_000 * np.exp(np.cumsum(moves))).astype(np.int64)
+    cash = np.rint(1_000_000 * np.exp(np.cumsum(np.full(len(DAYS), 0.03 / YEAR)))).astype(np.int64)
+    closes: Grid = np.column_stack([first, cash])
+    every = np.ones(len(DAYS), dtype=bool)
+    for name, days, beats in (("a ride", every, False), ("a timer", up, True)):
+        judge_strategies.register(name, closes, _asks(days, closes), warm=1)
+        said = judge_board._said(name, costs, True, closes, DAYS)
+        assert said.figure is not None and said.mark is not None
+        assert (said.figure - said.mark > judge_final.SAME) is beats, (name, said)
+    near = {"luck": Said(False, 2.5, 3.16), "survival": Said(True, size=0.5)}
+    for figure, mark in ((float("nan"), 0.1), (0.1, float("nan"))):
+        said_all = near | {judge_final.PAID: Said(True, figure, mark)}
+        assert judge_final.final(said_all, said_all).verdict is Verdict.REFUSED

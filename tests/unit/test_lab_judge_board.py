@@ -140,6 +140,7 @@ def built() -> Iterator[Built]:
     mp = pytest.MonkeyPatch()
     mp.setattr(judge_strategies, "THE_FOUR", FOUR)
     mp.setattr(jb, "THE_FOUR", FOUR)
+    mp.setattr(judge_final, "SAME", -math.inf)  #: the door's holding test has its own (O734)
     lines = jb.funds()
     rng = np.random.default_rng(7)
     cut = sum(d.year < 2015 for d in DAYS)
@@ -173,6 +174,7 @@ def test_one_strategy_judged_alone_reads_no_other_and_gives_the_answer_it_gives_
     and no other strategy's holdings are ever read; a name the list lacks is refused by name."""
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     monkeypatch.setattr(jb, "THE_FOUR", FOUR)
+    monkeypatch.setattr(judge_final, "SAME", -math.inf)  #: as the built rows were
     asked: list[str] = []
     real = judge_strategies.held
 
@@ -426,6 +428,7 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     to_come = [n for n in to_come if n not in {r.name for r in up}]
     assert to_come, "the test needs a rung still to come"
     every = {r.name: jb.Cell(True, RUN) for r in up}
+    monkeypatch.setattr(judge_final, "SAME", -math.inf)  #: holding is not asked here (O734)
     waits = jb.answered("strong", up, every, closes, tuple(DAYS[-len(closes) :]))
     assert waits.final is None and list(waits.to_come) == to_come
     assert waits.words() == f"{jb.FINAL}{jb.NONE_YET}{', '.join(to_come)}"

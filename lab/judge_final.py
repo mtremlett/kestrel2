@@ -9,24 +9,18 @@ line's answer, each the old rung's own reading of the strategy's trips. No mark 
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
-from datetime import date, datetime, timedelta
-from decimal import Decimal
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import NDArray
 
-from desk.command import CAPITAL
-from desk.lines import Line
-from desk.orders import Leg, charges
-from desk.store import Bar
 from lab import (
-    cell,
     judge_book,
     judge_costs,
     judge_crash,
@@ -41,11 +35,7 @@ from lab import (
     judge_survival,
     judge_tries,
     judge_walk,
-    rung_cpcv,
-    rung_liquidity,
 )
-from lab import rung as first_rung
-from lab.cell import Cell, Key, Trade
 from lab.judge_planted import (
     FIRST_CLOSE,
     HELD,
@@ -56,13 +46,13 @@ from lab.judge_planted import (
     planted_market,
 )
 from lab.judge_rung import BOOK_PENCE, Rung
-from lab.rung import Answer, Priced
 from lab.worlds import SWING, YEAR, World
 
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck figure under which a planted book cannot pass: the rest is not asked
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 PAID = "costs"  #: the costs rung, the one the paper door asks
+SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
@@ -73,10 +63,6 @@ SHORT_RATES = {  #: of SHORT_SEEDS: (most reaching PASSED, most reaching the tri
     "edge": (2, 40),  #: a true 1.0 edge: at least two PASSED (a floor)
 }  #: measured 18 Dec; read here, never copied
 HOLDS = (HELD - 6, HELD, HELD + 6)  #: the settings the walk chooses among: sessions held a trip
-PLANTED_RULE = "breakout_20_10"  #: the label of the planted trips' cell in the old rungs' keys:
-#: a rule with no author's figure on file, so the first rung prices its trips unasked
-PLANTED_DAY = date(2000, 1, 3)  #: the planted market's first session for the old rungs' dated reads
-ONE = Decimal(1)  #: the price of a volume bar: the liquidity rung reads its volume alone
 
 
 class Silent(ValueError):
@@ -123,10 +109,43 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
 
 
+def costs_said(
+    passed: bool,
+    closes: judge_walk.Grid,
+    held: judge_walk.Grid,
+    returns: NDArray[np.float64],
+    cash_line: bool = False,
+    capital: int = PLANTED_CAPITAL,  #: the book's own: whole shares differ on any other sum
+) -> Said:
+    """The costs rung's answer, and beside it the two figures the paper door reads: the book's
+    Sharpe (its figure) and that of holding the lines it ever holds, in equal parts every day (its
+    mark), from the first day it holds one, a last line that is cash paid off both."""
+    lines = (held > 0).any(axis=0)
+    if cash_line:
+        lines[-1] = False
+    if not lines.any():
+        return Said(passed)
+    first = int((held[:, lines] > 0).any(axis=1).argmax())
+    weights = np.zeros_like(held)
+    weights[first:, lines] = judge_book.TAKEN // int(lines.sum())
+    book = judge_book.run(closes, weights, capital, judge_book.Costs())
+    kept = book.returns.copy()
+    if cash_line:  #: as `own_book` pays it: the cash fund's gain off the part a book uses
+        within = (np.array(book.held) * closes).sum(axis=1) / np.array(book.equity)
+        used = np.maximum(weights.sum(axis=1) / judge_book.FULL, within)
+        kept[first + 1 :] -= used[first:-1] * (closes[first + 1 :, -1] / closes[first:-1, -1] - 1)
+    own, hold = (float(r.mean() / (r.std() or 1.0)) for r in (returns[first:], kept[first:]))
+    return Said(passed, own, hold)
+
+
 def _gains(said: Mapping[str, Said]) -> bool:
-    """THE PAPER DOOR: costs passed it, survival names a size to trade it at, and neither luck nor
+    """THE PAPER DOOR: costs passed it and it beat holding the same lines (a higher Sharpe, his
+    yes of 23 Dec 2026, O734), survival names a size to trade it at, and neither luck nor
     the walk refused it for a fault: a book unread (no figure) or too good (at its mark or over)."""
     if LUCK not in said or PAID not in said or not said[PAID].passed:
+        return False
+    own, hold = said[PAID].figure, said[PAID].mark
+    if own is None or hold is None or not own - hold > SAME:  #: a tie, or no number, is shut
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
     faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
@@ -164,11 +183,12 @@ def record(
         "verdict": got.verdict.value,
         "rungs": rungs,
         "luck": figure,
+        "size": got.size,  #: a changed size is a changed answer: no order sized on an old one
     }
     mine = [old for old in _rows(path) if old["strategy"] == strategy]
     if mine and {key: mine[-1].get(key) for key in row} == row:
         return False
-    row |= {"judged": at.isoformat(), "size": got.size, "code_sha": code_sha}
+    row |= {"judged": at.isoformat(), "code_sha": code_sha}
     row |= {} if ladder is None else {"ladder": ladder}
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:
@@ -181,6 +201,14 @@ def passed_strategies(path: Path) -> tuple[str, ...]:
     judged; never a paper trial or a refusal."""
     newest = {str(row["strategy"]): Verdict(row["verdict"]) for row in _rows(path)}
     return tuple(name for name, said in newest.items() if said is Verdict.PASSED)
+
+
+def judged_size(path: Path, strategy: str) -> float:
+    """The part of the account the strategy's newest saved answer was judged at, the most any order
+    of it may use (his 23 Dec, O738); 0 where none was named, so nothing is ever bought for it."""
+    newest = [row for row in _rows(path) if row["strategy"] == strategy]
+    size = newest[-1].get("size") if newest else None
+    return 0.0 if size is None else float(str(size))
 
 
 def trial_sizes(path: Path) -> dict[str, float]:
@@ -198,7 +226,8 @@ def costs_of(strategy: PlantedMarket) -> Said:
     """The costs rung asked of the strategy's own holdings: its gain stays above the rung's floor
     with every cost of the desk's one schedule doubled (never of the rung's own probe)."""
     read = judge_costs.read(strategy.closes, strategy.weights, PLANTED_CAPITAL, judge_book.Costs())
-    return Said(judge_rung_costs.stands(read, dict(judge_rung_costs.COSTS.marks)))
+    passed = judge_rung_costs.stands(read, dict(judge_rung_costs.COSTS.marks))
+    return costs_said(passed, strategy.closes, strategy.weights, strategy.book.returns)
 
 
 def through(world: World, rungs: Iterable[Rung], seed: int) -> dict[str, Said]:
@@ -366,99 +395,3 @@ def answer_on_one_market(seed: int, sharpe: float, years: int = PLANTED_YEARS) -
     """The whole ladder's answer for one seeded strategy on its one market, crash named."""
     strategy, named = crashed(seed, sharpe, years)
     return answer(strategy, named, seed)
-
-
-class Shown(NamedTuple):
-    """What the told figures read beyond the strategy's own book: the line its trips are priced
-    as, that line's daily volume in shares, and the closes of each line it was never tuned on."""
-
-    line: Line
-    volume: int
-    unseen: Mapping[str, judge_walk.Grid]
-
-
-class Told(NamedTuple):
-    """Beside the answer, information and never a gate: the mean gain out of sample of the worst
-    purged, embargoed fold (the cpcv rung's worst split), the most pounds of pot the strategy can
-    trade (the liquidity rung's capacity), and the first rung's answer and t on each line it was
-    never tuned on at the setting fitted on its own (the transfer study's). A figure not made is
-    said by name in `faults`, never left out."""
-
-    worst_fold: Decimal | None
-    capacity: Decimal | None
-    unseen: tuple[tuple[str, Answer, Decimal | None], ...]
-    faults: tuple[str, ...]
-
-    @property
-    def words(self) -> str:
-        """The three figures in his words, each fault named."""
-        fold = "unread" if self.worst_fold is None else f"{self.worst_fold:+.4%} a trade"
-        pounds = "unread" if self.capacity is None else f"about {self.capacity:,.0f} pounds"
-        lines = ", ".join(
-            f"{n} {a.name} (t {'unread' if t is None else f'{t:.2f}'})" for n, a, t in self.unseen
-        )
-        return (
-            f"worst purged fold {fold}; capacity {pounds}; on lines it was never tuned on: "
-            f"{lines or 'no line it was never tuned on'}" + "".join(f"; {f}" for f in self.faults)
-        )
-
-
-def tape(closes: judge_walk.Grid, weights: judge_walk.Grid, line: Line) -> first_rung.Verdict:
-    """The strategy's round trips on `closes`, each bought at the close its holding starts and
-    sold at the close it ends, sized at the book's stake of the desk's capital, every leg priced
-    by the desk's one cost model and judged by the first rung's own rule; session n is dated
-    `PLANTED_DAY` plus n days, so the old rungs' folds and volumes read it."""
-    on = np.concatenate(([False], weights[:, 0] > 0, [False]))
-    starts, ends = np.flatnonzero(~on[:-1] & on[1:]), np.flatnonzero(on[:-1] & ~on[1:])
-    stake = CAPITAL * judge_book.TAKEN / judge_book.FULL
-    trips = []
-    for b, s in zip(starts.tolist(), ends.tolist(), strict=True):
-        marked = s >= len(closes)  #: still held at the end: sold at its last close, marked
-        s = min(s, len(closes) - 1)
-        buy, sell = Decimal(int(closes[b, 0])) / 100, Decimal(int(closes[s, 0])) / 100
-        n, held = int(stake / buy), (_day(b), _day(s))
-        paid = charges(line, Leg.BUY, n, buy, Decimal(1)) + charges(
-            line, Leg.SALE, n, sell, Decimal(1)
-        )
-        trips.append(Priced(Trade(*held), n, n * buy, n * sell, paid, held, None, marked))
-    data = hashlib.sha256(closes.tobytes() + weights.tobytes()).hexdigest()
-    key = Key(Cell(PLANTED_RULE, line, PLANTED_DAY, _day(len(closes) - 1)), cell.LOADED, data)
-    return first_rung.verdict(key, tuple(trips))
-
-
-def _day(n: int) -> date:
-    return PLANTED_DAY + timedelta(n)
-
-
-def told(strategy: PlantedMarket, shown: Shown) -> Told:
-    """The worst purged fold, the capacity and each unseen line, each the built rung's own."""
-    own = tape(strategy.closes, strategy.weights, shown.line)
-    faults: list[str] = []
-    crossed = rung_cpcv.judge(own)
-    worst = min((s.outside for s in crossed.splits), default=None)
-    if worst is None:
-        faults.append(f"folds: {crossed.reason}")
-    days = [_day(n) for n in range(len(strategy.closes))]
-    depth = rung_liquidity.judge(own, [Bar(d, ONE, ONE, ONE, ONE, shown.volume) for d in days])
-    if depth.capacity is None:
-        faults.append(f"capacity: the liquidity rung answered {depth.answer.name}, no volume read")
-    return Told(worst, depth.capacity, *_transfer(strategy, shown, faults))
-
-
-def _transfer(
-    strategy: PlantedMarket, shown: Shown, faults: list[str]
-) -> tuple[tuple[tuple[str, Answer, Decimal | None], ...], tuple[str, ...]]:
-    """The first rung's answer on each unseen line held at the setting the walk chose on the
-    strategy's own line for its last year (the middle of the best stretch, never a lone peak)."""
-    if not shown.unseen:
-        return (), tuple(faults)
-    at = _walked(strategy).steps[-1].setting
-    said = {n: tape(c, _held(c, at), shown.line) for n, c in shown.unseen.items()}
-    return tuple((n, v.answer, v.t) for n, v in said.items()), tuple(faults)
-
-
-def answered(
-    strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int, shown: Shown
-) -> tuple[Final, Told]:
-    """The ladder's one answer, unchanged, and beside it what is told and never judged by."""
-    return answer(strategy, crashes, seed), told(strategy, shown)

@@ -2,13 +2,14 @@
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
 from lab import judge_board as jb
-from lab import judge_board_crash, judge_results, judge_strategies
+from lab import judge_board_crash, judge_results, judge_rung_survival, judge_strategies
 from lab.judge_holdings import Holdings
 
 DAYS = tuple(d for d in (date(2006, 1, 2) + timedelta(n) for n in range(5800)) if d.weekday() < 5)
@@ -23,6 +24,9 @@ def test_the_board_refuses_a_strategy_that_fell_in_a_named_crash_and_passes_a_st
 ) -> None:
     """One fund loses 40% in the 2020 crash, another never moves; the rest is flat. A history
     that begins inside the warm-up of the 2008 crash has not traded through it: no pass."""
+    monkeypatch.setattr(
+        judge_rung_survival, "named", lambda *_a, **_k: SimpleNamespace(size=None)
+    )  #: full size
     asked = {r.name: r for r in jb.BOARD_RUNGS}
     assert "crash" in asked, "the board never asks the crash rung"
     days = DAYS
@@ -45,6 +49,9 @@ def test_the_boards_kept_crash_figure_charges_no_fall_that_ended_before_the_cras
 ) -> None:
     """A fund that lost a third over 2019 and a tenth inside the 2020 crash: the board says yes
     and keeps nine tenths of that, the fall it judged by, a share of what the account then held."""
+    monkeypatch.setattr(
+        judge_rung_survival, "named", lambda *_a, **_k: SimpleNamespace(size=None)
+    )  #: full size
     closes = np.full((len(DAYS), 10), 10_000, dtype=np.int64)
     before = [i for i, d in enumerate(DAYS) if d.year == 2019]
     inside = [i for i, d in enumerate(DAYS) if date(2020, 2, 20) <= d <= date(2020, 3, 23)]
@@ -73,3 +80,21 @@ def test_a_crash_before_a_strategy_can_trade_on_its_own_warm_up_is_untested_neve
     assert not stands(held, closes, DAYS, 500) and "the 2008 crash" in said(DAYS, 500)
     assert stands(held[late:], closes[late:], DAYS[late:], 20)
     assert not stands(held[late:], closes[late:], DAYS[late:])
+
+
+def test_the_board_reads_a_crash_on_the_book_at_the_size_survival_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """His 23 Dec (O738): a quarter of the size is a quarter of each day's move."""
+    days = tuple(date(2000, 1, 3) + timedelta(n) for n in range(3000))
+    closes = np.rint(10_000 * (1 + 0.3 * np.sin(np.arange(3000) / 200)))[:, None].astype(np.int64)
+    judge_strategies.register("sized", closes, np.full((3000, 1), 9000, dtype=np.int64), warm=1)
+    h = Holdings("sized", closes, days)
+    falls = []
+    for size in (1.0, 0.25):
+        named = SimpleNamespace(size=size)
+        monkeypatch.setattr(judge_rung_survival, "named", lambda *_a, n=named, **_k: n)
+        worth = np.asarray(judge_board_crash.traded(h).equity, dtype=np.float64)
+        falls.append(float((1 - worth / np.maximum.accumulate(worth)).max()))
+    judge_strategies.REGISTERED.clear()
+    assert falls[1] < 0.35 * falls[0]

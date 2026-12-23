@@ -59,6 +59,7 @@ from lab.judge_filed import filed as filed
 from lab.judge_filed import live as live
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 from lab.judge_kept import Store
+from lab.judge_rung import BOOK_PENCE
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
@@ -616,6 +617,10 @@ def _said(
         return judge_final.Said(
             answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, days), marks)
         )
+    if rung.name == judge_final.PAID:
+        h = Holdings(name, closes, days)
+        returns = h.own_book()[0].returns
+        return judge_final.costs_said(answer, closes, h.held(), returns, True, BOOK_PENCE)
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, days).own_book()
@@ -721,10 +726,11 @@ def _untested(h: Holdings) -> str:
 
 
 def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
-    """The crash rung of a strategy's own book, at the price it trades at, once its own warm-up is
-    over."""
-    h = Holdings(name, closes, days).whole
-    book, named = h.book(judge.CAPITAL, judge_book.Costs()), judge_board_crash.named(h.days, h.warm)
+    """The crash rung of a strategy's own book at the size survival names, the most it may ever
+    trade (none named: at its full size), as the planted road asks it (`judge_final.crash_of`); at
+    the price it trades at, once its own warm-up is over."""
+    h = Holdings(name, closes, days)
+    book, named = judge_board_crash.traded(h), judge_board_crash.named(h.whole.days, h.whole.warm)
     rung = EVERY_FILE["crash"]
     return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
 
