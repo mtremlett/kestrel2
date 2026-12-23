@@ -1,5 +1,5 @@
 card = "reversal/T4-33-percent-r-bull-market-buy-desk-variant.md"
-card_sha256 = "e230b22882bbfe2e919421ec501574c9cd23910d13afd4f9765dbfce3510c207"
+card_sha256 = "720b5d951bc6736d29b8acbb37185260b1a5e2435cf1c2c4192b6bbf4f60f988"
 variant = "our Percent R dip buy above the 200-day average, SPY, our own exit and stop"
 sum = "fixed"
 lines = ["SPY"] # the card says funds; the fund is ours

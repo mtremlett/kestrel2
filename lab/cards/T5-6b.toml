@@ -1,5 +1,5 @@
 card = "calendar/T5-6b-turn-of-month-mcconnell-xu-spy.md"
-card_sha256 = "809ea6c5226e154ea099121a429f76005592380c01b6ec030395c6d0c45405e8"
+card_sha256 = "ac7678297de81845bfe5db079b297b7d0f2a8b42ae611c1cf6a75f3b04049a9d"
 variant = "our SPY form of the turn-of-the-month window, day -1 to day +3"
 lines = ["SPY"]
 when = { window = { anchor = "month_end", from = -2, to = 3, counts = "held" } }
