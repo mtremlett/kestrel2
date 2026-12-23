@@ -3735,3 +3735,19 @@ Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_l
 ## 2026-12-22 - What is left after the market must be worth having, and be more than its own funds (RB-506)
 It must be 1% a year as well as sure, on paper and for real money: a ride passed on 0.16% (seed 185). The strategy's share of the funds it held is taken off together, and it must beat them held equally and as it held them: asked of the fund held most, then two, to all, so a day in a fund held least takes no question away. Two ways round stay OPEN, named in the plan's box for the market rung.
 Check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_its_funds
+
+## 2026-12-23 - The walk-forward rung does not apply to a rule of one setting (O723, O724)
+His words, Wed 23 Dec 2026, to chat seat #1015, on "What I recommend: 1. Mend the walk-forward test: fixed-rule strategies would be marked 'doesn't apply' instead of failed. This helps both real money and paper": "yes....this is a good start", and the same morning, on the plan that holds it: "YES TO ALL" (O724). BANDS_WORDS
+Walk-forward asks whether a choice made on past years holds on later ones. A rule of one setting chose nothing, so the rung only asked luck's question again on fewer years, and refused all 20 cards EPON had judged. Now its figure is told and refuses nothing. It still refuses a book too good to be true or unread, and a book decided on later days still raises; a rule of settings is walked as before.
+Bands, two binomial spreads either side of seeds 0-199 and 400-599, written before the fresh seeds 1200-1399 were read once. Passed for real money / let in on paper or better, of 200:
+
+| | before, 200-399 | this, 200-399 | this, 1200-1399 | band |
+|---|---|---|---|---|
+| no edge | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0-2 |
+| ride | 0 / 0 | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
+| edge 0.4 | 6 / 27 | 9 / 32 | 15 / 32 | 8-24 / 23-46 |
+| edge 0.7 | 71 / 132 | 95 / 136 | 90 / 127 | 82-111 / 118-145 |
+| edge 1.0 | 163 / 185 | 179 / 185 | 178 / 186 | 162-183 / 177-193 |
+
+Real money: no fake and no ride in 800 of each. ONE no-edge strategy of the 800 reached PAPER (seeds 400-599), where the walk had stopped it before.
+Check: tests/unit/test_lab_judge_rung_walk.py::test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_decided_on_later_days
