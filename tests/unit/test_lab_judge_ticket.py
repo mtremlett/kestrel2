@@ -71,7 +71,7 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
         (expected.order_id, expected.quantity)
     ]
     blend = judge_ticket.make("trend blend", lambda ln: planted[ln.symbol], tmp_path, fx, now=AFTER)
-    ninth = orders.Settings(CAPITAL * (FULL // 9) / FULL, holdings=1)  #: room: a ninth each
+    ninth = orders.Settings(CAPITAL * (FULL // 9) / FULL / 4, holdings=1)  #: a ninth, a quarter in
     assert blend == tuple(
         orders.size(
             Decision("trend blend", f.symbol, last.day, Action.BUY),

@@ -108,7 +108,10 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     if silent:
         raise Silent(f"no answer from rung(s) {silent}: a rung that stands must answer")
     size = said[SURVIVAL].size if SURVIVAL in said else None
-    unread = LUCK in said and said[LUCK].figure is None  #: unread, or too good to be true
+    luck = said.get(LUCK)  #: unread (no figure) or too good (refused at its mark or over): a veto
+    unread = luck is not None and (
+        luck.figure is None or (not luck.passed and luck.figure >= (luck.mark or 0.0))
+    )
     refused = tuple(
         n
         for n in names
