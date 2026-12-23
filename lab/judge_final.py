@@ -22,7 +22,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab import (
-    judge_board_crash,
     judge_book,
     judge_costs,
     judge_crash,
@@ -36,6 +35,7 @@ from lab import (
     judge_rung_walk,
     judge_survival,
     judge_tries,
+    judge_untested,
     judge_walk,
 )
 from lab.judge_planted import (
@@ -116,7 +116,7 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     unread = luck is not None and (
         luck.figure is None
         or not math.isfinite(luck.figure)  #: no number is no reading
-        or (not luck.passed and luck.figure >= (luck.mark or 0.0))
+        or (not luck.passed and not luck.figure < (luck.mark or 0.0))  #: nor a mark that is none
     )
     refused = tuple(
         n
@@ -335,7 +335,7 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     book = replace(strategy.book, equity=tuple(scaled))
     v = judge_rung_crash.Verdict
     note = v.UNTESTED.value if judge_rung_crash.read(book, cap, crashes) is v.UNTESTED else ""
-    return Said(judge_board_crash.clears(book, cap, crashes), note=note)
+    return Said(judge_untested.clears(book, cap, crashes), note=note)
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:

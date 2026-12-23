@@ -301,6 +301,7 @@ def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
     nan = float("nan")
     for over in (
         {"luck": Said(False, nan, 3.16)},
+        {"luck": Said(False, 9.0, nan)},
         *({"survival": Said(ok, size=size)} for ok in (True, False) for size in (nan, 0.0, -0.1)),
     ):
         assert final(NAMES, _all(**over)).verdict is Verdict.REFUSED, over

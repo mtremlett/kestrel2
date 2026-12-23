@@ -17,6 +17,7 @@ from lab import (
     judge_rung_crash,
     judge_rung_survival,
     judge_strategies,
+    judge_untested,
 )
 from lab.judge_holdings import Holdings
 
@@ -112,6 +113,6 @@ def test_a_named_crash_the_book_had_prices_for_and_did_not_trade_through_is_neve
     book = judge_book.Book(tuple([1_000_000] * 400), np.zeros(400))
     early = [judge_crash.Crash("early", 5, 40)]
     assert judge_rung_crash.read(book, 1_000_000, early) is judge_rung_crash.Verdict.UNTESTED
-    assert not judge_board_crash.clears(book, 1_000_000, early)
+    assert not judge_untested.clears(book, 1_000_000, early)
     for absent in ([], [judge_crash.Crash("before its prices", 0, 0)]):
-        assert judge_board_crash.clears(book, 1_000_000, absent), absent
+        assert judge_untested.clears(book, 1_000_000, absent), absent
