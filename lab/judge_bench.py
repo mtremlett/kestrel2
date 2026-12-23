@@ -23,7 +23,7 @@ BENCH_LABEL = "UNPROVEN"  #: said on every answer of the bench, on or off
 DATA = ("span", "alive", "command", "stress")  #: the data checks, each a gate as its own rung says
 MARKET_FLOOR = 1.5  #: the bench's mark for the market figure (his 22 Dec); luck's is the trial's
 SEATS = Path("judge", "bench.jsonl")  #: a row an answer of a card's, under KESTREL2_DATA
-SAME = ("verdict", "rungs", "ladder")  #: what a seat and the board's newest answer must share
+KEPT_ALIKE = ("verdict", "rungs", "ladder")  #: what a seat and the board's newest answer must share
 Rungs = Mapping[str, Sequence[object]]  #: a kept answer's rungs: name -> [yes, figure, mark]
 
 
@@ -77,6 +77,6 @@ def kept(data: Path, strategy: str, answer: Mapping[str, Any]) -> tuple[Seat, di
     """The door asked again of what was kept of the board's newest `answer`, and that row; a
     ValueError when the board kept none for this answer."""
     mine: list[Any] = [r for r in judge_final._rows(data / SEATS) if r["strategy"] == strategy]
-    if not mine or any(mine[-1][part] != answer[part] for part in SAME):
+    if not mine or any(mine[-1][part] != answer[part] for part in KEPT_ALIKE):
         raise ValueError("the board has not asked the bench door of its newest answer")
     return read(mine[-1]["rungs"], mine[-1]["gain"]), mine[-1]

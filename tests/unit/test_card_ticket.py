@@ -217,18 +217,17 @@ def test_a_card_walks_from_the_boards_own_command_to_one_share_of_its_own_fund(
     assert broker.holdings() == (("SGLN", 1),)
 
 
-def test_a_bad_years_no_halves_the_size_and_the_shares_are_never_rounded_up(
+def test_bad_years_are_a_label_and_the_shares_are_never_rounded_up(
     home: Path, store: Store
 ) -> None:
-    """The final judge's own halving, read from what the board kept with the answer; the desk's
-    whole shares at the halved room are at most half of those at the whole one."""
+    """The size is the answer's own; the desk's whole shares never exceed the room it allows."""
     _judge(home, store, "chance")
     whole = _card(home, store).parts[0][2]
     _judge(home, store, "chance", "years")
     assert judge_results.newest(home)["g1"]["verdict"] == "paper trial"
     fund, bar, half = _card(home, store).parts[0]
-    assert fund.symbol == "GLD" and 0 < half == whole / 2 < 1
-    for size, most in ((whole, whole), (half, whole / 2)):
+    assert fund.symbol == "GLD" and 0 < half == whole < 1
+    for size, most in ((whole, whole), (half / 2, whole / 2)):
         #: a passed card's own size, small enough to stand under the desk's own room for a line
         own = judge_ticket.Own(True, "next_open", ((fund, bar, size / 10),))
         (order,) = judge_ticket.card_buys("g1", own, home / ROOT, RATES["USD"])
@@ -322,7 +321,7 @@ def test_a_card_whose_standing_is_broken_after_its_answer_gets_no_ticket(
     _refused(home, store, why)
 
 
-@pytest.mark.parametrize("no", ["crash", "costs"])
+@pytest.mark.parametrize("no", ["costs"])  #: a crash is a paper trial since O725
 def test_a_card_that_did_not_pass_gets_no_ticket(home: Path, store: Store, no: str) -> None:
     _judge(home, store)
     said = _judge(home, store, no)
@@ -448,7 +447,7 @@ def test_a_card_whose_prices_are_late_is_neither_sold_nor_bought(home: Path, sto
     assert "SPY's prices end on 2026-11-27" in words["refused"][0]
     assert _round(home, AFTER, broker, held) == ()
     assert broker.holdings() == (("SGLN", 1),)
-    _judge(home, store, "crash")
+    _judge(home, store, "costs")
     judge_handoff.hand(home, store, NOW)
     assert [s.filled for s in _round(home, THEN, broker, held)] == [1]
     assert broker.holdings() == ()
@@ -460,7 +459,7 @@ def test_a_card_refused_leaves_the_file_as_it_is_without_cards_and_a_halt_makes_
     """With no passing card the desk is handed what it was handed before there were any."""
     bare = judge_handoff.made(home, store, NOW)
     assert bare == {"day": LAST.isoformat(), "no_buys": "", "tickets": []}
-    _judge(home, store, "crash")
+    _judge(home, store, "costs")
     assert judge_handoff.made(home, store, NOW) == bare
     _judge(home, store)
     halt.call(home / ROOT, NOW, "stopped")

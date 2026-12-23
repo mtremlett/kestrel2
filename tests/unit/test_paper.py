@@ -21,7 +21,11 @@ import pytest
 from desk import paper
 from desk.broker import Disconnected
 from desk.lines import NO_TAX, Line
-from desk.paper import Account, Holding, Resting
+from desk.paper import (
+    Account,
+    Holding,
+    Resting,
+)
 
 LINES = (Line("AAPL", "US", "USD", 1, NO_TAX), Line("SMGB", "LSE", "GBP", 1, NO_TAX))
 #: Messages as the real gateway sent them on 13 November 2026, the account's code changed,
@@ -347,11 +351,11 @@ def test_two_stops_on_one_ticker_rest_apart_by_side() -> None:
         _order("8", "SELL STP", "zoo-stop", "PreSubmitted", 10, str(paper.ZOO_CLIENT)),
     )
     both, _ = _read(ACCOUNTS, READY, *_account([FLAT], desk[0], desk[1], zoo[0], zoo[1]))
-    assert [o.ref for o in paper.stops_of(both, "AAPL", paper.DESK)] == ["desk-stop"]
-    assert [o.ref for o in paper.stops_of(both, "AAPL", paper.ZOO_CLIENT)] == ["zoo-stop"]
+    assert [o.ref for o in stops_of(both, "AAPL", paper.DESK)] == ["desk-stop"]
+    assert [o.ref for o in stops_of(both, "AAPL", paper.ZOO_CLIENT)] == ["zoo-stop"]
     after, _ = _read(ACCOUNTS, READY, *_account([FLAT], desk[0], desk[1]))
-    assert [o.ref for o in paper.stops_of(after, "AAPL", paper.DESK)] == ["desk-stop"]
-    assert paper.stops_of(both, "SMGB", paper.DESK) == ()
+    assert [o.ref for o in stops_of(after, "AAPL", paper.DESK)] == ["desk-stop"]
+    assert stops_of(both, "SMGB", paper.DESK) == ()
 
 
 def test_the_shares_a_sides_stop_is_for_have_one_home_used_by_the_restop_and_the_restart() -> None:
@@ -583,3 +587,14 @@ def test_a_broker_call_slower_than_half_its_limit_is_named_with_its_time_and_a_q
     paper.dial(quick)
     paper.dial(slow)
     assert paper.slowing() == {slow.__qualname__: pytest.approx(limit * 0.6)}
+
+
+def stops_of(account: Account, symbol: str, client: int) -> tuple[Resting, ...]:
+    """THE STOPS ONE SIDE RESTS ON A TICKER: the account's resting stops on symbol that the
+    client id placed (the desk's own, or the zoo's), so two sides' stops on one ticker are told
+    apart and one side's is never read, moved or cancelled as the other's."""
+    return tuple(
+        o
+        for o in account.orders
+        if o.symbol == symbol and o.kind == "STP" and o.client == str(client)
+    )

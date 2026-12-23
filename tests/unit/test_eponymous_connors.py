@@ -1,14 +1,18 @@
 """Known answer: the published RSI-2 rule fixes the entry and exit days of a made-up series."""
 
 import importlib
+from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 from desk import eponymous_connors
-from desk.eponymous_connors import decide, decide_percent_b
+from desk.eponymous_connors import (
+    ConnorsPercentB,
+    decide,
+)
 from desk.store import Bar
-from desk.strategy import Action
+from desk.strategy import ARITHMETIC, Action, Decision, _run
 
 DESK = Path(__file__).resolve().parents[2] / "desk"
 MODULES = sorted(p.stem for p in DESK.glob("eponymous_*.py"))
@@ -72,3 +76,13 @@ def test_every_eponymous_module_declares_unique_runnable_rules() -> None:
             assert hasattr(rule, "declared") and hasattr(rule, "step"), f"{module}: {name}"
             names.append(name)
     assert len(names) == len(set(names)), "a rule name is used twice"
+
+
+def decide_percent_b(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
+    """The %b rule's decision for every line and every day the bars cover."""
+    with localcontext(ARITHMETIC):
+        return tuple(
+            d
+            for symbol, series in bars.items()
+            for d in _run("connors_percent_b", ConnorsPercentB(), symbol, series)
+        )

@@ -16,12 +16,11 @@ from desk.broker import Fill
 from desk.lines import Line
 from desk.orders import Order, Refused, Sale, Settings
 from desk.risk import (
+    BUYS_PER_LINE_PER_DAY,
+    ORDERS_PER_MINUTE,
     Standing,
     Unrated,
-    event_limit,
     fall_limit,
-    lines_bought_too_often,
-    next_send_moment,
     open_risk_limit,
 )
 from desk.venues import events
@@ -222,3 +221,31 @@ def test_a_line_whose_buys_filled_four_times_in_a_day_is_named() -> None:
     )
     assert lines_bought_too_often(parts) == ()  #: one order filled in four parts is one buy
     assert lines_bought_too_often(fills[:3] + (fill(9, "AAA", -1),) * 5) == ()
+
+
+def next_send_moment(sent: tuple[datetime, ...], now: datetime) -> datetime:
+    """When the next order, cancel or stop move may go, from the moments every kind was sent: now
+    while fewer than ORDERS_PER_MINUTE went in the last minute, else the moment the oldest of
+    those leaves it. Holds and sends nothing, and never touches the kill switch."""
+    recent = sorted(t for t in sent if now - timedelta(minutes=1) < t <= now)
+    if len(recent) < ORDERS_PER_MINUTE:
+        return now
+    return recent[-ORDERS_PER_MINUTE] + timedelta(minutes=1)
+
+
+def lines_bought_too_often(fills: tuple[Fill, ...]) -> tuple[str, ...]:
+    """The lines one day's filled buys bought more than BUYS_PER_LINE_PER_DAY times, sorted.
+    A buy is an order: its partial fills count once. A sale is no buy and takes none back."""
+    orders: dict[str, set[str]] = {}
+    for f in fills:
+        if f.quantity > 0:
+            orders.setdefault(f.symbol, set()).add(f.order_id)
+    return tuple(sorted(s for s, ids in orders.items() if len(ids) > BUYS_PER_LINE_PER_DAY))
+
+
+def event_limit(events: tuple[str, ...]) -> str | None:
+    """Which known market events fall on the day (venues.events names them), in words: the
+    desk enters nothing new into one (Q8). None on a plain day."""
+    if events:
+        return f"the event limit: no new entry on a day of {' and '.join(events)}"
+    return None

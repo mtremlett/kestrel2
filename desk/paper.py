@@ -630,17 +630,6 @@ def differences(
     )
 
 
-def stops_of(account: Account, symbol: str, client: int) -> tuple[Resting, ...]:
-    """THE STOPS ONE SIDE RESTS ON A TICKER: the account's resting stops on symbol that the
-    client id placed (the desk's own, or the zoo's), so two sides' stops on one ticker are told
-    apart and one side's is never read, moved or cancelled as the other's."""
-    return tuple(
-        o
-        for o in account.orders
-        if o.symbol == symbol and o.kind == "STP" and o.client == str(client)
-    )
-
-
 def covered(account: Account, contract: object, client: int, held: Iterable[str]) -> Decimal:
     """THE SHARES ONE SIDE'S STOPS COVER on a contract: what the client id's resting stops to
     sell (in a state of held) still have to sell, so the other side's uncovered shares are the

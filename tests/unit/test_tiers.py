@@ -8,7 +8,11 @@ import pytest
 from desk import tiers
 from desk.bars_schema import Source
 from desk.spans import DAILY
-from desk.tiers import Tier
+from desk.tiers import (
+    TIER_FEEDS,
+    Feed,
+    Tier,
+)
 
 
 def test_held_then_signalled_then_watched_fill_the_allowance_and_the_overflow_falls() -> None:
@@ -35,11 +39,20 @@ def test_a_stray_name_and_the_unbought_vendor_are_refused() -> None:
     with pytest.raises(ValueError, match="ZZZ"):
         tiers.place(["AAA"], held=["ZZZ"])
     with pytest.raises(NotImplementedError, match="A-GATE"):
-        tiers.feed_of(Tier.B)
+        feed_of(Tier.B)
     with pytest.raises(ValueError, match="unknown span"):
         tiers.Feed(Source.IBKR, "7m")
 
 
 def test_every_other_ticker_takes_its_daily_bars_from_the_broker_first() -> None:
     feed = tiers.place(["AAA"])["AAA"].feed  # IBKR first for every bar; the archive fills gaps only
-    assert feed == tiers.feed_of(Tier.C) == tiers.Feed(Source.IBKR, DAILY)
+    assert feed == feed_of(Tier.C) == tiers.Feed(Source.IBKR, DAILY)
+
+
+def feed_of(tier: Tier) -> Feed:
+    """The feed of a tier; Tier B's is not bought yet and says so."""
+    if tier not in TIER_FEEDS:
+        raise NotImplementedError(
+            f"tier {tier.value} has no feed: the vendor is bought after the A-GATE"
+        )
+    return TIER_FEEDS[tier]

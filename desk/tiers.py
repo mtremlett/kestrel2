@@ -54,15 +54,6 @@ class Placement:
     feed: Feed
 
 
-def feed_of(tier: Tier) -> Feed:
-    """The feed of a tier; Tier B's is not bought yet and says so."""
-    if tier not in TIER_FEEDS:
-        raise NotImplementedError(
-            f"tier {tier.value} has no feed: the vendor is bought after the A-GATE"
-        )
-    return TIER_FEEDS[tier]
-
-
 def place(
     tickers: Collection[str],
     held: Collection[str] = (),
