@@ -445,15 +445,6 @@ price, or a stop set from each line's own swings, he chose "Fifth each, 10% stop
 
 ---
 
-## 2026-11-13 — the Telegram line is short: the phase and its step
-
-**Asked** (13 Nov): "for the telegram messages, can you make each much shorter and to the point? just phase or
-sub-phases?" Decided: one line under sixty characters, the phase's ticked steps and the scenes, read from
-`docs/PLAN.md`'s phase checklists, proven then by eleven deliberate breaks. Its head is superseded on 10 Dec
-(the two outcome numbers head every report); the full entry is in git history.
-
----
-
 ## 2026-11-13 — the week's usage on every Telegram line
 
 **His choice.** In chat on 13 November, offered ways to see how much of his plan's weekly
@@ -859,43 +850,10 @@ password stored in Task Scheduler, which is his to decide. He is pausing updates
 **Asked** by the operator at 18:25: "Up to 12 at once (Recommended)". Built by a session
 started for it by the one that set the lanes up; the runner is outside this repository.
 
-**How.** MONEY and DATA run three sessions each, PAPER, GRID and RUNGS two each. The runner,
-not the session, picks the work: the first box of a lane's book whose note names its files,
-whose `after` boxes are done, and whose files no running session holds. Those files are the
-session's claim. A box with no note runs alone in its lane. The rule is in `docs/PLAN.md`
-("The five lanes"); the claim is enforced in `tests/guards/test_lanes.py`, which reads it
-from the pull request on GitHub (or from KESTREL_CLAIM on the PC) and refuses a lane's pull
-request without one. The runner also refuses to land a pull request whose `Claim:` line is
-not the claim it gave, and reads the worst of the two "check" runs (the push's and the pull
-request's), since only the pull request's can read the claim.
-
-**Driven (canon A7).** The guard: 26 cases in a scratch clone, each failing for its stated
-reason, among them a change outside the claim, STATUS without claiming it, a pull request
-with no claim or two, a claim in a bullet, duplicate ids, an `after` naming nothing or
-waiting on itself through others, a note without files or id; and passing for a claim kept, a glob, `*`, a scribe's four documents,
-a push run with no claim to read, and a note shown in prose. The runner, with a stand-in for
-sessions in a scratch home: 61 cases, among them two boxes on one file never side by side,
-a box waiting for its `after`, a carry's files held while its slot is idle, a blocking
-request draining its lane first, the memory floor and the grid's cap holding starts, a wider
-claim disarmed, a red pull-request run not hidden by a green push run, and twelve slots
-working a book through with a peak of nine sessions and no two claims ever overlapping. The
-older drives were re-run on the new code; the only misses were words changed on purpose.
-On GitHub, once the guard was on main (#69, #70, closed unmerged): a money-lane pull
-request claiming `desk/day.py` and changing `desk/orders.py` failed its pull-request check
-on exactly that, and GitHub showed it BLOCKED although its push run was green; the same
-claim changing only `desk/day.py` was green and CLEAN. A first attempt from the guard's own
-branch was refused by the older lane guard, rightly, as a lane editing a guard.
-
-**Reviewed blind.** An independent reviewer found one blocking fault and six major ones, all
-fixed and driven: after a restart two slots could carry one pull request; two landings at
-once could lose a tick; GitHub not answering could free a claim whose pull request was open;
-two globs covering one file did not clash; a session arming its own merge could land before
-the runner read its Claim line (the runner now arms it, only after); two slots could swap
-pull request descriptions; a lane with nothing it may start sat idle untold.
-
-**Found on the way.** Taking over a lock left by a dead runner held the log's lock and then
-waited for it: every lane would have hung after a hard stop. Fixed (a re-entrant lock) and
-driven.
+**How.** The runner, not the session, picks the work: the first box of a lane's book whose note
+names its files, whose `after` boxes are done, and whose files no running session holds; those
+files are the session's claim (`tests/guards/test_lanes.py`). The slots a lane runs now are in
+`BUDGET.json`. How it was driven is in this file's history before 22 Dec 2026.
 
 ## 2026-11-13 — his hours, the before-bed reset, and the keeper's rounds
 
@@ -3331,14 +3289,6 @@ products pay nil), so data-stamp-duty no longer waits on data-isa-twins. data-is
 lab/ladder.py reads (ladder.py:205; a hub no card may claim, G34), so it waits for EPON's run instead of a lab card.
 Check: gate: rungs-epon-first
 
-## 2026-12-04 - The runner lane runs three sessions at once (his ruling, a loosened guard)
-His words (4 Dec 17:3x, to chat 504, answering "how many runner sessions may run at once?"): "3 at once (Recommended)".
-BUDGET.json slots_per_lane runner 1 -> 3, so the speed-up boxes (runner-epon-watch, runner-train-no-wait,
-runner-stacked-no-carry, runner-review-seconds, runner-card-steps) are built beside EPON's gate tonight, not one at a time.
-Two sessions never hold one file: no file is named by more open runner boxes than the lane has slots (G30), and each
-RUNNER session lands on the runner's master only through its drives under the runner's git lock. The runner keeps its
-11,000-line ceiling (10,006 on 4 Dec), so each box still subtracts before it adds.
-Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session (superseded 8 Dec by the one-card setup: three became one, and its first check, test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots, was removed on his go)
 ## 2026-12-04 - No card waits between its steps (his ruling)
 His words (4 Dec 17:0x-17:3x, to chat 504): "chain them all. no prose....not waiting from now on. verify this when done" and "we have to remove the waiting and chain all the steps". Decided: the train merges back to back with no cool-down and a named PR next; a chained box starts on its predecessor's green branch; no carry or scribe session starts (O255-O261). Loaded at every session start as agreement G46.
 Check: gate: runner-train-no-wait
@@ -3678,11 +3628,6 @@ Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 The fast check runs its guards on every core: near a minute to 25 s.
 Check: tests/guards/test_workflow.py::test_the_fast_check_runs_its_guards_on_every_core
 
-## 13 and 14 Dec - lab/'s ceiling rises for PLUMB, the new ladder: 22,500 to 24,000, then 25,200 (#899; runner seat #897)
-His words, Sun 13 Dec 21:20, told that 472 lines were left and would not hold the whole ladder: "If plumb needs more lines then this is ok". They cover `lab_lines` for PLUMB alone; the second rise is made on those same words, not on new ones.
-14 Dec 20:30: lab/ held 23,996, so no PLUMB card could land. Options: delete the old ladder first (lab/promotion.py still read its held-out rung); raise (chosen); more (refused). The old modules go as PLUMB's rungs replace them, and the ceiling falls with them.
-Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
-
 ## 2026-12-15 - The survival rung names a size
 Options: name the size (chosen).
 Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on
@@ -3761,3 +3706,32 @@ Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside
 His words for the work, 22 Dec 2026: "i need to manually trade on t212 in the interim. if you can watch my fills and send me signals then this helps me a lot." On size, 21 Dec 2026: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale."; 17 Dec 2026: "if it is justified you can auto-increase the limit."; and to the limit for these messages, typed to seat #1004 on 22 Dec 2026 about 16:40 UK (O711): "i approve." So `product_lines` for `3-money-paper` rises by 1,300 (608, then 692), no other limit.
 Measured, not rounded: desk/ holds 33,372 on main and 33,601 with the redesign's seven pull requests merged (`desk/t212_one.py` first, the switch last). His yes was given when the need was 33,130, for the design this replaces; the 471 more are what its reviews asked for, and main's own growth. What it leaves unused comes back out. Room made here: the 26 Nov ceiling entry keeps his words alone.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
+## 2026-12-22 - A named crash is charged with the fall inside it, of what the account then held (RB-537, RB-655)
+His words, Tue 22 Dec about 10:27 UK: "YES TO ALL. I trust your recommendations. Be thorough." The fall is read from the close before the crash, or a higher one inside it (seed 147 fell 0.0% in August 2015 and was charged 21.3%). Its base is that close: an account under its starting capital was judged more kindly than a whole one, against his 16 Nov "20% of the capital it is given". The 20% does not move.
+Reading only the fall inside is EASIER than the highest close ever before it: alone (#6766) it let one ride of 200 PASS, so #6773 took it out until he decided. It is back beside RB-506's harder market question; that ladder let no ride in on 800-999. The sheet he was first shown did not name this part, so he was asked again. His words, Wed 23 Dec about 08:25, to #1008: '"May the stricter ladder go in with the easier crash test inside it, and may the 33 strategies then be frozen and judged by EPON, with last night's trial runs recorded?"....yes.....approved....i trust your recommendations.' (O719).
+Check: tests/unit/test_lab_judge_crash.py::test_an_account_that_has_already_lost_is_never_safer_in_a_crash_than_one_that_has_not
+
+## 2026-12-22 - The stricter ladder, on his word (O701, O716, O718, O719)
+His words, Tue 22 Dec 2026, to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts." (O701). To #1008, asked "May the new, slightly easier paper marks go in any time up to Thursday 13:00, as long as no more fakes get through than today?": "....yes. i trust your recommendations." (O716). The seats' own rule, set before the count, was stricter: no fake at all.
+Four proofs, each on seeds asked once, bands written before. (1) With easier paper marks (RB-504, 505, 507, 631), 200-399: no fake; but seed 575 had got a paper trial in practice, and the walk's paper mark went back to 2.0 AFTER seeing it. Reading the code then found eleven faults, mended before any count of the mended ladder was read. (2) The same marks, mended, 600-799: ONE FAKE, no-edge seed 779, on paper. They do not land; kept at 68980c915. Main of that morning (b8897377) let in that one too, and passed ride 701. (3) Without them, paper's own marks as on b8897377 (the crash, market and walk readings under them changed), 800-999: ONE FAKE, no-edge seed 999, on PAPER, in one reading of four, (c), judged at 14 bp. None passed for real money. The seats' rule failed, and he was asked.
+His words, Wed 23 Dec 2026 about 08:02, to #1008: '"May the stricter ladder go in, so that EPON can start on it?".....yes.' (O718). The same morning's ladder let in MORE on those seeds: at the old costs no-edge 1 on paper and rides 2 passed; at the desk's, 3 and 2. Its bands were NOT PROVEN: in (b), at the desk's costs, and (c) and (d), at 14 and 18 bp, two of six true-edge figures stood above.
+(4) A blind reader then found that a day in one more fund could take the own-funds question away. Mended so that it only refuses more; the mark moved, so it is counted again: 0-199 and 400-599, new bands, then 1000-1199 once. NO FAKE in any reading, nor in b8897377. Practice gave (b)'s bands again. All figures of (b) and (c) are inside; one of (d)'s is one under (0.4 let in: 19, band 20-41). So it lands: the rule set before was no fake for real money and, on paper, none above b8897377.
+
+| 1000-1199, at the desk's costs: passed / let in | b8897377 | this, (b) | band |
+|---|---|---|---|
+| no edge | 0 / 0 | 0 / 0 | 0 / 0 |
+| ride | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
+| edge 0.4 | 9 / 40 | 3 / 19 | 3-16 / 19-40 |
+| edge 0.7 | 84 / 124 | 64 / 129 | 58-87 / 114-143 |
+| edge 1.0 | 168 / 176 | 166 / 188 | 146-170 / 176-193 |
+
+Counts on GitHub: 49 on 22 Dec, 2 cancelled unread; 14 on 23 Dec. The ride's standing band, 0 to 2, is his of 22 Dec, above.
+Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
+
+## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
+0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00.
+Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk
+
+## 2026-12-22 - What is left after the market must be worth having, and be more than its own funds (RB-506)
+It must be 1% a year as well as sure, on paper and for real money: a ride passed on 0.16% (seed 185). The strategy's share of the funds it held is taken off together, and it must beat them held equally and as it held them: asked of the fund held most, then two, to all, so a day in a fund held least takes no question away. Two ways round stay OPEN, named in the plan's box for the market rung.
+Check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_its_funds

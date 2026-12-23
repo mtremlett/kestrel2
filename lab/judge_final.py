@@ -225,8 +225,7 @@ def market_of(strategy: PlantedMarket) -> Said:
     c = strategy.closes[:, 0].astype(np.float64)
     r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
     got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
-    left = dict(judge_rung_market.MARKET_MARKS)["left"]
-    return Said(isinstance(got, judge_market.Read) and got.after_market_errors >= left)
+    return Said(judge_rung_market.apart(got, dict(judge_rung_market.MARKET_MARKS)))
 
 
 def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:

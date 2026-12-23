@@ -1,10 +1,16 @@
 """judge_rung_market - the market rung of the new ladder: what is left of the daily book after the
 market's share, and again after its own lines held equally, must each stand 2 widened errors above
-nothing, both read on the days the lines are judged. Its column is frozen in `placed()`."""
+nothing, both read on the days the lines are judged. Its column is frozen in `placed()`.
+
+The market is the grid's first fund, traded or not. A strategy's book must stand beside every fund
+of the grid held equally, as it always has, and beside the funds it traded itself: past its share of
+them all together, and, of two or more, past them held equally and as it held them (RB-506). Asked
+alike for paper and for real money."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -14,6 +20,7 @@ from lab import judge_book, judge_market
 from lab.judge_holdings import Holdings
 from lab.judge_rung import Answer, Placed, Rung
 from lab.judge_rung_luck import sign_book
+from lab.judge_rung_survival import MIN_GAIN
 from lab.worlds import SIDE_SWING, SWING, YEAR, Plant, StrategyMarket, World, strategy_market
 
 MARKET_MARKS = (
@@ -71,41 +78,67 @@ def judged(sm: StrategyMarket, join: int) -> judge_market.Read | judge_market.No
     return judge_market.read(judge_book.Book((), sm.book[f:]), sm.market[f:], lines)
 
 
-def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
-    """The market rung on a read: what is left after the market's share and after the lines held
-    equally each stands `left` errors above nothing; a read that cannot be made is a refusal."""
+def apart(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
+    """What is left after the market's share is sure and is worth having: `left` errors above
+    nothing, and at least `MIN_GAIN` a year of the account (22 Dec: a ride's surest leftover was a
+    sixth of a hundredth a year). A read that cannot be made is a refusal."""
     return (
         isinstance(got, judge_market.Read)
         and got.after_market_errors >= marks["left"]
+        and got.after_market * YEAR >= MIN_GAIN
+    )
+
+
+def earns(got: judge_market.Read | judge_market.Nothing, marks: dict[str, float]) -> bool:
+    """The market rung on a read: what is left after the market's share stands `apart`, and after
+    the lines held equally stands `left` errors above nothing."""
+    return (
+        apart(got, marks)
+        and isinstance(got, judge_market.Read)
         and got.after_lines_errors >= marks["left"]
     )
 
 
+def _over(closes: NDArray[np.int64]) -> NDArray[np.float64]:
+    """Each fund's daily moves with the cash fund's, the last, taken off."""
+    moves = np.asarray(closes[1:] / closes[:-1] - 1, dtype=np.float64)
+    return moves - moves[:, -1:]
+
+
 def at_own_risk(
-    own: judge_book.Book, closes: NDArray[np.int64]
+    own: judge_book.Book,
+    closes: NDArray[np.int64],
+    lines: Sequence[int] | None = None,
+    parts: NDArray[np.float64] | None = None,
 ) -> tuple[judge_market.Read | judge_market.Nothing, float]:
     """The one read of a strategy's book beside the funds' closes (the first fund the market, the
-    last the cash fund whose gain comes off all): the funds held equally are set at the book's own
-    risk, never above full size, so a book holding less than the market is not refused for it. The
-    errors after the funds at full size come beside it."""
-    moves = closes[1:] / closes[:-1] - 1
-    over = moves - moves[:, -1:]
+    last the cash fund whose gain comes off all): the funds of `lines` (all, unsaid), equally or
+    in `parts`, are set at the book's own risk, never above full size, so a book holding less than
+    the market is not refused for it. The errors after the funds at full size come beside it."""
+    over = _over(closes)
+    basket = over if lines is None else over[:, list(lines)]
+    basket = basket if parts is None else basket @ parts[:, None]
     full = judge_market.read(
-        own, over[:, 0], [judge_market.Line(r, 0, len(over) - 1) for r in over.T]
+        own, over[:, 0], [judge_market.Line(r, 0, len(over) - 1) for r in basket.T]
     )
-    held = float(over.mean(axis=1).std())
+    held = float(basket.mean(axis=1).std())
     size = 1.0 if held == 0.0 else min(1.0, float(own.returns.std()) / held)
-    lines = [judge_market.Line(r * size, 0, len(over) - 1) for r in over.T]
-    got = judge_market.read(own, over[:, 0], lines)
+    held_lines = [judge_market.Line(r * size, 0, len(over) - 1) for r in basket.T]
+    got = judge_market.read(own, over[:, 0], held_lines)
     return got, full.after_lines_errors if isinstance(full, judge_market.Read) else float("nan")
 
 
 def stands_holdings(
-    book: judge_book.Book, closes: NDArray[np.int64], marks: dict[str, float]
+    book: judge_book.Book,
+    closes: NDArray[np.int64],
+    marks: dict[str, float],
+    lines: Sequence[int] | None = None,
+    parts: NDArray[np.float64] | None = None,
 ) -> bool:
     """The rung on a strategy's own daily book, the cash fund's gain already off it, beside the
-    funds' closes, the funds held equally at the book's own risk."""
-    return earns(at_own_risk(judge_book.Book((), book.returns[1:]), closes)[0], marks)
+    funds' closes, the funds of `lines` held equally, or in `parts`, at the book's own risk."""
+    own = judge_book.Book((), book.returns[1:])
+    return earns(at_own_risk(own, closes, lines, parts)[0], marks)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,6 +193,35 @@ def placed() -> Placed:
     return Placed(10, STRATEGY_RUNG, answers, owns)
 
 
+def past_own(
+    book: judge_book.Book,
+    held: NDArray[np.int64],
+    closes: NDArray[np.int64],
+    marks: dict[str, float],
+) -> bool:
+    """The rung beside the funds the strategy held on any day, cash left out: asked of the one it
+    held most, then of the two, and so on to all, and every answer must be yes, so no day in one
+    more fund, rising or falling, takes a question away (23 Dec). What is left once the book's share
+    of them all together is taken off stands `apart`, so a fixed mix has nothing of its own; and of
+    two or more, it stands past them held equally and past them held as much as it held each."""
+    size = held[:, :-1].mean(axis=0)
+    most = [int(c) for c in np.argsort(-size, kind="stable") if size[c] > 0]
+    over, own = _over(closes), book.returns[1:]
+    for lines in (most[:n] for n in range(1, len(most) + 1)):
+        funds = over[:, lines]
+        shares = np.linalg.lstsq(funds - funds.mean(axis=0), own - own.mean(), rcond=None)[0]
+        alone = judge_book.Book((), own - funds @ shares)  #: no share of any of them is in it
+        first = judge_market.Line(funds[:, 0], 0, len(funds) - 1)
+        if not apart(judge_market.read(alone, funds[:, 0], [first]), marks):
+            return False
+        parts = size[lines] / size[lines].sum()
+        if len(lines) > 1 and not all(
+            stands_holdings(book, closes, marks, lines, p) for p in (None, parts)
+        ):
+            return False
+    return bool(most)
+
+
 FEWEST = 3  #: days beside the one kept in front, under which no figure is read
 
 
@@ -172,9 +234,10 @@ def judged_days(h: Holdings) -> slice:
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's own holdings: its book past the market's."""
+    """This rung asked of a strategy's own holdings: its book past the market's, beside every fund
+    of the grid held equally and beside its own."""
     whole, days = h.own_book()[0], judged_days(h)
     if len(whole.returns[days]) <= FEWEST:
         return False
-    book = judge_book.Book(whole.equity[days], whole.returns[days])
-    return stands_holdings(book, h.closes[days], marks)
+    book, closes = judge_book.Book(whole.equity[days], whole.returns[days]), h.closes[days]
+    return stands_holdings(book, closes, marks) and past_own(book, h.held()[days], closes, marks)

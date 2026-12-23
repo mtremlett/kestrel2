@@ -674,7 +674,8 @@ def test_a_rise_before_a_line_joins_changes_nothing() -> None:
 
 def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_untested() -> None:
     """PF49 PF50 PF51 over 20 books at each of five sizes a crash costing 25% of the capital fails,
-    15% survives, one that began before trading is untested; the limit is his 16 Nov 20%."""
+    15% survives, one that began before trading is untested; the limit is his 16 Nov 20%. No larger
+    capital named rescues one: before RB-655 it did."""
     ruling = "named crashes cost at most 20% of its capital (his 16 Nov)"
     assert judge_rung_crash.MOST_COST == 0.20 and ruling in Path("docs/DECISIONS.md").read_text()
     verdict = judge_rung_crash.Verdict
@@ -695,8 +696,10 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
             (fall,) = judge_crash.falls(book, given, [crash("crash-25")], 10, 25)
             assert isinstance(fall, judge_crash.Fall) and 0.24 < fall.share < 0.26
             let_in = int(given / size)
-            rescued += judge_rung_crash.read(book, let_in, [crash("crash-25")]) is verdict.SURVIVED
-    assert rescued >= 60, "the size let in loosens the limit, and this test sees it"
+            rescued += (
+                judge_rung_crash.read(book, let_in, [crash("crash-25")]) is not verdict.FAILED
+            )
+    assert rescued == 0, "a capital named larger than the account loosens nothing (RB-655)"
     for kind, answer in judge.DOOR_COLUMNS["crash"][1].items():
         got = judge_rung_crash.passes(kind, range(20), 0.5)
         assert (got == 20) is answer.passes and (got == 0) is not answer.passes, kind

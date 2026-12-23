@@ -1,5 +1,6 @@
 card = "momentum-rank/g1405-spx-or-gold-quarterly.md"
 card_sha256 = "55084732b53e2064497bf4fa73a219c6e88c59bae4f0b427f4cf3534005d3acc"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
 variant = "our SPY and GLD form of holding last quarter's winner, stocks or gold"
 lines = ["SPY", "GLD"]
 when = "quarter_end"

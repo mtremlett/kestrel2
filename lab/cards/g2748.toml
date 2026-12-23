@@ -1,7 +1,7 @@
 card = "calendar/g2748-earnings-quarter-month-composite-1.md"
 card_sha256 = "d765fe295bc299bd3d00741e4ebd661be45c93826b1a30205689ff3325e0cc35"
 variant = "Composite No. 1; the card pays the bill rate on idle cash, here the board's cash fund"
-tried = ["A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3", "C4", "D1", "D2", "D3", "D4", "E1", "E2", "E3", "E4", "E5", "F1", "F2", "F3", "F4", "F5", "No. 1, no interest", "No. 2, no interest", "No. 2, bills", "No. 3, no interest", "No. 3, bills", "No. 4, no interest", "No. 4, bills"] # all its page shows: 24 one-month rules, and its four composites with idle cash at nothing or at bills
+tried = ["its trial run of 22 Dec", "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3", "C4", "D1", "D2", "D3", "D4", "E1", "E2", "E3", "E4", "E5", "F1", "F2", "F3", "F4", "F5", "No. 1, no interest", "No. 2, no interest", "No. 2, bills", "No. 3, no interest", "No. 3, bills", "No. 4, no interest", "No. 4, bills"] # all its page shows: 24 one-month rules, and its four composites with idle cash at nothing or at bills
 lines = ["SPY"]
 when = "month_end"
 fill = "same_close"
