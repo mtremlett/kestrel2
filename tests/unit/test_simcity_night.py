@@ -169,7 +169,7 @@ def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_p
         return simcity_night.ended(tmp_path, at, before, made, str(worlds))
 
     morning = simcity_night.Past("2025-01-01T04:55", 40, "RED", {APART: 16, "left out: V": 40})
-    simcity_night.keep(tmp_path, [replace(morning, seeds="0-39")])
+    simcity_night.keep(tmp_path, [replace(morning, seeds="0-39", unexplained=[APART])])
     seen = {APART: row(16, 19), "left out: V": row(40, 0)}
     for _ in range(2):  #: beside the red night, then beside the green repeat of it
         again = lived(NOW, seen)
@@ -187,27 +187,58 @@ def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_p
     assert gone.green and gone.again == () and "UNEXPLAINED" not in gone.words()
 
 
-def test_a_red_night_lived_again_is_red_until_its_worlds_are_as_before_they_turned_red(
-    tmp_path: Path,
+@pytest.mark.parametrize("first", ["GREEN", "RED"])
+def test_a_red_night_lived_again_is_red_until_its_rows_are_as_before_they_rose(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str
 ) -> None:
     """RB-666, 23 Dec: a red night was the next one's measure, so its mere repeat came out green
-    and would have lifted a halt. It is set beside the last green night of its worlds too, or
-    the first kept; other worlds' nights between them change nothing."""
-    for first in ("GREEN", "RED"):
-        root = tmp_path / first
-        simcity_night.keep(root, [_night("2026-12-20", 7, "80-99", first)])
+    and would have lifted a halt. Its alarms stand until the row is back under what raised them,
+    however many nights pass; other worlds' nights between them change nothing."""
+    monkeypatch.setattr(simcity_night, "NIGHTS_KEPT", 3)  #: the night before the red one ages out
+    simcity_night.keep(tmp_path, [_night("2026-12-20", 7, "range(80, 100)", first)])
 
-        def lived(count: int, seeds: str, root: Path = root) -> simcity_night.Night:
-            made = _made({APART: simcity_night.Finding(count, 84)})
-            return simcity_night.ended(root, NOW, simcity_night.past(root), made, seeds)
+    def lived(count: int, seeds: str) -> simcity_night.Night:
+        made = _made({APART: simcity_night.Finding(count, 84, {84: count})})
+        return simcity_night.ended(tmp_path, NOW, simcity_night.past(tmp_path), made, seeds)
 
-        rose = (f"DOUBLED: {APART} (was 7, now 57, first world 84)",)
-        assert lived(57, "80-99").alarms == rose
-        lived(57, "0-39")
-        for _ in range(2):  #: the same worlds on the same desk, twice more
-            again = lived(57, "80-99")
-            assert not again.green and again.alarms == rose
-        assert lived(9, "80-99").green, "back to what it was: cleared"
+    rose = (f"DOUBLED: {APART} (was 7, now 57, first world 84)",)
+    assert lived(57, "range(80, 100)").alarms == rose
+    assert lived(57, "range(0, 40)").green, "as many as the last night of any worlds"
+    for _ in range(5):  #: the same worlds on the same desk
+        again = lived(57, "range(80, 100)")
+        assert not again.green and again.alarms == rose
+    assert [n.rows[APART] for n in simcity_night.past(tmp_path)] == [57] * 3, "the 7 is gone"
+    grown = lived(60, "range(80, 100)").alarms
+    assert grown == (f"DOUBLED: {APART} (was 7, now 60, first world 84)",)
+    assert lived(9, "range(80, 100)").green, "back to what it was: cleared"
+
+
+def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived_again(
+    tmp_path: Path,
+) -> None:
+    """RB-666: the first night of these worlds is the bad one, set beside other worlds' night; no
+    good night of theirs is kept, and its repeat is still red. A row new in one world stands for
+    that world alone. A red night kept before nights kept their alarms is judged again as it was."""
+    simcity_night.keep(tmp_path, [_night("2026-12-19", 7, "range(0, 20)", "GREEN")])
+
+    def lived(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
+        nights = simcity_night.past(tmp_path)
+        return simcity_night.ended(tmp_path, NOW, nights, _made(rows), "range(80, 100)")
+
+    apart = {APART: simcity_night.Finding(57, 84, {84: 50, 85: 7})}
+    first = lived(apart)
+    assert not first.green and lived(apart).alarms == first.alarms
+    kept = [replace(n, risen=None) for n in simcity_night.past(tmp_path)[:2]]
+    simcity_night.keep(tmp_path, kept)
+    (said,) = lived(apart).alarms  #: an older red night's repeat, its first world not kept
+    assert said.startswith(f"DOUBLED: {APART} (was 7, now 57, ")
+    low = {APART: simcity_night.Finding(8, 84, {84: 1, 85: 7})}
+    assert lived(low).green
+    fresh = low | {"fresh": simcity_night.Finding(1, 90, {90: 1})}
+    assert lived(fresh).alarms == ("NEW: fresh (1, world 90)",)
+    moved = low | {"fresh": simcity_night.Finding(1, 91, {91: 1})}
+    assert lived(moved).alarms == ("NEW: fresh (1, world 91)",)
+    assert lived(low).green
 
 
 def test_a_night_after_one_that_died_is_told_of_it_and_is_red_only_for_its_own_findings(
