@@ -3,10 +3,11 @@ final answer of every rung the board asks (`judge_board.asked_whole`) passes, an
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
 either side of what seeds 0-199 and 400-599 gave, never moved without his words: his 22 Dec "Yes,
 the new bands may be frozen and landed tonight, only if fakes let in are at or below today's
-counts" (O701, his O716), and his 23 Dec yes to this ladder (O718), given though its proof, seeds
-800-999, asked after they were written, let one fake on to paper. The ride's alone is his ruling of
-22 Dec (`RIDES`). Those of
-18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
+counts" (O701, his O716), and his 23 Dec yes to this ladder (O718, O719), given though seeds 800-999
+had let one fake on to paper. The market rung was mended after that; the same seeds gave the same
+bands, and its proof, seeds 1000-1199, let in none. The ride's alone is his ruling of 22 Dec
+(`RIDES`). Those of 18 Dec (O460) were measured on six rungs asked of the planted book alone; since
+RB-377 the planted
 strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
 path. Span, alive, command and stress read whole live lines
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
@@ -53,7 +54,7 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 22 Dec, every rung: (PASSED, the paper trial or better)
+OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec, every rung: (PASSED, the paper trial or better)
     "edge-1.0": (316, 369),
     "edge-0.7": (145, 257),
     "edge-0.4": (19, 59),

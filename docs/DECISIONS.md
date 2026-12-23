@@ -3715,18 +3715,17 @@ Check: tests/unit/test_lab_judge_crash.py::test_an_account_that_has_already_lost
 His words, Tue 22 Dec 2026, to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts." (O701). To #1008, asked "May the new, slightly easier paper marks go in any time up to Thursday 13:00, as long as no more fakes get through than today?": "....yes. i trust your recommendations." (O716). The seats' own rule, set before the count, was stricter: no fake at all.
 Four proofs, each on seeds asked once, bands written before. (1) With easier paper marks (RB-504, 505, 507, 631), 200-399: no fake; but seed 575 had got a paper trial in practice, and the walk's paper mark went back to 2.0 AFTER seeing it. Reading the code then found eleven faults, mended before any count of the mended ladder was read. (2) The same marks, mended, 600-799: ONE FAKE, no-edge seed 779, on paper. They do not land; kept at 68980c915. Main of that morning (b8897377) let in that one too, and passed ride 701. (3) Without them, paper's own marks as on b8897377 (the crash, market and walk readings under them changed), 800-999: ONE FAKE, no-edge seed 999, on PAPER, in one reading of four, (c), judged at 14 bp. None passed for real money. The seats' rule failed, and he was asked.
 His words, Wed 23 Dec 2026 about 08:02, to #1008: '"May the stricter ladder go in, so that EPON can start on it?".....yes.' (O718). The same morning's ladder let in MORE on those seeds: at the old costs no-edge 1 on paper and rides 2 passed; at the desk's, 3 and 2. Its bands were NOT PROVEN: in (b), at the desk's costs, and (c) and (d), at 14 and 18 bp, two of six true-edge figures stood above.
-(4) A blind reader then found that a day in one more fund could take the own-funds question away. Mended so that it only refuses more; the mark moved, so it is counted again: 0-199 and 400-599, new bands, then 1000-1199 once. The answer is written here before it lands.
-It lands if no fake passes for real money and, on paper, no-edge and rides are each at or below b8897377 on the same seeds and planting.
+(4) A blind reader then found that a day in one more fund could take the own-funds question away. Mended so that it only refuses more; the mark moved, so it is counted again: 0-199 and 400-599, new bands, then 1000-1199 once. NO FAKE in any reading, nor in b8897377. Practice gave (b)'s bands again. All figures of (b) and (c) are inside; one of (d)'s is one under (0.4 let in: 19, band 20-41). So it lands: the rule set before was no fake for real money and, on paper, none above b8897377.
 
-| 800-999, at the desk's costs: passed / let in | b8897377 | this, (b) | band |
+| 1000-1199, at the desk's costs: passed / let in | b8897377 | this, (b) | band |
 |---|---|---|---|
-| no edge | 0 / 3 | 0 / 0 | 0 / 0 |
-| ride | 2 / 2 | 0 / 0 | 0-2 / 0-2 |
-| edge 0.4 | 19 / 51 | 9 / 43 | 3-16 / 19-40 |
-| edge 0.7 | 103 / 138 | 93 / 137 | 58-87 / 114-143 |
-| edge 1.0 | 176 / 181 | 170 / 192 | 146-170 / 176-193 |
+| no edge | 0 / 0 | 0 / 0 | 0 / 0 |
+| ride | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
+| edge 0.4 | 9 / 40 | 3 / 19 | 3-16 / 19-40 |
+| edge 0.7 | 84 / 124 | 64 / 129 | 58-87 / 114-143 |
+| edge 1.0 | 168 / 176 | 166 / 188 | 146-170 / 176-193 |
 
-Counts on GitHub that day: 49, 2 of them cancelled unread. The ride's standing band, 0 to 2, is his of 22 Dec, above.
+Counts on GitHub: 49 on 22 Dec, 2 cancelled unread; 14 on 23 Dec. The ride's standing band, 0 to 2, is his of 22 Dec, above.
 Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
 
 ## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
