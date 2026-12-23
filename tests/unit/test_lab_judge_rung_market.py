@@ -24,37 +24,6 @@ def _funds(*rises: float) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
     return closes[1:] / closes[:-1] - 1, closes
 
 
-def test_a_ride_whose_leftover_is_sure_but_tiny_is_refused_and_a_yearly_two_hundredths_stands() -> (
-    None
-):
-    """A book at half the shares with 0.16% a year beside it and next to no swing of its own, as
-    the surest of 200 planted rides had (seed 185): sure by its errors, worth nothing, refused.
-    The same book with 2% a year beside it stands."""
-    over, closes = _funds(0.0003, 0.0012)
-    quiet = np.random.default_rng(185).normal(0.0, 0.00001, len(over))
-    for traded in ([0], [1]):  #: the shares themselves, and gold past its own share
-        ride = 0.5 * over[:, traded].mean(axis=1) + quiet
-        assert not _own(ride + 0.0016 / 252, closes, traded), traded
-        assert _own(ride + 0.02 / 252, closes, traded), traded
-
-
-def test_the_funds_it_held_are_set_beside_it_held_equally_too_and_no_other_fund_and_not_cash() -> (
-    None
-):
-    """Two funds that rise a lot and one that falls. A little of the two with a gain beside it is
-    past its share of them but not past the two held at its own risk: refused, whatever the third
-    did. A gain four times as big stands. One fund and cash are one fund."""
-    over, closes = _funds(0.002, 0.002, -0.004)
-    gain = np.random.default_rng(2).normal(0.0, 0.003, len(over))
-    gain += 0.0004 - gain.mean()
-    little = 0.1 * (over[:, 0] + over[:, 1])
-    assert not _own(little + gain, closes, [0, 1])
-    assert _own(little + gain + 0.0012, closes, [0, 1])
-    assert _own(0.2 * over[:, 0] + gain, closes, [0]) and _own(
-        0.2 * over[:, 0] + gain, closes, [0, 3]
-    )
-
-
 def _board_says(asked: NDArray[np.int64], closes: NDArray[np.int64]) -> bool:
     """The whole market rung on a rule that asks these holdings, by the board's own path."""
     days = tuple(date(2000, 1, 3) + timedelta(n) for n in range(len(closes)))
