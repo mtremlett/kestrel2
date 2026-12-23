@@ -114,10 +114,10 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """NOT APPLICABLE to a strategy of one setting (O723, his 23 Dec): nothing was chosen on past
-    years, so there is no choice to try on later ones, and its figure is told and refuses nothing.
-    It still refuses a book too good to be true or unread, and one decided on later days raises."""
-    return len(h.closes) // YEAR <= OWN_YEARS or read(h, marks)[0] is not None
+    """NOT APPLICABLE to a strategy's holdings (O723): they are of one setting, however many were
+    tried elsewhere (luck counts those), so nothing was chosen here. The figure is told and refuses
+    nothing; a book too good, unread or too short is refused, one decided on later days raises."""
+    return read(h, marks)[0] is not None
 
 
 def placed() -> Placed:
