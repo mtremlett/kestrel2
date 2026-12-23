@@ -82,11 +82,16 @@ def _own_merit(rungs: Mapping[str, Any]) -> bool:
     return figure is not None and float(figure) >= OWN_MARK
 
 
+MOST_TRIALS = 10  #: paper trials of their own merit run at once
+
+
 def on_trial(data: Path) -> tuple[str, ...]:
     """The strategies on paper trial by their own merit, one share a line, and those passed whose
     last year is not seen or gave no answer; none that its last year refused, by any ladder."""
     trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
     merit = [name for name, row in trial.items() if _own_merit(row["rungs"])]
+    merit.sort(key=lambda name: -float(trial[name]["rungs"][judge_final.LUCK][1]))
+    del merit[MOST_TRIALS:]  #: the best by luck's figure, so the trials stay few enough to read
     years = last_years(data)
     sealed = set(_said(data, judge_final.Verdict.PASSED)) - set(passed(data))
     told = (*merit, *sorted(sealed))

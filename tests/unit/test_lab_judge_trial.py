@@ -192,3 +192,12 @@ def test_a_machinery_test_the_board_passes_is_shown_and_never_promoted_ticketed_
     assert name not in promotion.JUDGEABLE
     assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
     assert "none passed" in capsys.readouterr().out
+
+
+def test_only_the_best_trials_by_luck_figure_run_at_once(tmp_path: Path) -> None:
+    """With the tighter door (O734), a cap on how many paper trials run, best first."""
+    _count(tmp_path)
+    names = [f"rule {n}" for n in range(judge_trial.MOST_TRIALS + 2)]
+    for n, name in enumerate(names):
+        _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), judge_trial.OWN_MARK + n / 100, name)
+    assert judge_trial.on_trial(tmp_path) == tuple(reversed(names))[: judge_trial.MOST_TRIALS]

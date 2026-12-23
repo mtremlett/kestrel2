@@ -64,6 +64,7 @@ VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2
 TRIAL_FLOOR = 2.0  #: the luck figure under which a planted book cannot pass: the rest is not asked
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
 PAID = "costs"  #: the costs rung, the one the paper door asks
+SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
 SHORT_YEARS = 8  #: a short planted market, the length the door's frozen rates are read on
@@ -142,10 +143,12 @@ def costs_said(
     first = int((held[:, lines] > 0).any(axis=1).argmax())
     weights = np.zeros_like(held)
     weights[first:, lines] = judge_book.TAKEN // int(lines.sum())
-    kept = judge_book.run(closes, weights, PLANTED_CAPITAL, judge_book.Costs()).returns
-    if cash_line:
-        kept = kept.copy()
-        kept[first + 1 :] -= closes[first + 1 :, -1] / closes[first:-1, -1] - 1
+    book = judge_book.run(closes, weights, PLANTED_CAPITAL, judge_book.Costs())
+    kept = book.returns.copy()
+    if cash_line:  #: as `own_book` pays it: the cash fund's gain off the part a book uses
+        within = (np.array(book.held) * closes).sum(axis=1) / np.array(book.equity)
+        used = np.maximum(weights.sum(axis=1) / judge_book.FULL, within)
+        kept[first + 1 :] -= used[first:-1] * (closes[first + 1 :, -1] / closes[first:-1, -1] - 1)
     own, hold = (float(r.mean() / (r.std() or 1.0)) for r in (returns[first:], kept[first:]))
     return Said(passed, own, hold)
 
@@ -157,7 +160,7 @@ def _gains(said: Mapping[str, Said]) -> bool:
     if LUCK not in said or PAID not in said or not said[PAID].passed:
         return False
     own, hold = said[PAID].figure, said[PAID].mark
-    if own is None or hold is None or own <= hold:
+    if own is None or hold is None or own <= hold + SAME:  #: a rider ties, to the last bit
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
     faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
