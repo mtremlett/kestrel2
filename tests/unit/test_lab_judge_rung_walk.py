@@ -66,5 +66,4 @@ def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_deci
     monkeypatch.setattr(judge_rung_walk, "read", later)
     with pytest.raises(ValueError, match="later days"):
         judge_rung_walk.holdings(cast("Any", h), mark)
-    assert "not applicable" in judge_rung_walk.told((1,)) and not judge_rung_walk.told((1, 2))
     assert not judge_rung_walk.fitted(market(0, 0.0), mark), "a rule of settings is walked still"

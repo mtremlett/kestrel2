@@ -66,8 +66,8 @@ def fitted(
 
 
 def told(settings: tuple[int, ...]) -> str:
-    """What the row says of a walk: with one setting nothing was chosen, so it does not apply."""
-    return "" if len(settings) > 1 else " [walk: not applicable, one setting, nothing was chosen]"
+    """What the row says of a walk: with one setting nothing was chosen, so it is no proof."""
+    return "" if len(settings) > 1 else " [walk: nothing was chosen, no proof]"
 
 
 @dataclass(frozen=True)
