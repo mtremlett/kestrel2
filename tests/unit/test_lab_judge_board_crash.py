@@ -114,5 +114,10 @@ def test_a_named_crash_the_book_had_prices_for_and_did_not_trade_through_is_neve
     early = [judge_crash.Crash("early", 5, 40)]
     assert judge_rung_crash.read(book, 1_000_000, early) is judge_rung_crash.Verdict.UNTESTED
     assert not judge_untested.clears(book, 1_000_000, early)
+    first_day = [judge_crash.Crash("from the first day", 0, 40)]
+    assert not judge_untested.clears(book, 1_000_000, first_day)
+    fell = judge_book.Book(tuple([1_000_000] * 300 + [500_000] * 100), np.zeros(400))
+    deep = [judge_crash.Crash("before", 0, 0), judge_crash.Crash("deep", 290, 320)]
+    assert not judge_untested.clears(fell, 1_000_000, deep)
     for absent in ([], [judge_crash.Crash("before its prices", 0, 0)]):
         assert judge_untested.clears(book, 1_000_000, absent), absent

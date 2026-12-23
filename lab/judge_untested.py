@@ -7,12 +7,13 @@ from lab import judge_book, judge_crash, judge_rung_crash
 
 def clears(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) -> bool:
     """THE ONE RULE for both roads (his 23 Dec, O742): survived, or untested only by crashes that
-    are no part of the book (none named, or put at day 0 as before its prices). A named crash the
+    are no part of the book (none named, or put at day 0 to 0 as before its prices). A named
+    crash the
     book should have traded through and did not is shut, never a label."""
     got = judge_rung_crash.read(book, capital, crashes)
     if got is not judge_rung_crash.Verdict.UNTESTED:
         return got is judge_rung_crash.Verdict.SURVIVED
-    placed = [c for c in crashes if c.first]
+    placed = [c for c in crashes if c.last]  #: over before its prices is put at 0 to 0, no other
     falls = judge_crash.falls(
         book, capital, placed, judge_rung_crash.TRADING_FROM, judge_rung_crash.HISTORY
     )
