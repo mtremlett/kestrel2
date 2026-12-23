@@ -195,7 +195,7 @@ def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
     luck = next(r for r in judge_board.BOARD_RUNGS if r.name == judge_final.LUCK)
     luck = luck._replace(marks=(("mark", 99.0),))
     whole = {r.name: Said(True) for r in judge_board.BOARD_RUNGS}
-    whole |= {"survival": Said(True, 4.0, 3.0, 0.2)}
+    whole |= {"costs": Said(True, 1.0, 0.5), "survival": Said(True, 4.0, 3.0, 0.2)}
 
     def final() -> Verdict:
         said = judge_board._said(NAME, luck, False, closes, DAYS)

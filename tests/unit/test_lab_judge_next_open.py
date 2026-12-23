@@ -266,7 +266,7 @@ NAMES = tuple(r.name for r in judge_board.BOARD_RUNGS)
 
 def _said(**over: Said) -> dict[str, Said]:
     yes = {n: Said(True) for n in NAMES}
-    return yes | {"survival": Said(True, 4.0, 3.0, 0.2)} | over
+    return yes | {"costs": Said(True, 1.0, 0.5), "survival": Said(True, 4.0, 3.0, 0.2)} | over
 
 
 def test_a_market_rung_refusal_never_passes_for_real_money_however_high_its_kept_figure() -> None:

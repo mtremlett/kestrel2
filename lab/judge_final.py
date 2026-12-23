@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+from numpy.typing import NDArray
 
 from desk.command import CAPITAL
 from desk.lines import Line
@@ -123,10 +124,40 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
 
 
+def costs_said(
+    passed: bool,
+    closes: judge_walk.Grid,
+    held: judge_walk.Grid,
+    returns: NDArray[np.float64],
+    cash_line: bool = False,
+) -> Said:
+    """The costs rung's answer, and beside it the two figures the paper door reads: the book's
+    Sharpe (its figure) and that of holding the lines it ever holds, in equal parts every day (its
+    mark), from the first day it holds one, a last line that is cash paid off both."""
+    lines = (held > 0).any(axis=0)
+    if cash_line:
+        lines[-1] = False
+    if not lines.any():
+        return Said(passed)
+    first = int((held[:, lines] > 0).any(axis=1).argmax())
+    weights = np.zeros_like(held)
+    weights[first:, lines] = judge_book.TAKEN // int(lines.sum())
+    kept = judge_book.run(closes, weights, PLANTED_CAPITAL, judge_book.Costs()).returns
+    if cash_line:
+        kept = kept.copy()
+        kept[first + 1 :] -= closes[first + 1 :, -1] / closes[first:-1, -1] - 1
+    own, hold = (float(r.mean() / (r.std() or 1.0)) for r in (returns[first:], kept[first:]))
+    return Said(passed, own, hold)
+
+
 def _gains(said: Mapping[str, Said]) -> bool:
-    """THE PAPER DOOR: costs passed it, survival names a size to trade it at, and neither luck nor
+    """THE PAPER DOOR: costs passed it and it beat holding the same lines (a higher Sharpe, his
+    yes of 23 Dec 2026, O734), survival names a size to trade it at, and neither luck nor
     the walk refused it for a fault: a book unread (no figure) or too good (at its mark or over)."""
     if LUCK not in said or PAID not in said or not said[PAID].passed:
+        return False
+    own, hold = said[PAID].figure, said[PAID].mark
+    if own is None or hold is None or own <= hold:
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
     faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
@@ -198,7 +229,8 @@ def costs_of(strategy: PlantedMarket) -> Said:
     """The costs rung asked of the strategy's own holdings: its gain stays above the rung's floor
     with every cost of the desk's one schedule doubled (never of the rung's own probe)."""
     read = judge_costs.read(strategy.closes, strategy.weights, PLANTED_CAPITAL, judge_book.Costs())
-    return Said(judge_rung_costs.stands(read, dict(judge_rung_costs.COSTS.marks)))
+    passed = judge_rung_costs.stands(read, dict(judge_rung_costs.COSTS.marks))
+    return costs_said(passed, strategy.closes, strategy.weights, strategy.book.returns)
 
 
 def through(world: World, rungs: Iterable[Rung], seed: int) -> dict[str, Said]:

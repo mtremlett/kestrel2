@@ -616,6 +616,10 @@ def _said(
         return judge_final.Said(
             answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, days), marks)
         )
+    if rung.name == judge_final.PAID:
+        h = Holdings(name, closes, days)
+        returns = h.own_book()[0].returns
+        return judge_final.costs_said(answer, closes, h.held(), returns, cash_line=True)
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, days).own_book()
