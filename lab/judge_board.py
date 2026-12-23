@@ -721,10 +721,19 @@ def _untested(h: Holdings) -> str:
 
 
 def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
-    """The crash rung of a strategy's own book, at the price it trades at, once its own warm-up is
-    over."""
-    h = Holdings(name, closes, days).whole
+    """The crash rung of a strategy's own book at the size survival names, the most it may ever
+    trade (none named: at its full size), as the planted road asks it (`judge_final.crash_of`); at
+    the price it trades at, once its own warm-up is over."""
+    h = Holdings(name, closes, days)
+    survival = RUNG_FILES[judge_final.SURVIVAL]
+    size = survival.named(h.own_book()[0], survival.SURVIVAL_SEED).size or 1.0
+    h = h.whole
     book, named = h.book(judge.CAPITAL, judge_book.Costs()), judge_board_crash.named(h.days, h.warm)
+    held = np.asarray(book.equity, dtype=np.float64)
+    grown = held[0] * np.cumprod(
+        1 + size * np.diff(held, prepend=held[0]) / np.r_[held[0], held[:-1]]
+    )
+    book = replace(book, equity=tuple(round(e) for e in grown))
     rung = EVERY_FILE["crash"]
     return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
 
