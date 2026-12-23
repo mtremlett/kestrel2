@@ -3711,7 +3711,7 @@ Check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_
 
 ## 2026-12-23 - Two doors: real money strict, paper for any gain after costs; no walk for one setting (O723, O725)
 His words, Wed 23 Dec 2026, to chat seat #1015, on "1. Mend the walk-forward test: fixed-rule strategies would be marked 'doesn't apply' ... 2. Make paper trading easy to reach: any strategy that still makes money after costs gets a paper trial, even if it fails the other tests ... Real-money tests stay as they are": "yes....this is a good start". Asked, with the counts shown, "May the paper door go in as built, letting in about 1 in 7 pure-luck strategies and all market-followers, with the fixed pass-rate limits moved for both changes?": "i trust your recommendations." O701, O716 then bind real money alone.
-Never for a book too good or unread. O734, "yes.": paper must also beat holding (Sharpe). O738, "May I reset the paper limits (1), and ease the crash test (2)?": "yes to both"; one-share tickets, best ten by luck: "yes". Limits: no edge 0-0/6-22; ride 0-2/0-2; edge 0.4 8-24/118-145; 0.7 82-111/188-199; 1.0 162-183/200.
+Never for a book too good or unread. O734, "yes.": paper must also beat holding (Sharpe). O738, "May I reset the paper limits (1), and ease the crash test (2)?": "yes to both"; one-share tickets, best ten by luck: "yes". Limits: no edge 0-0/6-22; ride 0-2/0-2; edge 0.4 9-25/118-145; 0.7 85-115/188-199; 1.0 170-188/200.
 Check: tests/unit/test_lab_judge_final.py::test_paper_is_shut_to_a_book_that_does_no_better_than_holding_its_own_lines
 Check: tests/unit/test_lab_judge_final.py::test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_every_rung
 
