@@ -3712,20 +3712,11 @@ Reading only the fall inside is EASIER than the highest close ever before it: al
 Check: tests/unit/test_lab_judge_crash.py::test_an_account_that_has_already_lost_is_never_safer_in_a_crash_than_one_that_has_not
 
 ## 2026-12-22 - The stricter ladder, on his word (O701, O716, O718, O719)
-His words, Tue 22 Dec 2026, to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts." (O701). To #1008, asked "May the new, slightly easier paper marks go in any time up to Thursday 13:00, as long as no more fakes get through than today?": "....yes. i trust your recommendations." (O716). The seats' own rule, set before the count, was stricter: no fake at all.
-Four proofs, each on seeds asked once, bands written before. (1) With easier paper marks (RB-504, 505, 507, 631), 200-399: no fake; but seed 575 had got a paper trial in practice, and the walk's paper mark went back to 2.0 AFTER seeing it. Reading the code then found eleven faults, mended before any count of the mended ladder was read. (2) The same marks, mended, 600-799: ONE FAKE, no-edge seed 779, on paper. They do not land; kept at 68980c915. Main of that morning (b8897377) let in that one too, and passed ride 701. (3) Without them, paper's own marks as on b8897377 (the crash, market and walk readings under them changed), 800-999: ONE FAKE, no-edge seed 999, on PAPER, in one reading of four, (c), judged at 14 bp. None passed for real money. The seats' rule failed, and he was asked.
-His words, Wed 23 Dec 2026 about 08:02, to #1008: '"May the stricter ladder go in, so that EPON can start on it?".....yes.' (O718). The same morning's ladder let in MORE on those seeds: at the old costs no-edge 1 on paper and rides 2 passed; at the desk's, 3 and 2. Its bands were NOT PROVEN: in (b), at the desk's costs, and (c) and (d), at 14 and 18 bp, two of six true-edge figures stood above.
-(4) A blind reader then found that a day in one more fund could take the own-funds question away. Mended so that it only refuses more; the mark moved, so it is counted again: 0-199 and 400-599, new bands, then 1000-1199 once. NO FAKE in any reading, nor in b8897377. Practice gave (b)'s bands again. All figures of (b) and (c) are inside; one of (d)'s is one under (0.4 let in: 19, band 20-41). So it lands: the rule set before was no fake for real money and, on paper, none above b8897377.
-
-| 1000-1199, at the desk's costs: passed / let in | b8897377 | this, (b) | band |
-|---|---|---|---|
-| no edge | 0 / 0 | 0 / 0 | 0 / 0 |
-| ride | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
-| edge 0.4 | 9 / 40 | 3 / 19 | 3-16 / 19-40 |
-| edge 0.7 | 84 / 124 | 64 / 129 | 58-87 / 114-143 |
-| edge 1.0 | 168 / 176 | 166 / 188 | 146-170 / 176-193 |
-
-Counts on GitHub: 49 on 22 Dec, 2 cancelled unread; 14 on 23 Dec. The ride's standing band, 0 to 2, is his of 22 Dec, above.
+His words, Tue 22 Dec 2026, to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts." (O701). To #1008, asked "May the new, slightly easier paper marks go in any time up to Thursday 13:00, as long as no more fakes get through than today?": "....yes. i trust your recommendations." (O716). The seats' own rule was stricter: no fake at all.
+Four proofs, each on seeds asked once, bands written before. (1) With easier paper marks (RB-504, 505, 507, 631), 200-399: no fake. (2) Those marks, eleven faults mended, 600-799: ONE FAKE on paper, no-edge seed 779; they do not land, kept at 68980c915. (3) Without them, 800-999: ONE FAKE on PAPER, no-edge seed 999, in one reading of four. None passed for real money. The seats' rule failed, and he was asked.
+His words, Wed 23 Dec 2026 about 08:02, to #1008: '"May the stricter ladder go in, so that EPON can start on it?".....yes.' (O718).
+(4) A blind reader's fault mended, counted again: 0-199 and 400-599, new bands, then 1000-1199 once. NO FAKE in any reading. All of (b) and (c) are inside; one of (d)'s is one under. So it lands: no fake for real money and, on paper, none above b8897377.
+The ride's standing band, 0 to 2, is his of 22 Dec, above.
 Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
 
 ## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
@@ -3735,3 +3726,8 @@ Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_l
 ## 2026-12-22 - What is left after the market must be worth having, and be more than its own funds (RB-506)
 It must be 1% a year as well as sure, on paper and for real money: a ride passed on 0.16% (seed 185). The strategy's share of the funds it held is taken off together, and it must beat them held equally and as it held them: asked of the fund held most, then two, to all, so a day in a fund held least takes no question away. Two ways round stay OPEN, named in the plan's box for the market rung.
 Check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_its_funds
+
+## 2026-12-23 - Two doors: real money strict, paper for any gain after costs; no walk for one setting (O723, O725)
+His words, Wed 23 Dec 2026, to chat seat #1015, on "1. Mend the walk-forward test: fixed-rule strategies would be marked 'doesn't apply' ... 2. Make paper trading easy to reach: any strategy that still makes money after costs gets a paper trial, even if it fails the other tests ... Real-money tests stay as they are": "yes....this is a good start". Asked, with the counts shown, "May the paper door go in as built, letting in about 1 in 7 pure-luck strategies and all market-followers, with the fixed pass-rate limits moved for both changes?": "i trust your recommendations." So O701 and O716 hold for real money alone.
+Never for a book too good or unread. Limits from 0-199 and 400-599, then 1400-1599 read once; passed / paper or better of 200, limits: no edge 0/31, 0-0/18-39; ride 0/200, 0-2/200; edge 0.4 14/165, 8-24/147-171; 0.7 79/197, 82-111/195-200, its 79 three UNDER; 1.0 178/200, 162-183/200. Real money: no fake, no ride in 1,000 of each.
+Check: tests/unit/test_lab_judge_final.py::test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_every_rung

@@ -108,16 +108,26 @@ BOTH = "own-merit mark 3.16 {}, many-tries mark {} {}"
         (OVER, {}, ("cleared", "cleared"), jb.PASSED),
         (BETWEEN, {}, ("cleared", "not cleared"), f"{jb.TRIAL} ({TRIED}luck)"),
         (SHORT, {}, ("not cleared", "not cleared"), f"{jb.TRIAL} ({TRIED}luck)"),
-        (NONE, {}, ("not cleared", "not cleared"), "refused by luck"),
-        (BETWEEN, {WALK: 1.99}, ("cleared", "not cleared"), "refused by luck, walk"),
+        (NONE, {}, ("not cleared", "not cleared"), "paper trial (short of the mark: luck)"),
+        (
+            BETWEEN,
+            {WALK: 1.99},
+            ("cleared", "not cleared"),
+            "paper trial (short of the mark: luck, walk)",
+        ),
         (
             BETWEEN,
             {SURVIVAL: 1.99},
             ("cleared", "not cleared"),
-            "refused by luck, survival",
+            "paper trial (short of the mark: luck, survival)",
         ),
-        (OVER, {WALK: 1.99}, ("cleared", "cleared"), "refused by walk"),
-        (OVER, {SURVIVAL: 1.99}, ("cleared", "cleared"), "refused by survival"),
+        (OVER, {WALK: 1.99}, ("cleared", "cleared"), "paper trial (short of the mark: walk)"),
+        (
+            OVER,
+            {SURVIVAL: 1.99},
+            ("cleared", "cleared"),
+            "paper trial (short of the mark: survival)",
+        ),
     ],
 )
 def test_a_catalogue_rule_between_its_two_luck_marks_is_a_paper_trial_and_over_both_is_passed(

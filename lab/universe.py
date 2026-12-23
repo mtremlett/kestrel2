@@ -337,19 +337,6 @@ WATCHLIST = tuple(
 REFERENCE = tuple(line for line in ETFS if line.symbol == "SPY")
 
 
-def disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
-    """Each fact (venue, currency, leverage) a ticker held by both lists has differently."""
-    held = {line.symbol: line for line in master}
-    return tuple(
-        f"{line.symbol}: {fact} {getattr(line, fact)} in the research list, "
-        f"{getattr(held[line.symbol], fact)} in the master"
-        for line in research
-        if line.symbol in held
-        for fact in ("venue", "currency", "leverage")
-        if getattr(line, fact) != getattr(held[line.symbol], fact)
-    )
-
-
 #: The ten funds the four strategies are scored on: the US fund of each kind in BROAD.
 FUNDS_SCORED = tuple(
     next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (us, "US")) for us, _ in BROAD.values()

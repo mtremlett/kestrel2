@@ -269,10 +269,12 @@ def _said(**over: Said) -> dict[str, Said]:
     return yes | {"survival": Said(True, 4.0, 3.0, 0.2)} | over
 
 
-def test_a_market_rung_refusal_is_never_a_paper_trial_however_high_its_kept_figure() -> None:
-    """Its own funds or the 1% a year refuse beside a kept figure over 2: the answer is no."""
-    assert final(NAMES, _said(market=Said(False, 2.21, 3.16))).verdict is Verdict.REFUSED
-    assert final(NAMES, _said(luck=Said(False, 2.21, 3.16))).verdict is Verdict.PAPER_TRIAL
+def test_a_market_rung_refusal_never_passes_for_real_money_however_high_its_kept_figure() -> None:
+    """Its own funds or the 1% a year refuse beside a kept figure over 2: real money is shut. Paper
+    takes it while it gains after doubled costs (O725)."""
+    for rung in ("market", "luck"):
+        got = final(NAMES, _said(**{rung: Said(False, 2.21, 3.16)}))
+        assert got.verdict is Verdict.PAPER_TRIAL and got.refused == (rung,)
 
 
 def test_the_planted_market_answer_asks_for_the_same_one_percent() -> None:
@@ -323,13 +325,10 @@ def test_the_kept_crash_and_stress_figures_read_a_rows_whole_history_as_their_ru
     judge_strategies.REGISTERED.clear()
 
 
-def test_the_one_no_edge_market_a_scaled_walk_let_in_is_refused_by_the_walk() -> None:
-    """Seed 575, through the board's own hands: luck 2.43 and market 2.21 clear the paper trial's
-    2.0 and its walk stands at 1.85. No rung but the walk keeps it out."""
+def test_the_one_no_edge_market_a_scaled_walk_let_in_never_passes_for_real_money() -> None:
+    """Seed 575, through the board's own hands: luck 2.43 and market 2.21 under their marks. With
+    the walk not asked of a fixed rule, luck still keeps it from real money."""
     got = judge_rates.answered("none", 575)
     judge_strategies.REGISTERED.clear()
-    figure = got.said["walk"].figure
-    assert figure is not None and 1.79 < figure < 2.0 <= (got.said["luck"].figure or 0)
-    assert got.final is not None and got.final.verdict is Verdict.REFUSED
-    let = got.said | {"walk": got.said["walk"]._replace(figure=2.0)}
-    assert final(NAMES, let).verdict is Verdict.PAPER_TRIAL
+    assert got.final is not None and "luck" in got.final.refused
+    assert got.final.verdict is not Verdict.PASSED and not got.said["luck"].passed

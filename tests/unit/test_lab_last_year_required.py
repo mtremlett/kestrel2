@@ -209,7 +209,7 @@ def test_a_strategy_that_falls_in_its_last_year_never_reaches_real_money_though_
     assert good[1].endswith(judge_board.SEEN + end)
     assert judge_board.SEEN in bad[1] and not bad[1].endswith(end)
     assert judge_trial.passed(tmp_path / "a") == (who,) and judge_trial.passed(tmp_path / "b") == ()
-    assert judge_trial.last_years(tmp_path / "b")[who].startswith("refused by")
+    assert not judge_trial.last_years(tmp_path / "b")[who].startswith("passed")
 
 
 def test_a_store_that_lacks_a_day_of_the_last_year_is_refused_and_spends_no_look(

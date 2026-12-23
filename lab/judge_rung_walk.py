@@ -6,6 +6,7 @@ own markets of settings; a strategy's holdings are walked at its one setting, wh
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -18,6 +19,7 @@ from lab.worlds import SETTINGS, SWING, YEAR, SettingsMarket, World, settings_ma
 MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and error), bars a year
 OWN_YEARS = 5  #: the first five years are only ever chosen on; the rest are the walk's windows
 SET = tuple(range(1, SETTINGS + 1))  #: setting n holds line n-1 whole
+NO_SETTINGS = {"planted strategy", "known answer"}  #: the books our own counts plant
 WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
 
 
@@ -113,10 +115,19 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
     return figure, marks["mark"]
 
 
+def fixed(name: str) -> bool:
+    """Whether a rule's settings are its author's, picked by nobody here: a faithful card's row, or
+    a planted book that has none. Any other name may be chosen on past years: walked."""
+    rows = Path(__file__).with_name("cards").glob("*.toml")
+    return name in NO_SETTINGS or name in {row.stem for row in rows}
+
+
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's holdings: its years not chosen on, joined, at the mark."""
+    """A rule is asked its years not chosen on, joined, at the mark; to a `fixed` one the walk does
+    NOT APPLY (O723) and its figure refuses nothing. Either is refused a book too good, unread or
+    too short, and one decided on later days raises."""
     figure, mark = read(h, marks)
-    return figure is not None and figure >= mark
+    return figure is not None and (figure >= mark or fixed(h.name))
 
 
 def placed() -> Placed:

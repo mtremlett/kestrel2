@@ -510,6 +510,7 @@ def test_a_strategy_the_final_judge_put_on_trial_is_named_for_the_small_paper_li
     refused strategy is not, and a trial is never a graduate nor counted as passed."""
     at = datetime(2026, 12, 21)
     near = {
+        "costs": judge_final.Said(True),
         "luck": judge_final.Said(False, 2.5, 3.16),
         "survival": judge_final.Said(True, size=0.5),
     }

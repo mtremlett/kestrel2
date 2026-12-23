@@ -640,8 +640,8 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
     None
 ):
     """Over 200 seeded worlds each, from the final answer with a crash in a held spell: no edge
-    passes in at most 2, reaches the paper trial in at most 10; one only riding the market reaches
-    it or better in at most 12; a silent rung is a fault."""
+    or a ride passes in at most 2; no edge reaches paper, where a gain after doubled costs is let in
+    (O725), in 33, at most 44 with two spreads; a silent rung is a fault."""
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
@@ -649,8 +649,8 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
     got = {k: [judge_final.answer(make(s), crash, s) for s in range(200)] for k, make in makes}
     none, rides = ([g.verdict for g in v] for v in got.values())
     assert none.count(judge_final.Verdict.PASSED) <= 2
-    assert sum(v in better for v in none) <= 10
-    assert sum(v in better for v in rides) <= 12
+    assert rides.count(judge_final.Verdict.PASSED) <= 2
+    assert sum(v in better for v in none) <= 44
     said = judge_final.asked(planted_market(0, 0.0), crash, 0.25)
     del said["walk"]
     with pytest.raises(judge_final.Silent, match="walk"):
