@@ -3724,3 +3724,7 @@ His words, Wed 23 Dec 2026 14:47, to chat seat #1015, which had said it would br
 Check: tests/unit/test_lab_judge_final.py::test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder
 Check: tests/unit/test_lab_judge_rung_market.py::test_one_joint_take_off_refuses_any_fixed_mix_and_passes_a_timer_with_a_gain_of_its_own
 
+## 2026-12-23 - An untested crash is never real money (RB-719)
+Chat seat #1019, a tightening: O742's "stop asking" did not cover his 20% fall limit, so a book whose crash is untested, or that has none in its history, stays at paper.
+Check: tests/unit/test_lab_judge_final.py::test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_untested_crash_is_never_a_pass
+

@@ -645,16 +645,32 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
-    makes = (("none", lambda s: planted_market(s, 0.0)), ("rides", judge_final.riding))
-    got = {k: [judge_final.answer(make(s), crash, s) for s in range(200)] for k, make in makes}
-    none, rides = ([g.verdict for g in v] for v in got.values())
-    assert none.count(judge_final.Verdict.PASSED) <= 2
-    assert rides.count(judge_final.Verdict.PASSED) <= 2
-    assert sum(v in better for v in none) <= 44
+    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100)]
+    assert none.count(judge_final.Verdict.PASSED) <= 1
+    assert sum(v in better for v in none) <= 22
     said = judge_final.asked(planted_market(0, 0.0), crash, 0.25)
     del said["walk"]
     with pytest.raises(judge_final.Silent, match="walk"):
         judge_final.final(judge_final.STRATEGY_RUNGS, said)
+
+
+def test_the_second_hundred_seeds_of_no_edge_are_refused_at_the_same_rate() -> None:
+    """The other half of the 200 above, its own test for the unit ceiling; each half holds half
+    the limit, so both passing is never looser than the 200 at once."""
+    first = 84 * 12 * 3 + 2
+    crash = [judge_crash.Crash("planted", first, first + 30)]
+    better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
+    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100, 200)]
+    assert none.count(judge_final.Verdict.PASSED) <= 1
+    assert sum(v in better for v in none) <= 22
+
+
+def test_a_planted_ride_of_the_market_is_refused_at_its_frozen_rate() -> None:
+    """The rides' own half of the check above, its own test for the unit ceiling: 200 seeded."""
+    first = 84 * 12 * 3 + 2
+    crash = [judge_crash.Crash("planted", first, first + 30)]
+    rides = [judge_final.answer(judge_final.riding(s), crash, s).verdict for s in range(200)]
+    assert rides.count(judge_final.Verdict.PASSED) <= 2
 
 
 def test_a_rise_before_a_line_joins_changes_nothing() -> None:

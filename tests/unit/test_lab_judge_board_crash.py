@@ -11,13 +11,9 @@ from numpy.typing import NDArray
 from lab import judge_board as jb
 from lab import (
     judge_board_crash,
-    judge_book,
-    judge_crash,
     judge_results,
-    judge_rung_crash,
     judge_rung_survival,
     judge_strategies,
-    judge_untested,
 )
 from lab.judge_holdings import Holdings
 
@@ -109,15 +105,24 @@ def test_the_board_reads_a_crash_on_the_book_at_the_size_survival_names(
     assert falls[1] < 0.35 * falls[0]
 
 
-def test_a_named_crash_the_book_had_prices_for_and_did_not_trade_through_is_never_a_label() -> None:
-    book = judge_book.Book(tuple([1_000_000] * 400), np.zeros(400))
-    early = [judge_crash.Crash("early", 5, 40)]
-    assert judge_rung_crash.read(book, 1_000_000, early) is judge_rung_crash.Verdict.UNTESTED
-    assert not judge_untested.clears(book, 1_000_000, early)
-    first_day = [judge_crash.Crash("from the first day", 0, 40)]
-    assert not judge_untested.clears(book, 1_000_000, first_day)
-    fell = judge_book.Book(tuple([1_000_000] * 300 + [500_000] * 100), np.zeros(400))
-    deep = [judge_crash.Crash("before", 0, 0), judge_crash.Crash("deep", 290, 320)]
-    assert not judge_untested.clears(fell, 1_000_000, deep)
-    for absent in ([], [judge_crash.Crash("before its prices", 0, 0)]):
-        assert judge_untested.clears(book, 1_000_000, absent), absent
+def test_on_the_boards_own_road_an_untested_crash_is_never_real_money() -> None:
+    """RB-719: a flat book passes only when it traded through every named crash. A crash before its
+    prices, or inside its warm-up with later ones survived, leaves it untested: shut."""
+    crash = next(r for r in jb.BOARD_RUNGS if r.name == "crash")
+
+    def cell(first: date, warm: int) -> bool:
+        days = tuple(
+            d
+            for n in range(30 * 366)
+            if (d := first + timedelta(n)).weekday() < 5 and d <= date(2025, 6, 30)
+        )
+        closes = np.full((len(days), 1), 10_000, dtype=np.int64)
+        asked = np.full((len(days), 1), 1_000, dtype=np.int64)
+        judge_strategies.register("flat", closes, asked, warm=warm)
+        said = jb._asked("flat", crash, closes, days)
+        judge_strategies.REGISTERED.clear()
+        return said
+
+    assert cell(date(1996, 1, 1), 1), "every named crash traded through: survived"
+    assert not cell(date(2012, 1, 2), 1), "the earlier crashes are before its prices"
+    assert not cell(date(1996, 1, 1), 4000), "2000 and 2008 inside its warm-up, later ones held"

@@ -45,7 +45,6 @@ from lab import (
     judge_rung,
     judge_strategies,
     judge_tries,
-    judge_untested,
     ladder_epon,
     search_door,
     universe,
@@ -732,8 +731,9 @@ def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: obje
     the price it trades at, once its own warm-up is over."""
     h = Holdings(name, closes, days)
     book, named = judge_board_crash.traded(h), judge_board_crash.named(h.whole.days, h.whole.warm)
-    clear = judge_untested.clears(book, judge.CAPITAL, named)
-    return bool(clear and not judge_board_crash.dodged(h.whole.days, h.whole.warm))
+    #: survived alone: an untested crash is never real money (23 Dec, RB-719); paper is open
+    rung = EVERY_FILE["crash"]
+    return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
 
 
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
