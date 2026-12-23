@@ -1,7 +1,7 @@
 card = "breakout/g2067-false-breakdown-then-new-high.md"
 card_sha256 = "79e8b330f456338ff0f10ee413e98d11c70092e405e52405ee4248e7e64b2252"
 variant = "our exit on a published entry: held 5 days"
-tried = ["held 1", "held 2", "held 3", "held 4"] # the other exit days its page's table shows
+tried = ["its trial run of 22 Dec", "held 1", "held 2", "held 3", "held 4"] # the other exit days its page's table shows
 sum = "fixed" # the author: $100k a trade
 lines = ["SPY"]
 when = "every_close"
