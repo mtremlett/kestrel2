@@ -1,7 +1,7 @@
 card = "trend/g2343-gold-on-treasury-momentum.md"
 card_sha256 = "ce8cc02677cc5f8f754dd5ed779233e43fff20ff73e0bdb6341bb9c56d31f9b2"
 variant = "our 12-month form of gold held on Treasury momentum; the card pays bills on idle cash, here the board's cash fund"
-tried = ["1m up", "3m up", "6m up", "mean up", "1m down", "3m down", "6m down", "12m down", "mean down"] # all its source shows
+tried = ["its trial run of 22 Dec", "1m up", "3m up", "6m up", "mean up", "1m down", "3m down", "6m down", "12m down", "mean down"] # all its source shows
 family = "gold timed by Treasuries"
 judged_from = "2005-01-01" # the card's KILL IT IF
 lines = ["GLD"]

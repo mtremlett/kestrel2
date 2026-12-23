@@ -1,7 +1,51 @@
 # THE FROZEN BATCH: the card rows that may be judged, each under the mark `lab.card_freeze.mark`
-# gives it. A mark is written here once, after the whole batch is chosen and before any of it has a
-# result. A row changed after its result is a new try. None is frozen yet, so none may be judged.
+# gives it. A mark is written here once, after the whole batch is chosen and before any of it is
+# judged for the record. A row changed after its result is a new try.
+# Frozen 23 Dec 2026, all 33 at once, on the operator's word: "May the stricter ladder go in with
+# the easier crash test inside it, and may the 33 strategies then be frozen and judged by EPON, with
+# last night's trial runs recorded?"....yes.....approved. (O719)
+# THE TRIAL RUNS, recorded: on 22 Dec each was judged once by hand, provisionally, the last year
+# sealed: the 27 of the first set at bd6925f5f, the six of the second (g2346, g2390, g2706, g3053,
+# g3473b, g673) at 62f3f904b. None passed for real money. 32 were refused for paper too; g2715
+# got a paper trial, by the ladder d0c8ea5c1d70 whose easier paper marks never landed. Each row
+# counts that run as one more try, so luck's mark is no easier for it.
+# TWO WAYS ROUND THE MARKET RUNG STAY OPEN (docs/PLAN.md, the box
+# rungs-market-rung-asked-of-every-shape-of-account). Until it is closed, any strategy that PASSES,
+# for real money or paper, is checked by hand for both before anyone calls it a pass.
 [rows]
+T4-33 = "11927f8de5e2dd6e835bd15076cc4a892a9db75684649d6e45ebadff4263b501"
+T5-1b = "86dbb938de2b1e4f2295763e9b07c49bc4513fa24d0ed6e39300db9b9bbe9161"
+T5-3 = "f5ddc50262c312e39b0c462ce4d88f31876a112cef1403c3f331bfdc8822146b"
+T5-4b = "2fb9d4e3a6941515bdb9d5ed9d885d6f162edb0e1904d55265afe683c1efff24"
+T5-5b = "0f28f57fd3b295a76914fc7566a6f9f5c08c0902879a81720a6f5a0410ae5ccb"
+T5-6b = "b3a73707f84c2e7186102beeace1e45cff6ec32784811b3b7d905b7bfa0402ef"
+T5-7 = "fe33b2f05ccacc57b468e0a68a9d09ecfabfbf5c9f18b434bfbe592f2416036d"
+g1405 = "dacd4b294282c00b5d29b1bfa0b00e99b7dc14a3b18117cce7e8e5a357c472eb"
+g1417 = "aaf29bc0dfe49a775649d6582ed5f28b628bbddf9ceddaf6b985acf5695a80b6"
+g1543 = "89a186bccc932abce851240f2066a69e2063b253dfa9dbf94aa76822ed19861f"
+g2067 = "45daf9037587768456af3fc0322b03a9e0b44bbffe75b41995c2817411f4dc5c"
+g2147 = "470567241804b1e1d7038e0f2f4b09d98cc7fa1f92d908664fe90e6eb57476b0"
+g2148 = "b8f7c22ceb3d4cd53e91ad9314aa21a1ea53b7f911a72aff5573e58934a7666d"
+g2151 = "ed0134a7b895235b93951cf9ea9677ac33d755c76dfd94fafd6f6568ae02646c"
+g2152 = "a759dad805469a99f1a35513e29cd500e8f73e95ab91c3bf5acd3c389b58e055"
+g2156 = "aca3f4224c5ed43a1a150f839d2816f5e3acf6465d7f4b1b89528eef093bccce"
+g2343 = "cd2657d6b9bbb29df5471707fb095d967909aab1119b20a1be9639b2853c2c10"
+g2344 = "a5359ff72cfb085e01921e3a35c1f57a0c9b42f51057f144dd2849708a409790"
+g2346 = "7145babb7c721eaf898ee79bac3d22dedb9310a8b99705e3f849b1d6ff744f76"
+g2389 = "3bd7f211298858dc9bbb267029d99d612943390addd49d0c4753b0769498c2ab"
+g2390 = "e0bfa7e9555fc35589cd94ecf98bc7d78c61c8135669feb3e9962f6c759b73c9"
+g2706 = "ec25705224864bba94cc1ad3855c09e252bca45df132ad418a3c128523801887"
+g2715 = "62901ed27449b08cb980c97d40b26aad0292f92b44b569f5ffc261caa5906ba2"
+g2748 = "c5f965f25b133c2c5aa0cd1fee3669b81a49709ca2fabde3ca6b1e15416b7651"
+g3053 = "bdd437d4522a88fa6f5d3b2ddd088bd00ac0c6e275ccdebead93c787cdaba612"
+g3473b = "d8cc60f5f134277b7306c395a4dbe9e8f2b294cd7a53a845f15d1e33e4b762ad"
+g368 = "84e1facd10c5f44c633f0fdddc1c35de7855f197b4a6e153f64ef1a7e9152bc2"
+g411 = "731e159a6f59195d1e278577e7be6e6f4d33eedb8ca5d52a2aeb766040ef1772"
+g673 = "b746754e939bc8414b2ab4c278b9ab5be6d697aa0bf3e06d9dd41dd9904efab4"
+g70 = "d88549c7bb138ca17a500059ebdbd9b724be4b009721eac37b4c8a867c5a62bf"
+g72 = "3d04cfd8cf58adced473ae385cbf034c2aaafa118e2e79fdc4878aea6357c667"
+g724 = "6845c1bae2d115c8b0ff8d9c0e8918659558a0bf8dac029e6aaf4613dc087963"
+g74 = "0951d3a12292ee7d61640fd635a7ebb122b2a2f7236ef65c3c371753b9c62878"
 
 # THE CONFIRMED CARDS: each whose rule the strict second reading of 22 Dec 2026 found RIGHT against
 # its source, by the sha256 of the card's text as it then stood. A card changed is read again. The
