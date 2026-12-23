@@ -99,6 +99,31 @@ def test_the_funds_it_held_are_set_beside_it_held_equally_too_and_no_other_fund_
     )
 
 
+def test_no_day_in_one_more_fund_gets_a_refused_book_through() -> None:
+    """Three hundred books: two funds held unevenly, with a small gain or none beside them. Each
+    that is refused is asked again with one day's hundredth in one more fund, rising, falling or
+    flat, and in all three: not one passes for it. Before 23 Dec the falling fund let some through,
+    for it pulled down the equal mix the book must beat."""
+    over, closes = _funds(0.002, 0.001, 0.004, -0.004, 0.0)
+    marks, refused, passed = dict(MARKET_MARKS), 0, 0
+    for seed in range(300):
+        rng = np.random.default_rng(23_000 + seed)
+        first, second = 0.1 * rng.random(2)
+        days = first * over[:, 0] + second * over[:, 1]
+        days = days + rng.normal(rng.choice([0.0, 0.0006, 0.0016]), 0.003, len(over))
+        book, held = judge_book.Book((), np.r_[0.0, days]), np.zeros(closes.shape, dtype=np.int64)
+        held[:, 0], held[:, 1] = round(10_000 * first), round(10_000 * second)
+        if past_own(book, held, closes, marks):
+            passed += 1
+            continue
+        refused += 1
+        for more in ([2], [3], [4], [2, 3, 4]):
+            token = held.copy()
+            token[1_000, more] = 100
+            assert not past_own(book, token, closes, marks), (seed, more)
+    assert refused > 100 and passed > 30
+
+
 def _board_says(asked: NDArray[np.int64], closes: NDArray[np.int64]) -> bool:
     """The whole market rung on a rule that asks these holdings, by the board's own path."""
     days = tuple(date(2000, 1, 3) + timedelta(n) for n in range(len(closes)))

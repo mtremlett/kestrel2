@@ -696,7 +696,9 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
             (fall,) = judge_crash.falls(book, given, [crash("crash-25")], 10, 25)
             assert isinstance(fall, judge_crash.Fall) and 0.24 < fall.share < 0.26
             let_in = int(given / size)
-            rescued += judge_rung_crash.read(book, let_in, [crash("crash-25")]) is verdict.SURVIVED
+            rescued += (
+                judge_rung_crash.read(book, let_in, [crash("crash-25")]) is not verdict.FAILED
+            )
     assert rescued == 0, "a capital named larger than the account loosens nothing (RB-655)"
     for kind, answer in judge.DOOR_COLUMNS["crash"][1].items():
         got = judge_rung_crash.passes(kind, range(20), 0.5)

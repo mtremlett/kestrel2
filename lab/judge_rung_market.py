@@ -4,8 +4,8 @@ nothing, both read on the days the lines are judged. Its column is frozen in `pl
 
 The market is the grid's first fund, traded or not. A strategy's book must stand beside every fund
 of the grid held equally, as it always has, and beside the funds it traded itself: past its share of
-them all together, and, of two or more, past them held equally (RB-506). Asked alike for paper and
-for real money."""
+them all together, and, of two or more, past them held equally and as it held them (RB-506). Asked
+alike for paper and for real money."""
 
 from __future__ import annotations
 
@@ -109,13 +109,15 @@ def at_own_risk(
     own: judge_book.Book,
     closes: NDArray[np.int64],
     lines: Sequence[int] | None = None,
+    parts: NDArray[np.float64] | None = None,
 ) -> tuple[judge_market.Read | judge_market.Nothing, float]:
     """The one read of a strategy's book beside the funds' closes (the first fund the market, the
-    last the cash fund whose gain comes off all): the funds of `lines` (all, unsaid) held equally
-    are set at the book's own risk, never above full size, so a book holding less than the market is
-    not refused for it. The errors after the funds at full size come beside it."""
+    last the cash fund whose gain comes off all): the funds of `lines` (all, unsaid), equally or
+    in `parts`, are set at the book's own risk, never above full size, so a book holding less than
+    the market is not refused for it. The errors after the funds at full size come beside it."""
     over = _over(closes)
     basket = over if lines is None else over[:, list(lines)]
+    basket = basket if parts is None else basket @ parts[:, None]
     full = judge_market.read(
         own, over[:, 0], [judge_market.Line(r, 0, len(over) - 1) for r in basket.T]
     )
@@ -131,11 +133,12 @@ def stands_holdings(
     closes: NDArray[np.int64],
     marks: dict[str, float],
     lines: Sequence[int] | None = None,
+    parts: NDArray[np.float64] | None = None,
 ) -> bool:
     """The rung on a strategy's own daily book, the cash fund's gain already off it, beside the
-    funds' closes, the funds of `lines` held equally at the book's own risk."""
+    funds' closes, the funds of `lines` held equally, or in `parts`, at the book's own risk."""
     own = judge_book.Book((), book.returns[1:])
-    return earns(at_own_risk(own, closes, lines)[0], marks)
+    return earns(at_own_risk(own, closes, lines, parts)[0], marks)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -196,19 +199,27 @@ def past_own(
     closes: NDArray[np.int64],
     marks: dict[str, float],
 ) -> bool:
-    """The rung beside the funds the strategy held on any day, cash left out. What is left once the
-    book's share of all of them together is taken off stands `apart`, so a fixed mix, or one day in
-    a second fund, has nothing of its own; and of two or more, it stands past them held equally."""
-    lines = [int(c) for c in np.flatnonzero((held[:, :-1] > 0).any(axis=0))]
-    if not lines:
-        return False
-    funds, own = _over(closes)[:, lines], book.returns[1:]
-    shares = np.linalg.lstsq(funds - funds.mean(axis=0), own - own.mean(), rcond=None)[0]
-    alone = judge_book.Book((), own - funds @ shares)  #: no share of any of them is in it
-    first = judge_market.Line(funds[:, 0], 0, len(funds) - 1)
-    if not apart(judge_market.read(alone, funds[:, 0], [first]), marks):
-        return False
-    return len(lines) == 1 or stands_holdings(book, closes, marks, lines)
+    """The rung beside the funds the strategy held on any day, cash left out: asked of the one it
+    held most, then of the two, and so on to all, and every answer must be yes, so no day in one
+    more fund, rising or falling, takes a question away (23 Dec). What is left once the book's share
+    of them all together is taken off stands `apart`, so a fixed mix has nothing of its own; and of
+    two or more, it stands past them held equally and past them held as much as it held each."""
+    size = held[:, :-1].mean(axis=0)
+    most = [int(c) for c in np.argsort(-size, kind="stable") if size[c] > 0]
+    over, own = _over(closes), book.returns[1:]
+    for lines in (most[:n] for n in range(1, len(most) + 1)):
+        funds = over[:, lines]
+        shares = np.linalg.lstsq(funds - funds.mean(axis=0), own - own.mean(), rcond=None)[0]
+        alone = judge_book.Book((), own - funds @ shares)  #: no share of any of them is in it
+        first = judge_market.Line(funds[:, 0], 0, len(funds) - 1)
+        if not apart(judge_market.read(alone, funds[:, 0], [first]), marks):
+            return False
+        parts = size[lines] / size[lines].sum()
+        if len(lines) > 1 and not all(
+            stands_holdings(book, closes, marks, lines, p) for p in (None, parts)
+        ):
+            return False
+    return bool(most)
 
 
 FEWEST = 3  #: days beside the one kept in front, under which no figure is read

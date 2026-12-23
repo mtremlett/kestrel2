@@ -269,6 +269,12 @@ def _said(**over: Said) -> dict[str, Said]:
     return yes | {"survival": Said(True, 4.0, 3.0, 0.2)} | over
 
 
+def test_a_market_rung_refusal_is_never_a_paper_trial_however_high_its_kept_figure() -> None:
+    """Its own funds or the 1% a year refuse beside a kept figure over 2: the answer is no."""
+    assert final(NAMES, _said(market=Said(False, 2.21, 3.16))).verdict is Verdict.REFUSED
+    assert final(NAMES, _said(luck=Said(False, 2.21, 3.16))).verdict is Verdict.PAPER_TRIAL
+
+
 def test_the_planted_market_answer_asks_for_the_same_one_percent() -> None:
     """The final judge's own market question is the rung's: a ride's sure but worthless leftover."""
     assert not judge_final.market_of(judge_final.riding(185)).passed
