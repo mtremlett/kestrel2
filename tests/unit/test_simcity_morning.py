@@ -132,6 +132,17 @@ def test_a_stop_put_back_is_tried_against_that_same_day_and_none_is_put_back_for
     assert not sold.pretend.stops(), "a stop put back for shares no longer held"
 
 
+def test_a_new_stop_the_broker_refuses_leaves_the_old_one_resting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    life = _held(tmp_path, monkeypatch)
+    door, line = life.pretend, LINES[0].symbol
+    door._stops[line] = replace(door._stops[line], shares=1)
+    monkeypatch.setattr(door, "put_stop_back", Mock(side_effect=ValueError("the broker says no")))
+    (said,) = simcity_world.put_right(life, SESSIONS[2])
+    assert UNRESTED in said and door.stops() == ((line, 1),), "the wire took the old stop away"
+
+
 def test_a_desk_that_rests_a_new_stop_and_never_cancels_the_old_is_told_of_two(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -175,7 +186,9 @@ def test_a_stop_the_broker_will_not_rest_is_named_every_morning_until_it_does(
     assert simcity_world.put_right(life, SESSIONS[5]) and door.stops() == ((line, 4),)
 
 
-@pytest.mark.parametrize("fault", ["", "the broker says no", "the drill broke"])
+@pytest.mark.parametrize(
+    "fault", ["", "the broker says no", "the drill broke", "a share short", "nothing done"]
+)
 def test_a_morning_whose_repair_fails_breaks_the_worlds_promise_and_one_that_does_not_keeps_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
 ) -> None:
@@ -190,6 +203,13 @@ def test_a_morning_whose_repair_fails_breaks_the_worlds_promise_and_one_that_doe
     if fault == "the drill broke":
         monkeypatch.setattr(kill, "drilled", lambda *_: False)
         monkeypatch.setattr(kill, "drill", Mock(side_effect=kill.Failed(fault)))
+    if fault == "a share short":
+        due = running_parts._due
+        short = lambda *a: tuple(s and s._replace(shares=s.shares - 1) for s in due(*a))  # noqa: E731
+        monkeypatch.setattr(running_parts, "_due", short)
+    if fault == "nothing done":
+        words = f"{LINES[0].symbol} left under one stop for 4 shares"
+        monkeypatch.setattr(simcity_world, "recover", lambda *_: (words,))
     simcity.morning(life, SESSIONS[3])
     (kept,) = (k for words, k in life.kept.items() if "morning's repair" in words)
     assert kept is (fault == "")

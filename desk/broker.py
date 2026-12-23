@@ -321,10 +321,10 @@ class Pretend:
         stops[symbol] = replace(stops[symbol], level=level)
         self._test(symbol, self._bars.get((symbol, self._day)) if self._day else None, zoo)
 
-    def put_stop_back(self, symbol: str, level: Decimal, zoo: bool = False) -> None:
+    def put_stop_back(self, symbol: str, level: Decimal, zoo: bool = False, asked: int = 0) -> None:
         """A lost stop rested again at level for the shares held that the other side's stop
         does not cover, as the desk puts one back (R-MONEY-30); the day's range so far can
-        reach it, as it can reach a new stop."""
+        reach it, as it can reach a new stop. asked: for so many shares, right or wrong."""
         stops = self._side(zoo)
         if symbol in stops:
             raise ValueError(f"{symbol}: a stop already rests; it is moved, not put back")
@@ -332,7 +332,7 @@ class Pretend:
         shares = self._held.get(symbol, 0) - (other.shares if other else 0)
         if shares <= 0:
             raise ValueError(f"{symbol}: no shares held to put a stop under")
-        stops[symbol] = _Stop(f"{symbol}-stop-back", shares, level)
+        stops[symbol] = _Stop(f"{symbol}-stop-back", asked or shares, level)
         self._test(symbol, self._bars.get((symbol, self._day)) if self._day else None, zoo)
 
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:

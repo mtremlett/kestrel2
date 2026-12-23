@@ -174,12 +174,15 @@ class _Wire:
         return paper.Account(tuple(rows), tuple(stops))
 
     def rest(self, _w: Any, _s: Any, x: Listing, due: placing.Stop, by: paper.Door) -> None:
-        symbol, side = x.line.symbol, self.pretend._side(by.client == paper.ZOO_CLIENT)
-        if side.pop(symbol, None):  #: this broker holds one a side: the other waits its cancel
-            self.old.add((x.contract, by.client))
-        self.pretend.put_stop_back(symbol, due.level, by.client == paper.ZOO_CLIENT)
-        if stop := side.get(symbol):  #: not sold by the day so far: for the shares asked
-            side[symbol] = replace(stop, shares=int(due.shares))
+        symbol, zoo = x.line.symbol, by.client == paper.ZOO_CLIENT
+        side = self.pretend._side(zoo)
+        old = side.pop(symbol, None)  #: this broker holds one a side: the other waits its cancel
+        try:
+            self.pretend.put_stop_back(symbol, due.level, zoo, int(due.shares))
+        except ValueError:  #: the new one refused, the old still rests
+            side.update({symbol: old} if old else {})
+            raise
+        self.old |= {(x.contract, by.client)} if old else set()
 
     def cancel(self, _w: Any, _s: Any, ns: Collection[str], by: paper.Door) -> dict[str, str]:
         said, side = dict[str, str](), self.pretend._side(by.client == paper.ZOO_CLIENT)
@@ -225,6 +228,11 @@ def put_right(life: _Life, on: date) -> tuple[str, ...]:
         broker = placing.Paper(w.listed, root, lambda: at, door)
         did = recover(root, broker, w.listed, on, door, collect)
         did += (f"{NOT_DONE}: two stops rest on {sorted(w.old)}",) if w.old else ()
+        collect()  #: and the account is checked again, as live: a line said mended must be
+        now, whose = book.positions(root), book.owners(root)
+        found = clearance.differences(w.account(), w.listed, now, lines, door, owners=whose)
+        said = {words.split()[0] for words in did if " left under one " in words}
+        did += tuple(f"{NOT_DONE}: {f}" for f in found if clearance.line_of(f) in said)
         if did:
             _note(root, at, RECOVERED, PUT_RIGHT.format("; ".join(did)))
     return did
