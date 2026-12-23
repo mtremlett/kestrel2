@@ -148,7 +148,7 @@ def test_a_book_too_good_to_be_true_is_given_no_paper_trial_by_the_board(
     assert judge_rung_luck.too_good(Holdings(NAME, closes, DAYS).own_book()[0])
     assert final() is Verdict.REFUSED
     monkeypatch.setattr(judge_rung_luck, "too_good", lambda _: False)
-    assert final() is Verdict.PAPER_TRIAL
+    assert final() is Verdict.PASSED  #: luck is a label (O742): the stop was the veto
 
 
 def test_on_the_boards_own_path_a_ride_ties_and_is_shut_and_a_timer_that_beats_it_is_not() -> None:
@@ -169,5 +169,8 @@ def test_on_the_boards_own_path_a_ride_ties_and_is_shut_and_a_timer_that_beats_i
         assert (said.figure - said.mark > judge_final.SAME) is beats, (name, said)
     near = {"luck": Said(False, 2.5, 3.16), "survival": Said(True, size=0.5)}
     for figure, mark in ((float("nan"), 0.1), (0.1, float("nan"))):
-        said_all = near | {judge_final.PAID: Said(True, figure, mark)}
+        said_all = near | {
+            judge_final.PAID: Said(True, figure, mark),
+            "walk": Said(False, 2.4, 3.16),
+        }
         assert judge_final.final(said_all, said_all).verdict is Verdict.REFUSED
