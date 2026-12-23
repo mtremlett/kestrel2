@@ -92,6 +92,7 @@ class Said(NamedTuple):
     figure: float | None = None
     mark: float | None = None
     size: float | None = None
+    note: str = ""  #: a label on the answer, never a vote: an untested crash
 
 
 class Final(NamedTuple):
@@ -109,7 +110,7 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     if silent:
         raise Silent(f"no answer from rung(s) {silent}: a rung that stands must answer")
     size = said[SURVIVAL].size if SURVIVAL in said else None
-    size = size if size is not None and math.isfinite(size) else None
+    size = size if size is not None and math.isfinite(size) and size > 0 else None
     luck = said.get(LUCK)  #: unread (no figure) or too good (refused at its mark or over): a veto
     unread = luck is not None and (
         luck.figure is None
@@ -119,7 +120,9 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     refused = tuple(
         n
         for n in names
-        if (n == LUCK and unread) or not (said[n].passed or n in LABELS or (n == SURVIVAL and size))
+        if (n == LUCK and unread)
+        or (n == SURVIVAL and size is None)  #: it sizes only: no size, nothing to trade
+        or not (said[n].passed or n in LABELS or n == SURVIVAL)
     )
     if not refused:
         return Final(Verdict.PASSED, (), size)
@@ -169,7 +172,7 @@ def _gains(said: Mapping[str, Said]) -> bool:
         s for s in asked_ if s.figure is None or not s.figure < (s.mark or 0.0)
     ]  #: nor no number
     size = said[SURVIVAL].size if SURVIVAL in said else None
-    return not faults and bool(size) and math.isfinite(size or 0.0)
+    return not faults and size is not None and math.isfinite(size) and size > 0
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -331,7 +334,11 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     book = replace(strategy.book, equity=tuple(scaled))
     got = judge_rung_crash.read(book, cap, crashes)
     v = judge_rung_crash.Verdict
-    return Said(got in (v.SURVIVED, v.UNTESTED))  #: untested is a label (O742), named on the row
+    untold = got is v.UNTESTED
+    #: none named in its history is a label (O742); one named and not traded through is refused
+    return Said(
+        got is v.SURVIVED or (untold and not crashes), note=v.UNTESTED.value if untold else ""
+    )
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:

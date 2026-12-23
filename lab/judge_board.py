@@ -734,7 +734,10 @@ def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: obje
     rung = EVERY_FILE["crash"]
     #: untested is a label, no refusal: a card younger than the crashes could never pass (O742)
     got = rung.read(book, judge.CAPITAL, named)
-    return got in (rung.Verdict.SURVIVED, rung.Verdict.UNTESTED)
+    untold = got is rung.Verdict.UNTESTED and not judge_board_crash.dodged(
+        h.whole.days, h.whole.warm
+    )
+    return got is rung.Verdict.SURVIVED or untold
 
 
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]

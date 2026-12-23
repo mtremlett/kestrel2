@@ -117,19 +117,29 @@ def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_
 
 
 def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_days_too() -> None:
-    """A twenty-day rule: the first year it trades is its own, loss and all."""
+    """A rule with a gain of its own after the warm-up and a loss of its own inside it: read late
+    it would stand; read from the first day it held anything, as it is, it does not."""
     n = 2000
-    noise = np.random.default_rng(3).normal(0, 0.004, n)
-    noise[21:YEAR] -= noise[21:YEAR].mean() + 0.005
-    noise[YEAR:] += 0.0008 - noise[YEAR:].mean()
-    market = np.random.default_rng(4).normal(0.0003, 0.01, n)
-    moves = np.column_stack([market, noise, np.zeros(n)])
+    rng = np.random.default_rng(5)
+    moves = np.column_stack([rng.normal(0.0003, 0.01, (n, 2)), np.zeros(n)])
     closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
-    asked = np.zeros(closes.shape, dtype=np.int64)
-    asked[20:, 1] = 9_000
-    judge_strategies.register("early", closes, asked)
-    h = Holdings("early", closes, tuple(date(2000, 1, 3) + timedelta(i) for i in range(n)))
-    got = left(h)
-    assert h.warm > 250 and judge_rung_market.judged_days(h).start == 20
-    assert got is not None and not holdings(h, dict(MARKET_MARKS)), got
+    start = np.arange(0, n - 42, 40)  #: forty days at a time, so costs do not eat the gain
+    rose = np.repeat(closes[start + 41, 1] > closes[start + 1, 1], 40)
+    ahead = np.zeros(n, dtype=bool)
+    ahead[: len(rose)] = rose
+    days = tuple(date(2000, 1, 3) + timedelta(i) for i in range(n))
+    said = {}
+    for name, first in (("early", 20), ("late", YEAR)):
+        asked = np.zeros(closes.shape, dtype=np.int64)
+        wrong = np.arange(n) < YEAR
+        asked[np.where(wrong, ~ahead, ahead) & (np.arange(n) >= first), 1] = 2_000
+        asked[wrong & ~ahead & (np.arange(n) >= first), 1] = 9_900  #: the early loss is large
+        judge_strategies.register(name, closes, asked)  #: the warm-up all are given: a year
+        h = Holdings(name, closes, days)
+        said[name] = (
+            holdings(h, dict(MARKET_MARKS)),
+            left(h),
+            judge_rung_market.judged_days(h).start,
+        )
     judge_strategies.REGISTERED.clear()
+    assert said["early"][2] == 20 and said["late"][0] and not said["early"][0], said

@@ -148,7 +148,7 @@ def test_the_boards_own_crash_and_stress_cells_ask_a_strategy_as_it_trades(
         return judge_board._asked(NAME, marks[rung], grid[at], days[at])
 
     assert cell("crash", warm=1) and not cell("crash", warm=1, how=How(fills=dear))
-    assert cell("crash", warm=crash.first) and cell(
+    assert cell("crash", warm=crash.first) and not cell(
         "crash", warm=crash.first + 1
     )  #: untested: a label (O742)
     fell = closes.copy()

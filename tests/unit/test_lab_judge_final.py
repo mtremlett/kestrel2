@@ -111,7 +111,10 @@ def test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_
     assert not deep.passed and mild.passed
     assert judge_final.crash_of(_crashed(0.9), crash, 0.01).passed  # the size scales the book
     early = [judge_crash.Crash("early", 5, 40)]
-    assert judge_final.crash_of(_crashed(0.02), early, 1.0).passed  # untested is a label
+    hidden = judge_final.crash_of(_crashed(0.02), early, 1.0)
+    assert not hidden.passed and hidden.note == "untested"  # named, not traded through: shut
+    none = judge_final.crash_of(_crashed(0.02), [], 1.0)
+    assert none.passed and none.note == "untested"  # none in its history: a label
     got = final(judge_final.STRATEGY_RUNGS, judge_final.asked(_crashed(0.9), crash, 1.0))
     assert "crash" in got.refused
 
@@ -296,5 +299,8 @@ def test_paper_is_shut_to_a_book_that_does_no_better_than_holding_its_own_lines(
 
 def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
     nan = float("nan")
-    for over in ({"luck": Said(False, nan, 3.16)}, {"survival": Said(False, size=nan)}):
+    for over in (
+        {"luck": Said(False, nan, 3.16)},
+        *({"survival": Said(ok, size=size)} for ok in (True, False) for size in (nan, 0.0, -0.1)),
+    ):
         assert final(NAMES, _all(**over)).verdict is Verdict.REFUSED, over
