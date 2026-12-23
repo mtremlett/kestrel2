@@ -15,7 +15,7 @@ from typing import Any, cast
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import book, command, intraday, kill, orders, simcity, simcity_night, simcity_world
+from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
 from desk.halt import Stopped
@@ -148,24 +148,6 @@ def test_worlds_with_no_night_of_their_own_are_judged_as_strictly_as_before() ->
     assert rise.startswith("DOUBLED")
 
 
-def test_a_night_kept_before_worlds_were_named_learns_them_from_its_own_deep_line_alone(
-    tmp_path: Path,
-) -> None:
-    """The deep record's own line of the same minute and size names an old night's worlds. No
-    such line, or another size: never guessed. The record is only read."""
-    line = "RED: SIMCITY RED, {} UTC. It lived {} seeded worlds. Full: seeds {} of 100.\n"
-    told = (("2026-12-19 22:38", 40, "40-79"), ("2026-12-20 03:55", 20, "80-99"))
-    record = tmp_path / command.JOB_RECORDS[0][1]
-    record.write_text("RED: SIMCITY DIED, x\n" + "".join(line.format(*x) for x in told), "utf-8")
-    was = record.read_bytes()
-    simcity_night.keep(
-        tmp_path,
-        [_night(f"2026-12-{at}:14.5+00:00", 5, "") for at in ("19T22:38", "20T03:55", "20T04:55")],
-    )
-    assert [n.seeds for n in simcity_night.past(tmp_path)] == ["range(40, 80)", "", ""]
-    assert record.read_bytes() == was
-
-
 def _made(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
     """A night of 40 worlds with these rows and nothing else in it."""
     blank: dict[str, Any] = {f.name: () for f in fields(simcity_night.Night)}
@@ -196,11 +178,36 @@ def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_p
         assert f"{APART} (16)" in again.words() and "left out: V (40)" not in again.words()
     new = lived(NOW, {**seen, "fresh": row(1, 3)})
     assert not new.green and new.alarms == ("NEW: fresh (1, first world 3)",)
-    assert lived(NOW, {**seen, "fresh": row(1, 3)}).again == (APART, "fresh")
+    repeat = lived(NOW, {**seen, "fresh": row(1, 3)})
+    assert not repeat.green and repeat.alarms == new.alarms, "RB-666: a repeat clears nothing"
+    assert repeat.again == (APART,)
     worse = lived(NOW, {**seen, APART: row(32, 19)})
     assert not worse.green and worse.again == (), "a row that rose is an alarm, not a repeat"
     gone = lived(NOW, {"left out: V": row(40, 0)})
     assert gone.green and gone.again == () and "UNEXPLAINED" not in gone.words()
+
+
+def test_a_red_night_lived_again_is_red_until_its_worlds_are_as_before_they_turned_red(
+    tmp_path: Path,
+) -> None:
+    """RB-666, 23 Dec: a red night was the next one's measure, so its mere repeat came out green
+    and would have lifted a halt. It is set beside the last green night of its worlds too, or
+    the first kept; other worlds' nights between them change nothing."""
+    for first in ("GREEN", "RED"):
+        root = tmp_path / first
+        simcity_night.keep(root, [_night("2026-12-20", 7, "80-99", first)])
+
+        def lived(count: int, seeds: str, root: Path = root) -> simcity_night.Night:
+            made = _made({APART: simcity_night.Finding(count, 84)})
+            return simcity_night.ended(root, NOW, simcity_night.past(root), made, seeds)
+
+        rose = (f"DOUBLED: {APART} (was 7, now 57, first world 84)",)
+        assert lived(57, "80-99").alarms == rose
+        lived(57, "0-39")
+        for _ in range(2):  #: the same worlds on the same desk, twice more
+            again = lived(57, "80-99")
+            assert not again.green and again.alarms == rose
+        assert lived(9, "80-99").green, "back to what it was: cleared"
 
 
 def test_a_night_after_one_that_died_is_told_of_it_and_is_red_only_for_its_own_findings(

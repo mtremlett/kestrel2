@@ -34,9 +34,6 @@ MONTH = 20  #: sessions of a line's that stay together, in their saved order, in
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 NIGHTS_KEPT = 30  #: nights of rows kept
-DEEP_NIGHT = re.compile(
-    r"SIMCITY (?:GREEN|RED), (\S+) (\S+) UTC\. .*?lived (\d+) seeded .*?Full: seeds (\d+)-(\d+) of"
-)
 
 
 @dataclass(frozen=True)
@@ -80,20 +77,7 @@ def past(root: Path) -> list[Past]:
             object.__setattr__(
                 n, "by_world", {k: {int(w): c for w, c in v.items()} for k, v in n.by_world.items()}
             )
-    told = _told(root)
-    return [replace(n, seeds=n.seeds or told.get((n.at[:16], n.worlds), "")) for n in nights]
-
-
-def _told(root: Path) -> dict[tuple[str, int], str]:
-    """The worlds of each finished deep night, by its minute and size, as its own line of the deep
-    record says them: how a night kept before nights named their worlds learns its own."""
-    from desk.command import JOB_RECORDS  # the one home of its name; command's side imports this
-
-    if not (path := root / JOB_RECORDS[0][1]).exists():
-        return {}
-    with path.open(encoding="utf-8") as kept:
-        lines = [m for m in map(DEEP_NIGHT.search, kept) if m]
-    return {(f"{m[1]}T{m[2]}", int(m[3])): str(range(int(m[4]), int(m[5]) + 1)) for m in lines}
+    return nights
 
 
 def keep(root: Path, nights: Sequence[Past]) -> None:
@@ -108,6 +92,15 @@ def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
     none of those has a verdict, of as many, so no red turns green for want of a night."""
     size = [n for n in nights if n.worlds == worlds and n.verdict is not None]
     return [n for n in size if seeds and n.seeds == seeds] or size
+
+
+def baseline(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
+    """What the same worlds were before they turned red: the nights up to their last GREEN one,
+    or the first kept where none was green. A night is set beside these too, so a red night
+    never becomes the measure that turns its own repeat green (RB-666, 23 Dec)."""
+    same = [n for n in beside(worlds, nights, seeds) if seeds and n.seeds == seeds]
+    green = [at for at, n in enumerate(same) if n.verdict == "GREEN"]
+    return same[: green[-1] + 1 if green else 1]
 
 
 def alarms(
@@ -156,10 +149,13 @@ def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
 
 
 def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str) -> Night:
-    """The night with what is red in it beside the nights before, kept with its verdict; a row a
-    red night left and this one sees again is said each night until gone, never in silence."""
+    """The night with what is red in it beside the nights before, and beside the same worlds
+    before they turned red (baseline), kept with its verdict; any other row a red night left
+    and this one sees again is said each night until gone, never in silence."""
     last = beside(night.worlds, nights, seeds)
     rose = alarms(night.rows, night.worlds, nights, seeds)
+    since = alarms(night.rows, night.worlds, baseline(night.worlds, nights, seeds), seeds)
+    rose += tuple(said for said in since if said not in rose)
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
     if left is None:  #: kept before it said: all its rows if red, but the lines left out by design
