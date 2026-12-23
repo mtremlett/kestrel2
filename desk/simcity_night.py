@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import random
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import redirect_stdout, suppress
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
@@ -33,7 +33,7 @@ MONTH = 20  #: sessions of a line's that stay together, in their saved order, in
 
 
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
-RISEN = re.compile(r"((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))")
+RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
 NIGHTS_KEPT = 30  #: nights of rows kept
 
 
@@ -130,19 +130,17 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
     }
 
 
-def standing(rows: Mapping[str, Finding], last: Past, before: Sequence[Past]) -> list[str]:
+def standing(rows: Mapping[str, Finding], last: Past, before: Sequence[Past]) -> Iterator[str]:
     """The last night's alarms that still stand (RB-666): each row as far above what it was before
     it rose. A night keeps its own, so no repeat and no age clears one; a night kept before they
     were is judged again beside those before it."""
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     kept = alarms(then, last.worlds, before, last.seeds) if last.risen is None else last.risen
-    said = []
-    for head, key, was, tail, whole, world in (m.groups() for m in map(RISEN.fullmatch, kept) if m):
+    for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
-        if now >= max(1, 2 * int(was or 0)):
-            said.append(f"{head}{now}{tail}")
-    return said
+        if now >= max(1, 2 * int(was or 0)):  #: as alarms raises it
+            yield f"{head}{now}{tail}"
 
 
 def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
@@ -158,12 +156,13 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     other row a red night left is said each night until gone, never in silence."""
     last = beside(night.worlds, nights, seeds)
     rose = alarms(night.rows, night.worlds, nights, seeds)
-    if last and last[-1].seeds == seeds:
-        still = standing(night.rows, last[-1], nights[: nights.index(last[-1])])
-        rose = tuple(dict.fromkeys((*still, *rose)))
+    still = standing(night.rows, last[-1], nights[: nights.index(last[-1])]) if last else ()
+    rose = tuple(dict.fromkeys((*still, *rose)))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
-    again = tuple(k for k in night.rows if k in (left or ()) and k not in risen)
+    if left is None:  #: kept before it said: all its rows if red, but the lines left out by design
+        left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
+    again = tuple(k for k in night.rows if k in left and k not in risen)
     died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
     night = replace(night, alarms=rose, again=again, died=died)
     verdict = "GREEN" if night.green else "RED"
