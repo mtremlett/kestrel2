@@ -1,0 +1,28 @@
+card = "calendar/g2390-tlt-short-early-long-late-in-month.md"
+card_sha256 = "e5137630d58c5a9d9e27ba9fe1f25dc872550411ff8d8797d3b435d95c8d891c"
+variant = "the author's long-only version of TLT late in the month; day 15 and the close are ours; half its days are g2389's window in another fund; judged on years its author had already seen, for his card's own test asks for months after March 2026 and none can be judged yet"
+tried = ["short to day 15, then long", "short to day 15 alone", "days 1 to 5", "days 6 to 15", "days 16 to 23"] # the author's two versions, the short half and the three groups of days he charts
+lines = ["TLT"]
+when = { window = { anchor = "month_end", from = 15, to_next = -1, counts = "held" } } # no month after March 2026 can be judged yet, so every year is
+fill = "same_close"
+prices = "as_traded"
+
+[[cases]] # the card: a month of 21 sessions, in at the 15th's close, out at the last's
+from = "2025-03-31"
+to = "2025-05-09"
+trades = ["2025-04-22", "2025-04-30"]
+
+[[cases]] # ours: the longest month, 23 sessions
+from = "2023-08-01"
+to = "2023-08-31"
+trades = ["2023-08-21", "2023-08-31"]
+
+[[cases]] # ours: the shortest, 19 sessions
+from = "2023-01-31"
+to = "2023-03-10"
+trades = ["2023-02-22", "2023-02-28"]
+
+[[cases]] # ours: shut without warning on 11 June 2004, so the 15th day traded is the 22nd, not the 21st
+from = "2004-06-01"
+to = "2004-07-09"
+trades = ["2004-06-22", "2004-06-30"]

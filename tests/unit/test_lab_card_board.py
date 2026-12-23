@@ -132,6 +132,22 @@ def test_one_fund_is_judged_alone_at_full_weight_over_its_own_years(
     assert gold.decided[:, 1].any() and held.name == "g1"
 
 
+def test_a_row_on_a_list_of_days_starts_where_its_list_does_never_silent_before_it(
+    cards: Path, store: Store
+) -> None:
+    """Prices held from 2001 and full moons from January 2003: the row is read from the list's first
+    session, and no earlier day is told as one out of the market."""
+    window = 'window = { anchor = "new_moon_days", from = -1, to = 1 }'
+    (cards / "g9.toml").write_text(
+        'card = "calendar/made-up.md"\ncard_sha256 = "abc"\nlines = ["GLD"]\n'
+        f'when = {{ {window} }}\nfill = "same_close"\nprices = "as_traded"\n'
+        '[[cases]]\nfrom = "2003-04-14"\nto = "2003-04-15"\ntrades = []\n',
+        "utf-8",
+    )
+    fed = card_board.read("g9", store)
+    assert fed.days[0] == date(2003, 1, 21) and fed.decided[:, 1].any()
+
+
 def test_each_fill_is_the_one_the_card_names(cards: Path, store: Store) -> None:
     """The same rule: bought at the close it decided on, at the next open, or at the next close,
     each at that price to the penny; the first days alone say the same."""

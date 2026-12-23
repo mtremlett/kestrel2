@@ -1,5 +1,5 @@
 card = "reversal/g2148-back-to-back-outside-days.md"
-card_sha256 = "c753d020fc4da386f30463e27fd767832591cd1c18686457b0375828cf1c53c1"
+card_sha256 = "a71ab7c8590fa17219595edfdcf43a44d8faa350ee7500caef246b0ab8b4cce7"
 sum = "fixed" # the author: $100k a trade
 lines = ["SPY"]
 when = "every_close"

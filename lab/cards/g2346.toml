@@ -1,0 +1,29 @@
+card = "calendar/g2346-gold-cultural-holidays.md"
+card_sha256 = "af3862af851399b86fe647c72771643be0ba030aae566c6f182b6e0460f5e1f5"
+variant = "our dates for gold around Christmas, Eid al-Fitr, Lunar New Year and Diwali; its Christmas days, a quarter of all, are g2715's bet again"
+tried = ["Christmas alone, in at D-2", "Eid alone, in at D-2", "Lunar New Year alone, in at D-2", "Diwali alone, in at D-2", "Christmas alone, in at D-3", "Eid alone, in at D-3", "Lunar New Year alone, in at D-3", "Diwali alone, in at D-3", "all four, in at D-3"] # what the author shows beside it: each holiday alone and all four, his two entries
+judged_from = "2005-01-03" # the card's own first year
+lines = ["GLD"]
+when = { window = { anchor = "gold_holidays", from = -2, to = 3 } }
+fill = "same_close"
+prices = "as_traded"
+
+[[cases]] # the card's A: Christmas on a shut day, D0 is the 26th
+from = "2024-12-02"
+to = "2024-12-31"
+trades = ["2024-12-23", "2024-12-30"]
+
+[[cases]] # the card's B: Diwali and Eid in one week are one trade
+from = "2005-10-03"
+to = "2005-11-30"
+trades = ["2005-10-28", "2005-11-07"]
+
+[[cases]] # the card's B: Diwali on a Saturday and Eid on the Monday after share one D0
+from = "2006-10-02"
+to = "2006-10-31"
+trades = ["2006-10-19", "2006-10-25"]
+
+[[cases]] # the card's C: New Year on a Saturday
+from = "2024-02-01"
+to = "2024-02-29"
+trades = ["2024-02-08", "2024-02-14"]

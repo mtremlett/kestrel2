@@ -1,5 +1,5 @@
 card = "trend/g368-our-supertrend-10-3-flip.md"
-card_sha256 = "474510acb97de85936b1a1d0ef54ee28dc847dd528980cc64a2c10c408779d32"
+card_sha256 = "7d022d54cfc25a666152ae59a1e18d17a58582d52f595bf066846b4ba3b1cdbf"
 variant = "our 10-day, 3-range form"
 lines = ["SPY"]
 when = "every_close"
