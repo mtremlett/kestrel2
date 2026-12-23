@@ -1,8 +1,9 @@
 """judge_final - the new ladder's one answer for one strategy, joined from all its rungs.
 
-PASSED when every rung passes; the PAPER TRIAL when only luck, the walk or survival refuse, each
-its figure from 2 to its own unchanged mark (DECISIONS, 12 Dec, "five checks and a paper trial";
-his 18 Dec, "do not be too strict"); else REFUSED, each refusing rung named.
+PASSED when every rung passes, for real money. TWO DOORS (O723, his 23 Dec): the PAPER TRIAL when it
+still gains with every cost doubled (the costs rung), whatever else refuses it, for a trial loses
+no money; never one too good to be true, which is a fault in what it read. Else REFUSED. Each
+refusing rung is named in every answer.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 Beside it, told and never judged by: the worst purged fold, the capacity in pounds and each unseen
 line's answer, each the old rung's own reading of the strategy's trips. No mark moves here."""
@@ -62,6 +63,7 @@ from lab.worlds import SWING, YEAR, World
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck, walk or survival figure from which a book earns a paper trial
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
+COSTS = "costs"
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
 NEAR_RUNGS = (LUCK, WALK, SURVIVAL)  #: the rungs whose figure under its mark may still earn a trial
 CRASH_DAYS, CRASH_FALL = 30, 0.05  #: a 5% fall over a held spell in the market's middle year
@@ -120,9 +122,15 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     size = said[SURVIVAL].size if SURVIVAL in said else None
     if not refused:
         return Final(Verdict.PASSED, (), size)
-    if all(n in NEAR_RUNGS and _near(said[n]) for n in refused):
-        return Final(Verdict.PAPER_TRIAL, refused, size)
-    return Final(Verdict.REFUSED, refused, size)
+    near = all(n in NEAR_RUNGS and _near(said[n]) for n in refused)
+    return Final(Verdict.PAPER_TRIAL if near or _gains(said) else Verdict.REFUSED, refused, size)
+
+
+def _gains(said: Mapping[str, Said]) -> bool:
+    """THE PAPER DOOR: the costs rung passed it, and luck could read a figure (none: its book was
+    stopped as too good to be true, or could not be read at all)."""
+    told = COSTS in said and said[COSTS].passed
+    return told and LUCK in said and said[LUCK].figure is not None
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -244,7 +252,8 @@ def walk_of(strategy: PlantedMarket) -> Said:
     mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     figure = read.figure if isinstance(read, judge_luck.Read) else None
-    return Said(figure is not None and figure >= mark, figure, mark)
+    chosen = len(settings) > 1  #: one setting: nothing was chosen, so the walk refuses nothing
+    return Said(figure is not None and (figure >= mark or not chosen), figure, mark)
 
 
 def _plants(strategy: PlantedMarket) -> bool:
@@ -295,9 +304,8 @@ def answer(
 ) -> Final:
     """The whole ladder's one answer for a strategy's own book: luck and survival beside every rung
     of `STRATEGY_RUNGS`, the crash read at the size survival names (none named: none traded). A book
-    whose luck figure is under `TRIAL_FLOOR` (or stopped), or that the market rung refuses, is
-    refused there alone: no later rung could lift it to a trial. The luck mark rises with `tries`,
-    the rules searched to find this one."""
+    luck cannot read, or stops as too good, is refused there alone: neither door is open to it. The
+    luck mark rises with `tries`, the rules searched to find this one."""
     book, trades = strategy.book, _trades(strategy)
     marks = dict(judge_rung_luck.LUCK.marks)
     marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
@@ -305,11 +313,8 @@ def answer(
     stopped = judge_rung_luck.too_good(book)
     figure = got.figure if isinstance(got, judge_luck.Read) and not stopped else None
     luck = Said(judge_rung_luck.stands(book, trades, marks), figure, marks["mark"])
-    if figure is None or figure < TRIAL_FLOOR:  #: no trial or pass is possible: the rest add names
+    if figure is None:  #: too good, or unread: neither door opens
         return Final(Verdict.REFUSED, (LUCK,), None)
-    riding_it = market_of(strategy)
-    if not riding_it.passed:  #: the cheapest rung that refuses a ride: nothing later gives a trial
-        return Final(Verdict.REFUSED, (MARKET,) if luck.passed else (LUCK, MARKET), None)
     per_year = trades * judge_survival.YEAR / len(book.returns)
     kept = judge_rung_survival.read(book, seed, per_year)
     survival = Said(kept.passes, kept.figure, kept.mark, kept.size)
@@ -336,7 +341,7 @@ def asked(
     """Every rung of `STRATEGY_RUNGS` asked of one planted strategy's own book."""
     return {
         CRASH: crash_of(strategy, crashes, size),
-        "costs": costs_of(strategy),
+        COSTS: costs_of(strategy),
         MARKET: market_of(strategy),
         WALK: walk_of(strategy),
     }
