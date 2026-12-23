@@ -6,17 +6,24 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
-from desk import book, day, day_money, halt, orders
+from desk import book, clearance, day, day_money, halt, kill, orders, paper, placing, placing_parts
 from desk.broker import RANDOM_FAULTS, Crash, Fault, Pretend, Report
 from desk.lines import YARDSTICK, Line
+from desk.listing import Listing
 from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
+from desk.running_notes import RECOVERED, _note
+from desk.running_parts import PUT_RIGHT, recover
 from desk.simcity_census import Census
 from desk.simcity_night import Archive
 from desk.simcity_night import _market as dealt
@@ -58,12 +65,6 @@ class _Counted(Pretend):
     def retest(self, symbol: str, on: date) -> None:
         """The day's bar as the world made it again is tried against the line's resting stop."""
         self._test(symbol, self._bars.get((symbol, on)))
-
-    def lose_stop(self, symbol: str) -> Callable[[], None]:
-        """Cancel a resting stop by hand; what is given back puts it back as it was."""
-        stop = self._stops[symbol]
-        self.cancel_stop(symbol)
-        return lambda: self.put_stop_back(symbol, stop.level)
 
 
 class _Life:
@@ -151,6 +152,71 @@ class _Life:
             self.deaths += 1
             self.census.now(RESTART)
             return self._run(saved, on)
+
+
+class _Wire:
+    """The gateway's wire answered by the pretend broker: what is read, rested and cancelled."""
+
+    def __init__(self, life: _Life) -> None:
+        self.pretend, cent = life.pretend, ((Decimal(0), Decimal("0.01")),)
+        numbered, self.fresh = enumerate(life.market, 1), set[tuple[str, int]]()
+        self.listed = {x.symbol: Listing(x, str(n), "SMART", 1, cent) for n, x in numbered}
+
+    def account(self, *_: object) -> paper.Account:
+        stops = list[paper.Resting]()
+        for client in (paper.DESK, paper.ZOO_CLIENT):
+            for symbol, stop in self.pretend._side(client == paper.ZOO_CLIENT).items():
+                n, shares = self.listed[symbol].contract, Decimal(stop.shares)
+                who = (f"{client}-{n}", n, str(client), "SIM", symbol, "SELL", shares, "STP", n)
+                stops.append(paper.Resting(*who, stop.order_id, "Submitted", shares, stop.level))
+        held = [(self.listed[s].line.currency, s, n) for s, n in self.pretend.holdings() if n]
+        rows = (paper.Holding("SIM", s, "STK", money, Decimal(n)) for money, s, n in held)
+        return paper.Account(tuple(rows), tuple(stops))
+
+    def rest(self, _w: Any, _s: Any, x: Listing, due: placing.Stop, by: paper.Door) -> None:
+        self.cancel(_w, _s, (x.contract,), by)  #: this broker rests one stop a side on a line
+        self.pretend.put_stop_back(x.line.symbol, due.level, by.client == paper.ZOO_CLIENT)
+        self.fresh.add((x.contract, by.client))  #: the cancel to come is of the one it replaced
+
+    def cancel(self, _w: Any, _s: Any, ns: Collection[str], by: paper.Door) -> dict[str, str]:
+        for symbol, x in self.listed.items():
+            if x.contract in ns and (x.contract, by.client) not in self.fresh:
+                self.pretend._side(by.client == paper.ZOO_CLIENT).pop(symbol, None)
+        return dict.fromkeys(ns, "Cancelled")
+
+
+def morning(life: _Life, on: date) -> None:
+    """The market opens; after a day apart the desk's next step puts right what it can first."""
+    life.pretend.open(on)
+    if life.records and life.records[-1].mismatches:
+        scenario = life.census.scenario
+        put_right(life, on)
+        life.census.now(scenario)
+
+
+def put_right(life: _Life, on: date) -> tuple[str, ...]:
+    """THE MORNING AFTER A DAY APART, as the live desk has it (running._clean): the account is
+    set beside the book, and what differs is put right by the desk's own recover through its own
+    placing.Paper; only the wire is stood in for (_Wire). What was done or refused, noted."""
+    root, wire, door = life.desk, _Wire(life), paper.Door(paper.DESK)
+    at, lines, held = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
+    life.census.now(None)  #: the live desk's daily rehearsal of the switch: no scenario's
+    with suppress(kill.Failed):  #: a switch that broke its drill: undrilled, recover does nothing
+        _ = kill.drilled(root, on) or kill.drill(root, at)
+    life.census.now(life.caused[-1])
+    own = book.owners(root)
+    if not clearance.differences(wire.account(), wire.listed, held, lines, door, owners=own):
+        return ()
+    collect = partial(book.collect, root, life.pretend, lines, life.room)
+    with (
+        patch.multiple(paper, read=wire.account, dial=lambda talk, *_: talk(None, None)),
+        patch.object(placing, "_rest", wire.rest),
+        patch.object(placing_parts, "cancel", wire.cancel),
+    ):
+        broker = placing.Paper(wire.listed, root, lambda: at, door)
+        if did := recover(root, broker, wire.listed, on, door, collect):
+            _note(root, at, RECOVERED, PUT_RIGHT.format("; ".join(did)))
+    return did
 
 
 def history(bars: Sequence[Bar]) -> list[Decimal]:

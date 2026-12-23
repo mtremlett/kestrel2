@@ -17,16 +17,17 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
 from typing import IO, Any
+from unittest.mock import Mock
 
 import pytest
 
 from desk import (
     book,
+    book_parts2,
     clearance,
     day,
     history_write,
@@ -51,6 +52,8 @@ from desk.incidents.unbarred import UNBARRED
 from desk.incidents.unheld import UNHELD
 from desk.lines import NO_TAX, YARDSTICK, Line
 from desk.orders import Settings
+from desk.running_notes import RECOVERED, notes
+from desk.running_parts import UNRESTED
 from desk.simcity_census import Census, parts
 from desk.store import Bar
 
@@ -423,29 +426,83 @@ def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_use
     assert door.place(replace(order, order_id="o-4")).reason is None and door.met[None] == 2
 
 
-def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_shares_sold(
+def _held(root: Path, monkeypatch: pytest.MonkeyPatch) -> simcity._Life:
+    """A world whose desk holds four shares of its first line under the stop its buy came with."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life = simcity._Life(root, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    buy = orders.Order(BUY, LINES[0], 4, Decimal(50), Decimal(1), Decimal(1))
+    life.pretend.open(SESSIONS[1])
+    book_parts2.rest(root, buy)
+    life.pretend.place(buy)
+    book.collect(root, life.pretend)
+    life.caused.append(simcity.UNSTOPPED)
+    return life
+
+
+BUY = f"{SESSIONS[1]:%Y%m%d}-rsi2_pullback-{LINES[0].symbol}"
+
+
+def test_a_stop_cancelled_by_hand_is_put_back_the_next_morning_by_the_desks_own_recovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
-    life, seen = (
-        simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH)),
-        list[object](),
-    )
-    door, hand = life.pretend, partial(simcity._unstopped, life, SESSIONS[1])
-    door.open(SESSIONS[1])
-    buy = orders.Order("o-1", LINES[0], 4, Decimal(50), Decimal(1), Decimal(1))
-    rested = door.place(buy) and door.resting_stops()
+    """RB-666: SimCity put it back itself, or one time in eight never, so a stop stayed off for
+    weeks though the live desk's next step rests it again (running._clean, recover)."""
+    life = _held(tmp_path, monkeypatch)
+    door, line, days = life.pretend, LINES[0].symbol, SESSIONS[2:4]
+    rested, seen = door.resting_stops(), list[object]()
     monkeypatch.setattr(life, "live", lambda _: seen.append(door.stops()))
-    monkeypatch.setattr(simcity, "FORGOTTEN", 1)  #: every one forgotten, but the world's first
-    hand()
-    assert seen == [()] and door.resting_stops() == rested, "not lost for its day, or not put back"
-    hand()
-    assert not door.stops(), "forgotten, and put back"
-    monkeypatch.setattr(simcity, "FORGOTTEN", 10**9)
-    door.place(replace(buy, order_id="o-2", line=LINES[1]))
-    monkeypatch.setattr(life, "live", lambda _: door.place(orders.Sale("s-1", LINES[1], 1)))
-    hand()
-    assert not door.stops(), "a stop put back for shares no longer held"
+    simcity._unstopped(life, SESSIONS[1])
+    assert seen == [()] and not door.stops(), "the day itself is lived with no stop"
+    assert simcity_world.put_right(life, days[0]) == (f"{line} left under one stop for 4 shares",)
+    assert door.resting_stops() == rested, "another level, or other shares"
+    assert simcity_world.put_right(life, days[1]) == (), "an account that is the book is left alone"
+    door._stops[line] = replace(door._stops[line], shares=1)
+    assert simcity_world.put_right(life, days[1]) == (f"{line} left under one stop for 4 shares",)
+    assert door.resting_stops() == rested, "the new stop went with the old one it replaced"
+    door.inject(line, 5)
+    assert not any(
+        line in w for w in simcity_world.put_right(life, days[1])
+    ), "his shares, not ours"
+    assert door.resting_stops() == rested
+
+
+def test_a_stop_the_broker_will_not_rest_is_named_every_morning_until_it_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-666: SimCity's mended morning hides nothing: a recovery that fails leaves the line
+    bare and says so each day, in what it gives and in the desk's own notes."""
+    life = _held(tmp_path, monkeypatch)
+    door, line = life.pretend, LINES[0].symbol
+    door.cancel_stop(line)
+    with monkeypatch.context() as broken:
+        broken.setattr(door, "put_stop_back", Mock(side_effect=ValueError("the broker says no")))
+        for on in SESSIONS[2:5]:
+            (said,) = simcity_world.put_right(life, on)
+            assert said.startswith(f"{line} {UNRESTED}") and "the broker says no" in said
+            assert not door.stops()
+            told = [n.words for n in notes(tmp_path) if (n.what, n.at.date()) == (RECOVERED, on)]
+            assert len(told) == 1 and said in told[0], "a day it was not named"
+    assert simcity_world.put_right(life, SESSIONS[5]) and door.stops() == ((line, 4),)
+
+
+def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_no_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    asked, lived = list[date](), life.live
+    apart = SESSIONS[3]
+
+    def live(on: date) -> object:
+        record = lived(on)
+        if on == apart:
+            record = life.records[-1] = replace(record, mismatches=("XXX",), profit=None)
+        return record
+
+    monkeypatch.setattr(life, "live", live)
+    monkeypatch.setattr(simcity_world, "put_right", lambda _, on: asked.append(on))
+    simcity._live(life)
+    assert asked == [after.day for r, after in pairwise(life.records) if r.mismatches]
+    assert apart in {r.day for r in life.records if r.mismatches}
 
 
 def test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record(

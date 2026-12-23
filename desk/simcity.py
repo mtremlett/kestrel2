@@ -57,6 +57,7 @@ from desk.simcity_world import _Counted as _Counted
 from desk.simcity_world import _Life as _Life
 from desk.simcity_world import _market as _market
 from desk.simcity_world import history as history
+from desk.simcity_world import morning as morning
 from desk.strategy import Action
 
 __all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_night, 2
@@ -70,7 +71,6 @@ HEADER = (
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, book_fills, day, kill)
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
 EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
-FORGOTTEN = 8  #: of the stops cancelled by hand, one in so many is never put back
 RULES = "the rules alone, on all the data"
 DAY = "a day of the desk"
 FAULTS = "the broker's faults"
@@ -85,15 +85,11 @@ AT_REST = "no order is left working at a day's end"  #: the load drill judges it
 
 
 def _unstopped(life: _Life, on: date) -> None:
-    """The stop under a holding of the seed's choosing is cancelled by hand, and put back after
-    the day's record if the same shares are still held; one time in FORGOTTEN it never is, never
-    the world's first, so every world that loses a stop lives its putting back (the census)."""
-    held, first = life.rng.choice(life.pretend.stops()), UNSTOPPED not in life.done
+    """A stop of the seed's choosing is cancelled by hand; the desk puts it back (put_right)."""
     life.done.add(UNSTOPPED)
-    put_back = life.pretend.lose_stop(held[0])
+    life.pretend.cancel_stop(life.rng.choice(life.pretend.stops())[0])
     life.live(on)
-    if (life.rng.randrange(FORGOTTEN) or first) and held in life.pretend.holdings():
-        put_back()
+    life.rng.randrange(8)  #: a draw no longer used, so each world is the world it was
 
 
 Event = incidents.Event
@@ -333,7 +329,7 @@ def _live(life: _Life) -> None:
     census, pretend, todo = life.census, life.pretend, list[Event]()
     for on in sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began}):
         census.now(DAY)
-        pretend.open(on)
+        morning(life, on)
         fit = life.records and not life.records[-1].mismatches and pretend.stops()
         if fit and STOPS not in life.done:
             census.now(STOPS)
