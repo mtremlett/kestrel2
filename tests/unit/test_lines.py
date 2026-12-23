@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import tomllib
 from collections import Counter
 from datetime import date
@@ -328,15 +329,23 @@ def test_no_data_module_of_the_desk_but_the_master_builds_a_line() -> None:
     assert [held(v, "ZZZZ").currency for v in ("US", "LSE")] == ["USD", "GBP"]
 
 
+def _reads_a_name(text: str, where: str) -> list[str]:
+    """`where:line` of each row that indexes or tests the letters of a symbol (UNI-06)."""
+    reads = re.compile(r"\b(symbol|ticker)(\[|\.(startswith|endswith)\()")
+    return [
+        f"{where}:{i}: a symbol read" for i, r in enumerate(text.splitlines(), 1) if reads.search(r)
+    ]
+
+
 def test_no_code_reads_a_tickers_facts_from_its_name_and_a_planted_reading_is_named() -> None:
     """UNI-06: a ticker's facts come from reference data, never its name."""
     root = Path(__file__).resolve().parents[2]
     found = [
         f
         for p in sorted([*root.glob("desk/*.py"), *root.glob("lab/*.py")])
-        for f in lines.reads_a_name(p.read_text(encoding="utf-8"), p.name)
+        for f in _reads_a_name(p.read_text(encoding="utf-8"), p.name)
     ]
     assert found == []
     planted = "def lev(line):\n    return 3 if line.symbol[0] == '3' else 1\n"
-    named = lines.reads_a_name(planted, "planted.py")
+    named = _reads_a_name(planted, "planted.py")
     assert named and "planted.py:2" in named[0]

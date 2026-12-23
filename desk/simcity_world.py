@@ -6,17 +6,23 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
-from desk import book, day, day_money, halt, orders
+from desk import book, clearance, day, day_money, halt, kill, orders, paper, placing, placing_parts
 from desk.broker import RANDOM_FAULTS, Crash, Fault, Pretend, Report
 from desk.lines import YARDSTICK, Line
+from desk.listing import Listing
 from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
+from desk.running_notes import RECOVERED, _note
+from desk.running_parts import PUT_RIGHT, UNRESTED, recover
 from desk.simcity_census import Census
 from desk.simcity_night import Archive
 from desk.simcity_night import _market as dealt
@@ -26,6 +32,7 @@ from desk.store_parts import upto
 Rates = Mapping[str, Decimal]  #: the pounds per unit of each currency, every day of the night
 
 FAULTY = 4  #: of the orders at the broker's door, one in so many finds a fault waiting
+NOT_DONE = "nothing put right"
 RESTART = "the desk dies mid-send and is started again"
 
 
@@ -58,12 +65,6 @@ class _Counted(Pretend):
     def retest(self, symbol: str, on: date) -> None:
         """The day's bar as the world made it again is tried against the line's resting stop."""
         self._test(symbol, self._bars.get((symbol, on)))
-
-    def lose_stop(self, symbol: str) -> Callable[[], None]:
-        """Cancel a resting stop by hand; what is given back puts it back as it was."""
-        stop = self._stops[symbol]
-        self.cancel_stop(symbol)
-        return lambda: self.put_stop_back(symbol, stop.level)
 
 
 class _Life:
@@ -151,6 +152,90 @@ class _Life:
             self.deaths += 1
             self.census.now(RESTART)
             return self._run(saved, on)
+
+
+class _Wire:
+    """The gateway's wire answered by the pretend broker: what is read, rested and cancelled."""
+
+    def __init__(self, life: _Life) -> None:
+        self.pretend, cent = life.pretend, ((Decimal(0), Decimal("0.01")),)
+        numbered, self.old = enumerate(life.market, 1), set[tuple[str, int]]()
+        self.listed = {x.symbol: Listing(x, str(n), "SMART", 1, cent) for n, x in numbered}
+
+    def account(self, *_: object) -> paper.Account:
+        stops = list[paper.Resting]()
+        for client in (paper.DESK, paper.ZOO_CLIENT):
+            for symbol, stop in self.pretend._side(client == paper.ZOO_CLIENT).items():
+                n, shares = self.listed[symbol].contract, Decimal(stop.shares)
+                who = (f"{client}-{n}", n, str(client), "SIM", symbol, "SELL", shares, "STP", n)
+                stops.append(paper.Resting(*who, stop.order_id, "Submitted", shares, stop.level))
+        held = [(self.listed[s].line.currency, s, n) for s, n in self.pretend.holdings() if n]
+        rows = (paper.Holding("SIM", s, "STK", money, Decimal(n)) for money, s, n in held)
+        return paper.Account(tuple(rows), tuple(stops))
+
+    def rest(self, _w: Any, _s: Any, x: Listing, due: placing.Stop, by: paper.Door) -> None:
+        symbol, zoo = x.line.symbol, by.client == paper.ZOO_CLIENT
+        side = self.pretend._side(zoo)
+        old = side.pop(symbol, None)  #: this broker holds one a side: the other waits its cancel
+        try:
+            self.pretend.put_stop_back(symbol, due.level, zoo, int(due.shares))
+        except ValueError:  #: the new one refused, the old still rests
+            side.update({symbol: old} if old else {})
+            raise
+        self.old |= {(x.contract, by.client)} if old else set()
+
+    def cancel(self, _w: Any, _s: Any, ns: Collection[str], by: paper.Door) -> dict[str, str]:
+        said, side = dict[str, str](), self.pretend._side(by.client == paper.ZOO_CLIENT)
+        for symbol, x in ((s, x) for s, x in self.listed.items() if x.contract in ns):
+            ended = (x.contract, by.client) in self.old or bool(side.pop(symbol, None))
+            self.old.discard((x.contract, by.client))
+            said[x.contract] = "Cancelled" if ended else "135: no such order"
+        return said
+
+
+def morning(life: _Life, on: date) -> None:
+    """The market opens; after a day apart the desk's next step puts right what it can first."""
+    life.pretend.open(on)
+    if life.records and life.records[-1].mismatches:
+        scenario = life.census.scenario
+        said = put_right(life, on)
+        life.census.now(scenario)
+        refused = any(UNRESTED in words or words.startswith(NOT_DONE) for words in said)
+        life.promise("what the morning's repair is asked to put right it puts right", not refused)
+
+
+def put_right(life: _Life, on: date) -> tuple[str, ...]:
+    """THE MORNING AFTER A DAY APART, as the live desk has it (running._clean): the account is
+    set beside the book, and what differs is put right by the desk's own recover through its own
+    placing.Paper; only the wire is stood in for (_Wire). What was done or refused, noted."""
+    root, w, door = life.desk, _Wire(life), paper.Door(paper.DESK)
+    at, lines, own = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
+    life.census.now(None)  #: the live desk's daily rehearsal of the switch: no scenario's
+    try:
+        _ = kill.drilled(root, on) or kill.drill(root, at)
+    except kill.Failed as broke:  #: undrilled, the live desk does nothing that day, and says so
+        _note(root, at, RECOVERED, f"{NOT_DONE}: {broke}")
+        return (f"{NOT_DONE}: {broke}",)
+    life.census.now(life.caused[-1])  #: `live` keeps a cause beside every record
+    if not clearance.differences(w.account(), w.listed, own, lines, door, owners=book.owners(root)):
+        return ()
+    collect = partial(book.collect, root, life.pretend, lines, life.room)
+    with (
+        patch.multiple(paper, read=w.account, dial=lambda talk, *_: talk(None, None)),
+        patch.object(placing, "_rest", w.rest),
+        patch.object(placing_parts, "cancel", w.cancel),
+    ):
+        broker = placing.Paper(w.listed, root, lambda: at, door)
+        did = recover(root, broker, w.listed, on, door, collect)
+        did += (f"{NOT_DONE}: two stops rest on {sorted(w.old)}",) if w.old else ()
+        collect()  #: and the account is checked again, as live: a line said mended must be
+        now, whose = book.positions(root), book.owners(root)
+        found = clearance.differences(w.account(), w.listed, now, lines, door, owners=whose)
+        said = {words.split()[0] for words in did if " left under one " in words}
+        did += tuple(f"{NOT_DONE}: {f}" for f in found if clearance.line_of(f) in said)
+        if did:
+            _note(root, at, RECOVERED, PUT_RIGHT.format("; ".join(did)))
+    return did
 
 
 def history(bars: Sequence[Bar]) -> list[Decimal]:

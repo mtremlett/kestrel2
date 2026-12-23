@@ -17,7 +17,6 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
@@ -421,31 +420,6 @@ def test_a_worlds_broker_draws_faults_at_its_door_and_counts_each_when_it_is_use
     assert (door.met[None], sum(door.met.values()), door.buys) == (1, 3, 3), door.met
     monkeypatch.setattr(simcity_world, "FAULTY", 10**9)  #: and for none
     assert door.place(replace(order, order_id="o-4")).reason is None and door.met[None] == 2
-
-
-def test_a_stop_cancelled_by_hand_is_put_back_as_it_was_unless_forgotten_or_its_shares_sold(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
-    life, seen = (
-        simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH)),
-        list[object](),
-    )
-    door, hand = life.pretend, partial(simcity._unstopped, life, SESSIONS[1])
-    door.open(SESSIONS[1])
-    buy = orders.Order("o-1", LINES[0], 4, Decimal(50), Decimal(1), Decimal(1))
-    rested = door.place(buy) and door.resting_stops()
-    monkeypatch.setattr(life, "live", lambda _: seen.append(door.stops()))
-    monkeypatch.setattr(simcity, "FORGOTTEN", 1)  #: every one forgotten, but the world's first
-    hand()
-    assert seen == [()] and door.resting_stops() == rested, "not lost for its day, or not put back"
-    hand()
-    assert not door.stops(), "forgotten, and put back"
-    monkeypatch.setattr(simcity, "FORGOTTEN", 10**9)
-    door.place(replace(buy, order_id="o-2", line=LINES[1]))
-    monkeypatch.setattr(life, "live", lambda _: door.place(orders.Sale("s-1", LINES[1], 1)))
-    hand()
-    assert not door.stops(), "a stop put back for shares no longer held"
 
 
 def test_a_gap_night_drawn_on_a_holiday_of_its_stopped_lines_still_keeps_the_days_record(
