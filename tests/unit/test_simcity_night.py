@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pickle
+import re
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import fields, replace
@@ -235,7 +236,9 @@ def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understo
     seen = {k: row(9, 1, {1: 9}) for k in rows} | {"new (x)": row(1, 2, {2: 1})}
     for night in (was, bare):
         said = simcity_night.alarms(seen, 40, [night], "range(0, 40)")
-        assert len(said) == 3, "two doubled and one new"
+        kinds = {one.split(":")[0] for one in said}
+        assert kinds == {"DOUBLED", "NEW"} and any(", first world " in one for one in said)
+        assert any(re.search(r", world \d", one) for one in said) is (night is was)
         red = replace(night, verdict="RED", risen=said)
         tonight, unread = _made(seen), replace(red, risen=["worse: whole"])
         assert tuple(simcity_night.standing(tonight, red, [])) == said
@@ -276,9 +279,9 @@ def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived
     low = {APART: simcity_night.Finding(8, 84, {84: 1, 85: 7})}
     assert lived(low).green
     fresh = low | {"fresh": simcity_night.Finding(1, 90, {90: 1})}
-    assert lived(fresh).alarms == ("NEW: fresh (1, world 90)",)
+    assert lived(fresh).alarms == ("NEW: fresh (1, first world 90)",)
     moved = low | {"fresh": simcity_night.Finding(1, 91, {91: 1})}
-    assert lived(moved).alarms == ("NEW: fresh (1, world 91)",)
+    assert lived(moved).alarms == ("NEW: fresh (1, first world 90)",)  #: it stands: still seen
     assert lived(low).green
 
 
@@ -511,3 +514,37 @@ def test_worlds_no_night_of_their_own_ran_are_set_beside_the_whole_board_of_an_o
     now = {key: simcity_night.Finding(7, 3, {3: 2, 25: 5})}  # 7 against the whole 3
     said = simcity_night.alarms(now, 40, [whole, half], "range(0, 40)")
     assert any(s.startswith(f"DOUBLED: {key}") for s in said)
+
+
+def test_a_rise_in_one_world_is_red_from_three_days_or_when_the_whole_night_doubled(
+    tmp_path: Path,
+) -> None:
+    """O731, his 23 Dec: 1 day becoming 2 in one world of 20 held a halt. In one world a rise
+    counts from three days; the whole night doubled, a kind of fault not seen the night before,
+    and a broken promise are red at once, and an alarm of the old rule does not outlive it."""
+    seeds, row = "range(80, 100)", simcity_night.Finding
+    was = replace(
+        _night("2026-12-23", 14, seeds, "GREEN"),
+        rows={APART: 14, "other": 20},
+        by_world={APART: {84: 1, 85: 6, 86: 7}, "other": {90: 20}},
+    )
+
+    def said(by: dict[int, int], **more: simcity_night.Finding) -> tuple[str, ...]:
+        rows = {APART: row(sum(by.values()), 84, by), "other": row(20, 90, {90: 20})} | more
+        return simcity_night.alarms(rows, 40, [was], seeds)
+
+    assert said({84: 2, 85: 6, 86: 7}) == () == said({84: 3, 85: 6, 86: 7}), "one or two days more"
+    assert said({84: 4, 85: 6, 86: 7}) == (f"DOUBLED: {APART} (was 1, now 4, world 84)",)
+    assert said({85: 6, 86: 7, 87: 2}) == (), "a kind known the night before, in one world more"
+    assert said({85: 6, 86: 7, 87: 3}) == (f"NEW: {APART} (3, world 87)",)
+    assert said({84: 1, 85: 11, 86: 13}) == (), "each world under double, and so the night"
+    spread = {84: 1, 85: 6, 86: 7} | {w: 1 for w in range(87, 100)} | {80: 1}
+    assert said(spread) == (
+        f"DOUBLED: {APART} (was 14, now 28, first world 84)",
+    ), "the whole night"
+    assert said({84: 1}, fresh=row(1, 92, {92: 1})) == ("NEW: fresh (1, first world 92)",)
+    broken = replace(_made({}), broken=("a promise (in 1 worlds, the first world 84)",))
+    assert not simcity_night.ended(tmp_path, NOW, [was], broken, seeds).green
+    old = replace(was, verdict="RED", risen=(f"DOUBLED: {APART} (was 1, now 2, world 84)",))
+    tonight = _made({APART: row(15, 84, {84: 2, 85: 6, 86: 7}), "other": row(20, 90, {90: 20})})
+    assert simcity_night.ended(tmp_path, NOW, [old], tonight, seeds).green
