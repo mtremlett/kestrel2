@@ -63,7 +63,7 @@ def test_costs_crash_and_chance_read_a_next_open_strategy_at_its_opens(
     at: dict[str, Holdings], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The costs rung and the kept figures price the opens, and chance pays the day it buys on from
-    the open, the night it sells on to the open; a resting stop it cannot price is refused."""
+    the open, the night it sells on to the open."""
     figures = judge_results.RUNG_FIGURES
     rungs = {r.name: dict(r.marks) for r in judge_board.BOARD_RUNGS}
     costs = {k: figures["costs"](h, rungs["costs"])[0] for k, h in at.items()}
