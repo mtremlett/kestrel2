@@ -334,8 +334,9 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
     book = replace(strategy.book, equity=tuple(scaled))
     v = judge_rung_crash.Verdict
-    note = v.UNTESTED.value if judge_rung_crash.read(book, cap, crashes) is v.UNTESTED else ""
-    return Said(judge_untested.clears(book, cap, crashes), note=note)
+    got = judge_rung_crash.read(book, cap, crashes)
+    note = v.UNTESTED.value if got is v.UNTESTED else ""
+    return Said(judge_untested.clears(book, cap, crashes, got), note=note)
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:
