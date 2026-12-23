@@ -1,10 +1,10 @@
 """judge_trial - WHO MAY HAVE A PAPER TICKET, AND AT WHAT SIZE: `passed` at the desk's own size, and
 `on_trial` at one share a line, a machinery test like the zoo.
 
-On trial (RB-382, his 21 Dec words in docs/DECISIONS.md) is a kept answer PAPER TRIAL that luck
-alone refused, its luck figure at or over the strategy's own mark and short only of the one raised
-by how many rules were tried. A paper trial the walk or survival refused, or one short of its own
-mark, is told as before and gets no ticket. Both read an answer only from the ladder as it is now,
+On trial (his 23 Dec words, O738, in docs/DECISIONS.md) is every kept answer PAPER TRIAL, the best
+ten by luck's figure: the door's own tests are the judge's (`judge_final`).
+
+Both read an answer only from the ladder as it is now,
 its pass rates counted; no mark and no verdict is made here.
 
 `open_last_year` is the one way past the seal on the last year of prices (RB-588): for a strategy
@@ -14,7 +14,7 @@ strategy until that one run has passed there too (`last_years`); a paper trial d
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,7 @@ from lab import (
 )
 
 OWN_MARK = dict(judge_rung_luck.LUCK.marks)["mark"]  #: luck's mark for one rule judged alone
+MOST_TRIALS = 10  #: paper trials run at once
 OPENED = Path("judge", "opened")  #: a file a strategy whose last year was opened, under the data
 YEAR_SAID = ".answer.json"  #: beside it, what the one run on that year said
 PASSED = judge_final.Verdict.PASSED.value
@@ -74,27 +75,15 @@ def passed(data: Path) -> tuple[str, ...]:
     return seen_whole(data, _said(data, judge_final.Verdict.PASSED))
 
 
-def _own_merit(rungs: Mapping[str, Any]) -> bool:
-    """Luck alone refused, at a figure that clears the strategy's own mark."""
-    if [name for name, answer in rungs.items() if not answer[0]] != [judge_final.LUCK]:
-        return False
-    figure = rungs[judge_final.LUCK][1]
-    return figure is not None and float(figure) >= OWN_MARK
-
-
-MOST_TRIALS = 10  #: paper trials of their own merit run at once
-
-
 def on_trial(data: Path) -> tuple[str, ...]:
-    """The strategies on paper trial by their own merit, one share a line, and those passed whose
-    last year is not seen or gave no answer; none that its last year refused, by any ladder."""
+    """The strategies on paper trial, one share a line: every kept answer PAPER TRIAL, the best
+    `MOST_TRIALS` by luck's figure (his 23 Dec, O738), and those passed whose last year is not
+    seen or gave no answer; none that its last year refused, by any ladder."""
     trial = _said(data, judge_final.Verdict.PAPER_TRIAL)
-    merit = [name for name, row in trial.items() if _own_merit(row["rungs"])]
-    merit.sort(key=lambda name: -float(trial[name]["rungs"][judge_final.LUCK][1]))
-    del merit[MOST_TRIALS:]  #: the best by luck's figure, so the trials stay few enough to read
+    best = sorted(trial, key=lambda n: -float(trial[n]["rungs"][judge_final.LUCK][1] or 0.0))
     years = last_years(data)
     sealed = set(_said(data, judge_final.Verdict.PASSED)) - set(passed(data))
-    told = (*merit, *sorted(sealed))
+    told = (*best[:MOST_TRIALS], *sorted(sealed))
     return tuple(name for name in told if not years.get(name, "").startswith(YEAR_REFUSED))
 
 

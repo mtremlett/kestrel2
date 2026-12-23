@@ -105,10 +105,6 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
 @pytest.mark.parametrize(
     ("verdict", "refused", "luck"),
     [
-        (Verdict.PAPER_TRIAL, ("luck",), 3.15),  #: short of its own mark
-        (Verdict.PAPER_TRIAL, ("survival",), 4.5),
-        (Verdict.PAPER_TRIAL, ("walk",), 4.5),
-        (Verdict.PAPER_TRIAL, ("luck", "survival"), 3.5),
         (Verdict.REFUSED, ("costs",), 4.5),
         (Verdict.UNPROVEN, (), 4.5),
         (Verdict.UNPROVEN, ("luck",), 3.5),
@@ -201,3 +197,13 @@ def test_only_the_best_trials_by_luck_figure_run_at_once(tmp_path: Path) -> None
     for n, name in enumerate(names):
         _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), judge_trial.OWN_MARK + n / 100, name)
     assert judge_trial.on_trial(tmp_path) == tuple(reversed(names))[: judge_trial.MOST_TRIALS]
+
+
+@pytest.mark.parametrize("refused", [("luck",), ("survival",), ("walk",), ("luck", "survival")])
+def test_every_paper_trial_gets_a_ticket_whatever_refused_it_real_money(
+    tmp_path: Path, refused: tuple[str, ...]
+) -> None:
+    """His 23 Dec yes (O738): the paper door's own tests are the judge's, not the ticket's."""
+    _count(tmp_path)
+    _answer(tmp_path, Verdict.PAPER_TRIAL, refused, 1.2)
+    assert judge_trial.on_trial(tmp_path) == (BLEND,)
