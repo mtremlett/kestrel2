@@ -158,7 +158,7 @@ def test_a_month_end_rule_keeps_the_calendars_month_ends_wherever_it_is_asked(
         assert np.array_equal(judge_strategies.held("month turns", closes[:stop]), late[:stop])
         cut = search_door.decided("month turns", closes[:stop], DAYS[:stop])
         assert np.array_equal(cut, made[:stop])
-    figure, _ = judge_rung_walk.read(Holdings("month turns", closes, DAYS), {"mark": 3.16})
+    figure, *_ = judge_rung_walk.read(Holdings("month turns", closes, DAYS), {"mark": 3.16})
     judge_strategies.register("by hand", closes, hand)
     assert figure == judge_rung_walk.read(Holdings("by hand", closes, DAYS), {"mark": 3.16})[0]
     assert figure is not None

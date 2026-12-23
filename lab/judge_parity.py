@@ -10,8 +10,8 @@ both figures, and how many days do. It mends neither account, and refuses nothin
 Where the two differ in kind, the desk's rule is named here, never bent: the desk keeps its costs
 exact and publishes each leg's every charge to the penny, a half to the even penny, where the
 ladder rounds each part of each trade half up (`DeskCosts` takes the desk's, so trades agree);
-the ladder's own default costs (5 basis points and half a spread of 5, a pound least) are not the
-desk's schedule, so `DeskCosts` prices a trade by the desk's. Pound lines, London, no stamp duty."""
+the ladder's own default costs are that schedule with each part rounded up, a shade dearer, so
+`DeskCosts` prices a trade by the desk's own sum. Pound lines, London, no stamp duty."""
 
 from __future__ import annotations
 

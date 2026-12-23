@@ -14,6 +14,7 @@ from lab import (
     judge_board,
     judge_board_crash,
     judge_book,
+    judge_final,
     judge_rates,
     judge_results,
     judge_rung_chance,
@@ -22,6 +23,7 @@ from lab import (
     judge_strategies,
 )
 from lab.judge_book import FULL, How
+from lab.judge_final import Said, Verdict, final
 from lab.judge_holdings import Holdings
 from lab.worlds import YEAR
 
@@ -80,7 +82,6 @@ def test_costs_crash_and_chance_read_a_next_open_strategy_at_its_opens(
     monkeypatch.setattr(judge_book, "run", run)
     figures["crash"](at["open"], rungs["crash"])
     assert seen and all(how is not None for how in seen)
-    monkeypatch.setattr(judge_rung_chance, "ORDERINGS", 200)
     assert judge_rung_chance.beaten(at["open"]) < judge_rung_chance.beaten(at["close"])
 
 
@@ -258,3 +259,77 @@ def test_a_crash_inside_a_strategys_own_warm_up_is_kept_as_untested() -> None:
         got.append(judge_results.RUNG_FIGURES["crash"](Holdings(NAME, closes, days), marks)[0])
     judge_strategies.REGISTERED.clear()
     assert got[0] is not None and got[1] is None
+
+
+NAMES = tuple(r.name for r in judge_board.BOARD_RUNGS)
+
+
+def _said(**over: Said) -> dict[str, Said]:
+    yes = {n: Said(True) for n in NAMES}
+    return yes | {"survival": Said(True, 4.0, 3.0, 0.2)} | over
+
+
+def test_a_market_rung_refusal_is_never_a_paper_trial_however_high_its_kept_figure() -> None:
+    """Its own funds or the 1% a year refuse beside a kept figure over 2: the answer is no."""
+    assert final(NAMES, _said(market=Said(False, 2.21, 3.16))).verdict is Verdict.REFUSED
+    assert final(NAMES, _said(luck=Said(False, 2.21, 3.16))).verdict is Verdict.PAPER_TRIAL
+
+
+def test_the_planted_market_answer_asks_for_the_same_one_percent() -> None:
+    """The final judge's own market question is the rung's: a ride's sure but worthless leftover."""
+    assert not judge_final.market_of(judge_final.riding(185)).passed
+
+
+def test_a_fixed_sum_in_an_account_that_has_doubled_is_paid_cash_on_the_idle_half() -> None:
+    """The whole starting sum asked again once the account is twice it: half is idle and earns the
+    cash fund's gain, though the ask still reads as all. Less that gain on the whole account, the
+    flat line's days cost half of cash's gain, not all of it."""
+    n, turn = 120, 60
+    line = np.concatenate([np.linspace(100_000, 200_000, turn), np.full(n - turn, 200_000)])
+    cash = 1_000_000 + 100 * np.arange(n)
+    closes = np.column_stack([line, cash]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[: turn - 1, 0] = asked[turn + 4 :, 0] = FULL * 9 // 10
+    judge_strategies.register(NAME, closes, asked, how=How(fixed=True))
+    book = Holdings(NAME, closes, DAYS[:n]).own_book()[0]
+    judge_strategies.REGISTERED.clear()
+    gain = cash[1:] / cash[:-1] - 1
+    late = slice(turn + 10, n)
+    held = np.array(book.held)[late, 0] * line[late] / np.array(book.equity)[late]
+    assert held.min() > 0.4 and held.max() < 0.6
+    want = -held.mean() * gain[turn + 9 :].sum()
+    assert book.returns[late].sum() == pytest.approx(want, rel=0.02)
+
+
+def test_the_kept_crash_and_stress_figures_read_a_rows_whole_history_as_their_rungs_do() -> None:
+    """A row judged on its last years alone, its line down 70% in five sessions of the 2008 crash
+    before them: both kept figures say that fall, and agree with the board's own two answers."""
+    days = judge_rates._days(25 * YEAR)
+    crash = judge_board_crash.named(days, 1)[0]
+    line = np.full(len(days), 10_000)
+    line[crash.first + 5 :] = 3_000
+    closes = np.column_stack([line, np.full(len(days), 10_000)]).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[:, 0] = FULL * 9 // 10
+    part = slice(crash.last + 100, None)
+    whole = judge_strategies.Decided(closes, asked, warm=1, days=days)
+    judge_strategies.register(NAME, closes[part], asked[part], warm=1, days=days[part], whole=whole)
+    h = Holdings(NAME, closes[part], days[part])
+    rungs = {r.name: r for r in judge_board.BOARD_RUNGS}
+    for name, least in (("crash", 0.5), ("stress", 0.69)):
+        figure, mark = judge_results.RUNG_FIGURES[name](h, dict(rungs[name].marks))
+        assert figure is not None and mark is not None and figure > least
+        assert (figure <= mark) == judge_board._asked(NAME, rungs[name], h.closes, h.days)
+    judge_strategies.REGISTERED.clear()
+
+
+def test_the_one_no_edge_market_a_scaled_walk_let_in_is_refused_by_the_walk() -> None:
+    """Seed 575, through the board's own hands: luck 2.43 and market 2.21 clear the paper trial's
+    2.0 and its walk stands at 1.85. No rung but the walk keeps it out."""
+    got = judge_rates.answered("none", 575)
+    judge_strategies.REGISTERED.clear()
+    figure = got.said["walk"].figure
+    assert figure is not None and 1.79 < figure < 2.0 <= (got.said["luck"].figure or 0)
+    assert got.final is not None and got.final.verdict is Verdict.REFUSED
+    let = got.said | {"walk": got.said["walk"]._replace(figure=2.0)}
+    assert final(NAMES, let).verdict is Verdict.PAPER_TRIAL

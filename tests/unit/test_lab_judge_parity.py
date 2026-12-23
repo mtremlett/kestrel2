@@ -46,4 +46,5 @@ def test_a_planted_strategys_account_is_the_desk_engines_own_to_the_penny_or_the
     assert left.first.ladder > left.first.desk
     kept = judge_parity.compare(*args, judge_parity.DeskCosts(), sat, splits, desk_charged=False)
     assert kept.first is not None and kept.first.day == 1 and kept.first.desk > kept.first.ladder
-    assert judge_parity.compare(*args, judge_book.Costs(), sat, splits).first is not None
+    dearer = judge_book.Costs(commission_bp=9)  #: any schedule but the desk's own is named
+    assert judge_parity.compare(*args, dearer, sat, splits).first is not None
