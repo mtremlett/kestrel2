@@ -68,6 +68,20 @@ def named(days: tuple[date, ...], warm: int = WARM) -> list[judge_crash.Crash]:
     return out
 
 
+def clears(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) -> bool:
+    """THE ONE RULE for both roads (his 23 Dec, O742): survived, or untested only by crashes that
+    are no part of the book (none named, or put at day 0 as before its prices). A named crash the
+    book should have traded through and did not is shut, never a label."""
+    got = judge_rung_crash.read(book, capital, crashes)
+    if got is not judge_rung_crash.Verdict.UNTESTED:
+        return got is judge_rung_crash.Verdict.SURVIVED
+    placed = [c for c in crashes if c.first]
+    falls = judge_crash.falls(
+        book, capital, placed, judge_rung_crash.TRADING_FROM, judge_rung_crash.HISTORY
+    )
+    return not any(isinstance(f, judge_crash.Untested) for f in falls)
+
+
 def dodged(days: tuple[date, ...], warm: int = WARM) -> bool:
     """Whether a named crash fell where the row had a price and was still warming up: that one is
     no label, for a declared warm-up must never hide a fall (his 23 Dec, O742). A crash over

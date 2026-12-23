@@ -22,6 +22,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lab import (
+    judge_board_crash,
     judge_book,
     judge_costs,
     judge_crash,
@@ -332,13 +333,9 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     cap = PLANTED_CAPITAL
     scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
     book = replace(strategy.book, equity=tuple(scaled))
-    got = judge_rung_crash.read(book, cap, crashes)
     v = judge_rung_crash.Verdict
-    untold = got is v.UNTESTED
-    #: none named in its history is a label (O742); one named and not traded through is refused
-    return Said(
-        got is v.SURVIVED or (untold and not crashes), note=v.UNTESTED.value if untold else ""
-    )
+    note = v.UNTESTED.value if judge_rung_crash.read(book, cap, crashes) is v.UNTESTED else ""
+    return Said(judge_board_crash.clears(book, cap, crashes), note=note)
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:

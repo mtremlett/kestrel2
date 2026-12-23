@@ -9,7 +9,15 @@ import pytest
 from numpy.typing import NDArray
 
 from lab import judge_board as jb
-from lab import judge_board_crash, judge_results, judge_rung_survival, judge_strategies
+from lab import (
+    judge_board_crash,
+    judge_book,
+    judge_crash,
+    judge_results,
+    judge_rung_crash,
+    judge_rung_survival,
+    judge_strategies,
+)
 from lab.judge_holdings import Holdings
 
 DAYS = tuple(d for d in (date(2006, 1, 2) + timedelta(n) for n in range(5800)) if d.weekday() < 5)
@@ -98,3 +106,12 @@ def test_the_board_reads_a_crash_on_the_book_at_the_size_survival_names(
         falls.append(float((1 - worth / np.maximum.accumulate(worth)).max()))
     judge_strategies.REGISTERED.clear()
     assert falls[1] < 0.35 * falls[0]
+
+
+def test_a_named_crash_the_book_had_prices_for_and_did_not_trade_through_is_never_a_label() -> None:
+    book = judge_book.Book(tuple([1_000_000] * 400), np.zeros(400))
+    early = [judge_crash.Crash("early", 5, 40)]
+    assert judge_rung_crash.read(book, 1_000_000, early) is judge_rung_crash.Verdict.UNTESTED
+    assert not judge_board_crash.clears(book, 1_000_000, early)
+    for absent in ([], [judge_crash.Crash("before its prices", 0, 0)]):
+        assert judge_board_crash.clears(book, 1_000_000, absent), absent

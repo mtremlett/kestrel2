@@ -304,3 +304,12 @@ def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
         *({"survival": Said(ok, size=size)} for ok in (True, False) for size in (nan, 0.0, -0.1)),
     ):
         assert final(NAMES, _all(**over)).verdict is Verdict.REFUSED, over
+
+
+def test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder() -> None:
+    """His O742's one condition, asked of the ladder itself: forty books of no edge and forty that
+    only ride the market, each through every rung that answers."""
+    for seed in range(40):
+        assert judge_final.answer_on_one_market(seed, 0.0).verdict is not Verdict.PASSED, seed
+        ride = judge_final.riding(seed)
+        assert judge_final.answer(ride, [], seed).verdict is not Verdict.PASSED, seed

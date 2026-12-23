@@ -731,13 +731,8 @@ def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: obje
     the price it trades at, once its own warm-up is over."""
     h = Holdings(name, closes, days)
     book, named = judge_board_crash.traded(h), judge_board_crash.named(h.whole.days, h.whole.warm)
-    rung = EVERY_FILE["crash"]
-    #: untested is a label, no refusal: a card younger than the crashes could never pass (O742)
-    got = rung.read(book, judge.CAPITAL, named)
-    untold = got is rung.Verdict.UNTESTED and not judge_board_crash.dodged(
-        h.whole.days, h.whole.warm
-    )
-    return got is rung.Verdict.SURVIVED or untold
+    clear = judge_board_crash.clears(book, judge.CAPITAL, named)
+    return bool(clear and not judge_board_crash.dodged(h.whole.days, h.whole.warm))
 
 
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
