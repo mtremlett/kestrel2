@@ -134,6 +134,26 @@ def test_a_stop_the_broker_will_not_rest_is_named_every_morning_until_it_does(
     assert simcity_world.put_right(life, SESSIONS[5]) and door.stops() == ((line, 4),)
 
 
+@pytest.mark.parametrize("fault", ["", "the broker says no", "the drill broke"])
+def test_a_morning_whose_repair_fails_breaks_the_worlds_promise_and_one_that_does_not_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """A refusal said only in the desk's own notes would leave the night green: it is a promise
+    of the world's, broken, so the night is red by its name."""
+    life = _held(tmp_path, monkeypatch)
+    life.live(SESSIONS[1])
+    simcity.morning(life, SESSIONS[2])
+    simcity._unstopped(life, SESSIONS[2])
+    if fault == "the broker says no":
+        monkeypatch.setattr(life.pretend, "put_stop_back", Mock(side_effect=ValueError(fault)))
+    if fault == "the drill broke":
+        monkeypatch.setattr(kill, "drilled", lambda *_: False)
+        monkeypatch.setattr(kill, "drill", Mock(side_effect=kill.Failed(fault)))
+    simcity.morning(life, SESSIONS[3])
+    (kept,) = (k for words, k in life.kept.items() if "morning's repair" in words)
+    assert kept is (fault == "")
+
+
 def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_no_other(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

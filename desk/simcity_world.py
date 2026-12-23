@@ -22,7 +22,7 @@ from desk.lines import YARDSTICK, Line
 from desk.listing import Listing
 from desk.orders import HOLDINGS, Order, Sale, Settings, pennies
 from desk.running_notes import RECOVERED, _note
-from desk.running_parts import PUT_RIGHT, recover
+from desk.running_parts import PUT_RIGHT, UNRESTED, recover
 from desk.simcity_census import Census
 from desk.simcity_night import Archive
 from desk.simcity_night import _market as dealt
@@ -32,6 +32,7 @@ from desk.store_parts import upto
 Rates = Mapping[str, Decimal]  #: the pounds per unit of each currency, every day of the night
 
 FAULTY = 4  #: of the orders at the broker's door, one in so many finds a fault waiting
+NOT_DONE = "nothing put right"
 RESTART = "the desk dies mid-send and is started again"
 
 
@@ -192,8 +193,10 @@ def morning(life: _Life, on: date) -> None:
     life.pretend.open(on)
     if life.records and life.records[-1].mismatches:
         scenario = life.census.scenario
-        put_right(life, on)
+        said = put_right(life, on)
         life.census.now(scenario)
+        refused = any(UNRESTED in words or words.startswith(NOT_DONE) for words in said)
+        life.promise("what the morning's repair is asked to put right it puts right", not refused)
 
 
 def put_right(life: _Life, on: date) -> tuple[str, ...]:
@@ -206,8 +209,8 @@ def put_right(life: _Life, on: date) -> tuple[str, ...]:
     try:
         _ = kill.drilled(root, on) or kill.drill(root, at)
     except kill.Failed as broke:  #: undrilled, the live desk does nothing that day, and says so
-        _note(root, at, RECOVERED, f"nothing put right: {broke}")
-        return (f"nothing put right: {broke}",)
+        _note(root, at, RECOVERED, f"{NOT_DONE}: {broke}")
+        return (f"{NOT_DONE}: {broke}",)
     life.census.now(life.caused[-1])  #: `live` keeps a cause beside every record
     own = book.owners(root)
     if not clearance.differences(wire.account(), wire.listed, held, lines, door, owners=own):
