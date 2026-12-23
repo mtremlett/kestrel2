@@ -41,9 +41,9 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert bands["none"] == ((0, 0), (6, 22)) and bands["ride"] == ((0, 2), (0, 2))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
-    assert bands["edge-1.0"] == ((170, 188), (200, 200))
-    assert bands["edge-0.7"] == ((85, 115), (188, 199))
-    assert bands["edge-0.4"] == ((9, 25), (118, 145))
+    assert bands["edge-1.0"] == ((170, 189), (200, 200))
+    assert bands["edge-0.7"] == ((74, 104), (188, 199))
+    assert bands["edge-0.4"] == ((5, 20), (118, 145))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -77,7 +77,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none",
         "ride",
     ]
-    assert "passed 0 (frozen 9-25)" in judge_rates.missed(finals)[0]
+    assert "passed 0 (frozen 5-20)" in judge_rates.missed(finals)[0]
     assert judge_rates.missed(finals)[0].endswith("refused most by market")
 
 
