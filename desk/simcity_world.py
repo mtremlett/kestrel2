@@ -174,7 +174,10 @@ class _Wire:
 
     def rest(self, _w: Any, _s: Any, x: Listing, due: placing.Stop, by: paper.Door) -> None:
         self.cancel(_w, _s, (x.contract,), by)  #: this broker rests one stop a side on a line
-        self.pretend.put_stop_back(x.line.symbol, due.level, by.client == paper.ZOO_CLIENT)
+        symbol, zoo = x.line.symbol, by.client == paper.ZOO_CLIENT
+        self.pretend.put_stop_back(symbol, due.level, zoo)
+        if stop := self.pretend._side(zoo).get(symbol):  #: for the shares asked, right or wrong
+            self.pretend._side(zoo)[symbol] = replace(stop, shares=int(due.shares))
         self.fresh.add((x.contract, by.client))  #: the cancel to come is of the one it replaced
 
     def cancel(self, _w: Any, _s: Any, ns: Collection[str], by: paper.Door) -> dict[str, str]:
@@ -205,7 +208,7 @@ def put_right(life: _Life, on: date) -> tuple[str, ...]:
     except kill.Failed as broke:  #: undrilled, the live desk does nothing that day, and says so
         _note(root, at, RECOVERED, f"nothing put right: {broke}")
         return (f"nothing put right: {broke}",)
-    life.census.now(life.caused[-1])
+    life.census.now(life.caused[-1])  #: `live` keeps a cause beside every record
     own = book.owners(root)
     if not clearance.differences(wire.account(), wire.listed, held, lines, door, owners=own):
         return ()

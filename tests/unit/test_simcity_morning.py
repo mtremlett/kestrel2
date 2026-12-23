@@ -8,12 +8,13 @@ from datetime import date
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
 from test_simcity import RATES, ROOM, SHORT
 
-from desk import book, book_parts2, kill, orders, simcity, simcity_world
+from desk import book, book_parts2, kill, orders, placing, running_parts, simcity, simcity_world
 from desk.running_notes import RECOVERED, notes
 from desk.running_parts import UNRESTED
 from desk.simcity_census import Census
@@ -82,6 +83,26 @@ def test_a_day_lived_whole_with_its_stop_cancelled_ends_with_the_stop_back_the_n
     assert line not in life.records[-1].mismatches, "one day apart, not two"
 
 
+def test_a_repair_that_asks_for_the_wrong_shares_rests_them_and_is_named_the_next_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pretend broker rests what the desk asks for, never its own count: a repair for too few
+    shares leaves the line apart, where a wire that mended it unasked would call it right."""
+    life = _held(tmp_path, monkeypatch)
+    door, line = life.pretend, LINES[0].symbol
+    door.cancel_stop(line)
+    due = running_parts._due
+
+    def short(*told: Any) -> tuple[placing.Stop | None, ...]:
+        return tuple(s and s._replace(shares=s.shares - 1) for s in due(*told))
+
+    monkeypatch.setattr(running_parts, "_due", short)
+    simcity_world.put_right(life, SESSIONS[2])
+    assert door.stops() == ((line, 3),), "the broker's own count, not the desk's"
+    monkeypatch.setattr(running_parts, "_due", due)
+    assert simcity_world.put_right(life, SESSIONS[3]) and door.stops() == ((line, 4),)
+
+
 def test_a_switch_that_fails_its_drill_leaves_the_line_bare_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -127,7 +148,14 @@ def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_n
         return record
 
     monkeypatch.setattr(life, "live", live)
-    monkeypatch.setattr(simcity_world, "put_right", lambda _, on: asked.append(on))
+    mended = simcity_world.put_right  #: the desk's own, on a day apart by a door's fault too
+
+    def told(life: simcity._Life, on: date) -> tuple[str, ...]:
+        asked.append(on)
+        return mended(life, on)
+
+    monkeypatch.setattr(simcity_world, "put_right", told)
     simcity._live(life)
     assert asked == [after.day for r, after in pairwise(life.records) if r.mismatches]
     assert apart in {r.day for r in life.records if r.mismatches}
+    assert len(asked) >= 2, "no day apart but the one planted: the door's own faults unlived"
