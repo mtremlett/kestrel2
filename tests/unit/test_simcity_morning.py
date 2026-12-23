@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -10,12 +11,15 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from test_simcity import LINES, RATES, ROOM, SESSIONS, SHORT
+from test_simcity import RATES, ROOM, SHORT
 
 from desk import book, book_parts2, kill, orders, simcity, simcity_world
 from desk.running_notes import RECOVERED, notes
 from desk.running_parts import UNRESTED
 from desk.simcity_census import Census
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scenes"))  #: the scenes' rehearsal data
+from rehearsal import LINES, SESSIONS  # noqa: E402  the path above comes first
 
 
 def _held(root: Path, monkeypatch: pytest.MonkeyPatch) -> simcity._Life:
