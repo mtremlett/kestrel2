@@ -83,7 +83,7 @@ def test_the_final_answer_asks_the_market_and_walk_forward_rungs_of_the_strategy
     got = final(names, none)
     assert got.verdict is Verdict.REFUSED and "market" in got.refused
     edge = judge_final.asked(planted_market(0, 1.5), [], 0.25)
-    assert final(names, edge).refused == ()  # no crash named: untested is a label (O742)
+    assert final(names, edge).refused == ("crash",)  # no crash named: untested, never survived
     del edge["walk"]
     with pytest.raises(Silent, match="walk"):
         final(names, edge)
@@ -114,9 +114,9 @@ def test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_
     assert judge_final.crash_of(_crashed(0.9), crash, 0.01).passed  # the size scales the book
     early = [judge_crash.Crash("early", 5, 40)]
     hidden = judge_final.crash_of(_crashed(0.02), early, 1.0)
-    assert not hidden.passed and hidden.note == "untested"  # named, not traded through: shut
     none = judge_final.crash_of(_crashed(0.02), [], 1.0)
-    assert none.passed and none.note == "untested"  # none in its history: a label
+    for untold in (hidden, none):  #: not traded through, or none in its history: never real money
+        assert not untold.passed and untold.note == "untested"
     got = final(judge_final.STRATEGY_RUNGS, judge_final.asked(_crashed(0.9), crash, 1.0))
     assert "crash" in got.refused
 
@@ -125,13 +125,13 @@ def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_cras
     None
 ):
     """A true edge of 1.0 on seed 0 passes every rung that stands, its crash survived and none
-    silent; the same market with no crash named passes too, untested being a label (O742); no
+    silent; the same market with no crash named is kept from real money by the crash rung alone; no
     edge that loses after costs is refused."""
     strategy, named = judge_final.crashed(0, 1.0)
     said = judge_final.asked(strategy, named, 0.3)
     assert set(said) == set(judge_final.STRATEGY_RUNGS) and said["crash"].passed
     assert judge_final.answer_on_one_market(0, 1.0) == (Verdict.PASSED, (), 0.3)
-    assert judge_final.answer(strategy, [], 0) == (Verdict.PASSED, (), 0.3)  #: untested: a label
+    assert judge_final.answer(strategy, [], 0) == (Verdict.PAPER_TRIAL, ("crash",), 0.3)
     assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
 
 

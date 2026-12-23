@@ -11,13 +11,9 @@ from numpy.typing import NDArray
 from lab import judge_board as jb
 from lab import (
     judge_board_crash,
-    judge_book,
-    judge_crash,
     judge_results,
-    judge_rung_crash,
     judge_rung_survival,
     judge_strategies,
-    judge_untested,
 )
 from lab.judge_holdings import Holdings
 
@@ -107,17 +103,3 @@ def test_the_board_reads_a_crash_on_the_book_at_the_size_survival_names(
         falls.append(float((1 - worth / np.maximum.accumulate(worth)).max()))
     judge_strategies.REGISTERED.clear()
     assert falls[1] < 0.35 * falls[0]
-
-
-def test_a_named_crash_the_book_had_prices_for_and_did_not_trade_through_is_never_a_label() -> None:
-    book = judge_book.Book(tuple([1_000_000] * 400), np.zeros(400))
-    early = [judge_crash.Crash("early", 5, 40)]
-    assert judge_rung_crash.read(book, 1_000_000, early) is judge_rung_crash.Verdict.UNTESTED
-    assert not judge_untested.clears(book, 1_000_000, early)
-    first_day = [judge_crash.Crash("from the first day", 0, 40)]
-    assert not judge_untested.clears(book, 1_000_000, first_day)
-    fell = judge_book.Book(tuple([1_000_000] * 300 + [500_000] * 100), np.zeros(400))
-    deep = [judge_crash.Crash("before", 0, 0), judge_crash.Crash("deep", 290, 320)]
-    assert not judge_untested.clears(fell, 1_000_000, deep)
-    for absent in ([], [judge_crash.Crash("before its prices", 0, 0)]):
-        assert judge_untested.clears(book, 1_000_000, absent), absent
