@@ -129,15 +129,12 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
     }
 
 
-def standing(night: Night, last: Past, before: Sequence[Past], seeds: str) -> Iterator[str]:
-    """The last night's alarms that still stand (RB-666): each row as far above what it was before
-    it rose, or its worlds not lived tonight. A night keeps its own, so no repeat and no age clears
-    one; a night kept before they were is judged again beside those before it."""
+def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
+    """The alarms of the last night of the same worlds that still stand (RB-666): each row as far
+    above what it was before it rose. A night keeps its own, so no repeat and no age clears one; a
+    night kept before they were is judged again beside those before it."""
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     kept = alarms(then, last.worlds, before, last.seeds) if last.risen is None else last.risen
-    if last.seeds != seeds:
-        yield from kept
-        return
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = night.rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
@@ -154,11 +151,14 @@ def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
 
 
 def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str) -> Night:
-    """The night, red for what rose tonight or still stands (standing), kept with its verdict; any
-    other row a red night left is said each night until gone, never in silence."""
+    """The night, red for what rose tonight (worlds with no night of their own are set beside the
+    last good one too) or still stands; any other row a red night left is said until gone."""
     last = beside(night.worlds, nights, seeds)
-    still = standing(night, last[-1], nights[: nights.index(last[-1])], seeds) if last else ()
-    rose = tuple(dict.fromkeys((*still, *alarms(night.rows, night.worlds, nights, seeds))))
+    own = [n for n in last if n.seeds == seeds][-1:]
+    said = [a for n in own for a in standing(night, n, nights[: nights.index(n)])]
+    for before in (nights, nights if own else [n for n in nights if n.verdict == "GREEN"]):
+        said += alarms(night.rows, night.worlds, before, seeds)
+    rose = tuple(dict.fromkeys(said))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
     if left is None:  #: kept before it said: all its rows if red, but the lines left out by design
