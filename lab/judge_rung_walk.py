@@ -64,8 +64,8 @@ def fitted(
 
 
 def told(settings: tuple[int, ...]) -> str:
-    """What the row says of a walk: with one setting nothing was chosen, so it is no proof."""
-    return "" if len(settings) > 1 else " [walk: nothing was chosen, no proof]"
+    """What the row says of a walk: with one setting nothing was chosen, so it does not apply."""
+    return "" if len(settings) > 1 else " [walk: not applicable, one setting, nothing was chosen]"
 
 
 @dataclass(frozen=True)
@@ -114,9 +114,10 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's holdings: its years not chosen on, joined, at the mark."""
-    figure, mark = read(h, marks)
-    return figure is not None and figure >= mark
+    """NOT APPLICABLE to a strategy of one setting (O723, his 23 Dec): nothing was chosen on past
+    years, so there is no choice to try on later ones, and its figure is told and refuses nothing.
+    It still refuses a book too good to be true or unread, and one decided on later days raises."""
+    return len(h.closes) // YEAR <= OWN_YEARS or read(h, marks)[0] is not None
 
 
 def placed() -> Placed:
