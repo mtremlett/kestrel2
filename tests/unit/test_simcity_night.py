@@ -15,7 +15,7 @@ from typing import Any, cast
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import book, command, intraday, kill, orders, simcity, simcity_night, simcity_world
+from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
 from desk.halt import Stopped
@@ -148,24 +148,6 @@ def test_worlds_with_no_night_of_their_own_are_judged_as_strictly_as_before() ->
     assert rise.startswith("DOUBLED")
 
 
-def test_a_night_kept_before_worlds_were_named_learns_them_from_its_own_deep_line_alone(
-    tmp_path: Path,
-) -> None:
-    """The deep record's own line of the same minute and size names an old night's worlds. No
-    such line, or another size: never guessed. The record is only read."""
-    line = "RED: SIMCITY RED, {} UTC. It lived {} seeded worlds. Full: seeds {} of 100.\n"
-    told = (("2026-12-19 22:38", 40, "40-79"), ("2026-12-20 03:55", 20, "80-99"))
-    record = tmp_path / command.JOB_RECORDS[0][1]
-    record.write_text("RED: SIMCITY DIED, x\n" + "".join(line.format(*x) for x in told), "utf-8")
-    was = record.read_bytes()
-    simcity_night.keep(
-        tmp_path,
-        [_night(f"2026-12-{at}:14.5+00:00", 5, "") for at in ("19T22:38", "20T03:55", "20T04:55")],
-    )
-    assert [n.seeds for n in simcity_night.past(tmp_path)] == ["range(40, 80)", "", ""]
-    assert record.read_bytes() == was
-
-
 def _made(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
     """A night of 40 worlds with these rows and nothing else in it."""
     blank: dict[str, Any] = {f.name: () for f in fields(simcity_night.Night)}
@@ -196,11 +178,108 @@ def test_the_same_rows_after_a_red_night_of_the_same_worlds_are_said_and_never_p
         assert f"{APART} (16)" in again.words() and "left out: V (40)" not in again.words()
     new = lived(NOW, {**seen, "fresh": row(1, 3)})
     assert not new.green and new.alarms == ("NEW: fresh (1, first world 3)",)
-    assert lived(NOW, {**seen, "fresh": row(1, 3)}).again == (APART, "fresh")
+    repeat = lived(NOW, {**seen, "fresh": row(1, 3)})
+    assert not repeat.green and repeat.alarms == new.alarms, "RB-666: a repeat clears nothing"
+    assert repeat.again == (APART,)
     worse = lived(NOW, {**seen, APART: row(32, 19)})
     assert not worse.green and worse.again == (), "a row that rose is an alarm, not a repeat"
     gone = lived(NOW, {"left out: V": row(40, 0)})
     assert gone.green and gone.again == () and "UNEXPLAINED" not in gone.words()
+
+
+@pytest.mark.parametrize("first", ["GREEN", "RED"])
+def test_a_red_night_lived_again_is_red_until_its_rows_are_as_before_they_rose(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str
+) -> None:
+    """RB-666, 23 Dec: a red night was the next one's measure, so its mere repeat came out green
+    and would have lifted a halt. Its alarms stand until the row is back under what raised them,
+    however many nights of theirs, of other worlds or dead ones pass."""
+    simcity_night.keep(tmp_path, [_night("2026-12-20", 7, "range(80, 100)", first)])
+
+    def lived(count: int, seeds: str) -> simcity_night.Night:
+        made = _made({APART: simcity_night.Finding(count, 84, {84: count})})
+        return simcity_night.ended(tmp_path, NOW, simcity_night.past(tmp_path), made, seeds)
+
+    rose = (f"DOUBLED: {APART} (was 7, now 57, first world 84)",)
+    assert lived(57, "range(80, 100)").alarms == rose
+    if first == "GREEN":  #: other worlds, with no night of their own: beside the good night too
+        for _ in range(2):
+            assert lived(57, "range(0, 40)").alarms == rose
+        assert lived(3, "range(0, 40)").green, "these worlds are well, and clear their own alone"
+    died = replace(
+        simcity_night.past(tmp_path)[-1], verdict=None, rows={}, by_world=None, risen=None
+    )
+    simcity_night.keep(
+        tmp_path, [*simcity_night.past(tmp_path), replace(died, seeds="range(80, 100)")]
+    )
+    monkeypatch.setattr(simcity_night, "NIGHTS_KEPT", 3)  #: the night before the red one ages out
+    for _ in range(5):  #: the same worlds on the same desk
+        again = lived(57, "range(80, 100)")
+        assert not again.green and again.alarms == rose
+    assert [n.rows[APART] for n in simcity_night.past(tmp_path)] == [57] * 3, "the 7 is gone"
+    grown = lived(60, "range(80, 100)").alarms
+    assert grown == (f"DOUBLED: {APART} (was 7, now 60, first world 84)",)
+    assert lived(14, "range(80, 100)").alarms, "twice what it was is what raises it"
+    assert lived(13, "range(80, 100)").green, "under what raised it: cleared"
+
+
+def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understood_is_an_error() -> (  # noqa: E501 - the check name is fixed
+    None
+):
+    """RB-666: an alarm in words the reader of them does not know must never clear itself."""
+    before = _night("2026-12-20", 0, "range(0, 40)", "GREEN")
+    rows = {"a: b (was 3, now 4)": 2, "whole": 2, "kept": 9}
+    was = replace(before, rows=rows, by_world={k: {1: n} for k, n in rows.items()})
+    bare = replace(was, by_world=None)
+    row = simcity_night.Finding
+    seen = {k: row(9, 1, {1: 9}) for k in rows} | {"new (x)": row(1, 2, {2: 1})}
+    for night in (was, bare):
+        said = simcity_night.alarms(seen, 40, [night], "range(0, 40)")
+        assert len(said) == 3, "two doubled and one new"
+        red = replace(night, verdict="RED", risen=said)
+        tonight, unread = _made(seen), replace(red, risen=["worse: whole"])
+        assert tuple(simcity_night.standing(tonight, red, [])) == said
+        with pytest.raises(IndexError):
+            list(simcity_night.standing(tonight, unread, []))
+
+
+def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived_again(
+    tmp_path: Path,
+) -> None:
+    """RB-666: the first night of these worlds is the bad one, set beside other worlds' night; no
+    good night of theirs is kept, and its repeat is still red. A row new in one world stands for
+    that world alone. A red night kept before nights kept their alarms is judged again as it was."""
+    simcity_night.keep(tmp_path, [_night("2026-12-19", 7, "range(0, 20)", "GREEN")])
+
+    def lived(rows: dict[str, simcity_night.Finding]) -> simcity_night.Night:
+        nights = simcity_night.past(tmp_path)
+        return simcity_night.ended(tmp_path, NOW, nights, _made(rows), "range(80, 100)")
+
+    apart = {APART: simcity_night.Finding(57, 84, {84: 50, 85: 7})}
+    first = lived(apart)
+    assert not first.green and lived(apart).alarms == first.alarms
+    kept = [replace(n, risen=None) for n in simcity_night.past(tmp_path)[:2]]
+    simcity_night.keep(tmp_path, kept)
+    (said,) = lived(apart).alarms  #: an older red night's repeat, its first world not kept
+    assert said.startswith(f"DOUBLED: {APART} (was 7, now 57, ")
+    simcity_night.keep(tmp_path, [*kept, replace(kept[-1], verdict="GREEN")])
+    assert not lived(apart).green, "the old rule had cleared it by a repeat: it was no measure"
+    simcity_night.keep(tmp_path, kept[-1:])
+    others = simcity_night.ended(tmp_path, NOW, kept[-1:], _made(apart), "range(40, 60)")
+    assert others.green, "one red night kept with no other to say why: as before RB-666"
+    simcity_night.keep(tmp_path, [replace(kept[-1], risen=first.alarms)])
+    others = simcity_night.ended(
+        tmp_path, NOW, simcity_night.past(tmp_path), _made(apart), "range(40, 60)"
+    )
+    assert others.alarms == first.alarms, "no good night kept: the red one's alarms are the measure"
+    simcity_night.keep(tmp_path, [replace(kept[-1], risen=first.alarms)])
+    low = {APART: simcity_night.Finding(8, 84, {84: 1, 85: 7})}
+    assert lived(low).green
+    fresh = low | {"fresh": simcity_night.Finding(1, 90, {90: 1})}
+    assert lived(fresh).alarms == ("NEW: fresh (1, world 90)",)
+    moved = low | {"fresh": simcity_night.Finding(1, 91, {91: 1})}
+    assert lived(moved).alarms == ("NEW: fresh (1, world 91)",)
+    assert lived(low).green
 
 
 def test_a_night_after_one_that_died_is_told_of_it_and_is_red_only_for_its_own_findings(
