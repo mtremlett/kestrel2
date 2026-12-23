@@ -169,22 +169,29 @@ def judged_days(h: Holdings) -> slice:
     return slice(max(min(h.warm - 2, first - 1), 0), None)
 
 
+def left(h: Holdings) -> tuple[float, float] | None:
+    """What is left of a strategy's book once SPY and every fund it held are taken off together:
+    its widened errors from nothing and its gain a year; None where nothing can be read."""
+    whole, days = h.own_book()[0], judged_days(h)
+    if len(whole.returns[days]) <= FEWEST:
+        return None
+    held, closes = h.held()[days], h.closes[days]
+    own = whole.returns[days][1:]
+    used = [c for c in range(held.shape[1] - 1) if (held[:, c] > 0).any()]
+    if not used:
+        return None
+    funds = _over(closes)[:, sorted({0, *used})]
+    shares = np.linalg.lstsq(funds - funds.mean(axis=0), own - own.mean(), rcond=None)[0]
+    alone = own - funds @ shares
+    if not np.ptp(alone) > 1e-12:  #: nothing of its own moves: nothing to stand on
+        return None
+    return judge_luck.stand(alone), float(alone.mean()) * YEAR
+
+
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings, the one proof (his 23 Dec, O742): what is left
     of its book once SPY, the first fund, and every fund it held are taken off together stands
     `BATCH_MARK` errors above nothing and is at least `MIN_GAIN` a year. A fixed mix of them has
     nothing left; a book in more than one of them is not asked to beat holding them at its risk."""
-    whole, days = h.own_book()[0], judged_days(h)
-    if len(whole.returns[days]) <= FEWEST:
-        return False
-    held, closes = h.held()[days], h.closes[days]
-    own = whole.returns[days][1:]
-    used = [c for c in range(held.shape[1] - 1) if (held[:, c] > 0).any()]
-    if not used:
-        return False
-    funds = _over(closes)[:, sorted({0, *used})]
-    shares = np.linalg.lstsq(funds - funds.mean(axis=0), own - own.mean(), rcond=None)[0]
-    alone = own - funds @ shares
-    if not np.ptp(alone) > 1e-12:  #: nothing of its own moves: nothing to stand on
-        return False
-    return judge_luck.stand(alone) >= BATCH_MARK and float(alone.mean()) * YEAR >= MIN_GAIN
+    got = left(h)
+    return got is not None and got[0] >= max(marks["left"], BATCH_MARK) and got[1] >= MIN_GAIN

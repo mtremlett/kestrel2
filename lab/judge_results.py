@@ -26,7 +26,6 @@ from lab import (
     judge_catalogue,
     judge_costs,
     judge_final,
-    judge_market,
     judge_rung_chance,
     judge_rung_command,
     judge_rung_crash,
@@ -89,15 +88,9 @@ def _chance(h: Holdings, marks: Marks) -> Figure:
 
 
 def _market(h: Holdings, marks: Marks) -> Figure:
-    """The lower of what is left after the market's share and after every fund held equally."""
-    days = judge_rung_market.judged_days(h)
-    if len(h.closes[days]) <= judge_rung_market.FEWEST:
-        return None, marks["left"]
-    own = judge_book.Book((), h.own_book()[0].returns[days][1:])
-    got, _ = judge_rung_market.at_own_risk(own, h.closes[days])
-    if not isinstance(got, judge_market.Read):
-        return None, marks["left"]
-    return float(min(got.after_market_errors, got.after_lines_errors)), marks["left"]
+    """What is left after SPY and every fund it held, in errors from nothing."""
+    got = judge_rung_market.left(h)
+    return None if got is None else got[0], max(marks["left"], judge_rung_market.BATCH_MARK)
 
 
 def _crash(h: Holdings, marks: Marks) -> Figure:
