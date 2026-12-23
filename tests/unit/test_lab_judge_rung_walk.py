@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
-from lab import judge_rung_walk
+from lab import judge_rates, judge_rung_walk, known_answers
 from lab.worlds import SETTINGS, SWING, YEAR, SettingsMarket
 
 YEARS, WORLDS = 25, 200
@@ -52,12 +51,14 @@ def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_deci
         monkeypatch.setattr(judge_rung_walk, "read", lambda *_, f=figure: (f, 3.16))
         assert judge_rung_walk.holdings(cast("Any", h), mark) is passes, figure
 
-    winner = min(p.stem for p in Path(judge_rung_walk.__file__).parent.glob("search_rule_*.py"))
-    for name in ("bollinger_pullback[length=15]", winner[len("search_rule_") :].replace("_", " ")):
+    #: a name nobody proved fixed is walked: a variant, a search's or a catalogue rule, a card's
+    #: id in another case, and one that is not there
+    for name in ("bollinger_pullback[length=15]", "risk trend", "donchian_fade_chop", "G2067", "?"):
         picked = SimpleNamespace(name=name)
         for figure, passes in ((0.4, False), (3.15, False), (3.16, True), (None, False)):
             monkeypatch.setattr(judge_rung_walk, "read", lambda *_, f=figure: (f, 3.16))
             assert judge_rung_walk.holdings(cast("Any", picked), mark) is passes, (name, figure)
+    assert {judge_rates.ON_BOARD, known_answers.BOOK_NAME} == judge_rung_walk.NO_SETTINGS
 
     def later(*_: object) -> None:
         raise ValueError("decided on later days")

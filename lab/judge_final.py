@@ -2,7 +2,7 @@
 
 PASSED, for real money, when every rung passes. The PAPER TRIAL (O723, his 23 Dec) when it still
 gains with every cost doubled, whatever else refuses it, but never one too good to be true, a
-fault in what it read. Else REFUSED. Every answer names each refusing rung.
+fault in what it read. Else REFUSED. Every answer names each rung asked that refused.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
 Beside it, told and never judged by: the worst purged fold, the capacity in pounds and each unseen
 line's answer, each the old rung's own reading of the strategy's trips. No mark moves here."""
@@ -130,7 +130,7 @@ def _gains(said: Mapping[str, Said]) -> bool:
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
     faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
-    return not faults and (SURVIVAL not in said or said[SURVIVAL].size is not None)
+    return not faults and SURVIVAL in said and bool(said[SURVIVAL].size)
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -310,9 +310,11 @@ def answer(
     luck = Said(judge_rung_luck.stands(book, trades, marks), figure, marks["mark"])
     if figure is None:  #: too good, or unread: neither door opens
         return Final(Verdict.REFUSED, (LUCK,), None)
-    shut = LUCK if figure < TRIAL_FLOOR else "" if market_of(strategy).passed else MARKET
-    if shut and not costs_of(strategy).passed:  #: neither door can open: the rest only adds names
-        return Final(Verdict.REFUSED, (shut, PAID), None)
+    asks = {LUCK: luck, PAID: costs_of(strategy)}
+    if not asks[PAID].passed:  #: no paper; with luck far off or the market refusing, no pass either
+        asks[MARKET] = market_of(strategy)
+        if figure < TRIAL_FLOOR or not asks[MARKET].passed:
+            return Final(Verdict.REFUSED, tuple(n for n, s in asks.items() if not s.passed), None)
     kept = judge_rung_survival.read(book, seed, trades * judge_survival.YEAR / len(book.returns))
     survival = Said(kept.passes, kept.figure, kept.mark, kept.size)
     said = asked(strategy, crashes, kept.size or 0.0)
