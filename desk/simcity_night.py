@@ -130,9 +130,9 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
 
 
 def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
-    """The alarms of the last night of the same worlds that still stand (RB-666): each row as far
-    above what it was before it rose. A night keeps its own, so no repeat and no age clears one; a
-    night kept before they were is judged again beside those before it."""
+    """The alarms the last night kept that still stand (RB-666): each row as far above what it was
+    before it rose, so no repeat and no age clears one. A red night of before nights kept theirs is
+    judged again beside those before it."""
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     kept = alarms(then, last.worlds, before, last.seeds) if last.risen is None else last.risen
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
@@ -154,8 +154,10 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     """The night, red for what rose tonight (worlds with no night of their own are set beside the
     last good one too) or still stands; any other row a red night left is said until gone."""
     last = beside(night.worlds, nights, seeds)
-    own = [n for n in last if n.seeds == seeds][-1:]
-    said = [a for n in own for a in standing(night, n, nights[: nights.index(n)])]
+    own = any(n.seeds == seeds for n in last)
+    kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
+    reds = [n for n in kept if n.seeds == seeds or not own][-1:]
+    said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
     for before in (nights, nights if own else [n for n in nights if n.verdict == "GREEN"]):
         said += alarms(night.rows, night.worlds, before, seeds)
     rose = tuple(dict.fromkeys(said))
@@ -166,23 +168,10 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     again = tuple(k for k in night.rows if k in left and k not in risen)
     died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
     night = replace(night, alarms=rose, again=again, died=died)
-    verdict = "GREEN" if night.green else "RED"
-    keep(
-        root,
-        [
-            *nights,
-            Past(
-                at.isoformat(),
-                night.worlds,
-                verdict,
-                night.counts(),
-                seeds,
-                [*again, *risen],
-                {k: dict(f.by_world) for k, f in night.rows.items()},
-                rose,
-            ),
-        ],
-    )
+    verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
+    by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
+    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose)
+    keep(root, [*nights, Past(at.isoformat(), *told)])
     return night
 
 

@@ -206,7 +206,9 @@ def test_a_red_night_lived_again_is_red_until_its_rows_are_as_before_they_rose(
         for _ in range(2):
             assert lived(57, "range(0, 40)").alarms == rose
         assert lived(3, "range(0, 40)").green, "these worlds are well, and clear their own alone"
-    died = replace(simcity_night.past(tmp_path)[-1], verdict=None, rows={}, by_world=None, risen=())
+    died = replace(
+        simcity_night.past(tmp_path)[-1], verdict=None, rows={}, by_world=None, risen=None
+    )
     simcity_night.keep(
         tmp_path, [*simcity_night.past(tmp_path), replace(died, seeds="range(80, 100)")]
     )
@@ -260,6 +262,17 @@ def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived
     simcity_night.keep(tmp_path, kept)
     (said,) = lived(apart).alarms  #: an older red night's repeat, its first world not kept
     assert said.startswith(f"DOUBLED: {APART} (was 7, now 57, ")
+    simcity_night.keep(tmp_path, [*kept, replace(kept[-1], verdict="GREEN")])
+    assert not lived(apart).green, "the old rule had cleared it by a repeat: it was no measure"
+    simcity_night.keep(tmp_path, kept[-1:])
+    others = simcity_night.ended(tmp_path, NOW, kept[-1:], _made(apart), "range(40, 60)")
+    assert others.green, "one red night kept with no other to say why: as before RB-666"
+    simcity_night.keep(tmp_path, [replace(kept[-1], risen=first.alarms)])
+    others = simcity_night.ended(
+        tmp_path, NOW, simcity_night.past(tmp_path), _made(apart), "range(40, 60)"
+    )
+    assert others.alarms == first.alarms, "no good night kept: the red one's alarms are the measure"
+    simcity_night.keep(tmp_path, [replace(kept[-1], risen=first.alarms)])
     low = {APART: simcity_night.Finding(8, 84, {84: 1, 85: 7})}
     assert lived(low).green
     fresh = low | {"fresh": simcity_night.Finding(1, 90, {90: 1})}
