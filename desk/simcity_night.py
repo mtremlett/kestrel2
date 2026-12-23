@@ -31,7 +31,6 @@ if TYPE_CHECKING:
 Archive = Mapping[Line, Sequence[Bar]]
 MONTH = 20  #: sessions of a line's that stay together, in their saved order, in every world
 
-
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
 RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
 NIGHTS_KEPT = 30  #: nights of rows kept
@@ -69,13 +68,13 @@ class Past:
 
 def past(root: Path) -> list[Past]:
     """The nights kept under root, oldest first; none before the first night."""
-    path = root / FINDINGS
-    if not path.exists():
-        return []
 
     def numbered(row: dict[str, Any]) -> dict[Any, Any]:  #: json keys are text: worlds by number
         return {int(k): v for k, v in row.items()} if all(map(str.isdigit, row)) else row
 
+    path = root / FINDINGS
+    if not path.exists():
+        return []
     kept = json.loads(path.read_text("utf-8"), object_hook=numbered)  # bounded: NIGHTS_KEPT nights
     return [Past(**night) for night in kept]
 
@@ -130,14 +129,17 @@ def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, in
     }
 
 
-def standing(rows: Mapping[str, Finding], last: Past, before: Sequence[Past]) -> Iterator[str]:
+def standing(night: Night, last: Past, before: Sequence[Past], seeds: str) -> Iterator[str]:
     """The last night's alarms that still stand (RB-666): each row as far above what it was before
-    it rose. A night keeps its own, so no repeat and no age clears one; a night kept before they
-    were is judged again beside those before it."""
+    it rose, or its worlds not lived tonight. A night keeps its own, so no repeat and no age clears
+    one; a night kept before they were is judged again beside those before it."""
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
     kept = alarms(then, last.worlds, before, last.seeds) if last.risen is None else last.risen
+    if last.seeds != seeds:
+        yield from kept
+        return
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
-        f = rows.get(key, Finding(0, None))
+        f = night.rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
         if now >= max(1, 2 * int(was or 0)):  #: as alarms raises it
             yield f"{head}{now}{tail}"
@@ -155,9 +157,8 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     """The night, red for what rose tonight or still stands (standing), kept with its verdict; any
     other row a red night left is said each night until gone, never in silence."""
     last = beside(night.worlds, nights, seeds)
-    rose = alarms(night.rows, night.worlds, nights, seeds)
-    still = standing(night.rows, last[-1], nights[: nights.index(last[-1])]) if last else ()
-    rose = tuple(dict.fromkeys((*still, *rose)))
+    still = standing(night, last[-1], nights[: nights.index(last[-1])], seeds) if last else ()
+    rose = tuple(dict.fromkeys((*still, *alarms(night.rows, night.worlds, nights, seeds))))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
     if left is None:  #: kept before it said: all its rows if red, but the lines left out by design

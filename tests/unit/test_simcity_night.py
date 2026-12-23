@@ -194,7 +194,6 @@ def test_a_red_night_lived_again_is_red_until_its_rows_are_as_before_they_rose(
     """RB-666, 23 Dec: a red night was the next one's measure, so its mere repeat came out green
     and would have lifted a halt. Its alarms stand until the row is back under what raised them,
     however many nights pass, and for worlds with no night of their own set beside it too."""
-    monkeypatch.setattr(simcity_night, "NIGHTS_KEPT", 3)  #: the night before the red one ages out
     simcity_night.keep(tmp_path, [_night("2026-12-20", 7, "range(80, 100)", first)])
 
     def lived(count: int, seeds: str) -> simcity_night.Night:
@@ -203,15 +202,21 @@ def test_a_red_night_lived_again_is_red_until_its_rows_are_as_before_they_rose(
 
     rose = (f"DOUBLED: {APART} (was 7, now 57, first world 84)",)
     assert lived(57, "range(80, 100)").alarms == rose
-    other = lived(57, "range(0, 40)")
-    assert other.alarms == rose, "other worlds, with no night of their own, set beside the red one"
+    for quiet in (57, 3, 0):  #: other worlds, with no night of their own, set beside the red one
+        simcity_night.keep(tmp_path, [n for n in simcity_night.past(tmp_path) if n.worlds == 40])
+        kept = simcity_night.past(tmp_path)
+        other = lived(quiet, f"range({quiet}, 1000)")
+        assert not other.green and other.alarms == rose, "its worlds were not lived: not cleared"
+        simcity_night.keep(tmp_path, [*kept, replace(kept[-1], verdict=None, rows={})])  #: one died
+    monkeypatch.setattr(simcity_night, "NIGHTS_KEPT", 3)  #: the night before the red one ages out
     for _ in range(5):  #: the same worlds on the same desk
         again = lived(57, "range(80, 100)")
         assert not again.green and again.alarms == rose
     assert [n.rows[APART] for n in simcity_night.past(tmp_path)] == [57] * 3, "the 7 is gone"
     grown = lived(60, "range(80, 100)").alarms
     assert grown == (f"DOUBLED: {APART} (was 7, now 60, first world 84)",)
-    assert lived(9, "range(80, 100)").green, "back to what it was: cleared"
+    assert lived(14, "range(80, 100)").alarms, "twice what it was is what raises it"
+    assert lived(13, "range(80, 100)").green, "under what raised it: cleared"
 
 
 def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understood_is_an_error() -> (  # noqa: E501 - the check name is fixed
@@ -228,9 +233,10 @@ def test_every_alarm_a_night_can_raise_stands_on_its_repeat_and_one_not_understo
         said = simcity_night.alarms(seen, 40, [night], "range(0, 40)")
         assert len(said) == 3, "two doubled and one new"
         red = replace(night, verdict="RED", risen=said)
-        assert tuple(simcity_night.standing(seen, red, [])) == said
+        tonight, unread = _made(seen), replace(red, risen=["worse: whole"])
+        assert tuple(simcity_night.standing(tonight, red, [], red.seeds)) == said
         with pytest.raises(IndexError):
-            list(simcity_night.standing(seen, replace(red, risen=["worse: whole"]), []))
+            list(simcity_night.standing(tonight, unread, [], red.seeds))
 
 
 def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived_again(
