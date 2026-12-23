@@ -46,7 +46,7 @@ def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_deci
     """O723, his 23 Dec: such a rule chose nothing on past years, so there is no choice to try on
     later ones. Its figure is told, under any mark, and refuses nothing. What is a fault in the
     book, not a weak rule, is refused as before, and a rule of settings is still walked."""
-    h, mark = SimpleNamespace(closes=np.ones((20 * judge_rung_walk.YEAR, 1))), {"mark": 3.16}
+    h, mark = SimpleNamespace(closes=np.ones((20 * YEAR, 1))), {"mark": 3.16}
     for figure, passes in ((-1.0, True), (0.4, True), (3.2, True), (None, False)):
         monkeypatch.setattr(judge_rung_walk, "read", lambda *_, f=figure: (f, 3.16))
         assert judge_rung_walk.holdings(cast("Any", h), mark) is passes, figure
@@ -58,5 +58,4 @@ def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_deci
     with pytest.raises(ValueError, match="later days"):
         judge_rung_walk.holdings(cast("Any", h), mark)
     assert "not applicable" in judge_rung_walk.told((1,)) and not judge_rung_walk.told((1, 2))
-    weak = SettingsMarket(np.zeros((2, 20 * judge_rung_walk.YEAR)), (), (), None)
-    assert not judge_rung_walk.fitted(weak, mark), "a rule of settings is walked still"
+    assert not judge_rung_walk.fitted(market(0, 0.0), mark), "a rule of settings is walked still"

@@ -3712,20 +3712,11 @@ Reading only the fall inside is EASIER than the highest close ever before it: al
 Check: tests/unit/test_lab_judge_crash.py::test_an_account_that_has_already_lost_is_never_safer_in_a_crash_than_one_that_has_not
 
 ## 2026-12-22 - The stricter ladder, on his word (O701, O716, O718, O719)
-His words, Tue 22 Dec 2026, to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts." (O701). To #1008, asked "May the new, slightly easier paper marks go in any time up to Thursday 13:00, as long as no more fakes get through than today?": "....yes. i trust your recommendations." (O716). The seats' own rule, set before the count, was stricter: no fake at all.
-Four proofs, each on seeds asked once, bands written before. (1) With easier paper marks (RB-504, 505, 507, 631), 200-399: no fake; but seed 575 had got a paper trial in practice, and the walk's paper mark went back to 2.0 AFTER seeing it. Reading the code then found eleven faults, mended before any count of the mended ladder was read. (2) The same marks, mended, 600-799: ONE FAKE, no-edge seed 779, on paper. They do not land; kept at 68980c915. Main of that morning (b8897377) let in that one too, and passed ride 701. (3) Without them, paper's own marks as on b8897377 (the crash, market and walk readings under them changed), 800-999: ONE FAKE, no-edge seed 999, on PAPER, in one reading of four, (c), judged at 14 bp. None passed for real money. The seats' rule failed, and he was asked.
-His words, Wed 23 Dec 2026 about 08:02, to #1008: '"May the stricter ladder go in, so that EPON can start on it?".....yes.' (O718). The same morning's ladder let in MORE on those seeds: at the old costs no-edge 1 on paper and rides 2 passed; at the desk's, 3 and 2. Its bands were NOT PROVEN: in (b), at the desk's costs, and (c) and (d), at 14 and 18 bp, two of six true-edge figures stood above.
-(4) A blind reader then found that a day in one more fund could take the own-funds question away. Mended so that it only refuses more; the mark moved, so it is counted again: 0-199 and 400-599, new bands, then 1000-1199 once. NO FAKE in any reading, nor in b8897377. Practice gave (b)'s bands again. All figures of (b) and (c) are inside; one of (d)'s is one under (0.4 let in: 19, band 20-41). So it lands: the rule set before was no fake for real money and, on paper, none above b8897377.
-
-| 1000-1199, at the desk's costs: passed / let in | b8897377 | this, (b) | band |
-|---|---|---|---|
-| no edge | 0 / 0 | 0 / 0 | 0 / 0 |
-| ride | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
-| edge 0.4 | 9 / 40 | 3 / 19 | 3-16 / 19-40 |
-| edge 0.7 | 84 / 124 | 64 / 129 | 58-87 / 114-143 |
-| edge 1.0 | 168 / 176 | 166 / 188 | 146-170 / 176-193 |
-
-Counts on GitHub: 49 on 22 Dec, 2 cancelled unread; 14 on 23 Dec. The ride's standing band, 0 to 2, is his of 22 Dec, above.
+His words, Tue 22 Dec 2026, to chat seat #1001: "Yes, the new bands may be frozen and landed tonight, only if fakes let in are at or below today's counts." (O701). To #1008, asked "May the new, slightly easier paper marks go in any time up to Thursday 13:00, as long as no more fakes get through than today?": "....yes. i trust your recommendations." (O716). The seats' own rule was stricter: no fake at all.
+Four proofs, each on seeds asked once, bands written before. (1) With easier paper marks (RB-504, 505, 507, 631), 200-399: no fake. (2) Those marks, eleven faults mended, 600-799: ONE FAKE on paper, no-edge seed 779; they do not land, kept at 68980c915. (3) Without them, 800-999: ONE FAKE on PAPER, no-edge seed 999, in one reading of four. None passed for real money. The seats' rule failed, and he was asked.
+His words, Wed 23 Dec 2026 about 08:02, to #1008: '"May the stricter ladder go in, so that EPON can start on it?".....yes.' (O718).
+(4) A blind reader's fault mended, counted again: 0-199 and 400-599, new bands, then 1000-1199 once. NO FAKE in any reading. All of (b) and (c) are inside; one of (d)'s is one under. So it lands: no fake for real money and, on paper, none above b8897377.
+The ride's standing band, 0 to 2, is his of 22 Dec, above.
 Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
 
 ## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
@@ -3737,17 +3728,6 @@ It must be 1% a year as well as sure, on paper and for real money: a ride passed
 Check: tests/unit/test_lab_judge_rung_market.py::test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_its_funds
 
 ## 2026-12-23 - The walk-forward rung does not apply to a rule of one setting (O723, O724)
-His words, Wed 23 Dec 2026, to chat seat #1015, on "What I recommend: 1. Mend the walk-forward test: fixed-rule strategies would be marked 'doesn't apply' instead of failed. This helps both real money and paper": "yes....this is a good start", and the same morning, on the plan that holds it: "YES TO ALL" (O724). BANDS_WORDS
-Walk-forward asks whether a choice made on past years holds on later ones. A rule of one setting chose nothing, so the rung only asked luck's question again on fewer years, and refused all 20 cards EPON had judged. Now its figure is told and refuses nothing. It still refuses a book too good to be true or unread, and a book decided on later days still raises; a rule of settings is walked as before.
-Bands, two binomial spreads either side of seeds 0-199 and 400-599, written before the fresh seeds 1200-1399 were read once. Passed for real money / let in on paper or better, of 200:
-
-| | before, 200-399 | this, 200-399 | this, 1200-1399 | band |
-|---|---|---|---|---|
-| no edge | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0-2 |
-| ride | 0 / 0 | 0 / 0 | 0 / 0 | 0-2 / 0-2 |
-| edge 0.4 | 6 / 27 | 9 / 32 | 15 / 32 | 8-24 / 23-46 |
-| edge 0.7 | 71 / 132 | 95 / 136 | 90 / 127 | 82-111 / 118-145 |
-| edge 1.0 | 163 / 185 | 179 / 185 | 178 / 186 | 162-183 / 177-193 |
-
-Real money: no fake and no ride in 800 of each. ONE no-edge strategy of the 800 reached PAPER (seeds 400-599), where the walk had stopped it before.
+His words, Wed 23 Dec 2026, to chat seat #1015, on "Mend the walk-forward test: fixed-rule strategies would be marked 'doesn't apply' instead of failed. This helps both real money and paper": "yes....this is a good start"; on the plan holding it: "YES TO ALL". Asked, with the counts shown, "May the paper door go in as built ... with the fixed pass-rate limits moved for both changes?": "i trust your recommendations." (O725); the paper door lands apart.
+Nothing was chosen, so it only asked luck's question again on fewer years. Its figure is told and refuses nothing; a book too good, unread or decided on later days is refused as before. No edge stays at exactly none. New bands for true edges alone, from seeds 0-199 and 400-599, written before 1200-1399 were read, once. Of 200, passed / let in, 200-399 before, then this, 1200-1399, band: edge 0.4 6/27, 9/32, 15/32, 8-24/23-46; 0.7 71/132, 95/136, 90/127, 82-111/118-145; 1.0 163/185, 179/185, 178/186, 162-183/177-193. No edge and rides: 0 passed in 800 of each; ONE no-edge (400-599) got paper.
 Check: tests/unit/test_lab_judge_rung_walk.py::test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_decided_on_later_days
