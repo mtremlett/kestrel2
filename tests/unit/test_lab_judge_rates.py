@@ -38,12 +38,12 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none": 0.0,
         "ride": 0.0,
     } and judge_rates.RATE_KINDS["ride"][1]
-    assert bands["none"] == ((0, 0), (18, 39)) and bands["ride"] == ((0, 2), (200, 200))
+    assert bands["none"] == ((0, 0), (6, 22)) and bands["ride"] == ((0, 2), (0, 2))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
     assert bands["edge-1.0"] == ((162, 183), (200, 200))
-    assert bands["edge-0.7"] == ((82, 111), (195, 200))
-    assert bands["edge-0.4"] == ((8, 24), (147, 171))
+    assert bands["edge-0.7"] == ((82, 111), (188, 199))
+    assert bands["edge-0.4"] == ((8, 24), (118, 145))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -59,7 +59,9 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
-    assert ride.verdict is Verdict.PAPER_TRIAL and ride.refused == ("market",)
+    assert ride.verdict is Verdict.REFUSED and ride.refused == (
+        "market",
+    )  #: O734: a ride is no trial
     monkeypatch.setattr(jb.RUNG_FILES["market"], "holdings", lambda *_: True)
     loose = judge_rates.one(("ride", 204))
     assert loose.verdict is Verdict.PASSED
@@ -86,7 +88,7 @@ def test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red() -> None:
     said = [_at_measured(job) for job in jobs]
     finals = {k: tuple(s for (n, _), s in zip(jobs, said, strict=True) if n == k) for k, _ in jobs}
     passed, trial = Final(Verdict.PASSED, (), 0.3), Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)
-    for got, kind, most in ((passed, "ride", 2), (passed, "none", 0), (trial, "none", 39)):
+    for got, kind, most in ((passed, "ride", 2), (passed, "none", 0), (trial, "none", 22)):
         no = Final(Verdict.REFUSED, ("luck",), None)
         for n in (most, most + 1):
             rest = finals[kind] if got is passed else (no,) * 200

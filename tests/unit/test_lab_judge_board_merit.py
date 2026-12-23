@@ -3,6 +3,7 @@ what the board's one answer makes of a figure between them; no rule's row hangs 
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
@@ -19,6 +20,7 @@ from lab import (
     judge,
     judge_catalogue,
     judge_counted,
+    judge_final,
     judge_results,
     judge_strategies,
     judge_tries,
@@ -76,6 +78,7 @@ def _holds(monkeypatch: pytest.MonkeyPatch, on: dict[str, int]) -> None:
 def _others(monkeypatch: pytest.MonkeyPatch, near: dict[str, float]) -> None:
     """Luck asked for real; every other rung says yes, but the walk or survival named in `near`,
     which says no at that figure, under its own mark of 3."""
+    monkeypatch.setattr(judge_final, "SAME", -math.inf)  #: holding is not asked here (O734)
     asked = jb._asked
 
     def ask(name: str, rung: judge.Rung, closes: object, days: object) -> bool:

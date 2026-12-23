@@ -57,8 +57,9 @@ from lab.judge_filed import accept as accept
 from lab.judge_filed import agree as agree
 from lab.judge_filed import filed as filed
 from lab.judge_filed import live as live
-from lab.judge_holdings import AT_MONTH_ENDS_TAIL, BOOK_PENCE, Holdings
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 from lab.judge_kept import Store
+from lab.judge_rung import BOOK_PENCE
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World

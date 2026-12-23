@@ -54,7 +54,7 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec, paper beats holding (O734): (PASSED, paper or better)
+OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O734): (PASSED, paper or better)
     "edge-1.0": (345, 400),
     "edge-0.7": (193, 387),
     "edge-0.4": (32, 263),
@@ -73,7 +73,7 @@ def band(count: float, of: int = PER_KIND) -> Band:
 
 RIDES: Band = (0, 2)  #: rides PASSED: his words of 22 Dec; on paper as counted, his 23 Dec (O725)
 BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
-BANDS["ride"] = (RIDES, BANDS["ride"][1])  #: no edge PASSES exactly never
+BANDS["ride"] = (RIDES, RIDES)  #: no ride beats holding itself (O734): on paper only if it passed
 
 
 def _lines(seed: int) -> NDArray[np.int64]:
