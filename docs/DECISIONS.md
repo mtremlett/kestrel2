@@ -3351,28 +3351,10 @@ day (chosen: money-thirds-backtest). Until it lands the backtest's day sells no 
 Check: tests/unit/test_rounds_restop.py::test_a_round_sells_a_third_of_a_desk_holding_at_1r_and_tells_a_refused_one
 
 ## 2026-12-05 - Git merges the append-only docs by union and commits LF; CR judged per line; unit shares measured, not split (chat 505 review, rows 11, 12, 16)
-Row 11, PRs DIRTY on two appends to DECISIONS: `.gitattributes` gives docs/DECISIONS.md and docs/SCOREBOARD.md git's own
-`merge=union`, so every merge keeps both sides, the train's local merge included; the runner's hand-written `batch.keep_both`
-can go. Never docs/PLAN.md: its boxes are edited in place, and a union keeps the old line beside the new. Shown outside the
-tree (%TEMP%\union-proof-505): two branches each appending a section merge clean; the same merge without the line conflicts.
-Row 12, CRLF in PLAN commits: `* text=auto eol=lf` makes git store LF whatever the editor wrote (a CRLF file added there read
-i/lf). A file committed CRLF stays so when edited, never a surprise whole-file rewrite; 14 still are (six under desk/, left
-while EPON runs; `git add --renormalize <path>` sets each to LF). The carriage-return ratchet counted files, so a CR line
-added to a file already CRLF passed; it now judges every tracked text file a line at a time, names file and line, and builds
-the byte from its code (pattern 1). Seen red: a CR line planted in PLAN.md's index ("docs/PLAN.md 0 on main, 1 now, lines
-[4]"); one more CR line in tests/unit/test_archive.py, which main's guard passed. The union guard, seen red with PLAN.md
-added and DECISIONS dropped, and with the LF line gone.
-Row 16, merges waiting on the slowest unit share (main: 115 to 220 s a share): the 29 Nov seconds were stale (the
-incidents' 101 s is 437 s, the ladder's 159 s 565 to 700), so shares summed 103 to 535 test-seconds; and xdist's `load`
-queue ran a 103 s, an 82 s and a 28 s test on one worker while three idled (share 4: 80% done in 14 s, 223 s in all).
-Built and run on GitHub (#3358, run 47522557035): a file heavier than a share's mean split into its tests, the table
-re-measured, `--dist worksteal`. Every share fell to 119-174 s, but `test_lab_variants.py`'s "every variant, quicker than 80
-s" read 80.1 s and went red. Why: `lab/ladder_pool.workers` sizes a pool to the machine's cores less two, so each ladder test
-inside a four-worker share starts two more processes (the slowest ladder test took 38 s beside other files, 91-127 s beside its own); spread
-across shares, they slow the timed tests beside them, which already read 34-70 s on main. Options: land it (a red test),
-widen its budget (loosening a test, never), keep pool tests apart by name (a special case, A2), or first size the pools
-to the cores the test run leaves free. That is lab/, held while EPON runs, so the split waits for it (RUNGS); landed
-now: each unit share prints every test over 1 s, so any main run re-measures the table with no draft.
+Row 11: `.gitattributes` gives docs/DECISIONS.md and docs/SCOREBOARD.md `merge=union`, so two appends never make a PR DIRTY;
+never docs/PLAN.md, whose boxes are edited in place. Row 12: `* text=auto eol=lf` stores LF whatever the editor wrote; the
+carriage-return ratchet judges every tracked text file a line at a time. Row 16: a heavy test file is split between unit
+shares and each share prints every test over 1 s; pool tests sized to the free cores wait for the lab/ pool (RUNGS).
 Check: tests/guards/test_ratchets.py::test_no_file_gains_a_line_with_a_carriage_return
 Check: tests/guards/test_ratchets.py::test_git_commits_lf_and_unions_only_the_append_only_docs
 
@@ -3732,3 +3714,7 @@ His words, Wed 23 Dec 2026, to chat seat #1015, on "1. Mend the walk-forward tes
 Never for a book too good or unread. O734, "yes.": paper must also beat holding (Sharpe). O738, "May I reset the paper limits (1), and ease the crash test (2)?": "yes to both"; one-share tickets, best ten by luck: "yes". Limits: no edge 0-0/6-22; ride 0-2/0-2; edge 0.4 8-24/118-145; 0.7 82-111/188-199; 1.0 162-183/200.
 Check: tests/unit/test_lab_judge_final.py::test_paper_is_shut_to_a_book_that_does_no_better_than_holding_its_own_lines
 Check: tests/unit/test_lab_judge_final.py::test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_every_rung
+
+## 2026-12-23 - The crash is read at the size it trades, and nothing is ever bought bigger (O738)
+His words, Wed 23 Dec 2026, asked to "ease the crash test" (judge each strategy at the bet size the desk would really trade): "yes to both"; and on "the desk can never trade a strategy bigger than the size it was judged at. Without that, this mend would be unsafe.": "yes. i agree." The 20% fall limit stays. This ends 13 Dec's "No smaller size rescues a crash failure". A ticket with no judged size is refused.
+Check: tests/unit/test_lab_judge_trial.py::test_no_order_of_a_strategy_is_ever_bigger_than_the_size_it_was_judged_at

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import told_figures
 
 from desk import bars
 from desk.lines import LINES
@@ -326,22 +327,22 @@ def test_the_answer_tells_the_worst_purged_fold_the_capacity_and_each_unseen_lin
     is told flat on two unseen lines by name; none unseen is said, a figure not made a fault."""
     line = next(x for x in LINES if x.symbol == "VUSA")
     flat = {f"FLAT{s}": planted_market(s, 0.0).closes for s in (11, 12)}
-    deep = judge_final.Shown(line, 10**9, flat)
+    deep = told_figures.Shown(line, 10**9, flat)
     steady = planted_market(3, 1.0)
-    answer, told = judge_final.answered(steady, [], 3, deep)
+    answer, told = told_figures.answered(steady, [], 3, deep)
     assert answer == judge_final.answer(steady, [], 3)
     assert told.worst_fold is not None and told.worst_fold > 0, told
     assert [(n, a) for n, a, _ in told.unseen] == [("FLAT11", Answer.FAIL), ("FLAT12", Answer.FAIL)]
     assert "FLAT11" in told.words and not told.faults, told
-    worst = judge_final.told(_one_stretch(3), deep).worst_fold
+    worst = told_figures.told(_one_stretch(3), deep).worst_fold
     assert worst is not None and worst < 0, worst
-    thin = judge_final.told(steady, deep._replace(volume=2_000, unseen={}))
+    thin = told_figures.told(steady, deep._replace(volume=2_000, unseen={}))
     assert told.capacity is not None and thin.capacity is not None
     assert thin.capacity < 50_000 < told.capacity, (thin.capacity, told.capacity)
     assert (
         f"{thin.capacity:,.0f} pounds" in thin.words and "no line it was never tuned" in thin.words
     )
-    none = judge_final.told(planted_market(3, 0.0), deep)
+    none = told_figures.told(planted_market(3, 0.0), deep)
     assert none.capacity is None and any(f.startswith("capacity:") for f in none.faults), none
 
 

@@ -83,8 +83,9 @@ def on_trial(data: Path) -> tuple[str, ...]:
     best = sorted(trial, key=lambda n: -float(trial[n]["rungs"][judge_final.LUCK][1] or 0.0))
     years = last_years(data)
     sealed = set(_said(data, judge_final.Verdict.PASSED)) - set(passed(data))
-    told = (*best[:MOST_TRIALS], *sorted(sealed))
-    return tuple(name for name in told if not years.get(name, "").startswith(YEAR_REFUSED))
+    open_ = [n for n in best if not years.get(n, "").startswith(YEAR_REFUSED)][:MOST_TRIALS]
+    seen = [n for n in sorted(sealed) if not years.get(n, "").startswith(YEAR_REFUSED)]
+    return (*open_, *seen)
 
 
 def _opening(data: Path, strategy: str) -> Path:
