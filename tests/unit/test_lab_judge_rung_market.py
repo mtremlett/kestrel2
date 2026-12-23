@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from lab import judge_rung_market, judge_strategies
+from lab import judge_book, judge_rung_market, judge_strategies
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import MARKET_MARKS, holdings, left
+from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS, holdings, left
 from lab.judge_rung_survival import MIN_GAIN
 from lab.worlds import YEAR
 
@@ -143,3 +143,36 @@ def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_
         )
     judge_strategies.REGISTERED.clear()
     assert said["early"][2] == 20 and said["late"][0] and not said["early"][0], said
+
+
+class _Book:
+    """A book given by its days alone, beside one fund and cash: what `left` reads of a strategy."""
+
+    warm = 2
+
+    def __init__(self, closes: NDArray[np.int64], returns: NDArray[np.float64]) -> None:
+        self.closes, self.returns = closes, returns
+
+    def held(self) -> NDArray[np.int64]:
+        held = np.zeros(self.closes.shape, dtype=np.int64)
+        held[:, 0] = 5_000
+        return held
+
+    def own_book(self) -> tuple[judge_book.Book, int]:
+        return judge_book.Book(tuple([1] * len(self.returns)), self.returns), 1
+
+
+def test_a_ride_sure_but_tiny_is_refused_on_its_computed_gain_and_a_real_gain_stands() -> None:
+    """Half the shares with 0.16% a year beside them and next to no swing of its own, as the
+    surest of 200 planted rides had (seed 185): far over the mark by its errors, worth nothing."""
+    rng = np.random.default_rng(185)
+    moves = np.column_stack([rng.normal(0.0003, 0.01, DAYS), np.zeros(DAYS)])
+    closes = np.rint(1_000_000 * np.cumprod(1 + moves, axis=0)).astype(np.int64)
+    over = np.r_[0.0, closes[1:, 0] / closes[:-1, 0] - 1]
+    quiet = rng.normal(0.0, 0.00001, DAYS)
+    for a_year, stands in ((0.0016, False), (0.02, True)):
+        book = _Book(closes, 0.5 * over + quiet + a_year / YEAR)
+        got = left(book)  # type: ignore[arg-type]
+        assert got is not None and got[0] > BATCH_MARK, got
+        assert got[1] == pytest.approx(a_year, abs=0.0005)
+        assert holdings(book, dict(MARKET_MARKS)) is stands, a_year  # type: ignore[arg-type]

@@ -21,7 +21,9 @@ from lab import (
     judge_crash,
     judge_final,
     judge_luck,
+    judge_rates,
     judge_results,
+    judge_strategies,
     judge_trial,
     ladder,
     universe,
@@ -308,9 +310,10 @@ def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
 
 
 def test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder() -> None:
-    """His O742's one condition, asked of the ladder itself: forty books of no edge and forty that
-    only ride the market, each through every rung that answers."""
-    for seed in range(40):
-        assert judge_final.answer_on_one_market(seed, 0.0).verdict is not Verdict.PASSED, seed
-        ride = judge_final.riding(seed)
-        assert judge_final.answer(ride, [], seed).verdict is not Verdict.PASSED, seed
+    """His O742's one condition, asked by the board's own path, the one a real strategy takes (the
+    joint take-off and every rung): books of no edge and books that only ride the market."""
+    for kind in ("none", "ride"):
+        for seed in range(8):
+            got = judge_rates.answered(kind, seed)
+            assert got.final is not None and got.final.verdict is not Verdict.PASSED, (kind, seed)
+    judge_strategies.REGISTERED.clear()
