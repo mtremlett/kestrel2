@@ -174,7 +174,9 @@ def card_buys(name: str, own: Own, root: Path, fx: Decimal) -> tuple[orders.Orde
     made, paper = [], {"tier": "paper trial", "label": judge_bench.BENCH_LABEL}
     for fund, bar, part in own.parts:
         buy = Decision(name.replace("-", " "), fund.symbol, bar.day, Action.BUY)
-        order = orders.size(buy, fund, bar.close, fx, _room(part * FULL, 1.0), {})  #: the part is the judged size already
+        order = orders.size(
+            buy, fund, bar.close, fx, _room(part * FULL, 1.0), {}
+        )  #: the part is the judged size already
         made.append(order if own.whole else replace(order, quantity=TRIAL_SHARES))
     for order, (_, _, part) in zip(made, own.parts, strict=True):
         said = {"fill": own.fill, "part": str(part)}
