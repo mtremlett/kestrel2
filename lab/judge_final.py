@@ -124,12 +124,13 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
 
 
 def _gains(said: Mapping[str, Said]) -> bool:
-    """THE PAPER DOOR: the costs rung passed it, and luck did not stop it as too good to be true or
-    unread: refused with no figure, or with one at its mark or over."""
+    """THE PAPER DOOR: costs passed it, survival names a size to trade it at, and neither luck nor
+    the walk refused it for a fault: a book unread (no figure) or too good (at its mark or over)."""
     if LUCK not in said or PAID not in said or not said[PAID].passed:
         return False
-    luck = said[LUCK]
-    return luck.passed or (luck.figure is not None and luck.figure < (luck.mark or 0.0))
+    asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
+    faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
+    return not faults and (SURVIVAL not in said or said[SURVIVAL].size is not None)
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -298,8 +299,8 @@ def answer(
 ) -> Final:
     """The whole ladder's one answer for a strategy's own book: luck and survival beside every rung
     of `STRATEGY_RUNGS`, the crash read at the size survival names (none named: none traded). A book
-    luck cannot read, or stops as too good, is refused there alone; one real money is shut to for
-    certain names that rung and costs alone. The luck mark rises with `tries`, rules searched."""
+    luck cannot read, or stops as too good, is refused there alone, as is one luck or the market
+    refuses and costs too. The luck mark rises with `tries`, rules searched."""
     book, trades = strategy.book, _trades(strategy)
     marks = dict(judge_rung_luck.LUCK.marks)
     marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
@@ -309,11 +310,9 @@ def answer(
     luck = Said(judge_rung_luck.stands(book, trades, marks), figure, marks["mark"])
     if figure is None:  #: too good, or unread: neither door opens
         return Final(Verdict.REFUSED, (LUCK,), None)
-    paid = costs_of(strategy)
-    if figure < TRIAL_FLOOR or not market_of(strategy).passed:  #: real money is shut for certain:
-        shut = LUCK if figure < TRIAL_FLOOR else MARKET  #: costs alone decide paper, the rest names
-        named = (shut,) if paid.passed else (shut, PAID)
-        return Final(Verdict.PAPER_TRIAL if paid.passed else Verdict.REFUSED, named, None)
+    shut = LUCK if figure < TRIAL_FLOOR else "" if market_of(strategy).passed else MARKET
+    if shut and not costs_of(strategy).passed:  #: neither door can open: the rest only adds names
+        return Final(Verdict.REFUSED, (shut, PAID), None)
     kept = judge_rung_survival.read(book, seed, trades * judge_survival.YEAR / len(book.returns))
     survival = Said(kept.passes, kept.figure, kept.mark, kept.size)
     said = asked(strategy, crashes, kept.size or 0.0)

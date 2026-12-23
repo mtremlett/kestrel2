@@ -59,7 +59,7 @@ def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_run
     two = final(NAMES, _all(luck=Said(False, 2.5, 3.16), years=Said(False)))
     assert two == (Verdict.PAPER_TRIAL, ("luck", "years"), 0.25)
     none = final(NAMES, _all(survival=Said(False)))
-    assert none == (Verdict.PAPER_TRIAL, ("survival",), None)  #: with no size it is never traded
+    assert none == (Verdict.REFUSED, ("survival",), None)  #: no size to trade it at
     silent = _all()
     del silent["years"]
     with pytest.raises(Silent, match="years"):
@@ -168,7 +168,7 @@ def test_a_book_only_luck_refuses_at_a_figure_from_two_to_its_mark_is_given_the_
         assert final(names, said) == (Verdict.PAPER_TRIAL, ("luck",), 0.25)
     for other in judge_final.STRATEGY_RUNGS:
         said = {**base, "luck": Said(False, 2.5, 3.16), other: Said(False)}
-        door = Verdict.REFUSED if other == "costs" else Verdict.PAPER_TRIAL
+        door = Verdict.REFUSED if other in ("costs", "walk") else Verdict.PAPER_TRIAL
         assert final(names, said) == (door, ("luck", other), 0.25)
     under = final(names, {**base, "luck": Said(False, 1.99, 3.16)})
     assert under.verdict is Verdict.PAPER_TRIAL and under.refused == ("luck",)
@@ -194,7 +194,8 @@ def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_p
     assert final(names, both) == (Verdict.PAPER_TRIAL, ("luck", walk), 0.25)
     for weak in (Said(False, 1.99, 3.16), Said(False)):
         got = final(names, {**base, walk: weak})
-        assert got.verdict is Verdict.PAPER_TRIAL and got.refused == (walk,)
+        door = Verdict.PAPER_TRIAL if weak.figure else Verdict.REFUSED  #: unread is a fault
+        assert got.verdict is door and got.refused == (walk,)
     market = {**base, walk: Said(False, 2.5, 3.16), judge_final.MARKET: Said(False)}
     assert final(names, market).verdict is Verdict.PAPER_TRIAL
     assert final(names, market | {"costs": Said(False)}).verdict is Verdict.REFUSED
@@ -223,9 +224,9 @@ def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_giv
         assert seed != 32 or (2 <= read.figure < read.mark and both.size == read.size)
     names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
     base = {n: Said(True) for n in names}
-    for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
+    for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 0.1, 3.2, 0.1), Said(False)):
         got = final(names, {**base, "survival": weak})
-        assert got.verdict is trial, "it gains after costs"
+        assert got.verdict is (trial if weak.size else Verdict.REFUSED), "a trial needs a size"
         assert got.refused == ("survival",)
     flat = [judge_final.answer_on_one_market(s, 0.0) for s in range(200)]
     assert not any(got.verdict is Verdict.PASSED for got in flat)
@@ -348,10 +349,14 @@ def test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_ever
     """TWO DOORS (O723, O725, his 23 Dec): a trial loses no money. Real money is as strict as it
     was; a book too good to be true, or with no figure of luck, is a fault and enters neither."""
     no = Said(False, 0.1, 3.16)
-    weak = _all(luck=no, survival=no, market=Said(False), walk=Said(False))
+    weak = _all(luck=no, survival=no._replace(size=0.1), market=Said(False), walk=no)
     got = final(weak, weak)
     assert got.verdict is Verdict.PAPER_TRIAL and set(got.refused) >= {"luck", "survival", "market"}
-    for shut in ({"costs": Said(False)}, {"luck": Said(False, None, 3.16)}):
+    for shut in (
+        {"costs": Said(False)},
+        {"survival": no},
+        *({n: Said(False, figure, 3.16)} for n in ("luck", "walk") for figure in (None, 3.16, 9.0)),
+    ):
         assert final(weak, weak | shut).verdict is Verdict.REFUSED, shut
     every = _all()
     assert final(every, every).verdict is Verdict.PASSED

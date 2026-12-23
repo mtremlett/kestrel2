@@ -20,7 +20,7 @@ def _at_measured(job: tuple[str, int]) -> Final:
     if i < passed:
         return Final(Verdict.PASSED, (), 0.3)
     if i < better:
-        return Final(Verdict.PAPER_TRIAL, ("walk",), 0.3)
+        return Final(Verdict.PAPER_TRIAL, ("market",), 0.3)
     return Final(Verdict.REFUSED, ("luck",), None)
 
 
@@ -55,7 +55,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert {s for _, s in seen} == set(range(200, 400)) and judge_rates.missed(finals) == []
     told = list(judge_rates.tell(finals))
     assert told[0] == (
-        "edge-1.0: passed 172, paper trial 28, refused 0 of 200; " "refusals by rung: walk 28"
+        "edge-1.0: passed 172, paper trial 28, refused 0 of 200; " "refusals by rung: market 28"
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
@@ -68,7 +68,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert named.startswith("none misses its bands: passed 1 (frozen 0-0), trial or better ")
     finals["ride"] = (loose,) * 3 + finals["ride"][3:]
     #: a size short of its band names the rung that refused it most; a short count is a miss
-    finals["edge-0.4"] = tuple(Final(Verdict.REFUSED, ("walk",), None) for _ in range(200))
+    finals["edge-0.4"] = tuple(Final(Verdict.REFUSED, ("market",), None) for _ in range(200))
     finals["none"] = finals["none"][:199]
     assert [m.split(" misses")[0] for m in judge_rates.missed(finals)] == [
         "edge-0.4",
@@ -76,7 +76,7 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "ride",
     ]
     assert "passed 0 (frozen 8-24)" in judge_rates.missed(finals)[0]
-    assert judge_rates.missed(finals)[0].endswith("refused most by walk")
+    assert judge_rates.missed(finals)[0].endswith("refused most by market")
 
 
 def test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red() -> None:
