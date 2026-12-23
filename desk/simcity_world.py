@@ -7,7 +7,6 @@ from __future__ import annotations
 import random
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
-from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -201,8 +200,11 @@ def put_right(life: _Life, on: date) -> tuple[str, ...]:
     root, wire, door = life.desk, _Wire(life), paper.Door(paper.DESK)
     at, lines, held = datetime.combine(on, time(7), UTC), tuple(life.market), book.positions(root)
     life.census.now(None)  #: the live desk's daily rehearsal of the switch: no scenario's
-    with suppress(kill.Failed):  #: a switch that broke its drill: undrilled, recover does nothing
+    try:
         _ = kill.drilled(root, on) or kill.drill(root, at)
+    except kill.Failed as broke:  #: undrilled, the live desk does nothing that day, and says so
+        _note(root, at, RECOVERED, f"nothing put right: {broke}")
+        return (f"nothing put right: {broke}",)
     life.census.now(life.caused[-1])
     own = book.owners(root)
     if not clearance.differences(wire.account(), wire.listed, held, lines, door, owners=own):
