@@ -336,7 +336,7 @@ def test_the_kept_crash_and_stress_figures_read_a_rows_whole_history_as_their_ru
 
 def test_the_one_no_edge_market_a_scaled_walk_let_in_never_passes_for_real_money() -> None:
     """Seed 575, through the board's own hands: luck 2.43 and market 2.21 under their marks. With
-    the walk not asked of a fixed rule, luck still keeps it from real money."""
+    the walk not asked of a fixed rule, the market rung keeps it from real money."""
     got = judge_rates.answered("none", 575)
     judge_strategies.REGISTERED.clear()
     assert got.final is not None and "market" in got.final.refused

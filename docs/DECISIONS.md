@@ -3720,6 +3720,6 @@ His words, Wed 23 Dec 2026, asked to "ease the crash test" (judge each strategy 
 Check: tests/unit/test_lab_judge_trial.py::test_no_order_of_a_strategy_is_ever_bigger_than_the_size_it_was_judged_at
 
 ## 2026-12-23 - One proof: the gain after SPY and every fund held; luck, chance and years are labels (O742)
-His words, Wed 23 Dec 2026 14:47, to chat seat #1015, which had said it would bring a yes or no before real money got easier: "remember to stop asking me to approve. i trust your recommendations. auto approve is on." Built from registers/ladder-root-2026-12-23.md: market asks one joint question at 2.97 (the 33 cards filed); an untested crash is a label; real money starts at a quarter of the judged size. Condition: no-skill and market-riding books pass real money 0.
+His words, Wed 23 Dec 2026 14:47, to chat seat #1015, which had said it would bring a yes or no before real money got easier: "remember to stop asking me to approve. i trust your recommendations. auto approve is on." Built from registers/ladder-root-2026-12-23.md: market asks one joint question at 2.97 (the 33 cards filed); survival sizes and no longer votes; an untested crash is a label; real money starts at a quarter of the judged size. Condition: no-skill and market-riding books pass real money 0.
 Check: tests/unit/test_lab_judge_rung_market.py::test_one_joint_take_off_refuses_any_fixed_mix_and_passes_a_timer_with_a_gain_of_its_own
 

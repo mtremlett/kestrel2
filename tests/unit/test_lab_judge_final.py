@@ -292,3 +292,9 @@ def test_paper_is_shut_to_a_book_that_does_no_better_than_holding_its_own_lines(
         assert final(said, said).verdict is door
     ride = judge_final.costs_of(judge_final.riding(185))
     assert ride.figure is not None and ride.mark is not None and ride.figure <= ride.mark
+
+
+def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
+    nan = float("nan")
+    for over in ({"luck": Said(False, nan, 3.16)}, {"survival": Said(False, size=nan)}):
+        assert final(NAMES, _all(**over)).verdict is Verdict.REFUSED, over

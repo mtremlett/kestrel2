@@ -10,6 +10,7 @@ line's answer, each the old rung's own reading of the strategy's trips. No mark 
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
@@ -108,9 +109,12 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     if silent:
         raise Silent(f"no answer from rung(s) {silent}: a rung that stands must answer")
     size = said[SURVIVAL].size if SURVIVAL in said else None
+    size = size if size is not None and math.isfinite(size) else None
     luck = said.get(LUCK)  #: unread (no figure) or too good (refused at its mark or over): a veto
     unread = luck is not None and (
-        luck.figure is None or (not luck.passed and luck.figure >= (luck.mark or 0.0))
+        luck.figure is None
+        or not math.isfinite(luck.figure)  #: no number is no reading
+        or (not luck.passed and luck.figure >= (luck.mark or 0.0))
     )
     refused = tuple(
         n
@@ -161,8 +165,11 @@ def _gains(said: Mapping[str, Said]) -> bool:
     if own is None or hold is None or not own - hold > SAME:  #: a tie, or no number, is shut
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
-    faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
-    return not faults and SURVIVAL in said and bool(said[SURVIVAL].size)
+    faults = [
+        s for s in asked_ if s.figure is None or not s.figure < (s.mark or 0.0)
+    ]  #: nor no number
+    size = said[SURVIVAL].size if SURVIVAL in said else None
+    return not faults and bool(size) and math.isfinite(size or 0.0)
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -323,7 +330,8 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
     book = replace(strategy.book, equity=tuple(scaled))
     got = judge_rung_crash.read(book, cap, crashes)
-    return Said(got is not judge_rung_crash.Verdict.FAILED)  #: untested is a label (O742)
+    v = judge_rung_crash.Verdict
+    return Said(got in (v.SURVIVED, v.UNTESTED))  #: untested is a label (O742), named on the row
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:

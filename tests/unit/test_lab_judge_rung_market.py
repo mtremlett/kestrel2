@@ -5,11 +5,13 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
-from lab import judge_strategies
+from lab import judge_rung_market, judge_strategies
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import MARKET_MARKS, holdings
+from lab.judge_rung_market import MARKET_MARKS, holdings, left
+from lab.judge_rung_survival import MIN_GAIN
 from lab.worlds import YEAR
 
 DAYS = 2500
@@ -80,4 +82,54 @@ def test_one_joint_take_off_refuses_any_fixed_mix_and_passes_a_timer_with_a_gain
     for name, weights, passes in (("a mix", mix, False), ("a timer", timer, True)):
         judge_strategies.register(name, closes, weights, warm=1)
         assert holdings(Holdings(name, closes, days), marks) is passes, name
+    judge_strategies.REGISTERED.clear()
+
+
+def test_a_sure_leftover_under_the_yearly_floor_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second leg (seed 185): errors far over the mark, the gain a year a hair under."""
+    for gain, passes in ((MIN_GAIN - 1e-6, False), (MIN_GAIN, True)):
+        monkeypatch.setattr(judge_rung_market, "left", lambda _, g=gain: (9.0, g))
+        assert holdings(None, dict(MARKET_MARKS)) is passes  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("rise", [0.3, -0.3])
+def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_it_was(
+    rise: float,
+) -> None:
+    """A warm-up year in which the funds rose or fell 30%: the same figures to the last digit."""
+    n, warm = 2000, YEAR + 1
+    rng = np.random.default_rng(7)
+    moves = np.column_stack([rng.normal(0.0004, 0.01, (n, 3)), np.zeros(n)])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    other = closes.copy()
+    ramp = np.exp(np.linspace(0, np.log(1 + rise), warm - 1))[:, None]
+    other[: warm - 1, :-1] = np.rint(closes[: warm - 1, :-1] / ramp[::-1])
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[warm - 1 :, 0] = 9_000
+    asked[warm - 1 :: 2, 1] = 500
+    days = tuple(date(2000, 1, 3) + timedelta(i) for i in range(n))
+    told = []
+    for grid in (closes, other):
+        judge_strategies.register("late", grid, asked, warm=warm)
+        told.append(left(Holdings("late", grid, days)))
+    judge_strategies.REGISTERED.clear()
+    assert told[0] == told[1] and told[0] is not None
+
+
+def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_days_too() -> None:
+    """A twenty-day rule: the first year it trades is its own, loss and all."""
+    n = 2000
+    noise = np.random.default_rng(3).normal(0, 0.004, n)
+    noise[21:YEAR] -= noise[21:YEAR].mean() + 0.005
+    noise[YEAR:] += 0.0008 - noise[YEAR:].mean()
+    market = np.random.default_rng(4).normal(0.0003, 0.01, n)
+    moves = np.column_stack([market, noise, np.zeros(n)])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[20:, 1] = 9_000
+    judge_strategies.register("early", closes, asked)
+    h = Holdings("early", closes, tuple(date(2000, 1, 3) + timedelta(i) for i in range(n)))
+    got = left(h)
+    assert h.warm > 250 and judge_rung_market.judged_days(h).start == 20
+    assert got is not None and not holdings(h, dict(MARKET_MARKS)), got
     judge_strategies.REGISTERED.clear()
