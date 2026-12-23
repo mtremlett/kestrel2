@@ -131,6 +131,7 @@ def costs_said(
     held: judge_walk.Grid,
     returns: NDArray[np.float64],
     cash_line: bool = False,
+    capital: int = PLANTED_CAPITAL,  #: the book's own: whole shares differ on any other sum
 ) -> Said:
     """The costs rung's answer, and beside it the two figures the paper door reads: the book's
     Sharpe (its figure) and that of holding the lines it ever holds, in equal parts every day (its
@@ -143,7 +144,7 @@ def costs_said(
     first = int((held[:, lines] > 0).any(axis=1).argmax())
     weights = np.zeros_like(held)
     weights[first:, lines] = judge_book.TAKEN // int(lines.sum())
-    book = judge_book.run(closes, weights, PLANTED_CAPITAL, judge_book.Costs())
+    book = judge_book.run(closes, weights, capital, judge_book.Costs())
     kept = book.returns.copy()
     if cash_line:  #: as `own_book` pays it: the cash fund's gain off the part a book uses
         within = (np.array(book.held) * closes).sum(axis=1) / np.array(book.equity)

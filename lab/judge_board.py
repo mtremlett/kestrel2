@@ -57,7 +57,7 @@ from lab.judge_filed import accept as accept
 from lab.judge_filed import agree as agree
 from lab.judge_filed import filed as filed
 from lab.judge_filed import live as live
-from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL, BOOK_PENCE, Holdings
 from lab.judge_kept import Store
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
@@ -619,7 +619,7 @@ def _said(
     if rung.name == judge_final.PAID:
         h = Holdings(name, closes, days)
         returns = h.own_book()[0].returns
-        return judge_final.costs_said(answer, closes, h.held(), returns, cash_line=True)
+        return judge_final.costs_said(answer, closes, h.held(), returns, True, BOOK_PENCE)
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, days).own_book()
