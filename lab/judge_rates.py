@@ -54,10 +54,10 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O738): (PASSED, paper or better)
-    "edge-1.0": (358, 400),
-    "edge-0.7": (200, 387),
-    "edge-0.4": (34, 263),
+OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O742): (PASSED, paper or better)
+    "edge-1.0": (359, 400),
+    "edge-0.7": (178, 387),
+    "edge-0.4": (25, 263),
     "none": (0, 28),
     "ride": (0, 0),
 }
