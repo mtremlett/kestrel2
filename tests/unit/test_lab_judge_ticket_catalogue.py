@@ -136,7 +136,7 @@ def test_a_catalogue_rule_the_board_passes_gets_its_paper_ticket_in_a_fresh_proc
     door = history_bars.reader(planted)
     twins = [list(door(replace(f, symbol=f.symbol + TAG))) for f in jb.funds()]
     held = judge_catalogue.decided(EDGE, twins)[-1]
-    room = orders.Settings(CAPITAL * (FULL // 9) / FULL, holdings=1)
+    room = orders.Settings(CAPITAL * (FULL // 9) / FULL / 4, holdings=1)
     want = {}
     for fund, weight in zip(jb.funds(), held, strict=True):
         if weight:

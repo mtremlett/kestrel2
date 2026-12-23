@@ -513,11 +513,12 @@ def test_a_strategy_the_final_judge_put_on_trial_is_named_for_the_small_paper_li
         "costs": judge_final.Said(True, 1.0, 0.5),
         "luck": judge_final.Said(False, 2.5, 3.16),
         "survival": judge_final.Said(True, size=0.5),
+        "walk": judge_final.Said(False, 2.4, 3.16),
     }
     got = judge_final.final(near, near)
     assert got.verdict is judge_final.Verdict.PAPER_TRIAL
     judge_final.record(tmp_path, "dual momentum", got, near, at)
-    far = {"luck": judge_final.Said(False, 1.0, 3.16)}
+    far = {"luck": judge_final.Said(False, 1.0, 3.16), "costs": judge_final.Said(False)}
     judge_final.record(tmp_path, "trend blend", judge_final.final(far, far), far, at)
     plan = "{{{}: {}; declared: 2026-12-13; fall: 100; losers: 5}}"
     (one,) = promotion.on_trial(plan.format("incubate", "dual momentum"), tmp_path)

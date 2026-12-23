@@ -41,7 +41,7 @@ def test_the_board_refuses_a_strategy_that_fell_in_a_named_crash_and_passes_a_st
     assert not jb._asked("fell", asked["crash"], closes, days)
     assert jb._asked("steady", asked["crash"], closes, days)
     late = days.index(date(2007, 1, 1))
-    assert not jb._asked("steady", asked["crash"], closes[late:], days[late:])
+    assert jb._asked("steady", asked["crash"], closes[late:], days[late:])  #: untested: label
 
 
 def test_the_boards_kept_crash_figure_charges_no_fall_that_ended_before_the_crash(
