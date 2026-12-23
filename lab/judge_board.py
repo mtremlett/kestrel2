@@ -732,7 +732,8 @@ def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: obje
     h = Holdings(name, closes, days)
     book, named = judge_board_crash.traded(h), judge_board_crash.named(h.whole.days, h.whole.warm)
     rung = EVERY_FILE["crash"]
-    return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
+    #: untested is a label, no refusal: a card younger than the crashes could never pass (O742)
+    return bool(rung.read(book, judge.CAPITAL, named) is not rung.Verdict.FAILED)
 
 
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]

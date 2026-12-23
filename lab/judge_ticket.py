@@ -35,6 +35,7 @@ from lab.judge_strategies import THE_FOUR, Grid
 
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
 NO_GO_WITHIN = 40  #: a pre-flight line's head: its day, then its answer
+START_PART = Decimal("0.25")  #: real money starts at a quarter of the judged size (O742)
 TRIAL_SHARES = 1  #: a paper trial's buy, whatever the desk's own size would be
 
 
@@ -148,7 +149,7 @@ def make(
             fund,
             bar.close,
             fx,
-            _room(int(weight), size),
+            _room(int(weight), size * float(START_PART) if passed else size),
             {},
         )
         for fund, bar, weight in zip(funds, last, held, strict=True)

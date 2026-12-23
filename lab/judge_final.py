@@ -51,6 +51,11 @@ from lab.worlds import SWING, YEAR, World
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck figure under which a planted book cannot pass: the rest is not asked
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
+LABELS = (
+    "luck",
+    "chance",
+    "years",
+)  #: told, and vote no more (his 23 Dec, O742); survival only sizes
 PAID = "costs"  #: the costs rung, the one the paper door asks
 SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
@@ -102,8 +107,13 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     silent = [n for n in names if n not in said]
     if silent:
         raise Silent(f"no answer from rung(s) {silent}: a rung that stands must answer")
-    refused = tuple(n for n in names if not said[n].passed)
     size = said[SURVIVAL].size if SURVIVAL in said else None
+    unread = LUCK in said and said[LUCK].figure is None  #: unread, or too good to be true
+    refused = tuple(
+        n
+        for n in names
+        if (n == LUCK and unread) or not (said[n].passed or n in LABELS or (n == SURVIVAL and size))
+    )
     if not refused:
         return Final(Verdict.PASSED, (), size)
     return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
@@ -257,7 +267,7 @@ def market_of(strategy: PlantedMarket) -> Said:
     c = strategy.closes[:, 0].astype(np.float64)
     r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
     got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
-    return Said(judge_rung_market.apart(got, dict(judge_rung_market.MARKET_MARKS)))
+    return Said(judge_rung_market.apart(got, {"left": judge_rung_market.BATCH_MARK}))
 
 
 def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
@@ -310,7 +320,7 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
     book = replace(strategy.book, equity=tuple(scaled))
     got = judge_rung_crash.read(book, cap, crashes)
-    return Said(got is judge_rung_crash.Verdict.SURVIVED)
+    return Said(got is not judge_rung_crash.Verdict.FAILED)  #: untested is a label (O742)
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:
