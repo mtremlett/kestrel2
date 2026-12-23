@@ -6,6 +6,7 @@ own markets of settings; a strategy's holdings are walked at its one setting, wh
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -113,11 +114,19 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
     return figure, marks["mark"]
 
 
+def chosen(name: str) -> bool:
+    """Whether a rule's setting was picked on past years: a variant ("rule[length=15]"), or a
+    search's own rule (`search_door.RULE_FILE`)."""
+    found = Path(__file__).with_name(f"search_rule_{name.replace(' ', '_')}.py").exists()
+    return "[" in name or found
+
+
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """NOT APPLICABLE to a strategy's holdings (O723): they are of one setting, however many were
-    tried elsewhere (luck counts those), so nothing was chosen here. The figure is told and refuses
-    nothing; a book too good, unread or too short is refused, one decided on later days raises."""
-    return read(h, marks)[0] is not None
+    """A rule whose setting was chosen is asked its years not chosen on, joined, at the mark. To a
+    fixed rule the walk does NOT APPLY (O723): its figure refuses nothing. Either is refused a book
+    too good, unread or too short, and one decided on later days raises."""
+    figure, mark = read(h, marks)
+    return figure is not None and (figure >= mark or not chosen(h.name))
 
 
 def placed() -> Placed:

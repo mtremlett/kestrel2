@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -46,10 +47,17 @@ def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_deci
     """O723, his 23 Dec: such a rule chose nothing on past years, so there is no choice to try on
     later ones. Its figure is told, under any mark, and refuses nothing. What is a fault in the
     book, not a weak rule, is refused as before, and a rule of settings is still walked."""
-    h, mark = SimpleNamespace(closes=np.ones((20 * YEAR, 1))), {"mark": 3.16}
+    h, mark = SimpleNamespace(name="g2067"), {"mark": 3.16}
     for figure, passes in ((-1.0, True), (0.4, True), (3.2, True), (None, False)):
         monkeypatch.setattr(judge_rung_walk, "read", lambda *_, f=figure: (f, 3.16))
         assert judge_rung_walk.holdings(cast("Any", h), mark) is passes, figure
+
+    winner = min(p.stem for p in Path(judge_rung_walk.__file__).parent.glob("search_rule_*.py"))
+    for name in ("bollinger_pullback[length=15]", winner[len("search_rule_") :].replace("_", " ")):
+        picked = SimpleNamespace(name=name)
+        for figure, passes in ((0.4, False), (3.15, False), (3.16, True), (None, False)):
+            monkeypatch.setattr(judge_rung_walk, "read", lambda *_, f=figure: (f, 3.16))
+            assert judge_rung_walk.holdings(cast("Any", picked), mark) is passes, (name, figure)
 
     def later(*_: object) -> None:
         raise ValueError("decided on later days")
