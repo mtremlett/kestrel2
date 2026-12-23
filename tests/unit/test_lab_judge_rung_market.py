@@ -5,35 +5,16 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
-from lab import judge_book, judge_strategies
+from lab import judge_book, judge_rung_market, judge_strategies
 from lab.judge_holdings import Holdings
-from lab.judge_rung_market import MARKET_MARKS, holdings, past_own, stands_holdings
+from lab.judge_rung_market import BATCH_MARK, MARKET_MARKS, holdings, left
+from lab.judge_rung_survival import MIN_GAIN
+from lab.worlds import YEAR
 
 DAYS = 2500
-
-
-def _asked(edge: float) -> bool:
-    """Ten funds rising together and a cash fund; a book half in the ten held equally, half in
-    cash, with a day of its own beside; the rung asked of the book on the funds' closes."""
-    rng = np.random.default_rng(417)
-    common = rng.normal(0.0006, 0.009, DAYS)
-    funds = [common + rng.normal(0.0, 0.004, DAYS) for _ in range(10)]
-    moves = np.stack([*funds, np.zeros(DAYS)])
-    closes = np.round(1_000_000 * np.exp(np.cumsum(np.log1p(moves), axis=1))).astype(np.int64)
-    over = closes[:, 1:] / closes[:, :-1] - 1
-    book = 0.5 * over.mean(axis=0) + rng.normal(edge, 0.003, DAYS - 1)
-    return stands_holdings(judge_book.Book((), np.r_[0.0, book]), closes.T, dict(MARKET_MARKS))
-
-
-def test_a_half_risk_edge_passes_the_market_rung_and_a_plain_half_holder_does_not() -> None:
-    """In a market rising every year, a book half in the funds held equally and half in cash,
-    with a true edge of its own, is refused today only because the funds held at full size rise
-    faster than its edge; held at the book's own risk what is left is its edge, and it passes.
-    A half holder with no edge of its own is refused either way."""
-    assert _asked(0.0003)
-    assert not _asked(0.0)
 
 
 def _funds(*rises: float) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
@@ -43,85 +24,6 @@ def _funds(*rises: float) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
     moves = np.stack([*(rng.normal(r, 0.01, DAYS) for r in rises), np.zeros(DAYS)], axis=1)
     closes = np.round(1_000_000 * np.cumprod(1 + moves, axis=0)).astype(np.int64)
     return closes[1:] / closes[:-1] - 1, closes
-
-
-def _own(days: NDArray[np.float64], closes: NDArray[np.int64], traded: list[int]) -> bool:
-    """The rung's own-funds answer for a book of these days that held these funds."""
-    held = np.zeros(closes.shape, dtype=np.int64)
-    held[:, traded] = 10_000 // len(traded)
-    book = judge_book.Book((), np.r_[0.0, days])
-    return past_own(book, held, closes, dict(MARKET_MARKS))
-
-
-def test_one_fund_is_read_past_its_own_share_and_the_market_stays_the_market_untraded() -> None:
-    """Gold rising each year while US shares go nowhere. Holding gold has no link to the shares, so
-    it stands past the market; it is refused as only its share of gold. A true gain of its own
-    beside half of gold passes. A strategy of US shares alone is not set beside itself held: with
-    the same gain it passes, a plain holder does not. One that never held a fund is refused."""
-    over, closes = _funds(0.0, 0.0008)
-    gain = np.random.default_rng(1).normal(0.0004, 0.003, len(over))
-    holder = judge_book.Book((), np.r_[0.0, over[:, 1]])
-    assert stands_holdings(holder, closes, dict(MARKET_MARKS), [0]), "shares alone let it in"
-    assert not _own(over[:, 1], closes, [1])
-    assert _own(0.5 * over[:, 1] + gain, closes, [1])
-    assert _own(0.5 * over[:, 0] + gain, closes, [0]) and not _own(over[:, 0], closes, [0])
-    assert not _own(gain, closes, [2]), "cash alone is no fund traded"
-
-
-def test_a_ride_whose_leftover_is_sure_but_tiny_is_refused_and_a_yearly_two_hundredths_stands() -> (
-    None
-):
-    """A book at half the shares with 0.16% a year beside it and next to no swing of its own, as
-    the surest of 200 planted rides had (seed 185): sure by its errors, worth nothing, refused.
-    The same book with 2% a year beside it stands."""
-    over, closes = _funds(0.0003, 0.0012)
-    quiet = np.random.default_rng(185).normal(0.0, 0.00001, len(over))
-    for traded in ([0], [1]):  #: the shares themselves, and gold past its own share
-        ride = 0.5 * over[:, traded].mean(axis=1) + quiet
-        assert not _own(ride + 0.0016 / 252, closes, traded), traded
-        assert _own(ride + 0.02 / 252, closes, traded), traded
-
-
-def test_the_funds_it_held_are_set_beside_it_held_equally_too_and_no_other_fund_and_not_cash() -> (
-    None
-):
-    """Two funds that rise a lot and one that falls. A little of the two with a gain beside it is
-    past its share of them but not past the two held at its own risk: refused, whatever the third
-    did. A gain four times as big stands. One fund and cash are one fund."""
-    over, closes = _funds(0.002, 0.002, -0.004)
-    gain = np.random.default_rng(2).normal(0.0, 0.003, len(over))
-    gain += 0.0004 - gain.mean()
-    little = 0.1 * (over[:, 0] + over[:, 1])
-    assert not _own(little + gain, closes, [0, 1])
-    assert _own(little + gain + 0.0012, closes, [0, 1])
-    assert _own(0.2 * over[:, 0] + gain, closes, [0]) and _own(
-        0.2 * over[:, 0] + gain, closes, [0, 3]
-    )
-
-
-def test_no_day_in_one_more_fund_gets_a_refused_book_through() -> None:
-    """Three hundred books: two funds held unevenly, with a small gain or none beside them. Each
-    that is refused is asked again with one day's hundredth in one more fund, rising, falling or
-    flat, and in all three: not one passes for it. Before 23 Dec the falling fund let some through,
-    for it pulled down the equal mix the book must beat."""
-    over, closes = _funds(0.002, 0.001, 0.004, -0.004, 0.0)
-    marks, refused, passed = dict(MARKET_MARKS), 0, 0
-    for seed in range(300):
-        rng = np.random.default_rng(23_000 + seed)
-        first, second = 0.1 * rng.random(2)
-        days = first * over[:, 0] + second * over[:, 1]
-        days = days + rng.normal(rng.choice([0.0, 0.0006, 0.0016]), 0.003, len(over))
-        book, held = judge_book.Book((), np.r_[0.0, days]), np.zeros(closes.shape, dtype=np.int64)
-        held[:, 0], held[:, 1] = round(10_000 * first), round(10_000 * second)
-        if past_own(book, held, closes, marks):
-            passed += 1
-            continue
-        refused += 1
-        for more in ([2], [3], [4], [2, 3, 4]):
-            token = held.copy()
-            token[1_000, more] = 100
-            assert not past_own(book, token, closes, marks), (seed, more)
-    assert refused > 100 and passed > 30
 
 
 def _board_says(asked: NDArray[np.int64], closes: NDArray[np.int64]) -> bool:
@@ -156,3 +58,121 @@ def test_a_day_in_a_second_fund_or_a_fixed_mix_leaves_a_holder_no_better_than_it
         for name, holds in asked.items():
             let[name] += _board_says(holds, closes)
     assert let == {"gold": 0, "a token day": 0, "a fixed mix": 0, "knows": 40}
+
+
+def test_one_joint_take_off_refuses_any_fixed_mix_and_passes_a_timer_with_a_gain_of_its_own() -> (
+    None
+):
+    """His 23 Dec (O742): the one proof. What is left after SPY and every fund held, taken off
+    together, must stand at the batch mark: a holder of a mix of them has nothing left."""
+    rng = np.random.default_rng(5)
+    n = 20 * YEAR
+    up = (np.arange(n) // 60) % 2 == 0
+    spy = rng.normal(0.0004, 0.01, n) + np.where(up, 0.0008, -0.0008)
+    other = rng.normal(0.0003, 0.008, n)
+    cash = np.zeros(n)
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(np.column_stack([spy, other, cash]), axis=0)))
+    closes = closes.astype(np.int64)
+    days = tuple(date(2000, 1, 3) + timedelta(i) for i in range(n))
+    mix = np.zeros(closes.shape, dtype=np.int64)
+    mix[:, 0], mix[:, 1] = 3000, 6000
+    timer = np.zeros(closes.shape, dtype=np.int64)
+    timer[up, 0] = 9000
+    marks = dict(MARKET_MARKS)
+    for name, weights, passes in (("a mix", mix, False), ("a timer", timer, True)):
+        judge_strategies.register(name, closes, weights, warm=1)
+        assert holdings(Holdings(name, closes, days), marks) is passes, name
+    judge_strategies.REGISTERED.clear()
+
+
+def test_a_sure_leftover_under_the_yearly_floor_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second leg (seed 185): errors far over the mark, the gain a year a hair under."""
+    for gain, passes in ((MIN_GAIN - 1e-6, False), (MIN_GAIN, True)):
+        monkeypatch.setattr(judge_rung_market, "left", lambda _, g=gain: (9.0, g))
+        assert holdings(None, dict(MARKET_MARKS)) is passes  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("rise", [0.3, -0.3])
+def test_what_the_funds_did_before_a_rule_could_trade_leaves_the_market_rung_as_it_was(
+    rise: float,
+) -> None:
+    """A warm-up year in which the funds rose or fell 30%: the same figures to the last digit."""
+    n, warm = 2000, YEAR + 1
+    rng = np.random.default_rng(7)
+    moves = np.column_stack([rng.normal(0.0004, 0.01, (n, 3)), np.zeros(n)])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    other = closes.copy()
+    ramp = np.exp(np.linspace(0, np.log(1 + rise), warm - 1))[:, None]
+    other[: warm - 1, :-1] = np.rint(closes[: warm - 1, :-1] / ramp[::-1])
+    asked = np.zeros(closes.shape, dtype=np.int64)
+    asked[warm - 1 :, 0] = 9_000
+    asked[warm - 1 :: 2, 1] = 500
+    days = tuple(date(2000, 1, 3) + timedelta(i) for i in range(n))
+    told = []
+    for grid in (closes, other):
+        judge_strategies.register("late", grid, asked, warm=warm)
+        told.append(left(Holdings("late", grid, days)))
+    judge_strategies.REGISTERED.clear()
+    assert told[0] == told[1] and told[0] is not None
+
+
+def test_a_rule_that_trades_before_its_warm_up_is_said_to_end_answers_for_those_days_too() -> None:
+    """A rule with a gain of its own after the warm-up and a loss of its own inside it: read late
+    it would stand; read from the first day it held anything, as it is, it does not."""
+    n = 2000
+    rng = np.random.default_rng(5)
+    moves = np.column_stack([rng.normal(0.0003, 0.01, (n, 2)), np.zeros(n)])
+    closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+    start = np.arange(0, n - 42, 40)  #: forty days at a time, so costs do not eat the gain
+    rose = np.repeat(closes[start + 41, 1] > closes[start + 1, 1], 40)
+    ahead = np.zeros(n, dtype=bool)
+    ahead[: len(rose)] = rose
+    days = tuple(date(2000, 1, 3) + timedelta(i) for i in range(n))
+    said = {}
+    for name, first in (("early", 20), ("late", YEAR)):
+        asked = np.zeros(closes.shape, dtype=np.int64)
+        wrong = np.arange(n) < YEAR
+        asked[np.where(wrong, ~ahead, ahead) & (np.arange(n) >= first), 1] = 2_000
+        asked[wrong & ~ahead & (np.arange(n) >= first), 1] = 9_900  #: the early loss is large
+        judge_strategies.register(name, closes, asked)  #: the warm-up all are given: a year
+        h = Holdings(name, closes, days)
+        said[name] = (
+            holdings(h, dict(MARKET_MARKS)),
+            left(h),
+            judge_rung_market.judged_days(h).start,
+        )
+    judge_strategies.REGISTERED.clear()
+    assert said["early"][2] == 20 and said["late"][0] and not said["early"][0], said
+
+
+class _Book:
+    """A book given by its days alone, beside one fund and cash: what `left` reads of a strategy."""
+
+    warm = 2
+
+    def __init__(self, closes: NDArray[np.int64], returns: NDArray[np.float64]) -> None:
+        self.closes, self.returns = closes, returns
+
+    def held(self) -> NDArray[np.int64]:
+        held = np.zeros(self.closes.shape, dtype=np.int64)
+        held[:, 0] = 5_000
+        return held
+
+    def own_book(self) -> tuple[judge_book.Book, int]:
+        return judge_book.Book(tuple([1] * len(self.returns)), self.returns), 1
+
+
+def test_a_ride_sure_but_tiny_is_refused_on_its_computed_gain_and_a_real_gain_stands() -> None:
+    """Half the shares with 0.16% a year beside them and next to no swing of its own, as the
+    surest of 200 planted rides had (seed 185): far over the mark by its errors, worth nothing."""
+    rng = np.random.default_rng(185)
+    moves = np.column_stack([rng.normal(0.0003, 0.01, DAYS), np.zeros(DAYS)])
+    closes = np.rint(1_000_000 * np.cumprod(1 + moves, axis=0)).astype(np.int64)
+    over = np.r_[0.0, closes[1:, 0] / closes[:-1, 0] - 1]
+    quiet = rng.normal(0.0, 0.00001, DAYS)
+    for a_year, stands in ((0.0016, False), (0.02, True)):
+        book = _Book(closes, 0.5 * over + quiet + a_year / YEAR)
+        got = left(book)  # type: ignore[arg-type]
+        assert got is not None and got[0] > BATCH_MARK, got
+        assert got[1] == pytest.approx(a_year, abs=0.0005)
+        assert holdings(book, dict(MARKET_MARKS)) is stands, a_year  # type: ignore[arg-type]

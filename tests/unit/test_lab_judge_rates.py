@@ -38,12 +38,12 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none": 0.0,
         "ride": 0.0,
     } and judge_rates.RATE_KINDS["ride"][1]
-    assert bands["none"] == ((0, 0), (6, 22)) and bands["ride"] == ((0, 2), (0, 2))
+    assert bands["none"] == ((0, 0), (6, 22)) and bands["ride"] == ((0, 0), (0, 0))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
-    assert bands["edge-1.0"] == ((170, 188), (200, 200))
-    assert bands["edge-0.7"] == ((85, 115), (188, 199))
-    assert bands["edge-0.4"] == ((9, 25), (118, 145))
+    assert bands["edge-1.0"] == ((170, 189), (200, 200))
+    assert bands["edge-0.7"] == ((74, 104), (188, 199))
+    assert bands["edge-0.4"] == ((5, 20), (118, 145))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -77,18 +77,18 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none",
         "ride",
     ]
-    assert "passed 0 (frozen 9-25)" in judge_rates.missed(finals)[0]
+    assert "passed 0 (frozen 5-20)" in judge_rates.missed(finals)[0]
     assert judge_rates.missed(finals)[0].endswith("refused most by market")
 
 
-def test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red() -> None:
-    """His 22 Dec: 0 to 2 of 200 rides pass, no edge exactly none. His 23 Dec (O725): on paper no
-    edge is let in as counted, about 1 in 7; one more than that is as red."""
+def test_one_ride_or_one_no_edge_book_passing_real_money_is_red() -> None:
+    """His O742: no-skill and market-riding books pass real money 0; on paper no edge is let in as
+    counted, one more than that as red."""
     jobs = [(kind, seed) for kind in judge_rates.RATE_KINDS for seed in judge_rates.FRESH_SEEDS]
     said = [_at_measured(job) for job in jobs]
     finals = {k: tuple(s for (n, _), s in zip(jobs, said, strict=True) if n == k) for k, _ in jobs}
     passed, trial = Final(Verdict.PASSED, (), 0.3), Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)
-    for got, kind, most in ((passed, "ride", 2), (passed, "none", 0), (trial, "none", 22)):
+    for got, kind, most in ((passed, "ride", 0), (passed, "none", 0), (trial, "none", 22)):
         no = Final(Verdict.REFUSED, ("luck",), None)
         for n in (most, most + 1):
             rest = finals[kind] if got is passed else (no,) * 200

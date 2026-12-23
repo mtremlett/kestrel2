@@ -68,6 +68,16 @@ def named(days: tuple[date, ...], warm: int = WARM) -> list[judge_crash.Crash]:
     return out
 
 
+def dodged(days: tuple[date, ...], warm: int = WARM) -> bool:
+    """Whether a named crash fell where the row had a price and was still warming up: that one is
+    no label, for a declared warm-up must never hide a fall (his 23 Dec, O742). A crash over
+    before the first price, or not yet over, is only untested."""
+    return any(
+        e.last >= days[0] and days[-1] >= e.last and bisect_left(days, e.first) < warm
+        for e in stress.EPISODES
+    )
+
+
 def traded(h: Holdings) -> judge_book.Book:
     """The book a crash is read on (his 23 Dec, O738): every crash held, at the size survival
     names, the most it may ever trade (none named: at its full size), as the planted road asks."""

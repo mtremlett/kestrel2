@@ -19,6 +19,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     judge,
+    judge_board_crash,
     judge_book,
     judge_costs,
     judge_counted,
@@ -418,8 +419,10 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
         last = row.removesuffix(f"; judged {RUN}").rpartition(jb.FINAL)[2]
         assert last.startswith("refused by " if "costs no" in row else (jb.TRIAL, "refused by "))
     assert f"{jb.FINAL}refused by costs, " in built.rows["idle"]
-    paper = f"{jb.FINAL}{jb.TRIAL} (short of the mark: market, crash"  #: held, crashes untested
+    paper = f"{jb.FINAL}{jb.TRIAL} (short of the mark: market"  #: held, crashes untested
     assert paper in built.rows["strong"]
+    untold = judge_board_crash.said(tuple(DAYS[-len(built.closes()) :]))
+    assert untold and untold in built.rows["strong"], "an untested crash is named, never silent"
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     closes, up = built.closes(), jb.BOARD_RUNGS
     later = {**judge.OWNER, "later-world": "later"}  #: every rung stands: one planted to come
@@ -447,7 +450,7 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     assert whole.final is not None and whole.words() == jb.FINAL + jb.PASSED
     assert whole.final.size == whole.said["survival"].size and whole.to_come == ()
     trial = jb.answered("strong", high, shy, closes, tuple(DAYS[-len(closes) :])).words()
-    assert trial == f"{jb.FINAL}{jb.TRIAL} (short of the mark: luck)"
+    assert trial == f"{jb.FINAL}{jb.PASSED}"  #: luck is a label (O742)
     monkeypatch.undo()
     monkeypatch.setattr(judge_strategies, "THE_FOUR", FOUR)
     monkeypatch.setattr(jb, "THE_FOUR", FOUR)

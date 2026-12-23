@@ -3677,7 +3677,7 @@ Check: tests/unit/test_lab_judge_book.py::test_simply_holding_is_banded_as_any_s
 ## 2026-12-22 - Up to 2 of 200 market-riders may pass the count; no edge stays at none (RB-457, RB-471)
 His words, 22 Dec 2026, typed to chat seat #992: "Yes to all recommendations". They answered that morning's report, which recommended: "allow up to 2 in 200 market-riders, no-edge stays at 0".
 Measured on the banded book, seeds 0-199: ride 1, no edge 0. Without the daily fees a ride beats the market rung's 2.0 by luck about once in 100, so a third ride, RED, will still come up by chance in about a third of counts. The ride's band is 0 to 2, passed and on trial alike; no other band, mark or seed moves.
-Check: tests/unit/test_lab_judge_rates.py::test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red
+Check: tests/unit/test_lab_judge_rates.py::test_one_ride_or_one_no_edge_book_passing_real_money_is_red
 
 ## 2026-12-22 - One book of requirements, docs/NORTH_STAR.md; every other list is history (RB-574)
 His words, 22 Dec 2026, typed to chat seat #1001: "can we consolidate this list once and for all ? collate it all into the current repo and archive the rest?" And, the draft before him, about 13:12: "i agree to the requirements." So the fixed document set gains this one file (ALLOWED_DOCS).
@@ -3718,3 +3718,9 @@ Check: tests/unit/test_lab_judge_final.py::test_paper_opens_to_any_gain_after_do
 ## 2026-12-23 - The crash is read at the size it trades, and nothing is ever bought bigger (O738)
 His words, Wed 23 Dec 2026, asked to "ease the crash test" (judge each strategy at the bet size the desk would really trade): "yes to both"; and on "the desk can never trade a strategy bigger than the size it was judged at. Without that, this mend would be unsafe.": "yes. i agree." The 20% fall limit stays. This ends 13 Dec's "No smaller size rescues a crash failure". A ticket with no judged size is refused.
 Check: tests/unit/test_lab_judge_trial.py::test_no_order_of_a_strategy_is_ever_bigger_than_the_size_it_was_judged_at
+
+## 2026-12-23 - One proof: the gain after SPY and every fund held; luck, chance and years are labels (O742)
+His words, Wed 23 Dec 2026 14:47, to chat seat #1015, which had said it would bring a yes or no before real money got easier: "remember to stop asking me to approve. i trust your recommendations. auto approve is on." Built from registers/ladder-root-2026-12-23.md: market asks one joint question at 2.97 (the 33 cards filed); survival sizes and no longer votes; an untested crash is a label; real money starts at a quarter of the judged size. Condition: no-skill and market-riding books pass real money 0 (and the count is red at one: tests/unit/test_lab_judge_rates.py::test_one_ride_or_one_no_edge_book_passing_real_money_is_red). This ends 22 Dec's "up to 2 of 200 rides".
+Check: tests/unit/test_lab_judge_final.py::test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder
+Check: tests/unit/test_lab_judge_rung_market.py::test_one_joint_take_off_refuses_any_fixed_mix_and_passes_a_timer_with_a_gain_of_its_own
+

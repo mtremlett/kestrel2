@@ -109,27 +109,27 @@ BOTH = "own-merit mark 3.16 {}, many-tries mark {} {}"
     ("on", "near", "marks", "said"),
     [
         (OVER, {}, ("cleared", "cleared"), jb.PASSED),
-        (BETWEEN, {}, ("cleared", "not cleared"), f"{jb.TRIAL} ({TRIED}luck)"),
-        (SHORT, {}, ("not cleared", "not cleared"), f"{jb.TRIAL} ({TRIED}luck)"),
-        (NONE, {}, ("not cleared", "not cleared"), "paper trial (short of the mark: luck)"),
+        (BETWEEN, {}, ("cleared", "not cleared"), jb.PASSED),
+        (SHORT, {}, ("not cleared", "not cleared"), jb.PASSED),
+        (NONE, {}, ("not cleared", "not cleared"), jb.PASSED),  #: luck is a label (O742)
         (
             BETWEEN,
             {WALK: 1.99},
             ("cleared", "not cleared"),
-            "paper trial (short of the mark: luck, walk)",
+            "paper trial (short of the mark: walk)",
         ),
         (
             BETWEEN,
             {SURVIVAL: 1.99},
             ("cleared", "not cleared"),
-            "paper trial (short of the mark: luck, survival)",
+            jb.PASSED,  #: survival sizes only (O742)
         ),
         (OVER, {WALK: 1.99}, ("cleared", "cleared"), "paper trial (short of the mark: walk)"),
         (
             OVER,
             {SURVIVAL: 1.99},
             ("cleared", "cleared"),
-            "paper trial (short of the mark: survival)",
+            jb.PASSED,  #: survival sizes only (O742)
         ),
     ],
 )
@@ -170,6 +170,6 @@ def test_a_rules_row_is_the_same_whichever_rule_is_judged_before_it_and_however_
         said.add(rows[RULE])
     assert len(said) == 1
     kept = judge_results.newest(tmp_path)
-    assert kept[RULE]["verdict"] == jb.TRIAL and kept[RULE]["rungs"][LUCK][0] is False
+    assert kept[RULE]["verdict"] == jb.PASSED and kept[RULE]["rungs"][LUCK][0] is False  #: a label
     lines = (tmp_path / judge_results.RESULTS).read_text(encoding="utf-8").splitlines()
     assert sum(f'"strategy": "{RULE}"' in line for line in lines) == 1

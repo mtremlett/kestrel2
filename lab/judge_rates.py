@@ -6,7 +6,8 @@ the new bands may be frozen and landed tonight, only if fakes let in are at or b
 counts" (O701, his O716), and his 23 Dec yes to this ladder (O718, O719), given though seeds 800-999
 had let one fake on to paper. The market rung was mended after that; the same seeds gave the same
 bands, and its proof, seeds 1000-1199, let in none. The ride's alone is his ruling of 22 Dec
-(`RIDES`). Those of 18 Dec (O460) were measured on six rungs asked of the planted book alone; since
+(none, since O742). Those of 18 Dec (O460) were measured on six rungs asked of the planted book
+alone; since
 RB-377 the planted
 strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
 path. Span, alive, command and stress read whole live lines
@@ -54,10 +55,10 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O738): (PASSED, paper or better)
-    "edge-1.0": (358, 400),
-    "edge-0.7": (200, 387),
-    "edge-0.4": (34, 263),
+OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O742): (PASSED, paper or better)
+    "edge-1.0": (359, 400),
+    "edge-0.7": (178, 387),
+    "edge-0.4": (25, 263),
     "none": (0, 28),
     "ride": (0, 0),
 }
@@ -71,9 +72,8 @@ def band(count: float, of: int = PER_KIND) -> Band:
     return max(0, math.floor(count - spread)), min(of, math.ceil(count + spread))
 
 
-RIDES: Band = (0, 2)  #: rides PASSED: his words of 22 Dec; on paper as counted, his 23 Dec (O725)
 BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
-BANDS["ride"] = (RIDES, RIDES)  #: no ride beats holding itself (O734): on paper only if it passed
+BANDS["ride"] = ((0, 0), (0, 0))  #: a ride passing real money is red (O742), and none reaches paper
 
 
 def _lines(seed: int) -> NDArray[np.int64]:

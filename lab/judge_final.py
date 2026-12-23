@@ -10,6 +10,7 @@ line's answer, each the old rung's own reading of the strategy's trips. No mark 
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
@@ -34,6 +35,7 @@ from lab import (
     judge_rung_walk,
     judge_survival,
     judge_tries,
+    judge_untested,
     judge_walk,
 )
 from lab.judge_planted import (
@@ -51,6 +53,11 @@ from lab.worlds import SWING, YEAR, World
 VERDICTS = Path("judge", "verdicts.jsonl")  #: the saved answers, under KESTREL2_DATA (`record`)
 TRIAL_FLOOR = 2.0  #: the luck figure under which a planted book cannot pass: the rest is not asked
 LUCK, SURVIVAL, MARKET, WALK, CRASH = "luck", "survival", "market", "walk", "crash"
+LABELS = (
+    "luck",
+    "chance",
+    "years",
+)  #: told, and vote no more (his 23 Dec, O742); survival only sizes
 PAID = "costs"  #: the costs rung, the one the paper door asks
 SAME = 1e-9  #: two daily Sharpes this close are one: rounding is no edge
 STRATEGY_RUNGS = ("costs", MARKET, WALK, CRASH)  #: the rungs asked of a strategy's own book
@@ -86,6 +93,7 @@ class Said(NamedTuple):
     figure: float | None = None
     mark: float | None = None
     size: float | None = None
+    note: str = ""  #: a label on the answer, never a vote: an untested crash
 
 
 class Final(NamedTuple):
@@ -102,8 +110,21 @@ def final(standing: Iterable[str], said: Mapping[str, Said]) -> Final:
     silent = [n for n in names if n not in said]
     if silent:
         raise Silent(f"no answer from rung(s) {silent}: a rung that stands must answer")
-    refused = tuple(n for n in names if not said[n].passed)
     size = said[SURVIVAL].size if SURVIVAL in said else None
+    size = size if size is not None and math.isfinite(size) and size > 0 else None
+    luck = said.get(LUCK)  #: unread (no figure) or too good (refused at its mark or over): a veto
+    unread = luck is not None and (
+        luck.figure is None
+        or not math.isfinite(luck.figure)  #: no number is no reading
+        or (not luck.passed and not luck.figure < (luck.mark or 0.0))  #: nor a mark that is none
+    )
+    refused = tuple(
+        n
+        for n in names
+        if (n == LUCK and unread)
+        or (n == SURVIVAL and size is None)  #: it sizes only: no size, nothing to trade
+        or not (said[n].passed or n in LABELS or n == SURVIVAL)
+    )
     if not refused:
         return Final(Verdict.PASSED, (), size)
     return Final(Verdict.PAPER_TRIAL if _gains(said) else Verdict.REFUSED, refused, size)
@@ -148,8 +169,11 @@ def _gains(said: Mapping[str, Said]) -> bool:
     if own is None or hold is None or not own - hold > SAME:  #: a tie, or no number, is shut
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
-    faults = [s for s in asked_ if s.figure is None or s.figure >= (s.mark or 0.0)]
-    return not faults and SURVIVAL in said and bool(said[SURVIVAL].size)
+    faults = [
+        s for s in asked_ if s.figure is None or not s.figure < (s.mark or 0.0)
+    ]  #: nor no number
+    size = said[SURVIVAL].size if SURVIVAL in said else None
+    return not faults and size is not None and math.isfinite(size) and size > 0
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -257,7 +281,7 @@ def market_of(strategy: PlantedMarket) -> Said:
     c = strategy.closes[:, 0].astype(np.float64)
     r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
     got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
-    return Said(judge_rung_market.apart(got, dict(judge_rung_market.MARKET_MARKS)))
+    return Said(judge_rung_market.apart(got, {"left": judge_rung_market.BATCH_MARK}))
 
 
 def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
@@ -309,8 +333,10 @@ def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: fl
     cap = PLANTED_CAPITAL
     scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
     book = replace(strategy.book, equity=tuple(scaled))
+    v = judge_rung_crash.Verdict
     got = judge_rung_crash.read(book, cap, crashes)
-    return Said(got is judge_rung_crash.Verdict.SURVIVED)
+    note = v.UNTESTED.value if got is v.UNTESTED else ""
+    return Said(judge_untested.clears(book, cap, crashes, got), note=note)
 
 
 def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:
