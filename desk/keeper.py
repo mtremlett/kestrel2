@@ -54,9 +54,7 @@ SETTLED = timedelta(minutes=30)
 HELD = SETTLED + timedelta(minutes=5 + 4)  #: by this long after the auction the closes are held
 LATE = timedelta(minutes=15)  #: a line's five-minute bars are late, and it is parked, after this
 ROOM = 6  #: lines one call asks the broker for, per venue: at its pacing, two venues fit in SPENT
-SPENT = (
-    2 * keeper_live.FIVE_ROUND_SECONDS
-)  #: seconds of a call in which the archive is still asked (runner: 240)
+SPENT = 2 * keeper_live.FIVE_ROUND_SECONDS  #: seconds of a call the archive is asked (runner: 240)
 DAY = timedelta(days=1)
 ANCIENT = partial(archive.fetch, since=archive.REFERENCE_SINCE)  #: the reference series
 #: polled tickers by minutes: (floor, ceiling), the floors from the lines asked (pattern 18)
@@ -235,26 +233,28 @@ def _reference(
     return told
 
 
-def _ended(hot: Path, line: Line, now: datetime) -> list[Five] | None:
-    """A line's ended bars of the last LATE; none until its venue has been open for LATE."""
+def _ended(hot: Path, line: Line, now: datetime, within: timedelta = LATE) -> list[Five] | None:
+    """A line's bars ended within `within` of now; none until its venue has been open for LATE."""
     session = venues.open_at(line.venue, now)
     if session is None or now - session.open < LATE:
         return None
     try:
-        held = bars.five(hot, line, now - LATE - live.BAR, now)  # bars are picked by their start
+        held = bars.five(hot, line, session.open, now)  # bars are picked by their start
     except LookupError:  # the store never held a bar of the line: it is missing
         return []
-    return [bar for bar in held if now - LATE < bar.start + live.BAR <= now]
+    return [bar for bar in held if now - within < bar.start + live.BAR <= now]
 
 
 def parked_live(hot: Path, lines: Sequence[Line], now: datetime) -> dict[str, str]:
-    """EACH LINE NOT TO BE TRADED NOW, and why: no ended bar for LATE, or bars out of line."""
+    """EACH LINE NOT TO BE TRADED NOW, and why: feed late, no ended bar, or bars out of line."""
     parked = {}
     for line in lines:
-        ended = _ended(hot, line, now)
-        if ended is not None and (
-            faults := bars.checked(line, ended)[1] if ended else ["no ended bar"]
-        ):
+        if (ended := _ended(hot, line, now)) is None:
+            continue
+        if not ended and (held := _ended(hot, line, now, DAY)):
+            late = (now - (held[-1].start + live.BAR)).seconds // 60
+            parked[line.symbol] = f"feed late: newest bar ended {late} minutes ago"
+        elif faults := bars.checked(line, ended)[1] if ended else ["no ended bar"]:
             parked[line.symbol] = f"{faults[0]} in the last {LATE.seconds // 60} minutes"
     return parked
 
