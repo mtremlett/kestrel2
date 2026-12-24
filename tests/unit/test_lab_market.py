@@ -34,7 +34,7 @@ def _rising(seed: int, days: int = 5000) -> tuple[Bar, ...]:
     after costs, so the climb is 0.09% a day and a twentieth of a trip's spread and slippage
     at the desk's own rates (read now, never copied): a tenth of 1% at 0.05% a side."""
     rng, closes = random.Random(seed), [10.0]  # noqa: S311 - a repeatable test walk, not a secret
-    trip = float(2 * orders_parts.HALF_SPREAD + 2 * orders_parts.SLIPPAGE)
+    trip = float(4 * orders_parts.PLAIN_RATE)
     while len(closes) < days:
         closes.append(closes[-1] * (1.0009 + trip / 20 + rng.gauss(0, 0.01)))
     return _bars(closes)

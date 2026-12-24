@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import bars, book, halt, keeper, orders, pnl
+from desk import bars, book, halt, keeper, orders, orders_parts, pnl
 from desk.bars import Five
 from desk.book import Switch
 from desk.broker import Fill
@@ -35,7 +35,7 @@ def _cost(value: Decimal) -> Decimal:
     """A plain line's buy at the desk's own fees and rates (never copied)."""
     plain = Line("P", "LSE", "GBP", 1)
     fee = orders.charges(plain, orders.Leg.BUY, 1, value, Decimal(1)).commission
-    return fee + (orders.HALF_SPREAD + orders.SLIPPAGE) * value
+    return fee + sum(orders_parts.assumed(plain)) * value
 
 
 def _day(amount: Decimal) -> str:
@@ -64,8 +64,7 @@ def test_the_report_is_the_hand_worked_day_in_a_few_lines() -> None:
 
 
 def test_the_hourly_figures_hold_at_doubled_cost_rates(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(orders, "HALF_SPREAD", orders.HALF_SPREAD * 2)
-    monkeypatch.setattr(orders, "SLIPPAGE", orders.SLIPPAGE * 2)
+    monkeypatch.setattr(orders_parts, "PLAIN_RATE", orders_parts.PLAIN_RATE * 2)
     day = _day(-1 - _cost(Decimal(201)))
     assert day != TEXT.splitlines()[1].split(" since")[0]
     assert (

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from desk import orders, orders_parts, orders_size, orders_stop
-from desk.lines import STAMP_DUTY, Line
+from desk.lines import STAMP_DUTY, TRADED, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
 
@@ -208,8 +208,8 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
     assert orders.cost(_order(DOLLAR, 1000, "10", "0.8")) == Decimal(10005) * rate
     assert orders.cost(_order(DOLLAR, 10, "5", "0.8")) == Decimal("50.5") * rate
     #: a UK share's purchase pays half of one per cent in tax, and its sale none; every leg
-    #: loses 0.11% to the spread and as much to slippage, each times the
-    #: line's leverage, and a stop's sale slips three times as far
+    #: loses 0.11% to the spread and as much to slippage (a plain London line 0.07%, a US one
+    #: 0.085%), each times the line's leverage, and a stop's sale slips three times as far
     share, pound = replace(THREE_X, uk_tax=STAMP_DUTY), Decimal(1)
     assert orders.cost(_order(share, 1000, "10")) == Decimal("10055.51"), "the tax is cash it takes"
     quoted = _order(Line("I", "LSE", "USD", 1, STAMP_DUTY), 1000, "10", "0.8")
@@ -223,7 +223,7 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
     #: a US sale pays its regulators too, 20.60 dollars a million sold and 0.0195 cents a
     #: share, at most 9.79 dollars; the dollars left are converted
     sold = orders.charges(DOLLAR, orders.Leg.SALE, 1000, Decimal(10), Decimal("0.8"))
-    assert sold == _charges("4.3208 8.8 8.8 2.39870376 0"), "5.401 dollars; 9994.599 converted"
+    assert sold == _charges("4.3208 6.8 6.8 2.39870376 0"), "5.401 dollars; 9994.599 converted"
     penny = orders.charges(DOLLAR, orders.Leg.STOP, 100_000, Decimal(1), pound)
     assert penny.commission == Decimal("511.85"), "500, 2.06 and the most of 9.79"
     capped = orders.charges(DOLLAR, orders.Leg.SALE, 10, Decimal(5), pound).commission
@@ -232,7 +232,7 @@ def test_every_cost_of_a_leg_is_charged_line_by_line_from_the_one_model() -> Non
         orders.charges(DOLLAR, orders.Leg.SALE, -5, Decimal(10), pound)
     assert (sold + sold).part(1, 2) == sold
     taxed = orders.charges(share, orders.Leg.BUY, 1000, Decimal(10), pound)
-    assert (taxed + sold).total == Decimal("145.82950376"), "121.51 and 24.31950376: all five lines"
+    assert (taxed + sold).total == Decimal("141.82950376"), "121.51 and 20.31950376: all five lines"
     assert [orders.leg_of(name, n) for name, n in (("o-stop", 5), ("o", -5), ("o-stop", -5))] == [
         *orders.Leg
     ], "a fill's leg is read from its shares, and its stop's id"
@@ -265,7 +265,7 @@ def test_an_intraday_trade_pays_its_lines_own_quoted_spread_and_a_line_without_o
         figure = Decimal("0.000402") * 1000 * price * fx
         assert (own.spread, own.slippage) == (figure, figure), "its figure twice over"
         assert (own.commission, own.currency) == (plain.commission, plain.currency)
-        assert plain.spread == Decimal("0.0011") * 1000 * price * fx, "asked for nothing: as today"
+        assert plain.spread == Decimal("0.00085") * 1000 * price * fx, "asked for nothing: its type"
     stop = orders.charges(nvda, orders.Leg.STOP, 1000, price, fx, quoted=True)
     assert stop.slippage == 3 * stop.spread, "a stop still slips three times as far"
     with pytest.raises(ValueError, match="ZZZ: no quoted spread"):
@@ -415,15 +415,47 @@ def test_a_3lgo_buy_rests_two_atrs_under_and_risks_half_a_percent_of_capital() -
 
 
 def test_the_cost_model_is_never_below_the_measured_paper_cost() -> None:
-    """Canon B4: the paper ledger's measured slip (3 Dec, quoted in DECISIONS with the model's
-    0.05% rates of the day) is covered by the model's charge at today's rates, line for line."""
+    """Canon B4: the paper ledger's slip at each fill's own moment (8 Dec, in DECISIONS; the 3 Dec
+    figure was set against the day's close, whose move swamps it) is covered by the least any type
+    of line is charged; a geared line, a UK share and a line read wide pay the dearer rate."""
     entries = DECISIONS.read_text("utf-8").split("\n## ")
-    (text,) = [e for e in entries if "money-costs-calibrated" in e.splitlines()[0]]
+    (text,) = [e for e in entries if "lane, money-slippage-at-the-fill)" in e.splitlines()[0]]
     got = re.search(r"all lines: measured (-?[\d.]+)% model ([\d.]+)%", text)
     assert got, "DECISIONS quotes no 'all lines' line of the ledger's report"
-    measured, then = (Decimal(n) for n in got.groups())
-    now = then * (orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE) / Decimal("0.001")
+    now, measured = sum(orders_parts.assumed(PLAIN)) * 100, Decimal(got.group(1))
     assert now >= measured, f"the model charges {now}%, paper fills cost {measured}%"
+    for quote in orders.QUOTED.values():  #: each line's dearest reading, and as much slipping
+        assert sum(orders_parts.assumed(PLAIN)) >= 2 * quote
+    dear = Decimal("0.0011")
+    share, wide = replace(PLAIN, uk_tax=STAMP_DUTY), Line("MSTR", "US", "USD", 1)
+    inverse = replace(PLAIN, stated=-1, cited=-1, source="its factsheet")
+    for line, times in ((THREE_X, 3), (share, 1), (wide, 1), (inverse, 1)):
+        assert orders_parts.assumed(line) == (dear * times, dear * times), line.symbol
+
+
+#: What each line's paper fills lost to spread and slippage, % of value, and how many fills: read by
+#: `python -m lab.slippage` on 24 Dec 2026, 239 fills; read again, a dearer figure raises its floor.
+MEASURED = """3LGO 0.7289 3, 2MU -0.0298 10, SMGB 0.0611 14, IITU 0.0001 11, VHYG 0.0630 9,
+5QQQ 0.5174 12, ISF 0.0247 13, VUSA -0.0016 7, SGLN 0.0449 16, VUAG -0.0301 3, EQQQ 0.0181 13,
+IDTL 0.0508 12, AAPL 0.0467 14, TSLA 0.1684 18, NVDA -0.1586 23, SPCX -0.0543 17, MSTR 0.0889 16,
+AMD 0.2395 7, MU -0.1197 20, IWDP 0.1028 1"""
+
+
+def test_no_line_is_charged_under_its_measured_cost_nor_a_us_leg_under_the_floor() -> None:
+    lines = {line.symbol: line for line in TRADED}
+    rows = [row.split() for row in MEASURED.split(",")]
+    assert len(rows) == 20 and sum(int(fills) for _, _, fills in rows) == 239
+    under = [
+        f"{symbol}: charged {charged}%, its fills cost {cost}%"
+        for symbol, cost, _ in rows
+        if (charged := sum(orders_parts.assumed(lines[symbol])) * 100) < Decimal(cost)
+    ]
+    assert not under, under
+    for symbol, price in (("SPY", 690), ("AAPL", 270), ("DBC", 22), ("X", 5)):
+        for leg in (orders.Leg.BUY, orders.Leg.SALE):
+            line, value = Line(symbol, "US", "USD", 1), 100 * price * Decimal("0.8")
+            paid = orders.charges(line, leg, 100, Decimal(price), Decimal("0.8")).total
+            assert paid >= Decimal("0.002") * value, (symbol, leg, paid / value)
 
 
 def test_the_fee_schedule_is_ibkr_uk_tiered_with_its_minimum_in_pounds() -> None:

@@ -168,13 +168,13 @@ def _darts(days: int) -> tuple[tuple[int, int | None], ...]:
 
 
 def _rising(seed: int) -> tuple[Bar, ...]:
-    """A line flat, then rising 0.11% a day under 0.2% of noise through the 2,400 days judged, 100
-    to about 1,400: a holder at random is paid the rise, clear of chance at the first rung on every
+    """A line flat, then rising 0.09% a day under 0.16% of noise through the 2,400 days judged, 100
+    to about 870: a holder at random is paid the rise, clear of chance at the first rung on every
     line (a first FAIL stops a cell, so no later rung would be heard), at a price the room buys."""
     rng, closes = random.Random(seed), [100.0]  # noqa: S311 - a repeatable test walk
     while len(closes) < DAYS:
-        rise = 1.0011 if len(closes) >= DAYS - 2400 else 1.0
-        closes.append(closes[-1] * (rise + rng.gauss(0, 0.002)))
+        rise = 1.0009 if len(closes) >= DAYS - 2400 else 1.0
+        closes.append(closes[-1] * (rise + rng.gauss(0, 0.0016)))
     return _bars(closes)[-2400:]
 
 
@@ -284,6 +284,7 @@ def plant(patch: pytest.MonkeyPatch) -> None:
         "dart": Dart,
         "clone": Clone,
     }
+    patch.setattr(orders_parts, "READ_COST", {})  #: the kit's US lines share one rate
     patch.setattr(rulebook, "rules", lambda folder=None: book)  # noqa: ARG005
     churns = known("in on bars 0, 2 and 4", [10] * 5, ((0, 1), (2, 3), (4, None)))
     patch.setitem(EPONYMOUS_PUBLISHED, "churner", Published("the kit's churner", (churns,)))
@@ -300,11 +301,11 @@ def plant(patch: pytest.MonkeyPatch) -> None:
 def dearer(patch: pytest.MonkeyPatch, times: int) -> None:
     """The desk's cost rates `times` over, read from the orders' parts (their one home, A4),
     never copied, and set where the charge reads them too."""
-    names = ("HALF_SPREAD", "SLIPPAGE")
+    names = ("PLAIN_RATE", "US_RATE", "HALF_SPREAD", "SLIPPAGE")
     dear = {name: getattr(orders_parts, name) * times for name in names}
     for module in (orders, orders_parts):
         for name, rate in dear.items():
-            patch.setattr(module, name, rate)
+            patch.setattr(module, name, rate, raising=module is orders_parts)
 
 
 @pytest.fixture(scope="module")

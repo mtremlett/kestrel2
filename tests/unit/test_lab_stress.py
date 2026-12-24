@@ -169,11 +169,15 @@ def test_the_gap_limit_is_capital_over_holdings_so_a_gap_past_a_lines_share_fail
     assert replace(found, episodes=(), gap=None).judged()[0] is Answer.THIN
 
 
-def test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones() -> None:
-    """A 3x line's gap takes thrice a plain one's share of each pound it holds; the desk holds a
-    third of the pounds of it, so in pounds both lose alike, within the limit. With no episode
-    tested a gap within the limit is THIN, never a pass (untested is not survived); one past it
-    still fails."""
+def test_a_leveraged_lines_gap_loses_its_leverage_times_a_plain_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At one cost rate a 3x line's gap takes thrice a plain one's share of each pound it holds; the
+    desk holds a third of the pounds of it, so in pounds both lose alike, within the limit. With no
+    episode tested a gap within the limit is THIN, never a pass (untested is not survived); one past
+    it still fails."""
+    monkeypatch.setattr(orders_parts, "PLAIN_RATE", orders_parts.HALF_SPREAD)
+    monkeypatch.setattr(orders_parts, "READ_COST", {})
     plain, geared = _stress(_flash()), _stress(_flash(), "3LGO")
     assert plain.gap is not None and geared.gap is not None and plain.share == geared.share
 
@@ -252,11 +256,11 @@ def test_the_stress_figures_follow_the_desks_rates_when_they_change(
     """One home per number (A4): at doubled rates every figure above still holds, worked out from
     the rates (imported, never copied), and the flash crash takes more."""
     before = _stress(_flash()).episodes[1].made
-    names = ("HALF_SPREAD", "SLIPPAGE", "STOP_SLIPS")
+    names = ("PLAIN_RATE", "US_RATE", "HALF_SPREAD", "SLIPPAGE", "STOP_SLIPS")
     doubled = {name: getattr(orders_parts, name) * 2 for name in names}
     for module in (orders, orders_parts):
         for name, value in doubled.items():
-            monkeypatch.setattr(module, name, value)
+            monkeypatch.setattr(module, name, value, raising=module is orders_parts)
     after = _stress(_flash()).episodes[1].made
     assert before is not None and after is not None and after < before
     test_an_episode_is_replayed_in_pounds_after_costs()
