@@ -526,6 +526,7 @@ def test_the_fault_matrix_lives_beside_its_tests_and_takes_no_room_in_the_desk()
     assert importlib.util.find_spec("desk.simcity_faults") is None, "the matrix still sits in desk/"
     money = (root / "manifest" / "money.toml").read_text(encoding="utf-8")
     assert "desk/simcity_faults.py" not in money, "the lane still lists the matrix as a desk module"
-    assert "def test_the_table_names_every_class_and_moment_and_counts_what_is_not_built" in (
-        root / "tests" / "unit" / "test_simcity_faults.py"
-    ).read_text(encoding="utf-8"), "the matrix's own count of built cells is still a test"
+    count = globals().get(
+        "test_the_table_names_every_class_and_moment_and_counts_what_is_not_built"
+    )
+    assert callable(count), "the matrix's count of built cells is no longer a test beside it"
