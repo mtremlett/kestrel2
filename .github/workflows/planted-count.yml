@@ -1,0 +1,31 @@
+name: planted-count
+# On a count/ branch alone, never main: the ladder of the commit under it asked on seeds 200-399 of every planted kind.
+on:
+  push:
+    branches: ["count/**"]
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [2000, 2010, 2020, 2030, 2040, 2050, 2060, 2070, 2080, 2090, 2100, 2110, 2120, 2130, 2140, 2150, 2160, 2170, 2180, 2190]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - env:
+          KESTREL2_DATA: ${{ runner.temp }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m lab.judge_power ${{ matrix.first }} $(( ${{ matrix.first }} + 10 )) count-${{ matrix.first }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: count-${{ matrix.first }}
+          path: count-${{ matrix.first }}.json
+          if-no-files-found: error
