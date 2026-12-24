@@ -1,5 +1,6 @@
 card = "reversal/g1417-double-7s.md"
-card_sha256 = "88b18e188bfef5e0640918e0e23b4ce31cbd6a3a0fbf4c61af173aab7a08b0fe"
+card_sha256 = "af1b6dceeb92ab8982bc132133b237b4ec95d0c9118ddd7051b67c4c77fffd19"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
 variant = "our simple-average form of the 7-day low and high"
 judged_from = "2008-01-01" # the card's KILL IT IF
 lines = ["SPY"]

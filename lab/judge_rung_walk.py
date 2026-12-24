@@ -6,6 +6,7 @@ own markets of settings; a strategy's holdings are walked at its one setting, wh
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -18,6 +19,7 @@ from lab.worlds import SETTINGS, SWING, YEAR, SettingsMarket, World, settings_ma
 MONTH, MONTHS = 21, 12  #: sessions a bar (a month's close: the days' mean and error), bars a year
 OWN_YEARS = 5  #: the first five years are only ever chosen on; the rest are the walk's windows
 SET = tuple(range(1, SETTINGS + 1))  #: setting n holds line n-1 whole
+NO_SETTINGS = {"planted strategy", "known answer"}  #: the books our own counts plant
 WALK_MARKS = (("mark", 3.16),)  #: the luck rung's own, over the years not chosen on
 
 
@@ -92,32 +94,40 @@ WALK = Rung("walk", WALK_MARKS, judged, {f"settings-{k}": Settings(k) for k in (
 
 
 def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
-    """A strategy's own closes walked at its one setting: each year after the fifth held as the
-    strategy decides on the days before it, the years joined read at the rung's mark; the figure
-    (none if unread, or too few years) and the mark."""
+    """The years after the fifth of a strategy's one own book, idle money paid cash and cash taken
+    off as the luck rung reads it, joined and read at the rung's mark; the figure (none if unread,
+    or too few years) and the mark. Nothing is chosen at one setting, so no year starts afresh.
+    Refused by name when a year's holdings change with days after it: they were decided on them."""
     years = len(h.closes) // YEAR
     if years <= OWN_YEARS:
         return None, marks["mark"]
-    windows = tuple(
-        judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR) for y in range(OWN_YEARS, years)
-    )
+    held = h.held()
+    for end in range((OWN_YEARS + 1) * YEAR, years * YEAR + 1, YEAR):
+        known = Holdings(h.name, h.closes[:end], h.days[:end]).held()
+        if not np.array_equal(known, held[:end]):
+            raise ValueError(f"{h.name}: holdings by day {end} are decided on later days")
+    book, _ = h.own_book()
+    part = slice(OWN_YEARS * YEAR, years * YEAR)
+    joined = judge_book.Book(book.equity[part], book.returns[part])
+    said = judge_luck.read(joined, 0.0, years - OWN_YEARS, marks["mark"])
+    stopped = too_good(joined)  #: too good to be true: never a pass or a trial
+    figure = said.figure if isinstance(said, judge_luck.Read) and not stopped else None
+    return figure, marks["mark"]
 
-    def rule(closes: judge_walk.Grid, _: int) -> judge_walk.Grid:
-        """The strategy at its one setting, deciding on the closes known so far."""
-        return Holdings(h.name, closes, h.days[: len(closes)]).held()
 
-    got = judge_walk.walk(h.closes, rule, (1,), windows, BOOK_PENCE, judge_book.Costs())
-    said = judge_luck.read(got.joined, 0.0, len(got.steps), marks["mark"])
-    stopped = too_good(got.joined)  #: too good to be true: never a pass or a trial
-    return (said.figure if isinstance(said, judge_luck.Read) and not stopped else None), marks[
-        "mark"
-    ]
+def fixed(name: str) -> bool:
+    """Whether a rule's settings are its author's, picked by nobody here: a faithful card's row, or
+    a planted book that has none. Any other name may be chosen on past years: walked."""
+    rows = Path(__file__).with_name("cards").glob("*.toml")
+    return name in NO_SETTINGS or name in {row.stem for row in rows}
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """This rung asked of a strategy's holdings: its years not chosen on, joined, at the mark."""
+    """A rule is asked its years not chosen on, joined, at the mark; to a `fixed` one the walk does
+    NOT APPLY (O723) and its figure refuses nothing. Either is refused a book too good, unread or
+    too short, and one decided on later days raises."""
     figure, mark = read(h, marks)
-    return figure is not None and figure >= mark
+    return figure is not None and (figure >= mark or fixed(h.name))
 
 
 def placed() -> Placed:

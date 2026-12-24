@@ -13,7 +13,7 @@ import hashlib
 import tomllib
 from pathlib import Path
 
-from lab import card_dates, card_rows, search_sums
+from lab.card_anchors import DATE_LISTS
 from lab.card_rows import CARDS
 
 LAB = Path(__file__).parent
@@ -40,7 +40,8 @@ def _with_sums(files: tuple[Path, ...]) -> tuple[Path, ...]:
 #: what turns a row into holdings, the calendar and the ladder's own files aside
 ENGINE = _with_sums(
     (
-        *(Path(str(m.__file__)) for m in (card_rows, card_dates, search_sums)),
+        *(LAB / f"card_{part}.py" for part in ("rows", "dates", "anchors", "pairs", "board")),
+        LAB / "search_sums.py",
         LAB / "spec.py",
         *sorted(LAB.glob("block*.py")),
     )
@@ -54,8 +55,8 @@ def digest(*paths: Path) -> str:
 
 
 def mark(name: str) -> str:
-    """What a row is frozen under."""
-    return digest(CARDS / f"{name}.toml", *ENGINE)
+    """What a row is frozen under: itself, the engine and the lists of dates it may read."""
+    return digest(CARDS / f"{name}.toml", *ENGINE, *sorted(DATE_LISTS.glob("*.toml")))
 
 
 def unconfirmed(name: str) -> str | None:

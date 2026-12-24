@@ -6,6 +6,7 @@ or kill turns one red."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from datetime import date
 from decimal import Decimal
@@ -14,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from desk import book
 from desk import simcity_faults as faults
 from desk.broker import Crash, Disconnected, Fault, Pretend
 from desk.lines import Line
@@ -213,6 +215,40 @@ def test_a_world_past_the_unreconciled_day_limit_is_red_by_name() -> None:
     assert red and red.startswith("RED unreconciled days: 10 of 100") and "share gap 10" in red
 
 
+def _pretend_pair(cells: Sequence[faults.Cell], archive: Mapping[Line, Sequence[Bar]]) -> Pretend:
+    """One pretend broker playing each plain built cell on the archive's line of its place."""
+    faulted: dict[str, Fault] = {}
+    breaks: set[str] = set()
+    for cell, line in zip(cells, archive, strict=True):
+        if cell not in faults.PLAYS:
+            raise NotImplementedError(f"fault matrix cell {cell} cannot be paired")
+        play = faults.PLAYS[cell]
+        if play is not None:
+            faulted[line.symbol] = play
+        if play in (None, Fault.PARTIAL):
+            breaks.add(line.symbol)
+    return Pretend(archive, faulted, breaks)
+
+
+def _run_pair(
+    cells: Sequence[faults.Cell],
+    root: Path,
+    broker: Pretend,
+    orders: Sequence[Order],
+    settings: Settings,
+) -> list[str]:
+    """Each order sent through its cell's fault in one day; the promises broken, none when kept."""
+    broke: list[str] = []
+    try:
+        for _, order in zip(cells, orders, strict=True):  #: one cell for each order
+            played, resumed = faults._steps(root, broker, order, settings)
+            broke += faults._kept(root, broker, order, played=played, resumed=resumed)
+    except book.Alarm as alarm:
+        broke.append(f"{faults.PROMISES[3]}: {alarm}")
+    twice = any(broker.submitted().count(o.order_id) > 1 for o in orders)
+    return list(dict.fromkeys(broke + [faults.PROMISES[0]] * twice))
+
+
 def test_two_faults_on_two_lines_in_one_day_buy_each_once_and_keep_every_promise_recut(
     tmp_path: Path,
 ) -> None:
@@ -225,11 +261,11 @@ def test_two_faults_on_two_lines_in_one_day_buy_each_once_and_keep_every_promise
     orders = (Order("o-a", first, 10, *prices), Order("o-b", second, 10, *prices))
 
     def lived(root: Path, plant: bool) -> tuple[list[str], Pretend]:
-        broker: Any = faults.pretend_pair(cells, archive)
+        broker: Any = _pretend_pair(cells, archive)
         broker.open(day)
         if plant:
             broker.report = lambda _: None
-        broke = faults.run_pair(cells, root, broker, orders, Settings(Decimal(10_000)))
+        broke = _run_pair(cells, root, broker, orders, Settings(Decimal(10_000)))
         return broke, broker
 
     broke, broker = lived(tmp_path / "ok", False)

@@ -1,0 +1,536 @@
+"""Known answers for a card's row on the board: judged on its own fund at full weight over that
+fund's own years, traded at the price its card names, and refused by name when its card is not
+confirmed or its prices are not held."""
+
+import runpy
+import sys
+from collections.abc import Sequence
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from desk import venues
+from desk.lines import TAG, Line
+from desk.store import Bar
+from lab import (
+    card_board,
+    card_freeze,
+    card_rows,
+    history_bars,
+    judge_board,
+    judge_book,
+    judge_catalogue_tries,
+    judge_results,
+    judge_strategies,
+    judge_ticket,
+    judge_top,
+    judge_traded,
+    judge_trial,
+)
+from lab.judge_book import FULL
+from lab.judge_holdings import Holdings
+
+FIRST, LAST = date(2001, 1, 2), date(2003, 12, 31)
+SHY_FROM = date(2002, 7, 30)
+RAN = date(2026, 12, 22)
+ROW = """card = "reversal/made-up.md"
+card_sha256 = "abc"
+lines = ["{fund}"]
+when = "every_close"
+fill = "{fill}"
+prices = "as_traded"
+entry = "close_lowest_of"
+exit = "close_highest_of"
+stop = "no_stop"
+filter = "no_filter"
+params = {{ entry = {{ n = 3 }}, exit = {{ n = 3 }} }}
+{more}
+[[cases]]
+closes = [10, 9, 8, 9, 10, 11]
+wants = [0, 0, 1, 0, 0, 0]
+"""
+
+
+class Store:
+    """A made-up store: each fund a wave of its own, its dividend twin half its price, opens a
+    penny in the pound over the close before; SHY from its own first day; the short rate 5%."""
+
+    def __init__(self) -> None:
+        self.held: dict[str, list[Bar]] = {}
+        days = venues.sessions("US", FIRST, LAST)
+        for at, fund in enumerate(("SPY", "GLD", "SHY")):
+            mine = [d for d in days if d >= (SHY_FROM if fund == "SHY" else FIRST)]
+            wave = 100 + 10 * np.sin(np.arange(len(mine)) / (4 + at)) * (fund != "SHY")
+            for tail, share in (("", 1.0), (TAG, 0.5)):
+                closes = [Decimal(str(round(float(p) * share, 2))) for p in wave]
+                opens = [closes[0], *(round(c * Decimal("1.01"), 2) for c in closes[:-1])]
+                self.held[fund + tail] = [
+                    Bar(d, o, max(o, c), min(o, c), c, 1000)
+                    for d, o, c in zip(mine, opens, closes, strict=True)
+                ]
+        five = Decimal(5)
+        months = [date(y, m, 1) for y in (2000, 2001, 2002, 2003) for m in range(1, 13)]
+        self.held["USBILL"] = [Bar(d, five, five, five, five, 0) for d in months]
+
+    def __call__(self, line: Line) -> Sequence[Bar]:
+        if line.symbol not in self.held:
+            raise ValueError(f"{line.symbol} is not held")
+        return self.held[line.symbol]
+
+    traded = __call__
+
+
+@pytest.fixture
+def store() -> Store:
+    """The made-up store."""
+    return Store()
+
+
+@pytest.fixture
+def cards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Three made-up cards' rows, confirmed and frozen."""
+    for module in (card_rows, card_freeze):
+        monkeypatch.setattr(module, "CARDS", tmp_path)
+    monkeypatch.setattr(card_freeze, "FROZEN_ROWS", tmp_path / "frozen" / "rows.txt")
+    (tmp_path / "frozen").mkdir()
+    _write(tmp_path, "g1", fund="SPY", fill="same_close")
+    _write(tmp_path, "g2", fund="SPY", fill="next_open")
+    _write(tmp_path, "g3", fund="GLD", fill="next_close")
+    return tmp_path
+
+
+def _write(folder: Path, name: str, fund: str, fill: str, more: str = "") -> None:
+    """One row, and the frozen file made again with every row in it."""
+    (folder / f"{name}.toml").write_text(ROW.format(fund=fund, fill=fill, more=more), "utf-8")
+    ids = sorted(path.stem for path in folder.glob("*.toml"))
+    marks = "\n".join(f'{i} = "{card_freeze.mark(i)}"' for i in ids)
+    known = "\n".join(f'{i} = "abc"' for i in ids)
+    card_freeze.FROZEN_ROWS.write_text(f"[rows]\n{marks}\n[confirmed]\n{known}\n", "utf-8")
+
+
+def _held(name: str, store: Store) -> tuple[card_board.Fed, Holdings]:
+    """The row as the board registers it."""
+    fed = card_board.read(name, store)
+    fed.register(name)
+    return fed, Holdings(name, fed.closes, fed.days)
+
+
+def test_one_fund_is_judged_alone_at_full_weight_over_its_own_years(
+    cards: Path, store: Store
+) -> None:
+    """Never a ninth each of nine funds, nor from the day the youngest of them began: SPY alone is
+    two columns, itself and cash, from its own first day though SHY began later."""
+    fed, held = _held("g1", store)
+    assert cards and fed.closes.shape == (len(fed.days), 2) and fed.days[0] == FIRST
+    assert set(np.unique(fed.decided[:, 0])) == {0, FULL} and not fed.decided[:, 1].any()
+    assert fed.closes[0, 0] == 5000  #: its gains are its dividend twin's
+    gold, _ = _held("g3", store)
+    assert gold.closes.shape[1] == 3 and not gold.decided[:, [0, 2]].any()
+    assert gold.decided[:, 1].any() and held.name == "g1"
+
+
+def test_a_row_on_a_list_of_days_starts_where_its_list_does_never_silent_before_it(
+    cards: Path, store: Store
+) -> None:
+    """Prices held from 2001 and full moons from January 2003: the row is read from the list's first
+    session, and no earlier day is told as one out of the market."""
+    window = 'window = { anchor = "new_moon_days", from = -1, to = 1 }'
+    (cards / "g9.toml").write_text(
+        'card = "calendar/made-up.md"\ncard_sha256 = "abc"\nlines = ["GLD"]\n'
+        f'when = {{ {window} }}\nfill = "same_close"\nprices = "as_traded"\n'
+        '[[cases]]\nfrom = "2003-04-14"\nto = "2003-04-15"\ntrades = []\n',
+        "utf-8",
+    )
+    fed = card_board.read("g9", store)
+    assert fed.days[0] == date(2003, 1, 21) and fed.decided[:, 1].any()
+
+
+def test_each_fill_is_the_one_the_card_names(cards: Path, store: Store) -> None:
+    """The same rule: bought at the close it decided on, at the next open, or at the next close,
+    each at that price to the penny; the first days alone say the same."""
+    fed, same = _held("g1", store)
+    day = int(np.flatnonzero(fed.decided[:, 0])[0])
+    free = judge_book.Costs(0, 0, 0)
+    book = same.book(1_000_000, free)
+    assert cards and same.how is None and book.held[day][0] == 1_000_000 // fed.closes[day, 0]
+    fed, opened = _held("g2", store)
+    book = opened.book(1_000_000, free)
+    assert opened.how is not None and opened.how.fills is not None
+    price = int(opened.how.fills[day + 1, 0])
+    assert price == round(store.held["SPY" + TAG][day + 1].open * 100) != fed.closes[day + 1, 0]
+    assert not book.held[day][0] and book.held[day + 1][0] == 1_000_000 // price
+    short = Holdings("g2", fed.closes[: day + 2], fed.days[: day + 2])
+    assert short.book(1_000_000, free).held == book.held[: day + 2]
+    fed, late = _held("g3", store)
+    day = int(np.flatnonzero(fed.decided[:, 1])[0])
+    held = late.book(1_000_000, free).held
+    assert not held[day][1] and held[day + 1][1] == 1_000_000 // fed.closes[day + 1, 1]
+
+
+def test_a_card_that_puts_the_same_sum_in_each_trade_is_never_compounded(
+    cards: Path, store: Store
+) -> None:
+    """Its book is told so, whatever its fill, and its words say it."""
+    _write(cards, "g4", "SPY", "same_close", more='sum = "fixed"')
+    fed, held = _held("g4", store)
+    assert fed.how is not None and fed.how.fixed and fed.how.fills is None
+    assert fed.said.endswith("; the same sum each trade")
+    assert held.how is not None and held.how.fixed
+
+
+def test_cash_before_its_fund_began_earns_the_months_short_rate(cards: Path, store: Store) -> None:
+    """5% a year up to SHY's first close, to the rounding of a penny; never nothing."""
+    fed, _ = _held("g1", store)
+    began = fed.days.index(SHY_FROM)
+    years = (SHY_FROM - FIRST).days / 365
+    grown = fed.closes[began, 1] / fed.closes[0, 1]
+    assert cards and grown == pytest.approx(np.exp(0.05 * years), abs=5e-4)
+    del store.held["USBILL"]
+    with pytest.raises(card_board.Waits, match="WAITS DATA, cash before 2002-07-30"):
+        card_board.read("g1", store)
+
+
+def test_an_open_not_adjusted_as_its_close_is_never_a_fill(cards: Path, store: Store) -> None:
+    """The dividend twin's opens left at the traded price would buy at twice the close's scale."""
+    raw, twin = store.held["SPY"], store.held["SPY" + TAG]
+    store.held["SPY" + TAG] = [
+        Bar(b.day, r.open, max(b.high, r.open), b.low, b.close, 1)
+        for b, r in zip(twin, raw, strict=True)
+    ]
+    with pytest.raises(card_board.Waits, match="SPY's open on 2001-01-02 is not adjusted"):
+        card_board.read("g2", store)
+    assert cards and card_board.read("g1", store).same_close  #: it fills at no open
+
+
+def test_a_younger_fund_is_waited_for_its_own_sessions_never_the_older_ones(
+    cards: Path, store: Store
+) -> None:
+    """Nothing is held until the youngest fund read can be decided on, so a crash inside that wait
+    is untested: sessions the older fund alone had are no warm-up of the younger's."""
+    _write(cards, "g4", fund='SPY", "GLD', fill="same_close")
+    row = card_rows.one("g4", cards)
+    assert card_board.read("g4", store).warm == row.warm + 1
+    for name in ("GLD", "GLD" + TAG):
+        store.held[name] = store.held[name][400:]
+    young = card_board.read("g4", store)
+    assert young.days[0] == store.held["GLD"][0].day and young.warm == row.warm + 1
+
+
+def test_a_row_that_trades_a_leveraged_fund_waits_for_its_plain_index(
+    cards: Path, store: Store
+) -> None:
+    """Beside itself a doubled fund's rise reads as skill: it is not judged until the market rung is
+    given the index it doubles."""
+    for tail in ("", TAG):
+        store.held["SSO" + tail] = store.held["SPY" + tail]
+    _write(cards, "g4", fund="SSO", fill="same_close")
+    with pytest.raises(card_board.Waits, match="SSO is leveraged"):
+        card_board.read("g4", store)
+
+
+@pytest.mark.parametrize("cut", [slice(None, 300), slice(300, None), slice(300, 301)])
+def test_an_open_with_no_traded_one_to_hold_it_against_is_never_a_fill(
+    cards: Path, store: Store, cut: slice
+) -> None:
+    """A card whose signal reads dividend prices never reads the traded ones, so a traded series
+    that starts late, ends early or has a hole would let opens in unchecked."""
+    _write(cards, "g4", fund="SPY", fill="next_open")
+    text = (cards / "g4.toml").read_text("utf-8").replace("as_traded", "with_dividends")
+    (cards / "g4.toml").write_text(text, "utf-8")
+    assert card_board.read("g4", store).how is not None
+    first = store.held["SPY"][cut][0].day
+    del store.held["SPY"][cut]
+    with pytest.raises(card_board.Waits, match=f"SPY's open on {first} has no traded one"):
+        card_board.read("g4", store)
+
+
+@pytest.mark.parametrize("fund", ["SPY", "SHY"])
+def test_a_false_open_of_the_market_or_of_cash_waits_though_the_row_trades_another(
+    cards: Path, store: Store, fund: str
+) -> None:
+    """Both stand in the grid of fills beside the fund the row trades."""
+    _write(cards, "g4", fund="GLD", fill="next_open")
+    assert card_board.read("g4", store).how is not None
+    bars = store.held[fund + TAG]
+    bad = bars[200]
+    top = bad.close * Decimal("1.2")
+    bars[200] = Bar(bad.day, top, top, bad.low, bad.close, 1000)
+    with pytest.raises(card_board.Waits, match=f"{fund}'s open on {bad.day} is not adjusted"):
+        card_board.read("g4", store)
+
+
+def test_cash_whose_short_rate_stops_early_or_a_year_not_yet_begun_waits(
+    cards: Path, store: Store
+) -> None:
+    """A rate's month never stands for the months after it, nor an empty span for a year."""
+    rates = store.held["USBILL"]
+    for lost in (range(3, 8), range(3, 4)):  #: from March 2002 on, and March alone
+        gone = [date(2002, month, 1) for month in lost]
+        store.held["USBILL"] = [bar for bar in rates if bar.day not in gone]
+        with pytest.raises(card_board.Waits, match="the short rate is not held"):
+            card_board.read("g1", store)
+    store.held["USBILL"] = rates
+    _write(cards, "g4", fund="SPY", fill="same_close", more='judged_from = "2004-01-02"')
+    with pytest.raises(card_board.Waits, match="no session is held from 2004-01-02 on"):
+        card_board.read("g4", store)
+
+
+def test_the_gate_names_what_a_row_still_lacks(cards: Path) -> None:
+    """No row at all, a card no second reader confirmed, a row changed since it was frozen."""
+    assert card_board.gate("g1") is None
+    assert "it has no faithful card's row" in str(card_board.gate("g99"))
+    with (cards / "g1.toml").open("a", encoding="utf-8") as row:
+        row.write("# changed\n")
+    assert str(card_board.gate("g1")).startswith("NOT FROZEN")
+    card_freeze.FROZEN_ROWS.write_text("[rows]\n[confirmed]\n", "utf-8")
+    assert str(card_board.gate("g1")).startswith("NOT CONFIRMED")
+
+
+def test_a_day_out_of_the_market_reads_nothing_over_cash_whatever_cash_paid(
+    cards: Path, store: Store
+) -> None:
+    """The one treatment of idle money, the ladder's own: paid the cash fund's gain, or the short
+    rate before the fund began, which then comes off the whole account; a held day is not."""
+    for name in ("g1", "g2"):
+        fed, held = _held(name, store)
+        book, _ = held.own_book()
+        shares = np.array(book.held)[:, 0]
+        out = np.flatnonzero((shares[1:] == 0) & (shares[:-1] == 0)) + 1
+        began = fed.days.index(SHY_FROM)
+        assert cards and out.min() < began < out.max()
+        assert np.abs(book.returns[out]).max() < 1e-12
+        assert np.abs(np.delete(book.returns, out)).max() > 1e-3
+
+
+def test_a_row_whose_prices_are_not_held_waits_with_what_is_missing(
+    cards: Path, store: Store
+) -> None:
+    """No series with dividends, a missing session, years before the first bar, too few sessions
+    before the years asked, no open, and a row that does not say what its signals read."""
+
+    def missing(name: str) -> str:
+        with pytest.raises(card_board.Waits) as why:
+            card_board.read(name, store)
+        assert str(why.value).startswith("WAITS DATA, ")
+        return str(why.value)
+
+    _write(cards, "g4", "SPY", "same_close", more='judged_from = "1999-01-04"')
+    assert "from 2001-01-02, not 1999-01-04" in missing("g4")
+    _write(cards, "g4", "SPY", "same_close", more='judged_from = "2001-01-03"')
+    assert "SPY holds 1 sessions before 2001-01-03, 3 are read" in missing("g4")
+    _write(cards, "g4", "SPY", "same_close", more='judged_from = "2002-01-02"')
+    assert card_board.read("g4", store).days[0] == date(2002, 1, 2)
+    path = cards / "g4.toml"
+    path.write_text(path.read_text("utf-8").replace('prices = "as_traded"\n', ""), "utf-8")
+    assert "which prices" in missing("g4")
+    twin = store.held["SPY" + TAG]
+    zero = twin[9]
+    twin[9] = Bar(zero.day, Decimal(0), zero.high, zero.low, zero.close, 1)
+    assert f"no open inside its day on {zero.day}" in missing("g2")
+    lost = twin.pop(9).day
+    assert f"first {lost}" in missing("g1")
+    del store.held["GLD" + TAG]
+    assert "GLD with its dividends in is not held" in missing("g3")
+
+
+def test_every_row_and_every_setting_of_it_ever_run_is_a_try_and_an_exact_copy_is_one(
+    cards: Path,
+) -> None:
+    """A set of cards raises the luck mark for each of its cards, not for itself alone."""
+    before = len(judge_catalogue_tries.tried())
+    _write(cards, "g4", "SPY", "same_close", more='copies = ["connors_double_7"]')
+    assert len(judge_catalogue_tries.tried()) == before
+    _write(cards, "g4", "SPY", "same_close", more='copies = "near: another list"')
+    assert len(judge_catalogue_tries.tried()) == before + 1
+    _write(cards, "g4", "SPY", "same_close", more='tried = ["n = 5", "n = 9"]')
+    assert len(judge_catalogue_tries.tried()) == before + 3
+    _write(cards, "g4", "SPY", "same_close", more="tried = 6")
+    assert len(judge_catalogue_tries.tried()) == before + 7
+
+
+def test_no_ticket_ranking_or_london_figure_takes_a_card_for_one_of_the_old_rules(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each says it trades its own funds, and reads no price for it."""
+    got = judge_traded.read("g1", store, {})
+    assert isinstance(got, judge_traded.NotJudged) and "its own funds" in got.why
+    with pytest.raises(ValueError, match="g1: no paper ticket, a card's row"):
+        judge_ticket.make("g1", store, cards, Decimal(1))
+    sound = {"g1": {"rungs": {}, "verdict": "passed"}}
+    monkeypatch.setattr(judge_trial, "sound", lambda _: sound)
+    monkeypatch.setattr(judge_results, "newest", lambda _: sound)
+    monkeypatch.setattr(judge_top, "why_out", lambda _: "")
+    monkeypatch.setattr(judge_top, "ranked", lambda names, *_: (LAST, "up", dict.fromkeys(names)))
+    row = judge_top.rank(cards, store, datetime(2026, 1, 1))
+    assert "its own funds" in row["out"]["g1"] and not row["figures"]
+
+
+def test_the_board_judges_a_row_on_its_own_grid_and_says_what_was_judged(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Through the command: the row's own two columns, at a mark that counts every rule tried, its
+    funds, years, fill and prices in its own words; one that waits is one line; an unwritten name
+    is still refused."""
+    seen: list[tuple[object, ...]] = []
+
+    def rows(*given: object, **more: object) -> tuple[str, ...]:
+        seen.append((*given, more["said"]))
+        return ("a row",)
+
+    monkeypatch.setattr(judge_board, "_rows", rows)
+    _write(cards, "g2", "SPY", "next_open", more='variant = "our form"')
+    assert judge_board.command(store, RAN, only="g2") == ("a row",)
+    (names, closes, days, judged, tries, said) = seen[0]
+    assert names == ("g2",) and judged == RAN and isinstance(tries, tuple) and len(tries) > 193
+    assert isinstance(days, tuple) and (days[0], days[-1]) == (FIRST, LAST)
+    assert np.array_equal(np.asarray(closes), judge_strategies.REGISTERED["g2"].closes)
+    assert said == (
+        f"; our form; on SPY from {FIRST} to {LAST}, decided on prices as traded, traded at the"
+        " next open, gains with dividends"
+    )
+    with (cards / "g2.toml").open("a", encoding="utf-8") as row:
+        row.write("# changed since it was frozen\n")
+    (shut,) = judge_board.command(store, RAN, only="g2")
+    assert shut.startswith("g2: NOT FROZEN") and len(seen) == 1
+    del store.held["GLD"]
+    (one,) = judge_board.command(store, RAN, only="g3")
+    assert one.startswith("g3: WAITS DATA, GLD as traded is not held")
+    with pytest.raises(judge_board.Refused, match="no such strategy"):
+        judge_board.command(store, RAN, only="g99")
+
+
+def test_every_rung_answers_a_strategy_of_one_fund_and_cash(cards: Path, store: Store) -> None:
+    """No rung takes ten columns for granted, whatever the fill."""
+    for name in ("g1", "g2"):
+        fed, _ = _held(name, store)
+        got = judge_board.asked_whole(name, fed.closes, fed.days)
+        assert cards and set(got.said) == {rung.name for rung in judge_board.BOARD_RUNGS}
+
+
+def test_the_last_year_is_opened_for_the_one_name_judged_and_for_no_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Any name is judged with its last year shut. Asked to open it, the command goes to the one
+    function that writes it down first, for the very name it then judges: opened for one and
+    judging another would spend the first one's only look on the second."""
+    how: list[dict[str, object]] = []
+    monkeypatch.setattr(history_bars, "reader", lambda _home, **given: how.append(given))
+    for asked, name in (([], None), (["g1"], "g1")):
+        assert judge_board._asked_for(asked) == (name, False)
+        judge_board._door(tmp_path, name, opened=False)
+    assert how == [{"sealed": True}] * 2
+    opened: list[str] = []
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, *_: opened.append(name))
+    only, look = judge_board._asked_for(["--open-last-year", "g1"])
+    judge_board._door(tmp_path, only, look)
+    assert only == "g1" and opened == ["g1"]
+    for wrong in (
+        ["--open-last-year", "g1", "g2"],
+        ["--open-last-year"],
+        ["g1", "g2"],
+        ["g1", "--open-last-year"],
+        ["--open-last-year", "--open-last-year"],
+    ):
+        with pytest.raises(judge_board.Refused, match="one name at a time"):
+            judge_board._asked_for(wrong)
+    assert opened == ["g1"]
+
+
+def test_a_year_not_earned_stays_sealed_and_says_so(tmp_path: Path) -> None:
+    """The board says the refusal of the one way past the seal, and nothing is written."""
+    with pytest.raises(judge_board.Refused, match="the last year stays sealed: g1"):
+        judge_board._door(tmp_path, "g1", opened=True)
+    assert not list(tmp_path.rglob("*.json"))
+
+
+def test_a_cards_last_year_is_looked_for_on_its_own_funds_before_its_one_look_is_spent(
+    cards: Path, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its own fund short of that year, or a row that may not be judged, is said first."""
+    said = judge_board._lacking("g3", store)
+    assert said is not None and said.startswith("its funds have no bar on 20")
+    monkeypatch.setattr(judge_board, "unseen", lambda _: [])
+    assert judge_board._lacking("g3", store) is None
+    del store.held["GLD"]
+    assert "GLD as traded is not held" in str(judge_board._lacking("g3", store))
+    card_freeze.FROZEN_ROWS.write_text("[rows]\n[confirmed]\n", "utf-8")
+    assert cards and "NOT CONFIRMED" in str(judge_board._lacking("g3", store))
+
+
+def test_the_command_told_two_names_opens_no_last_year_at_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command itself, run as typed: it stops before either name's one look is spent."""
+    opened: list[str] = []
+    monkeypatch.setattr(judge_trial, "open_last_year", lambda _data, name, *_: opened.append(name))
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["judge_board", "--open-last-year", "g1", "g2"])
+    monkeypatch.delitem(sys.modules, "lab.judge_board")
+    with pytest.raises(SystemExit) as ended:
+        runpy.run_module("lab.judge_board", run_name="__main__")
+    assert not opened, f"the last year was opened for {opened}"
+    assert "one name at a time" in str(ended.value)
+
+
+HELD = """entry = "every_close"
+exit = "no_exit"
+filter = "no_filter"
+params = {}
+[[cases]]
+closes = [10, 9, 8]
+wants = [1, 1, 1]
+"""
+SOLD = """entry = "every_close"
+exit = "close_below_average"
+filter = "close_above_average"
+params = { exit = { n = 20 }, filter = { n = 20 } }
+[[cases]]
+before = { bars = 20, close = 10 }
+closes = [11, 12, 8]
+wants = [1, 1, 0]
+"""
+
+
+def _through_2008(fell: float) -> Store:
+    """The made-up store, its one fund from 2003 to 2021: rising a little but for the 2008 crash,
+    when it loses `fell` of its price between October 2007 and March 2009."""
+    store = Store()
+    days = venues.sessions("US", date(2003, 1, 2), date(2021, 12, 30))
+    crash = [date(2007, 10, 9) <= d <= date(2009, 3, 9) for d in days]
+    price = 100 * np.exp(np.cumsum(np.where(crash, np.log(1 - fell) / sum(crash), 0.0002)))
+    for fund, line in (("SPY", price), ("SHY", np.full(len(days), 80.0))):
+        cents = [Decimal(str(round(float(p), 2))) for p in line]
+        store.held[fund] = [Bar(d, c, c, c, c, 1) for d, c in zip(days, cents, strict=True)]
+        store.held[fund + TAG] = store.held[fund]
+    return store
+
+
+@pytest.mark.parametrize(("rule", "stands"), [(HELD, False), (SOLD, True)])
+def test_a_card_judged_from_2013_still_answers_for_what_it_lost_in_2008(
+    cards: Path, rule: str, stands: bool
+) -> None:
+    """Its gains count from the year its card asks, its falls whenever it took them: the one that
+    held all through 2008 lost 30% and is refused by crash, the one that had sold is not. Every
+    other rung is handed the judged days alone."""
+    _write(cards, "g5", "SPY", "same_close", more='judged_from = "2013-01-02"')
+    head = (cards / "g5.toml").read_text("utf-8")
+    judged = 'judged_from = "2013-01-02"\nstop = "no_stop"\n'
+    (cards / "g5.toml").write_text(head[: head.index("entry = ")] + judged + rule, "utf-8")
+    fed, h = _held("g5", _through_2008(0.3))
+    assert fed.days[0] == date(2013, 1, 2) and h.whole.days[0] == date(2003, 1, 2)
+    assert fed.said.endswith("crash and stress read from 2003-01-02")
+    assert "untested" not in judge_board._untested(h.whole)
+    crash = next(rung for rung in judge_board.BOARD_RUNGS if rung.name == "crash")
+    assert judge_board._asked("g5", crash, fed.closes, fed.days) is stands
+    assert len(h.own_book()[0].returns) == len(h.closes) == len(fed.days)
+
+
+def test_a_card_asked_over_all_its_years_is_its_own_whole_history(
+    cards: Path, store: Store
+) -> None:
+    """Nothing is kept beside it, and a crash before its fund began is untested, never survived."""
+    _, h = _held("g1", store)
+    assert cards and h.whole is h and "the 2008 crash" in judge_board._untested(h)

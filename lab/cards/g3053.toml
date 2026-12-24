@@ -1,0 +1,24 @@
+card = "calendar/g3053-even-weeks-of-the-fed-cycle.md"
+card_sha256 = "256286e857cc362ebf83ff4e4675743d39696d22a8d143a40c860ecaf21444ff"
+variant = "the working paper's even weeks; the card pays idle money the three-month bill rate, the board reads gains over SHY's and pays idle money nothing in pounds; its first judged trade is joined late, bought on 2 January 2014 and not on 30 December 2013"
+tried = ["its trial run of 22 Dec", "week 0 alone", "week 2 alone", "week 4 alone", "week 6 alone", "odd weeks alone", "even weeks long, odd weeks short"] # the paper's Table 3, always holding left out
+judged_from = "2014-01-01" # the card's KILL IT IF
+lines = ["SPY"]
+when = { window = { anchor = "even_fed_days", from = -1, to = 1 } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the card: meetings of 30 January, 20 March and 1 May 2013; day 13 is a holiday, days 29 to 33 the next meeting's
+from = "2013-01-23"
+to = "2013-04-30"
+trades = ["2013-01-28", "2013-02-04", "2013-02-11", "2013-02-15", "2013-02-25", "2013-03-04", "2013-03-18", "2013-03-25", "2013-04-01", "2013-04-08", "2013-04-15", "2013-04-22", "2013-04-29"]
+
+[[cases]] # the card: the joint cut of Wednesday 8 October 2008 is no meeting, and is day 16 from 16 September, out
+from = "2008-09-22"
+to = "2008-10-14"
+trades = ["2008-09-26", "2008-10-03", "2008-10-10"]
+
+[[cases]] # the card: the meeting made two days long in 2011
+from = "2011-09-12"
+to = "2011-09-30"
+trades = ["2011-09-19", "2011-09-26"]

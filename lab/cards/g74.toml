@@ -1,5 +1,6 @@
 card = "reversal/g74-channel-fade.md"
 card_sha256 = "cf16359c2d72c2aab0829ff660480129ec118e301647efad4a122b548c3bb97e"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
 variant = "our 20-day closes form of the channel fade, SPY, long only"
 lines = ["SPY"] # the card says funds; the fund is ours
 when = "every_close"

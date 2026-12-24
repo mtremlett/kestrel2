@@ -50,7 +50,7 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
     planted |= {fund.symbol + TAG: bars(i, rise) for i, fund in enumerate(funds)}
     fx = Decimal("0.8")
     judge_counted.keep(tmp_path, judge_counted.mark(), {}, (), FOUND)
-    passed = judge_final.Final(judge_final.Verdict.PASSED, (), None)
+    passed = judge_final.Final(judge_final.Verdict.PASSED, (), 1.0)
     for name in ("dual momentum", "trend blend", "ten-month average"):
         judge_final.record(tmp_path, name, passed, {}, FOUND)
         judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
@@ -71,7 +71,7 @@ def test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_
         (expected.order_id, expected.quantity)
     ]
     blend = judge_ticket.make("trend blend", lambda ln: planted[ln.symbol], tmp_path, fx, now=AFTER)
-    ninth = orders.Settings(CAPITAL * (FULL // 9) / FULL, holdings=1)  #: room: a ninth each
+    ninth = orders.Settings(CAPITAL * (FULL // 9) / FULL / 4, holdings=1)  #: a ninth, a quarter in
     assert blend == tuple(
         orders.size(
             Decision("trend blend", f.symbol, last.day, Action.BUY),
@@ -122,7 +122,7 @@ def test_a_rule_of_the_frozen_list_the_board_passed_gets_its_paper_ticket_from_i
         made_up = bars(Decimal("0.3" if i == 0 else "0"))
         planted[fund.symbol] = planted[fund.symbol + TAG] = made_up
     judge_counted.keep(tmp_path, judge_counted.mark(), {}, (), FOUND)
-    passed = judge_final.Final(judge_final.Verdict.PASSED, (), None)
+    passed = judge_final.Final(judge_final.Verdict.PASSED, (), 1.0)
     judge_final.record(tmp_path, name, passed, {}, FOUND)
     judge_results.keep(tmp_path, name, "passed", {}, FOUND.date(), judge_counted.mark())
     answered(tmp_path, name)

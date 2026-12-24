@@ -20,13 +20,22 @@ from desk.command import CAPITAL, PREFLIGHTS
 from desk.lines import TAG, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
+from lab import (
+    card_board,
+    judge_catalogue,
+    judge_final,
+    judge_fresh,
+    judge_top,
+    judge_trial,
+    search_door,
+)
 from lab import judge_board as jb
-from lab import judge_catalogue, judge_fresh, judge_top, judge_trial, search_door
 from lab.judge_book import FULL
 from lab.judge_strategies import THE_FOUR, Grid
 
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
 NO_GO_WITHIN = 40  #: a pre-flight line's head: its day, then its answer
+START_PART = Decimal("0.25")  #: real money starts at a quarter of the judged size (O742)
 TRIAL_SHARES = 1  #: a paper trial's buy, whatever the desk's own size would be
 
 
@@ -39,11 +48,13 @@ def _last(door: Callable[[Line], Sequence[Bar]], funds: Sequence[Line]) -> list[
     return [r[days[-1]] for r in read]
 
 
-def _room(weight: int) -> orders.Settings:
+def _room(weight: int, size: float) -> orders.Settings:
     """The desk's settings whose one line's room is the fund's share of the capital, never more
     than the desk's own room for a line (a fifth of the capital)."""
     desk = orders.Settings(CAPITAL)
-    return orders.Settings(min(CAPITAL * weight / FULL, desk.capital / desk.holdings), holdings=1)
+    return orders.Settings(
+        min(CAPITAL * weight * Decimal(str(size)) / FULL, desk.capital / desk.holdings), holdings=1
+    )
 
 
 def _decided(
@@ -73,8 +84,11 @@ def _decided(
 
 
 def _stopped(root: Path, strategy: str) -> str | None:
-    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, a halt is
-    in force, or the last pre-flight is a NO-GO."""
+    """Why the desk in `root` buys nothing of the strategy's now: it is a machinery test, or a
+    faithful card's row, whose own funds and fill no ticket reads yet, a halt is in force, or the
+    last pre-flight is a NO-GO."""
+    if strategy in card_board.names():
+        return "a card's row trades its own funds, which no ticket reads yet"
     if judge_catalogue.machinery_test(strategy):
         return judge_catalogue.NOT_EVIDENCE
     if halts := halt.in_force(root):
@@ -124,6 +138,9 @@ def make(
         raise ValueError(
             f"{strategy}: no paper ticket, its newest answer from the board is no pass and no trial"
         )
+    size = judge_final.judged_size(data / judge_final.VERDICTS, strategy)
+    if not size > 0:  #: never bigger than it was judged at, and never a size guessed (O738)
+        raise ValueError(f"{strategy}: no paper ticket, its answer names no size it was judged at")
     held = _decided(strategy, door, funds, last[0].day)
     said = strategy.replace("-", " ")  #: an order's id is day-strategy-line, read by its hyphens
     made = tuple(
@@ -132,7 +149,7 @@ def make(
             fund,
             bar.close,
             fx,
-            _room(int(weight)),
+            _room(int(weight), size * float(START_PART) if passed else size),
             {},
         )
         for fund, bar, weight in zip(funds, last, held, strict=True)

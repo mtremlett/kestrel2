@@ -6,13 +6,14 @@ fill its card names, and the card's own made-up test as its cases. Every part is
 and any other is refused by name, and so is a row whose cases do not come out as written. A
 decision reads month-end closes up to its own, and holds nothing until every figure is known.
 A row decided at `every_close` names the spec book's blocks (`lab.spec`), no gate and no score, and
-each of its funds is held by that rule on its own bars."""
+each of its funds is held by that rule on its own bars; or, `against` a second fund it reads and
+never trades, one of the rules of `lab.card_pairs`."""
 
 from __future__ import annotations
 
 import tomllib
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from itertools import pairwise
@@ -24,6 +25,7 @@ from numpy.typing import NDArray
 
 from desk import venues
 from desk.store import Bar
+from lab import card_pairs
 from lab.card_dates import Window
 from lab.search_sums import month_ends
 from lab.spec import PLACES, Spec, SpecRule
@@ -36,11 +38,7 @@ DECIDED_AT = {
     "month_end": YEAR_ROUND,
     "quarter_end": frozenset({3, 6, 9, 12}),
 }  #: months decided at
-FILLS = (
-    "next_close",
-    "next_open",
-    "same_close",
-)  #: the card's own words, never the engine's choice
+FILLS = ("next_close", "next_open", "same_close")  #: the card's words, never the engine's choice
 BLOCK_RULE = "every_close"  #: the `when` of a row that names the spec book's blocks
 PRICES = ("as_traded", "with_dividends")  #: what a row's signals read; its gains hold dividends
 FIXED = "fixed"  #: a row's `sum`: the same cash a trade, never compounded; left out, compounding
@@ -49,6 +47,7 @@ ROW_SAYS = {"family", "copies", "variant", "tried", "prices", "judged_from", "su
 CHOOSING = {"reads", "gate", "score", "pick", "map", "else"}  #: how a row chooses among its funds
 ROW_MAY = {*ROW_SAYS, *CHOOSING, "each"}
 RULE_PARTS = {*PLACES, "filters", "params"}  #: a daily row's rule, checked by the spec book
+PAIR_PARTS = {"against", "rule", "params"}  #: in their place, a rule that reads a second fund
 A_MONTH = 21  #: sessions
 
 
@@ -175,6 +174,7 @@ class Row:
     fill: str
     says: Mapping[str, Any]  #: its parts of `ROW_SAYS`, as written
     rule: Spec | None = None  #: a daily row's rule, each line's own
+    pair: card_pairs.GrowingLead | None = None  #: or one that reads the last of `reads` beside it
     each: Each | None = None
     keeps: bool = True  #: whether a tie goes to the fund held
 
@@ -185,7 +185,7 @@ class Row:
             if not raw["cases"]:
                 raise ValueError("cases: none, so nothing proves the row")
             if raw["when"] == BLOCK_RULE:
-                return cls._daily(name, raw)
+                return cls._paired(name, raw) if "against" in raw else cls._daily(name, raw)
             row = cls._made(name, raw)
             for n, case in enumerate(raw["cases"]):
                 row._hold(f"case {n}", case)
@@ -218,6 +218,16 @@ class Row:
             says=_says(raw),
             rule=Spec.parse({"name": name, "source": raw["card"], "cases": cases, **rule}),
         )
+
+    @classmethod
+    def _paired(cls, name: str, raw: Mapping[str, Any]) -> Row:
+        """A row of a rule that reads a second fund, never traded, beside each of its lines."""
+        _only("row", raw, {*ROW_NEEDS, *PAIR_PARTS}, ROW_SAYS)
+        if raw["fill"] != "next_open":
+            raise ValueError(f"fill {raw['fill']!r}: a pair's rule counts from the next_open paid")
+        plain = {key: raw[key] for key in raw.keys() - PAIR_PARTS} | {"when": "month_end"}
+        row = cls._made(name, {**plain, "reads": [*raw["lines"], raw["against"]]})
+        return replace(row, pair=card_pairs.parse(raw))
 
     @classmethod
     def _made(cls, name: str, raw: Mapping[str, Any]) -> Row:
@@ -275,8 +285,8 @@ class Row:
         if self.rule is not None:
             sets = (*self.rule.params.values(), *(params for _, params in self.rule.filters))
             return max(sum(v for v in given.values() if isinstance(v, int)) for given in sets)
-        if isinstance(self.when, Window):
-            return 0
+        if self.pair is not None or isinstance(self.when, Window):
+            return self.pair.warm if self.pair else 0
         looks = [max(c.score.weights) + c.ago for c in self.gate]
         looks += [max(self.score.weights)] if self.score else []
         looks += [self.each.months] if self.each else []
@@ -297,25 +307,33 @@ class Row:
                 raise ValueError(
                     f"{self.name}: {name} has no bar on {lacking[0]}, {len(lacking)} in all"
                 )
-        if self.rule is None:
+        if self.rule is None and self.pair is None:
             at = {day: n for n, day in enumerate(days)}
             closes = np.full((len(days), len(bars)), np.nan)
             for fund, held in enumerate(bars):
                 closes[[at[b.day] for b in held], fund] = [float(b.close) for b in held]
             return self.decide(closes, days)
         wants = np.zeros((len(days), len(self.lines)))
-        for line, held in enumerate(bars):
-            rule, inside, said = SpecRule(self.rule), False, {}
-            for bar in held:
-                said[bar.day] = inside = rule.step(bar, inside)
+        for line, held in enumerate(bars[: len(self.lines)]):
+            said = self._stepped(held, bars[-1])
             wants[:, line] = [said.get(day, False) / len(self.lines) for day in days]
         return wants
+
+    def _stepped(self, held: Sequence[Bar], other: Sequence[Bar]) -> dict[date, bool]:
+        """A daily rule's answer after each bar of one line, a pair's read beside the `other`."""
+        if self.rule is None:
+            closes = {bar.day: bar.close for bar in other}
+            return self.pair.wants(held, closes) if self.pair else {}
+        rule, inside, said = SpecRule(self.rule), False, dict[date, bool]()
+        for bar in held:
+            said[bar.day] = inside = rule.step(bar, inside)
+        return said
 
     def decide(self, closes: Closes, days: tuple[date, ...]) -> Closes:
         """A day by line, the share of the account wanted after each close, from the closes of the
         funds read; the days are the exchange's sessions, and no later one changes an answer. A
         daily row reads whole bars (`asked`)."""
-        if self.rule is not None:
+        if self.rule is not None or self.pair is not None:
             raise ValueError(f"{self.name}: a daily row is asked by its bars")
         if closes.shape != (asked := (len(days), len(self.reads))):
             raise ValueError(f"{self.name}: closes are {closes.shape}, its days and funds {asked}")

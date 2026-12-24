@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -528,11 +527,3 @@ ADJUSTED = tuple(replace(line, symbol=line.symbol + TAG, adjusted=True) for line
 #: What "simply holding the market" means, the one yardstick the desk's profit is set beside
 #: (AG-04): VUAG, the S&P 500 in pounds with its dividends kept in, where SPY stood.
 YARDSTICK = next(line for line in LINES if line.symbol == "VUAG")
-
-
-def reads_a_name(text: str, where: str) -> list[str]:
-    """`where:line` of each row that indexes or tests the letters of a symbol (UNI-06)."""
-    reads = re.compile(r"\b(symbol|ticker)(\[|\.(startswith|endswith)\()")
-    return [
-        f"{where}:{i}: a symbol read" for i, r in enumerate(text.splitlines(), 1) if reads.search(r)
-    ]

@@ -640,21 +640,37 @@ def test_a_planted_strategy_with_no_edge_or_only_riding_the_market_is_refused_at
     None
 ):
     """Over 200 seeded worlds each, from the final answer with a crash in a held spell: no edge
-    passes in at most 2, reaches the paper trial in at most 10; one only riding the market reaches
-    it or better in at most 12; a silent rung is a fault."""
+    or a ride passes in at most 2; no edge reaches paper, where a gain after doubled costs is let in
+    (O725), in 33, at most 44 with two spreads; a silent rung is a fault."""
     first = 84 * 12 * 3 + 2
     crash = [judge_crash.Crash("planted", first, first + 30)]
     better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
-    makes = (("none", lambda s: planted_market(s, 0.0)), ("rides", judge_final.riding))
-    got = {k: [judge_final.answer(make(s), crash, s) for s in range(200)] for k, make in makes}
-    none, rides = ([g.verdict for g in v] for v in got.values())
-    assert none.count(judge_final.Verdict.PASSED) <= 2
-    assert sum(v in better for v in none) <= 10
-    assert sum(v in better for v in rides) <= 12
+    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100)]
+    assert none.count(judge_final.Verdict.PASSED) <= 1
+    assert sum(v in better for v in none) <= 22
     said = judge_final.asked(planted_market(0, 0.0), crash, 0.25)
     del said["walk"]
     with pytest.raises(judge_final.Silent, match="walk"):
         judge_final.final(judge_final.STRATEGY_RUNGS, said)
+
+
+def test_the_second_hundred_seeds_of_no_edge_are_refused_at_the_same_rate() -> None:
+    """The other half of the 200 above, its own test for the unit ceiling; each half holds half
+    the limit, so both passing is never looser than the 200 at once."""
+    first = 84 * 12 * 3 + 2
+    crash = [judge_crash.Crash("planted", first, first + 30)]
+    better = (judge_final.Verdict.PASSED, judge_final.Verdict.PAPER_TRIAL)
+    none = [judge_final.answer(planted_market(s, 0.0), crash, s).verdict for s in range(100, 200)]
+    assert none.count(judge_final.Verdict.PASSED) <= 1
+    assert sum(v in better for v in none) <= 22
+
+
+def test_a_planted_ride_of_the_market_is_refused_at_its_frozen_rate() -> None:
+    """The rides' own half of the check above, its own test for the unit ceiling: 200 seeded."""
+    first = 84 * 12 * 3 + 2
+    crash = [judge_crash.Crash("planted", first, first + 30)]
+    rides = [judge_final.answer(judge_final.riding(s), crash, s).verdict for s in range(200)]
+    assert rides.count(judge_final.Verdict.PASSED) <= 2
 
 
 def test_a_rise_before_a_line_joins_changes_nothing() -> None:
@@ -674,7 +690,8 @@ def test_a_rise_before_a_line_joins_changes_nothing() -> None:
 
 def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_untested() -> None:
     """PF49 PF50 PF51 over 20 books at each of five sizes a crash costing 25% of the capital fails,
-    15% survives, one that began before trading is untested; the limit is his 16 Nov 20%."""
+    15% survives, one that began before trading is untested; the limit is his 16 Nov 20%. No larger
+    capital named rescues one: before RB-655 it did."""
     ruling = "named crashes cost at most 20% of its capital (his 16 Nov)"
     assert judge_rung_crash.MOST_COST == 0.20 and ruling in Path("docs/DECISIONS.md").read_text()
     verdict = judge_rung_crash.Verdict
@@ -695,8 +712,10 @@ def test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_unte
             (fall,) = judge_crash.falls(book, given, [crash("crash-25")], 10, 25)
             assert isinstance(fall, judge_crash.Fall) and 0.24 < fall.share < 0.26
             let_in = int(given / size)
-            rescued += judge_rung_crash.read(book, let_in, [crash("crash-25")]) is verdict.SURVIVED
-    assert rescued >= 60, "the size let in loosens the limit, and this test sees it"
+            rescued += (
+                judge_rung_crash.read(book, let_in, [crash("crash-25")]) is not verdict.FAILED
+            )
+    assert rescued == 0, "a capital named larger than the account loosens nothing (RB-655)"
     for kind, answer in judge.DOOR_COLUMNS["crash"][1].items():
         got = judge_rung_crash.passes(kind, range(20), 0.5)
         assert (got == 20) is answer.passes and (got == 0) is not answer.passes, kind

@@ -1,6 +1,7 @@
 card = "momentum-rank/T5-3-asset-class-ranking-top3-fund-form.md"
-card_sha256 = "61d078f4ca76638db59af3d5432fbd3cd5bf678e5b5ee4cb247b931ddcca7499"
-variant = "our top 3 of 5 form on funds"
+card_sha256 = "f8558e6f13e9c0da5f4da344f6b2fc2558e354eb0e24f85111880ff849884718"
+variant = "our top 3 of 5 form on funds; not exactly its card: small drifts left"
+tried = ["its trial run of 22 Dec", "top 1 by 1m", "top 1 by 3m", "top 1 by 6m", "top 1 by 9m", "top 1 by 12m", "top 1 by mean", "top 2 by 1m", "top 2 by 3m", "top 2 by 6m", "top 2 by 9m", "top 2 by 12m", "top 2 by mean", "top 3 by 1m", "top 3 by 3m", "top 3 by 6m", "top 3 by 9m", "top 3 by 12m", "top 4 by 1m", "top 4 by 3m", "top 4 by 6m", "top 4 by 9m", "top 4 by 12m", "top 4 by mean", "top 1 by 1m over its 10-month average", "top 1 by 3m over its 10-month average", "top 1 by 6m over its 10-month average", "top 1 by 9m over its 10-month average", "top 1 by 12m over its 10-month average", "top 1 by mean over its 10-month average", "top 2 by 1m over its 10-month average", "top 2 by 3m over its 10-month average", "top 2 by 6m over its 10-month average", "top 2 by 9m over its 10-month average", "top 2 by 12m over its 10-month average", "top 2 by mean over its 10-month average", "top 3 by 1m over its 10-month average", "top 3 by 3m over its 10-month average", "top 3 by 6m over its 10-month average", "top 3 by 9m over its 10-month average", "top 3 by 12m over its 10-month average", "top 3 by mean over its 10-month average", "top 4 by 1m over its 10-month average", "top 4 by 3m over its 10-month average", "top 4 by 6m over its 10-month average", "top 4 by 9m over its 10-month average", "top 4 by 12m over its 10-month average", "top 4 by mean over its 10-month average"] # all its source shows
 lines = ["SPY", "EFA", "IEF", "DBC", "IYR"]
 when = "month_end"
 fill = "same_close"

@@ -11,7 +11,8 @@ from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.worlds import Plant, World
 
 PROBE = 10  #: the tenth of a day's share the probe holds
-COSTED = {"costs-3": Plant(4.4), "costs-1.5": Plant(2.2)}  #: edges that are 3 and 1.5 times costs
+#: edges that are 3 and 1.5 times the costs of the desk's table (its rate up, they are set again)
+COSTED = {"costs-3": Plant(9.2), "costs-1.5": Plant(5.05)}
 
 
 def paid(world: World) -> judge_costs.Read:
@@ -54,5 +55,5 @@ BOARD_ROW = ("planted-costs-3", COSTED["costs-3"])  #: the board's strategy: 3 t
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
     """This rung asked of a strategy's own holdings: its gain at twice every cost."""
-    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs())
+    read = judge_costs.read(h.closes, h.held(), BOOK_PENCE, judge_book.Costs(), how=h.how)
     return read.doubled > marks["floor"]

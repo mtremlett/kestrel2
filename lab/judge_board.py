@@ -1,9 +1,8 @@
-"""judge_board - A STRATEGY'S SETTINGS AND MARKS, DATED BEFORE IT IS FIRST JUDGED, AND ITS ROW.
+"""judge_board - EACH STRATEGY'S ROW: EVERY RUNG'S ANSWER, THEN ITS ONE FINAL ANSWER.
 
 The board's prices are read through the ladder's one price door (`history_bars.reader`), nowhere
-else, and each row carries the day it was judged. Each strategy files its settings and every
-rung's marks with the day written; a file dated on or after the strategy's first run, or none, is
-refused by name, so a setting changed after a run cannot go unseen."""
+else, and each row carries the day it was judged. Each strategy's settings and every rung's marks
+are first held to the file written before its first run (`judge_filed`)."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ import pkgutil
 import sys
 import tempfile
 import threading
-from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -31,6 +29,7 @@ from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
+    card_board,
     cell,
     history_bars,
     judge,
@@ -51,37 +50,19 @@ from lab import (
     universe,
 )
 from lab.judge_book import FULL
+from lab.judge_filed import FILED as FILED
+from lab.judge_filed import Filed as Filed
+from lab.judge_filed import Refused as Refused
+from lab.judge_filed import accept as accept
+from lab.judge_filed import agree as agree
+from lab.judge_filed import filed as filed
+from lab.judge_filed import live as live
 from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 from lab.judge_kept import Store
+from lab.judge_rung import BOOK_PENCE
 from lab.judge_strategies import THE_FOUR
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR, World
-
-FILED = date(2026, 12, 13)  #: the day the settings and marks were filed, as on main
-
-
-class Filed(NamedTuple):
-    """One strategy's file: its settings and each rung's marks, with the day they were written."""
-
-    strategy: str
-    written: date
-    settings: tuple[tuple[str, float], ...]
-    marks: tuple[tuple[str, tuple[tuple[str, float], ...]], ...]  #: rung -> its marks
-
-
-class Refused(ValueError):
-    """A strategy whose file is missing, or dated no earlier than its first run."""
-
-
-def accept(files: dict[str, Filed], first_runs: dict[str, date]) -> dict[str, Filed]:
-    """The files of every strategy that has run, each dated before its first run, else refused."""
-    for name, ran in sorted(first_runs.items()):
-        filed = files.get(name)
-        if filed is None:
-            raise Refused(f"{name}: no settings or marks on file before its first run, {ran}")
-        if filed.written >= ran:
-            raise Refused(f"{name}: file dated {filed.written}, not before its first run, {ran}")
-    return files
 
 
 class Cell(NamedTuple):
@@ -244,11 +225,27 @@ def rows(
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
     if skipped := _catalogue(only, [read[ln.symbol] for ln in lines], closes, days):
         return (skipped,)
+    names = tuple(THE_FOUR) if only is None else (only,)
+    return _rows(names, closes, days, judged, tries, store, limit, keep)
+
+
+def _rows(
+    names: tuple[str, ...],
+    closes: NDArray[np.int64],
+    days: tuple[date, ...],
+    judged: date,
+    tries: Iterable[judge_tries.Try],
+    store: Store | None = None,
+    limit: float = HUNG_AFTER,
+    keep: Path | None = None,
+    said: str = "",
+) -> tuple[str, ...]:
+    """The named strategies' rows on closes and days already whole, then the holding row; `said`
+    is a card's own words, put before its final answer."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
     up = _marked(proved, mark)
     ask = partial(_asked, closes=closes, days=days)
-    names = tuple(THE_FOUR) if only is None else (only,)
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
@@ -260,7 +257,8 @@ def rows(
             else _cells(name, up, kept[name])
             + _costed(name, closes, days)
             + _luck_figure(name, closes, days, mark)
-            + judge_board_crash.said(days)
+            + _untested(Holdings(name, closes, days).whole)
+            + said
             + told[name]
             + f"; judged {judged}"
             for name in names
@@ -271,21 +269,23 @@ def rows(
 
 def _costed(name: str, closes: NDArray[np.int64], days: tuple[date, ...]) -> str:
     """One strategy's cost figures, on the holdings it makes on its own days."""
-    held = Holdings(name, closes, days).held()
-    read = judge_costs.read(closes, held, judge.CAPITAL, judge_book.Costs())
+    h = Holdings(name, closes, days)
+    read = judge_costs.read(closes, h.held(), judge.CAPITAL, judge_book.Costs(), how=h.how)
     return _figures(read, len(closes))
 
 
 def _rung_files() -> dict[str, ModuleType]:
-    """Every rung's own file the board can ask of a strategy's holdings, by its rung's name: each
-    `lab/judge_rung_<name>.py` with a `holdings`, found, never named."""
+    """Every rung's own file by its rung's name: each `lab/judge_rung_<name>.py`, found, never
+    named."""
     found = (n for _, n, _ in pkgutil.iter_modules([str(Path(__file__).parent)]))
     rungs = sorted(n for n in found if n.startswith("judge_rung_"))
     files = (importlib.import_module(f"lab.{n}") for n in rungs)
-    return {f.__name__.removeprefix("lab.judge_rung_"): f for f in files if hasattr(f, "holdings")}
+    return {f.__name__.removeprefix("lab.judge_rung_"): f for f in files}
 
 
-RUNG_FILES = _rung_files()
+EVERY_FILE = _rung_files()
+#: those the board can ask of a strategy's holdings
+RUNG_FILES = {name: file for name, file in EVERY_FILE.items() if hasattr(file, "holdings")}
 BOARD_RUNGS: tuple[judge.Rung, ...] = (
     *judge.WRITTEN,
     judge_board_crash.BOARD_CRASH,
@@ -383,71 +383,6 @@ def _figures(read: judge_costs.Read, days: int) -> str:
     )
 
 
-FILED_SETTINGS = (  #: as written down on `FILED`: sessions of look-back, as plain figures
-    ("blend 21", 21.0),
-    ("blend 63", 63.0),
-    ("blend 252", 252.0),
-    ("dual", 252.0),
-    ("average", 210.0),
-    ("rank 63", 63.0),
-    ("rank 126", 126.0),
-    ("rank 252", 252.0),
-)
-#: each rung's marks as written down on `FILED`; years, survival and stress as frozen when they
-#: landed (#5484 14 Dec, #5618 15 Dec, 20 Dec; span 20 Dec), filed when the door came to ask them;
-#: the market's as frozen on its own strategy markets, filed 21 Dec
-FILED_MARKS: tuple[tuple[str, tuple[tuple[str, float], ...]], ...] = (
-    ("span", (("lacked", 0.0),)),
-    ("costs", (("floor", 0.0),)),
-    ("luck", (("mark", 3.16),)),
-    ("years", (("floor", 0.0), ("worst", -2.0))),
-    ("survival", (("limit", 0.15),)),
-    ("stress", (("most", 0.65),)),
-    ("alive", (("sessions", 252.0),)),
-    ("walk", (("mark", 3.16),)),
-    ("command", (("refused", 0.0),)),
-    ("chance", (("beaten", 0.99),)),
-    ("market", (("left", 2.0),)),
-)
-
-
-def filed() -> dict[str, Filed]:
-    """Each strategy's settings and rungs' marks as written on `FILED`, not read from the code."""
-    return {name: Filed(name, FILED, FILED_SETTINGS, FILED_MARKS) for name in THE_FOUR}
-
-
-def live() -> dict[str, Filed]:
-    """Each strategy's settings and the rungs' marks as they stand in the code now."""
-    ss = judge_strategies
-    settings = (
-        *((f"blend {lag}", float(lag)) for lag in ss.BLEND),
-        ("dual", float(ss.DUAL)),
-        ("average", float(ss.AVERAGE)),
-        *((f"rank {lag}", float(lag)) for lag in ss.RANK),
-    )
-    marks = tuple((r.name, r.marks) for r in judge.WRITTEN)
-    return {name: Filed(name, FILED, settings, marks) for name in THE_FOUR}
-
-
-def _items(file: Filed) -> Counter[tuple[str, float]]:
-    """Every setting, rung and mark of a file, each counted, so a repeat or an added rung shows."""
-    out = [(f"setting {k}", v) for k, v in file.settings]
-    for rung, marks in file.marks:
-        out.append((f"rung {rung}", 0.0))
-        out += [(f"{rung} mark {k}", v) for k, v in marks]
-    return Counter(out)
-
-
-def agree(files: dict[str, Filed], now: dict[str, Filed]) -> None:
-    """Refused, naming the strategy and setting or mark, where the code differs from its file."""
-    for name, was in files.items():
-        asked, got = _items(was), _items(now[name])
-        for key in sorted({k for k, _ in (asked - got) | (got - asked)}):
-            filed_v = next((v for k, v in sorted(asked.elements()) if k == key), None)
-            now_v = next((v for k, v in sorted(got.elements()) if k == key), None)
-            raise Refused(f"{name}: {key} is {now_v}, filed {filed_v}")
-
-
 def compounded(read: judge_costs.Read, days: int) -> float:
     """The yearly growth that, kept up over `days` sessions, turns the capital into what the mean
     daily gain made of it."""
@@ -461,6 +396,19 @@ def funds() -> tuple[Line, ...]:
     if missing:
         raise Refused(f"no fund listed for {', '.join(missing)}")
     return tuple(listed[us] for us, _ in BROAD.values())
+
+
+def _known(only: str | None) -> bool:
+    """Whether the name asked is a faithful card's row; one that is nothing the desk has is refused
+    by name."""
+    card = only in card_board.names()
+    if only is None or card or not _is_rule(only) or only in search_door.names():
+        return card
+    if judge_catalogue.refusal(only) == judge_catalogue.Lacks.UNKNOWN.value:
+        raise Refused(
+            f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
+        )
+    return False
 
 
 def command(
@@ -478,16 +426,13 @@ def command(
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
     there (`rows`)."""
-    unknown = judge_catalogue.Lacks.UNKNOWN.value
-    known = only is None or not _is_rule(only) or only in search_door.names()
-    if not known and judge_catalogue.refusal(str(only)) == unknown:
-        raise Refused(
-            f"{only}: no such strategy or catalogue rule, the list has {', '.join(THE_FOUR)}"
-        )
+    card = _known(only)
     tries = _tried_with(only, tries)
     _ladder_whole()  #: `rows` asks only after the prices
-    agree(filed(), live())
-    accept(filed(), {name: judged for name in THE_FOUR})
+    agree(filed(THE_FOUR), live(THE_FOUR))
+    accept(filed(THE_FOUR), {name: judged for name in THE_FOUR})
+    if card:
+        return _card(str(only), door, judged, tries, keep)
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
     held_: dict[str, list[Bar]] = {}
     for ln in lines:
@@ -513,6 +458,28 @@ def command(
         raise Refused(str(why)) from why
 
 
+def _card(
+    name: str,
+    door: Callable[[Line], Sequence[Bar]],
+    judged: date,
+    tries: Iterable[judge_tries.Try],
+    keep: Path | None,
+) -> tuple[str, ...]:
+    """A faithful card's row judged on its own funds, years, prices and fill, by the same rungs as
+    any other; one not confirmed, not frozen or not held for its years is one line saying so."""
+    if why := card_board.gate(name):
+        return (f"{name}: {why}",)
+    try:
+        fed = card_board.read(name, door)
+    except card_board.Waits as lacks:
+        return (f"{name}: {lacks}",)
+    try:
+        fed.register(name)
+        return _rows((name,), fed.closes, fed.days, judged, tries, keep=keep, said=fed.said)
+    except ValueError as why:  #: too short a history for a rung
+        raise Refused(str(why)) from why
+
+
 HOLDINGS_CODE = ("lab.judge_holdings",)
 
 
@@ -524,7 +491,7 @@ def _code_digest(rung: str) -> str:
         raise KeyError(f"{rung}: no file of the rung's own to ask")
     files = judge_counted.sources((*HOLDINGS_CODE, *code))
     text = "".join(f.read_text(encoding="utf-8") for f in files)  # bounded: source files
-    own = inspect.getsource(_asked)  #: the board's own part
+    own = inspect.getsource(_asked) + inspect.getsource(_crash)  #: the board's own part
     return _digest(text + own)
 
 
@@ -650,6 +617,10 @@ def _said(
         return judge_final.Said(
             answer, *RUNG_FILES[rung.name].read(Holdings(name, closes, days), marks)
         )
+    if rung.name == judge_final.PAID:
+        h = Holdings(name, closes, days)
+        returns = h.own_book()[0].returns
+        return judge_final.costs_said(answer, closes, h.held(), returns, True, BOOK_PENCE)
     if rung.name not in (judge_final.LUCK, judge_final.SURVIVAL):
         return judge_final.Said(answer)
     book, trades = Holdings(name, closes, days).own_book()
@@ -659,7 +630,8 @@ def _said(
         got = survival.read(book, survival.SURVIVAL_SEED, per, limit=marks["limit"])
         return judge_final.Said(answer, got.figure, got.mark, got.size)
     luck = judge_luck.read(book, 0.0, trades, marks["mark"])
-    figure = luck.figure if isinstance(luck, judge_luck.Read) else None
+    stopped = RUNG_FILES["luck"].too_good(book)  #: too good to be true: never a trial
+    figure = luck.figure if isinstance(luck, judge_luck.Read) and not stopped else None
     return judge_final.Said(answer, figure, marks["mark"])
 
 
@@ -748,22 +720,37 @@ def _kept_answer(rung: judge.Rung, cells: dict[str, Cell]) -> bool:
     return cells[rung.name].answer
 
 
+def _untested(h: Holdings) -> str:
+    """The row's words for the named crashes its strategy's whole history cannot test."""
+    return judge_board_crash.said(h.days, h.warm)
+
+
+def _crash(name: str, closes: NDArray[np.int64], days: tuple[date, ...], _: object) -> bool:
+    """The crash rung of a strategy's own book at the size survival names, the most it may ever
+    trade (none named: at its full size), as the planted road asks it (`judge_final.crash_of`); at
+    the price it trades at, once its own warm-up is over."""
+    h = Holdings(name, closes, days)
+    book, named = judge_board_crash.traded(h), judge_board_crash.named(h.whole.days, h.whole.warm)
+    #: survived alone: an untested crash is never real money (23 Dec, RB-719); paper is open
+    rung = EVERY_FILE["crash"]
+    return bool(rung.read(book, judge.CAPITAL, named) is rung.Verdict.SURVIVED)
+
+
 _BY_CLOSES: dict[str, Callable[[str, NDArray[np.int64], tuple[date, ...], dict[str, float]], bool]]
-_BY_CLOSES = {  #: rungs the board asks by its own hand
-    "crash": lambda name, closes, days, _: judge_board_crash.stands(
-        Holdings(name, closes, days).held(), closes, days
-    ),
-}
+_BY_CLOSES = {"crash": _crash}  #: rungs the board asks by its own hand
 
 
 def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
     """One rung's answer for one strategy's own holdings; a rung the board cannot yet ask of a
-    strategy is refused, never answered for it."""
+    strategy is refused, never answered for it, and so is a registered rule on other days."""
+    judge_strategies.on_its_days(name, days)
     if rung.name in _BY_CLOSES:
         return _BY_CLOSES[rung.name](name, closes, days, dict(rung.marks))
     if rung.name not in RUNG_FILES:
         raise NotImplementedError(f"{rung.name}: not yet asked of a strategy's holdings")
-    return bool(RUNG_FILES[rung.name].holdings(Holdings(name, closes, days), dict(rung.marks)))
+    h = Holdings(name, closes, days)
+    h = h.whole if rung.name == "stress" else h  #: a fall is a fall, whenever; a gain is not
+    return bool(RUNG_FILES[rung.name].holdings(h, dict(rung.marks)))
 
 
 NOT_KEPT = (
@@ -796,9 +783,18 @@ def _asked_for(argv: Sequence[str]) -> tuple[str | None, bool]:
     return (names[0] if names else None), opened
 
 
-def _lacking(door: Callable[[Line], Sequence[Bar]]) -> str | None:
+def _lacking(name: str, door: Callable[[Line], Sequence[Bar]]) -> str | None:
     """The first of the board's funds with a session of the last year missing, and which, its days
-    alone looked at: no look is spent on a year that is not there."""
+    alone looked at: no look is spent on a year that is not there. A card's row is asked on its own
+    funds, and may not be judged at all."""
+    if name in card_board.names():
+        if why := card_board.gate(name):
+            return why
+        try:
+            missing = unseen(card_board.read(name, door).days)
+        except card_board.Waits as lacks:
+            return str(lacks)
+        return f"its funds have no bar on {missing[0]}" if missing else None
     for fund in funds():
         bars = door(replace(fund, symbol=fund.symbol + TAG))
         if lacking := unseen([bar.day for bar in bars]):
@@ -813,8 +809,9 @@ def _door(data: Path, only: str | None, opened: bool) -> Callable[[Line], Sequen
         return history_bars.reader(data, sealed=True)
     from lab import judge_trial  #: it reads this board's own kept answers
 
+    name = str(only)
     try:
-        return judge_trial.open_last_year(data, str(only), datetime.now(UTC), _lacking)
+        return judge_trial.open_last_year(data, name, datetime.now(UTC), partial(_lacking, name))
     except ValueError as why:
         raise Refused(f"the last year stays sealed: {why}") from why
 

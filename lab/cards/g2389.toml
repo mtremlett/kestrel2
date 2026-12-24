@@ -1,6 +1,7 @@
 card = "calendar/g2389-month-end-treasury-buying.md"
-card_sha256 = "78cc27113e90b6a4a6671b8316189ca3e93a62e880a582620ae1290725c818a9"
-variant = "a 7-10 year Treasury fund, three trading days"
+card_sha256 = "23ab26fb693dafc8f5405640776ed36cf09152cc815cea17eba12d27ba0952aa"
+variant = "a 7-10 year Treasury fund, three trading days; the card counts the gain over bills, here over the board's cash fund"
+tried = ["its trial run of 22 Dec", "1 days, 2 years", "1 days, 5 years", "1 days, 10 years", "2 days, 2 years", "2 days, 5 years", "2 days, 10 years", "3 days, 2 years", "3 days, 5 years", "4 days, 2 years", "4 days, 5 years", "4 days, 10 years", "5 days, 2 years", "5 days, 5 years", "5 days, 10 years", "6 days, 2 years", "6 days, 5 years", "6 days, 10 years", "7 days, 2 years", "7 days, 5 years", "7 days, 10 years", "8 days, 2 years", "8 days, 5 years", "8 days, 10 years", "9 days, 2 years", "9 days, 5 years", "9 days, 10 years", "10 days, 2 years", "10 days, 5 years", "10 days, 10 years"] # all its source shows
 judged_from = "2019-01-01" # the card's KILL IT IF: months after 2018
 lines = ["IEF"]
 when = { window = { anchor = "month_end", from = -4, to = -1 } } # New York's days for the bond market's

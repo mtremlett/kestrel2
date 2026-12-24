@@ -1,6 +1,7 @@
 card = "trend/g2344-gold-when-gold-and-bonds-rise.md"
-card_sha256 = "a7db4d820bf20ad67db3a8ab07548e066b1f33d3a27a7d7bba8e3ac6f36959b4"
-variant = "our next-open form of gold when gold and Treasuries are both up over 12 months"
+card_sha256 = "8de06c39dc5d7909258c0f650e1f71e651076a059fb243a5ed24b1349911663b"
+variant = "our next-open form of gold when gold and Treasuries are both up over 12 months; the card pays the Fed Funds rate on idle cash, here the board's cash fund"
+tried = ["its trial run of 22 Dec", "gold up, 1m", "gold up, 3m", "gold up, 6m", "gold up, 12m", "gold up, mean", "gold down, 1m", "gold down, 3m", "gold down, 6m", "gold down, 12m", "gold down, mean", "Treasuries up, 1m", "Treasuries up, 3m", "Treasuries up, 6m", "Treasuries up, 12m", "Treasuries up, mean", "Treasuries down, 1m", "Treasuries down, 3m", "Treasuries down, 6m", "Treasuries down, 12m", "Treasuries down, mean", "both up, no interest, 1m", "both up, no interest, 3m", "both up, no interest, 6m", "both up, no interest, 12m", "both up, no interest, mean", "gold up and Treasuries down, 1m", "gold up and Treasuries down, 3m", "gold up and Treasuries down, 6m", "gold up and Treasuries down, 12m", "gold up and Treasuries down, mean", "gold down and Treasuries up, 1m", "gold down and Treasuries up, 3m", "gold down and Treasuries up, 6m", "gold down and Treasuries up, 12m", "gold down and Treasuries up, mean", "both down, 1m", "both down, 3m", "both down, 6m", "both down, 12m", "both down, mean"] # its page's eight states of the two, four lengths and their mean each, though its joint tables show no mean
 family = "gold timed by Treasuries"
 lines = ["GLD"]
 reads = ["GLD", "IEF"]

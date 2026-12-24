@@ -20,14 +20,15 @@ def _at_measured(job: tuple[str, int]) -> Final:
     if i < passed:
         return Final(Verdict.PASSED, (), 0.3)
     if i < better:
-        return Final(Verdict.PAPER_TRIAL, ("walk",), 0.3)
+        return Final(Verdict.PAPER_TRIAL, ("market",), 0.3)
     return Final(Verdict.REFUSED, ("luck",), None)
 
 
 def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    #: safety: no edge reaches the trial in none of 200 and a ride in two at most (his 22 Dec), and
+    #: safety: no edge passes in none of 200 and a ride in two at most (his 22 Dec); on paper both
+    #: are let in as often as counted, on his word (O725); and
     #: the counts fall as the edge falls; each band is its count two binomial spreads either side
     bands, measured = judge_rates.BANDS, judge_rates.MEASURED
     assert {k: s for k, (s, _) in judge_rates.RATE_KINDS.items()} == {
@@ -37,12 +38,12 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
         "none": 0.0,
         "ride": 0.0,
     } and judge_rates.RATE_KINDS["ride"][1]
-    assert bands["none"] == ((0, 0), (0, 0)) and bands["ride"] == ((0, 2), (0, 2))
+    assert bands["none"] == ((0, 0), (6, 22)) and bands["ride"] == ((0, 0), (0, 0))
     edges = [measured[f"edge-{e}"] for e in (1.0, 0.7, 0.4)]
     assert all(a[i] > b[i] for a, b in zip(edges, edges[1:], strict=False) for i in (0, 1))
-    assert bands["edge-1.0"] == ((136, 162), (156, 178))
-    assert bands["edge-0.7"] == ((51, 79), (88, 117))
-    assert bands["edge-0.4"] == ((1, 13), (15, 35))
+    assert bands["edge-1.0"] == ((170, 189), (200, 200))
+    assert bands["edge-0.7"] == ((74, 104), (188, 199))
+    assert bands["edge-0.4"] == ((5, 20), (118, 145))
     #: the deep count asks every fresh seed, none measured, and counts as measured are inside
     seen: list[tuple[str, int]] = []
 
@@ -54,44 +55,45 @@ def test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_siz
     assert {s for _, s in seen} == set(range(200, 400)) and judge_rates.missed(finals) == []
     told = list(judge_rates.tell(finals))
     assert told[0] == (
-        "edge-1.0: passed 149, paper trial 18, refused 33 of 200; "
-        "refusals by rung: luck 33, walk 18"
+        "edge-1.0: passed 179, paper trial 21, refused 0 of 200; " "refusals by rung: market 21"
     )
     #: the market rung loosened, the real ladder lets a ride of the market through: red
     ride = judge_rates.one(("ride", 204))
-    assert ride.verdict is Verdict.REFUSED and ride.refused == ("market",)
+    assert ride.verdict is Verdict.REFUSED and ride.refused == (
+        "market",
+    )  #: O734: a ride is no trial
     monkeypatch.setattr(jb.RUNG_FILES["market"], "holdings", lambda *_: True)
     loose = judge_rates.one(("ride", 204))
     assert loose.verdict is Verdict.PASSED
-    #: one no-edge strategy reaching the trial, never passing, is a miss of its own
-    trial = Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)
-    assert judge_rates.missed({**finals, "none": (trial, *finals["none"][1:])}) == [
-        "none misses its bands: passed 0 (frozen 0-0), trial or better 1 (frozen 0-0) of 200, "
-        "refused most by luck"
-    ]
+    #: one no-edge strategy passing for real money is a miss of its own
+    (named,) = judge_rates.missed({**finals, "none": (loose, *finals["none"][1:])})
+    assert named.startswith("none misses its bands: passed 1 (frozen 0-0), trial or better ")
     finals["ride"] = (loose,) * 3 + finals["ride"][3:]
     #: a size short of its band names the rung that refused it most; a short count is a miss
-    finals["edge-0.4"] = tuple(Final(Verdict.REFUSED, ("walk",), None) for _ in range(200))
+    finals["edge-0.4"] = tuple(Final(Verdict.REFUSED, ("market",), None) for _ in range(200))
     finals["none"] = finals["none"][:199]
     assert [m.split(" misses")[0] for m in judge_rates.missed(finals)] == [
         "edge-0.4",
         "none",
         "ride",
     ]
-    assert "passed 0 (frozen 1-13)" in judge_rates.missed(finals)[0]
-    assert judge_rates.missed(finals)[0].endswith("refused most by walk")
+    assert "passed 0 (frozen 5-20)" in judge_rates.missed(finals)[0]
+    assert judge_rates.missed(finals)[0].endswith("refused most by market")
 
 
-def test_two_rides_are_let_through_and_a_third_or_any_no_edge_is_red() -> None:
-    """His 22 Dec ruling: 0 to 2 of 200 rides, passed and on trial alike; no edge exactly none."""
+def test_one_ride_or_one_no_edge_book_passing_real_money_is_red() -> None:
+    """His O742: no-skill and market-riding books pass real money 0; on paper no edge is let in as
+    counted, one more than that as red."""
     jobs = [(kind, seed) for kind in judge_rates.RATE_KINDS for seed in judge_rates.FRESH_SEEDS]
     said = [_at_measured(job) for job in jobs]
     finals = {k: tuple(s for (n, _), s in zip(jobs, said, strict=True) if n == k) for k, _ in jobs}
-    for got in (Final(Verdict.PASSED, (), 0.3), Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)):
-        for kind, most in (("ride", 2), ("none", 0)):
-            for n in (most, most + 1):
-                red = judge_rates.missed({**finals, kind: (got,) * n + finals[kind][n:]})
-                assert [m.split(" misses")[0] for m in red] == [kind] * (n > most), (kind, n)
+    passed, trial = Final(Verdict.PASSED, (), 0.3), Final(Verdict.PAPER_TRIAL, ("luck",), 0.3)
+    for got, kind, most in ((passed, "ride", 0), (passed, "none", 0), (trial, "none", 22)):
+        no = Final(Verdict.REFUSED, ("luck",), None)
+        for n in (most, most + 1):
+            rest = finals[kind] if got is passed else (no,) * 200
+            red = judge_rates.missed({**finals, kind: (got,) * n + rest[n:]})
+            assert [m.split(" misses")[0] for m in red] == [kind] * (n > most), (kind, n)
 
 
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")

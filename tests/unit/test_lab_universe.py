@@ -4,7 +4,7 @@ lines, and their bars kept through the one store's checks."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_CEILING, Decimal
@@ -448,18 +448,31 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
 
 
+def _disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
+    """Each fact (venue, currency, leverage) a ticker held by both lists has differently."""
+    held = {line.symbol: line for line in master}
+    return tuple(
+        f"{line.symbol}: {fact} {getattr(line, fact)} in the research list, "
+        f"{getattr(held[line.symbol], fact)} in the master"
+        for line in research
+        if line.symbol in held
+        for fact in ("venue", "currency", "leverage")
+        if getattr(line, fact) != getattr(held[line.symbol], fact)
+    )
+
+
 def test_a_ticker_held_by_the_research_list_and_the_master_with_other_facts_is_named_by_its_fact() -> (  # noqa: E501
     None
 ):
     """TST-10: the research list, the master and the venue facts are one contract."""
-    assert universe.disagreements(universe.UNIVERSE, POLLED_LINES) == ()
+    assert _disagreements(universe.UNIVERSE, POLLED_LINES) == ()
     held = POLLED_LINES[0]
     other = "USD" if held.currency == "GBP" else "GBP"
-    found = universe.disagreements((replace(held, currency=other),), POLLED_LINES)
+    found = _disagreements((replace(held, currency=other),), POLLED_LINES)
     assert len(found) >= 1
     assert held.symbol in found[0] and "currency" in found[0]
     levered = replace(held, leverage=held.leverage + 2)
-    assert any("leverage" in f for f in universe.disagreements((levered,), POLLED_LINES))
+    assert any("leverage" in f for f in _disagreements((levered,), POLLED_LINES))
 
 
 def test_a_research_line_takes_the_masters_facts_and_its_venues_currency_never_its_own_typed_copy() -> (  # noqa: E501
