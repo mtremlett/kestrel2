@@ -1,15 +1,15 @@
-"""halt - WHAT STOPS THE DESK BUYING. A HALT (FIL-08, NS-06) is a typed record: called at a
-moment for a reason, by someone, and in force until it is lifted. Nothing lifts one because
-time has passed: the operator lifts any, and the part that called one lifts its own unless it
-is his alone. While one is in force the send path refuses every buy, and the rules and the stops
-sell as ever; every day's record names it, that day does not count, and the desk says so each
-day, counting the days. THE BLOCKERS (FIL-04, TRD-01) are everything that can stand between a
-rule's signal and its whole trade, each named once here; every morning's orders leave one list
-of every blocker with the signals it blocked. Sending what is said to him is the messenger's.
-A HALT CALLED THROUGH `stop` also has the broker cancel every buy of the desk's still working
-(the stops resting stay); `call` alone cancels nothing. Its moments are its caller's word, so
-the day's verdict also reads what the send path did (stopped). One process at a time writes
-or reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every halt in force."""
+"""halt - WHAT STOPS THE DESK BUYING. A HALT (FIL-08, NS-06) is a typed record: called at a moment
+for a reason, by someone, and in force until it is lifted. Nothing lifts one because time has
+passed: the operator lifts any, and the part that called one lifts its own unless it is his alone.
+While one is in force the send path refuses every buy, and the rules and the stops sell as ever; a
+day's record names it, and its day is lost, only if it stood while a market of the desk's was open
+(costing); the desk says it daily, counting days. THE BLOCKERS (FIL-04, TRD-01) are everything that
+can stand between a rule's signal and its whole trade, each named once here; every morning's orders
+leave one list of every blocker with the signals it blocked. Sending what is said to him is the
+messenger's. A HALT CALLED THROUGH `stop` also has the broker cancel every buy of the desk's still
+working (the stops resting stay); `call` alone cancels nothing. Its moments are its caller's word,
+so the day's verdict also reads what the send path did (stopped). One process at a time writes or
+reads these. HIS COMMAND (HALT_USAGE) calls a halt of his own, or lifts every halt in force."""
 
 from __future__ import annotations
 
@@ -25,7 +25,9 @@ from enum import Enum
 from pathlib import Path
 from uuid import uuid4
 
+from desk import venues
 from desk.broker import Broker
+from desk.lines import Line
 from desk.orders import Refused, Settings
 from desk.risk import Standing, loss_limit
 
@@ -36,9 +38,8 @@ OPERATOR = "the operator"  #: who calls a halt by hand, and may lift any
 GAP_CALLER = "gap"  #: who calls the halt for a stop's sale that gapped past the loss limit
 ALONE, EITHER = "the operator alone", "whoever called it, or the operator"  #: who may lift one
 LISTED = ("order_id", "blocker", "filled", "reason")
-ANSWERED_WHOLE = (
-    "ANSWERED_WHOLE"  #: the blocker column of a row that says an order was answered whole
-)
+#: the blocker column of a row that says an order was answered whole
+ANSWERED_WHOLE = "ANSWERED_WHOLE"
 HALT_USAGE = 'usage: python -m desk.halt <records folder> call|lift "<why, in his words>"'
 
 
@@ -96,6 +97,10 @@ class Halt:
         """In force at some moment of the day, by UTC's date: the day it was called on, the
         day it was lifted on, whatever the hour, and every day between."""
         return self.at.date() <= day and (self.lifted is None or day <= self.lifted[0].date())
+
+    def during(self, start: datetime, end: datetime) -> bool:
+        """In force at some moment from start to end, both included."""
+        return self.at <= end and (self.lifted is None or start <= self.lifted[0])
 
     def words(self, day: date) -> str:
         """What the desk says of it on a day it was in force: on its last, that it is lifted."""
@@ -223,6 +228,15 @@ def on(root: Path, day: date) -> tuple[Halt, ...]:
     return tuple(halt for halt in kept(root) if halt.on(day))
 
 
+def costing(root: Path, day: date, lines: Iterable[Line]) -> tuple[Halt, ...]:
+    """THE HALTS A DAY'S RECORD NAMES (M9, his 22 Dec): in force from the open to the closing
+    auction of a market it trades that day; on a day with no hours known, every one on it (on)."""
+    known = day.year in venues.HOURS_YEARS
+    trading = {x.venue for x in lines if known and venues.sessions(x.venue, day, day) == (day,)}
+    spans = [(s.open, s.auction) for s in (venues.hours(m, day) for m in sorted(trading))]
+    return tuple(h for h in on(root, day) if not spans or any(h.during(*s) for s in spans))
+
+
 def said(root: Path, day: date) -> str | None:
     """WHAT THE DESK SAYS EVERY DAY a halt is in force, in plain English, each halt with its
     reason and the days it has run; None on a day with none."""
@@ -272,9 +286,7 @@ def _listed_rows(path: Path, rows: list[list[str]]) -> list[Blocked]:
 
 def _listed(path: Path) -> list[Blocked]:
     """A morning's list as it is kept; none kept yet is none listed, for whoever adds to it."""
-    if not path.exists():
-        return []
-    return _listed_rows(path, _rows(path, LISTED))
+    return _listed_rows(path, _rows(path, LISTED)) if path.exists() else []
 
 
 def stopped(root: Path, day: date) -> int | None:

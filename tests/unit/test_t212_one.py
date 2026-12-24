@@ -352,3 +352,203 @@ def test_a_sale_first_asked_for_after_the_close_stands_through_the_next_session(
     t.look("104", until=next_day)
     assert t.look("104", day=next_day).order.kind is Kind.THIRD
     assert t.look("104", day=date(2026, 12, 23)).order.kind is Kind.SET
+
+
+def test_a_lost_first_message_never_brings_back_the_stop_of_a_holding_he_sold() -> None:
+    for delivered in (True, False):
+        t, day = Told(), date(2026, 12, 23)
+        t.look("100")
+        assert t.look("96.90").order.kind is Kind.ALL  #: he sells it all, and buys it again later
+        t.seen = replace(t.seen, at=AT + timedelta(days=2), day=day, plan=_plan("90"))
+        t.stops(())
+        held = replace(HELD, cost=D("97.5"), since=day)
+        assert t.look("97.50", delivered, held=held).order.level == D(90)
+        again = t.look("97.50")
+        assert (again.order.kind, again.mind.stop, again.mind.out) == (Kind.SET, D(90), False)
+
+
+def test_a_split_in_doubt_never_moves_the_price_a_call_to_sell_was_told_at() -> None:
+    t = Told()
+    t.look("100")
+    t.look("96.90")
+    assert t.look("160", doubt="a jump").order.kind is Kind.LOOK
+    assert t.look("100", doubt="").order.kind is Kind.NOTHING
+
+
+def test_after_a_buy_under_his_stop_no_high_from_before_it_lifts_the_new_one() -> None:
+    t = Told()
+    t.look("100")
+    t.look("107", gap=replace(GAP, high=D(120)))  #: its normal dip is not known: nothing trails
+    more, far = replace(HELD, shares=D(20), cost=D("98.45")), (D(130), D(140), D(150))
+    t.look("96.90", held=more, plan=replace(_plan("90"), tps=far))
+    t.look("100", dip=D("0.05"))
+    assert t.look("116").mind.stop == D(90)
+
+
+def test_a_part_sale_not_named_while_a_split_is_in_doubt_was_never_told() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("104", delivered=False).mind.ask is not None
+    t.look("104", doubt="a jump")
+    assert t.mind is not None and t.mind.ask is not None and not t.mind.ask.told
+
+
+def test_where_only_the_lift_of_a_stop_is_over_the_price_the_stop_without_it_is_watched() -> None:
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    one = t.look("99", plan=_plan("90", reached=1))  #: lifted to 100, his buy
+    assert (one.order.kind, one.order.level, one.troubles) == (Kind.SET, D(90), {})
+    assert t.look("89").order.kind is Kind.ALL
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    none = t.look("90.50", plan=_plan("90", reached=1))
+    assert none.mind.stop is None and "£90.00 is no use now" in none.troubles["over"]
+
+
+def test_a_holding_bought_again_and_first_seen_in_doubt_has_nothing_of_the_old_one() -> None:
+    for split in (None, date(2026, 12, 22)):
+        t, day = Told(()), date(2026, 12, 23)
+        t.look("100")
+        assert t.look("112").order.kind is Kind.ALL
+        t.seen = replace(t.seen, at=AT + timedelta(days=2), day=day, split=split)
+        held = replace(HELD, shares=D(5), cost=D(60), since=day)
+        odd = t.look("61", held=held, doubt="a jump")
+        assert odd.order.kind is Kind.LOOK and "its stop is still" not in odd.troubles["doubt"]
+        clear = t.look("61", doubt="", plan=replace(_plan("55"), tps=(D(65), D(70), D(75))))
+        assert (clear.order.kind, clear.order.level, clear.order.shares) == (Kind.SET, D(55), D(5))
+
+
+def test_half_on_a_gap_up_is_of_what_he_held_as_the_day_began_over_a_split_too() -> None:
+    for sold, half in ((0, 10), (2, 8), (5, 5)):
+        t, day = Told(), date(2026, 12, 22)
+        t.look("100")
+        t.held(10 - sold)
+        t.look("100")
+        t.stops(())
+        t.seen = replace(t.seen, at=AT + timedelta(days=1), day=day, split=day)
+        held, gap = (
+            replace(HELD, shares=D(20 - 2 * sold), cost=D(50)),
+            Gap(day, D(50), D(53), D(53)),
+        )
+        one = t.look("53", held=held, gap=gap, plan=replace(_plan("48"), tps=(D(60), D(70), D(80))))
+        assert (one.order.kind, one.order.shares) == (Kind.HALF, D(half))
+
+
+def test_what_did_not_reach_him_is_owed_once_however_often_it_is_tried() -> None:
+    t = Told()
+    t.look("96.90", delivered=False)
+    t.look("96.80", delivered=False)
+    words = [w for _, w in t.look("96.70").events]
+    assert len([w for w in words if "AT ITS STOP" in w]) == 1
+    t.look("100", doubt="a jump")
+    t.look("100", doubt="", delivered=False)
+    t.look("100", delivered=False)
+    assert [w for _, w in t.look("100").events].count("Its signals are back") == 1
+
+
+def test_a_buy_before_his_day_begins_is_new_once_and_a_risen_stop_waits_for_no_lift() -> None:
+    t = Told(())
+    t.seen = replace(t.seen, day=date(2026, 12, 18), held=replace(HELD, since=AT.date()))
+    assert t.look("100").news and not t.look("100").news
+    t.look("101.5", plan=_plan("90", reached=1), day=AT.date())
+    t = Told(())
+    t.look("99", plan="its store is locked")
+    assert t.look("99", plan=_plan("90", reached=1)).mind.stop == D(90)
+    assert t.look("99", plan=_plan("95", reached=1)).mind.stop == D(95)  #: the lift is to 100
+    assert t.look("102", plan=_plan("95", reached=1)).mind.stop == D(100)
+
+
+def test_a_new_stop_is_set_only_on_shares_no_old_one_still_covers() -> None:
+    t = Told((("90", 5),))
+    t.look("100")
+    half = t.look("107", gap=GAP, dip=D("0.1"))
+    assert utter(half) == (
+        "SELL HALF: 5 of your 10 shares. Do these one after another, now: 1) sell 5 shares, less"
+        " any you sold since the open; 2) cancel your stop order at £90.00; 3) set a new stop at"
+        " £99.00 for the 5 shares left"
+    )
+    t.stops((("99", 2), ("90", 3)))
+    assert "£90.00; 3) set a new stop at £99.00 for the 3 shares no stop then covers" in utter(
+        t.look("107")
+    )
+
+
+def test_a_part_sale_looks_first_where_his_own_stop_should_be_selling() -> None:
+    for shares, cancel in ((5, ""), (10, "2) if it has not, cancel your stop order at £104.00; ")):
+        t = Told((("104", shares),))
+        t.look("105", plan="no bars of it are held")
+        t.look("107", gap=GAP, dip=D("0.1"))
+        words = utter(t.look("103.90"))
+        assert "1) look in the app: your own stop at £104.00 may have sold them, or be" in words
+        assert cancel in words and "sell by hand what it has not, up to 5 shares" in words
+    t = Told((("90", 5), ("97", 5)))
+    t.look("100")
+    words = utter(t.look("96.50"))
+    assert "2) cancel your stop orders still there, of those at £90.00 and £97.00; 3) sell" in words
+
+
+def test_a_split_of_a_share_that_cost_nothing_breaks_no_look() -> None:
+    t = Told(())
+    t.look("100", held=replace(HELD, cost=D(0)))
+    assert t.look("50", split=AT.date()).order.kind is not Kind.ALL
+
+
+def test_a_stop_of_his_just_gone_or_unread_is_looked_at_before_the_same_shares_are_sold() -> None:
+    for stops in ((), None):
+        t = Told((("104", 5),))
+        t.look("105", plan="no bars of it are held")
+        t.look("107", gap=GAP, dip=D("0.1"))
+        t.stops(stops)
+        assert "1) look in the app: your own stop at £104.00 may" in utter(t.look("103.90"))
+        t.held(5)  #: the sale shows: what is held is known again
+        assert "look in the app" not in utter(t.look("103.90"))
+        t = Told()
+        t.look("100")
+        t.stops(stops)
+        assert "look in the app: your own" in utter(t.look("96.50"))
+    t = Told((("104", 5), ("90", 5)))
+    t.look("105", plan="no bars of it are held")
+    t.look("107", gap=GAP, dip=D("0.1"))
+    assert (
+        "2) cancel your stop orders still there, of those at £90.00 and £104.00; 3) sell by hand"
+        " what it has not, up to 5 shares, less any you sold since the open; 4) set a new stop at"
+        " £99.00 for the 5 shares left"
+    ) in utter(t.look("103.90"))
+
+
+def test_a_stop_of_his_touched_since_is_looked_at_and_no_share_count_is_rounded_up() -> None:
+    t = Told((("96.60", 10),))
+    t.look("100")
+    one = t.look("97.20", low=(AT + timedelta(minutes=5), D("96.50")))
+    assert one.order.kind is Kind.ALL and "look in the app: your own stop" in utter(one)
+    t = Told(())
+    t.seen = replace(t.seen, held=replace(HELD, shares=D("9.33336")))
+    assert "9.3333 shares" in utter(t.look("100"))
+
+
+def test_a_lower_stop_still_there_is_cancelled_whatever_the_one_looked_at_did() -> None:
+    t = Told((("97", 5), ("90", 5)))
+    t.look("100")
+    t.stops((("90", 5),))
+    words = utter(t.look("96.50"))
+    assert "be selling them now; 2) cancel your stop order at £90.00; 3) sell by hand" in words
+    t = Told((("104", 10),))
+    t.look("105", plan="no bars of it are held")
+    t.look("107", gap=GAP, dip=D("0.1"))
+    new = replace(HELD, shares=D(100), cost=D(10))
+    t.stops(())
+    split = t.look("10.60", split=AT.date(), held=new, gap=None)
+    assert split.order.kind is Kind.HALF and "£104.00" not in utter(split)  #: the old unit
+    t = Told((("104", 10),))
+    t.look("105", plan="no bars of it are held")
+    t.look("107", gap=GAP, dip=D("0.1"))
+    t.stops(None)
+    assert "or where yours was" not in utter(t.look("103.90"))
+
+
+def test_a_stop_rises_only_to_a_level_one_per_cent_under_the_price() -> None:
+    t = Told()
+    t.look("100")
+    assert t.look("107", gap=GAP, dip=D("0.1")).mind.stop == D(99)
+    near = t.look("112", gap=replace(GAP, high=D(112)), dip=D("0.005"))  #: would be 111.44
+    assert near.mind.stop == D(99)

@@ -80,12 +80,12 @@ from desk.lines import TRADED
 from desk.orders import Settings, pennies, strategy_of
 from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
-from lab import basket, judge_catalogue, ladder_sets, search_door, trials
+from lab import basket, judge_catalogue, judge_trial, ladder_sets, search_door, trials
 from lab.judge_final import VERDICTS, passed_strategies, trial_sizes
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
-from lab.progress import PLAN
+from lab.plan_cards import rendered
 from lab.rulebook import eponymous
 from lab.rung import MIN_TRADES, Answer
 from lab.verdict import INCUBATE, five_checks
@@ -318,7 +318,8 @@ class Incubating(_OnPaper):
 @dataclass(frozen=True)
 class Judged:
     """A plan graduate the new ladder passed (`judge_final.passed_strategies`: its newest answer
-    PASSED; a PAPER TRIAL is easing 3's small line, never a candidate), with its kill condition."""
+    PASSED, its last year opened and passed too; a PAPER TRIAL is easing 3's small line, never a
+    candidate), with its kill condition."""
 
     strategy: str
     declared: date
@@ -421,7 +422,7 @@ def graduates(plan: str, home: Path) -> tuple[Candidate | Judged, ...]:
                 passed[rule] = graduate(plan, row, register)
             except ValueError as no:  #: this line does not pass it; another set's may, else told
                 refused[rule] = str(no)
-    for rule in passed_strategies(home / VERDICTS):
+    for rule in judge_trial.seen_whole(home, passed_strategies(home / VERDICTS)):
         if rule in rules and rule not in passed:
             passed[rule] = Judged(rule, *rules[rule])
     if missing := sorted(rules.keys() - passed.keys()):
@@ -441,8 +442,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     in root (`book.fills`, `book.round_trips`), the ones killed kept in its file; run each round."""
     if len(argv) != 2 or argv[0] != "killed":
         raise SystemExit("usage: python -m lab.promotion killed <the desk's root>")
-    root, plan = Path(argv[1]), Path(__file__).parents[1] / PLAN
-    text = plan.read_text(encoding="utf-8")  # bounded: BUDGET.json's max_bytes_per_doc caps it
+    root = Path(argv[1])
+    text = rendered(Path(__file__).parents[1])
     on_paper = graduates(text, Path(env["KESTREL2_DATA"]))
     keep(root, killed(on_paper, book.fills(root), book.round_trips(root, TRADED)))
     return 0

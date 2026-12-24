@@ -21,9 +21,10 @@ def run(
     place. Handed `names`, those alone are judged in that order, each with its figure on the
     traded lines, as `python -m lab.judge_board <name>` says it, in one start: each fund read from
     the store once and the pound table made once, whatever the names. A rule the board refuses is
-    one line naming it and why; any other fault stays loud."""
+    one line naming it and why; any other fault stays loud. The last year is sealed: this job
+    never reads it."""
     door()
-    bars, store = _once(history_bars.reader(data)), Store(data / "judge_kept")
+    bars, store = Once(history_bars.reader(data, sealed=True)), Store(data / "judge_kept")
     if names is None:
         rows = jb.command(bars, judged, store=store, keep=data)
         return rows + _each(sorted(rulebook.specs()), bars, judged, store, data, lambda _n, r: r)
@@ -52,14 +53,24 @@ def _each(
     return rows
 
 
-def _once(door: Callable[[Line], Sequence[Bar]]) -> Callable[[Line], Sequence[Bar]]:
-    """The store's door, each line read from it once in this start and served again as read; a
-    line the door refuses is refused again when asked again, never kept as an answer."""
-    kept: dict[Line, tuple[Bar, ...]] = {}
+class Once:
+    """The store's door, each line read from it once in this start and served again as read, with
+    its dividends or as `traded`; a line the door refuses is refused again when asked again, never
+    kept as an answer."""
 
-    def read(line: Line) -> Sequence[Bar]:
-        if line not in kept:
-            kept[line] = tuple(door(line))
-        return kept[line]
+    def __init__(self, door: Callable[[Line], Sequence[Bar]]) -> None:
+        self._door = door
+        self._kept: dict[tuple[Line, bool], tuple[Bar, ...]] = {}
 
-    return read
+    def __call__(self, line: Line) -> Sequence[Bar]:
+        if (line, False) not in self._kept:
+            self._kept[line, False] = tuple(self._door(line))
+        return self._kept[line, False]
+
+    def traded(self, line: Line) -> Sequence[Bar]:
+        """The line's bars as traded, dividends never added back."""
+        if (line, True) not in self._kept:
+            if (door := getattr(self._door, "traded", None)) is None:
+                raise ValueError("the store's door serves no prices as traded")
+            self._kept[line, True] = tuple(door(line))
+        return self._kept[line, True]

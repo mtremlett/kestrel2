@@ -1,0 +1,29 @@
+card = "allocation/g1543-faber-gtaa-five-asset-timing.md"
+card_sha256 = "716076a75c8d0f5172e7b107466dfbd98cd219320958eadad47be51012bd4dc9"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
+variant = "our five-fund form of 10-month-average timing; not exactly its card: small drifts left"
+judged_from = "2013-01-01" # the card's KILL IT IF
+# DBC stands for the Goldman Sachs index and IYR for NAREIT: funds of the class, not of the index.
+lines = ["SPY", "EFA", "IEF", "DBC", "IYR"]
+when = "month_end"
+fill = "same_close"
+prices = "with_dividends"
+each = { over_average = 10, share = 0.2, equal = "keep" }
+
+[[cases]] # the card: equal to its mean in month 10, a fifth bought in 11, sold in 12
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 110, 90]
+closes.EFA = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.IEF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.DBC = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.IYR = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["", "", "", "", "", "", "", "", "", "", "SPY", ""]
+
+[[cases]] # ours: no mean in month 9, one in 10; EFA equal to it in 11 keeps its fifth, SPY under it does not
+first = "2019-01"
+closes.SPY = [100, 100, 100, 100, 100, 100, 100, 100, 110, 145, 90, 90]
+closes.EFA = [100, 100, 100, 100, 100, 100, 100, 100, 100, 145, 105, 90]
+closes.IEF = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.DBC = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+closes.IYR = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+wants = ["", "", "", "", "", "", "", "", "", "SPY EFA", "EFA", ""]

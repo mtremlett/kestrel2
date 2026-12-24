@@ -8,7 +8,9 @@ holds the open card that replaces the part (his Sun 13 Dec, "fix at root not pat
 A fix is a change whose title starts `fix` (main's history is one squashed change per pull
 request, titled as the pull request was). This change's title is its pull request's on
 GitHub; a push run on GitHub leaves that to its pull request's run, so the two never disagree
-on one commit; on the PC it is the subjects of the change's own commits.
+on one commit; on the PC it is the subjects of the change's own commits, and the title
+`check.py --ship` is about to commit it under (KESTREL2_TITLE): 3 of the 9 heads approved and
+then red on 22 Dec were a third fix this guard could not see before the push.
 
 Approved by the operator, 14 November 2026 (gate G-B, docs/DECISIONS.md).
 """
@@ -21,6 +23,10 @@ import re
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import pytest
+
+from lab.plan_cards import rendered
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCT = ("desk/", "lab/")
@@ -54,7 +60,8 @@ def _titles(base: str) -> list[str]:
         return [str(event["pull_request"]["title"])]
     if event_name:
         return []
-    return _git("log", "--format=%s", f"{base}..HEAD").splitlines()
+    shipping = os.environ.get("KESTREL2_TITLE", "")
+    return [*_git("log", "--format=%s", f"{base}..HEAD").splitlines(), *shipping.splitlines()]
 
 
 def _churned(base: str, is_fix: bool) -> dict[str, int]:
@@ -88,10 +95,12 @@ def test_a_file_fixed_again_and_again_names_its_mechanism() -> None:
 
 def _own_boxes() -> set[str]:
     """The boxes this pull request itself ticks: none is the card that comes after it."""
-    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
-        return set()
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    ticks = re.findall(r"^Ticks:(.*)$", event["pull_request"]["body"] or "", re.MULTILINE)
+    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        body = event["pull_request"]["body"] or ""
+    else:  #: the text `check.py --ship` is about to open the pull request with; none elsewhere
+        body = os.environ.get("KESTREL2_BODY", "")
+    ticks = re.findall(r"^Ticks:(.*)$", body, re.MULTILINE)
     return set(re.findall(r"[a-z0-9-]+", " ".join(ticks)))
 
 
@@ -123,9 +132,49 @@ def test_a_third_fix_makes_its_file_shorter_or_its_replacement_is_carded() -> No
     base = _git("merge-base", "HEAD", "origin/main").strip()
     if not any(FIX.match(t) for t in _titles(base)):
         return
-    patched = _patched(base, (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8"), _own_boxes())
+    patched = _patched(base, rendered(ROOT), _own_boxes())
     assert not patched, (
         f"a third fix in {LATELY.days} days, and the file only grows: {patched}. Replace or delete "
         "the part that keeps breaking; or, when the fault cannot wait, card its replacement "
         "first: an open box of docs/PLAN.md whose `files:` name the file"
     )
+
+
+def test_a_planted_third_fix_is_red_before_its_commit_and_pull_request_exist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`check.py --ship` judges, then commits: on 22 Dec #6555, #6616 and #6666 were pushed green
+    and went red on GitHub, for the title was no commit yet and the box each ticks, naming the
+    file, passed for the card that comes after it."""
+
+    def git(*args: str) -> str:
+        who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        done = subprocess.run(  # noqa: S603
+            ["git", *who, *args],  # noqa: S607
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip()
+
+    part = tmp_path / "desk" / "part.py"
+    part.parent.mkdir()
+    git("init", "-q")
+    for n in range(2):
+        part.write_text("x = 1\n" * (n + 1), encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-q", "-m", f"fix(paper): {n}")
+    base = git("rev-parse", "HEAD")
+    part.write_text("x = 1\n" * 3, encoding="utf-8")  # the planted third, grown, not committed
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+    monkeypatch.delenv("KESTREL2_TITLE", raising=False)
+    monkeypatch.delenv("KESTREL2_BODY", raising=False)
+    plan = "- [ ] this one {id: paper-part; files: desk/part.py}\n"
+    assert not any(FIX.match(t) for t in _titles(base)), "nothing says it is a fix yet"
+    assert _patched(base, plan, _own_boxes()) == {}, "its own box passes for the next card"
+    monkeypatch.setenv("KESTREL2_TITLE", "fix(paper): a third")
+    monkeypatch.setenv("KESTREL2_BODY", "what it does\n\nTicks: paper-part\n")
+    assert any(FIX.match(t) for t in _titles(base))
+    assert _patched(base, plan, _own_boxes()) == {"desk/part.py": 3}

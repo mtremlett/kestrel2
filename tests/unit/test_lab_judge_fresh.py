@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from last_year import answered
 
 from desk import bars, venues
 from desk.command import ROOT
@@ -57,7 +58,8 @@ def home(tmp_path: Path) -> Path:
     (tmp_path / ROOT).mkdir()
     ladder_now = judge_counted.mark()
     judge_counted.keep(tmp_path, ladder_now, {}, (), MONDAY)
-    judge_final.record(tmp_path, BLEND, Final(Verdict.PASSED, (), None), {}, MONDAY)
+    judge_final.record(tmp_path, BLEND, Final(Verdict.PASSED, (), 1.0), {}, MONDAY)
+    answered(tmp_path, BLEND)
     judge_results.keep(tmp_path, BLEND, "passed", {}, MONDAY.date(), ladder_now)
     return tmp_path
 

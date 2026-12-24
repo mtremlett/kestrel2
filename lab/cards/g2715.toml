@@ -1,8 +1,11 @@
 card = "calendar/g2715-gold-at-christmas.md"
-card_sha256 = "63fe7c5c0b6989f747da487d0c13cd535d7ea133d81e56665f16185eead2d277"
+card_sha256 = "c874dd78b361c1e9e9bc3fdc72475e4068c88b04831e6a0e0ada1dcb3ed30019"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
+variant = "our form of gold at Christmas: in at D-3's close, out at D+5's"
 lines = ["GLD"]
 when = { window = { anchor = "12-25", from = -3, to = 5 } }
 fill = "same_close"
+prices = "as_traded"
 
 [[cases]] # the card: Christmas on a Friday
 from = "2026-12-01"

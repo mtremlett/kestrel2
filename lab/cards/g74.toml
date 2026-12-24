@@ -1,0 +1,34 @@
+card = "reversal/g74-channel-fade.md"
+card_sha256 = "cf16359c2d72c2aab0829ff660480129ec118e301647efad4a122b548c3bb97e"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
+variant = "our 20-day closes form of the channel fade, SPY, long only"
+lines = ["SPY"] # the card says funds; the fund is ours
+when = "every_close"
+fill = "next_open"
+prices = "as_traded"
+entry = "close_at_channel_low"
+exit = "close_at_channel_high"
+stop = "no_stop"
+filter = "no_filter"
+params = { entry = { n = 20 }, exit = { n = 20 } }
+
+[[cases]] # the card's case 1 at our 20 days: in at the 20-day low, held at 11, out over the high
+closes = [10, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 11, 12.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]
+
+[[cases]] # the card's case 2: the 20 before are all equal, so nothing, even on a new low
+before = { bars = 20, close = 10 }
+closes = [10, 9, 8]
+wants = [0, 0, 1]
+
+[[cases]] # ours: the low 20 days before is in the band; the one 21 before is not
+closes = [10, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10.5, 10.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # ours: the high 20 days before is in the band
+closes = [10, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 11.9]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+
+[[cases]] # ours: the one 21 before is not
+closes = [13, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 11.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]

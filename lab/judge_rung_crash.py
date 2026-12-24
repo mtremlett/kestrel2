@@ -1,7 +1,7 @@
 """judge_rung_crash - the crash rung of the new ladder: each named crash may cost at most 20% of the
-account's highest value before it (his 18 Dec), at any size it trades, read on the account's
-own book. A crash it was not trading through is untested, never survived. Its column is frozen in
-`sided()`."""
+account's close before it, or of a higher close inside it (his 18 and 22 Dec), at any size it
+trades, read on the account's own book; a fall that ended before the crash is never its. A crash it
+was not trading through is untested, never survived. Its column is frozen in `sided()`."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import numpy as np
 from lab import judge_book, judge_crash
 from lab.judge_rung import Answer, Sided
 
-MOST_COST = 0.20  #: the most a named crash may cost, of the whole capital given; it never moves
+MOST_COST = 0.20  #: the most a named crash may cost, of what the account held; it never moves
 CAPITAL_GIVEN = 1_000_000  #: pence given to a planted strategy
 DAYS, FIRST, LAST, TRADING_FROM, HISTORY = 200, 60, 90, 10, 25
 #: the planted strategies: (what the crash costs of the capital given, the day it began)
@@ -28,8 +28,8 @@ class Verdict(Enum):
 
 
 def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) -> Verdict:
-    """Failed when any crash tested cost over the limit of its prior peak; else untested when any
-    could not be traded through (or none named); else survived."""
+    """Failed when any crash tested fell over the limit from the close before it, or a higher one
+    inside it; else untested when any could not be traded through (or none named); else survived."""
     got = judge_crash.falls(book, capital, crashes, TRADING_FROM, HISTORY)
     spans = {c.name: c for c in crashes}
     if any(
@@ -43,13 +43,13 @@ def read(book: judge_book.Book, capital: int, crashes: list[judge_crash.Crash]) 
 
 
 def _from_peak(book: judge_book.Book, capital: int, crash: judge_crash.Crash) -> float:
-    """The crash's worst drop from the highest close before it or inside it, as a share of the
-    larger of that close and the capital it began with (a fall from the peak, his 18 Dec; never a
-    looser base than the whole capital given, his 16 Nov)."""
-    peak, worst = max(book.equity[: crash.first]), 0.0
+    """The crash's worst drop from the close before it, or a higher close inside it, as
+    `judge_crash.falls` reads it (his 22 Dec), as a share of that close: once the account stands
+    under the capital given, a stricter base than it, never a looser one (his 16 Nov; RB-655)."""
+    peak, worst = book.equity[crash.first - 1] if crash.first else capital, 0.0
     for close in book.equity[crash.first : crash.last + 1]:
         peak = max(peak, close)
-        worst = max(worst, (peak - close) / max(peak, capital))
+        worst = max(worst, (peak - close) / peak if peak > 0 else 1.0)
     return worst
 
 

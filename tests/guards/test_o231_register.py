@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 PLAN_ID = re.compile(r"\{id: ([a-z]+-[a-z0-9-]+)")
 TEST = re.compile(r"(tests/[a-z0-9_/]+\.py)::(test_[a-z0-9_]+)")
@@ -61,6 +63,6 @@ def _uncarried(register: dict[str, tuple[str, str]], plan: str) -> list[str]:
 
 
 def test_every_o231_item_names_its_box_or_g_row() -> None:
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    plan = rendered(ROOT)
     faults = _uncarried(REGISTER, plan)
     assert not faults, f"O231 items carried by nothing that fails: {faults}"

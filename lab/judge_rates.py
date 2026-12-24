@@ -1,10 +1,14 @@
 """judge_rates - THE WHOLE LADDER'S FROZEN BANDS, `python -m lab.judge_rates`: how often the one
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
-either side of what seeds 0-399 gave, never moved without his words: his 21 Dec "yes, accept the
-RB-377 bands and merge it" (seeds 400-599, not used to make them, fell inside every one). The ride's
-alone is his ruling of 22 Dec (`RIDES`). Those of
-18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
+either side of what seeds 0-199 and 400-599 gave, never moved without his words: his 22 Dec "Yes,
+the new bands may be frozen and landed tonight, only if fakes let in are at or below today's
+counts" (O701, his O716), and his 23 Dec yes to this ladder (O718, O719), given though seeds 800-999
+had let one fake on to paper. The market rung was mended after that; the same seeds gave the same
+bands, and its proof, seeds 1000-1199, let in none. The ride's alone is his ruling of 22 Dec
+(none, since O742). Those of 18 Dec (O460) were measured on six rungs asked of the planted book
+alone; since
+RB-377 the planted
 strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
 path. Span, alive, command and stress read whole live lines
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
@@ -51,11 +55,11 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-399, 21 Dec, every rung asked: (PASSED, the paper trial or better)
-    "edge-1.0": (298, 334),
-    "edge-0.7": (130, 205),
-    "edge-0.4": (14, 50),
-    "none": (0, 0),
+OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O742): (PASSED, paper or better)
+    "edge-1.0": (359, 400),
+    "edge-0.7": (178, 387),
+    "edge-0.4": (25, 263),
+    "none": (0, 28),
     "ride": (0, 0),
 }
 MEASURED = {kind: (p // 2, t // 2) for kind, (p, t) in OF_400.items()}  #: the same, of `PER_KIND`
@@ -68,9 +72,8 @@ def band(count: float, of: int = PER_KIND) -> Band:
     return max(0, math.floor(count - spread)), min(of, math.ceil(count + spread))
 
 
-RIDES: Band = (0, 2)  #: rides let through, passed or on trial: his words of 22 Dec (DECISIONS)
 BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #: (PASSED, trial+)
-BANDS["ride"] = (RIDES, RIDES)  #: no edge stays at exactly none
+BANDS["ride"] = ((0, 0), (0, 0))  #: a ride passing real money is red (O742), and none reaches paper
 
 
 def _lines(seed: int) -> NDArray[np.int64]:
@@ -114,7 +117,7 @@ def on_board(kind: str, seed: int) -> tuple[NDArray[np.int64], tuple[date, ...]]
     closes = np.hstack([line, _lines(seed)])
     decided = np.zeros(closes.shape, dtype=np.int64)  #: held from the close after it is decided
     decided[:-1, 0], decided[-1, 0] = market.weights[1:, 0], market.weights[-1, 0]
-    judge_strategies.register(ON_BOARD, closes, decided)
+    judge_strategies.register(ON_BOARD, closes, decided, warm=1)  #: it holds from the first day
     return closes, days
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import re
 import sqlite3
@@ -222,9 +223,9 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     assert order == [
         ("IITU", "30m"),
         ("IITU", "15m"),
+        ("III", "15m"),
         ("MMM", "30m"),
         ("AOS", "30m"),
-        ("III", "15m"),
         ("AI3", "30m"),
     ]
     assert rig.reads == [("lse", ["IITU", "III", "AI3"]), ("us", ["ABBV", "MMM", "AOS"])]
@@ -233,10 +234,12 @@ def test_traded_lines_first_then_the_ladders_then_the_rest_and_the_hour_asked_as
     assert re.search(figures + spans + "; store work left: ", said), said
 
 
-def test_inside_a_tier_the_hour_goes_first_then_30m_4h_and_weeklies_then_15m(rig: Rig) -> None:
+def test_inside_a_tier_the_hour_goes_first_and_15m_has_its_turn_before_30m_has_a_second(
+    rig: Rig,
+) -> None:
     rig.tiers = [{("US", "AOS"), ("US", "MMM"), ("LSE", "III"), ("LSE", "IITU")}]
     rig.run()
-    assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "MMM", "AOS", "III", "AI3"]
+    assert list(dict.fromkeys(s for s, _ in rig.asked)) == ["IITU", "III", "MMM", "AOS", "AI3"]
 
 
 def test_a_session_is_asked_for_only_once_its_daily_bar_is_held_and_then_it_lands(
@@ -328,6 +331,24 @@ def test_of_two_lines_the_one_least_behind_goes_first_so_a_page_mends_most_lines
     rig.put(rig.long, "1h", near, OLD)
     rig.run()
     assert [s for s, _ in rig.asked] == ["ZZZ", "AAA"]
+
+
+def test_a_stale_one_minute_span_is_owed_among_the_first_four_of_forty_one_asks_of_one_tier(
+    tmp_path: Path,
+) -> None:
+    rig, due = Rig(tmp_path), NIGHT.date()
+    week, old = due - timedelta(days=due.weekday()), due - timedelta(days=1)
+    coarse, fine = [line(f"L{n:02d}") for n in range(40)], line("ZZZ")
+    rig.lines, rig.tiers = {("US", x.symbol): x for x in (*coarse, fine)}, [set()]
+    held = {"daily": (due, True), "1wk": (week, True)}
+    seen: store_fill.Seen = {("US", x.symbol): {**held, "30m": (old, False)} for x in coarse}
+    seen["US", "ZZZ"] = {**held, "1m": (old, False)}
+    notes: dict[str, Any] = {"quiet": {}, "asked": {}, "refused": {}, "daily": {}}
+    todo = store_fill.owed(seen, {"US": due}, rig.given(), notes, due)
+    asks = [(want.line.symbol, want.frame) for want in todo]
+    assert len(asks) == 41 and asks.count(("ZZZ", "1m")) == 1  # nothing owed is dropped
+    assert sorted(frame for _, frame in asks) == ["1m"] + ["30m"] * 40
+    assert asks.index(("ZZZ", "1m")) < 4  # each kind has a turn before any has a second
 
 
 def test_the_bars_land_the_hour_is_rolled_and_a_line_with_no_weekly_has_one_rolled_from_dailies(
@@ -796,3 +817,53 @@ def test_two_and_ten_minute_bars_held_only_as_deep_as_the_one_minute_are_asked_b
 
     assert asked(furthest) == {}  # each as deep as its source: nothing is owed
     assert asked(month) == {"2m": furthest, "10m": furthest}
+
+
+def test_the_store_fill_keeps_no_turn_record_itself_and_tells_the_turns_home_which_kind_of_ask_it_finished(  # noqa: E501
+) -> None:
+    """22 Dec: the fill read the turn in one place and wrote it in two, each its own way."""
+    source = Path(store_fill.__file__).read_text("utf-8")
+    assert '["asked"]' not in source, "the store fill reads or writes the turn record itself"
+    turns = importlib.import_module("desk.store_turns")
+    name, last = "US/ABT/1m", NIGHT.date()
+    notes: dict[str, Any] = {"asked": {}}
+    assert not turns.taken(notes, turns.NEWEST, name, last)
+    turns.mark(notes, [turns.NEWEST], name, last)
+    assert turns.taken(notes, turns.NEWEST, name, last)  # taken for that session
+    assert not turns.taken(notes, turns.NEWEST, name, last + timedelta(1))  # free for the next
+    assert notes == {"asked": {name: f"to {last}"}}  # the record on disk reads as it did
+    with pytest.raises(ValueError, match="told kind"):  # a turn marked for no kind, or an unknown
+        turns.mark(notes, ["middle"], name, last)
+    turns.mark(notes, [turns.OLDER], name, last)  # each kind its own record
+    assert notes == {"asked": {name: f"to {last}", f"{name} older": f"to {last}"}}
+
+
+def test_a_line_asked_for_its_newest_bars_by_a_small_batch_is_asked_back_to_its_sources_depth_by_the_next(  # noqa: E501
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """21 Dec: a batch with room for the newest bars only used up the older ask's turn too."""
+    monkeypatch.undo()
+    rig.lines = {("US", "ABT"): W}
+    for day in (23, 24):  # one session behind, begun two days before: a month of older bars owed
+        rig.put(rig.long, "1m", W, datetime(2026, 11, day, 14, 30, tzinfo=UTC))
+    wants: list[store_fill.Want] = []
+    real = rig.plan
+
+    def seen(given: Any, now: datetime) -> list[Ask]:
+        wants.extend(given)
+        return real(given, now)
+
+    monkeypatch.setattr(rig, "plan", seen)
+    monkeypatch.setattr(store_fill, "PAGES_PER_MINUTE", 0)  # a batch of one page
+    rig.run()
+    assert rig.asked == [("ABT", "1m")]  # the newest bars alone, its kind told to the turns home
+    assert "US/ABT/1m" in rig.notes()["asked"] and "US/ABT/1m older" not in rig.notes()["asked"]
+    monkeypatch.setattr(store_fill, "PAGES_PER_MINUTE", 60)
+    wants.clear()
+    rig.run(NIGHT + timedelta(minutes=1))
+    assert rig.asked == [("ABT", "1m")], "the older bars lost their turn to the newest ask"
+    assert {w.since for w in wants if w.frame == "1m"} == {
+        NIGHT.date() - timedelta(30)
+    }  # planned, asked
+    rig.run(NIGHT + timedelta(minutes=2))
+    assert not rig.asked  # each of the two asked once for the session, no more

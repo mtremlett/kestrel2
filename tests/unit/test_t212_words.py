@@ -92,7 +92,13 @@ def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -
     assert mind.ask and mind.owed and unpacked(json.loads(json.dumps(packed(mind)))) == mind
     told = _told("107", None, mind, gap=gap).after(delivered=True)
     assert unpacked(json.loads(json.dumps(packed(told)))) == told
-    for field, value in (("out", "yes"), ("stop", "x"), ("order", {"kind": "BUY"})):
+    for field, value in (
+        ("out", "yes"),
+        ("stop", "x"),
+        ("stop", "NaN"),
+        ("to", "2026-12-21"),
+        ("order", {"kind": "BUY"}),
+    ):
         with pytest.raises((KeyError, ValueError, ArithmeticError)):
             unpacked({**packed(told), field: value})
 
@@ -108,3 +114,31 @@ def test_the_table_goes_twice_a_trading_day_four_holdings_to_a_message() -> None
     assert list(tables([], AT.replace(hour=15))) == ["t212 table afternoon 2026-12-21 0"]
     assert tables(looked, morning - timedelta(days=1)) == {}  #: a Sunday
     assert gone("TST", (), AT) == "T212 TST: no longer held."
+
+
+def test_a_stop_is_nearer_than_a_normal_dip_by_this_looks_own_price_alone() -> None:
+    own, dip = ((D(102), D(10)),), D("0.01")
+    near = _told("102.50", own, dip=dip)
+    assert HIS_CHOICE in row(near, ("", ""))
+    was = near.after(delivered=True)
+    assert "nearer" not in row(_told("103.90", own, was, dip=dip), ("", ""))  #: 1.8% under it now
+    assert "nearer" not in row(_told("102.50", None, was, dip=dip), ("", ""))  #: unread: not known
+    far = _told("103.90", own, dip=dip).after(delivered=True)
+    assert HIS_CHOICE in row(_told("102.50", own, far, dip=dip), ("", ""))
+    alone = replace(near.seen, plan="no bars of it are held")
+    look = decide(alone, None)
+    assert "LOOK IN" in row(look, ("", "")) and HIS_CHOICE in row(look, ("", ""))
+    sale = _told("112.50", ((D(110), D(10)),), was, dip=D("0.05"))
+    assert "SELL ALL" in row(sale, ("", "")) and HIS_CHOICE not in row(sale, ("", ""))
+
+
+def test_a_price_carried_since_the_last_trade_says_when_that_was() -> None:
+    def bar(minutes: int, volume: int) -> Timed:
+        return Timed("1m", AT - timedelta(minutes=minutes), *(D(100),) * 4, volume)
+
+    assert aged(None, [bar(90, 5), bar(3, 0)], AT) == (
+        "",
+        "Price 3 min old, last traded Mon 21 Dec 07:30 UK.",
+    )
+    assert aged(None, [bar(90, 5), bar(3, 5)], AT)[1] == "Price 3 min old."
+    assert aged(None, [bar(-1, 5)], AT)[1] == "Price 0 min old."

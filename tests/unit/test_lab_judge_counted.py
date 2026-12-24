@@ -51,18 +51,20 @@ def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_n
 ) -> None:
     """The planted strategy that passes every rung, on the board's real path: with no count, with
     a count from before a rung changed, or with a count that missed a band, its row reads UNPROVEN
-    with the reason, is kept so and is counted nowhere; the ladder counted, it reads passed."""
+    with the reason, is kept so and is counted nowhere; the ladder counted, it reads passed. Either
+    way its prices stop a year short, and the row says that year is not seen."""
     monkeypatch.setattr(jb, "_up", lambda: jb.BOARD_RUNGS)
     judge_path.plant(tmp_path)
     ladder, rates = judge_counted.mark(), judge_rates.MEASURED
 
     def row() -> str:
-        read = history_bars.reader(tmp_path)
+        read = history_bars.reader(tmp_path, sealed=True)
         got = jb.command(read, judge_path.JUDGED, only=judge_path.STRATEGY, keep=tmp_path)[0]
         assert f"; ladder {ladder[:12]} " in got
         return got.removesuffix(f"; judged {judge_path.JUDGED}")
 
-    unproven = f"{jb.FINAL}UNPROVEN, none refused"
+    unseen = "; last year not seen"
+    unproven = f"{unseen}{jb.FINAL}UNPROVEN, none refused"
     assert row().endswith(f"not counted since a rung last changed{unproven}")
     judge_counted.keep(tmp_path, "0" * 64, rates, (), AT)  #: the ladder before a rung changed
     assert row().endswith(f"not counted since a rung last changed{unproven}")
@@ -71,7 +73,7 @@ def test_a_strategy_every_rung_passes_reads_unproven_until_the_ladder_as_it_is_n
     verdicts = tmp_path / judge_final.VERDICTS
     assert judge_final.passed_strategies(verdicts) == ()
     judge_counted.keep(tmp_path, ladder, rates, (), AT)
-    assert row().endswith(f"counted inside its bands{jb.FINAL}{jb.PASSED}")
+    assert row().endswith(f"counted inside its bands{unseen}{jb.FINAL}{jb.PASSED}")
     assert judge_final.passed_strategies(verdicts) == (judge_path.STRATEGY,)
     kept = [json.loads(line) for line in verdicts.read_text(encoding="utf-8").splitlines()]
     assert [(k["verdict"], k["ladder"]) for k in kept] == [("unproven", ladder), ("passed", ladder)]
@@ -108,11 +110,11 @@ def test_the_deep_count_is_kept_for_the_ladder_it_asked_red_or_green_and_the_mea
     assert f"kept for ladder {judge_counted.mark()[:12]}" in said
     monkeypatch.setattr(judge_rates, "counted", lambda *_, **__: _finals(short=20))
     assert judge_rates.main([]) == 1
-    assert "edge-1.0 misses its bands: passed 129" in judge_counted.standing(tmp_path).why
+    assert "edge-1.0 misses its bands: passed 159" in judge_counted.standing(tmp_path).why
     row = json.loads(
         (tmp_path / judge_counted.KEPT_COUNTS).read_text(encoding="utf-8").splitlines()[0]
     )
-    assert row["rates"]["edge-0.7"] == [65, 102] and row["faults"] == []
+    assert row["rates"]["edge-0.7"] == [89, 193] and row["faults"] == []
     assert row["asked"] == sorted(judge_counted.landed())
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import random
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import redirect_stdout, suppress
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
@@ -16,7 +16,7 @@ from decimal import Decimal
 from io import StringIO
 from itertools import chain, pairwise
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from desk import book, kill, orders, venues
 from desk.broker import Fault
@@ -31,12 +31,10 @@ if TYPE_CHECKING:
 Archive = Mapping[Line, Sequence[Bar]]
 MONTH = 20  #: sessions of a line's that stay together, in their saved order, in every world
 
-
 FINDINGS = "simcity_findings.json"  #: each night's rows, kept beside simcity.csv
+RISEN = re.compile(r"^((?:NEW|DOUBLED): (.*) \((?:was (\d+), now )?)\d+(, (first )?world (\w+)\))$")
+WORLD_RISE = 3  #: days a row must rise by in one world alone to count: under it, chance (O731)
 NIGHTS_KEPT = 30  #: nights of rows kept
-DEEP_NIGHT = re.compile(
-    r"SIMCITY (?:GREEN|RED), (\S+) (\S+) UTC\. .*?lived (\d+) seeded .*?Full: seeds (\d+)-(\d+) of"
-)
 
 
 @dataclass(frozen=True)
@@ -61,6 +59,7 @@ class Past:
     seeds: str = ""  #: its worlds by number; "" on a night kept before they were said
     unexplained: Sequence[str] | None = None  #: rows a red night left, still seen; None: not said
     by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
+    risen: Sequence[str] | None = None  #: its alarms, which stand till cleared; None: not kept
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
@@ -70,30 +69,15 @@ class Past:
 
 def past(root: Path) -> list[Past]:
     """The nights kept under root, oldest first; none before the first night."""
+
+    def numbered(row: dict[str, Any]) -> dict[Any, Any]:  #: json keys are text: worlds by number
+        return {int(k): v for k, v in row.items()} if all(map(str.isdigit, row)) else row
+
     path = root / FINDINGS
     if not path.exists():
         return []
-    kept = json.loads(path.read_text("utf-8"))  # bounded: the last NIGHTS_KEPT nights only
-    nights = [Past(**night) for night in kept]
-    for n in nights:  # json keys are text: a world's number again
-        if n.by_world:
-            object.__setattr__(
-                n, "by_world", {k: {int(w): c for w, c in v.items()} for k, v in n.by_world.items()}
-            )
-    told = _told(root)
-    return [replace(n, seeds=n.seeds or told.get((n.at[:16], n.worlds), "")) for n in nights]
-
-
-def _told(root: Path) -> dict[tuple[str, int], str]:
-    """The worlds of each finished deep night, by its minute and size, as its own line of the deep
-    record says them: how a night kept before nights named their worlds learns its own."""
-    from desk.command import JOB_RECORDS  # the one home of its name; command's side imports this
-
-    if not (path := root / JOB_RECORDS[0][1]).exists():
-        return {}
-    with path.open(encoding="utf-8") as kept:
-        lines = [m for m in map(DEEP_NIGHT.search, kept) if m]
-    return {(f"{m[1]}T{m[2]}", int(m[3])): str(range(int(m[4]), int(m[5]) + 1)) for m in lines}
+    kept = json.loads(path.read_text("utf-8"), object_hook=numbered)  # bounded: NIGHTS_KEPT nights
+    return [Past(**night) for night in kept]
 
 
 def keep(root: Path, nights: Sequence[Past]) -> None:
@@ -113,74 +97,79 @@ def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
 def alarms(
     rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past], seeds: str = ""
 ) -> tuple[str, ...]:
-    """What turns the night red beside the nights before: a night left with no verdict, a row
-    that is new or has doubled since the last night beside it. None on a first night."""
-    said = [f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None]
+    """What turns the night red beside the nights before (O731, his 23 Dec): a row that is new, or
+    has doubled over the whole night since the last beside it, or in one world alone doubled by
+    `WORLD_RISE` days. None on a first night; a night that died is told, never red (his 22 Dec)."""
+    said: list[tuple[str, int, int, str]] = []
     same = beside(worlds, nights, seeds)
-    before = same[-1].rows if same else {}
     for key, f in rows.items() if same else ():
-        last, world = before.get(key, 0), f"first world {f.first}"
-        own = _own_nights(f, nights)
+        own = {w: kept.get(key, 0) for w, kept in _own_nights(f, nights).items()}
+        alone = same[-1].seeds != seeds and len(own) == len(f.by_world) > 0
+        last = sum(own.values()) if alone else same[-1].rows.get(key, 0)
+        if f.count >= 2 * last:
+            said.append((key, last, f.count, f"first world {f.first}"))
         for w, now in f.by_world.items():
-            if w in own and (was := own[w].get(key, 0)) == 0:
-                said.append(f"NEW: {key} ({now}, world {w})")
-            elif w in own and now >= 2 * was:
-                said.append(f"DOUBLED: {key} (was {was}, now {now}, world {w})")
-        if f.by_world and all(w in own for w in f.by_world):
-            continue  # every world had its own night: nothing is left to set beside a whole one
-        if last == 0:
-            said.append(f"NEW: {key} ({f.count}, {world})")
-        elif f.count >= 2 * last:
-            said.append(f"DOUBLED: {key} (was {last}, now {f.count}, {world})")
-    return tuple(said)
+            if w in own and now >= max(2 * own[w], own[w] + WORLD_RISE):
+                said.append((key, own[w], now, f"world {w}"))
+    return tuple(
+        f"DOUBLED: {key} (was {was}, now {now}, {where})" if was else f"NEW: {key} ({now}, {where})"
+        for key, was, now, where in said
+    )
 
 
 def _own_nights(f: Finding, nights: Sequence[Past]) -> dict[int, Mapping[str, int]]:
     """For each world of a row, the rows of the last night with a verdict that ran that world."""
-    out: dict[int, Mapping[str, int]] = {}
-    for world in f.by_world:
-        for n in reversed(nights):
-            if n.verdict is not None and n.by_world is not None and n.ran(world):
-                out[world] = {k: v.get(world, 0) for k, v in n.by_world.items()}
-                break
-    return out
+    return {  #: a later night's rows take the place of an earlier one's
+        world: {k: v.get(world, 0) for k, v in n.by_world.items()}
+        for n in nights
+        if n.verdict is not None and n.by_world is not None
+        for world in filter(n.ran, f.by_world)
+    }
+
+
+def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
+    """The alarms the last night kept that still stand (RB-666): each row as far above what it was
+    before it rose, so no repeat and no age clears one. A red night of before nights kept theirs is
+    judged again beside those before it."""
+    then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
+    kept = alarms(then, last.worlds, before, last.seeds) if last.risen is None else last.risen
+    for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
+        f = night.rows.get(key, Finding(0, None))
+        now = f.count if whole else f.by_world.get(int(world), 0)
+        if now >= max(1, 2 * int(was or 0)) and (whole or now - int(was or 0) >= WORLD_RISE):
+            yield f"{head}{now}{tail}"
 
 
 def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
     """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
-    it so, and the next is red for it."""
+    it so, and the next names it in its words."""
     nights = past(root)
     keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, str(worlds))])
     return nights
 
 
 def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str) -> Night:
-    """The night with what is red in it beside the nights before, kept with its verdict; a row a
-    red night left and this one sees again is said each night until gone, never in silence."""
+    """The night, red for what rose tonight (worlds with no night of their own are set beside the
+    last good one too) or still stands; any other row a red night left is said until gone."""
     last = beside(night.worlds, nights, seeds)
-    rose = alarms(night.rows, night.worlds, nights, seeds)
+    own = any(n.seeds == seeds for n in last)
+    kept = [n for n in nights if n.risen is not None or n.verdict == "RED"]  #: no old green repeat
+    reds = [n for n in kept if n.seeds == seeds or not own][-1:]
+    said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
+    for before in (nights, nights if own else [n for n in nights if n.verdict == "GREEN"]):
+        said += alarms(night.rows, night.worlds, before, seeds)
+    rose = tuple(dict.fromkeys(said))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
     if left is None:  #: kept before it said: all its rows if red, but the lines left out by design
         left = [k for k in last[-1].rows if last[-1].verdict == "RED" and "left out: " not in k]
     again = tuple(k for k in night.rows if k in left and k not in risen)
-    night = replace(night, alarms=rose, again=again)
-    verdict = "GREEN" if night.green else "RED"
-    keep(
-        root,
-        [
-            *nights,
-            Past(
-                at.isoformat(),
-                night.worlds,
-                verdict,
-                night.counts(),
-                seeds,
-                [*again, *risen],
-                {k: dict(f.by_world) for k, f in night.rows.items()},
-            ),
-        ],
-    )
+    died = tuple(f"night {n.at} ended with no verdict" for n in nights[-1:] if n.verdict is None)
+    night = replace(night, alarms=rose, again=again, died=died)
+    verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
+    by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
+    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose)
+    keep(root, [*nights, Past(at.isoformat(), *told)])
     return night
 
 
@@ -205,8 +194,9 @@ class Night:
     #: each world's days, in order: the clauses of a clean FIRST-LIGHT day each one held
     weeks: Mapping[int, tuple[frozenset[Clause], ...]]
     rows: Mapping[str, Finding]  #: every finding of the night, its count and first world
-    alarms: tuple[str, ...] = ()  #: the rows new or doubled since last night, and a missing verdict
+    alarms: tuple[str, ...] = ()  #: the rows new or doubled since the last night that ended
     again: tuple[str, ...] = ()  #: the rows an earlier red night left unexplained, seen again
+    died: tuple[str, ...] = ()  #: the night before, if it died with no verdict: told, never red
 
     @property
     def bare(self) -> tuple[str, ...]:
@@ -236,6 +226,7 @@ class Night:
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
         worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
+        worse += f" TOLD, NOT RED: {'; '.join(self.died)}." if self.died else ""
         if again := "; ".join(f"{k} ({self.rows[k].count})" for k in self.again):
             worse += f" STILL UNEXPLAINED since a red night, no rise and not cleared: {again}."
         return (

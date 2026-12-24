@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from last_year import answered
 from test_lab_basket import CALM, LINE_NAMES, _line_verdict
 from test_lab_rung import FREE
 
@@ -26,6 +27,7 @@ from desk.rounds import KILLED_ON
 from lab import basket, judge_final, ladder, promotion, search_door, trials, verdict
 from lab.basket import NAME as BASKET
 from lab.judge_strategies import THE_FOUR
+from lab.plan_cards import rendered
 from lab.promotion import Candidate, Incubating, Kill, Standing, Yes
 from lab.rung import Answer
 from lab.verdict import NO_FIGURE
@@ -166,7 +168,7 @@ def test_a_graduate_is_named_in_the_plan_with_its_kill_condition() -> None:
     ):
         with pytest.raises(ValueError, match=said):
             promotion.named(wrong)
-    desk = (Path(__file__).parents[2] / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    desk = rendered(Path(__file__).parents[2])
     assert set(promotion.named(desk)) <= promotion.RULES, "the desk's own plan reads whole"
 
 
@@ -447,6 +449,7 @@ def test_a_new_ladder_pass_graduates_a_plan_rule_and_without_one_nothing_changes
     for rule, said in (("darvas_box", "PASSED"), ("faber_tactical", "PAPER_TRIAL")):
         got = judge_final.Final(judge_final.Verdict[said], (), None)
         judge_final.record(tmp_path, rule, got, {"luck": ok}, at)
+        answered(tmp_path, rule)
     judge_final.record(tmp_path, RULE, judge_final.Final(judge_final.Verdict.PASSED, (), 1), {}, at)
     on_paper = promotion.graduates(_plan(RULE, "trend_50_200", "darvas_box"), tmp_path)
     assert on_paper == (*before, promotion.Judged("darvas_box", DAY, kill))
@@ -469,6 +472,7 @@ def test_a_board_strategy_the_final_judge_passed_is_named_by_promotion_by_the_bo
     assert set(promotion.named(plan)) == {passer, refused}
     yes = judge_final.Final(judge_final.Verdict.PASSED, (), 1)
     judge_final.record(tmp_path, passer, yes, {}, at)
+    answered(tmp_path, passer)
     no = judge_final.Final(judge_final.Verdict.REFUSED, ("costs",), None)
     judge_final.record(tmp_path, refused, no, {}, at)
     kill = Kill(Decimal(300), 4)
@@ -490,6 +494,7 @@ def test_a_rule_of_the_frozen_list_the_final_judge_passed_is_named_by_promotion_
     assert set(promotion.named(_plan(passer, other))) == {passer, other}
     yes = judge_final.Final(judge_final.Verdict.PASSED, (), 1)
     judge_final.record(tmp_path, passer, yes, {}, datetime(2026, 12, 22))
+    answered(tmp_path, passer)
     kill = Kill(Decimal(300), 4)
     assert promotion.graduates(_plan(passer), tmp_path) == (promotion.Judged(passer, DAY, kill),)
     with pytest.raises(ValueError, match=f"{other}.* passed by no basket line"):
@@ -505,13 +510,15 @@ def test_a_strategy_the_final_judge_put_on_trial_is_named_for_the_small_paper_li
     refused strategy is not, and a trial is never a graduate nor counted as passed."""
     at = datetime(2026, 12, 21)
     near = {
+        "costs": judge_final.Said(True, 1.0, 0.5),
         "luck": judge_final.Said(False, 2.5, 3.16),
         "survival": judge_final.Said(True, size=0.5),
+        "walk": judge_final.Said(False, 2.4, 3.16),
     }
     got = judge_final.final(near, near)
     assert got.verdict is judge_final.Verdict.PAPER_TRIAL
     judge_final.record(tmp_path, "dual momentum", got, near, at)
-    far = {"luck": judge_final.Said(False, 1.0, 3.16)}
+    far = {"luck": judge_final.Said(False, 1.0, 3.16), "costs": judge_final.Said(False)}
     judge_final.record(tmp_path, "trend blend", judge_final.final(far, far), far, at)
     plan = "{{{}: {}; declared: 2026-12-13; fall: 100; losers: 5}}"
     (one,) = promotion.on_trial(plan.format("incubate", "dual momentum"), tmp_path)

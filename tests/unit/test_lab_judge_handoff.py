@@ -12,6 +12,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from last_year import answered
 from test_lab_judge_fresh import MONDAY
 from test_lab_judge_fresh import home as store  # noqa: F401 - the fixture, by this name
 from test_lab_judge_trial import AFTER, BLEND, _answer, _count, _door
@@ -32,6 +33,7 @@ from lab import (
     judge_results,
     judge_ticket,
     judge_top,
+    judge_trial,
 )
 from lab.judge_final import Verdict
 
@@ -56,24 +58,41 @@ def test_the_desk_reads_the_boards_own_answers_file() -> None:
     [
         (Verdict.PASSED, (), 5.0, "passed"),
         (Verdict.PAPER_TRIAL, ("luck",), 3.2, "paper trial"),
-        (Verdict.PAPER_TRIAL, ("walk",), 4.5, None),
+        (Verdict.PAPER_TRIAL, ("walk",), 4.5, "paper trial"),
         (Verdict.REFUSED, ("costs",), 4.5, None),
         (Verdict.UNPROVEN, (), 4.5, None),
     ],
 )
-def test_only_a_pass_or_a_trial_of_its_own_merit_is_handed_over_with_its_london_twins(
+def test_only_a_pass_or_a_paper_trial_is_handed_over_with_its_london_twins(
     home: Path, verdict: Verdict, refused: tuple[str, ...], luck: float, tier: str | None
 ) -> None:
     """An older pass beneath a newer answer hands nothing over; nor does a rule never judged."""
     _answer(home, Verdict.PASSED)
     _answer(home, verdict, refused, luck)
+    if tier == "passed":
+        answered(home, BLEND)
     assert judge_handoff.main(home, _door, AFTER) == 0
     given = tickets.handed(home / ROOT)
     assert given.day == DAY
     want = [(BLEND, tier, ("VUSA", "XMWX"))] if tier else []
     assert [(t.strategy, t.tier, t.symbols) for t in given.tickets] == want
-    assert all(t.judged == "judged in dollars only" for t in given.tickets)
+    label = "" if tier == "passed" else "; last year not seen"
+    assert all(t.judged == "judged in dollars only" + label for t in given.tickets)
     assert all(given.newest[t.strategy] == t.answer for t in given.tickets)
+
+
+def test_a_card_in_standing_gets_no_ticket_and_stops_no_other_strategys(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A faithful card's row trades its own funds, which no ticket reads yet."""
+    _answer(home, Verdict.PAPER_TRIAL, ("luck",), 3.2)
+    judge_handoff.hand(home, _door, AFTER)
+    alone = tickets.handed(home / ROOT)
+    given = judge_trial.on_trial(home)
+    monkeypatch.setattr(judge_trial, "on_trial", lambda _: ("g70", *given))
+    (home / ROOT / tickets.TICKETS_ON).unlink()  #: so the file read next is the second one's own
+    judge_handoff.hand(home, _door, AFTER)
+    assert tickets.handed(home / ROOT) == alone and alone.tickets and not alone.no_buys
 
 
 def test_prices_that_end_on_different_days_leave_the_file_as_it_was(
@@ -225,6 +244,7 @@ def test_one_of_the_weathers_best_five_is_handed_over_after_the_passes(
 ) -> None:
     _answer(home, Verdict.PASSED)
     _answer(home, Verdict.REFUSED, ("luck",), 2.0, name="dual momentum")
+    answered(home, BLEND)
     monkeypatch.setattr(judge_top, "on_trial", lambda *_: (BLEND, "dual momentum"))
     judge_handoff.hand(home, _door, AFTER)
     got = [(t.strategy, t.tier) for t in tickets.handed(home / ROOT).tickets]

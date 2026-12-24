@@ -1,0 +1,50 @@
+card = "reversal/g2147-first-down-day-after-five-up.md"
+card_sha256 = "6a88aabec9870771b9be896c7df61015642a80ed305b3629a655a26c3a4f09ed"
+variant = "the SPY-signal variant: our exit on a published entry, held 10 days; the card reads the index's own closes"
+tried = ["its trial run of 22 Dec", "held 1", "held 2", "held 3", "held 4", "held 5", "held 6", "held 7", "held 8", "held 9"] # the other exit days its page's table shows
+sum = "fixed" # the author: $100k a trade
+judged_from = "1995-01-01" # the card's KILL IT IF
+lines = ["SPY"]
+when = "every_close"
+fill = "same_close"
+prices = "as_traded"
+entry = "down_after_rise"
+exit = "no_exit"
+stop = "time_stop"
+filter = "close_above_average"
+params = { entry = { n = 50, run = 5 }, stop = { n = 10 }, filter = { n = 200 } }
+
+[[cases]] # the card: in at 104.5, out at the tenth close after
+before = { bars = 250, close = 100 }
+closes = [101, 102, 103, 104, 105, 104.5, 104.6, 104.6, 104.6, 104.6, 104.6, 104.6, 104.6, 104.6, 104.6, 104.6]
+wants = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+
+[[cases]] # the card: only four up days
+before = { bars = 250, close = 100 }
+closes = [102, 103, 104, 105, 104.5]
+wants = [0, 0, 0, 0, 0]
+
+[[cases]] # the card: a close of 110 inside the 50 days, here the 50th back
+before = { bars = 205, close = 100 }
+closes = [110, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 102, 103, 104, 105, 104.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: the 51st back does not count
+before = { bars = 205, close = 100 }
+closes = [110, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 102, 103, 104, 105, 104.5]
+wants = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+
+[[cases]] # the card: the down day closes under the 200-day average
+before = { bars = 250, close = 100 }
+closes = [101, 102, 103, 104, 105, 90]
+wants = [0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours: the 199th close has no 200-day average, the 200th has
+before = { bars = 193, close = 100 }
+closes = [101, 102, 103, 104, 105, 104.5]
+wants = [0, 0, 0, 0, 0, 0]
+
+[[cases]] # ours
+before = { bars = 194, close = 100 }
+closes = [101, 102, 103, 104, 105, 104.5]
+wants = [0, 0, 0, 0, 0, 1]

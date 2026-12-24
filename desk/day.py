@@ -121,8 +121,8 @@ def publish(
     record kept it worth, with the money and costs of the fills no such record has counted: the
     profits add up to the ledger's, whatever was withheld or learned late. Beside it, over the same
     days, the capital's gain in the yardstick (lines.YARDSTICK, in pounds). Each session from the
-    ledger's first fill has its own record, in order and once (_kept). Its halts in force are read
-    from their record (halt.on), what the send path stopped from the morning's list (halt.stopped);
+    ledger's first fill has its own record, in order and once (_kept). Its halts that stood in a
+    market's hours from their record (halt.costing), what the send path stopped from its list;
     a line held with no stop for all its shares is listed with the stop to put back (_bare)."""
     theirs = book.positions(root.parent / BESIDE)  #: conformance's own, as the morning check reads
     book_held, differ, unsure, stops = book.reckon(root, broker, day, theirs)
@@ -137,7 +137,7 @@ def publish(
     unlike, differ = differ, (*differ, *refused, *owed)  #: unlike the broker's: its side's blank
     profit = None if differ else pennies(worth - opened + cash - costs.total)
     held = day_money.market(archive, settings.capital, since, day)
-    halts = tuple(h.at for h in halt.on(root, day)), halt.stopped(root, day)
+    halts = tuple(h.at for h in halt.costing(root, day, archive)), halt.stopped(root, day)
     beside = day_money.beside(root, archive, day, rate, (settings.capital, RISK_FREE))
     sides = day_parts.sides(root, archive, day, kept, unlike, set(owed.values()))
     record = Record(
@@ -429,23 +429,15 @@ def _stand_down(
     except Disconnected as lost:
         return lost
     lines, fills = {line.symbol: line for line in archive}, book.fills(root)
-    buys, since = (
-        {f.order_id: f for f in fills if f.quantity > 0},
-        kept[-1].day if (kept := records(root)) else date.min,
-    )
+    buys = {f.order_id: f for f in fills if f.quantity > 0}
+    since = kept[-1].day if (kept := records(root)) else date.min
     for sale in fills:
         buy = buys.get(sale.order_id.removesuffix("-stop"))
         if sale.quantity >= 0 or sale.day <= since or buy is None or sale.symbol not in lines:
             continue
         line = lines[sale.symbol]
-        priced = Order(
-            buy.order_id,
-            line,
-            -sale.quantity,
-            buy.price,
-            book.rate(root, line.currency, buy.day),
-            stop_under(line, buy.price),
-        )
+        paid, rate = buy.price, book.rate(root, line.currency, buy.day)
+        priced = Order(buy.order_id, line, -sale.quantity, paid, rate, stop_under(line, paid))
         why = halt.gap_why(sale.order_id, sale.price)
         if gapped(priced, sale.price, settings) and not halt.gaps_on(root, sale.order_id):
             halt.stop(root, broker, datetime.now(UTC), why, by=halt.GAP_CALLER)
@@ -540,9 +532,8 @@ def _strangers(
     old = [b.order_id for blocked in listed for b in blocked if "-stranger-" in b.order_id]
     idle = [b.order_id for blocked in listed for b in blocked if "not reached" in b.reason]
     gone = [i for i in old if i.split("-stranger-")[1] not in found]
-    halt.note(
-        root, day, (), idle + gone + [f"{day:%Y%m%d}-strangers"]
-    )  #: a read again clears a blip
+    #: a read again clears a blip
+    halt.note(root, day, (), idle + gone + [f"{day:%Y%m%d}-strangers"])
     for name, shares in found.items():
         tell and tell("stranger", f"{name}: {shares} shares the desk did not buy; selling them")
         if (line := lines.get(name)) and archive[line]:

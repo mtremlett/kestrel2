@@ -2,22 +2,35 @@
 
 The strategy's daily account, at the full size it trades, is taken through each crash the desk
 named before any result (`stress.EPISODES`) and read by the crash rung. A crash that begins before
-the strategy has the longest look-back any of them needs, or that the sessions do not hold whole,
-is untested: never survived, and said in the row."""
+the strategy's own warm-up is over (`warm`), or that the sessions do not hold whole, is
+untested: never survived, and said in the row."""
 
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
+from dataclasses import replace
 from datetime import date
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
 
-from lab import judge, judge_book, judge_crash, judge_rung_crash, judge_strategies, stress
+from lab import (
+    judge,
+    judge_book,
+    judge_crash,
+    judge_rung_crash,
+    judge_rung_survival,
+    judge_strategies,
+    stress,
+)
 from lab.judge_rung import Rung
 from lab.worlds import World
 
-#: sessions before the first holding decided on a whole look-back
+if TYPE_CHECKING:
+    from lab.judge_holdings import Holdings
+
+#: sessions before the first holding decided on a whole look-back, the longest of the board's four
 WARM = 1 + max(
     *judge_strategies.BLEND,
     judge_strategies.DUAL,
@@ -43,25 +56,43 @@ def proved(marks: tuple[tuple[str, float], ...]) -> bool:
     )
 
 
-def named(days: tuple[date, ...]) -> list[judge_crash.Crash]:
-    """Each named crash as a span of the sessions; one not traded through whole is put at the
-    first day, before any trading, so the rung reads it as untested."""
+def named(days: tuple[date, ...], warm: int = WARM) -> list[judge_crash.Crash]:
+    """Each named crash as a span of the sessions; one not traded through whole, begun before the
+    strategy's `warm` sessions are over, is put at the first day, before any trading, so the rung
+    reads it as untested."""
     out = []
     for e in stress.EPISODES:
         first, last = bisect_left(days, e.first), bisect_right(days, e.last) - 1
-        whole = WARM <= first <= last and days[-1] >= e.last
+        whole = warm <= first <= last and days[-1] >= e.last
         out.append(judge_crash.Crash(e.name, first if whole else 0, last if whole else 0))
     return out
 
 
-def stands(held: NDArray[np.int64], closes: NDArray[np.int64], days: tuple[date, ...]) -> bool:
+def traded(h: Holdings) -> judge_book.Book:
+    """The book a crash is read on (his 23 Dec, O738): every crash held, at the size survival
+    names, the most it may ever trade (none named: at its full size), as the planted road asks."""
+    own = h.own_book()[0]
+    size = judge_rung_survival.named(own, judge_rung_survival.SURVIVAL_SEED).size or 1.0
+    book = h.whole.book(judge.CAPITAL, judge_book.Costs())
+    worth = np.asarray(book.equity, dtype=np.float64)
+    moved = np.diff(worth, prepend=worth[0]) / np.r_[worth[0], worth[:-1]]
+    grown = worth[0] * np.cumprod(1 + size * moved)
+    return replace(book, equity=tuple(round(e) for e in grown))
+
+
+def stands(
+    held: NDArray[np.int64],
+    closes: NDArray[np.int64],
+    days: tuple[date, ...],
+    warm: int = WARM,
+) -> bool:
     """Whether the holdings survived every named crash."""
     book = judge_book.run(closes, held, judge.CAPITAL, judge_book.Costs())
-    got = judge_rung_crash.read(book, judge.CAPITAL, named(days))
+    got = judge_rung_crash.read(book, judge.CAPITAL, named(days, warm))
     return got is judge_rung_crash.Verdict.SURVIVED
 
 
-def said(days: tuple[date, ...]) -> str:
+def said(days: tuple[date, ...], warm: int = WARM) -> str:
     """The row's words for the named crashes these sessions cannot test."""
-    left = [c.name for c in named(days) if c.first == 0]
+    left = [c.name for c in named(days, warm) if c.first == 0]
     return f"; crashes untested: {', '.join(left)}" if left else ""

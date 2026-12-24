@@ -1,0 +1,23 @@
+card = "calendar/T5-6b-turn-of-month-mcconnell-xu-spy.md"
+card_sha256 = "ac7678297de81845bfe5db079b297b7d0f2a8b42ae611c1cf6a75f3b04049a9d"
+tried = ["its trial run of 22 Dec"] # judged once, by hand, the last year sealed: lab/cards_frozen.toml tells it
+variant = "our SPY form of the turn-of-the-month window, day -1 to day +3"
+lines = ["SPY"]
+when = { window = { anchor = "month_end", from = -2, to = 3, counts = "held" } }
+fill = "same_close"
+prices = "with_dividends"
+
+[[cases]] # the card's case 1, over a weekend
+from = "2025-01-15"
+to = "2025-02-14"
+trades = ["2025-01-30", "2025-02-05"]
+
+[[cases]] # the card's case 2, over Labor Day
+from = "2025-08-15"
+to = "2025-09-12"
+trades = ["2025-08-28", "2025-09-04"]
+
+[[cases]] # the card's step 6, New York shut unforeseen on 2 January 2007: the third session held is the 5th
+from = "2006-12-15"
+to = "2007-01-19"
+trades = ["2006-12-28", "2007-01-05"]

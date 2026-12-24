@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from lab.plan_cards import rendered
+
 ROOT = Path(__file__).resolve().parents[2]
 CARD = "card"
 
@@ -44,7 +46,7 @@ METHODS: dict[str, tuple[str, ...]] = {
     "purged cross-validation": ("lab/rung_cpcv.py", "def judge", "test_lab_rung_cpcv"),
     "capacity": ("lab/rung_liquidity.py", "def judge", "test_lab_rung_liquidity"),
     "unseen lines": ("lab/transfer.py", "def study", "test_lab_transfer"),
-    "the vault": ("lab/judge_final.py", "class Vault", "test_lab_judge_final"),
+    "the vault": ("lab/judge_trial.py", "def open_last_year", "test_lab_judge_final"),
     "the filed grid": ("lab/trials.py", "def file_grid", "test_lab_trials"),
     "Holm, false discoveries, PBO": ("lab/search_pbo.py", "def tell", "test_lab_luck"),
     "Hansen's SPA": ("lab/shuffled_search.py", "def superior", "test_lab_shuffled_search"),
@@ -58,7 +60,7 @@ def _open_cards() -> set[str]:
     """Ids of the PLAN's boxes that are still open."""
     open_ids: set[str] = set()
     is_open = False
-    for line in (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8").splitlines():
+    for line in rendered(ROOT).splitlines():
         if line.lstrip().startswith("- ["):
             is_open = line.lstrip().startswith("- [ ]")
         if is_open and "{id: " in line:
@@ -89,7 +91,7 @@ def test_every_published_method_has_a_home_that_does_it_and_a_test_or_an_open_ca
 def test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card() -> (
     None
 ):
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8").splitlines()
+    plan = rendered(ROOT).splitlines()
     checks: dict[str, str] = {}
     for line in plan:
         if "{id: " not in line or "check: " not in line:

@@ -10,9 +10,10 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from last_year import answered
 
 from desk import halt, orders
-from desk.command import PREFLIGHTS
+from desk.command import CAPITAL, PREFLIGHTS
 from desk.grimes import GRIMES
 from desk.lines import TAG, Line
 from desk.store import Bar
@@ -53,12 +54,13 @@ def _answer(  # noqa: PLR0913 - an answer has these parts
     luck: float = 4.5,
     name: str = BLEND,
     ladder: str | None = None,
+    size: float | None = 0.5,
 ) -> None:
     """One final answer, kept by the board's own two writers."""
     said = {rung: Said(rung not in refused) for rung in RUNGS}
     said["luck"] = Said("luck" not in refused, luck, MANY)
     code = ladder or judge_counted.mark()
-    judge_final.record(data, name, Final(verdict, refused, 0.5), said, NOW, None, code)
+    judge_final.record(data, name, Final(verdict, refused, size), said, NOW, None, code)
     rungs: dict[str, list[object]] = {n: [s.passed, s.figure, s.mark] for n, s in said.items()}
     judge_results.keep(data, name, verdict.value, rungs, NOW.date(), code)
 
@@ -82,6 +84,12 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
         _count(home)
     _answer(trial, Verdict.PAPER_TRIAL, ("luck",), 3.2)
     _answer(full, Verdict.PASSED)
+    unseen = _make(full)  #: passed, its last year not seen: the trial's one share a line
+    assert [o.quantity for o in unseen] == [1, 1]
+    full = tmp_path / "whole"
+    _count(full)
+    _answer(full, Verdict.PASSED)
+    answered(full, BLEND)
     small, whole = _make(trial), _make(full)
     assert _make(trial) == small
     assert [o.quantity for o in small] == [1, 1]
@@ -98,10 +106,6 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
 @pytest.mark.parametrize(
     ("verdict", "refused", "luck"),
     [
-        (Verdict.PAPER_TRIAL, ("luck",), 3.15),  #: short of its own mark
-        (Verdict.PAPER_TRIAL, ("survival",), 4.5),
-        (Verdict.PAPER_TRIAL, ("walk",), 4.5),
-        (Verdict.PAPER_TRIAL, ("luck", "survival"), 3.5),
         (Verdict.REFUSED, ("costs",), 4.5),
         (Verdict.UNPROVEN, (), 4.5),
         (Verdict.UNPROVEN, ("luck",), 3.5),
@@ -185,3 +189,44 @@ def test_a_machinery_test_the_board_passes_is_shown_and_never_promoted_ticketed_
     assert name not in promotion.JUDGEABLE
     assert feasibility.main({"KESTREL2_DATA": str(tmp_path)}, []) == 0
     assert "none passed" in capsys.readouterr().out
+
+
+def test_only_the_best_trials_by_luck_figure_run_at_once(tmp_path: Path) -> None:
+    """With the tighter door (O734), a cap on how many paper trials run, best first."""
+    _count(tmp_path)
+    names = [f"rule {n}" for n in range(judge_trial.MOST_TRIALS + 2)]
+    for n, name in enumerate(names):
+        _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), judge_trial.OWN_MARK + n / 100, name)
+    assert judge_trial.on_trial(tmp_path) == tuple(reversed(names))[: judge_trial.MOST_TRIALS]
+
+
+@pytest.mark.parametrize("refused", [("luck",), ("survival",), ("walk",), ("luck", "survival")])
+def test_every_paper_trial_gets_a_ticket_whatever_refused_it_real_money(
+    tmp_path: Path, refused: tuple[str, ...]
+) -> None:
+    """His 23 Dec yes (O738): the paper door's own tests are the judge's, not the ticket's."""
+    _count(tmp_path)
+    _answer(tmp_path, Verdict.PAPER_TRIAL, refused, 1.2)
+    assert judge_trial.on_trial(tmp_path) == (BLEND,)
+
+
+@pytest.mark.parametrize("size", [1.0, 0.25, 0.05])
+def test_no_order_of_a_strategy_is_ever_bigger_than_the_size_it_was_judged_at(
+    tmp_path: Path, size: float
+) -> None:
+    """His 23 Dec (O738): the crash is read at that size, so no buy may use more of the account."""
+    _count(tmp_path)
+    _answer(tmp_path, Verdict.PASSED, size=size)
+    answered(tmp_path, BLEND)
+    made = _make(tmp_path)
+    assert made and sum(o.quantity * o.price * o.fx for o in made) <= CAPITAL * Decimal(str(size))
+
+
+def test_an_answer_that_names_no_size_gets_no_ticket_and_a_new_size_is_a_new_answer(
+    tmp_path: Path,
+) -> None:
+    _count(tmp_path)
+    _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), 3.4)
+    assert judge_final.judged_size(tmp_path / judge_final.VERDICTS, BLEND) == 0.5
+    _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), 3.4, size=None)
+    _none(tmp_path, "names no size")

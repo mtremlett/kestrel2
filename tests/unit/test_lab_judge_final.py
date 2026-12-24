@@ -1,36 +1,42 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
-from datetime import timedelta
+import json
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pytest
+import told_figures
 
 from desk import bars
 from desk.lines import LINES
 from desk.store import Bar
 from lab import (
     history_bars,
-    judge,
     judge_book,
     judge_costs,
+    judge_counted,
     judge_crash,
     judge_final,
-    judge_rung_survival,
+    judge_luck,
+    judge_rates,
+    judge_results,
+    judge_strategies,
+    judge_trial,
     ladder,
     universe,
 )
 from lab.judge_final import Said, Silent, Verdict, final
-from lab.judge_planted import PERIOD, PLANTED_CAPITAL, PlantedMarket, planted_market
+from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
 from lab.rung import Answer
-from lab.worlds import Plant
 
 NAMES = ("costs", "luck", "years", "survival")
 
 
 def _all(**over: Said) -> dict[str, Said]:
-    base = {n: Said(True) for n in NAMES}
+    base = {n: Said(True) for n in NAMES} | {"costs": Said(True, 1.0, 0.5)}
     base["luck"] = Said(True, 3.5, 3.16)
     base["survival"] = Said(True, size=0.25)
     return {**base, **over}
@@ -39,41 +45,20 @@ def _all(**over: Said) -> dict[str, Said]:
 def test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_rung_is_a_fault() -> (
     None
 ):
-    """Passed with its size; the paper trial for luck from 2 to its mark; refused naming each
-    refusing rung; a silent rung a named fault; one planted market through every rung."""
+    """Passed with its size; luck, chance and years are told and never vote (his 23 Dec, O742);
+    too good or unread is still shut; a silent rung a named fault."""
     assert final(NAMES, _all()) == (Verdict.PASSED, (), 0.25)
-    trial = final(NAMES, _all(luck=Said(False, 2.5, 3.16)))
-    assert trial == (Verdict.PAPER_TRIAL, ("luck",), 0.25)
-    low = final(NAMES, _all(luck=Said(False, 1.9, 3.16)))
-    assert low.verdict is Verdict.REFUSED and low.refused == ("luck",)
-    stopped = final(NAMES, _all(luck=Said(False, 4.0, 3.16)))
-    assert stopped.verdict is Verdict.REFUSED  # too good: stopped, never a trial
-    two = final(NAMES, _all(luck=Said(False, 2.5, 3.16), years=Said(False)))
-    assert two == (Verdict.REFUSED, ("luck", "years"), 0.25)
-    none = final(NAMES, _all(survival=Said(False)))
-    assert none == (Verdict.REFUSED, ("survival",), None)
-    silent = _all()
-    del silent["years"]
+    labels = _all(luck=Said(False, 1.9, 3.16), years=Said(False))
+    assert final(NAMES, labels) == (Verdict.PASSED, (), 0.25)
+    lost = final(NAMES, labels | {"costs": Said(False)})
+    assert lost == (Verdict.REFUSED, ("costs",), 0.25)
+    for figure in (None, 3.16, 9.0):
+        stopped = final(NAMES, _all(luck=Said(False, figure, 3.16)))
+        assert stopped.verdict is Verdict.REFUSED, figure
     with pytest.raises(Silent, match="years"):
-        final(NAMES, silent)
-    said = judge_final.through(judge.market(1, Plant(1.0)), judge.WRITTEN, 1)
-    names = {
-        "span",
-        "costs",
-        "luck",
-        "years",
-        "survival",
-        "stress",
-        "alive",
-        "walk",
-        "command",
-        "chance",
-        "market",
-    }
-    assert set(said) == names
-    assert said["luck"].figure is not None and said["survival"].size is not None
-    got = final(said, said)
-    assert got.verdict in (Verdict.PASSED, Verdict.PAPER_TRIAL, Verdict.REFUSED)
+        final(NAMES, {k: v for k, v in _all().items() if k != "years"})
+    assert final(NAMES, _all(survival=Said(False, size=0.25))).verdict is Verdict.PASSED
+    assert final(NAMES, _all(survival=Said(False))).verdict is Verdict.REFUSED
 
 
 def test_the_costs_rung_is_asked_of_the_strategys_own_book_and_not_of_its_probe() -> None:
@@ -128,7 +113,10 @@ def test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_
     assert not deep.passed and mild.passed
     assert judge_final.crash_of(_crashed(0.9), crash, 0.01).passed  # the size scales the book
     early = [judge_crash.Crash("early", 5, 40)]
-    assert not judge_final.crash_of(_crashed(0.02), early, 1.0).passed
+    hidden = judge_final.crash_of(_crashed(0.02), early, 1.0)
+    none = judge_final.crash_of(_crashed(0.02), [], 1.0)
+    for untold in (hidden, none):  #: not traded through, or none in its history: never real money
+        assert not untold.passed and untold.note == "untested"
     got = final(judge_final.STRATEGY_RUNGS, judge_final.asked(_crashed(0.9), crash, 1.0))
     assert "crash" in got.refused
 
@@ -137,88 +125,19 @@ def test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_cras
     None
 ):
     """A true edge of 1.0 on seed 0 passes every rung that stands, its crash survived and none
-    silent; the same market with no crash named is refused by the crash rung alone; no edge is
-    refused."""
+    silent; the same market with no crash named is kept from real money by the crash rung alone; no
+    edge that loses after costs is refused."""
     strategy, named = judge_final.crashed(0, 1.0)
     said = judge_final.asked(strategy, named, 0.3)
     assert set(said) == set(judge_final.STRATEGY_RUNGS) and said["crash"].passed
     assert judge_final.answer_on_one_market(0, 1.0) == (Verdict.PASSED, (), 0.3)
-    assert judge_final.answer(strategy, [], 0) == (Verdict.REFUSED, ("crash",), 0.3)
+    assert judge_final.answer(strategy, [], 0) == (Verdict.PAPER_TRIAL, ("crash",), 0.3)
     assert judge_final.answer_on_one_market(0, 0.0).verdict is Verdict.REFUSED
-
-
-def test_a_book_only_luck_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (
-    None
-):
-    """Luck alone refusing at 2 to its mark is the paper trial; any other rung refusing too (the
-    market or the walk) is named; under 2 is luck's refusal; no edge, no trial."""
-    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
-    base = {n: Said(True) for n in names}
-    base["survival"] = Said(True, size=0.25)
-    for fig in (2.0, 2.9):
-        said = {**base, "luck": Said(False, fig, 3.16)}
-        assert final(names, said) == (Verdict.PAPER_TRIAL, ("luck",), 0.25)
-    for other in judge_final.STRATEGY_RUNGS:
-        said = {**base, "luck": Said(False, 2.5, 3.16), other: Said(False)}
-        assert final(names, said) == (Verdict.REFUSED, ("luck", other), 0.25)
-    under = final(names, {**base, "luck": Said(False, 1.99, 3.16)})
-    assert under.verdict is Verdict.REFUSED and under.refused == ("luck",)
-    for seed in range(4):
-        got = judge_final.answer_on_one_market(seed, 0.0)
-        assert got.verdict is not Verdict.PAPER_TRIAL
-
-
-def test_a_book_the_walk_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (
-    None
-):
-    """The walk refusing at 2 to its unchanged mark, alone or beside luck in its own trial range,
-    is the paper trial naming both; under 2, or with no figure, it is refused; the walk's answer
-    carries its figure and its mark."""
-    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
-    base = {n: Said(True) for n in names}
-    base["survival"] = Said(True, size=0.25)
-    walk = judge_final.WALK
-    for fig in (2.0, 3.0):
-        said = {**base, walk: Said(False, fig, 3.16)}
-        assert final(names, said) == (Verdict.PAPER_TRIAL, (walk,), 0.25)
-    both = {**base, "luck": Said(False, 2.5, 3.16), walk: Said(False, 2.4, 3.16)}
-    assert final(names, both) == (Verdict.PAPER_TRIAL, ("luck", walk), 0.25)
-    for weak in (Said(False, 1.99, 3.16), Said(False)):
-        got = final(names, {**base, walk: weak})
-        assert got.verdict is Verdict.REFUSED and got.refused == (walk,)
-    market = {**base, walk: Said(False, 2.5, 3.16), judge_final.MARKET: Said(False)}
-    assert final(names, market).verdict is Verdict.REFUSED
-    told = judge_final.walk_of(judge_final.crashed(0, 1.0, judge_final.SHORT_YEARS)[0])
-    assert told.figure is not None and told.mark is not None and told.mark >= 3.16
-
-
-def test_a_book_walk_or_survival_refuses_at_a_figure_from_two_to_its_mark_is_given_the_paper_trial() -> (  # noqa: E501 - the card names this check
-    None
-):
-    """At a true 0.7, a book the walk alone refuses in range, and one survival and the walk refuse
-    in range, are each the paper trial; survival's figure reaches its mark exactly when it passes;
-    under 2, or with no figure (no size), it is refused by name; no edge in 200 reaches a trial."""
-    trial = judge_final.Verdict.PAPER_TRIAL
-    assert judge_final.answer_on_one_market(15, 0.7) == (trial, ("walk",), 0.3)
-    assert judge_final.answer_on_one_market(1, 0.7) == (trial, ("survival", "walk"), 0.3)
-    for seed in range(4):
-        book = judge_final.crashed(seed, 0.7)[0].book
-        read = judge_rung_survival.read(book, seed, 3 * 252 / PERIOD)
-        assert read.figure is not None and read.mark is not None
-        assert read.passes == (read.figure >= read.mark)
-        assert seed != 1 or 2 <= read.figure < read.mark
-    names = (judge_final.LUCK, judge_final.SURVIVAL, *judge_final.STRATEGY_RUNGS)
-    base = {n: Said(True) for n in names}
-    for weak in (Said(False, 1.99, 3.2, 0.3), Said(False, 2.5, 3.2), Said(False)):
-        got = final(names, {**base, "survival": weak})
-        assert got.verdict is (trial if weak.figure == 2.5 else Verdict.REFUSED)
-        assert got.refused == ("survival",)
-    assert not any(judge_final.answer_on_one_market(s, 0.0).verdict is trial for s in range(200))
 
 
 def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() -> None:
     """On 40 fixed seeds of 8-year markets with a crash named mid-market, no edge and a ride on the
-    market each pass in at most 1 and reach the paper trial or better in at most 2, and a true
+    market each pass in at most 1 and reach the paper trial or better as counted, and a true
     edge of 1.0 passes in at least 2: the rates the door reads, measured 18 Dec (3 of 40 passed)."""
     better = (Verdict.PASSED, Verdict.PAPER_TRIAL)
     years, rates = judge_final.SHORT_YEARS, judge_final.SHORT_RATES
@@ -242,21 +161,52 @@ def test_the_final_answers_on_short_planted_markets_hold_their_frozen_rates() ->
 
 
 def test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search(tmp_path: Path) -> None:
-    """A year of vault is planted: a sealed search is refused those days, the final judge reads
-    them once for a rule, and its second read is refused by name."""
-    line, close = universe.UNIVERSE[0], Decimal(10)
-    days = [ladder.END - timedelta(n) for n in range(800, -1, -1)]
+    """The last year of made-up bars, some past the window's end: a sealed door never gives one, on
+    one date for every line; it is opened for a strategy the ladder as it is now passed, once, the
+    day and the code written before a bar is given; a second time is refused by name, under any
+    code and whatever has been kept since."""
+    one, two = universe.UNIVERSE[:2]
+    close, at = Decimal(10), datetime(2026, 12, 22, tzinfo=UTC)
+    days = [ladder.END - timedelta(n) for n in range(800, -31, -1)]
     with bars.writing(tmp_path / bars.LIVE) as opened:
-        opened.days(line, [Bar(d, close, close, close, close, 0) for d in days])
-    search = history_bars.reader(tmp_path, sealed=True)
-    assert max(b.day for b in search(line)) == days[-1] - history_bars.VAULT
+        for line, its in ((one, days), (two, days[:700])):  #: the second line ended early
+            opened.days(line, [Bar(d, close, close, close, close, 0) for d in its])
+    judging, sealed_to = history_bars.reader(tmp_path, sealed=True), history_bars.SEALED_TO
+    assert sealed_to == ladder.END - history_bars.VAULT
+    assert isinstance(judging, history_bars.Daily)
+    for line in (one, two):
+        assert judging(line)[-1].day == judging.traded(line)[-1].day == sealed_to
     with pytest.raises(ValueError, match="sealed"):
         history_bars.reader(tmp_path, bars.FIVE, sealed=True)
-    vault = judge_final.Vault(history_bars.Daily(history_bars.database(tmp_path)))
-    got = vault.read("rule", line)
-    assert got and min(b.day for b in got) > days[-1] - history_bars.VAULT
-    with pytest.raises(judge_final.VaultSeen, match="rule"):
-        vault.read("rule", line)
+
+    def kept(verdict: Verdict, code: str) -> None:
+        judge_final.record(tmp_path, "a rule", judge_final.Final(verdict, (), 0.3), {}, at)
+        judge_results.keep(tmp_path, "a rule", verdict.value, {}, at.date(), code)
+
+    look, mark = partial(judge_trial.open_last_year, tmp_path, "a rule", at), judge_counted.mark()
+    refused = (Verdict.PASSED, mark, ("red",)), (Verdict.PASSED, "old", ())
+    for verdict, code, faults in (*refused, (Verdict.PAPER_TRIAL, mark, ())):
+        judge_counted.keep(tmp_path, mark, {}, faults, at)
+        kept(verdict, code)
+        with pytest.raises(judge_trial.NotEarned, match="a rule"):
+            look()
+    assert not (tmp_path / judge_trial.OPENED).exists()
+    kept(Verdict.PASSED, mark)
+    door = look()
+    (written,) = (tmp_path / judge_trial.OPENED).iterdir()
+    assert json.loads(written.read_text(encoding="utf-8")) == {
+        "strategy": "a rule",
+        "opened": at.isoformat(),
+        "code": mark,
+        "from": (sealed_to + timedelta(1)).isoformat(),
+        "to": ladder.END.isoformat(),
+    }
+    assert door(one)[-1].day == ladder.END
+    with pytest.raises(judge_trial.VaultSeen, match=f"a rule.*2026-12-22.*{mark}"):
+        look()
+    kept(Verdict.REFUSED, "newer")
+    with pytest.raises(judge_trial.VaultSeen, match="a rule"):
+        look()
 
 
 def _one_stretch(seed: int) -> PlantedMarket:
@@ -278,20 +228,92 @@ def test_the_answer_tells_the_worst_purged_fold_the_capacity_and_each_unseen_lin
     is told flat on two unseen lines by name; none unseen is said, a figure not made a fault."""
     line = next(x for x in LINES if x.symbol == "VUSA")
     flat = {f"FLAT{s}": planted_market(s, 0.0).closes for s in (11, 12)}
-    deep = judge_final.Shown(line, 10**9, flat)
+    deep = told_figures.Shown(line, 10**9, flat)
     steady = planted_market(3, 1.0)
-    answer, told = judge_final.answered(steady, [], 3, deep)
+    answer, told = told_figures.answered(steady, [], 3, deep)
     assert answer == judge_final.answer(steady, [], 3)
     assert told.worst_fold is not None and told.worst_fold > 0, told
     assert [(n, a) for n, a, _ in told.unseen] == [("FLAT11", Answer.FAIL), ("FLAT12", Answer.FAIL)]
     assert "FLAT11" in told.words and not told.faults, told
-    worst = judge_final.told(_one_stretch(3), deep).worst_fold
+    worst = told_figures.told(_one_stretch(3), deep).worst_fold
     assert worst is not None and worst < 0, worst
-    thin = judge_final.told(steady, deep._replace(volume=2_000, unseen={}))
+    thin = told_figures.told(steady, deep._replace(volume=2_000, unseen={}))
     assert told.capacity is not None and thin.capacity is not None
     assert thin.capacity < 50_000 < told.capacity, (thin.capacity, told.capacity)
     assert (
         f"{thin.capacity:,.0f} pounds" in thin.words and "no line it was never tuned" in thin.words
     )
-    none = judge_final.told(planted_market(3, 0.0), deep)
+    none = told_figures.told(planted_market(3, 0.0), deep)
     assert none.capacity is None and any(f.startswith("capacity:") for f in none.faults), none
+
+
+def test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_every_rung() -> None:
+    """TWO DOORS (O723, O725) on the rungs that vote (O742): a trial loses no money; a book too
+    good to be true, or with no figure of luck, is a fault and enters neither."""
+    no = Said(False, 0.1, 3.16)
+    weak = _all(survival=no._replace(size=0.1), market=Said(False), walk=Said(False, 2.4, 3.16))
+    got = final((*weak,), weak)
+    assert got.verdict is Verdict.PAPER_TRIAL and set(got.refused) == {"market", "walk"}
+    for shut in (
+        {"costs": Said(False)},
+        {"survival": no},
+        *({n: Said(False, figure, 3.16)} for n in ("luck", "walk") for figure in (None, 3.16, 9.0)),
+    ):
+        assert final((*weak, *shut), weak | shut).verdict is Verdict.REFUSED, shut
+    every = _all()
+    assert final(every, every).verdict is Verdict.PASSED
+    for name in set(every) - set(judge_final.LABELS):
+        one = every | {name: Said(False, 0.1, 3.16)}
+        assert final(one, one).verdict is not Verdict.PASSED, f"{name} refused and it passed"
+
+
+def test_the_walk_of_a_strategys_book_refuses_by_its_mark_only_where_a_setting_was_chosen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O723: nothing chosen, nothing to walk; the same weak figure still refuses a rule whose
+    settings were chosen."""
+    weak = _one_stretch(3)
+    monkeypatch.setattr(judge_luck, "read", lambda *_: judge_luck.Read(0.5, 3.16))
+    for chosen, passes in ((False, True), (True, False)):
+        monkeypatch.setattr(judge_final, "_plants", lambda _, c=chosen: c)
+        got = judge_final.walk_of(weak)
+        assert got.passed is passes and got.figure == 0.5, chosen
+
+
+def test_paper_is_shut_to_a_book_that_does_no_better_than_holding_its_own_lines() -> None:
+    """His yes of 23 Dec 2026 (O734): a trial needs a higher Sharpe than buying the same lines
+    and keeping them; a book that only rides them is refused, as is one with the figures unread."""
+    near = {
+        "walk": Said(False, 2.4, 3.16),
+        "luck": Said(True, 3.5, 3.16),
+        "survival": Said(True, size=0.5),
+    }
+    for costs, door in (
+        (Said(True, 0.06, 0.05), Verdict.PAPER_TRIAL),
+        (Said(True, 0.05, 0.05), Verdict.REFUSED),
+        (Said(True), Verdict.REFUSED),
+    ):
+        said = near | {"costs": costs}
+        assert final(said, said).verdict is door
+    ride = judge_final.costs_of(judge_final.riding(185))
+    assert ride.figure is not None and ride.mark is not None and ride.figure <= ride.mark
+
+
+def test_a_luck_figure_or_a_size_that_is_no_number_is_shut() -> None:
+    nan = float("nan")
+    for over in (
+        {"luck": Said(False, nan, 3.16)},
+        {"luck": Said(False, 9.0, nan)},
+        *({"survival": Said(ok, size=size)} for ok in (True, False) for size in (nan, 0.0, -0.1)),
+    ):
+        assert final(NAMES, _all(**over)).verdict is Verdict.REFUSED, over
+
+
+def test_no_skill_or_riding_book_passes_real_money_through_the_whole_ladder() -> None:
+    """His O742's one condition, asked by the board's own path, the one a real strategy takes (the
+    joint take-off and every rung): books of no edge and books that only ride the market."""
+    for kind in ("none", "ride"):
+        for seed in range(8):
+            got = judge_rates.answered(kind, seed)
+            assert got.final is not None and got.final.verdict is not Verdict.PASSED, (kind, seed)
+    judge_strategies.REGISTERED.clear()
