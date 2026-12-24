@@ -68,11 +68,10 @@ def recent(line: Line, now: datetime) -> tuple[Five, ...]:
     return archive.fetch_five(line, now, RECENT)
 
 
-def streamed(hot: Path, line: Line, now: datetime) -> tuple[Timed, ...]:
-    """A US line's one-minute bars of today's session the stream keeper holds, up to now; none
-    out of session, for another venue, or for a line the stream has not held a minute of today."""
-    opened = venues.open_at(line.venue, now) if line.venue == "US" else None
-    if opened is None:
+def streamed(hot: Path, line: Line, now: datetime, settled: timedelta) -> tuple[Timed, ...]:
+    """A US line's streamed one-minute bars of today's session, to now or `settled` after close."""
+    opened = venues.open_at("US", now) or venues.open_at("US", now - settled)
+    if line.venue != "US" or opened is None:
         return ()
     try:
         return bars.timed(hot, line, MINUTES, opened.open, now)
@@ -130,13 +129,14 @@ def round_(
     now: datetime,
     ask: Ask,
     back: Ask,
+    settled: timedelta,
     wait: Wait = wall,
 ) -> tuple[str, bool]:
     """A venue's five-minute round into the fast store, in words, and whether it was a miss. A
-    line with streamed minutes today is folded from them (ROLLUP_1M); a US line in session with
-    none is refused by name, never asked of the history; any other is asked of it (IBKR's)."""
+    line with streamed minutes today is folded from them; a US line in session with none is
+    refused by name; any other is asked of the history."""
     ordered = sorted(mine, key=lambda line: line != YARDSTICK)
-    held = {line: streamed(hot, line, now) for line in ordered}
+    held = {line: streamed(hot, line, now, settled) for line in ordered}
     made: dict[Line, tuple[Five, ...]] = {
         line: fives for line in ordered if (fives := folded(line, held[line]))
     }
@@ -187,7 +187,7 @@ def rounds(
     for venue in sorted({line.venue for line in lines}):
         if venues.open_at(venue, now) or venues.open_at(venue, now - settled):
             mine = [ln for ln in lines if ln.venue == venue]
-            told.append(round_(hot, mine, now, ask, back, wait))
+            told.append(round_(hot, mine, now, ask, back, settled, wait))
     return told
 
 

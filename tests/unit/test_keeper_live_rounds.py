@@ -135,3 +135,32 @@ def test_a_us_open_with_no_whole_five_minute_bar_yet_is_no_miss_and_asks_nothing
             told[0][1] is miss
         )  # at the open nothing is owed; a bar's wait over, silence is a miss
     assert asked == []
+
+
+def test_a_us_line_settled_after_the_close_is_folded_from_its_streamed_minutes_never_asked(
+    tmp_path: Path,
+) -> None:
+    after = datetime(2026, 11, 16, 21, 10, tzinfo=UTC)  # New York closed at 21:00, inside SETTLED
+    held_line, bare = Line("U0", "US", "USD", 1), Line("U1", "US", "USD", 1)
+    hot = tmp_path / keeper.HOT
+    one = Decimal(5)
+    close = datetime(2026, 11, 16, 21, 0, tzinfo=UTC)
+    with bars.writing(hot, bars.Source.IBKR) as held:
+        at = [close - timedelta(minutes=10 - k) for k in range(10)]
+        held.timed(
+            held_line,
+            keeper_live.MINUTES,
+            [Timed(keeper_live.MINUTES, t, one, one, one, one, 1) for t in at],
+        )
+    asked: list[str] = []
+    seven = Decimal(7)
+
+    def history(line: Line, _when: datetime) -> tuple[Five, ...]:
+        asked.append(line.symbol)
+        return (Five(close - timedelta(minutes=5), seven, seven, seven, seven, 1),)
+
+    told = keeper_live.rounds(hot, [held_line, bare], after, history, lambda *_: (), keeper.SETTLED)
+    assert asked == ["U1"]
+    assert bars.sources(hot, held_line, bars.FIVE) == {bars.Source.ROLLUP_1M: 2}
+    assert bars.sources(hot, bare, bars.FIVE) == {bars.Source.IBKR: 1}
+    assert "2 of 2 lines kept" in told[0][0] and not told[0][1]

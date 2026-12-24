@@ -1423,12 +1423,7 @@ that meets it stops and writes the finding in its STATUS section; the runner alr
 earlier, at a second fix, so this is the backstop the runner's halt lacked (pattern 11's debt).
 Only `desk/` and `lab/` count: nearly every change edits the shared documents.
 
-**Driven** in a throwaway clone with made-up histories on main. Failed: a third fix to
-`desk/store.py`; a feat to a file whose last ten changes hold three fixes; a fix after two in the
-last nine; two fix commits on one branch counted as one (three, not four); a pull request titled
-`fix` over commits titled `feat`; a file named without backquotes. Passed: a feat after two
-fixes; fixes eleven changes back; a title `fixed:`; a pull request titled `feat` over `fix`
-commits; a change touching no product file; the file named in backquotes; nothing changed.
+**Driven** in a throwaway clone with made-up histories on main: each planted third fix failed and each allowed change passed (git keeps the cases).
 A blind review found that GitHub runs the check on a push and on the pull request, and the two
 could disagree on one commit (commit subjects against the title that lands). A push run there
 now leaves the fix judgement to the pull request's run, and `Fix:` counts as `fix:` does;
@@ -2946,12 +2941,7 @@ row's) and `tests/unit/test_lab_ladder.py::test_a_cells_verdict_counts_its_rules
 
 His Thu 3 Dec 15:1x: "build the 19 owed checks first". G34 (his 27 Nov "do now": a new rung is its own file found by
 the rung registry, so no rung card claims `lab/ladder.py`) is now one more name in `tests/guards/test_lanes.py`'s
-`HUBS`, the files no open box may name. Driven (A7): a planted `lab/ladder.py` in rungs-trawl-range-form's files
-passed the old guard and failed the new one ('open boxes name hub files ... rungs-trawl-range-form: lab/ladder.py');
-the book as on main passes. No open box names it today. G30 (no file claimed by more open cards than its lane has
-slots) is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`, seen failing live on 3 Dec at
-13:3x on a real card-writing change: money-fees-measured's broker half named `desk/paper.py`, then `desk/reports.py`,
-each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the card was re-scoped (#2809).
+`HUBS`, the files no open box may name. Driven (A7). G30 is met by `test_no_file_is_named_by_more_open_boxes_than_its_lane_has_slots`.
 
 ## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
 
@@ -3714,3 +3704,10 @@ Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_i
 ## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
 The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
+## 2026-12-24 - `lab/chain.py`, set 1, set VAR and EPON's rehearsal go (plan row 9)
+No job ran them. chain's range tests moved to the rulebook's. Lost: set 1's table on each rule's declared lines (the board judges each by name), VAR's register, the rehearsal. `set1.jsonl` has no pooled row, so no graduate rested on it.
+Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
+
+## 2026-12-24 - The ladder's bands are frozen again at the lower costs; the paper mark stays (O757)
+The one cost table let more books on to paper, so a recount missed one band by 2 (147, band 118-145). Shown two options, the 28 to 39 of 400 no-edge fakes on paper, that this breaks his 22 Dec condition, and that a second test let in about 16 in 100, he typed: "i keep asking you to make your own decisions ... i am not the expert". He did not name a range; the desk chose. (a) today's paper mark, new bands; (b) paper asks 2.25 errors of luck: 2 fakes of 400, but 134 true 0.4 edges against 287. **(a)**: paper costs nothing, and no fake of 600 reached real money, whose door is unchanged. "Make paper harder" reverses it.
+Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size

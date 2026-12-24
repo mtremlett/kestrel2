@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,6 +10,7 @@ import pytest
 from last_year import answered
 
 from desk.command import CAPITAL
+from desk.streak import Streak
 from lab import feasibility, judge_final, ladder, ladder_sets
 from lab.feasibility import Earned
 
@@ -176,3 +177,18 @@ def counted_as_written(data: Path, capsys: pytest.CaptureFixture[str]) -> str:
     """The count's line read from what the writer wrote."""
     assert feasibility.main({"KESTREL2_DATA": str(data)}, []) == 0
     return capsys.readouterr().out
+
+
+def test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own() -> None:
+    """The A-GATE's six criteria (G2): FIRST-LIGHT reached meets the first alone, none unmeasured
+    is met, and his signature never is."""
+    short = feasibility.gate(Streak(3, date(2026, 12, 23)))
+    lit = feasibility.gate(Streak(10, None))
+    assert (short.met, lit.met) == (0, 1)
+    assert len(short.criteria) == len(lit.criteria) == 6
+    assert lit.criteria[0].met and not short.criteria[0].met
+    assert not any(one.met for one in lit.criteria[1:])
+    assert all(one.why for one in (*short.criteria, *lit.criteria))
+    assert "signature" in lit.criteria[-1].name
+    assert short.says().startswith("A-GATE: 0 of 6")
+    assert lit.says().startswith("A-GATE: 1 of 6")
