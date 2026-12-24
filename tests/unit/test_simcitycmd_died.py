@@ -30,13 +30,22 @@ def _dies(*_: object, **__: object) -> NoReturn:
     raise PermissionError("planted fault")
 
 
+def _stand_in(monkeypatch: pytest.MonkeyPatch, cores: int) -> None:
+    """Threads stand in for the spawned processes, which know nothing of what a test plants."""
+    monkeypatch.setattr(simcity, "get_context", lambda _: None)
+    monkeypatch.setattr(simcity, "ProcessPoolExecutor", lambda n, **_: ThreadPoolExecutor(n))
+    monkeypatch.setattr(os, "cpu_count", lambda: cores)
+
+
 @pytest.fixture
 def lived(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Exception]:
     """A deep night that dies: what the pre-flight's reader makes of the line it kept."""
     monkeypatch.setattr(simcity, "WORLDS", range(3))
     whole = simcity.run
 
-    def night(broken: tuple[str, ...] | None = (), now: Any = NOW) -> Exception:
+    def night(
+        broken: tuple[str, ...] | None = (), now: Any = NOW, died: Any = PermissionError
+    ) -> Exception:
         if broken is not None:  #: a quick night of one world, its breaks planted
 
             def one(*a: Any) -> simcity.Night:
@@ -44,7 +53,7 @@ def lived(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Exce
                 return replace(made, census={}, broken=broken or (), alarms=())
 
             monkeypatch.setattr(simcity, "run", one)
-        with pytest.raises(PermissionError, match="planted"):
+        with pytest.raises(died, match="planted|no stop"):
             simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: now)
         with pytest.raises(ValueError, match="SIMCITY DIED") as read:
             command._record(tmp_path / command.ROOT, simcitycmd.DEEP_RECORD)
@@ -123,16 +132,14 @@ def test_a_finished_worlds_break_outlives_another_world_that_dies(
         seed = args[3]
         if seed == (2 if cores == 1 else 0):  #: across processes the first asked for dies
             time.sleep(0.2)
-            _dies()
+            return simcity.Account(seed, died="PermissionError: planted fault")
         with lock:
             made.append(made[0] if made else real(folder, *args))
         account = made[0]
         return replace(account, seed=seed, kept={**account.kept, PROMISE: False})
 
     monkeypatch.setattr(simcity, "live_world", world)
-    monkeypatch.setattr(simcity, "get_context", lambda _: None)
-    monkeypatch.setattr(simcity, "ProcessPoolExecutor", lambda n, **_: ThreadPoolExecutor(n))
-    monkeypatch.setattr(os, "cpu_count", lambda: cores)
+    _stand_in(monkeypatch, cores)
     red = lived(None)
     assert not isinstance(red, command.Stale) and PROMISE in str(red), red
     assert "never happened" not in str(red), "a part of a night is not asked a whole night's"
@@ -148,3 +155,48 @@ def test_the_replays_words_never_carry_the_worlds_own_breaks(
     assert simcitycmd.main(["--full"], {"KESTREL2_DATA": str(tmp_path)}, lambda: NOW) == 1
     (stress,) = [x for x in capsys.readouterr().out.splitlines() if x.startswith("Stress:")]
     assert PROMISE not in stress, stress
+
+
+class Unprotected(Exception):  # noqa: N818 - named as the desk's own
+    """An order fault that no pickle carries back: its making takes two words, its args hold one."""
+
+    def __init__(self, line: str, why: str) -> None:
+        super().__init__(f"{line} {why}")
+
+
+@pytest.mark.parametrize("cores", [1, 3])
+@pytest.mark.parametrize("harmful", [True, False])
+def test_every_worlds_death_and_what_it_had_broken_by_then_is_kept(
+    lived: Callable[..., Exception], monkeypatch: pytest.MonkeyPatch, cores: int, harmful: bool
+) -> None:
+    """Second blind review: world 0's machine fault hid an order fault in worlds 1 and 2. Every
+    world's death is kept; one of no machine fault halts, whichever is raised."""
+
+    def dies(life: Any) -> NoReturn:
+        if harmful and life.seed != (0 if cores > 1 else 9):
+            raise Unprotected("VUAG", f"has no stop in world {life.seed}")
+        _dies()
+
+    _stand_in(monkeypatch, cores)
+    monkeypatch.setattr(simcity, "_live", dies)
+    read = lived(None, died=(PermissionError, RuntimeError, Unprotected))
+    assert isinstance(read, command.Stale) is not harmful, read
+    if harmful:
+        assert all(f"world {n} died of Unprotected" in str(read) for n in ((1, 2)[: cores - 1]))
+        assert "has no stop" in str(read), read
+
+
+@pytest.mark.parametrize("cores", [1, 3])
+def test_a_break_found_in_the_world_that_dies_is_kept(
+    lived: Callable[..., Exception], monkeypatch: pytest.MonkeyPatch, cores: int
+) -> None:
+    def dies(life: Any) -> NoReturn:
+        life.promise(PROMISE, False)
+        life.owing.add(simcity.THROUGH)  #: still owed as it died: no break, the night was not over
+        _dies()
+
+    _stand_in(monkeypatch, cores)
+    monkeypatch.setattr(simcity, "_live", dies)
+    read = lived(None)
+    assert not isinstance(read, command.Stale) and PROMISE in str(read), read
+    assert "the gap is owed" not in str(read), read

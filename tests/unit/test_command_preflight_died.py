@@ -165,3 +165,17 @@ def test_a_no_go_for_unchecked_code_keeps_its_halt_in_the_same_pre_flight(
     monkeypatch.setattr(command, "_git", tc._git_says(" M desk/book.py"))
     line = morning(GREEN)
     assert "NO-GO. the code: " in line and halt.in_force(tmp_path / "desk"), line
+
+
+@pytest.mark.parametrize(
+    ("at", "halts"),
+    [("2026-11-13T23:45", False), ("2026-11-12T23:45", False), ("2026-11-12T12:00", True)]
+    + [("2026-11-03T00:15", True)],
+)
+def test_a_green_price_check_older_than_one_ended_session_halts(
+    morning: Callable[..., str], tmp_path: Path, at: str, halts: bool
+) -> None:
+    """Second blind review: a job that stopped running left a 319 h old green, no halt."""
+    line = morning(f"green at {at}Z", file="quality.record")
+    assert ("NO-GO" in line, bool(halt.in_force(tmp_path / "desk"))) == (halts, halts), line
+    assert "prices unchecked for over one trading day: " in line or not halts, line

@@ -7,10 +7,11 @@ none ran, or a promise broken, turns the night red."""
 from __future__ import annotations
 
 import csv
+import logging
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from multiprocessing import get_context
@@ -63,6 +64,7 @@ from desk.strategy import Action
 __all__ = ["MONTH", "Archive", "Night", "_gapped"]  #: given on from simcity_night, 2
 
 NIGHTS = "simcity.csv"
+BENIGN = {"PermissionError": PermissionError, "TimeoutError": TimeoutError}  #: no order's fault
 HEADER = (
     *("at", "verdict", "worlds", "days", "clean", *(fault.name.lower() for fault in RANDOM_FAULTS)),
     *("deaths", "withheld", "trips", "profit", "market", "idle", "bare", "broken"),
@@ -135,12 +137,10 @@ def run(
     lived: list[Account] | None = None,
 ) -> Night:
     """THE ONE COMMAND. In each world a desk that holds nothing lives every session of the
-    archive after the yardstick's first, on a book of its own thrown away; the night's one
-    record is added to those kept under root, dated at, and given back. Red or green, it is
-    kept. worlds are the numbers of the worlds to live: one alone is that world again. A world
-    in which the desk refuses to go on ends there, and is a promise broken.
-    planted: the gap promise made wrong, for a weekend's break. cores: spawned processes.
-    lived: given each world's account as it ends, so a night that dies keeps them (`breaks`)."""
+    archive after the yardstick's first, on a book of its own thrown away; the night's one record,
+    red or green, is added to those kept under root, dated at, and given back. worlds: the numbers
+    of those to live. A world in which the desk refuses to go on ends there, a promise broken.
+    planted: the gap promise made wrong. cores: processes. lived: given each account as it ends."""
     if at.utcoffset() != timedelta(0):
         raise ValueError(f"SimCity's night at {at}: not a time in UTC")
     path, rows = root / NIGHTS, [list(HEADER)]
@@ -152,16 +152,11 @@ def run(
     ends, seed = lived if lived is not None else list[Account](), None
     nights = begun(root, at, worlds)
     try:
-        if cores > 1:
-            args = (archive, room, rates)
-            accounts = _across(
-                cores, ends, [(root / "worlds" / str(s), *args, s, planted) for s in worlds]
-            )
-        else:
-            for seed in worlds:
-                folder = root / "worlds" / str(seed)
-                ends.append(live_world(folder, archive, room, rates, seed, planted))
-            accounts = ends
+        asks = [(root / "worlds" / str(s), archive, room, rates, s, planted) for s in worlds]
+        accounts = _lives(cores, ends, asks)
+        if dead := next((world for world in accounts if world.died), None):
+            seed, kind = dead.seed, dead.died.partition(":")[0]
+            raise dead.fault or BENIGN.get(kind, RuntimeError)(dead.died)
         made = night(at, accounts, archive)
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
@@ -177,35 +172,45 @@ class Account:
     nothing that cannot be carried whole between processes."""
 
     seed: int
-    records: tuple[day.Record, ...]
-    caused: tuple[str, ...]
-    met: Counter[Fault | None]
-    deaths: int
-    trips: int
-    kept: Mapping[str, bool]
-    done: frozenset[str]
-    owing: tuple[str, ...]
-    held: frozenset[str]
-    left: frozenset[str]
-    stopped: str
-    ran: Mapping[str, frozenset[str]]  #: each part of the money path, and what ran it here
+    records: tuple[day.Record, ...] = ()
+    caused: tuple[str, ...] = ()
+    met: Counter[Fault | None] = field(default_factory=Counter)
+    deaths: int = 0
+    trips: int = 0
+    kept: Mapping[str, bool] = field(default_factory=dict)
+    done: frozenset[str] = frozenset()
+    owing: tuple[str, ...] = ()
+    held: frozenset[str] = frozenset()
+    left: frozenset[str] = frozenset()
+    stopped: str = ""
+    ran: Mapping[str, frozenset[str]] = field(default_factory=dict)  #: each part, and what ran it
+    died: str = ""  #: the error the world died of, in words: no pickle can lose or change one
+    fault: Exception | None = None  #: that error itself, never carried between processes
 
 
-def _across(cores: int, ends: list[Account], asks: Sequence[tuple[Any, ...]]) -> list[Account]:
-    """Each world lived in a spawned process, its account put on ends the moment it ends."""
+def _apart(*ask: Any) -> Account:
+    return replace(live_world(*ask), fault=None)
+
+
+def _lives(cores: int, ends: list[Account], asks: Sequence[tuple[Any, ...]]) -> list[Account]:
+    """The worlds lived, each one's account put on ends the moment it ends: here one by one up to
+    a death, or in spawned processes, where a world that dies stops no other and hides none."""
+    if cores == 1:
+        for ask in asks:
+            ends.append(live_world(*ask))
+            if ends[-1].died:
+                break
+        return ends
 
     def ended_well(world: Future[Account]) -> None:
-        if not world.cancelled() and world.exception() is None:
+        if world.exception() is None:  #: else its process was killed
             ends.append(world.result())
 
     with ProcessPoolExecutor(cores, mp_context=get_context("spawn")) as pool:
-        asked = [pool.submit(live_world, *ask) for ask in asks]
+        asked = [pool.submit(_apart, *ask) for ask in asks]
         for world in asked:
             world.add_done_callback(ended_well)
-        try:
-            return [world.result() for world in asked]
-        finally:  #: one died: those not begun are dropped, those running end
-            pool.shutdown(cancel_futures=True)
+        return [world.result() for world in asked]
 
 
 def live_world(
@@ -217,35 +222,44 @@ def live_world(
     planted: str = "",
 ) -> Account:
     """One world lived from its seed alone, under folder (kept, emptied as the world starts),
-    on a census of its own, and its account."""
-    if folder.exists():
-        rmtree(folder)  #: a leftover that cannot go fails loudly, naming its path
-    folder.mkdir(parents=True)
+    on a census of its own, and its account; if it dies, its account so far and what it died of."""
     census = Census(PATH)  #: the making of a world is SimCity's own work, and no scenario's
-    life = _Life(folder, archive, room, rates, seed, census, planted)
+    life, died, fault = None, "", None
     try:
+        if folder.exists():
+            rmtree(folder)  #: a leftover that cannot go fails loudly, naming its path
+        folder.mkdir(parents=True)
+        life = _Life(folder, archive, room, rates, seed, census, planted)
         try:
             _live(life)
         except ValueError as refusal:  #: the desk's own word that it cannot go on
             life.stopped = f"on day {len(life.records) + 1}, saying: {refusal}"
         census.now(RECKONING)
         _long_only(life)
+    except Exception as error:
+        logging.exception("SimCity's world %s died", seed)
+        fault, died = error, f"{type(error).__name__}: {error}"
     finally:
         census.now(None)
+    if life is None:
+        return Account(seed, died=died, fault=fault)
+    whole = min(len(life.records), len(life.caused))  #: the day a world dies in has no cause yet
     return Account(
         seed,
-        tuple(life.records),
-        tuple(life.caused),
+        tuple(life.records[:whole]),
+        tuple(life.caused[:whole]),
         life.pretend.met,
         life.deaths,
         life.trips,
         life.kept,
         frozenset(life.done),
-        tuple(sorted(life.owing)),
+        () if died else tuple(sorted(life.owing)),  #: owed at a world's end, never at its death
         frozenset(life.held),
-        frozenset(life.left),
+        frozenset() if died else frozenset(life.left),
         life.stopped,
         {part: frozenset(ran) for part, ran in census.ran.items()},
+        died,
+        fault,
     )
 
 
@@ -257,8 +271,7 @@ def _row(night: Night) -> tuple[object, ...]:
 
 
 def _plain(life: _Life, on: date) -> None:
-    """A day with no scenario; on the weekend's break of the book's agreement, a share no
-    scenario put there is at the broker first, so the book is not the broker's."""
+    """A day with no scenario; on the weekend's break of the book, a stranger's share is there."""
     if life.planted == NO_FAULT:
         life.pretend.inject(life.begun(on)[0].symbol, 1)
     life.live(on)
@@ -326,17 +339,15 @@ def _long_only(life: _Life) -> None:
 def _shut(
     root: Path, lines: Iterable[Line], trips: Iterable[book.RoundTrip], fills: Sequence[broker.Fill]
 ) -> bool:
-    """The trips close every share the fills sold, but for those a fill owed its rate leaves out
-    (book._rate_owed: no trip until the rate is kept, never a guess): at most that fill's shares
-    on either leg, so with none owed every share is closed."""
+    """The trips close every share the fills sold, but for at most the shares, on either leg, of a
+    fill owed its rate (book._rate_owed: no trip until the rate is kept, never a guess)."""
     owed = set(book._rate_owed(root, lines))
     left = sum(-f.quantity for f in fills if f.quantity < 0) - sum(-t.sell.quantity for t in trips)
     return 0 <= left <= sum(abs(f.quantity) for f in fills if f.execution_id in owed)
 
 
 def night(at: datetime, lives: Sequence[Account], archive: Archive) -> Night:
-    """What the worlds' accounts came to, beside no night before: a promise broken is named
-    once, with its worlds."""
+    """What the worlds' accounts came to, beside no night before."""
     census = Census(PATH)
     census.now(RULES)
     try:
@@ -390,13 +401,14 @@ def _broken(lives: Sequence[Account]) -> tuple[list[str], dict[str, Finding]]:
 def breaks(root: Path, lives: Sequence[Account], worlds: Sequence[int]) -> list[str]:
     """What the finished worlds of a night that died had broken, or raised beside those kept."""
     broken, rows = _broken(sorted(lives, key=lambda life: life.seed))
+    dead = [x for x in lives if x.died and x.died.partition(":")[0] not in BENIGN]
+    broken += [f"world {x.seed} died of {x.died}" for x in dead]
     return [*broken, *alarms(rows, len(worlds), past(root), str(worlds))]
 
 
 def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:
-    """EVERY FINDING OF THE NIGHT AS A ROW, with its count and first world: each promise broken
-    (in worlds), the days the book was not the broker's by what was done that day, the days left
-    unlived at the world's end and the lines left out."""
+    """EVERY FINDING OF THE NIGHT AS A ROW, with its count and first world: promises broken (in
+    worlds), days the book was not the broker's by cause, days left unlived, lines left out."""
     seen = {f"promise: {words}": (len(w), w[0], dict(Counter(w))) for words, w in broke.items()}
     for life in lives:
         found = [f"unlived: {s}" for s in life.owing] + [f"left out: {s}" for s in life.left]

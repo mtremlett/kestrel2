@@ -2,9 +2,8 @@
 
     python -m desk.simcity          a night of the first TWENTY worlds
     python -m desk.simcity --full   a night of all the hundred (the weekends')
-    python -m desk.simcity --more   fresh seeds as --soak draws them; each seed that breaks a
-                                    promise is kept in KESTREL2_DATA/simcity/failing.jsonl, and
-                                    nothing is written to the deep record the pre-flight reads
+    python -m desk.simcity --more   fresh seeds as --soak draws them; each that breaks a promise
+                                    is kept in KESTREL2_DATA/simcity/failing.jsonl alone
     python -m desk.simcity --soak   the NEXT unused block of a hundred fresh seeds, logged
                                     in KESTREL2_DATA/simcity/seeds.jsonl before it starts
 
@@ -26,6 +25,7 @@ and the line says how many were caught. A red run ends on `Red because:`, naming
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import threading
@@ -104,9 +104,8 @@ def stress(
     rates: Mapping[str, Decimal],
     tell: Callable[[str], object] = str,
 ) -> tuple[str, Lifecycle]:
-    """THE STRESS PASS: the saved lines lived once in their true order at the pretend broker,
-    and on the yardstick's WORST days the book must be the broker's and no order left working.
-    Its words name the days; red ones are the days that broke (or the desk's refusal)."""
+    """THE STRESS PASS: the saved lines lived once in their true order at the pretend broker; on the
+    yardstick's WORST days the book must be the broker's, no order left working: each is named."""
     steady = archive[YARDSTICK]
     falls = sorted(pairwise(steady), key=lambda pair: pair[1].close / pair[0].close)[:WORST]
     worst, broke = {bar.day for _, bar in falls}, list[str]()
@@ -136,9 +135,8 @@ def stress(
 
 
 def round_trip(archive: Mapping[Line, Sequence[Bar]], tell: Callable[[str], object] = str) -> str:
-    """THE ROUND TRIP: on the yardstick's last session, a fresh pretend broker is sent each
-    order type in turn, and each is judged by where the broker's holding and stop then stand;
-    one ending otherwise is named, BROKEN."""
+    """THE ROUND TRIP: on the yardstick's last session, a fresh pretend broker is sent each order
+    type in turn, judged by where its holding and stop then stand; one amiss is BROKEN."""
     line, bar = YARDSTICK, archive[YARDSTICK][-1]
     symbol, low, moved, pretend = line.symbol, bar.low / 2, bar.low * 3 / 4, Pretend(archive, {})
     pretend.open(bar.day)
@@ -216,10 +214,9 @@ def more(
     rates: Mapping[str, Decimal],
     now: datetime,
 ) -> tuple[range, int]:
-    """MORE WORLDS: the next fresh block, each seed lived alone on a scratch folder, so the
-    nights kept and the deep record are never touched; every seed that breaks a promise is
-    appended, with its promises and the commit, to FAILING. A promise about the whole block
-    (a scenario never drawn, a rule never asked) is no seed's and is not kept."""
+    """MORE WORLDS: the next fresh block, each seed lived alone on a scratch folder, so no night
+    kept nor the deep record is touched; one that breaks a promise is appended, with the commit, to
+    FAILING. A promise about the whole block (a scenario never drawn) is no seed's: not kept."""
     asked = supervisor.git(("git", "rev-parse", "HEAD"))
     head = asked.stdout.strip()
     if asked.returncode or len(head) != 40:
@@ -234,18 +231,8 @@ def more(
                     partial(simcity.run, Path(scratch), saved, room, rates, now, [seed]),
                 )
             broke = [b for b in night.broken if not b.startswith(("never happened:", "every rule"))]
-        except (
-            ArithmeticError,
-            AssertionError,
-            AttributeError,
-            LookupError,
-            NameError,
-            OSError,
-            RuntimeError,
-            TimeoutError,
-            TypeError,
-            ValueError,
-        ) as died:
+        except Exception as died:
+            logging.exception("SimCity's seed %s died", seed)
             broke = [f"died: {type(died).__name__}: {' '.join(str(died).split())[:300]}"]
         if broke:
             failed += 1
@@ -259,8 +246,7 @@ FULL_BLOCK = 40  #: worlds a deep night lives, so it ends well inside its six ho
 
 
 def full_block(now: datetime) -> range:
-    """THE DEEP NIGHT'S BLOCK: the date picks one block of at most FULL_BLOCK worlds; the
-    blocks follow each other night by night and the round starts again after the last."""
+    """THE DEEP NIGHT'S BLOCK of at most FULL_BLOCK worlds, by the date: each in turn, for ever."""
     worlds = simcity.WORLDS
     blocks = -(-len(worlds) // FULL_BLOCK)
     start = now.toordinal() % blocks * FULL_BLOCK
@@ -278,8 +264,7 @@ def every_stack() -> str:
 
 
 def within(limit: float, phase: str, work: Callable[[], T]) -> T:
-    """THE FAST FAIL: work run in a thread; if it has not ended within limit seconds the night
-    ends with an error naming the phase and the line where the thread waits."""
+    """THE FAST FAIL: work run in a thread; not ended in limit seconds, an error says where."""
     done: list[T] = []
     failed: list[BaseException] = []
 
@@ -307,9 +292,8 @@ def main(
     env: Mapping[str, str] = os.environ,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> int:
-    """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green. A deep
-    run keeps one line on the deep record, and one that dies by an error keeps a red one
-    naming it, never leaving the night before's line last for the pre-flight."""
+    """THE COMMAND LINE (USAGE): the night's words printed, and 0 only if it is green. A deep run
+    keeps one line on the deep record, red and naming the error if it dies."""
     if argv not in ([], ["--full"], ["--soak"], ["--more"]):
         raise SystemExit(USAGE)
     root, now = Path(env["KESTREL2_DATA"]) / command.ROOT, clock()
@@ -333,8 +317,7 @@ def main(
 
 
 def _more(env: Mapping[str, str], now: datetime) -> int:
-    """The `--more` run: its words to stdout, code 1 if any seed broke a promise; it keeps no
-    deep line, so a failed or dead run never reaches the pre-flight."""
+    """The `--more` run: its words to stdout, code 1 if any seed broke a promise; no deep line."""
     data = Path(env["KESTREL2_DATA"])
     saved, _parked = within(
         LIMIT, "reading the price store", lambda: keeper.saved(data, now.date(), TRADED)

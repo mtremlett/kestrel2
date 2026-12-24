@@ -264,6 +264,7 @@ SUMS = "the lines' checksums"  #: every price database checked whole: broken a N
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
 #: each record the pre-flight reads -> its writer's folder in the data home ("" the home itself)
 RECORD_HOMES = {"deep.record": ROOT, "quality.record": "", "trades": tape.RUNS_HOME}
+UNCHECKED = "prices unchecked for over one trading day"
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
 RUN_AT = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")  #: the UTC time a record's line carries
 
@@ -328,21 +329,24 @@ def _run_at(line: str) -> datetime | None:
     return when and datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
 
 
+def _unchecked(file: str, green: datetime | None, now: datetime) -> bool:
+    """Whether the prices' last green check is older than one ended session: an error that halts."""
+    if file != "quality.record" or green is None:
+        return file == "quality.record"
+    days = {(v, d) for v in VENUES for d in venues.sessions(v, green.date(), now.date())}
+    return len({d for v, d in days if green < venues.hours(v, d).auction <= now}) > 1
+
+
 def _unjudged(file: str, last: str, green: str, now: datetime) -> ValueError:
-    """What a run with no verdict is, the last green's age told: `Stale`, but an error that halts
-    once the prices went unchecked for more than one ended session (blind review, 24 Dec)."""
+    """What a run with no verdict is, the last green's age told: `Stale`, or an error."""
     if (ran := _run_at(last)) is None:
         return ValueError(f"no date on it: {last}")
     if at := _run_at(green):
         seen = f"last green {at:%Y-%m-%d %H:%M} UTC, {(now - at) / HOUR:.0f} hours ago"
-        days = {(v, d) for v in VENUES for d in venues.sessions(v, at.date(), now.date())}
-        ended = {d for v, d in days if at < venues.hours(v, d).auction <= now}
     else:
-        seen, ended = "never a green on file", set[date]()
+        seen = "never a green on file"
     said = f"{(now - ran) / HOUR:.0f} hours old with no verdict, {seen}: {last}"
-    if file == "quality.record" and (at is None or len(ended) > 1):
-        return ValueError(f"prices unchecked for over one trading day: {said}")
-    return Stale(said)
+    return ValueError(f"{UNCHECKED}: {said}") if _unchecked(file, at, now) else Stale(said)
 
 
 def _fresh(root: Path, file: str, now: datetime) -> str:
@@ -355,6 +359,8 @@ def _fresh(root: Path, file: str, now: datetime) -> str:
         return last
     if (at := _run_at(last)) is None:
         raise Stale(f"no date on it: {last}")
+    if _unchecked(file, at, now):
+        raise ValueError(f"{UNCHECKED}: {(now - at) / HOUR:.0f} hours old: {last}")
     if now - at > CADENCE:
         raise Stale(f"{(now - at) / HOUR:.0f} hours old, over its {CADENCE // HOUR}: {last}")
     return last
@@ -529,8 +535,7 @@ def rehearse(
     root: Path, now: datetime, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> tuple[bool, str]:
     """THE REHEARSAL (the module's words) on a new record under root: whether it is GO, and its one
-    line. Not begun while a market's session is open or opens within the longest run and an hour,
-    or in its extended hours (desk.trading_hours); a run that finds one so stops at once."""
+    line. Never while a market trades, is about to or just did (desk.trading_hours)."""
     today = now.date()
     try:
         before = paper.whole(paper.Door(paper.DESK))

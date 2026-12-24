@@ -116,6 +116,7 @@ REPLAYS = {
                 command._record,
                 command._run_at,
                 command._unjudged,
+                command._unchecked,
                 command.CADENCE,
                 command.NO_VERDICT.pattern,
             ),
