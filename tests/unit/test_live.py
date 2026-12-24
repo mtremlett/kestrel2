@@ -89,7 +89,7 @@ def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap
 
     def history(line: Line, *_: Any) -> tuple[Five, ...]:
         asked.append(f"history {line.symbol}")
-        return (_bar(0, "250"),)
+        return (_bar(0, "250"), _bar(10, "251"))  # the broker's answer ends at the forming bar
 
     ask = live.ibkr(
         tmp_path, lambda _s: None, silent, lambda *_, **__: {"BBB": PENCE, "AAA": PENCE}, history
@@ -216,7 +216,7 @@ def test_the_polled_minute_question_asks_the_broker_for_a_studied_line(tmp_path:
     studied = next(x for x in POLLED_LINES if x not in TRADED and x.venue == "US")
     noon = NOW.replace(hour=15, minute=10)
     price = Decimal("250")
-    one = (Timed("1m", noon - timedelta(minutes=1), price, price, price, price, 1),)
+    one = tuple(Timed("1m", noon - timedelta(minutes=m), *(price,) * 4, 1) for m in (1, 0))
     seen: list[tuple[Line, ...]] = []
 
     def listed(
@@ -327,3 +327,26 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
     assert [ln.symbol for ln, a in got.items() if isinstance(a, Refused)] == ["L07"]
     assert sum(not isinstance(a, Refused) for a in got.values()) == 12
     assert set(seen) <= set(live.ROUND_CLIENTS) and len(set(seen)) == live.SIDE_BY_SIDE
+
+
+def test_a_bar_still_forming_in_a_late_feed_is_never_kept_as_ended(tmp_path: Path) -> None:
+    line = Line("BBB", "LSE", "GBP", 1)
+    pence = listing.Listing(line, "123", "LSE", 100, ((Decimal(0), Decimal("0.5")),))
+    now = datetime(2026, 11, 16, 9, 10, tzinfo=UTC)
+
+    def five(hour: int, minute: int, volume: int) -> Five:
+        return Five(now.replace(hour=hour, minute=minute), *(Decimal(250),) * 4, volume)
+
+    # the feed runs 15 minutes late: its newest bar, 08:55, is still forming (451 of its shares)
+    given = [five(8, 45, 653), five(8, 50, 653), five(8, 55, 451)]
+    ask = live.ibkr(
+        tmp_path,
+        lambda _s: None,
+        lambda *_: tuple(given),
+        lambda *_, **__: {"BBB": pence},
+    )
+    assert [b.start.minute for b in ask(line, now)] == [45, 50]  # the forming bar is not kept
+    # the last bar of a closed session is ended though nothing follows it
+    given[:] = [five(16, 20, 653), five(16, 25, 653)]
+    late = datetime(2026, 11, 16, 16, 40, tzinfo=UTC)
+    assert [b.start.minute for b in ask(line, late)] == [20, 25]

@@ -433,8 +433,8 @@ def test_a_minute_round_whose_lines_answer_slowly_ends_within_one_wait_and_keeps
         seen.append(door.client)
         if line.symbol == "M1":
             raise ValueError("no market data")
-        price = Decimal(250)
-        return (Timed("1m", now - timedelta(minutes=1), price, price, price, price, 1),)
+        price, ended = Decimal(250), now - timedelta(minutes=1)  # the answer ends forming
+        return tuple(Timed("1m", t, price, price, price, price, 1) for t in (ended, now))
 
     def listed(*args: Any, **_: Any) -> dict[str, Listing | Unlisted]:
         listed_on.append(args[-1].client)
