@@ -181,7 +181,8 @@ def test_a_cards_own_fill_and_fixed_sum_are_booked_as_the_judge_books_them(
 
     def spy(*args: Any, **kw: Any) -> Any:
         if "how" in kw:
-            seen.append((judge_book.run(*args[:4], how=kw["how"]), kw["how"], args[:4]))
+            book = judge_book.run(args[0], args[1], args[2], args[3], how=kw["how"])
+            seen.append((book, kw["how"], args[:4]))
         return real(*args, **kw)
 
     monkeypatch.setattr(judge_costs, "read", spy)
