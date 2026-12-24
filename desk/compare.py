@@ -2,11 +2,9 @@
 November 2026: the store keeps as-traded prices, raw and immutable; adjusting is done on read).
 
 An old store's bar for a moment the store holds is judged against the held bar, day by day:
-- it agrees, within a vendor's rounding (AGREE);
-- or it is the adjusted form of it: all four prices in one factor, the same factor on every bar
-  of the day, and the factor explained by the line's recorded splits (any product of them, or
-  their inverses) and the dividends a few months pay (DIVIDENDS). It is never written over the
-  raw, and its day is not taken whole: the factor says how to read the raw as adjusted;
+- it agrees, within a vendor's rounding (AGREE); or it is the adjusted form of it: one factor on
+  all four prices of the day's bars, explained by the line's recorded splits (a product of them
+  or their inverses) and the dividends a few months pay (DIVIDENDS), never over the raw;
 - or it is a real disagreement, counted by its day."""
 
 from __future__ import annotations
