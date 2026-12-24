@@ -3710,3 +3710,7 @@ Check: tests/unit/test_lab_judge_book.py::test_each_type_of_line_is_charged_in_t
 ## 2026-12-24 - The ladder's two sets of ten go: the board judges every catalogue rule by its name (O755)
 Sets TEN1 and TEN2 placed 20 catalogue rules in the old ladder. Since RB-351 the board judges each rule by name, and #6795 keeps a row for every one, so the sets were a second home. Every rule is judged by the board or refused by name with its reason: six are refused (a ratio or breadth reader, one on minute bars, three held overnight or for a day). No mark moves.
 Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason
+
+## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
+The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
+Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door

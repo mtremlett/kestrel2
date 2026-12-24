@@ -653,3 +653,11 @@ def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
     assert "power" not in ladder_sets.SETS
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("lab.power")
+
+
+def test_the_old_ladders_retired_sets_are_offered_by_no_door() -> None:
+    """The sets the new judge replaced are gone by word and by module, so none is run by habit."""
+    assert not {"leveraged", "gap", "ten1", "ten2"} & set(ladder_sets.SETS)
+    for module in ("ladder_set_lev", "ladder_lev_bars", "ladder_set_gap", "ladder_set_tens"):
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(f"lab.{module}")
