@@ -118,7 +118,8 @@ def ranked(
     out = {}
     for name in names:
         if name not in judge_strategies.THE_FOUR:
-            judge_strategies.register(name, closes, judge_catalogue.decided(name, whole))
+            how, _ = judge_catalogue.trades(name, whole, closes)  #: as the board judged it
+            judge_strategies.register(name, closes, judge_catalogue.decided(name, whole), how=how)
         out[name] = in_weather(Holdings(name, closes, days), before)
     return days[-1], said[days[-1]], out
 
