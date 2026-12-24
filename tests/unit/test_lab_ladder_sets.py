@@ -29,7 +29,6 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_lev,
     ladder_set_var,
     ladder_sets,
     ladder_survivors,
@@ -101,9 +100,9 @@ def test_the_door_says_the_faults_of_every_set_that_keeps_a_results_file(
     """The door reads each set's results file by its `plan` in `ladder_sets.SETS`, one home."""
     rows = [{"cell": ["r", f"L{i}"], "rungs": {"folds": ["FAULT", "no years"]}} for i in range(3)]
     (tmp_path / "ladder").mkdir()
-    (tmp_path / "ladder" / "LEV.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
+    (tmp_path / "ladder" / "VAR.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
-    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["leveraged"]) == 1
+    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["variants"]) == 1
     assert "FAULT: 3 of 3 cells at rung folds: no years" in capsys.readouterr().out
     monkeypatch.setattr(ladder_sets, "main", lambda *_: ladder_sets.WAITS)  #: no plan: its own
     assert {ladder.door({"KESTREL2_DATA": str(tmp_path)}, [w]) for w in ("gap", "no")} == {3}
@@ -134,16 +133,6 @@ def test_the_door_judges_faults_on_the_sets_planned_cells_never_an_old_kept_cell
         said = capsys.readouterr().out
         assert ("FAULT: 3 of 3 cells at rung folds" in said) == bool(code)
     assert "6 of 6" not in said
-
-
-def test_set_lev_holds_inverse_leveraged_lines() -> None:
-    def fund(symbol: str, factor: int) -> Line:
-        return Line(symbol, "US", "USD", abs(factor), stated=factor, cited=factor, source="page")
-
-    lines = (STAYS, fund("UP3", 3), fund("DN3", -3), fund("DN2", -2), fund("SH1", -1))
-    held = ladder_set_lev.leveraged(lines)
-    #: long and inverse alike; a plain or a 1x inverse fund is no leveraged line
-    assert [(line.symbol, line.inverse) for line in held] == [("UP3", 0), ("DN3", 1), ("DN2", 1)]
 
 
 def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end_green(
@@ -664,3 +653,11 @@ def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
     assert "power" not in ladder_sets.SETS
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("lab.power")
+
+
+def test_the_old_ladders_retired_sets_are_offered_by_no_door() -> None:
+    """The sets the new judge replaced are gone by word and by module, so none is run by habit."""
+    assert not {"leveraged", "gap", "ten1", "ten2"} & set(ladder_sets.SETS)
+    for module in ("ladder_set_lev", "ladder_lev_bars", "ladder_set_gap", "ladder_set_tens"):
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(f"lab.{module}")
