@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from load_drill import load_drill
 from test_simcity import NOW, RATES, ROOM, SHORT
 
 from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
@@ -430,12 +431,12 @@ def test_the_load_drill_asks_every_daily_zoo_rule_of_every_line_through_late_fil
     tmp_path: Path,
 ) -> None:
     """Every line's first order is answered late; a planted order that never fills is named."""
-    drill = simcity.load_drill(tmp_path / "kept", SHORT, ROOM, RATES)
+    drill = load_drill(tmp_path / "kept", SHORT, ROOM, RATES)
     assert set(drill.rules) >= set(intraday.ZOO_DAILY)
     assert set(drill.lines) == {line.symbol for line in SHORT}
     assert drill.late > 0, "no order was ever answered late"
     assert drill.broken == (), drill.broken
-    planted = simcity.load_drill(tmp_path / "planted", SHORT, ROOM, RATES, planted=True)
+    planted = load_drill(tmp_path / "planted", SHORT, ROOM, RATES, planted=True)
     assert planted.broken, "an order that never fills was not named"
 
 
