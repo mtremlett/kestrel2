@@ -645,6 +645,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 24 Dec 2026, a planted London line whose feed runs 15 minutes late answers 08:45, 08:50 and the forming 08:55 at 09:10, and all three are kept as ended. Measured on main: 3 bars kept, the forming one among them, at 539f12a03.
   Done when: the test's late answer keeps only 08:45 and 08:50, and the timely answer (09:00, 09:05 and the forming 09:10, asked at 09:10) still keeps 09:00 and 09:05.
   {id: data-live-forming-bar-never-kept-ended; outcome: fl; goal: FL; files: desk/live.py, tests/unit/test_live.py; evidence: records-2026-12-22; check: tests/unit/test_live.py::test_a_late_feeds_forming_bar_is_never_kept_as_ended_by_the_clock_alone}
+- [ ] **The store audit names each day a line's price falls or rises by over a quarter where the source of its prices changes** Root-blocker row 744. EWU's history holds dividend-adjusted rows of one source beside traded rows of another, so on the day they meet it shows a false 35% fall. The store lets through any one-day move up to 60%, so the judge read that fall as real.
+  Must be true: when one day's close of a plain line has moved more than a quarter from the day before, and the two days' prices came from different sources, the audit names that day and both sources. A move the line records as real is not named. A smaller move at a source change, and any move within one source, are judged as now.
+  Seen failing: 24 Dec 2026: EWU fell a false 35% on 25 Feb 2005 where old adjusted rows meet traded ones, DBC shows the same splice, and SGLN has at least 15 false jumps of 40 to 60% in 2011. No check named any of them.
+  Done when: the test keeps four days of a plain London line from the archive and four more from the broker at a close 35% lower, and the audit names the day they meet with both sources. A second line whose close falls 20% at the change is not named. Measured on main: 0 of 1 planted source-change falls of 35% named, at 3ede4df.
+  {id: data-audit-names-a-quarter-move-where-its-source-changes; outcome: ag; goal: AG; files: desk/audit.py, tests/unit/test_audit.py; evidence: his-2026-12-23; check: tests/unit/test_audit.py::test_a_daily_line_that_moves_over_a_quarter_on_the_day_its_price_source_changes_is_named_by_the_audit}
 
 ## Phase 2 — the money path, in simulation
 
