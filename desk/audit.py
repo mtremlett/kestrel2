@@ -5,6 +5,7 @@ and, for the pre-flight before the open, each price database whole by SQLite's o
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -12,12 +13,13 @@ import sqlite3
 import sys
 from collections import Counter
 from contextlib import closing
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from desk import lines, store, store_parts, store_scope, venues
+from desk import bars, lines, store, store_parts, store_scope, venues
 from desk.bars import DAILY, EPOCH, FIVE, LIVE, WAIT, checked, daily, files, five
 from desk.bars_parts import named as store_wait
 from desk.collector import prices
@@ -34,8 +36,7 @@ def line_of(venue: str, symbol: str) -> Line:
 
 def _audited(path: Path, venue: str, symbol: str, span: str) -> tuple[int, list[str]]:
     """One held line and span through the checks that let its bars in: how many bars, and
-    every fault. A polled line (held, watched or studied) is judged on its own facts; only a ticker
-    the master does not hold is checked as a plain one."""
+    every fault, a polled line on its own facts, any other ticker as a plain one."""
     if venue not in venues.RULES:
         return 0, [f"no calendar for venue {venue}"]
     line = line_of(venue, symbol)
@@ -60,31 +61,32 @@ _SAVE_EVERY = 250  #: lines re-judged between saves, so a run cut short keeps it
 
 
 def _rules() -> str:
-    """The store rules' code as one key: the files that judge a bar, hashed, so that a change
-    to any of them re-judges every line (C7)."""
-    digest = hashlib.sha256()
-    for module in (store, store_parts, store_scope, venues, lines, sys.modules[__name__]):
+    """The code that judges a bar as one key; an edit beside it keeps each line (`_fingerprint`)."""
+    digest = hashlib.sha256(inspect.getsource(_audited).encode())
+    for module in (store, store_parts, store_scope, venues, bars):
         with Path(str(module.__file__)).open("rb") as source:
             digest.update(hashlib.file_digest(source, "sha256").digest())
     return digest.hexdigest()
 
 
-def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[float]:
-    """A held line's rows of the span the audit reads (the five-minute's, else the daily's),
-    summed in the database, read only."""
-    read = FIVE if span == FIVE else DAILY
-    file = files(path)[read]
+def _fingerprint(path: Path, venue: str, symbol: str, span: str) -> list[Any]:
+    """A held line's rows of the span audited, summed in the database, and its master facts."""
+    file = files(path)[read := FIVE if span == FIVE else DAILY]
+    own = json.dumps(
+        asdict(line_of(venue, symbol)),
+        default=lambda v: sorted(map(str, v)) if isinstance(v, frozenset) else str(v),
+    )
     with (
         store_wait(file, WAIT),
         closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True, timeout=WAIT)) as db,
     ):
-        return list(db.execute(_PRINT, (venue, symbol, read)).fetchone())
+        return [*db.execute(_PRINT, (venue, symbol, read)).fetchone(), own]
 
 
 def audit(path: Path) -> str:
-    """Every line and ticker the store (its short database at path) holds, re-checked
-    re-judged: one line of counts and faults by kind, the worst three lines named. A line
-    whose held rows and whose rules' code are as the last audit left them is not read again:
+    """Every line and ticker the store (its short database at path) holds, re-judged: one line of
+    counts and faults by kind, the worst three named. A line whose rows, facts and rules' code
+    stand as the last audit left them is not read again:
     its counts and faults are kept beside the store, in `audit_lines.json`."""
     keys: list[tuple[str, str, str]] = []
     for file in files(path).values():
@@ -117,9 +119,8 @@ def audit(path: Path) -> str:
 
 
 def _keep(memory: Path, rules: str, kept: dict[str, Any]) -> None:
-    """Save each line's fingerprint, count and faults under the rules' key."""
-    with memory.open("w", encoding="utf-8") as saved:  # a cut write is no memory, see _recalled
-        json.dump({"rules": rules, "lines": kept}, saved)
+    """Save each line's fingerprint, count, faults under the rules' key (cut: see _recalled)."""
+    memory.write_text(json.dumps({"rules": rules, "lines": kept}), encoding="utf-8")
 
 
 def _recalled(memory: Path, rules: str) -> dict[str, Any]:
@@ -129,9 +130,8 @@ def _recalled(memory: Path, rules: str) -> dict[str, Any]:
         with memory.open(encoding="utf-8") as opened:
             old = json.load(opened)
         lines_kept = old["lines"] if old["rules"] == rules else {}
-        if not all(isinstance(v, list) and len(v) == 3 for v in lines_kept.values()):
-            return {}
-        return dict(lines_kept)
+        ok = all(isinstance(v, list) and len(v) == 3 for v in lines_kept.values())
+        return dict(lines_kept) if ok else {}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
 

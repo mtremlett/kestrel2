@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from desk import audit, bars, collector, listing
+from desk import audit, bars, collector, lines, listing, store_parts
 from desk.bars_parts import StoreWait
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.snapshot import DATABASES
@@ -153,6 +153,52 @@ def test_a_second_audit_with_nothing_changed_reads_no_lines_bars(
     (store.with_name("audit_lines.json")).write_text('{"rules": "x"', encoding="utf-8")
     assert audit.audit(store) == first
     assert len(read) == 7
+
+
+def test_an_edit_beside_the_bars_rules_keeps_every_lines_audit_and_a_lines_own_facts_judge_it_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit's key files changed on every day from 19 Dec (desk/lines.py seven times), so
+    each morning's audit judged every line again and none of eight runs finished in its three
+    hours (root-blocker row 603). An edit to the master or the audit's own telling keeps each
+    line's judgement; a change to one line's facts judges that line alone again; a change to a
+    rule that judges a bar still judges every line again."""
+    store, ten = tmp_path / "bars.db", Decimal(10)
+    days = [Bar(DAY - timedelta(n), ten, ten + 1, ten - 1, ten, 5) for n in range(4)]
+    with bars.writing(store) as round_:
+        for line in LINES[:3]:
+            round_.daily(line, days)
+    first, read = audit.audit(store), []
+
+    def spy(path: Path, line: Line) -> tuple[Bar, ...]:
+        read.append(line)
+        return bars.daily(path, line)
+
+    def edited(module: Any) -> None:
+        copy = tmp_path / f"edited_{Path(str(module.__file__)).name}"
+        source = Path(str(module.__file__)).read_text(encoding="utf-8")
+        copy.write_text(source + "\n# an edit beside the rules\n", encoding="utf-8")
+        monkeypatch.setattr(module, "__file__", str(copy))
+
+    monkeypatch.setattr("desk.audit.daily", spy)
+    for module in (lines, audit):
+        edited(module)
+    assert audit.audit(store) == first
+    assert read == [], read
+    real, moved = lines.held, LINES[1]
+
+    def held(venue: str, symbol: str) -> Line:
+        one = real(venue, symbol)
+        if (venue, symbol) != (moved.venue, moved.symbol):
+            return one
+        return replace(one, real_moves=frozenset({(DAY, Decimal("0.5"))}))
+
+    monkeypatch.setattr(lines, "held", held)
+    audit.audit(store)
+    assert [one.symbol for one in read] == [moved.symbol], read
+    edited(store_parts)
+    audit.audit(store)
+    assert len(read) == 4, read
 
 
 def test_a_studied_leveraged_line_is_audited_on_its_own_facts_never_as_a_plain_one(
