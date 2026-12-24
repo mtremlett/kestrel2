@@ -44,6 +44,7 @@ from lab import (
     judge_results,
     judge_rung,
     judge_strategies,
+    judge_told,
     judge_tries,
     ladder_epon,
     search_door,
@@ -226,7 +227,8 @@ def rows(
     if skipped := _catalogue(only, [read[ln.symbol] for ln in lines], closes, days):
         return (skipped,)
     names = tuple(THE_FOUR) if only is None else (only,)
-    return _rows(names, closes, days, judged, tries, store, limit, keep)
+    volumes = judge_told.volumes([read[ln.symbol] for ln in lines], days)
+    return _rows(names, closes, days, judged, tries, store, limit, keep, volumes=volumes)
 
 
 def _rows(
@@ -239,9 +241,11 @@ def _rows(
     limit: float = HUNG_AFTER,
     keep: Path | None = None,
     said: str = "",
+    volumes: NDArray[np.int64] | None = None,
 ) -> tuple[str, ...]:
     """The named strategies' rows on closes and days already whole, then the holding row; `said`
-    is a card's own words, put before its final answer."""
+    is a card's own words, put before its final answer; `volumes`, the shares each line traded each
+    day, are only told of."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
     up = _marked(proved, mark)
@@ -249,7 +253,7 @@ def _rows(
     kept = extend(
         {}, up, ask if store is None else remembered(store, closes, days, ask), judged, limit, names
     )
-    told = _told(up, kept, closes, days, keep, judged)
+    told = _told(up, kept, closes, days, keep, judged, volumes)
     return (
         *(
             f"{name}: hung, stopped after {limit:g}s and given no answer"
@@ -475,7 +479,16 @@ def _card(
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
-        return _rows((name,), fed.closes, fed.days, judged, tries, keep=keep, said=fed.said)
+        return _rows(
+            (name,),
+            fed.closes,
+            fed.days,
+            judged,
+            tries,
+            keep=keep,
+            said=fed.said,
+            volumes=fed.volumes,
+        )
     except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why
 
@@ -659,27 +672,35 @@ def _told(
     days: tuple[date, ...],
     keep: Path | None,
     judged: date,
+    volumes: NDArray[np.int64] | None = None,
 ) -> dict[str, str]:
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
     With `keep`, each answer is kept once by its one writer, and each rung's figure beside its
     mark by `judge_results`' own, a strategy with none yet keeping nothing, nor a month-end form
-    of the four, which no reader of kept answers knows (`NOT_KEPT`)."""
+    of the four, which no reader of kept answers knows (`NOT_KEPT`). The worst fold and the
+    capacity (`judge_told`) are said and kept beside the answer, never read by it."""
     ladder = judge_counted.standing(keep)
     told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
     if not ladder.proven:
         told = {name: one.unproven() for name, one in told.items()}
+    beside = {name: judge_told.told(Holdings(name, closes, days), volumes) for name in told}
     for name, one in told.items():
         if keep is not None and one.final is not None and not name.endswith(AT_MONTH_ENDS_TAIL):
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
-            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder)
+            figures = beside[name]._asdict()
+            judge_final.record(keep, name, one.final, one.said, at, sha, ladder.ladder, figures)
             rungs = judge_results.figures(Holdings(name, closes, days), up, one.said)
             verdict = one.final.verdict.value
             judge_results.keep(keep, name, verdict, rungs, judged, ladder.ladder)
     label = judge_catalogue.label  #: a machinery test's own words, or none
     return {
-        name: label(name) + ladder.words() + (NOT_SEEN if unseen(days) else SEEN) + one.words()
+        name: label(name)
+        + beside[name].words()
+        + ladder.words()
+        + (NOT_SEEN if unseen(days) else SEEN)
+        + one.words()
         for name, one in told.items()
     }
 

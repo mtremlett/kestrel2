@@ -24,7 +24,7 @@ from numpy.typing import NDArray
 from desk import venues
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_freeze, card_rows, judge_strategies, universe
+from lab import card_freeze, card_rows, judge_strategies, judge_told, universe
 from lab.bills import RATE_LINE
 from lab.card_dates import Window
 from lab.card_rows import Row
@@ -61,6 +61,7 @@ class Fed:
     warm: int  #: the sessions it still needs, from the grid's first day, before it can decide
     said: str  #: the row's own words: its variant, funds, years, fill and prices
     whole: Fed | None = None  #: from the first day all is held, where it is judged from a later one
+    volumes: Grid | None = None  #: the shares each line traded each day, told and never judged by
 
     def trades(self) -> dict[str, Any]:
         """How it trades, by the names `judge_strategies.Decided` has for it."""
@@ -132,6 +133,7 @@ def read(name: str, door: Door) -> Fed:
         how=_how(row, opens),
         warm=max(1, row.warm + 1 - before),  #: the youngest fund it reads is the one waited for
         said=_said(row, days),
+        volumes=judge_told.volumes([held[f] for f in lines], days),
     )
     return _judged(row, whole)
 
@@ -154,6 +156,7 @@ def _judged(row: Row, whole: Fed) -> Fed:
         warm=max(1, whole.warm - start),
         said=_said(row, days) + f"; crash and stress read from {whole.days[0]}",
         whole=whole,
+        volumes=None if whole.volumes is None else whole.volumes[part],
     )
 
 

@@ -4,8 +4,8 @@ PASSED, for real money, when every rung passes. The PAPER TRIAL (O723, his 23 De
 gains with every cost doubled, whatever else refuses it, but never one too good to be true, a
 fault in what it read. Else REFUSED. Every answer names each rung asked that refused.
 The size is the survival rung's. A rung that gave no answer is a fault said by name, never a pass.
-Beside it, told and never judged by: the worst purged fold, the capacity in pounds and each unseen
-line's answer, each the old rung's own reading of the strategy's trips. No mark moves here."""
+Beside it `record` keeps what is told and never judged by: the worst fold and the capacity in
+pounds (`judge_told`). No mark moves here."""
 
 from __future__ import annotations
 
@@ -191,12 +191,14 @@ def record(
     at: datetime,
     code_sha: str | None = None,
     ladder: str | None = None,
+    told: Mapping[str, object] | None = None,
 ) -> bool:
     """THE ONE WRITER of a strategy's final answer: one line of `VERDICTS` under `data`
     (`strategy`, `verdict`, `judged`, each rung's pass or fail, luck's figure and mark, the size,
-    the code's hash, and the code mark of the `ladder` that gave it, when told). Written only when
-    the newest line says another answer, other rungs or another luck figure or mark, so a re-run
-    under newer code adds nothing; True when written."""
+    the code's hash, and the code mark of the `ladder` that gave it and the figures `told` beside
+    it, when given). Written only when the newest line says another answer, other rungs, another
+    luck figure or mark or other figures told, so a re-run under newer code adds nothing; True when
+    written."""
     path = data / VERDICTS
     rungs = {name: "pass" if one.passed else "fail" for name, one in sorted(said.items())}
     luck = said.get(LUCK)
@@ -208,6 +210,8 @@ def record(
         "luck": figure,
         "size": got.size,  #: a changed size is a changed answer: no order sized on an old one
     }
+    if told is not None:
+        row["told"] = json.loads(json.dumps(dict(told)))  #: as the file gives it back
     mine = [old for old in _rows(path) if old["strategy"] == strategy]
     if mine and {key: mine[-1].get(key) for key in row} == row:
         return False

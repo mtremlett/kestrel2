@@ -13,10 +13,10 @@ from lab import rulebook
 from lab.ladder import Plan
 from lab.ladder_epon import eponymous
 from lab.ladder_set_epon import epon, pooled, store
-from lab.ladder_set_gap import NIGHT_AND_DAY
 from lab.ladder_set_simple import WEATHER
 from lab.spec import Reads, Spec
 
+NIGHT_AND_DAY = ("overnight_baseline", "same_day_baseline")  #: controls, no published rule
 SIZE = 10  #: most rules in one set
 VIDEO = (
     "video_donchian_20",
