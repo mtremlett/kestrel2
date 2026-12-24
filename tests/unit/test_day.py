@@ -431,7 +431,7 @@ def test_a_day_with_a_halt_in_force_buys_nothing_says_so_in_its_record_and_does_
 ) -> None:
     broker, capital = Pretend(MARKET, {}), ROOM
     early = datetime(2025, 2, 3, 18, tzinfo=UTC)
-    called = halt.call(tmp_path, early, "the market fell 5%")
+    halt.call(tmp_path, early, "the market fell 5%")
     quiet = _run(tmp_path, broker, DAYS[21])
     assert broker.submitted() == (), "bought while a halt was in force"
     said = (quiet.profit, quiet.halted, quiet.stopped, quiet.counts)
@@ -443,10 +443,7 @@ def test_a_day_with_a_halt_in_force_buys_nothing_says_so_in_its_record_and_does_
     unread = blocked[Blocker.UNREAD]
     assert [b.order_id for b in unread] == ["G"] and "G: no bar" in unread[0].reason
     assert sum(map(len, blocked.values())) == 7
-    halt.lift(tmp_path, called, datetime(2025, 2, 5, 7, tzinfo=UTC), "calm again")
-    lifted = _run(tmp_path, broker, DAYS[22])  #: nor does the day it was lifted on count
-    assert (lifted.halted, lifted.stopped, lifted.counts) == ((early,), 0, False)
-    assert day.records(tmp_path) == (quiet, lifted), "the halt not kept as it was published"
+    assert day.records(tmp_path) == (quiet,), "the halt not kept as it was published"
     assert "halted,stopped" in (tmp_path / day.RECORDS).read_text("utf-8").splitlines()[0]
     #: a halt lifted after the morning it stopped, the lift dated the evening before: the day
     #: still does not count, for its own list says what the send path did
@@ -466,6 +463,29 @@ def test_a_day_with_a_halt_in_force_buys_nothing_says_so_in_its_record_and_does_
     sold = _run(other, selling, DAYS[22])  #: the rules and the stops sell as ever: the same number
     assert (sold.profit, sold.halted, sold.counts) == (Decimal("-264.20"), (late,), False)
     assert book.positions(other) == {} and day.records(other) == (bought, sold)
+
+
+def test_a_halt_lifted_before_any_market_opened_costs_no_day_and_one_in_force_in_london_hours_does(
+    tmp_path: Path,
+) -> None:
+    early = datetime(2025, 2, 3, 18, tzinfo=UTC)
+    for folder, lifted_at, halted, counts in (
+        ("before", datetime(2025, 2, 5, 7, 15, tzinfo=UTC), (), True),
+        ("open", datetime(2025, 2, 5, 8, 1, tzinfo=UTC), (early,), False),
+    ):
+        root, broker = tmp_path / folder, Pretend(MARKET, {})
+        called = halt.call(root, early, "the night's run was red")
+        quiet = _run(root, broker, DAYS[21])
+        assert (quiet.halted, quiet.counts) == ((early,), False), "in force all day: it is lost"
+        unknown = date(2030, 1, 2)  #: hours the calendar does not hold: named as before
+        assert halt.costing(root, unknown, MARKET) == halt.on(root, unknown) != ()
+        halt.lift(root, called, lifted_at, "its cause is gone")
+        after = _run(root, broker, DAYS[22])
+        assert (after.halted, after.stopped, after.counts) == (halted, 0, counts), (
+            f"lifted {lifted_at:%H:%M} UTC on a day London opened at 08:00: a halt costs a day "
+            "only if it was in force while a market the desk trades was open"
+        )
+        assert halt.said(root, DAYS[22]) is not None, "the lift is still said that day"
 
 
 def test_a_day_whose_book_is_not_the_brokers_names_the_lines_and_withholds_its_profit(
