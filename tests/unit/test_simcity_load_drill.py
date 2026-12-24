@@ -1,4 +1,4 @@
-"""load_drill - THE LOAD DRILL OF SIMCITY (root-blocker 237), run by its test alone, moved whole
+"""test_simcity_load_drill - THE LOAD DRILL OF SIMCITY (root-blocker 237), run by its test alone, moved whole
 from desk/simcity.py, where no command asked for it."""
 
 from __future__ import annotations
