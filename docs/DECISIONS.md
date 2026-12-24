@@ -3709,7 +3709,10 @@ Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_i
 ## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
 The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
-**24 Dec, `lab/chain.py` removed (RUNGS).** Its command went on 20 Dec; only tests called it, and RB-739's engine needed the room. Its range tests moved to the rulebook's; its own sweep and report tests go with it; its eleven ticked boxes now say what still holds.
+## 2026-12-24 - `lab/chain.py` removed
+Its command went on 20 Dec; only tests called it. Range tests moved to the rulebook's; its other tests go; its boxes say what still holds.
+Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
 
-**24 Dec, more of the old ladder goes (RUNGS, plan row 9).** Set 1 (`first`), set VAR (`variants`) and EPON's rehearsal command; no job ran them. Lost: published rules are no longer judged as one set on their declared lines (the board judges each by name), and VAR's variants get no register. `set1.jsonl` holds no pooled row, so no graduate rested on it.
+## 2026-12-24 - Set 1, set VAR and EPON's rehearsal go (plan row 9)
+No job ran them. Lost: set 1's table on each rule's declared lines (the board judges each by name), VAR's register and the rehearsal. `set1.jsonl` has no pooled row, so no graduate rested on it.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door

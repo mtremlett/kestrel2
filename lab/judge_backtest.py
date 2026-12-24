@@ -89,6 +89,8 @@ def one(name: str, door: Read) -> Result:
     holdings are booked instead; a name it refuses keeps its words."""
     got: list[Holdings] = []
 
+    #: a row is booked from these three, as `jb._costed` books it: its fill is the registered
+    #: rule's (`Holdings.how`); the rest handed over is words and volumes only told, never priced
     def take(names: tuple[str, ...], closes: Any, days: Any, *_: Any, **__: Any) -> tuple[str, ...]:
         got.append(Holdings(names[0], closes, days))
         return ()

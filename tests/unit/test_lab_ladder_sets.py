@@ -642,6 +642,7 @@ def test_the_old_ladders_retired_sets_are_offered_by_no_door() -> None:
         "ladder_lev_bars",
         "ladder_set_gap",
         "ladder_set_tens",
+        "chain",
     ):
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module(f"lab.{module}")

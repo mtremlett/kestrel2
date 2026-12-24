@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from test_lab_card_board import Store, _write, cards  # noqa: F401 - cards is a fixture
 
 from desk.lines import TAG, Line
 from desk.store import Bar
@@ -163,3 +165,36 @@ def test_the_board_hands_take_what_its_rungs_would_judge_and_judges_nothing(
     monkeypatch.setattr(judge_told, "card_volumes", lambda *_: None)
     assert jb.command(door, today, only=card, take=spy) == ()
     assert got[-1] == ((card,), fed.closes, fed.days)
+
+
+@pytest.mark.usefixtures("cards")
+@pytest.mark.parametrize("name", ["g2", "g4"])
+def test_a_cards_own_fill_and_fixed_sum_are_booked_as_the_judge_books_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """g2 trades at the next open; g4 does so in the same sum each trade; volumes are not zero."""
+    _write(tmp_path, "g4", "SPY", "next_open", more='sum = "fixed"')
+    store = Store()
+    assert all(bar.volume for bar in store.held["SPY" + TAG])
+    got = judge_backtest.run([name], lambda: store, tmp_path / "out")[name]
+    real, seen = judge_costs.read, []
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        if "how" in kw:
+            seen.append((judge_book.run(*args[:4], how=kw["how"]), kw["how"], args[:4]))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(judge_costs, "read", spy)
+    jb.command(store, date.today(), only=name)
+    book, how, asked = seen[0]
+    assert how.fills is not None and how.fixed == (name == "g4")
+    assert judge_book.run(*asked).equity != book.equity, "its own fill must tell in the figures"
+    assert got["equity"] == list(book.equity) and got["returns"] == book.returns.tolist()
+    moved = np.diff(np.array(book.held), axis=0, prepend=0)
+    want = [[int(d), int(n), int(moved[d, n])] for d, n in zip(*moved.nonzero(), strict=True)]
+    assert got["trades"] == want and want
+    ran = _counted(monkeypatch)  #: one volume, never priced, still makes the kept result stale
+    bars = store.held["SPY" + TAG]
+    bars[-1] = replace(bars[-1], volume=bars[-1].volume + 1)
+    judge_backtest.run([name], lambda: store, tmp_path / "out")
+    assert ran == [name]
