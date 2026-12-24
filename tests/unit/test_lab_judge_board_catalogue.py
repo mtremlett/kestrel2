@@ -26,6 +26,7 @@ from lab import (
     judge_strategies,
     judge_tries,
     ladder_epon,
+    ladder_sets,
     rulebook,
     variants,
 )
@@ -295,3 +296,23 @@ def test_the_names_the_board_prints_are_each_accepted_once_the_four_first_then_e
         assert judge_catalogue.decided(name, flat).shape == (5, 10)
     left = set(rulebook.daily()) - set(names)
     assert left and all(judge_catalogue.refusal(name) for name in left)
+
+
+def test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason() -> None:
+    """The one guard that no rule of the catalogue is judged nowhere: the old ladder's sets of ten
+    are gone, and a new rule the board cannot run must be named here with why."""
+    everything = {*rulebook.rules(), *rulebook.specs()}
+    why = {name: judge_catalogue.lacks(name) for name in everything}
+    refused = {name: said[0] for name, said in why.items() if said}
+    assert refused == {
+        "mansfield_rs_momentum": judge_catalogue.Lacks.MARKET,
+        "zweig_breadth_thrust": judge_catalogue.Lacks.MARKET,
+        "vwap_mean_revert": judge_catalogue.Lacks.MINUTES,
+        "night_gold": judge_catalogue.Lacks.OPENS,
+        "overnight_baseline": judge_catalogue.Lacks.OPENS,
+        "same_day_baseline": judge_catalogue.Lacks.OPENS,
+    }
+    judged = set(jb.rules())
+    assert everything - judged == set(refused)
+    assert {"video_donchian_20", "video_ema_cross_9_21"} <= judged
+    assert not [word for word in ladder_sets.SETS if word.startswith("ten")]
