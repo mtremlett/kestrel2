@@ -293,7 +293,7 @@ def _one(
     price = before[line][-1].close if live is None else live
     fx = rates[line.currency]
     try:
-        order = orders.size(decision, line, price, fx, room, held)
+        order = orders.size(decision, line, price, fx, orders.five_room(room, decision.day), held)
         if not sized:  #: no price kept: the gate still judges the buy at the size it was made
             order = replace(order, quantity=f.quantity)
         orders.gate(order, room, held, moves=orders.moves(set(held), before, f.symbol))
