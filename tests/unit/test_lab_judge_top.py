@@ -98,10 +98,13 @@ def test_a_ranked_strategy_buys_one_share_a_line_though_luck_refused_it(home: Pa
     is refused by a hard stop; never under a halt or a NO-GO."""
     _answer(home, BLEND, "luck", "walk")
     _answer(home, DUAL, "luck", "survival")
+    month = f"{BLEND} at month ends"  #: kept, and in no weather's five
+    _answer(home, month, "luck")
     _none(home, BLEND, "no pass and no trial")  #: refused by luck, and no ranking has run
     row = judge_top.rank(home, _door, NOW)
     assert (row["weather"], row["in"]["up"], row["in"]["down"]) == ("up", [BLEND], [])
-    assert row["out"] == {DUAL: "refused by survival"}
+    form = "a month-end form is ranked only as its daily strategy"
+    assert row["out"] == {DUAL: "refused by survival", month: form}
     desk, kept = home / ROOT, home / judge_top.TOP_KEPT
     _none(home, DUAL, "no pass and no trial")
     called = halt.call(desk, NOW, "stopped")

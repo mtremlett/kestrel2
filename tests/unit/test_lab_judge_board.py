@@ -25,6 +25,7 @@ from lab import (
     judge_counted,
     judge_final,
     judge_luck,
+    judge_results,
     judge_rung_costs,
     judge_rung_luck,
     judge_rung_walk,
@@ -471,8 +472,30 @@ def test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_
     monkeypatch.setattr(judge_counted, "standing", standing)
     month = jb.command(built.door, RUN, only="idle at month ends", keep=tmp_path)
     assert read == [tmp_path], "the ladder's proof is read under the data folder all the same"
-    assert month[-1] == f"idle at month ends: {jb.NOT_KEPT}"
-    assert (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines() == kept
+    assert month[-1] == f"idle at month ends: {jb.KEPT_APART}"
+    now = (tmp_path / judge_final.VERDICTS).read_text(encoding="utf-8").splitlines()
+    assert now[:-1] == kept and json.loads(now[-1])["strategy"] == "idle at month ends"
+
+
+def test_every_name_the_board_can_be_asked_leaves_its_own_row_in_the_verdicts_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """RB-480's step 4: 93 judged leaves 93 rows, the four's month-end forms among them, in both
+    files of kept answers."""
+    names = jb.askable()
+    got = judge_final.Final(judge_final.Verdict.REFUSED, ("costs",), None)
+    said = {"costs": judge_final.Said(False)}
+    monkeypatch.setattr(jb, "answered", lambda *_: jb.Answered(got, said, ()))
+    monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
+    monkeypatch.setattr(judge_results, "figures", lambda *_: {"costs": [False, 0.0, 0.0]})
+    monkeypatch.setattr("lab.cell.code_version", lambda **_: "a" * 40)
+    closes = np.full((2, judge_strategies.KINDS), 100, dtype=np.int64)
+    for name in names:
+        jb._told((), {name: {}}, closes, tuple(DAYS[:2]), tmp_path, RUN)
+    for kept in (judge_final.VERDICTS, judge_results.RESULTS):
+        rows = (tmp_path / kept).read_text(encoding="utf-8").splitlines()
+        assert [json.loads(row)["strategy"] for row in rows] == list(names)
+    assert len(names) >= 93 and sum(n.endswith(" at month ends") for n in names) == 4
 
 
 def test_the_board_can_be_asked_each_of_the_four_at_its_authors_month_ends_beside_its_daily_form(

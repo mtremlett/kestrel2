@@ -29,6 +29,7 @@ from lab import (
     judge_rung_luck,
     ladder,
 )
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 
 OWN_MARK = dict(judge_rung_luck.LUCK.marks)["mark"]  #: luck's mark for one rule judged alone
 MOST_TRIALS = 10  #: paper trials run at once
@@ -50,7 +51,8 @@ class NotEarned(ValueError):
 def sound(data: Path) -> dict[str, dict[str, Any]]:
     """Each strategy's newest full answer kept in `data`, only those the ladder as it is now gave
     and both keepers agree on; none at all while that ladder's pass rates are not counted, and
-    never a machinery test's (`judge_catalogue.machinery_test`), which has no paper standing."""
+    never a machinery test's (`judge_catalogue.machinery_test`) or a month-end form's of the four,
+    which have no paper standing."""
     ladder = judge_counted.standing(data)
     if not ladder.proven:
         return {}
@@ -63,6 +65,7 @@ def sound(data: Path) -> dict[str, dict[str, Any]]:
         if row["ladder"] == ladder.ladder
         and row["verdict"] == final.get(name)
         and not judge_catalogue.machinery_test(name)
+        and not name.endswith(AT_MONTH_ENDS_TAIL)
     }
 
 

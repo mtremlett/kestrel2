@@ -461,7 +461,7 @@ def command(
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
         board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
-        return (*board, f"{only}: {NOT_KEPT}") if month_end else board
+        return (*board, f"{only}: {KEPT_APART}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
 
@@ -681,8 +681,7 @@ def _told(
     """Each answered strategy's closing words: its ladder's code mark, then its final answer, one
     given by a ladder not proven (`judge_counted.standing`, read under `keep`) reading UNPROVEN.
     With `keep`, each answer is kept once by its one writer, and each rung's figure beside its
-    mark by `judge_results`' own, a strategy with none yet keeping nothing, nor a month-end form
-    of the four, which no reader of kept answers knows (`NOT_KEPT`). The worst fold and the
+    mark by `judge_results`' own, a strategy with none yet keeping nothing. The worst fold and the
     capacity (`judge_told`) are said and kept beside the answer, never read by it."""
     ladder = judge_counted.standing(keep)
     told = {name: answered(name, up, cells, closes, days) for name, cells in kept.items()}
@@ -690,7 +689,7 @@ def _told(
         told = {name: one.unproven() for name, one in told.items()}
     beside = {name: judge_told.told(Holdings(name, closes, days), volumes) for name in told}
     for name, one in told.items():
-        if keep is not None and one.final is not None and not name.endswith(AT_MONTH_ENDS_TAIL):
+        if keep is not None and one.final is not None:
             at = datetime.combine(judged, datetime.min.time())
             sha = cell.code_version(module="lab.judge_board")
             figures = beside[name]._asdict()
@@ -778,9 +777,9 @@ def _asked(name: str, rung: judge.Rung, closes: NDArray[np.int64], days: tuple[d
     return bool(RUNG_FILES[rung.name].holdings(h, dict(rung.marks)))
 
 
-NOT_KEPT = (
-    "not kept: a month-end form is ranked, ticketed and counted toward the A-GATE only as its"
-    " daily strategy"
+KEPT_APART = (  #: held to by `judge_trial.sound`
+    "kept as its own row: a month-end form is ranked, ticketed and counted toward the A-GATE"
+    " only as its daily strategy"
 )
 NOT_TRADED = "traded beside: not read, the desk trades the four's daily decisions, never these"
 
