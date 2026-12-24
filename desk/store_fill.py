@@ -97,6 +97,26 @@ def firsts(home: Path, also: tuple[str, ...] = ()) -> dict[Key, dict[str, date]]
     return out
 
 
+def holes(home: Path) -> dict[Key, dict[str, date]]:
+    """Each line's first session in a short span's held days with a daily bar and none of the
+    span's, in either database; a day with no daily bar is one the line never traded."""
+    spans = (DAILY, *(store_depth.HELD_BACK.keys() - store_depth.FROM_1M))
+    sql = "SELECT DISTINCT venue, symbol, span, IIF(span = ?, at, at / 86400 + 719163) FROM bar "
+    held: dict[tuple[str, ...], set[int]] = {}
+    for name in (bars.LIVE, bars.HISTORY):
+        with closing(sqlite3.connect(f"{(home / name).as_uri()}?mode=ro", uri=True)) as db:
+            for *line, day in db.execute(
+                sql + f"WHERE span IN ({','.join('?' * len(spans))})", (DAILY, *spans)
+            ):
+                held.setdefault(tuple(line), set()).add(day)
+    out: dict[Key, dict[str, date]] = {}
+    for (venue, symbol, span), days in held.items():
+        traded = held.get((venue, symbol, DAILY), set()) - days
+        if span != DAILY and (gap := [d for d in traded if min(days) < d < max(days)]):
+            out.setdefault((venue, symbol), {})[span] = date.fromordinal(min(gap))
+    return out
+
+
 def _owes(got: Mapping[str, tuple[date, bool]]) -> list[tuple[int, date, str, date | None]]:
     """One line's owed (kind, day, frame, first day): 1h, 4h from 30m; 15m asked; weeklies roll."""
     stale = {span for span, (_, fresh) in got.items() if not fresh}
@@ -127,6 +147,7 @@ def owed(
     notes: Mapping[str, Any],
     today: date,
     first: Mapping[Key, Mapping[str, date]] | None = None,
+    gaps: Mapping[Key, Mapping[str, date]] | None = None,
 ) -> list[Want]:
     """What the store owes, by tier, each timeframe's turn, _owes' kind, then the least behind."""
     out, quiet, cut = [], notes["quiet"], (today - timedelta(QUIET_DAYS)).isoformat()
@@ -136,7 +157,8 @@ def owed(
         deep = store_depth.owed_back((first or {}).get(key, {}), today)
         reach_of = {s: today - timedelta(store_depth.HELD_BACK[s]) for s in deep}  # else 1m's
         wants = {(3, d, s if d == reach_of[s] else "roll", d) for s, (d, _) in deep.items()}
-        for kind, day, frame, since in _owes(got) + list(wants) if key in given.known else ():
+        owes = _owes(got) + [(3, d, s, d) for s, d in (gaps or {}).get(key, {}).items()]
+        for kind, day, frame, since in owes + list(wants) if key in given.known else ():
             name, of = "/".join(key), f"{'/'.join(key)}/{frame}"
             rest = any(quiet.get(k, {"on": ""})["on"] > cut for k in (name, of))
             ask = turns.OLDER if (kind, day, frame, since) in wants else turns.NEWEST
@@ -395,8 +417,8 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     until, brought = given.tick() + budget, 0
     if budget >= 60 and (brought := dailies(home, seen, due, given, notes, now, until)):
         seen = scan(home, due)
-    first = firsts(home)
-    todo = owed(seen, due, given, notes, now.date(), first)
+    first, gaps = firsts(home), holes(home)
+    todo = owed(seen, due, given, notes, now.date(), first, gaps)
     open_ = GENTLE_MOST if small else most
     size = max(1, int(budget / 60 * PAGES_PER_MINUTE * open_ / most))
     wants = chosen(todo, lambda w: 0 if w.frame == "roll" else len(given.plan([w], now)), size)
@@ -418,7 +440,7 @@ def fill(home: Path, now: datetime, given: Given, simcity: bool, room: float) ->
     finally:  # what was asked is kept whatever broke
         given.notes.write_text(json.dumps(notes), "utf-8")
     after = scan(home, due) if row["bars"] or row["rolled"] else seen
-    left = len(owed(after, due, given, notes, now.date(), first))
+    left = len(owed(after, due, given, notes, now.date(), first, gaps))
     row["left"], row["ended"] = left, "; ".join(b.ended)
     given.record(row)
     more = f"; ENDED: {row['ended']}" if b.ended else ""
