@@ -58,6 +58,7 @@
 "lab/judge_board_crash.py" = "the crash rung asked of a strategy's own holdings over the crashes named beforehand, a crash begun before the strategy's own warm-up is over, or not traded through, untested"
 "lab/judge_holdings.py" = "one strategy's own holdings as the board hands them to every rung's file: its name, closes and days, its shares held and its own book less the cash fund's gain, and its trades"
 "lab/judge_board.py" = "the new ladder's board: each strategy's row, its answers by every rung and its one final answer, the settings and marks held to their files first"
+"lab/judge_backtest.py" = "the library's backtest in one resumable run: each strategy prepared by the board's own command and booked as the judge books it, kept under its code and prices, never judged"
 "lab/judge_filed.py" = "each strategy's settings and every rung's marks written down with their day, and a file dated on or after the strategy's first run, or missing, refused by its name"
 "lab/judge_job.py" = "the ladder job's one pass: the door's check first, then the board's own command judges every strategy of the real book on the store's prices, keeping each cell and answer under the data folder; handed names, those alone in one start, each fund read once"
 "lab/weather.py" = "the market weather: each session's regime named from the closes known at that session's close only; first layer, the trend state against the long average"
