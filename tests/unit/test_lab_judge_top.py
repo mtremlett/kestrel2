@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -21,10 +22,13 @@ from lab import (
     judge_final,
     judge_rates,
     judge_results,
+    judge_strategies,
     judge_ticket,
     judge_top,
+    search_door,
 )
 from lab.judge_final import Final, Said, Verdict
+from lab.judge_holdings import Holdings
 
 NOW, FX = datetime(2026, 12, 21, 23, tzinfo=UTC), Decimal("0.8")
 AFTER = datetime(2026, 6, 19, 2, tzinfo=UTC)  #: the night after the planted days' last session
@@ -157,6 +161,47 @@ def test_a_days_weather_is_the_one_known_at_the_close_before_it() -> None:
         return got
 
     assert said("up") == said("down")
+
+
+@pytest.mark.parametrize(
+    ("name", "at_opens"),
+    [
+        ("permanent trend", False),  #: the frozen list's, by `search_door`
+        ("donchian_channel_breakout", True),  #: a catalogue row, at the next open
+        ("ag08_macd_hook", True),  #: one of Grimes's, no row of its own
+        ("turn of the month", False),  #: one of the board's other four
+        (BLEND, False),
+    ],
+)
+def test_the_ranking_books_every_family_of_name_exactly_as_the_board_judged_it(
+    name: str, at_opens: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#6795's second blind review: a frozen rule was ranked at fills it was never judged on. On
+    opens a tenth under the closes, the ranking's book is the board's own to the day."""
+    frozen = tmp_path / "search_registered.toml"
+    mark = search_door.code_mark("permanent trend")
+    frozen.write_text(f'[code]\n"permanent trend" = "{mark}"\n', encoding="utf-8")
+    monkeypatch.setattr(search_door, "FROZEN_CODE", frozen)
+
+    def door(line: Line) -> list[Bar]:
+        return [replace(b, open=(o := b.close * 9 / 10), low=o) for b in _door(line)]
+
+    lines, whole = judge_top._funds(door)
+    days = tuple(b.day for b in whole[0])
+    closes = judge_board._whole({ln.symbol: b for ln, b in zip(lines, whole, strict=True)}, lines)
+
+    def booked() -> tuple[list[float], bool]:
+        h = Holdings(name, closes, days)
+        return h.own_book()[0].returns.tolist(), h.how is not None
+
+    judge_strategies.REGISTERED.clear()
+    assert judge_board._catalogue(name, whole, closes, days)[0] is None
+    judged = booked()
+    judge_strategies.REGISTERED.clear()
+    judge_top.ranked([name], door, lambda bars: {b.day: "up" for b in bars})
+    assert booked() == judged
+    assert judged[1] == at_opens
+    judge_strategies.REGISTERED.clear()
 
 
 def test_a_planted_strategy_that_only_rides_the_market_is_kept_out_by_the_market_rung() -> None:

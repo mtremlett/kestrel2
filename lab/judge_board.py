@@ -160,27 +160,34 @@ def _is_rule(only: str | None) -> bool:
     return only is not None and only.removesuffix(AT_MONTH_ENDS_TAIL) not in THE_FOUR
 
 
+def decide(
+    name: str, funds: Sequence[Sequence[Bar]], closes: NDArray[np.int64], days: Sequence[date]
+) -> tuple[NDArray[np.int64], judge_book.How | None, str]:
+    """THE ONE ANSWER to what a name decides and how its book trades it, with the row's words: read
+    by the board, the ranking, the ticket and the traded lines, so none can book it otherwise."""
+    if name in judge_strategies.THE_FOUR:
+        return judge_strategies.THE_FOUR[name](closes), None, ""
+    if name in search_door.names():  #: the frozen list's, made with the sessions' days
+        return search_door.decided(name, closes, tuple(days)), None, ""
+    made = judge_catalogue.decided(name, funds)
+    return made, *judge_catalogue.trades(name, funds, closes, days)
+
+
 def _catalogue(
     only: str | None,
     funds: Sequence[Sequence[Bar]],
     closes: NDArray[np.int64],
     days: tuple[date, ...],
 ) -> tuple[str | None, str]:
-    """A catalogue rule asked by name (RB-351): its decisions on the funds' bars are set where
-    `held` reads them, a rule of the frozen list's (`search_door`) made with the sessions' days; a
-    rule the funds cannot feed is named and skipped, with its reason; then how it trades, told."""
-    how, said = None, ""
+    """A catalogue rule asked by name (RB-351): its decisions (`decide`) are set where `held` reads
+    them; one the funds cannot feed is named and skipped, with why; then how it trades, told."""
     if only is None or not _is_rule(only):
-        return None, said
+        return None, ""
     try:
-        if only in search_door.names():
-            made = search_door.decided(only, closes, days)
-        else:
-            made = judge_catalogue.decided(only, funds)
-            how, said = judge_catalogue.trades(only, funds, closes, days)
+        made, how, said = decide(only, funds, closes, days)
         judge_strategies.register(only, closes, made, how=how)
     except judge_catalogue.Unfed as why:
-        return f"{only}: skipped, {why}", said
+        return f"{only}: skipped, {why}", ""
     return None, said
 
 

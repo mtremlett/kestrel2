@@ -36,7 +36,6 @@ from lab import (
     card_board,
     history_bars,
     judge_board,
-    judge_catalogue,
     judge_counted,
     judge_final,
     judge_fresh,
@@ -118,8 +117,8 @@ def ranked(
     out = {}
     for name in names:
         if name not in judge_strategies.THE_FOUR:
-            how, _ = judge_catalogue.trades(name, whole, closes, days)  #: as the board judged it
-            judge_strategies.register(name, closes, judge_catalogue.decided(name, whole), how=how)
+            made, how, _ = judge_board.decide(name, whole, closes, days)
+            judge_strategies.register(name, closes, made, how=how)
         out[name] = in_weather(Holdings(name, closes, days), before)
     return days[-1], said[days[-1]], out
 

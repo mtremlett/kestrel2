@@ -137,6 +137,8 @@ def trades(
     the open after the close it decides at, as its catalogue row says (every rule `lacks` lets by;
     one with no row of its own too, as `lab.rung` fills it), the day's close standing in for an
     open not held inside its day. The board's other four have no such row: at the close."""
+    if (why := refusal(name)) is not None:
+        raise Unfed(f"{name} is refused: {why}")
     if name in OTHER_FOUR:
         return None, ""
     fills, none = closes.copy(), set[date]()
