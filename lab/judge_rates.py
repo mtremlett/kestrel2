@@ -76,11 +76,11 @@ BANDS = {kind: (band(p / 2), band(t / 2)) for kind, (p, t) in OF_400.items()}  #
 BANDS["ride"] = ((0, 0), (0, 0))  #: a ride passing real money is red (O742), and none reaches paper
 
 
-def _lines(seed: int) -> NDArray[np.int64]:
+def _lines(seed: int, days: int) -> NDArray[np.int64]:
     """The board's nine other lines beside the planted one, in whole pence: eight risky lines of
     ordinary days and no drift, each its own; and cash, which pays a penny in a hundred pounds a
     quarter, so what the board takes off for cash leaves the Sharpe planted as it is."""
-    days, risky = PLANTED_YEARS * YEAR, judge_strategies.KINDS - 2
+    risky = judge_strategies.KINDS - 2
     draws = np.random.default_rng((seed, 1)).standard_normal((days, risky))  #: never the line's own
     noise = FIRST_CLOSE * np.exp(np.cumsum(SWING * draws - SWING**2 / 2, axis=0))
     cash = FIRST_CLOSE + np.arange(days)[:, None] // (YEAR // 4)
@@ -112,11 +112,17 @@ def on_board(kind: str, seed: int) -> tuple[NDArray[np.int64], tuple[date, ...]]
     holdings kept under `ON_BOARD` where the board reads a rule's own decisions."""
     sharpe, ride = RATE_KINDS[kind]
     market = judge_final.riding(seed) if ride else planted_market(seed, sharpe)
-    days = _days(len(market.closes))
-    line = market.closes if ride else _fallen(market.closes, days)
-    closes = np.hstack([line, _lines(seed)])
+    return handed(market.closes, market.weights, seed, not ride)
+
+
+def handed(
+    line: NDArray[np.int64], weights: NDArray[np.int64], seed: int, falls: bool
+) -> tuple[NDArray[np.int64], tuple[date, ...]]:
+    """One planted line and what is held of it, as the board is handed them, however many years."""
+    days = _days(len(line))
+    closes = np.hstack([_fallen(line, days) if falls else line, _lines(seed, len(line))])
     decided = np.zeros(closes.shape, dtype=np.int64)  #: held from the close after it is decided
-    decided[:-1, 0], decided[-1, 0] = market.weights[1:, 0], market.weights[-1, 0]
+    decided[:-1, 0], decided[-1, 0] = weights[1:, 0], weights[-1, 0]
     judge_strategies.register(ON_BOARD, closes, decided, warm=1)  #: it holds from the first day
     return closes, days
 

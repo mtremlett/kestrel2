@@ -108,7 +108,7 @@ def calibrated_pot(monkeypatch: pytest.MonkeyPatch) -> None:
 #: the desk's own rates and fees are held by the planted edges below and the rung's own tests.
 CALIBRATED_RATE = Decimal("0.0005")
 RATES = ("PLAIN_RATE", "US_RATE", "HALF_SPREAD", "SLIPPAGE")
-CALIBRATED_COSTS = {**dict.fromkeys(RATES, CALIBRATED_RATE), "FEES": FIXED}
+CALIBRATED_COSTS = {**dict.fromkeys(RATES, CALIBRATED_RATE), "READ_COST": {}, "FEES": FIXED}
 
 
 @pytest.fixture
@@ -118,8 +118,10 @@ def calibrated_costs(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
-    """The desk's spread and slippage, read from its one home (A4), `times` over."""
-    rated(monkeypatch, {name: getattr(orders_parts, name) * times for name in RATES})
+    """The desk's spread, slippage and measured floors, from their one home (A4), `times` over."""
+    read = {name: str(Decimal(cost) * times) for name, cost in orders_parts.READ_COST.items()}
+    rates = {name: getattr(orders_parts, name) * times for name in RATES}
+    rated(monkeypatch, {**rates, "READ_COST": read})
 
 
 def rated(monkeypatch: pytest.MonkeyPatch, rates: Mapping[str, object]) -> None:

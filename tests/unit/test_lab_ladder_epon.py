@@ -29,7 +29,6 @@ from lab import (
     ladder_epon,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_lev,
     published,
     reproduce,
     rulebook,
@@ -111,31 +110,11 @@ def test_the_set_reproduces_each_rule_judges_it_on_every_line_and_writes_the_tab
     assert "goes forward" in md and ": 0 of 3 lines go forward" in md
 
 
-def test_set_lev_judges_its_declared_trend_rules_on_the_leveraged_lines_only_in_its_own_register(
-    tmp_path: Path,
-) -> None:
-    assert (
-        set(ladder_set_lev.TREND) <= set(ladder_epon.eponymous()) and len(ladder_set_lev.TREND) == 6
-    )
-    held = ladder_set_lev.leveraged(LINES)
-    assert {line.symbol for line in held} == {"3LGO", "2MU", "5QQQ"}
-    clock = lambda: datetime(2026, 11, 14, tzinfo=UTC)  # noqa: E731
-    rules = ladder_set_lev.TREND[:1]
-    said = ladder_set_epon.epon(
-        tmp_path, _door({}), {}, held[:2], clock, rules, plan=ladder_set_lev.LEV
-    )
-    table = tmp_path / "ladder" / "sets" / "LEV.md"
-    assert said.splitlines()[-1] == f"SET LEV: 1 rules, 0 passed, table {table}"
-    assert json.loads(table.with_suffix(".json").read_text())["trials"] == 2  #: not EPON's family
-    assert (tmp_path / "ladder" / "LEV.trials.jsonl").is_file()
-    assert not (tmp_path / "ladder" / "EPON.trials.jsonl").exists()
-
-
 @pytest.mark.usefixtures("eased_off")
 def test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert ladder_set_epon.EPON.pooled and ladder_set_lev.LEV.pooled
+    assert ladder_set_epon.EPON.pooled
     monkeypatch.setitem(strategy.STRATEGIES, RULES[0], strategy.STRATEGIES["breakout_20_10"])
     monkeypatch.setitem(grid.RULES, RULES[0], grid.RULES["breakout_20_10"])
     monkeypatch.setitem(published.PUBLISHED, RULES[0], published.PUBLISHED["breakout_20_10"])
@@ -278,7 +257,7 @@ def test_a_ladder_run_writes_its_planned_cells_at_its_start(
         ladder_pool, "run", lambda *_, **__: seen.append(json.loads(planned.read_text()))
     )
     door, epon = _door({VUSA: EDGE, ISF: NOISE}), ladder_set_epon.EPON
-    two = ladder_set_lev.TREND[:2]
+    two = ("donchian_channel_breakout", "faber_tactical")
     todo = [Cell(rule, line, ladder.START, ladder.END) for rule in two for line in (VUSA, ISF)]
     ladder_set_epon.pooled(lambda: door)(tmp_path, door, {}, todo, lambda: began, epon)
     keys = [[str(part) for part in batch.row(c)] for c in todo]
