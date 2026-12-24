@@ -3704,12 +3704,8 @@ Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_i
 ## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
 The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
-## 2026-12-24 - `lab/chain.py` removed
-Its command went on 20 Dec; only tests called it. Range tests moved to the rulebook's; its other tests go; its boxes say what still holds.
-Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
-
-## 2026-12-24 - Set 1, set VAR and EPON's rehearsal go (plan row 9)
-No job ran them. Lost: set 1's table on each rule's declared lines (the board judges each by name), VAR's register and the rehearsal. `set1.jsonl` has no pooled row, so no graduate rested on it.
+## 2026-12-24 - `lab/chain.py`, set 1, set VAR and EPON's rehearsal go (plan row 9)
+No job ran them. chain's range tests moved to the rulebook's. Lost: set 1's table on each rule's declared lines (the board judges each by name), VAR's register, the rehearsal. `set1.jsonl` has no pooled row, so no graduate rested on it.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
 
 ## 2026-12-24 - The ladder's bands are frozen again at the lower costs; the paper mark stays (O757)
