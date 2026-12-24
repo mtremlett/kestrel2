@@ -16,7 +16,7 @@ from typing import Any, cast
 import pytest
 from test_simcity import NOW, RATES, ROOM, SHORT
 
-from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world
+from desk import book, intraday, kill, orders, simcity, simcity_night, simcity_world, streak
 from desk.broker import RANDOM_FAULTS, Fill, Pretend, Report
 from desk.day_parts import Clause, Record
 from desk.halt import Stopped
@@ -548,3 +548,19 @@ def test_a_rise_in_one_world_is_red_from_three_days_or_when_the_whole_night_doub
     old = replace(was, verdict="RED", risen=(f"DOUBLED: {APART} (was 1, now 2, world 84)",))
     tonight = _made({APART: row(15, 84, {84: 2, 85: 6, 86: 7}), "other": row(20, 90, {90: 20})})
     assert simcity_night.ended(tmp_path, NOW, [old], tonight, seeds).green
+
+
+def test_a_night_tells_each_worlds_longest_run_of_days_that_would_have_counted_against_the_ten() -> (  # noqa: E501 - the named check
+    None
+):
+    """RB-561 (Fable's SimCity review, 22 Dec, card 3): no night ever measured whether ten clean
+    days in a row can happen in a world at all. Each world's longest run of days holding every
+    clause of a clean day is told, against the ten FIRST-LIGHT needs; a lapsed clause ends it."""
+    clean, halted = frozenset(Clause), frozenset(Clause) - {Clause.HALT}
+    weeks = {0: (clean,) * 12, 1: (clean,) * 3 + (halted,) + (clean,) * 5, 2: (halted,) * 4}
+    night = replace(_made({}), weeks=weeks, worlds=3, days=25)
+    assert night.runs() == {0: 12, 1: 5, 2: 0}
+    words = night.words()
+    assert f"12 of {streak.NEEDED}" in words and "world 0" in words
+    short = replace(night, weeks={1: weeks[1], 2: weeks[2]})
+    assert f"5 of {streak.NEEDED}" in short.words() and "world 1" in short.words()

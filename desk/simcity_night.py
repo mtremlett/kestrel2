@@ -14,11 +14,11 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from io import StringIO
-from itertools import chain, pairwise
+from itertools import chain, groupby, pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from desk import book, kill, orders, venues
+from desk import book, kill, orders, streak, venues
 from desk.broker import Fault
 from desk.day_parts import Clause
 from desk.lines import Line
@@ -43,9 +43,7 @@ class Finding:
 
     count: int
     first: int | None
-    by_world: Mapping[int, int] = field(
-        default_factory=dict, compare=False
-    )  #: its count in each world
+    by_world: Mapping[int, int] = field(default_factory=dict, compare=False)  #: count by world
 
 
 @dataclass(frozen=True)
@@ -73,8 +71,7 @@ def past(root: Path) -> list[Past]:
     def numbered(row: dict[str, Any]) -> dict[Any, Any]:  #: json keys are text: worlds by number
         return {int(k): v for k, v in row.items()} if all(map(str.isdigit, row)) else row
 
-    path = root / FINDINGS
-    if not path.exists():
+    if not (path := root / FINDINGS).exists():
         return []
     kept = json.loads(path.read_text("utf-8"), object_hook=numbered)  # bounded: NIGHTS_KEPT nights
     return [Past(**night) for night in kept]
@@ -141,8 +138,7 @@ def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
 
 
 def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
-    """The nights before, kept with this one begun and no verdict yet; a night that dies leaves
-    it so, and the next names it in its words."""
+    """The nights before, kept with this one begun, no verdict yet: one that dies is told next."""
     nights = past(root)
     keep(root, [*nights, Past(at.isoformat(), len(worlds), None, {}, str(worlds))])
     return nights
@@ -213,8 +209,15 @@ class Night:
 
     def lapsed(self) -> Mapping[Clause, int]:
         """The days, over all worlds, on which each clause of a clean day did not hold."""
-        days = [day for week in self.weeks.values() for day in week]
-        return {c: sum(c not in held for held in days) for c in Clause}
+        return {c: sum(c not in d for week in self.weeks.values() for d in week) for c in Clause}
+
+    def runs(self) -> dict[int, int]:
+        """Each world's most days in a row on which every clause of a clean day held; 0 if none."""
+        held = frozenset(Clause).issubset
+        return {
+            w: max((len([*g]) for ok, g in groupby(week, held) if ok), default=0)
+            for w, week in self.weeks.items()
+        }
 
     def words(self) -> str:
         """One message, in plain English, for whoever must be told."""
@@ -224,6 +227,8 @@ class Night:
         broken = f" BROKEN: {'; '.join(self.broken)}." if self.broken else ""
         lapsed = "; ".join(f"{c.name} {n}" for c, n in self.lapsed().items() if n)
         clauses = f" Days a clause of a clean day failed: {lapsed}." if lapsed else ""
+        best = sorted(self.runs().items(), key=lambda r: -r[1])[:1]  #: the longest, first world
+        run = "".join(f" Longest clean run: {n} of {streak.NEEDED}, world {w}." for w, n in best)
         left = f" Left out until their first bar: {', '.join(self.left)}." if self.left else ""
         worse = f" RED BY NAME: {'; '.join(self.alarms)}." if self.alarms else ""
         worse += f" TOLD, NOT RED: {'; '.join(self.died)}." if self.died else ""
@@ -237,7 +242,7 @@ class Night:
             f"profit withheld. {self.trips} round trips made {self.profit} pounds after every "
             f"cost; holding the market made {self.market}.{idle} Census: {len(self.census)} "
             f"parts of the money path, {len(self.bare)} with no scenario.{bare}{broken}{left}"
-            f"{clauses}{worse}"
+            f"{clauses}{run}{worse}"
         )
 
 
@@ -302,19 +307,11 @@ def _gapped(life: _Life, on: date) -> bool:
     shares = book.positions(life.desk)  #: what is held, bought on the gap day or before it
     held = {f.symbol: f for f in book.fills(life.desk) if f.quantity > 0 and f.symbol in shares}
     lows = {x.symbol: b.low for x, bars in life.market.items() for b in bars if b.day == on}
-    gone = [
-        s
-        for s, f in held.items()
-        if s in lows
-        and _past_the_limit(
-            lines[s],
-            f.price,
-            min(f.quantity, shares[s]),
-            lows[s],
-            life.rates[lines[s].currency],
-            life.room,
-        )
-    ]
+    sized = {
+        s: (lines[s], f.price, min(f.quantity, shares[s])) for s, f in held.items() if s in lows
+    }
+    fx, room = life.rates, life.room
+    gone = [s for s, a in sized.items() if _past_the_limit(*a, lows[s], fx[a[0].currency], room)]
     life.promise("a gap down to the low leaves a stop's loss inside the gap limit", not gone)
     return bool(held)
 
