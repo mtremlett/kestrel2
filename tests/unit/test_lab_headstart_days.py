@@ -273,3 +273,14 @@ def test_the_research_lists_old_rows_are_replaced_so_many_a_run_and_the_next_run
     assert asked == ["AAA", "BBB", "CCC", "DDD", "EEE"], "a refused line is not asked again"
     assert all(source is Source.ARCHIVE for source in bars.by_day(path, research[0]).values())
     assert bars.by_day(path, spy)[day] is Source.DATABASE, "a traded line is left alone"
+
+
+def test_the_funds_the_ladder_judges_have_their_old_rows_replaced_before_the_rest_of_the_research_list(  # noqa: E501 - the check is named by the card
+) -> None:
+    from lab import universe
+
+    ranked = [line for line in headstart_days.order() if line not in LINES]
+    judged = [line for line in universe.BROADS if line not in LINES]
+    assert {line.symbol for line in judged} >= {"EWU", "DBC"}
+    assert ranked[: len(judged)] == judged, [line.symbol for line in ranked[: len(judged)]]
+    assert len(ranked) == len(set(ranked)), "each line is asked once"
