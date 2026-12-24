@@ -1909,8 +1909,8 @@ and nothing else beyond the standard library and `desk/`. Its ceiling rises from
       {id: grid-transfer-fits-on-held-lines; outcome: ag; evidence: his-2026-12-10, ladder-transfer-2026-12-09-run-4bce32e3, LAD-01; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_settings_are_tried_on_the_fit_lines_only_and_each_fit_is_scored_on_every_other_line}
 - [x] **The ladder hashes its code once per change, never once per run**
       {id: grid-code-version-once; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_code_version_reads_an_unchanged_file_once}
-- [x] **The chain's test goes through the real published door**
-      {id: grid-chain-real-door; files: tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_set_chains_into_its_variants_through_the_real_published_door}
+- [x] **The grid chain went on 24 December; each setting it tried, a step either side of the published one, is still ranged so**
+      {id: grid-chain-real-door; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_ranges_are_the_published_value_and_a_step_either_side}
 - [x] **The ladder's cell feeds a ratio row its ratio bars**
       {id: grid-ratio-rows; files: lab/cell.py, tests/unit/test_lab_cell.py; after: rungs-ratio-declared, rungs-epon-first; check: tests/unit/test_lab_cell.py::test_a_ratio_row_decides_on_its_ratio_and_trades_the_line}
 - [x] **The transfer rung judges behind a rule's reproductions**
@@ -1992,8 +1992,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
 - [x] **The trawl pass writes the board the ladder reads**
       {id: grid-trawl-writes-board; files: lab/trawl.py, tests/unit/test_lab_trawl.py; after: grid-trawl-surfaces}
 
-- [x] The chain turns every line of EPON's table into variants, not just the desk's 22, so one research line never stops
-      {id: grid-chain-research-lines; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_line_outside_the_desks_own_lines_is_chained_never_stops_the_set}
+- [x] **The grid chain went on 24 December; a ticker in both the research list and the trading lines is still the desk's own line**
+      {id: grid-chain-research-lines; files: lab/universe.py, tests/unit/test_lab_universe.py; check: tests/unit/test_lab_universe.py::test_a_ticker_that_is_also_a_trading_line_is_the_masters_own_line}
 - [x] A catalogue rule asked for twice is the same class, made once per text of the book, so each cell's `rulebook.rule`
       stops building about 23 new classes (speed-up, R-RUNGS-64): lab/rulebook.py:103 calls `_made(s)` (:90) for every
       catalogue-only row on every `rules()` call and `rule()` (:106) calls `rules()`; `rule('connors_double_7') is
@@ -2027,8 +2027,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-board-reads-batch-door; after: grid-batch-record-door; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **A pass that dies still leaves its line**
       {id: grid-tune-logs-failed-pass; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_that_raises_still_logs_its_line_and_its_error}
-- [x] **The chain's report counts its own variants**
-      {id: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_the_chain_report_counts_the_trials_its_variants_added}
+- [x] **The grid chain went on 24 December; a second plan sharing a set's register still counts the first's trials**
+      {id: grid-chain-counts-its-variants; files: lab/ladder.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_two_plans_sharing_a_register_count_each_others_trials_and_one_naming_none_is_unchanged}
 - [x] **The trawl takes only the rows the one daily door hands it**
       {id: grid-trawl-daily-door; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A journal names a cell's timeframe, so an hourly result is never a daily one** (BT-04 LAD-13)
@@ -2039,8 +2039,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-trawl-plans-once; files: lab/trawl.py, tests/unit/test_lab_trawl.py}
 - [x] **A worker loads the cell in a fraction of a second**
       {id: grid-rungs-one-walk; after: grid-cell-refuses-wrong-span; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_the_rungs_list_each_folder_once_and_read_each_file_once}
-- [x] **The chain takes only the rows the one daily door hands it**
-      {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_five_minute_row_is_never_chained}
+- [x] **The grid chain went on 24 December; a row the daily door does not name is still no daily row**
+      {id: grid-chain-daily-door; after: grid-chain-counts-its-variants; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_a_row_the_daily_door_does_not_name_is_no_daily_row}
 - [x] **A board refused for a pair written twice names that pair**
       {id: grid-board-names-twice; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The rulebook builds a row's rule by the row's own maker**
@@ -2075,8 +2075,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-tune-names-died; files: lab/tune.py, tests/unit/test_lab_tune.py; check: tests/unit/test_lab_tune.py::test_a_pass_log_names_each_item_whose_worker_died}
 - [x] **The rule book is read again only when its file changes, never on every ask**
       {id: grid-rulebook-book-stat-once; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; after: rungs-fast-peak-bounded; check: tests/unit/test_lab_rulebook.py::test_a_thousand_rule_asks_read_the_books_bytes_once_and_an_edit_again}
-- [x] **A chain cut off before its page is chained again, never read as done**
-      {id: grid-chain-done-mark-last; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_report_that_dies_before_its_page_leaves_the_set_to_chain_again}
+- [x] **The grid chain went on 24 December; a ladder's kept results are still left whole by a stop mid-rewrite**
+      {id: grid-chain-done-mark-last; files: lab/ladder_kept.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_superseded_lines_compact_to_one_per_cell_and_a_stop_mid_rewrite_leaves_the_file_whole}
 - [x] **The board never judges a cell kept under other code**
       {id: grid-board-current-code-only; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **A changed pinned dependency changes every cell's code version** (BT-04)
@@ -2089,8 +2089,8 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-batch-refusal-names-code; files: lab/batch.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_changed_code_is_refused_naming_both_versions_and_the_journal}
 - [x] **A kept result is never reused under another Python** (BT-04)
       {id: grid-code-python-version; files: lab/cell.py, tests/unit/test_lab_cell.py; check: tests/unit/test_lab_cell.py::test_another_python_changes_the_code_version}
-- [x] **A set's chain names the code that made it**
-      {id: grid-chain-names-code; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_names_the_code_that_made_it}
+- [x] **The grid chain went on 24 December; the transfer study still names the code and day that made it**
+      {id: grid-chain-names-code; files: lab/transfer.py, tests/unit/test_lab_transfer.py; check: tests/unit/test_lab_transfer.py::test_the_study_names_its_day_code_and_run_so_a_stale_one_is_seen}
 - [x] **The trawl's board names the code that made it**
       {id: grid-board-names-code; files: lab/trawl_board.py, tests/unit/test_lab_trawl_board.py}
 - [x] **The generic row of a rule the first rung cannot judge says so**
@@ -2117,12 +2117,12 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: grid-board-says-lucks-search; outcome: ag; evidence: his-2026-12-12; after: grid-search-shuffled; files: lab/trawl.py, lab/trawl_board.py, tests/unit/test_lab_trawl.py}
 - [x] **A cell can hold a short-term rule: the two intraday rules' names are known to it on an intraday span, and only there**
       {id: grid-cell-takes-intraday-names; outcome: ag; evidence: his-2026-12-12, LAD-01; files: lab/intraday_names.py, lab/cell.py, manifest/grid.toml, tests/unit/test_lab_intraday_names.py; check: tests/unit/test_lab_intraday_names.py::test_a_cell_takes_an_intraday_rules_name_on_an_intraday_span_and_only_there}
-- [x] **The chain widens only the rules their set did not fail**
-      {id: grid-chain-skips-failed-rules; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_rule_its_set_failed_is_given_no_variant_and_no_trial}
-- [x] **The chain keeps its results and heartbeat in files of its own and shares its set's one register**
-      {id: grid-chain-own-files; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; after: rungs-plan-names-its-register; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_variant_is_judged_on_the_sets_trials_plus_the_chains_and_the_sets_files_stand}
-- [x] **The chain refuses to start while its set's pass is running, naming the pass**
-      {id: grid-chain-refuses-a-live-pass; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/chain.py, tests/unit/test_lab_chain.py; check: tests/unit/test_lab_chain.py::test_a_chain_asked_beside_a_live_pass_is_refused_by_name}
+- [x] **The grid chain went on 24 December; a cell that fails the first rung still runs no later one**
+      {id: grid-chain-skips-failed-rules; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/ladder.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_that_fails_the_first_rung_runs_no_later_rung}
+- [x] **The grid chain went on 24 December; plans sharing one register still count each other's trials**
+      {id: grid-chain-own-files; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; after: rungs-plan-names-its-register; files: lab/ladder.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_two_plans_sharing_a_register_count_each_others_trials_and_one_naming_none_is_unchanged}
+- [x] **The grid chain went on 24 December; nothing now starts a second pass beside a set's own**
+      {id: grid-chain-refuses-a-live-pass; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; files: lab/rulebook.py, tests/unit/test_lab_rulebook.py; check: tests/unit/test_lab_rulebook.py::test_ranges_are_the_published_value_and_a_step_either_side}
 
 - [x] **A journal of finished cells is read a line at a time, so a pass over the held lines' 2.4 GB of journals never holds one whole beside its parsed rows**
       {id: grid-journal-read-by-line; outcome: ag; evidence: his-2026-12-13, ladder-epon-2026-12-11-worker-idle; files: lab/batch.py, lab/sweep.py, tests/unit/test_lab_batch.py; check: tests/unit/test_lab_batch.py::test_a_journal_is_resumed_and_counted_a_line_at_a_time_never_read_whole}

@@ -49,8 +49,8 @@ class Set:
     told: bool = True
 
 
-#: Every set by the word that names it, in the order the refusal lists them. `ladder.door` and
-#: `lab/chain.py` read EPON and VAR here.
+#: Every set by the word that names it, in the order the refusal lists them; `ladder.door` reads
+#: them here.
 SETS = {
     "": Set(EPON, ladder_set_epon.judge),
     "first": Set(ladder.FIRST, ladder_set_first.judge),

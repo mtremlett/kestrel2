@@ -3714,3 +3714,4 @@ Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_i
 ## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
 The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
+**24 Dec, `lab/chain.py` removed (RUNGS).** Its command went on 20 Dec; nothing but its own test called it, and the backtest engine (RB-739) needed the room. Its range tests moved to the rulebook's; its nine ticked boxes now say what still holds.
