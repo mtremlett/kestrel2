@@ -28,7 +28,7 @@ _ROWS = "with_bars empty refused silent bars archived unvouched rolled slowest_p
 ROW_KEYS = _ROWS.split()
 FULL_SECONDS, GENTLE_SECONDS, GENTLE_MOST = 20 * 60, 5 * 60, 5  #: a batch's time; small: asks open
 PAGES_PER_MINUTE = 60  #: answered with every ask open: 52 to 83, measured 9 to 13 Dec
-SLOW, QUIET_DAYS, SLACK = 2.0, 7, 120  #: seconds a write may hold the writer; days a line rests
+SLOW, QUIET_DAYS, SLACK, BLIND = 2.0, 7, 120, 3  #: write seconds; rest days; pages unanswered
 FILL_ROOT = "store-fill"  #: under the desk's root: one folder of kept listings for each venue
 NONE_GIVEN = "the broker answered with no bar"
 UNVOUCHED = "outside their day's daily bar as held, or a day with none"
@@ -149,8 +149,7 @@ def owed(
 def _in_turns(out: list[tuple[tuple[int, int, int, str], Want]]) -> list[Want]:
     """Inside a tier each timeframe asked has a turn before any has a second: a 1m never waits
     behind every line's 30m (22 Dec: AAL's 1m, 2m, 10m ten days behind)."""
-    turns: dict[tuple[int, str], int] = {}
-    ranked = []
+    turns, ranked = dict[tuple[int, str], int](), list[tuple[tuple[Any, ...], Want]]()
     for (tier, *rest), want in sorted(out, key=lambda x: x[0]):
         turns[tier, want.frame] = turn = turns.get((tier, want.frame), -1) + 1
         ranked.append(((tier, turn, *rest), want))
@@ -204,8 +203,7 @@ def say(seen: Seen, given: Given, left: int) -> str:
 
 def chosen(todo: Sequence[Want], pages: Callable[[Want], int], size: int) -> list[Want]:
     """The first wants whose pages fit, one venue a symbol; a first one over the size, alone."""
-    taken: list[Want] = []
-    total, owner = 0, dict[str, Line]()
+    taken, total, owner = list[Want](), 0, dict[str, Line]()
     for want in todo:
         if owner.setdefault(want.line.symbol, want.line) == want.line:
             total += pages(want)
@@ -351,6 +349,8 @@ class Batch:
                 keep = history_write.keeper(self.home / bars.LIVE, self.units)
                 self.put(page, got, self.units[line.symbol], keep, (page.since, page.until), "bars")
         self.row[kind] += 1
+        if self.row["silent"] == BLIND == sum(self.row[k] for k in ROW_KEYS[:4]):  # none answered
+            self.ended.append(f"the broker is BLIND: {BLIND} pages left unanswered, none answered")
         t["done"] += kind != "silent"
         t["bars"] += kind == "with_bars"
         t["why"] = why or t["why"]
