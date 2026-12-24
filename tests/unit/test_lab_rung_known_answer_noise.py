@@ -93,7 +93,7 @@ def test_noise_through_the_whole_ladder_goes_forward_at_most_two_in_a_hundred(
 
 def _edge(seed: int, t: int) -> tuple[Bar, ...]:
     """The kit's paid line with its gain set for a true t at the desk's rates as they stand."""
-    rates = float(orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE)
+    rates = float(2 * orders_parts.US_RATE)
     return _paid(seed, (t - FREE + PER_RATE * rates) / PER_GAIN, HOLD)
 
 

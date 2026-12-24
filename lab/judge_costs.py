@@ -7,7 +7,7 @@ another card's."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
@@ -42,15 +42,9 @@ def read(
     how: judge_book.How | None = None,
 ) -> Read:
     """The book of `weights`, traded as `how` says, at `costs` and again at twice every one."""
-    twice = replace(
-        costs,
-        commission_bp=2 * costs.commission_bp,
-        minimum=2 * costs.minimum,
-        half_spread_bp=2 * costs.half_spread_bp,
-    )
     single, double = (
         _gain(judge_book.run(closes, weights, capital, c, rates, open_, splits, how), capital)
-        for c in (costs, twice)
+        for c in (costs, costs.twice())
     )
     if single <= 0:
         return Read(single, double, 0.0)

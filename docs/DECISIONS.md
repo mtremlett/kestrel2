@@ -3320,9 +3320,9 @@ The noise kit's planted t follows the same line and the desk's rates: the first 
 Check: tests/unit/test_lab_rung_known_answer.py::test_the_known_answers_hold_at_doubled_cost_rates
 
 ## 2026-12-05 - The cost model rises to the measured paper cost (MONEY lane, money-cost-not-below-measured)
-His standing words (13 Nov, "always go with recommended") and canon B4 (no result without its costs). The paper ledger measured 0.2721% a fill against a model charging 0.1340% (3 Dec entry above). Options: (a) raise the rates so the model is never below the measure; (b) wait for the per-fill-moment measure; (c) leave. Chosen (a), as the plan's box and O231 (3) order: HALF_SPREAD 0.11% and SLIPPAGE 0.11% (from 0.05% each), so the same fills are charged 0.1340% x 2.2 = 0.2948%, above 0.2721%. The stop's three times slip, the leverage factor and the fee schedule are unchanged. Effect: every leg of a backtest, the ladder and the golden run costs more; the golden run is re-pinned below. Never a loosening: a cost went up.
+His standing words (13 Nov, "always go with recommended") and canon B4. The paper ledger measured 0.2721% a fill, against the day's close, where the model charged 0.1340% (3 Dec): HALF_SPREAD 0.11% and SLIPPAGE 0.11% (from 0.05% each). A stop's three times slip, the leverage factor and the fees are unchanged. Plain lines: see 24 Dec.
 Check: tests/unit/test_orders.py::test_the_cost_model_is_never_below_the_measured_paper_cost
-Golden run re-pinned (canon B5, the desk approves, his 22 Nov): same 30 fills and 15 round trips, the run's profit 294.30 to 212.42 pounds, its costs 168.08 to 249.97; the market yardstick 783.73 unchanged. Why: each leg now pays 0.22% of its value times the line's leverage in spread and slippage instead of 0.10%, so the same trades keep 82 pounds less. The fixture's figure, never evidence of an edge.
+Golden run re-pinned (canon B5): the same trades, profit 294.30 to 212.42 pounds, costs 168.08 to 249.97.
 
 ## 2026-12-05 - A calibrated world is judged at the rates its figures were worked at (rungs-tests-follow-rates)
 Chat 504 (5 Dec 10:0x) gave #3334, the cost model's pull request, this box too, as one writer: at the measured 0.11% a side three tests in its files stayed red, each a world whose figures were pinned at 0.05%: the ladder's golden verdict on the fixture book (two tests, dozens of figures from one world) and the market rung's borderline pair (t's of 1.97 to 2.05 either side of the bar of 2). Options: (a) re-pin them at 0.11%: refused, the next rate change breaks them again and nothing says why (pattern 14); (b) derive each figure from the rates: no formula carries a whole ladder verdict, and the pair's 0.03 window is narrower than any fit (rungs-paid-edge-any-cost's line fitted to 0.08); (c) as POT already is (`calibrated_pot`), judge such a world at the rate it was worked at: `test_lab_ladder.CALIBRATED_RATE`, 0.05%, set by the `calibrated_rates` fixture in the one place the orders read it. **(c).** A pinned verdict exists to show a drift in the JUDGE, which it still does; the desk's own rates are held by the tests that run at them and at twice them. No figure is loosened or re-pinned.
@@ -3702,7 +3702,7 @@ The ride's standing band, 0 to 2, is his of 22 Dec, above.
 Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_often_as_the_frozen_bands_say_at_each_size
 
 ## 2026-12-22 - One cost table for the ladder and the desk (RB-573)
-0.28% a leg, 56.00 on a 10,000 pound round trip where the ladder had charged 20.00.
+0.28% a leg (24 Dec: by type of line).
 Check: tests/unit/test_lab_judge_book.py::test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk
 
 ## 2026-12-22 - What is left after the market must be worth having, and be more than its own funds (RB-506)
@@ -3728,3 +3728,7 @@ Check: tests/unit/test_lab_judge_rung_market.py::test_one_joint_take_off_refuses
 Chat seat #1019, a tightening: O742's "stop asking" did not cover his 20% fall limit, so a book whose crash is untested, or that has none in its history, stays at paper.
 Check: tests/unit/test_lab_judge_final.py::test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_untested_crash_is_never_a_pass
 
+## 2026-12-24 - One cost table by type of line, read by the judge and the order model (M4)
+Operator approved 0.20% a leg to start for a plain London fund, US share or fund: the fees and 0.07% (US 0.085%) each to half spread and slippage. A geared line keeps 0.11% each times its leverage, a UK share 0.11%. None under its measured fills (TSLA, AMD, 3LGO dearer; MSTR by its quotes). A pound line pays no conversion, a London dollar line 0.03%. Marks and limits stand, but lower charges make the loss halts and the THIN message come slightly later. The costs rung's plants are set again (7.2, 3.95).
+Golden run re-pinned (canon B5): the same 68 fills, 42 trips, profit 1,217.04 to 1,309.92, costs 394.21 to 301.31.
+Check: tests/unit/test_lab_judge_book.py::test_each_type_of_line_is_charged_in_the_book_as_the_desk_charges_it

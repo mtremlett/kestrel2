@@ -30,9 +30,7 @@ EIGHT = [line for line in LINES if line.symbol in LONDON and line.venue == "LSE"
 def _trip(sale: float) -> float:
     """A trade's spread and slippage, its sale slipping `sale` times over, as a share of its
     value at the desk's own rates, read now, never copied."""
-    return float(2 * orders_parts.HALF_SPREAD + orders_parts.SLIPPAGE) + sale * float(
-        orders_parts.SLIPPAGE
-    )
+    return float(orders_parts.PLAIN_RATE) * (3 + sale)
 
 
 def _fees() -> float:

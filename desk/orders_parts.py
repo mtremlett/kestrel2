@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from desk.lines import Line
+
 
 @dataclass(frozen=True)
 class _Fee:
@@ -50,24 +52,17 @@ _VENUE = {
 FEES = {
     ("LSE", "GBP"): _Fee(*_LSE, Decimal(1), None, *(Decimal(0),) * 3, **_VENUE),
     ("LSE", "USD"): _Fee(*_LSE, Decimal("1.70"), None, *(Decimal(0),) * 3, Decimal(39), **_VENUE),
-    ("US", "USD"): _Fee(
-        Decimal("0.005"),
-        Decimal(0),
-        Decimal(1),
-        Decimal("0.01"),
-        Decimal("0.0000206"),
-        Decimal("0.000195"),
-        Decimal("9.79"),
-    ),
+    ("US", "USD"): _Fee(*map(Decimal, "0.005 0 1 0.01 0.0000206 0.000195 9.79".split())),
 }
 CONVERSION = Decimal("0.0003")
-#: Set above the paper ledger's measured cost (docs/DECISIONS.md, 5 Dec):
-#: each leg loses 0.11% of its value to half the spread
-#: and as much again to slippage, both times the line's leverage, since a line that moves
-#: that many times its market is quoted that much wider. A stop sells into a falling
-#: market, so its sale slips STOP_SLIPS times as far.
+#: ONE COST TABLE BY TYPE OF LINE, read by the order model and the judge (M4; `assumed`). Each
+#: leg of a geared line (times its leverage) or UK share loses 0.11% to each of these two:
 HALF_SPREAD = SLIPPAGE = Decimal("0.0011")
-STOP_SLIPS = 3
+STOP_SLIPS = 3  #: a stop sells into a falling market, so its sale slips this many times as far
+PLAIN_RATE = Decimal("0.0007")  #: each, a plain London fund: with the fees a pound leg costs 0.20%
+US_RATE = Decimal("0.00085")  #: each, a US share or fund: 0.20% with the change of money, or more
+#: never charged less, each: what their paper fills cost (24 Dec), or MSTR's quotes since 2021
+READ_COST = {"MSTR": "0.0011", "TSLA": "0.0011", "AMD": "0.00125", "3LGO": "0.0037"}
 #: Each line's half spread as IBKR quoted it (his Sat 12 Dec, docs/DECISIONS.md "an intraday trade
 #: pays its line's own quoted spread"): the dearer of the widest week and the first half hours of
 #: thirteen weeks from 2021 to 2026, read 12 Dec 2026. Charged by `orders.charges(quoted=True)`.
@@ -80,3 +75,11 @@ QUOTED = {
     "AMD": Decimal("0.000449"),
     "ISF": Decimal("0.000484"),
 }
+
+
+def assumed(line: Line) -> tuple[Decimal, Decimal]:
+    """The half spread and the slippage a leg of this type of line loses, as parts of its value."""
+    least = Decimal(READ_COST.get(line.symbol, "0"))
+    if line.factor == 1 and not line.uk_tax:
+        return (max(US_RATE if line.venue == "US" else PLAIN_RATE, least),) * 2
+    return max(HALF_SPREAD * line.leverage, least), max(SLIPPAGE * line.leverage, least)
