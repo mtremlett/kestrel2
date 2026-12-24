@@ -195,7 +195,36 @@ def test_a_cards_own_fill_and_fixed_sum_are_booked_as_the_judge_books_them(
     want = [[int(d), int(n), int(moved[d, n])] for d, n in zip(*moved.nonzero(), strict=True)]
     assert got["trades"] == want and want
     ran = _counted(monkeypatch)  #: one volume, never priced, still makes the kept result stale
+    judge_backtest.run([name], lambda: store, tmp_path / "out")
+    assert not ran, "unchanged, the card's kept result is handed back"
     bars = store.held["SPY" + TAG]
     bars[-1] = replace(bars[-1], volume=bars[-1].volume + 1)
     judge_backtest.run([name], lambda: store, tmp_path / "out")
     assert ran == [name]
+
+
+@pytest.mark.usefixtures("cards")
+def test_a_refusal_is_never_kept(tmp_path: Path) -> None:
+    """A card refused before it is frozen is backtested once it is: its row and freeze state are
+    neither code nor bars in this made-up folder."""
+    store, out = Store(), tmp_path / "out"
+    row = (tmp_path / "g2.toml").read_text("utf-8")
+    (tmp_path / "g9.toml").write_text(row, "utf-8")  #: written, not yet frozen
+    first = judge_backtest.run(["g9"], lambda: store, out)["g9"]
+    assert "NOT CONFIRMED" in first["refused"] or "NOT FROZEN" in first["refused"]
+    assert not list(out.iterdir()), "a refusal is kept nowhere"
+    _write(tmp_path, "g9", fund="SPY", fill="next_open")
+    assert judge_backtest.run(["g9"], lambda: store, out)["g9"]["trades"]
+
+
+@pytest.mark.usefixtures("cards")
+def test_a_kept_cards_result_is_run_again_when_its_row_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, out = Store(), tmp_path / "out"
+    kept = judge_backtest.run(["g2"], lambda: store, out)["g2"]
+    ran = _counted(monkeypatch)
+    assert judge_backtest.run(["g2"], lambda: store, out)["g2"] == kept and not ran
+    _write(tmp_path, "g2", fund="SPY", fill="next_close")  #: the same bars, another fill
+    changed = judge_backtest.run(["g2"], lambda: store, out)["g2"]
+    assert ran == ["g2"] and changed["equity"] != kept["equity"]

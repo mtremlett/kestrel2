@@ -1,9 +1,12 @@
 """judge_backtest - every strategy of the library run once through the judge's own book, resumably.
 
 No second engine: each name is prepared by the board's own command (its prices, checks, decisions
-and how it trades) and booked by `Holdings.book`; the rungs are never asked. One name is one file
-under `out`, kept as it finishes with the marks of the code and of every line of prices it read; a
-file whose marks no longer hold is run again, never mixed in."""
+and how it trades) and booked by `Holdings.book`; the rungs are never asked. One account is one
+file under `out`, kept as it finishes with the marks of all it turns on: the code (with Python and
+numpy), every line of prices read, and a card's own files (`_own_mark`); one whose marks no longer
+hold is run again, never mixed in. A refusal is never kept: it can turn on the day and on a card's
+state. No other input counts: KESTREL2_DATA only names the folder, and no count, try or answer
+kept by the judge is read."""
 
 from __future__ import annotations
 
@@ -11,6 +14,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import sys
 import time
 from collections.abc import Callable, Generator, Sequence
@@ -26,8 +30,21 @@ import numpy as np
 
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import batch, card_board, history_bars, judge, judge_book, judge_job, search_door, universe
+from lab import (
+    batch,
+    card_board,
+    card_freeze,
+    card_rows,
+    history_bars,
+    judge,
+    judge_book,
+    judge_job,
+    search_door,
+    universe,
+)
 from lab import judge_board as jb
+from lab.bills import RATE_LINE
+from lab.card_anchors import DATE_LISTS
 from lab.judge_holdings import Holdings
 from lab.verdict_parts import _keep
 
@@ -47,7 +64,8 @@ def library() -> tuple[str, ...]:
 def code_mark() -> str:
     """A digest of every file of `lab` and `desk`, the number library and the book's settings."""
     root = Path(__file__).parent.parent
-    told = hashlib.sha256(f"{np.__version__} {judge.CAPITAL} {judge_book.Costs()}".encode())
+    made = f"{platform.python_version()} {np.__version__} {judge.CAPITAL} {judge_book.Costs()}"
+    told = hashlib.sha256(made.encode())
     for path in sorted((*root.glob("lab/**/*"), *root.glob("desk/**/*"))):
         if path.is_file() and "__pycache__" not in path.parts:
             name = path.relative_to(root).as_posix().encode()
@@ -100,7 +118,7 @@ def one(name: str, door: Read) -> Result:
     except jb.Refused as why:
         return {"refused": str(why)}
     if not got:
-        return {"refused": rows[0]}
+        return {"refused": " ".join(rows)}
     holdings = got[0]
     book = holdings.book(judge.CAPITAL, judge_book.Costs())
     held = np.array(book.held, dtype=np.int64)
@@ -121,21 +139,31 @@ def _piece(out: Path, name: str) -> Path:
     return out / f"{hashlib.sha256(name.encode()).hexdigest()[:24]}.json"
 
 
+def _own_mark(name: str) -> str:
+    """A digest of the files a card's own answer reads: its row, the frozen rows, the date lists."""
+    if name not in card_board.names():
+        return ""
+    row = card_rows.CARDS / f"{name}.toml"
+    files = (row, card_freeze.FROZEN_ROWS, *sorted(DATE_LISTS.glob("*.toml")))
+    told = b"\0".join(path.read_bytes() for path in files)  # bounded: one row and short lists
+    return hashlib.sha256(told).hexdigest()
+
+
 def _listed(symbol: str, venue: str) -> Line | None:
-    """The listed line, or its dividends-in twin, that a kept result names."""
-    for line in universe.UNIVERSE:
+    """The listed line, its dividends-in twin, or the short rate, that a kept result names."""
+    for line in (*universe.UNIVERSE, RATE_LINE):
         if (line.symbol, line.venue) == (symbol.removesuffix(TAG), venue):
             return replace(line, symbol=symbol)
     return None
 
 
 def _kept(out: Path, name: str, code: str, door: Read) -> Result | None:
-    """The name's finished result, only while its code and every line it read are unchanged."""
+    """The name's finished account, only while all it turns on (the module's marks) is unchanged."""
     path = _piece(out, name)
     if not path.exists():
         return None
     piece = json.loads(path.read_text(encoding="utf-8"))  # bounded: one strategy's account
-    if piece["name"] != name or piece["code"] != code:
+    if (piece["name"], piece["code"], piece["own"]) != (name, code, _own_mark(name)):
         return None
     for symbol, venue, traded, mark in piece["read"]:
         line = _listed(symbol, venue)
@@ -145,13 +173,16 @@ def _kept(out: Path, name: str, code: str, door: Read) -> Result | None:
 
 
 def _make(out: Path, name: str, code: str, door: Read) -> tuple[Result, float]:
-    """Run one name and write its file whole or not at all."""
-    door.asked, started = {}, time.monotonic()
+    """Run one name; an account's file is written whole or not at all, a refusal's never."""
+    door.asked, started, own = {}, time.monotonic(), _own_mark(name)
     result = one(name, door)
     seconds = time.monotonic() - started
     read = [(line.symbol, line.venue, traded, mark) for (line, traded), mark in door.asked.items()]
-    piece = {"name": name, "code": code, "read": read, "seconds": seconds, "result": result}
-    _keep(_piece(out, name), json.dumps(piece))
+    piece = {"name": name, "code": code, "own": own, "read": read, "seconds": seconds}
+    if "refused" in result:
+        _piece(out, name).unlink(missing_ok=True)
+    else:
+        _keep(_piece(out, name), json.dumps(piece | {"result": result}))
     return result, seconds
 
 
