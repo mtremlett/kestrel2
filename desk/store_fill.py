@@ -358,6 +358,16 @@ class Batch:
         new = [b for b in got if b.start.date() >= page.since]
         self.put(page, new, 1, keep, (page.since, (self.now + timedelta(1)).date()), "archived")
 
+    def sight(self) -> None:
+        """BLIND ends the batch at three pages unanswered, none answered, and is kept in the notes:
+        the next batch ends at its first unanswered page; an answered page forgets it."""
+        if any(self.row[k] for k in ROW_KEYS[:3]):  # answered: the last pass's blindness is over
+            self.notes.pop("blind", None)
+        elif self.row["silent"] == (most := 1 if "blind" in self.notes else BLIND):
+            again = "still " * (most == 1)  # a pass after a blind one asks one page first
+            self.ended.append(f"the broker is {again}BLIND: {most} pages unanswered, none answered")
+            self.notes["blind"] = {"on": self.now.isoformat()}
+
     def answer(self, page: Page, got: Got) -> None:
         """One page's answer counted and written; a cell all answered rests if it had no bar."""
         cell, line = page.cell, page.cell.line
@@ -371,8 +381,7 @@ class Batch:
                 keep = history_write.keeper(self.home / bars.LIVE, self.units)
                 self.put(page, got, self.units[line.symbol], keep, (page.since, page.until), "bars")
         self.row[kind] += 1
-        if self.row["silent"] == BLIND == sum(self.row[k] for k in ROW_KEYS[:4]):  # none answered
-            self.ended.append(f"the broker is BLIND: {BLIND} pages left unanswered, none answered")
+        self.sight()
         t["done"] += kind != "silent"
         t["bars"] += kind == "with_bars"
         t["why"] = why or t["why"]
