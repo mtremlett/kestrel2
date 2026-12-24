@@ -19,9 +19,11 @@ from desk.orders_parts import BROKER as BROKER
 from desk.orders_parts import CONVERSION as CONVERSION
 from desk.orders_parts import FEES as FEES
 from desk.orders_parts import HALF_SPREAD as HALF_SPREAD
+from desk.orders_parts import PLAIN as PLAIN
 from desk.orders_parts import QUOTED as QUOTED
 from desk.orders_parts import SLIPPAGE as SLIPPAGE
 from desk.orders_parts import STOP_SLIPS as STOP_SLIPS
+from desk.orders_parts import WIDE as WIDE
 from desk.orders_parts import _Fee
 from desk.orders_parts2 import Refused as Refused
 from desk.orders_parts2 import _apart, _within_limits, _within_underlying, daily_moves
@@ -210,6 +212,15 @@ def leg_of(order_id: str, shares: int) -> Leg:
     return Leg.STOP if order_id.endswith("-stop") else Leg.SALE
 
 
+def assumed(line: Line) -> tuple[Decimal, Decimal]:
+    """The half spread and the slippage a leg of this type of line is assumed to lose, as parts of
+    its value: PLAIN each, but the dearer rate times its leverage for a geared or inverse line, a
+    UK share (it pays UK tax) and a line of WIDE."""
+    if line.factor == 1 and not line.uk_tax and line.symbol not in WIDE:
+        return PLAIN, PLAIN
+    return HALF_SPREAD * line.leverage, SLIPPAGE * line.leverage
+
+
 def charges(
     line: Line,
     leg: Leg,
@@ -221,7 +232,7 @@ def charges(
 ) -> Charges:
     """THE ONE COST MODEL: every cost of one leg of shares at a price, in pounds at fx. The
     broker's commission, with the regulators' fees on a sale; the spread and the slippage
-    assumed (quoted: the line's own quoted half spread and as much again, a line without one
+    assumed for its type (quoted: the line's own quoted half spread and as much again, a line without one
     refused by name); the conversion of the money moved, on a line not in pounds; and the UK tax the
     line states, on a purchase. fees: the broker's schedule, today's (FEES) when None."""
     if shares <= 0:
@@ -246,7 +257,7 @@ def charges(
             raise ValueError(f"{line.symbol}: no quoted spread to charge an intraday trade")
         half = slip = QUOTED[line.symbol]  #: the share's own quote: no leverage on top
     else:
-        half, slip = HALF_SPREAD * line.leverage, SLIPPAGE * line.leverage
+        half, slip = assumed(line)
     slips = slip * (STOP_SLIPS if leg is Leg.STOP else 1)
     return Charges(
         commission * fx + venue,

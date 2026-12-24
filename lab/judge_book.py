@@ -14,7 +14,7 @@ trades: at the open and not the close, and in fixed sums; unsaid, all is as abov
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import repeat
 from math import ceil
@@ -24,7 +24,8 @@ from typing import Any, NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from desk.orders import CONVERSION, FEES, HALF_SPREAD, SLIPPAGE
+from desk.lines import Line
+from desk.orders import CONVERSION, FEES, assumed
 
 FULL = 10_000  #: whole account, in basis points of the account
 TAKEN = 9_000  #: what `take` invests, a tenth left for costs
@@ -33,21 +34,23 @@ A_QUARTER = 4  #: or a quarter of what is asked of it, the less (Swedroe's 5/25 
 PPM = 1_000_000  #: a rate of 1_000_000 is one pound a unit: pence = price * rate // PPM
 
 
-def table(currency: str) -> tuple[int, int, int]:
-    """The desk's one cost table for a plain London line quoted in pounds or in dollars, as
-    `Costs` takes it, each part rounded up, so a trade here is never cheaper than there: the
-    commission with the exchange's fee (and the change of dollars), the least of it with the
-    clearing (dollars read as pounds, dearer than the truth), and the half spread and slippage."""
-    fee = FEES[("LSE", currency)]
-    turned = CONVERSION if currency != "GBP" else 0
+def table(line: Line) -> tuple[int, int, int]:
+    """The desk's one cost table for this type of London line, as `Costs` takes it, each part
+    rounded up, so a trade here is never cheaper than there: the commission with the exchange's
+    fee (and the change of dollars), the least of it with the clearing (dollars read as pounds,
+    dearer than the truth), and the half spread and slippage. A fee a share or a tax is refused."""
+    fee = FEES[(line.venue, line.currency)]
+    if fee.per_share or line.uk_tax:
+        raise ValueError(f"{line.symbol}: a fee a share or a UK tax is no part of a trade's value")
+    turned = CONVERSION if line.currency != "GBP" else 0
     return (
         ceil((fee.of_value + fee.market + turned) * FULL),
         ceil((fee.minimum + fee.market_least + fee.clearing) * 100),
-        ceil((HALF_SPREAD + SLIPPAGE) * FULL),
+        ceil(sum(assumed(line)) * FULL),
     )
 
 
-POUNDS = table("GBP")
+POUNDS = table(Line("PLAIN", "LSE", "GBP", 1))
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,40 @@ class Costs:
         if commission < self.minimum:
             commission = self.minimum
         return commission + (traded * self.half_spread_bp + FULL // 2) // FULL
+
+    def fees(self, trade: list[int]) -> int:
+        """The pence charged for a day's trades, a line each."""
+        return sum(map(self.of, map(abs, filter(None, trade))))
+
+    def twice(self) -> Costs:
+        """Every cost doubled."""
+        return replace(
+            self,
+            commission_bp=2 * self.commission_bp,
+            minimum=2 * self.minimum,
+            half_spread_bp=2 * self.half_spread_bp,
+        )
+
+
+@dataclass(frozen=True)
+class Each(Costs):
+    """Each line its own costs; its own three are the dearest, what money is kept back by."""
+
+    lines: tuple[Costs, ...] = ()
+
+    def fees(self, trade: list[int]) -> int:
+        """The pence charged for a day's trades, each at its line's costs."""
+        return sum(c.of(abs(t)) for c, t in zip(self.lines, trade, strict=True) if t)
+
+    def twice(self) -> Costs:
+        """Every line's every cost doubled."""
+        return each([c.twice() for c in self.lines])
+
+
+def each(lines: Sequence[Costs]) -> Each:
+    """The costs of a book of these lines, in its order."""
+    parts = [(c.commission_bp, c.minimum, c.half_spread_bp) for c in lines]
+    return Each(*map(max, zip(*parts, strict=True)), tuple(lines))
 
 
 @dataclass(frozen=True)
@@ -296,7 +333,7 @@ def run(
             else _targets(worth, row, shares, kept, costs)
         ):
             trade = list(map(mul, map(sub, target, shares), row.pence))
-            fees = sum(map(costs.of, map(abs, filter(None, trade))))
+            fees = costs.fees(trade)
             if sum(trade) + fees <= cash:
                 break
         cash -= sum(trade) + fees

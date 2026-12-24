@@ -20,7 +20,7 @@ from desk.venues import sessions
 from lab import history_bars, judge_costs, judge_kept
 from lab import judge_board as jb
 from lab import judge_traded as jt
-from lab.judge_book import FULL, Costs
+from lab.judge_book import FULL, table
 from lab.judge_strategies import KINDS, THE_FOUR, Grid
 from lab.search_door import names
 
@@ -175,7 +175,7 @@ def test_a_gain_the_least_commission_eats_at_the_rungs_tenth_size_gets_no_ticket
     assert f"doubled costs {got.doubled:.2%}" in got.words()
     with pytest.raises(ValueError, match=f"{name}: no paper ticket"):
         jt.bought(name, WHOLE, door, rates)
-    monkeypatch.setattr(jt, "LONDON_COSTS", replace(jt.LONDON_COSTS, minimum=0))
+    monkeypatch.setattr(jt, "table", lambda line: (table(line)[0], 0, table(line)[2]))
     free = jt.read(name, door, rates)
     assert isinstance(free, jt.Traded) and free.clears
 
@@ -197,18 +197,16 @@ def test_every_printed_figure_is_the_one_worked_by_hand(monkeypatch: pytest.Monk
 
     got = jt.read(HOLDS, door, rates)
     assert isinstance(got, jt.Traded)
-    schedule = Costs(commission_bp=9, minimum=187, half_spread_bp=22)
-    assert (
-        schedule == jt.LONDON_COSTS
-    )  #: 0.05% + 0.0045% + 0.03%, up; 1.70 + 0.11 + 0.06; 2 x 0.11%
+    assert table(jt.london()[0]) == (6, 117, 14)  #: 0.05% + 0.0045%, up; 1 + 0.11 + 0.06; 2 x 0.07%
+    assert table(jt.london()[2]) == (9, 187, 14)  #: a line in dollars: the 0.03% change as well
     assert (got.first, got.last) == (vusa[0].day, vusa[-1].day) == (LISTED, LAST)
-    assert got.dollars == close(yearly(vti, 0.0010))  #: the board's 0.05% and 0.05%
-    assert got.pounds == close(yearly(vusa, 0.0031))  #: London's 0.09% and 0.22%
-    assert got.doubled == close(yearly(vusa, 0.0062)) and got.doubled < got.pounds
+    assert got.dollars == close(yearly(vti, 0.0020))  #: the board's 0.06% and 0.14%
+    assert got.pounds == close(yearly(vusa, 0.0020))  #: a pound line's 0.06% and 0.14%
+    assert got.doubled == close(yearly(vusa, 0.0040)) and got.doubled < got.pounds
     move = float(rates[LAST] / rates[LISTED]) ** (252 / len(vusa)) - 1
     assert got.currency == pytest.approx(move, abs=1e-12)
 
-    monkeypatch.setattr(jt, "LONDON_COSTS", Costs(0, 0, 0))
+    monkeypatch.setattr(jt, "table", lambda line: (0, 0, 0))
     free = jt.read(HOLDS, door, rates)
     assert isinstance(free, jt.Traded)
     assert free.doubled == free.pounds == pytest.approx(yearly(vusa, 0), abs=1e-5)

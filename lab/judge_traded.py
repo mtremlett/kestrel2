@@ -3,7 +3,7 @@
 The board judges US funds in dollars; a UK account holds the London fund of each kind
 (`universe_parts.BROAD`). Here the board's own decisions, made on the US funds, are traded on those
 lines at the London close: a line quoted in dollars turned into pounds once, by the ladder's one
-rate, each trade charged the dearest London line's costs on the desk's one schedule. The figure
+rate, each trade charged its own type of line's costs in the desk's one table. The figure
 stands beside the dollar one over the same days, and `bought` gives a paper ticket its lines and
 prices from this figure alone.
 
@@ -17,7 +17,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
-from math import ceil
 
 import numpy as np
 from numpy.typing import NDArray
@@ -27,7 +26,7 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import card_board, judge, judge_catalogue, judge_costs, judge_rung_costs, universe
 from lab import judge_board as jb
-from lab.judge_book import FULL, PPM, Costs
+from lab.judge_book import PPM, Costs, each, table
 from lab.judge_strategies import THE_FOUR, Grid
 from lab.judge_years import LAST_YEARS
 from lab.search_door import decided as frozen_rule
@@ -39,15 +38,6 @@ Door = Callable[[Line], Sequence[Bar]]
 Rates = Mapping[date, Decimal]  #: pounds per dollar, a day
 ENOUGH = int(LAST_YEARS * YEAR)  #: the sessions a line must hold: the years the years rung reads
 FINE = 100  #: the book is kept in hundredths of a penny, so a line of 3 pounds is not rounded off
-_DOLLAR = orders.FEES[("LSE", "USD")]
-#: a London trade's costs, every line charged as the dearest is: one quoted in dollars, with the
-#: exchange's and clearing fees and the change of currency. Its least commission, 1.70 dollars, is
-#: read as 1.70 pounds on purpose: dearer than the truth, never cheaper
-LONDON_COSTS = Costs(
-    commission_bp=ceil((_DOLLAR.of_value + _DOLLAR.market + orders.CONVERSION) * FULL),
-    minimum=ceil((_DOLLAR.minimum + _DOLLAR.market_least + _DOLLAR.clearing) * 100),
-    half_spread_bp=ceil((orders.HALF_SPREAD + orders.SLIPPAGE) * FULL),
-)
 
 
 class _Lacks(ValueError):
@@ -161,7 +151,8 @@ def in_pounds(
                 raise _Lacks(f"{line.symbol} has no pound rate on {lost}")
             rate[:, n] = [round(rates[day] * PPM) for day in days]
     capital = judge.CAPITAL * FINE
-    return judge_costs.read(closes, asks, capital, _fine(LONDON_COSTS), rate, closes > 0)
+    costs = each([_fine(Costs(*table(line))) for line in lines])
+    return judge_costs.read(closes, asks, capital, costs, rate, closes > 0)
 
 
 def _in_dollars(us: Sequence[date], closes: Grid, decided: Grid, first: date, last: date) -> float:

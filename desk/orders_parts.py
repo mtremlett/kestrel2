@@ -61,13 +61,20 @@ FEES = {
     ),
 }
 CONVERSION = Decimal("0.0003")
-#: Set above the paper ledger's measured cost (docs/DECISIONS.md, 5 Dec):
-#: each leg loses 0.11% of its value to half the spread
+#: ONE COST TABLE BY TYPE OF LINE, read by the order model and the judge (M4; `orders.assumed`).
+#: A leveraged line, a UK share and a line of WIDE, set above the paper ledger's measured cost
+#: (docs/DECISIONS.md, 5 Dec): each leg loses 0.11% of its value to half the spread
 #: and as much again to slippage, both times the line's leverage, since a line that moves
 #: that many times its market is quoted that much wider. A stop sells into a falling
 #: market, so its sale slips STOP_SLIPS times as far.
 HALF_SPREAD = SLIPPAGE = Decimal("0.0011")
 STOP_SLIPS = 3
+#: A plain London fund, a US share or fund (docs/DECISIONS.md, 24 Dec): half the spread, and as much
+#: again to slippage, so that with the broker's fees a pound line's leg costs 0.20%.
+PLAIN = Decimal("0.0007")
+#: Plain lines whose own spread was read wider than PLAIN (MSTR: 0.1063%, the middle of thirteen
+#: weeks from 2021 to 2026): never charged under what the desk may pay.
+WIDE = frozenset({"MSTR"})
 #: Each line's half spread as IBKR quoted it (his Sat 12 Dec, docs/DECISIONS.md "an intraday trade
 #: pays its line's own quoted spread"): the dearer of the widest week and the first half hours of
 #: thirteen weeks from 2021 to 2026, read 12 Dec 2026. Charged by `orders.charges(quoted=True)`.

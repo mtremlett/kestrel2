@@ -348,8 +348,8 @@ def test_a_fixed_sum_is_the_same_money_each_trade_and_never_touched_between() ->
 
 
 def test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk() -> None:
-    """One cost table: 10,000 pounds of a London fund bought and sold is 55.02 pounds on the desk;
-    the ladder's book reads the same table, its parts rounded up, so 56.00, never the 20.00 it was.
+    """One cost table: 10,000 pounds of a London fund bought and sold is 39.02 pounds on the desk;
+    the ladder's book reads the same table, its parts rounded up, so 40.00, 0.20% a leg.
     At every size it is no cheaper than the desk but for a rounded penny a leg, and at most three
     parts in a hundred dearer."""
     line, costs = Line("L", "LSE", "GBP", 1), judge_book.Costs()
@@ -361,4 +361,28 @@ def test_a_trade_is_never_cheaper_in_the_ladders_book_than_on_the_desk() -> None
         ours = 2 * costs.of(pounds * 100)
         assert sum(legs) - 2 <= ours <= sum(legs) * Decimal("1.03") + 2, pounds
         if pounds == 10_000:
-            assert (sum(legs), ours) == (5_502, 5_600)
+            assert (sum(legs), ours) == (3_902, 4_000)
+
+
+def test_each_type_of_line_is_charged_in_the_book_as_the_desk_charges_it() -> None:
+    """One table by type of line (M4): a plain pound line 0.20% a leg and no change of currency, a
+    dollar one the change as well, one of three times 0.72%: each the desk's own charge with its
+    parts rounded up, never under it, alone and side by side in one book, single and doubled."""
+    lines = [Line("P", "LSE", "GBP", 1), Line("D", "LSE", "USD", 1), Line("T", "LSE", "GBP", 3)]
+    tables = [judge_book.Costs(*judge_book.table(line)) for line in lines]
+    assert [c.commission_bp + c.half_spread_bp for c in tables] == [20, 23, 72]
+    for line, costs in zip(lines, tables, strict=True):
+        for pounds in (50, 1_950, 10_000, 250_000):
+            for leg in (Leg.BUY, Leg.SALE):
+                paid = charges(line, leg, 1, Decimal(pounds), Decimal(1)).published().total * 100
+                assert paid - 1 <= costs.of(pounds * 100), (line.symbol, pounds)
+    assert charges(lines[0], Leg.BUY, 1, Decimal(10_000), Decimal(1)).currency == 0
+    whole = judge_book.each(tables)
+    assert whole.fees([1_000_000, 0, -1_000_000]) == 2_000 + 7_200
+    assert whole.twice().fees([1_000_000, 0, -1_000_000]) == 4_000 + 14_400
+    asks, closes = np.array([[3_000] * 3], dtype=np.int64), np.full((1, 3), 100, dtype=np.int64)
+    lost = CAPITAL - judge_book.run(closes, asks, CAPITAL, whole).equity[-1]
+    assert lost == sum(c.of(300_000) for c in tables) == 600 + 690 + 2_160
+    for line in (Line("U", "US", "USD", 1), Line("S", "LSE", "GBP", 1, Decimal("0.005"))):
+        with pytest.raises(ValueError, match=f"{line.symbol}: "):
+            judge_book.table(line)  #: a charge the book cannot carry is refused, never left out
