@@ -105,3 +105,18 @@ def test_a_session_no_daily_source_holds_is_bridged_from_the_five_minute_bars_he
     assert kept[1] == [] and keeper.saved(tmp_path, now.date(), [line])[0][line][-1] == Bar(
         friday, o, h, low, c, 7
     )
+
+
+def test_a_line_whose_feed_runs_late_is_parked_as_feed_late_naming_its_delay_never_as_no_bar(
+    tmp_path: Path,
+) -> None:
+    """22 Dec from 08:43: London's bars came 10 to 14 minutes late in every round, and a line
+    the store held bars of that session read the same as one it held none of (root-blocker
+    rows 600 and 614: LATE, MISSING and BLIND are three names)."""
+    late, none = (Line(s, "LSE", "GBP", 1) for s in "AB")
+    hot = tmp_path / keeper.HOT
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(late, [_bar(30, 100), _bar(25, 100)])  # the newest ended 20 minutes ago
+    parked = keeper.parked_live(hot, [late, none], NOW)
+    assert parked["A"].startswith("feed late") and "20 minutes" in parked["A"], parked
+    assert "no ended bar" in parked["B"] and "late" not in parked["B"], parked
