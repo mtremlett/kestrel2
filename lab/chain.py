@@ -51,7 +51,7 @@ def masters(desk: Iterable[Line], research: Iterable[Line]) -> dict[tuple[str, s
     return made
 
 
-#: The masters a set judged its lines from: the desk's own and the research list EPON and LEV read
+#: The masters a set judged its lines from: the desk's own and the research list EPON reads
 #: through `history_bars.lines`, so a research line is chained like the desk's 22 (pattern 20).
 MASTER = masters(LINES, universe.UNIVERSE)
 
@@ -86,7 +86,7 @@ def cells(table: Mapping[str, Any]) -> tuple[Cell, ...]:
 
 def _plan(tag: str) -> ladder.Plan:
     """The plan of the set `tag`: where its register and results live."""
-    return next(p for p in (ladder_sets.EPON, ladder_sets.LEV) if p.tag == tag)
+    return next(p for p in (ladder_sets.EPON,) if p.tag == tag)
 
 
 def _running(home: Path, tag: str) -> str:
