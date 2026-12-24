@@ -248,21 +248,27 @@ def test_a_twin_with_a_day_of_no_figure_is_refused_by_name_never_counted_as_a_se
 def test_given_its_days_each_month_end_strategy_changes_what_it_holds_only_on_a_months_first_session(  # noqa: E501 - the check is named by the card
 ) -> None:
     """PF74: the five their authors ran at month-end change holdings only at a month's turn."""
-    traded = venues.sessions("US", datetime.date(2010, 1, 1), datetime.date(2013, 12, 31))
-    days = np.array(traded[:900], dtype="datetime64[D]")
+    days = np.busday_offset(np.datetime64("2010-01-01"), np.arange(900), roll="forward").astype(
+        "datetime64[D]"
+    )
     steps = np.random.default_rng(7).normal(0.0004, 0.01, (900, js.KINDS))
     closes = np.asarray(np.round(10_000 * np.exp(np.cumsum(steps, axis=0))), dtype=np.int64)
     months = days.astype("datetime64[M]")
     first = np.r_[False, months[1:] != months[:-1]]
-    for name in (*(f"{n}{js.AT_MONTH_ENDS_TAIL}" for n in js.THE_FOUR), "risk-balanced holding"):
+    for name in (
+        "trend blend",
+        "dual momentum",
+        "asset-class ranking",
+        "ten-month average",
+        "risk-balanced holding",
+    ):
         held = js.held(name, closes, days)
         changed = np.r_[False, (held[1:] != held[:-1]).any(axis=1)]
         assert changed.any(), name
         assert not (
             changed & ~first
         ).any(), f"{name}: {int((changed & ~first).sum())} changes inside a month"
-        base = name.removesuffix(js.AT_MONTH_ENDS_TAIL)
-        assert "month" in judge_sources.SOURCE_OF[base].our_timing, name
+        assert "month" in judge_sources.SOURCE_OF[name].our_timing, name
 
 
 def test_index_pullback_buys_on_wilders_rsi_as_the_cards_own_case_says() -> None:
@@ -297,14 +303,11 @@ def test_a_month_end_form_reads_its_authors_month_end_closes(
     name: str, us: list[int], wants: list[int]
 ) -> None:
     """RB-741: Faber's and Antonacci's looks are month-end closes, not 210 or 252 sessions."""
-    traded = venues.sessions("US", datetime.date(2019, 1, 1), datetime.date(2020, 4, 30))
-    ends = [(d, n) for d, n in zip(traded, traded[1:], strict=False) if d.month != n.month]
-    firsts = [traded[0], *(n for _, n in ends)]
-    picked = [d for first, (last, _) in zip(firsts, ends, strict=False) for d in (first, last)]
-    dates = np.array(picked[: 2 * len(us) + 2], dtype="datetime64[D]")
+    days = np.arange("2019-01", "2020-04", dtype="datetime64[M]")[: len(us) + 1]
+    dates = np.asarray([np.busday_offset(f"{m}-01", k, "forward") for m in days for k in (0, 9)])
     closes = np.full((len(dates), js.KINDS), 100, dtype=np.int64)
     closes[1::2, 0][: len(us)] = us  # each month's last close
-    got = js.held(f"{name}{js.AT_MONTH_ENDS_TAIL}", closes, dates)
+    got = js.held(name, closes, dates)
     taken = got[2::2][: len(us)]  # the next month's first session
     assert list(taken[:, 0]) == wants
     assert not taken[:, 1 : js.BONDS].any() and not taken[:, js.RISKY].any()  # cash: unheld
@@ -314,18 +317,22 @@ def test_a_month_end_form_reads_its_authors_month_end_closes(
 
 @pytest.mark.parametrize("name", tuple(js.THE_FOUR))
 def test_a_month_end_form_never_takes_the_last_row_for_a_month_end(name: str) -> None:
-    """RB-741 (review of #6825): rows cut at any day of a month give the shared days' holdings."""
+    """RB-741 (review of #6825): rows cut at any day of a month give the shared days' decisions."""
     traded = venues.sessions("US", datetime.date(2020, 1, 1), datetime.date(2021, 6, 30))
     dates = np.array(traded, dtype="datetime64[D]")
     steps = np.random.default_rng(11).normal(0.0004, 0.02, (len(traded), js.KINDS))
     closes = np.asarray(np.round(10_000 * np.exp(np.cumsum(steps, axis=0))), dtype=np.int64)
-    named = f"{name}{js.AT_MONTH_ENDS_TAIL}"
-    whole = js.held(named, closes, dates)
+
+    def decided(end: int) -> js.Grid:
+        cut, days = closes[:end], dates[:end]
+        if name in js.MONTHLY:
+            return js._on_month_ends(js.MONTHLY[name], cut, days)
+        return js._at_month_ends(js.THE_FOUR[name](cut), days)
+
+    whole = decided(len(traded))
     march = [i for i, d in enumerate(traded) if (d.year, d.month) == (2021, 3)]
     for end in (i + 1 for i in march):
-        assert (js.held(named, closes[:end], dates[:end]) == whole[:end]).all(), traded[end - 1]
-    plain = js.held(name, closes, dates)
-    assert (plain == js.held(name, closes)).all(), "a plain name is one rule, days given or not"
+        assert (decided(end) == whole[:end]).all(), traded[end - 1]
 
 
 def test_each_strategy_not_its_authors_is_named_with_why() -> None:

@@ -86,9 +86,13 @@ SOURCE_OF: dict[str, Source] = {
     ),
 }
 
-#: not the named author's own rule, and why (RB-741); a plain name of the four is our daily form
+#: not the named author's own rule, and why (RB-741), by the board's name: a plain name of the
+#: four is our daily form there; "<name> at month ends" is held on the author's month-end closes
 DIFFERENT: dict[str, str] = {
-    **dict.fromkeys(("dual momentum", "ten-month average"), "decided daily; his is month-end"),
+    **dict.fromkeys(
+        ("dual momentum", "ten-month average"),
+        "decided daily; his month-end form is the 'at month ends' name",
+    ),
     **dict.fromkeys(("trend blend", "trend blend at month ends"), "his sizes by risk, both ways"),
     "risk-balanced holding": "his is levered, on 36 months",
     "dual momentum at month ends": "his bonds are the US aggregate; ours, medium Treasuries",

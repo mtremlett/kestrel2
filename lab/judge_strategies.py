@@ -34,7 +34,6 @@ RISKY = KINDS - 1  #: every kind but the last, cash
 BONDS = 5  #: medium US Treasuries
 AVERAGE_LONG, AVERAGE_SHORT, VOL_DAYS = 200, 5, 252  #: sessions
 MONTH_END_FROM = 25  #: day of the month
-AT_MONTH_ENDS_TAIL = " at month ends"  #: a name's tail asking for its author's month-end form
 BLEND, DUAL, RANK, AVERAGE = (
     (21, 63, 252),
     252,
@@ -105,10 +104,12 @@ def month_end_average(closes: Grid) -> Grid:
 
 
 def _month_last(dates: Dates) -> NDArray[np.intp]:
-    """The rows on a month's last US session, by the calendar, never because the rows stop there."""
-    days = dates.astype(date).tolist()
-    ahead = venues.sessions("US", days[0], days[-1] + timedelta(14))
-    return np.flatnonzero([ahead[bisect_right(ahead, d)].month != d.month for d in days])
+    """The rows that end a month: the next row is in another; after the last row the US calendar's
+    next session says, so the rows stopping there never make it a month's end."""
+    end = dates[-1].astype(date)
+    after = venues.sessions("US", end + timedelta(1), end + timedelta(14))[0]
+    month = np.append(dates, np.datetime64(after)).astype("datetime64[M]")
+    return np.flatnonzero(month[1:] != month[:-1])
 
 
 def _on_month_ends(rule: Callable[[Grid], Grid], closes: Grid, dates: Dates) -> Grid:
@@ -335,13 +336,13 @@ def _registered(name: str, closes: Grid) -> Grid:
 
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision (given `dates`, a month-end rule's last
-    month-end decision), the first day nothing; a rule registered as trading at its own
-    `same_close`, that day's. A plain name of the first four is our daily form, whatever it is
-    given; its month-end form is the name ending `AT_MONTH_ENDS_TAIL`. Refused unless `closes` are
-    a registered rule's own, or whole pence of at least one session for each of the ten kinds,
-    and, for the other four, `dates` are the sessions' own days, one each, rising."""
-    own, base = REGISTERED.get(name), name.removesuffix(AT_MONTH_ENDS_TAIL)
-    monthly = base != name and base in THE_FOUR and dates is not None
+    month-end decision; for the first four, its author's form, the board's "at month ends" name),
+    the first day nothing; a rule registered as trading at its own
+    `same_close`, that day's. Without `dates` the first four decide daily until the board passes
+    days (its own card). Refused unless `closes` are a registered rule's own, or whole pence of at
+    least one session for each of the ten kinds, and, for the other four, `dates` are the sessions'
+    own days, one each, rising."""
+    own = REGISTERED.get(name)
     if own is None and (
         closes.ndim != 2
         or closes.shape[1] != KINDS
@@ -351,10 +352,10 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         raise ValueError(
             f"{name}: closes must be whole pence, one column a kind of {KINDS}: {closes.shape}"
         )
-    if monthly and dates is not None and base in MONTHLY:
-        decided = _on_month_ends(MONTHLY[base], closes, dates)
-    elif monthly or name in THE_FOUR:
-        decided = THE_FOUR[base](closes)
+    if dates is not None and name in MONTHLY:
+        decided = _on_month_ends(MONTHLY[name], closes, dates)
+    elif name in THE_FOUR:
+        decided = THE_FOUR[name](closes)
     elif own is not None:  #: a rule's own decisions, put here by the board (RB-351)
         decided = _registered(name, closes)
     elif (
@@ -366,8 +367,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         raise ValueError(f"{name}: needs the sessions' own days, one a close, rising")
     else:
         decided = OTHER_FOUR[name](closes, dates)
-    turned = name not in THE_FOUR and base in SOURCES and SOURCES[base].our_timing == MONTH_TURN
-    if dates is not None and turned:
+    if dates is not None and name in SOURCES and SOURCES[name].our_timing == MONTH_TURN:
         decided = _at_month_ends(decided, dates)
     if own is not None and own.same_close:
         return decided
