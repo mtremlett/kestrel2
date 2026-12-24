@@ -103,6 +103,27 @@ def test_a_paper_trial_buys_one_share_of_each_line_a_pass_buys_at_the_desks_full
     ]
 
 
+def test_a_month_end_form_kept_as_passed_or_on_trial_gets_no_ticket_no_look_and_no_place(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its row is kept (ladder step 4), and it still counts only as its daily strategy."""
+    month = f"{BLEND} at month ends"
+    for verdict in (Verdict.PASSED, Verdict.PAPER_TRIAL):
+        home = tmp_path / verdict.value
+        _count(home)
+        _answer(home, verdict, name=month)
+        assert judge_results.newest(home)[month]["verdict"] == verdict.value
+        assert judge_trial.sound(home) == {} and judge_trial.on_trial(home) == ()
+        _none(home, "no pass and no trial", month)
+        with pytest.raises(ValueError, match="has not passed it"):
+            judge_trial.open_last_year(home, month, NOW, lambda _: None)
+        feasibility.main({"KESTREL2_DATA": str(home)}, [])
+        assert "none passed, 0 of 3" in capsys.readouterr().out
+    plan = f"{{incubate: {month}; declared: 2026-12-24; fall: 0.1; losers: 5}}"
+    with pytest.raises(ValueError, match="only its daily strategy"):
+        promotion.on_trial(plan, home)
+
+
 @pytest.mark.parametrize(
     ("verdict", "refused", "luck"),
     [

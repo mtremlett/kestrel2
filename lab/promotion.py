@@ -82,6 +82,7 @@ from desk.rounds import KILLED_ON
 from desk.strategy import STRATEGIES
 from lab import basket, judge_catalogue, judge_trial, ladder_sets, search_door, trials
 from lab.judge_final import VERDICTS, passed_strategies, trial_sizes
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL
 from lab.judge_strategies import EIGHT
 from lab.ladder import FOLDER
 from lab.ladder_kept import Kept
@@ -207,9 +208,11 @@ GRADUATE, MEANT = (
 
 
 def _no_test(rule: str) -> None:
-    """Refuse a machinery test by name, with its label."""
+    """Refuse a machinery test, or a month-end form of the four, by name."""
     if judge_catalogue.machinery_test(rule):
         raise ValueError(f"{rule}: never promoted, {judge_catalogue.NOT_EVIDENCE}")
+    if rule.endswith(AT_MONTH_ENDS_TAIL):
+        raise ValueError(f"{rule}: never promoted, only its daily strategy may be")
 
 
 def named(plan: str) -> dict[str, tuple[date, Kill]]:

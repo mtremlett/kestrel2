@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import runpy
 import sys
 from collections.abc import Callable, Sequence
@@ -246,6 +247,32 @@ def test_both_figures_stop_on_the_last_london_day() -> None:
     assert got.dollars == pytest.approx(0.06, abs=0.002)
 
 
+def test_the_dollar_figure_is_told_at_the_fill_the_board_judged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A catalogue rule in on every other day, each day it buys opening 2% under a close it then
+    regains: at its opens it gains, and at the closes it could only pay costs."""
+    door, rates = _planted(0.0)
+
+    def flat(line: Line) -> Sequence[Bar]:
+        if line.venue == "LSE":
+            return door(line)
+        high, lows = Decimal(100), (Decimal(98), Decimal(100))
+        return [
+            Bar(b.day, low, high, low, high, 0)
+            for b, low in zip(door(line), itertools.cycle(lows), strict=False)
+        ]
+
+    def plant(_: str, funds: Sequence[Sequence[Bar]]) -> Grid:
+        made = np.zeros((len(funds[0]), len(funds)), dtype=np.int64)
+        made[1::2, 0] = FULL // 2  #: decided at the close before a day that opens low
+        return made
+
+    monkeypatch.setattr("lab.judge_catalogue.decided", plant)
+    got = jt.read("donchian_channel_breakout", flat, rates)
+    assert isinstance(got, jt.Traded) and got.dollars > 0.5
+
+
 def test_a_rule_of_the_frozen_list_is_judged_in_pounds_too(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -259,7 +286,7 @@ def test_a_rule_of_the_frozen_list_is_judged_in_pounds_too(
         asked.append(days)
         return THE_FOUR[HOLDS](closes)
 
-    monkeypatch.setattr(jt, "frozen_rule", decided)
+    monkeypatch.setattr("lab.search_door.decided", decided)
     name = names()[0]
     assert jt.read(name, door, rates) == jt.read(HOLDS, door, rates)
     assert asked == [tuple(sessions("US", FIRST, LAST))]

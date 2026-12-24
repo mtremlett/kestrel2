@@ -183,8 +183,8 @@ def priced(
 ) -> tuple[Priced, ...]:
     """The record's trades whose buy filled, priced on the bars that made it as its rule's own
     spec holds them (a rule with no spec row: next open); the sizing's refusal raised. Its rule's
-    publication is not asked: `judge` asks it, and only a study that gives no verdict reads this
-    (set GAP's controls, `lab/ladder_set_gap.py`)."""
+    publication is not asked: `judge` asks it, and only a study that gives no verdict reads
+    this."""
     return _trades_priced(record, _read(record, bars), settings, rates)
 
 

@@ -8,7 +8,16 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from lab import judge_rates, judge_rung_walk, known_answers
+from lab import (
+    judge_final,
+    judge_luck,
+    judge_rates,
+    judge_rung_walk,
+    known_answers,
+    rulebook,
+    variants,
+)
+from lab.judge_planted import planted_market
 from lab.worlds import SETTINGS, SWING, YEAR, SettingsMarket
 
 YEARS, WORLDS = 25, 200
@@ -67,3 +76,27 @@ def test_the_walk_refuses_no_rule_of_one_setting_but_one_too_good_unread_or_deci
     with pytest.raises(ValueError, match="later days"):
         judge_rung_walk.holdings(cast("Any", h), mark)
     assert not judge_rung_walk.fitted(market(0, 0.0), mark), "a rule of settings is walked still"
+
+
+def test_real_and_planted_rules_of_one_setting_take_one_route_and_a_chosen_one_is_still_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A catalogue rule whose row has no range of settings had nothing to choose, so the walk's weak
+    figure refuses it no more than a planted book's; one whose row has a range, or a setting out of
+    one, is refused under the mark as ever; no reading is refused on either road."""
+    book, mark = rulebook.specs(), {"mark": 3.16}
+    one = next(name for name, spec in book.items() if not spec.ranges)
+    ranged = next(name for name, spec in book.items() if spec.ranges)
+    picked = variants.variants(book[ranged])[0].spec.name
+    planted = planted_market(3, 1.0)
+    for figure in (0.4, 3.15, 3.16, None):
+        monkeypatch.setattr(judge_rung_walk, "read", lambda *_, f=figure: (f, 3.16))
+        read = None if figure is None else judge_luck.Read(figure, 3.16)
+        monkeypatch.setattr(judge_luck, "read", lambda *_, r=read: r)
+        for chosen, names in ((False, (one, "g2067")), (True, (ranged, picked))):
+            monkeypatch.setattr(judge_final, "_plants", lambda _, c=chosen: c)
+            passes = figure is not None and (not chosen or figure >= 3.16)
+            assert judge_final.walk_of(planted).passed is passes, (chosen, figure)
+            for name in names:
+                h = cast("Any", SimpleNamespace(name=name))
+                assert judge_rung_walk.holdings(h, mark) is passes, (name, figure)
