@@ -10,7 +10,7 @@ NotImplementedError; check.py turns any other failure red.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import astuple
+from dataclasses import astuple, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -35,6 +35,10 @@ from desk.lines import YARDSTICK
 # ---------------------------------------------------------------- the money
 
 SETTINGS = orders.Settings(capital=Decimal(10_000))
+#: Scene 7's room (his 22 Dec, "let the strategies run faithfully"): with no third sold and no
+#: stop trailed, four London lines held the desk's 3% open risk for all fourteen months and no
+#: US line was ever bought, so the scene lives under twice that, the currency cost charged.
+ROOMY = replace(SETTINGS, open_risk=Decimal("0.06"))
 RATES = {"GBP": Decimal(1), "USD": Decimal("0.79")}  #: pounds per unit, every rehearsal day
 #: The rehearsal data with the desk's one yardstick for "simply holding the market" among its
 #: lines, as it is among the twenty: here it follows a London line's prices.
@@ -47,13 +51,15 @@ def _order(symbol: str) -> orders.Order:
     return orders.Order(f"o-{symbol}", line, 10, CLEAN[line][-1].close, Decimal(1), Decimal(30))
 
 
-def _run_days(root: Path, broker: Pretend, days: Sequence[date]) -> list[day.Record]:
+def _run_days(
+    root: Path, broker: Pretend, days: Sequence[date], room: orders.Settings = SETTINGS
+) -> list[day.Record]:
     """Each day whole, from the data saved by its end: its own bars, and none after."""
     records = []
     for on in days:
         broker.open(on)
         saved = before(MARKET, on + timedelta(days=1))
-        records.append(day.run(root, saved, broker, SETTINGS, on, RATES))
+        records.append(day.run(root, saved, broker, room, on, RATES))
     return records
 
 
@@ -220,7 +226,7 @@ def test_scene_6_the_book_is_the_brokers(tmp_path: Path) -> None:
 
 def test_scene_7_a_day_that_counts_and_the_same_day_replayed(tmp_path: Path) -> None:
     broker = Pretend(MARKET, {})
-    records = _run_days(tmp_path, broker, SESSIONS[1:])
+    records = _run_days(tmp_path, broker, SESSIONS[1:], ROOMY)
 
     assert all(r.mismatches == () and r.profit is not None for r in records)
     charged = [sum(column) for column in zip(*(astuple(r.costs) for r in records), strict=True)]
@@ -240,7 +246,7 @@ def test_scene_7_a_day_that_counts_and_the_same_day_replayed(tmp_path: Path) -> 
     dealt = {fill.day for fill in book.fills(tmp_path)}
     assert any(r.profit for r in records if r.day not in dealt), "a holding's own day in no record"
     assert day.records(tmp_path) == tuple(records), "the days not kept as they were published"
-    again = _run_days(tmp_path / "again", Pretend(MARKET, {}), SESSIONS[1:])
+    again = _run_days(tmp_path / "again", Pretend(MARKET, {}), SESSIONS[1:], ROOMY)
     assert again == records, "the same days replayed from the saved data gave other records"
     with pytest.raises(TypeError):
         orders.Charges(Decimal(1), Decimal(1), Decimal(1), Decimal(1))  # type: ignore[call-arg]
@@ -264,4 +270,5 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
     #: money-heat-cap: 3% open risk held the Feb-Jun 2025 fall to 8 losers, under the fall halt
     #: money-five-buys-no-added-trend-gate: the five buy under a falling index, three fills more
     #: 24 Dec, one cost table by type of line: the same trades, 92.88 pounds less in costs
-    assert golden == (310, 68, 42, Decimal("1309.92"), Decimal("301.31"), Decimal("783.73"))
+    #: money-five-run-faithfully-scene-seven-whole: no third, no trail; four holdings sold by rule
+    assert golden == (310, 12, 6, Decimal("260.62"), Decimal("64.42"), Decimal("783.73"))

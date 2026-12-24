@@ -51,14 +51,17 @@ def lived(
 
 
 def _lived(root: Path) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
-    """The months lived in the folder given, under whatever fees the orders read."""
+    """The months lived in the folder given, under whatever fees the orders read, and under the
+    rule of those months: the desk took thirds of the five and trailed their stops (to 22 Dec)."""
     pretend, began = Pretend(CLEAN, {}), CLEAN_FIRST
-    for on in (s for s in SESSIONS if s > began):
-        pretend.open(on)
-        saved = {
-            x: [b for b in bars if b.day <= on] for x, bars in CLEAN.items() if bars[0].day < on
-        }
-        day.run(root, saved, pretend, ROOM, on, RATES, True)
+    with pytest.MonkeyPatch.context() as then:
+        then.setattr(restop, "_faithful", lambda _: False)
+        for on in (s for s in SESSIONS if s > began):
+            pretend.open(on)
+            saved = {
+                x: [b for b in bars if b.day <= on] for x, bars in CLEAN.items() if bars[0].day < on
+            }
+            day.run(root, saved, pretend, ROOM, on, RATES, True)
     return book.fills(root), book.levels(root)
 
 
