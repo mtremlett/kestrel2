@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -21,6 +22,7 @@ from lab import (
     judge_costs,
     judge_counted,
     judge_strategies,
+    judge_told,
     search_door,
 )
 from lab import judge_board as jb
@@ -133,3 +135,31 @@ def test_the_library_is_every_name_the_board_can_be_asked_and_every_card_each_on
     every = judge_backtest.library()
     assert len(every) == len(set(every))
     assert set(jb.askable()) | card_board.names() | set(search_door.names()) == set(every)
+
+
+def test_the_board_hands_take_what_its_rungs_would_judge_and_judges_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    got: list[tuple[Any, ...]] = []
+
+    def spy(*args: Any, **_: Any) -> tuple[str, ...]:
+        got.append(args[:3])
+        return ()
+
+    door, today = _opener(_planted())(), date.today()
+    assert jb.command(door, today, only=NAMES[0], take=spy) == ()
+    with monkeypatch.context() as patched:  #: what the board's own rows are asked on
+        patched.setattr(jb, "_rows", spy)
+        jb.command(door, today, only=NAMES[0])
+    (names, closes, days), own = got
+    assert names == own[0] == (NAMES[0],) and days == own[2] and len(days) == DAYS
+    assert np.array_equal(closes, own[1])
+
+    card = sorted(card_board.names())[0]
+    fed = SimpleNamespace(closes=closes, days=days, said="", register=lambda _: None)
+    monkeypatch.setattr(card_board, "gate", lambda _: "")
+    monkeypatch.setattr(card_board, "read", lambda *_: fed)
+    monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
+    monkeypatch.setattr(judge_told, "card_volumes", lambda *_: None)
+    assert jb.command(door, today, only=card, take=spy) == ()
+    assert got[-1] == ((card,), fed.closes, fed.days)

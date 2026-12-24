@@ -1,9 +1,9 @@
 """judge_backtest - every strategy of the library run once through the judge's own book, resumably.
 
-No second engine: each name is prepared by the board's own command (its prices, its checks, its
-decisions and how it trades) and booked by `Holdings.book`; the rungs are never asked. One name is
-one unit, kept as one file under `out` as it finishes, with the mark of the code and of every line
-of prices it read; a file whose marks no longer hold is run again, never mixed in."""
+No second engine: each name is prepared by the board's own command (its prices, checks, decisions
+and how it trades) and booked by `Holdings.book`; the rungs are never asked. One name is one file
+under `out`, kept as it finishes with the marks of the code and of every line of prices it read; a
+file whose marks no longer hold is run again, never mixed in."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import numpy as np
 
@@ -95,8 +94,7 @@ def one(name: str, door: Read) -> Result:
         return ()
 
     try:
-        with patch.object(jb, "_rows", take):
-            rows = jb.command(door, date.today(), only=name)
+        rows = jb.command(door, date.today(), only=name, take=take)
     except jb.Refused as why:
         return {"refused": str(why)}
     if not got:
@@ -141,8 +139,7 @@ def _kept(out: Path, name: str, code: str, door: Read) -> Result | None:
         line = _listed(symbol, venue)
         if line is None or door.mark(line, traded) != mark:
             return None
-    result: Result = piece["result"]
-    return result
+    return dict(piece["result"])
 
 
 def _make(out: Path, name: str, code: str, door: Read) -> tuple[Result, float]:
@@ -215,12 +212,6 @@ def run(
     return {name: got[name] for name in found}
 
 
-def _say(line: str) -> None:
-    """A progress line, seen as it happens."""
-    sys.stdout.write(line + "\n")
-    sys.stdout.flush()
-
-
 def main(argv: Sequence[str]) -> None:
     """`python -m lab.judge_backtest OUT [NAME ...] [--workers N]`, prices from KESTREL2_DATA,
     the last year sealed; nothing is judged, counted or written outside OUT."""
@@ -238,7 +229,7 @@ def main(argv: Sequence[str]) -> None:
         partial(history_bars.reader, data, sealed=True),
         args.out,
         args.workers,
-        _say,
+        partial(print, flush=True),
     )
     refused = sum("refused" in r for r in got.values())
     failed = sum("failed" in r for r in got.values())
