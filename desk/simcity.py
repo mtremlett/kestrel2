@@ -16,7 +16,6 @@ from decimal import Decimal, localcontext
 from itertools import repeat
 from multiprocessing import get_context
 from pathlib import Path
-from random import Random
 from shutil import rmtree
 from types import ModuleType
 
@@ -89,7 +88,6 @@ def _unstopped(life: _Life, on: date) -> None:
     life.done.add(UNSTOPPED)
     life.pretend.cancel_stop(life.rng.choice(life.pretend.stops())[0])
     life.live(on)
-    life.rng.randrange(8)  #: a draw no longer used, so each world is the world it was
 
 
 Event = incidents.Event
@@ -245,8 +243,8 @@ class _Late(_Counted):
     """The pretend broker with no drawn fault: each line's first order is answered working and
     fills at the open of that line's next market (Pretend's lagging)."""
 
-    def __init__(self, archive: Archive, rng: Random) -> None:
-        super().__init__(archive, rng)
+    def __init__(self, archive: Archive, seed: int) -> None:
+        super().__init__(archive, seed)
         self._lagging = {line.symbol for line in archive}
         self.late, self.line_of = 0, dict[str, str]()
 
@@ -267,7 +265,7 @@ def load_drill(
     market is expected; one still resting after it is named.
     planted: the line of the first late order is halted, so that order never fills."""
     life = _Life(root, archive, room, rates, 0, Census(PATH))
-    life.pretend = broker_ = _Late(life.market, life.rng)
+    life.pretend = broker_ = _Late(life.market, life.seed)
     unfilled = _late_world(life, broker_, planted)
     asked = _ask_zoo(life.market)
     _long_only(life)
