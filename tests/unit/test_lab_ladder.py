@@ -107,7 +107,8 @@ def calibrated_pot(monkeypatch: pytest.MonkeyPatch) -> None:
 #: judged at them whatever the desk's, so its pinned verdict still shows a drift in the judge;
 #: the desk's own rates and fees are held by the planted edges below and the rung's own tests.
 CALIBRATED_RATE = Decimal("0.0005")
-CALIBRATED_COSTS = {"HALF_SPREAD": CALIBRATED_RATE, "SLIPPAGE": CALIBRATED_RATE, "FEES": FIXED}
+RATES = ("PLAIN_RATE", "US_RATE", "HALF_SPREAD", "SLIPPAGE")
+CALIBRATED_COSTS = {**dict.fromkeys(RATES, CALIBRATED_RATE), "READ_COST": {}, "FEES": FIXED}
 
 
 @pytest.fixture
@@ -117,16 +118,17 @@ def calibrated_costs(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def at_rates(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
-    """The desk's spread and slippage, read from its one home (A4), `times` over."""
-    names = ("HALF_SPREAD", "SLIPPAGE")
-    rated(monkeypatch, {name: getattr(orders_parts, name) * times for name in names})
+    """The desk's spread, slippage and measured floors, from their one home (A4), `times` over."""
+    read = {name: str(Decimal(cost) * times) for name, cost in orders_parts.READ_COST.items()}
+    rates = {name: getattr(orders_parts, name) * times for name in RATES}
+    rated(monkeypatch, {**rates, "READ_COST": read})
 
 
 def rated(monkeypatch: pytest.MonkeyPatch, rates: Mapping[str, object]) -> None:
     """The cost figures given by name, in their one home and where the orders read them."""
     for module in (orders, orders_parts):
         for name, rate in rates.items():
-            monkeypatch.setattr(module, name, rate)
+            monkeypatch.setattr(module, name, rate, raising=module is orders_parts)
 
 
 def _set(*lines: Line) -> list[Cell]:

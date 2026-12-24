@@ -508,8 +508,8 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
     assert {t.buy.execution_id for t in trips[:2]} == {broker.fills()[0].execution_id}
 
     #: each leg's costs shared by its shares: a London order's fee at the desk's schedule (read,
-    #: never copied), 0.11% of each leg to the spread and to slippage, three times that as the
-    #: stop sells at 45, and the buy's tax
+    #: never copied), 0.11% of each leg to the spread and to slippage (a UK share's rate), three
+    #: times that as the stop sells at 45, and the buy's tax
     def fee(leg: orders.Leg, shares: int, price: int) -> Decimal:
         return orders.charges(share, leg, shares, Decimal(price), Decimal(1)).commission
 
@@ -572,7 +572,7 @@ def test_a_round_trip_pairs_each_sale_with_the_buys_it_closes_in_pounds_after_ev
     #: 1.225 cents on the sale; 0.03% conversion on the dollars moved each way
     conversion = Decimal("0.0003") * (501 * Decimal("0.8") + Decimal("498.98775") * Decimal("0.75"))
     assert trips[2].gross == -25 and trips[2].costs == Charges(
-        Decimal("1.5591875"), Decimal("0.8525"), Decimal("0.8525"), conversion, Decimal(0)
+        Decimal("1.5591875"), Decimal("0.65875"), Decimal("0.65875"), conversion, Decimal(0)
     )
     #: each trip's profit is its gross less every line of the costs pinned above
     assert [t.profit for t in trips] == [t.gross - t.costs.total for t in trips], "every line off"

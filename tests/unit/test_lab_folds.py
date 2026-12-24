@@ -199,9 +199,9 @@ def test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two() -> None:
         tracemalloc.stop()
     assert peaks[1] < CEILING and peaks[1] < peaks[0] * 1.1, peaks
     two, six = (p.years for p in pooled)
-    pinned = [(2011, 6, 30, "2.178495", "4.789796", Answer.PASS)]  #: the frame's own figures
-    pinned += [(2012, 6, 18, "3.852915", "5.078729", Answer.THIN)]  #: 3 trades a line a year
-    pinned += [(2013, 6, 18, "4.195445", "6.361133", Answer.THIN)]
+    pinned = [(2011, 6, 30, "2.250100", "4.832608", Answer.PASS)]  #: the frame's own figures
+    pinned += [(2012, 6, 18, "3.885565", "5.158308", Answer.THIN)]  #: 3 trades a line a year
+    pinned += [(2013, 6, 18, "4.241465", "6.445929", Answer.THIN)]
     got = [(y.year, y.lines, y.trades, f"{y.t:.6f}", f"{y.before:.6f}", y.answer) for y in six]
     assert got == pinned and {y.answer for y in two} == {Answer.THIN}
 

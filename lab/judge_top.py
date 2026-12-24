@@ -36,7 +36,6 @@ from lab import (
     card_board,
     history_bars,
     judge_board,
-    judge_catalogue,
     judge_counted,
     judge_final,
     judge_fresh,
@@ -46,7 +45,7 @@ from lab import (
     judge_trial,
     weather,
 )
-from lab.judge_holdings import Holdings
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL, Holdings
 
 TOP_KEPT = Path("judge", "top_five.jsonl")  #: a row a run, under KESTREL2_DATA
 PLACES, NEAREST = 5, 10  #: the places a weather has; the strategies told as nearest to one
@@ -118,7 +117,8 @@ def ranked(
     out = {}
     for name in names:
         if name not in judge_strategies.THE_FOUR:
-            judge_strategies.register(name, closes, judge_catalogue.decided(name, whole))
+            made, how, _ = judge_board.decide(name, whole, closes, days)
+            judge_strategies.register(name, closes, made, how=how)
         out[name] = in_weather(Holdings(name, closes, days), before)
     return days[-1], said[days[-1]], out
 
@@ -130,6 +130,8 @@ def rank(data: Path, door: Door, at: datetime, fresh: Door | None = None) -> dic
     out = {name: why_out(row) for name, row in sound.items()}
     stale = "no full answer of the ladder as it is now, counted"
     out |= {name: stale for name in judge_results.newest(data) if name not in sound}
+    form = "a month-end form is ranked only as its daily strategy"
+    out |= {name: form for name in out if name.endswith(AT_MONTH_ENDS_TAIL)}
     own = "a card's row trades its own funds and is not ranked among the ten kinds yet"
     out |= {name: own for name in card_board.names() & set(out)}
     day, now, figures = ranked([n for n, why in out.items() if not why], door, weather.trend)

@@ -26,11 +26,13 @@ from lab import (
     judge_strategies,
     judge_tries,
     ladder_epon,
+    ladder_sets,
     rulebook,
     variants,
 )
 from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
+from lab.spec import Holding
 
 RAN = date(2026, 12, 14)
 RULE = "donchian_channel_breakout"  #: a real rule of the book the funds can feed
@@ -146,6 +148,64 @@ def test_the_board_judges_a_catalogue_rule_by_its_name_at_the_mark_of_every_rule
         jb.command(door, RAN, only=RULE)
 
 
+def test_a_rule_whose_catalogue_row_says_next_open_earns_from_the_next_sessions_open(
+    closes: Grid, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-480: decided once at close T, a planted rule is bought at T+1's open, so its first gain is
+    that day's open to its close; a day with no open held trades at its close, and the row says so;
+    one of the board's other four, which has no catalogue row, still trades at the close."""
+    assert rulebook.specs()[RULE].holding is Holding.NEXT_OPEN
+    days = tuple(date(2020, 1, 1) + timedelta(n) for n in range(DAYS))
+    at, blank = 500, 700  #: the decision's day, and a day no open is held
+    opens = np.asarray(np.round(closes * 0.95), dtype=np.int64)
+    opens[blank] = 0
+    funds = [
+        [
+            Bar(d, Decimal(int(o)) / 100, c := Decimal(int(k)) / 100, min(c, c * 9 / 10), c, 0)
+            for d, o, k in zip(days, opens[:, i], closes[:, i], strict=True)
+        ]
+        for i in range(judge_strategies.KINDS)
+    ]
+    plant = np.zeros_like(closes)
+    plant[at:, EDGE] = judge_book.FULL * 9 // 10
+    monkeypatch.setattr(judge_catalogue, "decided", lambda *_: plant)
+    skipped, said = jb._catalogue(RULE, funds, closes, days)
+    assert skipped is None and said == "; traded at the next open, at the close on 1 day with none"
+    free = judge_book.Costs(0, 0, 0)
+    book = Holdings(RULE, closes, days).book(10**9, free)
+    assert not book.returns[: at + 1].any(), "nothing is earned up to the close it decides at"
+    assert book.returns[at + 1] == pytest.approx(0.9 * (1 / 0.95 - 1), abs=1e-4)
+    fills = judge_strategies.REGISTERED[RULE].how
+    assert fills is not None and fills.fills is not None
+    assert np.array_equal(fills.fills[blank], closes[blank])
+    assert np.array_equal(np.delete(fills.fills, blank, 0), np.delete(opens, blank, 0))
+    assert jb._catalogue("turn of the month", funds, closes, days) == (None, "")
+    assert judge_strategies.REGISTERED["turn of the month"].how is None
+
+
+def test_a_fund_that_starts_late_and_has_a_hole_fills_each_open_on_its_own_day() -> None:
+    """#6795's blind review: the grid's rows are every fund's sessions together, so an open is laid
+    on its own day's row, never at its place in its fund's list, where a buy would be filled at a
+    later day's price; each day a fund has no bar trades at the close, and is counted once."""
+    days = tuple(date(2020, 1, 1) + timedelta(n) for n in range(12))
+    late, hole = 3, 7  #: the second fund starts on the first and lacks the other
+    closes = np.full((len(days), 2), 10_000, dtype=np.int64)
+    opens = np.column_stack([9_000 + np.arange(len(days)), 8_000 + np.arange(len(days))])
+
+    def bar(row: int, fund: int) -> Bar:
+        low, close = Decimal(1), Decimal(100)
+        return Bar(days[row], Decimal(int(opens[row, fund])) / 100, close, low, close, 0)
+
+    held = [n for n in range(len(days)) if n >= late and n != hole]
+    funds = [[bar(n, 0) for n in range(len(days))], [bar(n, 1) for n in held]]
+    how, said = judge_catalogue.trades(RULE, funds, closes, days)
+    assert how is not None and how.fills is not None
+    assert np.array_equal(how.fills[:, 0], opens[:, 0])
+    assert np.array_equal(how.fills[held, 1], opens[held, 1])
+    assert (how.fills[[0, 1, 2, hole], 1] == 10_000).all()
+    assert said == "; traded at the next open, at the close on 4 days with none"
+
+
 def test_a_grimes_setup_and_one_of_the_other_four_get_a_row_from_every_rung_and_a_minutes_rule_its_reason(  # noqa: E501
     door: Door,
 ) -> None:
@@ -236,3 +296,23 @@ def test_the_names_the_board_prints_are_each_accepted_once_the_four_first_then_e
         assert judge_catalogue.decided(name, flat).shape == (5, 10)
     left = set(rulebook.daily()) - set(names)
     assert left and all(judge_catalogue.refusal(name) for name in left)
+
+
+def test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason() -> None:
+    """The one guard that no rule of the catalogue is judged nowhere: the old ladder's sets of ten
+    are gone, and a new rule the board cannot run must be named here with why."""
+    everything = {*rulebook.rules(), *rulebook.specs()}
+    why = {name: judge_catalogue.lacks(name) for name in everything}
+    refused = {name: said[0] for name, said in why.items() if said}
+    assert refused == {
+        "mansfield_rs_momentum": judge_catalogue.Lacks.MARKET,
+        "zweig_breadth_thrust": judge_catalogue.Lacks.MARKET,
+        "vwap_mean_revert": judge_catalogue.Lacks.MINUTES,
+        "night_gold": judge_catalogue.Lacks.OPENS,
+        "overnight_baseline": judge_catalogue.Lacks.OPENS,
+        "same_day_baseline": judge_catalogue.Lacks.OPENS,
+    }
+    judged = set(jb.rules())
+    assert everything - judged == set(refused)
+    assert {"video_donchian_20", "video_ema_cross_9_21"} <= judged
+    assert not [word for word in ladder_sets.SETS if word.startswith("ten")]

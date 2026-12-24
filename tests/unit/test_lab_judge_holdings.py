@@ -46,9 +46,9 @@ def test_a_rarely_invested_book_is_charged_the_hurdle_on_its_invested_days_alone
     book, trades = _own(closes, decided)
     paid, year = _plain(closes, decided).sum(), DAYS / YEAR
     assert trades == 2 * DAYS // 10
-    #: a leg is 6 points of commission and 22 of spread and slippage on nine tenths: 0.252% of the
+    #: a leg is 6 points of commission and 14 of spread and slippage on nine tenths: 0.18% of the
     #: account. The sale is the same pounds from an account the purchase made smaller. 25.2 a year
-    leg = 0.9 * (0.0006 + 0.0022)
+    leg = 0.9 * (0.0006 + 0.0014)
     round_trip = leg + leg / (1 - leg)
     assert paid / year == pytest.approx(-25.2 * round_trip, rel=1e-3), "every cost is still there"
     assert (book.returns.sum() - paid) / year == pytest.approx(-0.0198 * 0.1 * 0.9, rel=1e-2)
@@ -63,10 +63,10 @@ def test_cash_alone_comes_out_at_exactly_nothing_over_the_hurdle() -> None:
     fund = np.zeros(closes.shape, dtype=np.int64)
     fund[:, -1] = judge_book.TAKEN
     bought, _ = _own(closes, fund)
-    #: 89 whole shares of 10,000 pounds for the 900,000 asked: 0.89 x 28 points is 0.2492%. They are
-    #: 89.23% of what is left, so 0.77% earns nothing until the shares have grown to nine tenths, a
-    #: rise of 8.28% (odds of 9.000 over 8.285), the gap closing evenly: 0.77% x 8.28% / 2 = 0.0319%
-    assert bought.returns.sum() == pytest.approx(-(0.002492 + 0.000319), rel=5e-3)
+    #: 89 whole shares of 10,000 pounds for the 900,000 asked: 0.89 x 20 points is 0.1780%. They are
+    #: 89.16% of what is left, so 0.84% earns nothing until the shares have grown to nine tenths, a
+    #: rise of 9.02% (odds of 9.000 over 8.224), the gap closing evenly: 0.84% x 9.02% / 2 = 0.0379%
+    assert bought.returns.sum() == pytest.approx(-(0.001780 + 0.000379), rel=5e-3)
 
 
 def test_a_fully_invested_book_is_not_changed_at_all() -> None:

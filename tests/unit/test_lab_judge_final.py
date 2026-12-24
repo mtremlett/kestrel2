@@ -1,20 +1,20 @@
 """One strategy's final answer from all its rungs (PLUMB 10b-0)."""
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
-import told_figures
 
 from desk import bars
-from desk.lines import LINES
 from desk.store import Bar
 from lab import (
     history_bars,
+    judge_board,
     judge_book,
     judge_costs,
     judge_counted,
@@ -30,7 +30,7 @@ from lab import (
 )
 from lab.judge_final import Said, Silent, Verdict, final
 from lab.judge_planted import PLANTED_CAPITAL, PlantedMarket, planted_market
-from lab.rung import Answer
+from lab.worlds import YEAR
 
 NAMES = ("costs", "luck", "years", "survival")
 
@@ -220,31 +220,49 @@ def _one_stretch(seed: int) -> PlantedMarket:
     return PlantedMarket(closes[:, None], edge.weights, book)
 
 
-def test_the_answer_tells_the_worst_purged_fold_the_capacity_and_each_unseen_line_beside_an_unchanged_answer() -> (  # noqa: E501 - the card names this check
-    None
-):
-    """Beside an unchanged answer: an edge living in one stretch shows the loss of its worst
-    purged fold, a thin line its capacity in pounds, and a strategy earning on its own line alone
-    is told flat on two unseen lines by name; none unseen is said, a figure not made a fault."""
-    line = next(x for x in LINES if x.symbol == "VUSA")
-    flat = {f"FLAT{s}": planted_market(s, 0.0).closes for s in (11, 12)}
-    deep = told_figures.Shown(line, 10**9, flat)
-    steady = planted_market(3, 1.0)
-    answer, told = told_figures.answered(steady, [], 3, deep)
-    assert answer == judge_final.answer(steady, [], 3)
-    assert told.worst_fold is not None and told.worst_fold > 0, told
-    assert [(n, a) for n, a, _ in told.unseen] == [("FLAT11", Answer.FAIL), ("FLAT12", Answer.FAIL)]
-    assert "FLAT11" in told.words and not told.faults, told
-    worst = told_figures.told(_one_stretch(3), deep).worst_fold
-    assert worst is not None and worst < 0, worst
-    thin = told_figures.told(steady, deep._replace(volume=2_000, unseen={}))
-    assert told.capacity is not None and thin.capacity is not None
-    assert thin.capacity < 50_000 < told.capacity, (thin.capacity, told.capacity)
-    assert (
-        f"{thin.capacity:,.0f} pounds" in thin.words and "no line it was never tuned" in thin.words
-    )
-    none = told_figures.told(planted_market(3, 0.0), deep)
-    assert none.capacity is None and any(f.startswith("capacity:") for f in none.faults), none
+def test_the_final_answers_record_holds_the_worst_fold_and_the_thin_volume_of_a_three_stretch_book(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Judged on the board's own path, a rule holding one line that gains, loses, then gains again
+    is kept with the loss of its middle third, though it gained over all, and with the largest
+    account a line of thin volume carries; twice the volume carries twice the account and changes
+    no answer; no volume read is a fault said by name, never a figure."""
+    monkeypatch.setattr(judge_board, "_up", lambda: judge_board.BOARD_RUNGS)
+    n = 1500
+    days = tuple(date(2015, 1, 1) + timedelta(i) for i in range(n))
+    noise = np.random.default_rng(3).normal(0, 0.004, (n, 10))
+    noise[:, 0] += np.where(np.arange(n) * 3 // n == 1, -0.001, 0.002)
+    noise[:, -1] = 0.0  #: cash at nothing: the line's own gain is the book's
+    closes = np.rint(100_000 * np.exp(np.cumsum(noise, axis=0))).astype(np.int64)
+    decided = np.zeros_like(closes)
+    decided[:, 0] = judge_book.TAKEN
+
+    def kept(home: str, volume: int | None) -> dict[str, Any]:
+        judge_strategies.register("planted", closes, decided)
+        shares = None if volume is None else np.full_like(closes, volume)
+        at = date(2026, 12, 24)
+        row = judge_board._rows(
+            ("planted",), closes, days, at, (), keep=tmp_path / home, volumes=shares
+        )[0]
+        text = (tmp_path / home / judge_final.VERDICTS).read_text(encoding="utf-8")
+        (one,) = map(json.loads, text.splitlines())
+        assert "worst fold -" in row, row
+        return dict(one)
+
+    try:
+        thin, deep, unread = kept("thin", 10_000), kept("deep", 20_000), kept("unread", None)
+    finally:
+        judge_strategies.REGISTERED.clear()
+    held = closes[1:, 0] / closes[:-1, 0] - 1
+    middle = held[n // 3 : 2 * n // 3].mean() * YEAR * judge_book.TAKEN / judge_book.FULL
+    assert held.mean() > 0 > thin["told"]["worst_fold"]
+    assert thin["told"]["worst_fold"] == pytest.approx(middle, abs=0.03)
+    # its first buy is 90% of a million pounds at about 1,000 a share: 900 shares, 100 are 1%
+    assert 90_000 < thin["told"]["capacity"] < 125_000
+    assert deep["told"]["capacity"] == pytest.approx(2 * thin["told"]["capacity"], rel=1e-6)
+    assert unread["told"]["capacity"] is None and "volume" in unread["told"]["faults"][0]
+    same = ("verdict", "rungs", "luck", "size")
+    assert [thin[k] for k in same] == [deep[k] for k in same] == [unread[k] for k in same]
 
 
 def test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_every_rung() -> None:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from lab import judge_book, judge_luck, judge_tries, judge_walk
+from lab import judge_book, judge_luck, judge_tries, judge_walk, rulebook
 from lab.judge_holdings import Holdings
 from lab.judge_rung import BOOK_PENCE, Answer, Placed, Rung
 from lab.judge_rung_luck import TOO_GOOD, too_good
@@ -116,18 +116,27 @@ def read(h: Holdings, marks: dict[str, float]) -> tuple[float | None, float]:
 
 
 def fixed(name: str) -> bool:
-    """Whether a rule's settings are its author's, picked by nobody here: a faithful card's row, or
-    a planted book that has none. Any other name may be chosen on past years: walked."""
+    """Whether a rule had one setting, so nothing was chosen: a faithful card's row, a catalogue row
+    with no range of settings, or a planted book that has none. Any other name may be chosen on
+    past years: walked."""
     rows = Path(__file__).with_name("cards").glob("*.toml")
-    return name in NO_SETTINGS or name in {row.stem for row in rows}
+    if name in NO_SETTINGS or name in {row.stem for row in rows}:
+        return True
+    spec = rulebook.specs().get(name)
+    return spec is not None and not spec.ranges
+
+
+def votes(figure: float | None, mark: float, chosen: bool) -> bool:
+    """THE ONE ROUTE, a real rule's and a planted one's: the figure must reach the mark where a
+    setting was `chosen`; where none was the walk does NOT APPLY (O723) and refuses nothing. No
+    figure (too good, unread or too short) is refused either way."""
+    return figure is not None and (figure >= mark or not chosen)
 
 
 def holdings(h: Holdings, marks: dict[str, float]) -> bool:
-    """A rule is asked its years not chosen on, joined, at the mark; to a `fixed` one the walk does
-    NOT APPLY (O723) and its figure refuses nothing. Either is refused a book too good, unread or
-    too short, and one decided on later days raises."""
+    """A rule's years not chosen on, joined, put to `votes`; one decided on later days raises."""
     figure, mark = read(h, marks)
-    return figure is not None and (figure >= mark or fixed(h.name))
+    return votes(figure, mark, chosen=not fixed(h.name))
 
 
 def placed() -> Placed:

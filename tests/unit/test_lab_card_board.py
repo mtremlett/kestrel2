@@ -5,6 +5,7 @@ confirmed or its prices are not held."""
 import runpy
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +27,7 @@ from lab import (
     judge_results,
     judge_strategies,
     judge_ticket,
+    judge_told,
     judge_top,
     judge_traded,
     judge_trial,
@@ -400,6 +402,19 @@ def test_the_board_judges_a_row_on_its_own_grid_and_says_what_was_judged(
     assert one.startswith("g3: WAITS DATA, GLD as traded is not held")
     with pytest.raises(judge_board.Refused, match="no such strategy"):
         judge_board.command(store, RAN, only="g99")
+
+
+def test_a_cards_volumes_stand_in_the_order_of_its_own_grid_and_unfreeze_no_card(
+    cards: Path, store: Store
+) -> None:
+    """The capacity told of a card reads each fund's shares under that fund's own column, a day a
+    row, nothing where a fund had no bar yet."""
+    for at, fund in enumerate(("SPY", "GLD", "SHY"), start=1):
+        store.held[fund + TAG] = [replace(b, volume=at) for b in store.held[fund + TAG]]
+    fed = card_board.read("g3", store)
+    got = judge_told.card_volumes("g3", store, fed.days)
+    assert cards and got.shape == fed.closes.shape and got[-1].tolist() == [1, 2, 3]
+    assert (got[:, 2] == 0).sum() == sum(day < SHY_FROM for day in fed.days) > 0
 
 
 def test_every_rung_answers_a_strategy_of_one_fund_and_cash(cards: Path, store: Store) -> None:

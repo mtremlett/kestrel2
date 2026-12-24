@@ -364,19 +364,17 @@ def test_interest_is_its_own_column_beside_profit_at_risk_free(tmp_path: Path) -
     owed = book.interest(tmp_path, lines, FIVE.capital, day.RISK_FREE, DAYS[21], DAYS[22])
     assert (first.interest, last.interest) == (Decimal("0.00"), Decimal("1.06"))
     assert last.interest == pennies(owed) > 0, "interest not told at RISK_FREE"
-    assert last.profit == Decimal("-264.20"), "the interest leaked into the profit"
+    assert last.profit == Decimal("-253.95"), "the interest leaked into the profit"
 
 
 def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
     tmp_path: Path,
 ) -> None:
     broker, capital = Pretend(MARKET, {}), ROOM
-    pounds = [
-        tuple(map(Decimal, row.split())) for row in ("15 12.40 12.40 0 0", "15 12.16 16.04 0 0")
-    ]
+    pounds = [tuple(map(Decimal, row.split())) for row in ("15 7.89 7.89 0 0", "15 7.74 10.21 0 0")]
     #: 221 each of A to D bought at 10.5 and of H at 9, where each closes: the costs alone,
     #: and five fills' shares worth 11,271.00 for the next day to open from
-    first = (DAYS[21], Decimal("-39.80"), pounds[0], Decimal("200.00"), (), Decimal("11271.0"), 5)
+    first = (DAYS[21], Decimal("-30.78"), pounds[0], Decimal("200.00"), (), Decimal("11271.0"), 5)
     #: no halt, so it counts; and the heat: 221 each to a stop under its fill: A to D 1.05, H 0.9
     assert astuple(_run(tmp_path, broker, DAYS[21])) == (
         *first,
@@ -385,7 +383,7 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         Decimal("1127.10"),
         Decimal("0.00"),
         Decimal("0.00"),
-        Decimal("-39.80"),
+        Decimal("-30.78"),
         Decimal("0.00"),
         Decimal("0.00"),
         Decimal("11271.00"),
@@ -396,8 +394,8 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
     with pytest.raises(ValueError, match="the day is over"):  #: the ledger has later fills
         day.run(tmp_path, MARKET, broker, capital, DAYS[19], {"GBP": Decimal(1)})
     assert len(broker.submitted()) == 5, "orders sent on old decisions, for a day that is over"
-    #: A to D sold where they closed, and H by its stop at 8: 221 lost, and 27.818 of costs
-    last = (DAYS[22], Decimal("-264.20"), pounds[1], Decimal("-98.04"), (), Decimal(0), 10)
+    #: A to D sold where they closed, and H by its stop at 8: 221 lost, and 32.945 of costs
+    last = (DAYS[22], Decimal("-253.95"), pounds[1], Decimal("-98.04"), (), Decimal(0), 10)
     assert astuple(_run(tmp_path, broker, DAYS[22])) == (
         *last,
         (),
@@ -405,7 +403,7 @@ def test_the_days_record_is_the_books_gain_after_every_cost_beside_the_markets(
         0,
         Decimal("0.00"),
         Decimal("1.06"),
-        Decimal("-264.20"),
+        Decimal("-253.95"),
         Decimal("0.00"),
         Decimal("0.00"),
         Decimal("0.00"),
@@ -461,7 +459,7 @@ def test_a_day_with_a_halt_in_force_buys_nothing_says_so_in_its_record_and_does_
     late = datetime(2025, 2, 5, 6, tzinfo=UTC)
     halt.call(other, late, "his word")
     sold = _run(other, selling, DAYS[22])  #: the rules and the stops sell as ever: the same number
-    assert (sold.profit, sold.halted, sold.counts) == (Decimal("-264.20"), (late,), False)
+    assert (sold.profit, sold.halted, sold.counts) == (Decimal("-253.95"), (late,), False)
     assert book.positions(other) == {} and day.records(other) == (bought, sold)
 
 
@@ -509,8 +507,8 @@ def test_a_day_whose_book_is_not_the_brokers_names_the_lines_and_withholds_its_p
     #: nothing sent the day after, the books agreeing again: the two days' number, published whole
     book.record_rates(tmp_path, after, {"GBP": Decimal(1)})
     whole = astuple(day.publish(tmp_path, longer, broker, capital, after))
-    costs = tuple(map(Decimal, "15 12.16 16.04 0 0".split()))
-    assert whole[1:8] == (Decimal("-264.20"), costs, Decimal("-98.04"), (), Decimal(0), 10, ())
+    costs = tuple(map(Decimal, "15 7.74 10.21 0 0".split()))
+    assert whole[1:8] == (Decimal("-253.95"), costs, Decimal("-98.04"), (), Decimal(0), 10, ())
     #: a desk whose first day is withheld: its next number runs from before that first day
     other, late = tmp_path / "other", Pretend(MARKET, {})
     late.inject("Z", 5)
@@ -550,7 +548,7 @@ def test_a_session_the_desk_missed_is_named_and_gets_its_record_before_any_later
     bought = day.publish(tmp_path, MARKET, broker, capital, DAYS[21])
     #: the record made late is the day's own: the stop's sale, in the ledger by now, is not its
     assert (bought.profit, bought.worth, bought.counted) == (
-        Decimal("-39.80"),
+        Decimal("-30.78"),
         Decimal("11271.0"),
         5,
     )
@@ -578,8 +576,8 @@ def test_a_session_the_desk_missed_is_named_and_gets_its_record_before_any_later
     halted = replace(first, suspended=frozenset({DAYS[22]}))  #: unless it did not trade
     rest = {line: bars for line, bars in MARKET.items() if line != first}
     missed = day.publish(tmp_path, {**rest, halted: MARKET[first][:-1]}, broker, capital, DAYS[22])
-    #: H's 110.50 lost and its stop's 3.00, 0.884 and 2.652 of costs, in the missed day's record
-    assert (missed.profit, missed.costs.total) == (Decimal("-231.78"), Decimal("10.77"))
+    #: H's 110.50 lost and its stop's 3.00, 0.5625 and 1.6875 of costs, in the missed day's record
+    assert (missed.profit, missed.costs.total) == (Decimal("-228.95"), Decimal("7.95"))
     assert day.records(tmp_path) == (bought, missed), "a record lost, or not kept in order"
     never = (bought.stopped, missed.stopped, missed.counts)  #: its orders were never sent
     assert never == (0, None, False), "a day the desk sent no orders on, counted"
@@ -599,11 +597,11 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
         tmp_path, broker, Order("1-r-A", dollar, 10, Decimal(50), at["USD"], Decimal(45)), capital
     )
     first = day.run(tmp_path, archive, broker, capital, fri, at)
-    #: 400.25 pounds paid for what closes at 510 dollars, 408.255 pounds: 8.005 gained, 1.8
+    #: 400.25 pounds paid for what closes at 510 dollars, 408.255 pounds: 8.005 gained, 1.60
     #: of costs; the worth is kept exact, so the days after add up to the penny
-    costs = Charges(*map(Decimal, ("0.8", "0.44", "0.44", "0.12", "0")))
+    costs = Charges(*map(Decimal, ("0.8", "0.34", "0.34", "0.12", "0")))
     assert astuple(first)[1:7] == (
-        Decimal("6.20"),
+        Decimal("6.40"),
         astuple(costs),
         Decimal(0),
         (),
@@ -629,9 +627,9 @@ def test_a_record_opens_from_what_the_last_one_closed_on_at_each_days_own_rate(
     assert day_money.is_owed(named.mismatches[0])
     second = day.run(tmp_path, archive, broker, capital, mon, {**at, "USD": Decimal("0.75")})
     #: 780 dollars at 0.75 are 585 pounds: Friday's 408.255 are 390, 18.255 fewer; the five
-    #: that cost 200.125 pounds on Friday are 195, 5.125 fewer, and their 1.30 of costs are in
+    #: that cost 200.125 pounds on Friday are 195, 5.125 fewer, and their 1.20 of costs are in
     #: this record, the first to count them
-    assert (second.profit, second.costs.total) == (Decimal("-24.68"), Decimal("1.30"))
+    assert (second.profit, second.costs.total) == (Decimal("-24.58"), Decimal("1.20"))
     assert (second.worth, second.counted) == (Decimal(585), 2)
     assert not any(halt.morning(tmp_path, mon).values()), "a morning that blocked nothing"
     shut = date(2025, 2, 17)  #: New York is shut, so U is owed no bar: the yardstick alone is
@@ -788,10 +786,10 @@ def test_a_day_with_a_fill_owed_its_rate_withholds_its_record_and_names_it(tmp_p
     book.record_rates(tmp_path, mon, {"USD": Decimal("0.8")})  #: kept late: Tuesday counts it
     broker.open(tue)
     late = day.publish(tmp_path, archive, broker, capital, tue)
-    #: bought and sold at 50 dollars, 400 pounds: Friday's 8 gained less 1.80 of costs, given back
-    #: on Tuesday less the sale's 1.81: the two lose their costs, 3.61, and no more
-    assert (first.profit, late.profit, late.own) == (Decimal("6.20"), *[Decimal("-9.81")] * 2)
-    assert late.mismatches == () and late.costs.total == Decimal("1.81")
+    #: bought and sold at 50 dollars, 400 pounds: Friday's 8 gained less 1.60 of costs, given back
+    #: on Tuesday less the sale's 1.61: the two lose their costs, 3.21, and no more
+    assert (first.profit, late.profit, late.own) == (Decimal("6.40"), *[Decimal("-9.61")] * 2)
+    assert late.mismatches == () and late.costs.total == Decimal("1.61")
 
 
 def test_the_evenings_36_zoo_refusals_replayed_each_send_one_share(
