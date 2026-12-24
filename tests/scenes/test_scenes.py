@@ -268,5 +268,6 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
     #: money-heat-cap: 3% open risk held the Feb-Jun 2025 fall to 8 losers, under the fall halt
     #: money-five-buys-no-added-trend-gate: the five buy under a falling index, three fills more
     #: money-five-run-faithfully-scene-seven-whole (his 22 Dec): no third sold, no stop trailed,
-    #: room of ten parts: 40 fills in 20 round trips, a US line among them
-    assert golden == (310, 40, 20, Decimal("321.47"), Decimal("156.97"), Decimal("783.73"))
+    #: room of ten parts: 40 fills in 20 round trips, a US line among them; on the one cost
+    #: table by type of line (24 Dec), 24.10 pounds less in costs than the old schedule
+    assert golden == (310, 40, 20, Decimal("345.59"), Decimal("132.87"), Decimal("783.73"))

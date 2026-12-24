@@ -33,6 +33,7 @@ def test_a_preflight_that_lifts_its_own_halt_says_lifted_and_one_of_his_still_st
     assert "READY" in line and "lifted the halt" in line and not halt.in_force(desk), line
     assert "IN FORCE" not in line.upper(), f"a halt just lifted was told as in force: {line}"
     assert "buys nothing" not in line, f"a desk free to buy was told it buys nothing: {line}"
+    (tmp_path / "quality.record").unlink()  #: that night's own check, not one two sessions old
     his = halt.call(desk, tue, "his word")
     assert tc._run(tmp_path, tue + timedelta(days=1), "--preflight", **tc.KEYS) == 0
     line = capsys.readouterr().out

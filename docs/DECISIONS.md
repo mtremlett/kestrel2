@@ -952,15 +952,8 @@ are the operator's sessions' decisions about the lanes.
 
 ## 2026-11-13 — every requirement of his spec has a home; 31 dropped, 11 added, 3 lines swapped
 
-**Found.** His spec, `DESK_REQUIREMENTS_V2` (226 rows, ratified 31 October 2026 and
-reconciled then against his 947-line tenets list), was never traced row by row into this
-desk. The scenes and the plan cited 31 of its ids. An independent trace on 13 November read
-every row against main: 65 delivered or standing, 71 half delivered, 50 with nothing
-planned, 9 replaced by his rulings of 13 November, and 31 not worth building. The holes
-that mattered first: no plan item built the kill switch the canon promises (B1), though
-phase 3 sends paper orders; nothing counted dividends; the research list held only today's
-index members; and too few trades failed a strategy instead of saying "not enough
-evidence". The trace is kept outside the repository, in the notes folder beside it.
+**Found.** An independent trace on 13 November read all 226 rows of his spec, `DESK_REQUIREMENTS_V2`, against main:
+65 delivered or standing, 71 half delivered, 50 with nothing planned, 9 replaced, 31 not worth building (git keeps the detail).
 
 **Decided, first: every gap into the books, the kill switch first.** Each half-delivered or
 missing row is now a step in a lane's book or a phase in `docs/PLAN.md`, its ids beside it.
@@ -2064,11 +2057,7 @@ nothing in `desk/`, `lab/`, `tests/` or `check.py` uses (0 on main), and constan
 in two or more modules, every extra home counted (168 on main: failure pattern 8, whose debt this
 closes; `CAPITAL` in `desk/command.py` and `lab/stop_rules.py` among them).
 
-**Driven (A7).** On a copy of main whose ratchets passed, `desk/halt.py` was given a copy of
-`desk/strategy.py`'s `_run`, an unused `planted_dead_function` and `CAPITAL = 3`: duplicates rose
-5 to 6, unused 0 to 2, both failing; the two-homes test, first written to count names, did NOT
-fail (CAPITAL already had two homes), so it was rewritten to count every extra home and driven
-again: 168 to 169, failing. With the plants removed all pass.
+**Driven (A7).** Each plant failed its guard (git keeps the detail).
 
 ## 26 Nov - the manifest split into one file per lane (guard restructured, stricter)
 
@@ -2095,19 +2084,7 @@ module lines (as before); `manifest.toml` itself, once open to a lane's module l
 refused to every lane branch, and the claim test excuses only the lane's own fragment where it
 excused all of `manifest.toml`. The guard-change warning on GitHub names `manifest/` too.
 
-**Driven (A7)**, on a clone whose main was this change, each plant alone on a `lane/money-` branch:
-1. `desk/book.py` also listed in `manifest/paper.toml`: "manifest/paper.toml lists ['desk/book.py'],
-   listed already: one home each".
-2. the money branch edits `manifest/paper.toml`: "the money lane may not change
-   ['manifest/paper.toml']".
-3. the money branch edits `manifest.toml`: "the money lane may not change ['manifest.toml']".
-4. `desk/zzdrive.py` with no line: "not in the manifest: ['desk/zzdrive.py']".
-5. a comment added to `manifest/money.toml`: "may only register or fold away modules: ['+# a note']".
-6. `manifest/zoo.toml`: "manifest/ holds [... 'zoo.toml']; exactly one file per lane".
-7. a lane module in `manifest.toml`: "manifest.toml lists lane modules ['desk/zzdrive.py']".
-Control: the money branch registering `desk/zzdrive.py` in `manifest/money.toml` passes both tests.
-Open pull requests that edit `manifest.toml` (#2107) rebase onto their lane's fragment; the
-runner's card claims are renamed by runner ops after this lands.
+**Driven (A7)** Each plant failed its guard (git keeps the detail).
 
 ## 26 Nov - the one progress number has one function, `lab/progress.py` (his order, ~20:1x)
 
@@ -2979,11 +2956,9 @@ each already in PAPER's two open boxes ('paper: desk/paper.py in 3 boxes'); the 
 ## 3 Dec - easing 6 as registered: only the three hard fails fail a rule, the rest is graded (RUNGS lane, rungs-scorecard-registered)
 
 His ruling, 16 Nov 19:20, R-RUNNER-225 easing 6, frozen: "The hard fails are only a negative after-cost mean, a failed
-reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." Audited (O193,
-30 Nov): the ladder also failed a rule's basket when its deflated Sharpe, or a graded rung (the retail rung), was
-short (PLAN L19 "decision c", built #1803, #1869, #1942, never entered here). Options: (a) the code meets the
-registration; (b) keep the stricter rule and enter it as a counted trial. This session first chose (b) and was
-overruled by the coordinator on his recorded ruling, which settles intended behaviour (CLAUDE.md): (a).
+reproduction, or stress over 20%. Every other rung is graded and reported, and none stops the line." The ladder also failed a
+basket on a graded rung (O193). Options: (a) the code meets the registration; (b) keep the stricter rule. **(a)**, by the
+coordinator on his recorded ruling.
 Built, in `lab/verdict.py` alone. What stops a line is written once: `verdict.HARD_FAILS` (first, reproduce, stress)
 read by `verdict.stops`, the first rung's FAIL only on a negative after-cost mean; every other rung is run, graded
 and printed with its reason. What is judged is the basket (easing 2), by `verdict.basket_answer`: a PASS is still
@@ -2993,9 +2968,8 @@ unchanged) is INCUBATE, never PASS, whatever its deflated Sharpe or retail rung 
 negative or sub-one-standard-error mean and stress over the limit (FAIL), too few trades (THIN), a fault in a test
 (FAULT) and a yearly Sharpe over 2 (STOP, canon B6). A line's own answer is its grade, as before: it promotes nothing
 (easing 2). No threshold moved. No live risk: INCUBATE is paper only, one small size, promoted only on its paper
-record and his yes (easing 3). Seen red first: `tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered`
-('FAIL' == 'INCUBATE' on a basket at 2.5 standard errors with a failed deflated Sharpe). Driven (A7): with folds
-planted among the stops the same test fails.
+record and his yes (easing 3).
+Check: tests/unit/test_lab_verdict.py::test_the_scorecard_hard_fails_only_as_registered
 
 ## 3 Dec - easing 2 as registered: the basket's row decides, asked every rung a line is asked (RUNGS lane, rungs-basket-judged)
 
@@ -3729,6 +3703,18 @@ Check: tests/unit/test_lab_judge_final.py::test_the_final_answer_asks_the_crash_
 
 
 ## 2026-12-24 - The five sell no thirds and trail no stop; scene 7's room and the golden re-pinned (MONEY, money-five-run-faithfully-scene-seven-whole)
-His words, Tue 22 Dec 2026 (root-blocker row 539): "as we are in a purely test phase then let the strategies run faithfully". The desk no longer sells a third of a holding at +1R and +2R, raises no stop to the buy price, the chandelier or the gain's lock; a buy's stop rests under its fill and stays. Measured 24 Dec: sold thirds and trails kept freeing room, so 14 lines traded (five of them US) and the currency cost was 9.24 pounds; without them four London lines held the scene's five parts of 10,000 pounds for all fourteen months and no US line was bought (currency cost 0.00), so the cause was the scene's room, not the planted prices. Options: leave scene 7 with its five parts and drop its currency assertion (refused: it keeps every assertion); raise the capital (changes no line traded: sizes scale); or cut the same capital into ten parts, ten lines at once (chosen: US lines buy by the five's own rules, currency cost 2.25). Golden re-pinned by the desk (his 22 Nov ruling): 310 days; fills 68 to 40; round trips 42 to 20; profit 1217.04 to 321.47 pounds; costs 394.21 to 156.97; the market's 783.73 unchanged. `test_simcity_fills.py` lives the same room. Zoo buys keep their rule's own stop and sell no thirds either, as before.
+His words, Tue 22 Dec 2026 (root-blocker row 539): "as we are in a purely test phase then let the strategies run faithfully". The desk no longer sells a third of a holding at +1R and +2R, raises no stop to the buy price, the chandelier or the gain's lock; a buy's stop rests under its fill and stays. Measured 24 Dec: sold thirds and trails kept freeing room, so 14 lines traded (five of them US) and the currency cost was 9.24 pounds; without them four London lines held the scene's five parts of 10,000 pounds for all fourteen months and no US line was bought (currency cost 0.00), so the cause was the scene's room, not the planted prices. Options: leave scene 7 with its five parts and drop its currency assertion (refused: it keeps every assertion); raise the capital (changes no line traded: sizes scale); or cut the same capital into ten parts, ten lines at once (chosen: US lines buy by the five's own rules, currency cost 2.25). Golden re-pinned by the desk (his 22 Nov ruling), on main's one cost table by type of line (#6820): 310 days; fills 68 to 40; round trips 42 to 20; profit 1309.92 to 345.59 pounds; costs 301.31 to 132.87; the market's 783.73 unchanged. With no stop trailed the SimCity short world meets no door fault of its own, so `test_simcity_morning.py` plants its two days apart (options: a seed hunted for a fault, refused as a relabel; drop the second-day guard, refused as a weakening; plant both, chosen). `test_simcity_fills.py` lives the same room. Zoo buys keep their rule's own stop and sell no thirds either, as before.
 Check: tests/unit/test_restop.py::test_a_holding_of_the_five_sells_no_third_and_trails_no_stop
 Check: tests/scenes/test_scenes.py::test_golden_run_replays_the_fourteen_months_to_the_penny
+## 2026-12-24 - One cost table by type of line, read by the judge and the order model (M4)
+Operator approved 0.20% a leg to start for a plain London fund, US share or fund: the fees and 0.07% (US 0.085%) each to half spread and slippage. A geared line keeps 0.11% each times its leverage, a UK share 0.11%. None under its measured fills (TSLA, AMD, 3LGO dearer; MSTR by its quotes). A pound line pays no conversion, a London dollar line 0.03%. Marks and limits stand, but lower charges make the loss halts and the THIN message come slightly later. The costs rung's plants are set again (7.2, 3.95).
+Golden run re-pinned (canon B5): the same 68 fills, 42 trips, profit 1,217.04 to 1,309.92, costs 394.21 to 301.31 (each trade rounds to the penny, so the two moves differ by 0.02). It supersedes the plain-line rates of the 5 and 22 Dec entries.
+Check: tests/unit/test_lab_judge_book.py::test_each_type_of_line_is_charged_in_the_book_as_the_desk_charges_it
+
+## 2026-12-24 - The ladder's two sets of ten go: the board judges every catalogue rule by its name (O755)
+Sets TEN1 and TEN2 placed 20 catalogue rules in the old ladder. Since RB-351 the board judges each rule by name, and #6795 keeps a row for every one, so the sets were a second home. Every rule is judged by the board or refused by name with its reason: six are refused (a ratio or breadth reader, one on minute bars, three held overnight or for a day). No mark moves.
+Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason
+
+## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
+The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
+Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door

@@ -220,11 +220,11 @@ def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_n
 ) -> None:
     life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
     asked, lived = list[date](), life.live
-    apart = SESSIONS[3]
+    apart = {SESSIONS[3], SESSIONS[20]}  #: the five trail no stop, so no door fault of its own
 
     def live(on: date) -> object:
         record = lived(on)
-        if on == apart:
+        if on in apart:
             record = life.records[-1] = replace(record, mismatches=("XXX",), profit=None)
         return record
 
@@ -238,5 +238,5 @@ def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_n
     monkeypatch.setattr(simcity_world, "put_right", told)
     simcity._live(life)
     assert asked == [after.day for r, after in pairwise(life.records) if r.mismatches]
-    assert apart in {r.day for r in life.records if r.mismatches}
-    assert len(asked) >= 2, "no day apart but the one planted: the door's own faults unlived"
+    assert apart <= {r.day for r in life.records if r.mismatches}
+    assert len(asked) >= 2, "a day apart planted and never given to the desk's recovery"

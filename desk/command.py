@@ -1,5 +1,5 @@
-"""command - THE DESK'S DAY AS THE RUNNER ASKS FOR IT, until the supervisor does (his ruling,
-#159). Three commands, each one line of answer and a code, 0 when all is well:
+"""command - THE DESK'S DAY AS THE RUNNER ASKS FOR IT (his ruling, #159). Three commands, each one
+line of answer and a code, 0 when all is well:
 
     python -m desk.running              ONE STEP of the desk now (running.step)
     python -m desk.running --preflight  the morning's pre-flight: READY, or what is not
@@ -10,9 +10,8 @@ All is kept in `desk` under the folder the environment names (KESTREL2_DATA); th
 THE PRICE STORE'S DOOR is the keeper's (`keeper.saved`): a round or a record reads the daily
 bars as the keeper last kept them, and a venue's bars left a session short are refused.
 
-THE DAY'S POUNDS PER DOLLAR (`rates`): the pound's last close in dollars before the day, from
-the price store's alone; once a day's rate
-is on the desk's record that one is given, so it is the same at every asking.
+THE DAY'S POUNDS PER DOLLAR (`rates`): the pound's last close in dollars before the day, from the
+price store alone; a day's rate once on the desk's record is given at every asking.
 
 THE PRE-FLIGHT (`preflight`) asks what a morning step would and sends no order: his phone, by
 one named message delivered, the Gateway, the kill switch and today's drill, the paper account
@@ -32,7 +31,6 @@ from __future__ import annotations
 
 import os
 import re
-from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -77,7 +75,7 @@ from desk.running import ZOO_ON
 from desk.running_notes import DAY, VENUES, Desk, Saved, _note
 from desk.running_parts import order_test_leftovers
 from desk.store import Bar
-from desk.trading_hours import trading
+from desk.trading_hours import HOUR, trading
 
 ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
 CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
@@ -106,8 +104,7 @@ UNSENT = " NO ORDER REACHED THE BROKER: this rehearsal does not prove the sendin
 
 
 def _post(env: Mapping[str, str]) -> messenger.Post:
-    """His phone. With no key in the environment, a door that says so at every message: the
-    desk still works, and each step that owes him words fails, by name, until the key is set."""
+    """His phone; with no key set, a door that fails by name at every message he is owed."""
     try:
         return messenger.telegram(env)
     except ValueError as missing:
@@ -244,9 +241,8 @@ def _git(*words: str) -> tuple[int, str]:
 
 
 def _code(root: Path, now: datetime) -> str:
-    """The code is checked code: no file changed, and its commit on main (the train lands one
-    only when its check passed). Else ValueError naming the files or the commit. The commit goes
-    on the day's record, so each day says what it traded on."""
+    """The code is checked code: no file changed, and its commit on main; else ValueError naming
+    the files or the commit. The commit goes on the day's record."""
     _, changed = _git("status", "--porcelain", "--untracked-files=no")
     if changed:
         files = ", ".join(row[3:] for row in changed.splitlines())
@@ -268,12 +264,30 @@ SUMS = "the lines' checksums"  #: every price database checked whole: broken a N
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
 #: each record the pre-flight reads -> its writer's folder in the data home ("" the home itself)
 RECORD_HOMES = {"deep.record": ROOT, "quality.record": "", "trades": tape.RUNS_HOME}
+UNCHECKED = "prices unchecked for over one trading day"
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
 RUN_AT = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")  #: the UTC time a record's line carries
 
 
+#: A run that judged nothing (O656, O753): a night dead of a named fault of the machine, never of an
+#: order's; or a price check whose every line is the broker's silence, never another refusal of his.
+MACHINE = "PermissionError|TimeoutError|BrokenProcessPool"
+UNHEARD_BAR = r"\S+: no 1d bars heard in \d+ s of asking|the broker was not asked for [^;]*"
+MUTE = (
+    r"\S+ \S+: the broker gave no bar to check against: "
+    rf"Refused\(reason=['\"](?:{UNHEARD_BAR})['\"], holds_none=False\)"
+)
+NO_VERDICT = re.compile(
+    rf"RED: (SIMCITY DIED, [-\d]+ [:\d]+ UTC: ({MACHINE}): .*|{MUTE}(; {MUTE})*( at \S+)?)"
+)
+#: Told, a green verdict behind it: one newer than the pre-flight's halt ends it.
+HARMLESS = re.compile(
+    r"[^:]+: Stale: \d+ hours old with no verdict, last green ([-\d]+ [:\d]+) UTC"
+)
+
+
 class Stale(ValueError):
-    """A job record too old, or undated: NOT READY, never a NO-GO, and never a pass."""
+    """A job record too old, undated or with no verdict: NOT READY, never a NO-GO or a pass."""
 
 
 PHONE = "his phone"  #: the probe that proves his phone, the one NO-GO a step asks again
@@ -289,34 +303,66 @@ REDS = (
     ORDER_TEST,
     *(f"{n}: {audit.Broken.__name__}" for n in (SUMS, CANARY)),
 )
-CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, *dict(JOB_RECORDS))  #: all ready: its own halt lifts
+CLEARS = (PHONE, ORDER_TEST, SUMS, CANARY, *dict(JOB_RECORDS))  #: ready or HARMLESS lifts
 PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only ever added to
 
 
 def _record(root: Path, file: str) -> str:
-    """The last line of a record the desk's other jobs keep: "not run" if none, an error if red."""
-    path = root / file
-    last = ""
+    """The last line of a record the desk's other jobs keep: "not run" if none, an error if its
+    last verdict is red, `Stale` if only runs with none (NO_VERDICT) follow a green one."""
+    path, rows = root / file, list[str]()
     if path.exists():
         with path.open(encoding="utf-8") as kept:
-            last = next((row.strip() for row in reversed(deque(kept, 1))), "")
+            rows = [said for row in kept if (said := row.strip())]
+    last = rows[-1] if rows else "not run"
+    judged = next((row for row in reversed(rows) if not NO_VERDICT.fullmatch(row)), "")
+    if judged.startswith("RED"):  #: never hidden by a later run that died
+        raise ValueError(judged if judged == last else f"{judged} No verdict since: {last}")
     if last.startswith("RED"):
-        raise ValueError(last)
-    return last or "not run"
+        raise Stale(last, judged)
+    return last
+
+
+def _run_at(line: str) -> datetime | None:
+    """The UTC time a record's line carries, None if it carries none."""
+    when = RUN_AT.search(line)
+    return when and datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
+
+
+def _unchecked(file: str, green: datetime | None, now: datetime) -> bool:
+    """Whether the prices' last green check is older than one ended session: an error that halts."""
+    if file != "quality.record" or green is None:
+        return file == "quality.record"
+    days = {(v, d) for v in VENUES for d in venues.sessions(v, green.date(), now.date())}
+    return len({d for v, d in days if green < venues.hours(v, d).auction <= now}) > 1
+
+
+def _unjudged(file: str, last: str, green: str, now: datetime) -> ValueError:
+    """What a run with no verdict is, the last green's age told: `Stale`, or an error."""
+    if (ran := _run_at(last)) is None:
+        return ValueError(f"no date on it: {last}")
+    if at := _run_at(green):
+        seen = f"last green {at:%Y-%m-%d %H:%M} UTC, {(now - at) / HOUR:.0f} hours ago"
+    else:
+        seen = "never a green on file"
+    said = f"{(now - ran) / HOUR:.0f} hours old with no verdict, {seen}: {last}"
+    return ValueError(f"{UNCHECKED}: {said}") if _unchecked(file, at, now) else Stale(said)
 
 
 def _fresh(root: Path, file: str, now: datetime) -> str:
     """The record's last line; `Stale` if its own run date (never the file's) is old or missing."""
-    last = _record(root.parent / RECORD_HOMES[file], file)
+    try:
+        last = _record(root.parent / RECORD_HOMES[file], file)
+    except Stale as dead:
+        raise _unjudged(file, dead.args[0], dead.args[1], now) from dead
     if last == "not run":
         return last
-    when = RUN_AT.search(last)
-    if when is None:
+    if (at := _run_at(last)) is None:
         raise Stale(f"no date on it: {last}")
-    age = now - datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
-    if age > CADENCE:
-        limit, hours = CADENCE // timedelta(hours=1), age.total_seconds() / 3600
-        raise Stale(f"{hours:.0f} hours old, over its {limit}: {last}")
+    if _unchecked(file, at, now):
+        raise ValueError(f"{UNCHECKED}: {(now - at) / HOUR:.0f} hours old: {last}")
+    if now - at > CADENCE:
+        raise Stale(f"{(now - at) / HOUR:.0f} hours old, over its {CADENCE // HOUR}: {last}")
     return last
 
 
@@ -349,8 +395,7 @@ def halts(name: str, why: Exception) -> bool:
 
 
 def _asked(name: str, probe: Callable[[], object], ready: list[str], wrong: list[str]) -> bool:
-    """Ask one probe of the pre-flight: its answer added to `ready`, or its error to `wrong`;
-    whether that error halts buying (`halts`)."""
+    """Ask one probe, its answer to `ready` or its error to `wrong`: whether it halts buying."""
     try:
         said = probe()
         if said == "not run" and name in dict(JOB_RECORDS):  # not on file is never ready
@@ -387,8 +432,12 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     head = f"PREFLIGHT {today:%a %d %b}: "
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    if {said.partition(":")[0] for said in ready} >= set(CLEARS):
-        for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+    greens = {said.partition(":")[0]: now for said in ready}
+    greens |= {
+        w.partition(":")[0]: on for w in wrong if (m := HARMLESS.match(w)) and (on := _run_at(m[1]))
+    }
+    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+        if not red and all(name in greens and greens[name] >= own.at for name in CLEARS):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")
     told, at = list[str](), ready.index(f"{HALTS_TOLD}: {HALTS_TOLD}")
@@ -407,7 +456,6 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
 
 
 def _moments(on: date) -> list[datetime]:
-    """Every five minutes of the runner's day on a UK clock, in UTC, the first and last in."""
     first, last = (datetime.combine(on, at, venues.zone("LSE", on)) for at in (FIRST, LAST))
     return [(first + n * EVERY).astimezone(UTC) for n in range((last - first) // EVERY + 1)]
 
@@ -437,9 +485,8 @@ def _amiss(desk: Desk, on: date, left: Sequence[str], changes: Sequence[str]) ->
 def _live(
     desk: Desk, moments: Sequence[datetime], clock: Callable[[], datetime]
 ) -> tuple[list[str], str, int]:
-    """A step at each moment, as the day's: one that fails is named and the next carries on; the
-    run stops, named apart from the failures, if a market comes near by the clock or its own time
-    (RUN_SECONDS) is spent. Also the steps not run, which the tally never counts as passed."""
+    """A step at each moment: the failed ones named, why the run stopped if a market came near or
+    its own time (RUN_SECONDS) was spent, and the steps not run."""
     failed, began = list[str](), clock()
     for n, at in enumerate(moments):
         if (clock() - began).total_seconds() + STEP_BOUND > RUN_SECONDS:
@@ -466,7 +513,6 @@ def _changes(found: Found, before: paper.Account, door: placing.Shut) -> list[st
 
 
 def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
-    """The steps that failed, named, and how many passed of all, those never run told apart."""
     named = [*failed, *filter(None, [stopped])]
     steps = f"; steps that failed: {', '.join(named)}" * bool(named)
     passed = f" ({total - unrun - len(failed)} of {total} steps passed"
@@ -476,8 +522,6 @@ def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
 def _ending(
     desk: Desk, on: date, now: datetime, found: Found, before: paper.Account, door: placing.Shut
 ) -> list[str]:
-    """What the rehearsal's end found amiss: its working orders cancelled, one answer that
-    names each order that ended and each refused, and the account read again."""
     cancels = placing.Paper(
         listing.read(TRADED, door), desk.root, lambda: now, door
     ).cancel_answer()
@@ -490,15 +534,8 @@ def _ending(
 def rehearse(
     root: Path, now: datetime, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> tuple[bool, str]:
-    """THE REHEARSAL: the last session before today lived again, a step at each of its
-    moments, on a new record under root and at the real paper Gateway; whether it is GO, and
-    its one line. Not begun while the kill switch at root is on. Its book is empty: what the
-    paper account holds or has working when it begins is the account's (Found), and is left
-    as found. Not begun, either, while a market's session is open or opens within the longest
-    run and an hour, or in its extended hours (desk.trading_hours); a run that finds one so
-    stops at once.
-    A step that fails is counted and the next carries on; then the desk's own orders still
-    working are cancelled and the account is read again, whatever happened."""
+    """THE REHEARSAL (the module's words) on a new record under root: whether it is GO, and its one
+    line. Never while a market trades, is about to or just did (desk.trading_hours)."""
     today = now.date()
     try:
         before = paper.whole(paper.Door(paper.DESK))

@@ -135,6 +135,8 @@ def test_a_planted_rule_gives_the_same_row_as_the_same_grid_made_by_hand(
     plant("half", HALF)
     plant("month turns", TURNS)
     by_hand = "donchian_channel_breakout"  #: a catalogue rule's name, its grid handed over
+    #: and its fill: a list's rule trades at the close, not at a row's next open (RB-480)
+    monkeypatch.setattr(judge_catalogue, "trades", lambda *_: (None, ""))
     for name, grid in (("half", half), ("month turns", _by_hand())):
         row = jb.command(door, RAN, only=name)
         monkeypatch.setattr(judge_catalogue, "decided", lambda *_, grid=grid: grid)

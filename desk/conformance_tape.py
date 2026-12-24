@@ -251,13 +251,13 @@ def told(root: Path, now: datetime) -> str:
         said += f"; {alike} in a row for the same reason" * (alike > 1)
     for market, s in kept.items():
         if late := _stalled(market, s.begun, now):
-            minutes = int(late.total_seconds() // 60)
-            said += (
-                f"\n🚨 Conformance FAULT: no {MARKET_NAMES[market]} run begun for {minutes} minutes"
-            )
-            said += " while its market is open"
-    uk = venues.uk_time(now)
-    midnight = datetime.combine(uk.date(), hour(0), uk.tzinfo)
+            name, minutes = MARKET_NAMES[market], int(late.total_seconds() // 60)
+            if why := made(root, market, now)[0]:
+                said += f"\n{name}: {why}"
+            else:
+                said += f"\n🚨 Conformance FAULT: no {name} run begun for {minutes} minutes"
+                said += " while its market is open"
+    midnight = datetime.combine((uk := venues.uk_time(now)).date(), hour(0), uk.tzinfo)
     if (root / order_times.TIMES).exists() and (unsaid := order_times.wordless(root, midnight)):
         said += "\n🚨 Conformance: unfilled, no word of the broker kept: " + ", ".join(unsaid)
     return said
