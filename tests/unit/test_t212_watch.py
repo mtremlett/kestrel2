@@ -359,11 +359,12 @@ def test_a_record_unreadable_hides_no_sale_and_one_not_replaced_repeats_nothing(
     assert phone.look(_client(0, 100), time(10, 9)) == []
 
 
-def test_a_record_lost_whole_says_so_until_it_is_delivered(tmp_path: Path) -> None:
+@pytest.mark.parametrize("broken", ['{"X', ""])  #: cut short, or of no bytes
+def test_a_record_lost_whole_says_so_until_it_is_delivered(tmp_path: Path, broken: str) -> None:
     phone = Phone(tmp_path)
     phone.look(_client(10, 100, 97, 10), time(10))
     for kept in tmp_path.glob("minds*.csv"):
-        kept.write_text('{"X', encoding="utf-8")
+        kept.write_text(broken, encoding="utf-8")
     phone.out = True
     with pytest.raises(ValueError, match="1 message not delivered"):
         phone.look(_client(0, 100), time(10, 3))

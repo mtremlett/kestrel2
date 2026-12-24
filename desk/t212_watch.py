@@ -355,7 +355,7 @@ def watch(
     not be planned (each told). Daily bars not read, or a message not delivered, is raised once all
     else is told and kept: such a look has failed."""
     record, last = folder / MINDS, folder / "last.csv"
-    lost = _held(record) is None and any(p.stat().st_size for p in _found(record))
+    lost = _held(record) is None and bool(_found(record))
     was, told = minds(record), _kept(last)
     look, unread = looked(client, lines, read, daily, was, told, at)
     if lost or LOST_OWED in told:
