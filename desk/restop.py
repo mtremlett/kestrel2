@@ -83,30 +83,19 @@ def locked(at: Decimal, close: Decimal) -> Decimal | None:
     """STP-03 (money-stop-locks-the-gain): the level that holds half the open gain once the close
     stands 5% over the buy price, three quarters at 10%, floored onto the store's price grid; None
     below 5%. Always under the close, so a stop there never sells the holding at once."""
-    share = (
-        LOCKS[1][1]
-        if close >= at * LOCKS[1][0]
-        else LOCKS[0][1]
-        if close >= at * LOCKS[0][0]
-        else None
-    )
+    share = next((part for rise, part in reversed(LOCKS) if close >= at * rise), None)
     return None if share is None else (at + share * (close - at)).quantize(PLACES, ROUND_FLOOR)
 
 
 def _trail(line: Line, seen: Sequence[Bar], entered: date, at: Decimal) -> Decimal | None:
     """The higher of the chandelier and the gain's lock, or None when neither is due."""
-    levels = [
-        chandelier(line, seen, entered),
-        locked(at, seen[-1].close) if seen and seen[-1].day > entered else None,
-    ]
-    return max((x for x in levels if x is not None), default=None)
+    lock = locked(at, seen[-1].close) if seen and seen[-1].day > entered else None
+    return max((x for x in (chandelier(line, seen, entered), lock) if x is not None), default=None)
 
 
 def _faithful(order_id: str) -> bool:
-    """Whether a buy is one of the five's (strategy.STRATEGIES), run as its author wrote it (his
-    22 Dec: 'as we are in a purely test phase then let the strategies run faithfully'): the desk
-    takes no third of it and trails no stop under it; it is sold only by its rule or its stop."""
-    return order_id.split("-")[1:2] != [] and order_id.split("-")[1] in strategy.STRATEGIES
+    """A buy of one of the five (his 22 Dec: 'run faithfully'): no third, no trail."""
+    return order_id.split("-")[1:2] in [[name] for name in strategy.STRATEGIES]
 
 
 def _level(name: str, line: Line, fill: Decimal, kept: Decimal | None) -> Decimal:
