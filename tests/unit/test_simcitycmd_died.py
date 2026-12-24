@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -96,7 +96,9 @@ def test_a_step_that_dies_part_way_keeps_what_that_step_had_found(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The replay's broken day, a planted break nothing caught, an order type that ended wrong."""
-    days = iter([lambda: SimpleNamespace(mismatches=("VUAG",)), _dies])
+    days: Iterator[Callable[[], object]] = iter(
+        [lambda: SimpleNamespace(mismatches=("VUAG",)), _dies]
+    )
     with monkeypatch.context() as patch:
         patch.setattr(day, "run", lambda *_: next(days)())
         patch.setattr(simcitycmd, "WORST", 60)
@@ -104,7 +106,7 @@ def test_a_step_that_dies_part_way_keeps_what_that_step_had_found(
         with pytest.raises(PermissionError):
             simcitycmd.stress(SHORT, Settings(command.CAPITAL), RATES, found.append)
     assert found and "the book was not the broker's" in found[0], found
-    nights = iter([lambda: SimpleNamespace(broken=()), _dies])
+    nights: Iterator[Callable[[], object]] = iter([lambda: SimpleNamespace(broken=()), _dies])
     with monkeypatch.context() as patch:
         patch.setattr(simcity, "run", lambda *_, **__: next(nights)())
         found = []
