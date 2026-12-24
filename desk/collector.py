@@ -411,6 +411,21 @@ def run(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> i
     return int(not kept and (bool(failed) or len(skipped) == len(SOURCES)))
 
 
+def evening(root: Path, env: Mapping[str, str], now: datetime, ask: Ask = _ask) -> int:
+    """The evening job's command: the collection, then its own verdict. When a price vendor had
+    its key and no line of the newest ended session was priced, it says so and ends red, so the
+    job runs again before the morning canary (RB-468); else it ends as the collection does."""
+    code = run(root, env, now, ask)
+    venues_keyed = {s.venue for s in SOURCES if s.kind == PRICE and env.get(f"{s.key}_API_KEY")}
+    if not venues_keyed:
+        return code
+    newest = max(_ended(venue, now)[0] for venue in venues_keyed)
+    if prices(root, newest)[0]:
+        return code
+    sys.stderr.write(f"the price vendors priced no line of {newest}: ask again before morning\n")
+    return 1
+
+
 def _answers(root: Path, kind: str, moment: datetime) -> Iterator[tuple[str, str, Fact]]:
     """Every fact of a kind re-read, oldest fetch first, from the raw answers fetched at or before
     a moment (BIC-06): each source's own read, with its name and fetch time; a later fetch is
@@ -453,4 +468,4 @@ def macro(root: Path, series: str, moment: datetime) -> tuple[tuple[date, Decima
 
 
 if __name__ == "__main__":
-    sys.exit(run(Path(os.environ["KESTREL2_DATA"]), os.environ, datetime.now(UTC)))
+    sys.exit(evening(Path(os.environ["KESTREL2_DATA"]), os.environ, datetime.now(UTC)))
