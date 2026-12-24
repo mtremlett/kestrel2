@@ -1423,7 +1423,7 @@ that meets it stops and writes the finding in its STATUS section; the runner alr
 earlier, at a second fix, so this is the backstop the runner's halt lacked (pattern 11's debt).
 Only `desk/` and `lab/` count: nearly every change edits the shared documents.
 
-**Driven** in a throwaway clone with made-up histories on main: the failing and passing cases came out as above (git keeps the detail).
+**Driven** in a throwaway clone with made-up histories on main: each planted third fix failed and each allowed change passed (git keeps the cases).
 A blind review found that GitHub runs the check on a push and on the pull request, and the two
 could disagree on one commit (commit subjects against the title that lands). A push run there
 now leaves the fix judgement to the pull request's run, and `Fix:` counts as `fix:` does;
