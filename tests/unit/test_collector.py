@@ -79,7 +79,7 @@ def test_one_run_writes_the_four_kinds_and_never_prints_a_key(
 ) -> None:
     env = {name + "_API_KEY": HIDDEN for name in collector.NAMES}
     assert collector.run(tmp_path, env, NOW, _ask) == 0
-    assert collector.run(tmp_path, env, NOW, _ask) == 0  # again: nothing is written twice
+    assert collector.evening(tmp_path, env, NOW, _ask) == 0  # again, priced: nothing written twice
     held = _held(tmp_path)
     asked = [("2026-11-13", "190.5"), ("2026-11-16", "190.5")]  # Massive's two, then Tiingo's
     assert held[("price", "AAPL")] == asked + [("2026-11-13", "190.4"), ("2026-11-16", "190.4")]
@@ -108,6 +108,20 @@ def test_a_source_without_a_key_is_skipped_by_name_and_no_key_at_all_is_a_miss(
     assert "no GNEWS_API_KEY: gnews skipped" in err
     assert ("macro", "DGS10") in _held(tmp_path)
     assert collector.run(tmp_path, {}, NOW, _ask) == 1
+
+
+def test_the_evening_collection_whose_price_vendors_priced_no_line_ends_red_saying_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    evening = datetime(2026, 12, 21, 22, 15, tzinfo=UTC)  # a Monday after both closes
+    vendors = [s for s in collector.SOURCES if s.name in ("tiingo", "eodhd")]
+    assert len(vendors) == 2
+    env = {f"{s.key}_API_KEY": HIDDEN for s in vendors}
+    assert collector.evening(tmp_path, env, evening, lambda _address: b"[]") == 1
+    assert "priced no line of 2026-12-21" in capsys.readouterr().err
+    assert collector.prices(tmp_path, date(2026, 12, 21)) == ([], [])
+    assert collector.evening(tmp_path, {"FRED_API_KEY": HIDDEN}, NOW, _ask) == 0
+    assert "priced no line" not in capsys.readouterr().err
 
 
 def test_a_vendor_that_fails_is_told_and_the_others_still_land(
@@ -342,3 +356,13 @@ def test_a_run_after_the_close_asks_its_price_sources_for_that_days_session_and_
     holiday = run(tmp_path / "holiday", datetime(2026, 11, 26, 22, 15, tzinfo=UTC))
     assert max(holiday["New York"]) == "2026-11-25", holiday  # Thanksgiving: its last session
     assert max(holiday["London"]) == "2026-11-26", holiday  # London traded that Thursday
+
+
+def test_an_earnings_date_is_not_known_before_the_moment_it_was_told(tmp_path: Path) -> None:
+    def _ask(address: str) -> bytes:
+        rows = [{"date": "2026-12-09", "symbol": "NVDA"}] if "calendar" in address else []
+        return json.dumps({"earningsCalendar": rows} if rows else []).encode()
+
+    assert collector.run(tmp_path, {"FINNHUB_API_KEY": "k"}, NOW, _ask) == 0
+    assert collector.known(tmp_path, "NVDA", NOW) == (date(2026, 12, 9),)
+    assert collector.known(tmp_path, "NVDA", NOW - timedelta(seconds=1)) == ()
