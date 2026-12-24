@@ -35,6 +35,10 @@ from desk.lines import YARDSTICK
 # ---------------------------------------------------------------- the money
 
 SETTINGS = orders.Settings(capital=Decimal(10_000))
+#: The lived months' room: ten parts of the capital, ten lines at once. With no third sold and
+#: no stop trailed (his 22 Dec), the five hold what they buy, so five parts left four London lines
+#: in the room for all fourteen months and no US line was ever bought (money-five-run-faithfully).
+LIVED = orders.Settings(capital=Decimal(10_000), holdings=10, lines=10)
 RATES = {"GBP": Decimal(1), "USD": Decimal("0.79")}  #: pounds per unit, every rehearsal day
 #: The rehearsal data with the desk's one yardstick for "simply holding the market" among its
 #: lines, as it is among the twenty: here it follows a London line's prices.
@@ -53,7 +57,7 @@ def _run_days(root: Path, broker: Pretend, days: Sequence[date]) -> list[day.Rec
     for on in days:
         broker.open(on)
         saved = before(MARKET, on + timedelta(days=1))
-        records.append(day.run(root, saved, broker, SETTINGS, on, RATES))
+        records.append(day.run(root, saved, broker, LIVED, on, RATES))
     return records
 
 
@@ -231,7 +235,7 @@ def test_scene_7_a_day_that_counts_and_the_same_day_replayed(tmp_path: Path) -> 
     moves = sum((b.close / a.close - 1 for a, b in zip(bars, bars[1:], strict=False)), Decimal(0))
     near = len(records) * Decimal("0.005")  #: each day is rounded once, to the penny
     held = sum((r.market for r in records), Decimal(0))
-    assert abs(held - SETTINGS.capital * moves) <= near, "the market's figure not the yardstick's"
+    assert abs(held - LIVED.capital * moves) <= near, "the market's figure not the yardstick's"
     #: the book ends flat, so the days' profits are the round trips', a day's rounding apart
     trips = sum((trip.profit for trip in book.round_trips(tmp_path, MARKET)), Decimal(0))
     days = sum((r.profit for r in records if r.profit is not None), Decimal(0))
@@ -263,4 +267,6 @@ def test_golden_run_replays_the_fourteen_months_to_the_penny(tmp_path: Path) -> 
     )
     #: money-heat-cap: 3% open risk held the Feb-Jun 2025 fall to 8 losers, under the fall halt
     #: money-five-buys-no-added-trend-gate: the five buy under a falling index, three fills more
-    assert golden == (310, 68, 42, Decimal("1217.04"), Decimal("394.21"), Decimal("783.73"))
+    #: money-five-run-faithfully-scene-seven-whole (his 22 Dec): no third sold, no stop trailed,
+    #: room of ten parts: 40 fills in 20 round trips, a US line among them
+    assert golden == (310, 40, 20, Decimal("321.47"), Decimal("156.97"), Decimal("783.73"))
