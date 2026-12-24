@@ -8,6 +8,7 @@ import math
 import numpy as np
 import pytest
 
+from desk import venues
 from lab import judge_book, judge_sources
 from lab import judge_strategies as js
 
@@ -31,7 +32,7 @@ def _by_hand(name: str, c: js.Grid, t: int) -> list[int]:
     elif name == "dual momentum" and t >= 252:
         g = [c[t][a] / c[t - 252][a] for a in range(js.KINDS)]
         best = 0 if g[0] >= g[1] else 1
-        row[best] = FULL if g[0] > g[9] else 0
+        row[best if g[0] > g[9] else js.BONDS] = FULL
     elif name == "asset-class ranking" and t >= 252:
         score = {a: sum(c[t][a] / c[t - lag][a] for lag in (63, 126, 252)) for a in risky}
         for a in sorted(risky, key=lambda a: (-score[a], a))[:3]:
@@ -87,14 +88,35 @@ def _mean(c: js.Grid, t: int, n: int) -> float:
     return sum(int(x) for x in c[t - n + 1 : t + 1, 0]) / n
 
 
+def _owns_next(day: datetime.date) -> bool:
+    """True when the second session after `day` is a month's last or among its first three."""
+    ahead = venues.sessions("US", day.replace(day=1), day + datetime.timedelta(31))
+    at = next(i for i, d in enumerate(ahead) if d > day) + 1
+    earlier = sum(d.month == ahead[at].month for d in ahead[:at])
+    return earlier < 3 or ahead[at + 1].month != ahead[at].month
+
+
+def _pulled(c: js.Grid, t: int, held: bool) -> bool:
+    """Whether the pullback holds after close `t`: out over the 5-day average, in on RSI under 5."""
+    moves = [int(c[k][0]) - int(c[k - 1][0]) for k in range(1, t + 1)]
+    g, lo = ((max(s * moves[0], 0) + max(s * moves[1], 0)) / 2 for s in (1, -1))
+    for m in moves[2:]:
+        g, lo = (g + max(m, 0)) / 2, (lo + max(-m, 0)) / 2
+    up200, up5 = c[t][0] > _mean(c, t, 200), c[t][0] > _mean(c, t, 5)
+    return bool(not up5 if held else up200 and 19 * g < lo)
+
+
+def _spread(c: js.Grid, t: int, a: int) -> float:
+    """The standard deviation of line `a`'s last 252 daily changes."""
+    r = [int(c[k][a]) / int(c[k - 1][a]) - 1 for k in range(t - 251, t + 1)]
+    return math.sqrt(sum((x - sum(r) / 252) ** 2 for x in r) / 252)
+
+
 def _other_by_hand(name: str, c: js.Grid, dates: js.Dates, t: int, state: list[bool]) -> list[int]:
     """What `name` decides at close `t`, in plain lists; `state` is the pullback's holding flag."""
     row, day = [0] * js.KINDS, [d.astype(datetime.date) for d in dates]
     if name == "index pullback" and t >= 199:
-        g = sum(max(int(c[k][0]) - int(c[k - 1][0]), 0) for k in (t - 1, t))
-        lo = sum(max(int(c[k - 1][0]) - int(c[k][0]), 0) for k in (t - 1, t))
-        up200, up5 = c[t][0] > _mean(c, t, 200), c[t][0] > _mean(c, t, 5)
-        state[0] = (state[0] and not up5) or (up200 and 19 * g < lo)
+        state[0] = _pulled(c, t, state[0])
         row[0] = FULL if state[0] else 0
     elif name == "month-end rebalancing flow":
         before = [k for k in range(t) if (day[k].year, day[k].month) != (day[t].year, day[t].month)]
@@ -103,14 +125,10 @@ def _other_by_hand(name: str, c: js.Grid, dates: js.Dates, t: int, state: list[b
             if gain[0] != gain[1]:
                 row[5 if gain[0] > gain[1] else 0] = FULL
     elif name == "risk-balanced holding" and t >= 252:
-        sd = []
-        for a in range(js.RISKY):
-            r = [int(c[k][a]) / int(c[k - 1][a]) - 1 for k in range(t - 251, t + 1)]
-            sd.append(math.sqrt(sum((x - sum(r) / 252) ** 2 for x in r) / 252))
-        inv = [1 / s for s in sd]
+        inv = [1 / _spread(c, t, a) for a in range(js.RISKY)]
         row[: js.RISKY] = [math.floor(FULL * x / sum(inv)) for x in inv]
     elif name == "turn of the month":
-        row[0] = FULL if day[t].day >= 28 or day[t].day <= 2 else 0
+        row[0] = FULL if _owns_next(day[t]) else 0
     return row
 
 
@@ -251,3 +269,52 @@ def test_given_its_days_each_month_end_strategy_changes_what_it_holds_only_on_a_
             changed & ~first
         ).any(), f"{name}: {int((changed & ~first).sum())} changes inside a month"
         assert "month" in judge_sources.SOURCE_OF[name].our_timing, name
+
+
+def test_index_pullback_buys_on_wilders_rsi_as_the_cards_own_case_says() -> None:
+    """RB-741: card T5-1b, case 1: bought on day 207, sold on 209; a two-day sum buys on 206."""
+    fund = [100 + d for d in range(205)] + [300, 296, 292, 294, 296, 298]
+    closes = np.tile(np.asarray(fund, dtype=np.int64)[:, None] * 100, (1, js.KINDS))
+    assert list(np.flatnonzero(js.index_pullback(closes)[:, 0])) == [207, 208]
+
+
+def test_turn_of_the_month_owns_the_last_session_and_the_first_three() -> None:
+    """RB-741: Lakonishok and Smidt's days -1 to +3; a row held is owned to the next close, so it
+    is held on 28 and 29 December 2023 and 2 and 3 January 2024, whatever days come later."""
+    days = venues.sessions("US", datetime.date(2023, 12, 18), datetime.date(2024, 1, 19))
+    dates = np.array(days, dtype="datetime64[D]")
+    closes = np.full((len(days), js.KINDS), 100, dtype=np.int64)
+    got = js.held("turn of the month", closes, dates)[:, 0]
+    owned = [days[i].isoformat()[5:] for i in np.flatnonzero(got)]
+    assert owned == ["12-28", "12-29", "01-02", "01-03"]
+    assert (js.held("turn of the month", closes[:9], dates[:9])[:, 0] == got[:9]).all()
+
+
+@pytest.mark.parametrize(
+    ("name", "us", "wants"),
+    [
+        # 10 month-ends: equal keeps, over buys, equal keeps, under sells
+        ("ten-month average", [100] * 10 + [118, 102, 90], [0] * 10 + [1111, 1111, 0]),
+        # GEM: US beats cash over 12 month-ends, US shares; else the Treasuries
+        ("dual momentum", [100] * 12 + [110, 90], [0] * 12 + [FULL, 0]),
+    ],
+)
+def test_a_month_end_form_reads_its_authors_month_end_closes(
+    name: str, us: list[int], wants: list[int]
+) -> None:
+    """RB-741: Faber's and Antonacci's looks are month-end closes, not 210 or 252 sessions."""
+    days = np.arange("2019-01", "2020-04", dtype="datetime64[M]")[: len(us) + 1]
+    dates = np.asarray([np.busday_offset(f"{m}-01", k, "forward") for m in days for k in (0, 9)])
+    closes = np.full((len(dates), js.KINDS), 100, dtype=np.int64)
+    closes[1::2, 0][: len(us)] = us  # each month's last close
+    got = js.held(name, closes, dates)
+    taken = got[2::2][: len(us)]  # the next month's first session
+    assert list(taken[:, 0]) == wants
+    if name == "dual momentum":
+        assert list(taken[12:, js.BONDS]) == [0, FULL]
+
+
+def test_each_strategy_not_its_authors_is_named_with_why() -> None:
+    """RB-741: marked DIFFERENT, never guessed."""
+    assert all(judge_sources.DIFFERENT.values())
+    assert not set(judge_sources.DIFFERENT) & {"index pullback", "turn of the month"}

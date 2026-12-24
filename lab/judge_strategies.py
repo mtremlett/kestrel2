@@ -10,14 +10,17 @@ each rule's author trades month-ends and we decide at every close. No real price
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import astuple, replace
-from datetime import date
+from datetime import date, timedelta
+from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
+from desk import venues
 from lab.judge_book import FULL, How
 from lab.judge_sources import EVERY_CLOSE, MONTH_TURN
 from lab.judge_sources import SOURCE_OF as SOURCES
@@ -30,7 +33,7 @@ KINDS = len(BROAD)
 RISKY = KINDS - 1  #: every kind but the last, cash
 BONDS = 5  #: medium US Treasuries
 AVERAGE_LONG, AVERAGE_SHORT, VOL_DAYS = 200, 5, 252  #: sessions
-MONTH_END_FROM, TURN_FROM, TURN_TO = 25, 28, 2  #: days of the month
+MONTH_END_FROM = 25  #: day of the month
 BLEND, DUAL, RANK, AVERAGE = (
     (21, 63, 252),
     252,
@@ -56,14 +59,14 @@ def trend_blend(closes: Grid) -> Grid:
     return _padded(up * FULL // (len(BLEND) * RISKY))
 
 
-def dual_momentum(closes: Grid) -> Grid:
+def dual_momentum(closes: Grid, lag: int = DUAL) -> Grid:
     """Antonacci, 'Dual Momentum Investing' (2014): when US shares beat cash over 12 months, all of
-    the better of US and other developed shares; otherwise cash (ours, not his bonds)."""
-    past, held = _past(closes, DUAL), np.zeros(closes.shape, dtype=np.int64)
+    the better of US and other developed shares; otherwise all of the Treasuries (his aggregate)."""
+    past, held = _past(closes, lag), np.zeros(closes.shape, dtype=np.int64)
     for day in np.flatnonzero((past > 0).all(axis=1)):
         gain = closes[day] / past[day]
         best = 0 if gain[0] >= gain[1] else 1
-        held[day, best] = FULL if gain[0] > gain[RISKY] else 0
+        held[day, best if gain[0] > gain[RISKY] else BONDS] = FULL
     return held
 
 
@@ -89,24 +92,40 @@ def ten_month_average(closes: Grid) -> Grid:
     return _padded(up[:, :RISKY] * (FULL // RISKY))
 
 
-def _day_of_month(dates: Dates) -> Grid:
-    """Each session's calendar day of its month, 1 to 31."""
-    return np.asarray((dates - dates.astype("datetime64[M]")).astype(np.int64) + 1, dtype=np.int64)
+def month_end_average(closes: Grid) -> Grid:
+    """Faber (2007) on month-end closes: over the last 10, bought; under, sold."""
+    held = np.zeros(closes.shape, dtype=np.int64)
+    for month in range(9, len(closes)):
+        total, now = closes[month - 9 : month + 1].sum(axis=0), closes[month] * 10
+        kept = np.where(now == total, held[month - 1], 0)
+        held[month, :RISKY] = np.where(now > total, FULL // RISKY, kept)[:RISKY]
+    return held
+
+
+def _on_month_ends(rule: Callable[[Grid], Grid], closes: Grid, dates: Dates) -> Grid:
+    """A monthly rule asked on each month's last close, its answer put back on those days."""
+    month = dates.astype("datetime64[M]")
+    last = np.flatnonzero(np.r_[month[1:] != month[:-1], True])
+    out = np.zeros(closes.shape, dtype=np.int64)
+    out[last] = rule(closes[last])
+    return out
 
 
 def index_pullback(closes: Grid) -> Grid:
     """Connors and Alvarez, 'Short Term Trading Strategies That Work' (2008), US shares and funds:
-    buy US shares (all) when the close is over its 200-session average and the 2-session RSI is
-    under 5, our plain sum of the last two changes (up moves G, down moves L: 19 G < L), not
-    Wilder's smoothed RSI; hold until the close is
-    over its 5-session average. The book holds at the next session; the author's place was US."""
+    buy US shares (all) when over the 200-session average with Wilder's 2-session RSI under 5 (up
+    moves G and down moves L, seeded on two changes, then halved in: 19 G < L); hold until over the
+    5-session average. The book holds at the next session; the author's place was US."""
     held, holding, fund = np.zeros(closes.shape, dtype=np.int64), False, closes[:, 0]
-    for day in range(AVERAGE_LONG - 1, len(closes)):
-        gains = np.maximum(np.diff(fund[day - 2 : day + 1]), 0).sum()
-        falls = np.maximum(-np.diff(fund[day - 2 : day + 1]), 0).sum()
+    moves = np.diff(fund, prepend=fund[:1]).astype(np.float64)
+    gains, falls = np.maximum(moves[1:3], 0).mean(), np.maximum(-moves[1:3], 0).mean()
+    for day in range(3, len(closes)):
+        gains, falls = (gains + max(moves[day], 0)) / 2, (falls + max(-moves[day], 0)) / 2
+        if day < AVERAGE_LONG - 1:
+            continue
         over_long = fund[day] * AVERAGE_LONG > fund[day + 1 - AVERAGE_LONG : day + 1].sum()
         over_short = fund[day] * AVERAGE_SHORT > fund[day + 1 - AVERAGE_SHORT : day + 1].sum()
-        holding = (holding and not over_short) or (over_long and 19 * gains < falls)
+        holding = not over_short if holding else bool(over_long and 19 * gains < falls)
         held[day, 0] = FULL if holding else 0
     return held
 
@@ -118,7 +137,7 @@ def month_end_flow(closes: Grid, dates: Dates) -> Grid:
     shares if they lagged, else cash. The month before must be given. The 25th is ours.
     """
     held, month, base = np.zeros(closes.shape, dtype=np.int64), dates.astype("datetime64[M]"), -1
-    late = _day_of_month(dates) >= MONTH_END_FROM
+    late = (dates - month).astype(np.int64) >= MONTH_END_FROM - 1
     for day in range(1, len(closes)):
         base = day - 1 if month[day] != month[day - 1] else base
         if base < 0 or not late[day]:
@@ -145,10 +164,16 @@ def risk_balanced(closes: Grid) -> Grid:
 
 def turn_of_month(closes: Grid, dates: Dates) -> Grid:
     """Lakonishok and Smidt, 'Are Seasonal Anomalies Real?' (1988), the Dow Jones: shares gain on
-    the last session of a month and the first three of the next. A close on the 28th or later or
-    on the 1st or 2nd decides all of US shares for the next session (ours: calendar days)."""
-    held, day = np.zeros(closes.shape, dtype=np.int64), _day_of_month(dates)
-    held[(day >= TURN_FROM) | (day <= TURN_TO), 0] = FULL
+    the last session of a month and the first three of the next. A decision is held from the next
+    close, so it looks two sessions ahead on the US calendar, which is known before any price."""
+    days = dates.astype(date).tolist()
+    ahead = venues.sessions("US", days[0].replace(day=1), days[-1] + timedelta(31))
+    month = [(d.year, d.month) for d in ahead]
+    window = {
+        d for i, d in enumerate(ahead[:-1]) if month[i] != month[i + 1] or month[i] != month[i - 3]
+    }
+    held = np.zeros(closes.shape, dtype=np.int64)
+    held[[ahead[bisect_right(ahead, d) + 1] in window for d in days], 0] = FULL
     return held
 
 
@@ -171,6 +196,11 @@ OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
     "turn of the month": turn_of_month,
 }
 
+
+MONTHLY: dict[str, Callable[[Grid], Grid]] = {
+    "dual momentum": partial(dual_momentum, lag=12),
+    "ten-month average": month_end_average,
+}
 
 EIGHT: tuple[str, ...] = (*THE_FOUR, *OTHER_FOUR)  #: the one closed list
 
@@ -311,7 +341,9 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
         raise ValueError(
             f"{name}: closes must be whole pence, one column a kind of {KINDS}: {closes.shape}"
         )
-    if name in THE_FOUR:
+    if name in MONTHLY and dates is not None:
+        decided = _on_month_ends(MONTHLY[name], closes, dates)
+    elif name in THE_FOUR:
         decided = THE_FOUR[name](closes)
     elif own is not None:  #: a rule's own decisions, put here by the board (RB-351)
         decided = _registered(name, closes)
