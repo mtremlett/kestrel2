@@ -19,6 +19,7 @@ from desk.messenger_parts import DOOR_SECONDS, SUMMARY_SECONDS, Mail, Patience, 
 from desk.running_notes import DAY, RECOVERED, TROUBLE, UNCLEAN, ZOO_NOTE, Desk, Note, _note, notes
 
 Tell = Callable[[], object]  #: one message, sent when called
+COMMIT_NOTE = "traded on commit"  #: kept whole on the record, told to him short and in words
 WAITED = "waited"  #: a message his phone did not take, once a day each: counted, never itself told
 WATCH_WORD = "watch"  #: the first word of each of the crash watch's messages
 #: The first word of each alarm: the market's, a stop's, or the book differing from the broker's.
@@ -55,7 +56,12 @@ def _owed(
         for note in (n for n in did or () if n.what.split()[0] not in (ZOO_NOTE, WAITED)):
             done.add(name := f"{note.what} {note.at:%Y-%m-%d %H:%M:%S}")
             if now - note.at < DAY and name not in past:
-                fresh.setdefault(name, note.words)
+                words = (
+                    f"commit {note.words[:10]} is on main"
+                    if note.what == COMMIT_NOTE
+                    else note.words
+                )
+                fresh.setdefault(name, words)
     messenger.ask(root, now, fresh)
     left = [a for a in messenger.waiting(root) if a.name in done or a.name.split()[0] == WATCH_WORD]
     lines = [d.at for d in messenger.deliveries(root) if d.name.split()[0] == OLDER]
