@@ -303,8 +303,7 @@ def walk_of(strategy: PlantedMarket) -> Said:
     mark = max(dict(judge_rung_walk.WALK_MARKS)["mark"], judge_tries.mark(judge_tries.count(tries)))
     read = judge_luck.read(got.joined, 0.0, len(got.steps), mark)
     figure = read.figure if isinstance(read, judge_luck.Read) else None
-    chosen = len(settings) > 1  #: one setting: nothing was chosen, so the walk refuses nothing
-    return Said(figure is not None and (figure >= mark or not chosen), figure, mark)
+    return Said(judge_rung_walk.votes(figure, mark, chosen=len(settings) > 1), figure, mark)
 
 
 def _plants(strategy: PlantedMarket) -> bool:
