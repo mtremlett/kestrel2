@@ -31,6 +31,7 @@ from lab import (
 )
 from lab.judge_holdings import Holdings
 from lab.judge_kept import Store
+from lab.spec import Holding
 
 RAN = date(2026, 12, 14)
 RULE = "donchian_channel_breakout"  #: a real rule of the book the funds can feed
@@ -144,6 +145,41 @@ def test_the_board_judges_a_catalogue_rule_by_its_name_at_the_mark_of_every_rule
     monkeypatch.setattr(judge_catalogue, "decided", broken)
     with pytest.raises(jb.Refused, match="a fault in the rule"):
         jb.command(door, RAN, only=RULE)
+
+
+def test_a_rule_whose_catalogue_row_says_next_open_earns_from_the_next_sessions_open(
+    closes: Grid, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RB-480: decided once at close T, a planted rule is bought at T+1's open, so its first gain is
+    that day's open to its close; a day with no open held trades at its close, and the row says so;
+    one of the board's other four, which has no catalogue row, still trades at the close."""
+    assert rulebook.specs()[RULE].holding is Holding.NEXT_OPEN
+    days = tuple(date(2020, 1, 1) + timedelta(n) for n in range(DAYS))
+    at, blank = 500, 700  #: the decision's day, and a day no open is held
+    opens = np.asarray(np.round(closes * 0.95), dtype=np.int64)
+    opens[blank] = 0
+    funds = [
+        [
+            Bar(d, Decimal(int(o)) / 100, c := Decimal(int(k)) / 100, min(c, c * 9 / 10), c, 0)
+            for d, o, k in zip(days, opens[:, i], closes[:, i], strict=True)
+        ]
+        for i in range(judge_strategies.KINDS)
+    ]
+    plant = np.zeros_like(closes)
+    plant[at:, EDGE] = judge_book.FULL * 9 // 10
+    monkeypatch.setattr(judge_catalogue, "decided", lambda *_: plant)
+    skipped, said = jb._catalogue(RULE, funds, closes, days)
+    assert skipped is None and said == "; traded at the next open, at the close on 1 day with none"
+    free = judge_book.Costs(0, 0, 0)
+    book = Holdings(RULE, closes, days).book(10**9, free)
+    assert not book.returns[: at + 1].any(), "nothing is earned up to the close it decides at"
+    assert book.returns[at + 1] == pytest.approx(0.9 * (1 / 0.95 - 1), abs=1e-4)
+    fills = judge_strategies.REGISTERED[RULE].how
+    assert fills is not None and fills.fills is not None
+    assert np.array_equal(fills.fills[blank], closes[blank])
+    assert np.array_equal(np.delete(fills.fills, blank, 0), np.delete(opens, blank, 0))
+    assert jb._catalogue("turn of the month", funds, closes, days) == (None, "")
+    assert judge_strategies.REGISTERED["turn of the month"].how is None
 
 
 def test_a_grimes_setup_and_one_of_the_other_four_get_a_row_from_every_rung_and_a_minutes_rule_its_reason(  # noqa: E501

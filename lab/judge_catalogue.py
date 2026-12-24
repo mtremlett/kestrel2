@@ -26,7 +26,7 @@ from desk.store import Bar
 from desk.strategy import ARITHMETIC, WIRING, Action, _run
 from lab import cell, rulebook
 from lab.intraday_names import INTRADAY_NAMES
-from lab.judge_book import FULL
+from lab.judge_book import FULL, How
 from lab.judge_sources import MONTH_TURN, SOURCE_OF
 from lab.judge_strategies import KINDS, OTHER_FOUR, RISKY, _at_month_ends
 from lab.spec import Holding, Reads
@@ -128,6 +128,24 @@ def _own_weights(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
     after = venues.sessions("US", days[-1] + timedelta(1), days[-1] + timedelta(14))[0]
     padded = np.vstack([decided, decided[-1:]])
     return _at_month_ends(padded, np.append(dates, np.datetime64(after)))[:-1]
+
+
+def trades(name: str, funds: Sequence[Sequence[Bar]], closes: Grid) -> tuple[How | None, str]:
+    """How the book trades a rule its `decided` answered, and the row's words for it (RB-480): at
+    the open after the close it decides at, as its catalogue row says (every rule `lacks` lets by;
+    one with no row of its own too, as `lab.rung` fills it), the day's close standing in for an
+    open not held inside its day. The board's other four have no such row: at the close."""
+    if name in OTHER_FOUR:
+        return None, ""
+    fills, none = closes.copy(), set[int]()
+    for fund, bars in enumerate(funds):
+        for day, bar in enumerate(bars):
+            if 0 < bar.low <= bar.open <= bar.high:
+                fills[day, fund] = max(1, round(bar.open * 100))
+            else:
+                none.add(day)
+    said = f", at the close on {len(none)} day{'s' * (len(none) > 1)} with none" if none else ""
+    return How(fills=fills), f"; traded at the next open{said}"
 
 
 def decided(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:

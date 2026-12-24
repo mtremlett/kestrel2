@@ -164,21 +164,23 @@ def _catalogue(
     funds: Sequence[Sequence[Bar]],
     closes: NDArray[np.int64],
     days: tuple[date, ...],
-) -> str | None:
+) -> tuple[str | None, str]:
     """A catalogue rule asked by name (RB-351): its decisions on the funds' bars are set where
     `held` reads them, a rule of the frozen list's (`search_door`) made with the sessions' days; a
-    rule the funds cannot feed is named and skipped, with its reason."""
+    rule the funds cannot feed is named and skipped, with its reason; then how it trades, told."""
+    how, said = None, ""
     if only is None or not _is_rule(only):
-        return None
+        return None, said
     try:
         if only in search_door.names():
             made = search_door.decided(only, closes, days)
         else:
             made = judge_catalogue.decided(only, funds)
-        judge_strategies.register(only, closes, made)
+            how, said = judge_catalogue.trades(only, funds, closes)
+        judge_strategies.register(only, closes, made, how=how)
     except judge_catalogue.Unfed as why:
-        return f"{only}: skipped, {why}"
-    return None
+        return f"{only}: skipped, {why}", said
+    return None, said
 
 
 def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[judge_tries.Try]:
@@ -223,10 +225,11 @@ def rows(
     store = None if _is_rule(only) else store  #: a rule's code and bars are in no kept key
     closes = _whole(read, lines)
     days = tuple(sorted(set().union(*({b.day for b in got} for got in read.values()))))
-    if skipped := _catalogue(only, [read[ln.symbol] for ln in lines], closes, days):
+    skipped, said = _catalogue(only, [read[ln.symbol] for ln in lines], closes, days)
+    if skipped:
         return (skipped,)
     names = tuple(THE_FOUR) if only is None else (only,)
-    return _rows(names, closes, days, judged, tries, store, limit, keep)
+    return _rows(names, closes, days, judged, tries, store, limit, keep, said)
 
 
 def _rows(
@@ -241,7 +244,7 @@ def _rows(
     said: str = "",
 ) -> tuple[str, ...]:
     """The named strategies' rows on closes and days already whole, then the holding row; `said`
-    is a card's own words, put before its final answer."""
+    is a card's or a rule's own words, put before its final answer."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
     proved = _up() if store is None else _proved(store)
     up = _marked(proved, mark)
