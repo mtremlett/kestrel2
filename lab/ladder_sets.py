@@ -1,8 +1,8 @@
 """ladder_sets - THE LADDER'S SETS AS A COMMAND, the `python -m lab.ladder` door: `SETS` names each
 set by its word, its plan and its judge, each set in its own module, so a new set is a new file and
-one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1, `leveraged` set LEV,
+one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1,
 `intraday` set INTRADAY (five-minute rules), `variants`
-names set VAR's trials; `ten1` and `ten2` pool the catalogue rules in sets of ten;
+names set VAR's trials.
 Every table is PRE-REVIEW until
 the blind review (R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone
 once (LAD-09), through the one door. A set refused by its pre-flight for gaps in its inputs exits
@@ -26,14 +26,11 @@ from lab import (
     ladder_pool,
     ladder_set_epon,
     ladder_set_first,
-    ladder_set_lev,
     ladder_set_simple,
-    ladder_set_tens,
     ladder_set_var,
 )
 from lab.ladder import FOLDER, Plan
 from lab.ladder_set_epon import EPON as EPON
-from lab.ladder_set_lev import LEV as LEV
 from lab.ladder_set_var import VAR as VAR
 from lab.ladder_table import NL
 
@@ -53,16 +50,13 @@ class Set:
 
 
 #: Every set by the word that names it, in the order the refusal lists them. `ladder.door` and
-#: `lab/chain.py` read EPON, LEV and VAR here.
+#: `lab/chain.py` read EPON and VAR here.
 SETS = {
     "": Set(EPON, ladder_set_epon.judge),
     "first": Set(ladder.FIRST, ladder_set_first.judge),
-    "leveraged": Set(LEV, ladder_set_lev.judge),
     "intraday": Set(
         None, lambda home: intraday.judge_set(home, ladder_set_epon.store(home).pounds)
     ),
-    "ten1": Set(ladder_set_tens.PLANS[0], partial(ladder_set_tens.judge, n=1)),
-    "ten2": Set(ladder_set_tens.PLANS[1], partial(ladder_set_tens.judge, n=2)),
     "simple": Set(ladder_set_simple.SIMPLE, ladder_set_simple.judge),
     "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
 }

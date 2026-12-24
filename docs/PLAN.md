@@ -2307,12 +2307,12 @@ grid-tune and grid-key side by side; then grid-pass, grid-week, grid-declared, g
       {id: rungs-judge-same-as-the-desk; outcome: ag; waits: 2026-12-14; evidence: his-2026-12-13, LAD-01; after: grid-judge-parity-read; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_passed_strategys_daily_account_is_the_desks_own_to_the_penny}
 - [x] **The ladder's board tests share one built board, so their file runs in under a minute and every card's check is minutes faster**
       {id: rungs-judge-board-tests-one-board; outcome: ag; evidence: his-2026-12-17; files: tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_built_once_for_the_file_answers_each_rung_as_it_did_built_per_test}
-- [x] **One function says which catalogue rules a set can pool, and names each it cannot, with the code's reason** (LAD-03)
-      {id: rungs-tens-membership; outcome: ag; evidence: his-2026-12-12; after: grid-catalogue-reads-a-folder; files: lab/ladder_set_tens.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives}
-- [x] **The first two sets of ten are in the ladder's door, each told to his phone**
-      {id: rungs-tens-first-two; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-verdict-for-a-pooled-line; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order}
-- [x] **Every catalogue rule EPON does not judge stands in a set of ten, or is named with why not** (LAD-03)
-      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-tens-first-two, rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
+- [x] **One function says which catalogue rules the board can judge, and names each it cannot, with the code's reason** (LAD-03)
+      {id: rungs-tens-membership; outcome: ag; evidence: his-2026-12-12; after: grid-catalogue-reads-a-folder; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}
+- [x] **The catalogue rules of the first two sets of ten are judged by name on the board, which took the sets' place on 24 December**
+      {id: rungs-tens-first-two; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-verdict-for-a-pooled-line; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}
+- [x] **Every catalogue rule is judged by its name on the board, or is named with why not** (LAD-03)
+      {id: rungs-catalogue-in-tens; outcome: ag; evidence: his-2026-12-12; after: rungs-tens-membership, rungs-tens-first-two, rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}
 - [x] **An EPON cell's memory grows with one line, never with its variants**
       {id: rungs-epon-cell-memory; files: lab/folds.py, tests/unit/test_lab_folds.py; check: tests/unit/test_lab_folds.py::test_a_rules_pool_peaks_the_same_with_six_lines_as_with_two}
 - [x] **The lab makes room: the two modules no verdict reads go**
@@ -2484,7 +2484,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] His paramount case: long and inverse leveraged-ETP trend strategies through the ladder
       (STR-18). Built: set LEV, six trend rules on the leveraged lines (#423). Left at the time: inverse
       (hub-split, 28 Nov, O79/O77 A5's split (4): '*' named as the set's own code and tests; the Line's inverse field is DATA's, the wait R-RUNGS-21)
-      {id: rungs-leveraged; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_holds_inverse_leveraged_lines}
+      {id: rungs-leveraged; files: tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy; check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door}
 - [x] The ladder prices an overnight holding (card holding-overnight, R-RUNNER-374; his 'Yes, card it' Thu 19 Nov
       {id: holding-overnight; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open}
 - [x] Row 101's overnight baseline through the ladder (card holding-overnight-row101, R-RUNNER-375, part 2 of 3):
@@ -2775,7 +2775,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] **A set says its rules are judged on the pool, and its cells are judged so**
       {id: rungs-plan-says-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-verdict-for-a-pooled-line; files: lab/ladder.py, lab/ladder_pool.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_line_of_a_pooled_plan_is_asked_only_what_the_five_checks_read}
 - [x] **Sets EPON and LEV are judged on the pool**
-      {id: rungs-epon-lev-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-plan-says-pooled; files: lab/ladder_set_epon.py, lab/ladder_set_lev.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less}
+      {id: rungs-epon-lev-pooled; outcome: ag; evidence: his-2026-12-12; after: rungs-plan-says-pooled; files: lab/ladder_set_epon.py, tests/unit/test_lab_ladder_epon.py; check: tests/unit/test_lab_ladder_epon.py::test_a_pooled_sets_rule_answers_do_not_move_when_its_lines_are_asked_less}
 - [x] **A worker builds a rule's pool once, however many slices of it come**
       {id: rungs-worker-keeps-its-rules-pool; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_pool.py, tests/unit/test_lab_ladder_pool.py; check: tests/unit/test_lab_ladder_pool.py::test_two_slices_of_one_rule_on_one_worker_build_its_pool_once}
 - [x] **A long rule is cut fine, so no worker idles while its lines wait**
@@ -2790,10 +2790,10 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-grid-rows-proven; outcome: ag; evidence: his-2026-12-12, STR-12; files: lab/published.py, lab/published_spec.py, manifest/rungs.toml, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_every_ranged_row_of_the_grid_is_proven_on_its_worked_trades}
 - [x] **A leveraged fund has a daily history through 2000 and 2008, made once from its index fund and checked against the real one**
       {id: rungs-leveraged-history; outcome: ag; evidence: his-2026-12-12, STR-18; files: lab/leveraged.py, manifest/rungs.toml, tests/unit/test_lab_leveraged.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused}
-- [x] **Set LEV tries each of its six rules under its own exit and under each of his three stops, 24 rules in all, each a counted trial**
-      {id: rungs-lev-stops-by-name; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_set_lev.py; check: tests/unit/test_lab_ladder_set_lev.py::test_each_lev_rule_is_named_under_its_own_exit_and_each_of_his_three_stops}
-- [x] **Set LEV judges a leveraged fund on a history modelled from its index fund back to 2000, named as modelled, and a fund whose model is refused on its own short history**
-      {id: rungs-lev-modelled-bars; outcome: ag; evidence: his-2026-12-12; after: rungs-lev-stops-by-name; files: lab/ladder_lev_bars.py, lab/ladder_set_lev.py, manifest/rungs.toml, tests/unit/test_lab_ladder_lev_bars.py; check: tests/unit/test_lab_ladder_lev_bars.py::test_a_leveraged_line_is_served_from_its_index_funds_first_day_and_a_refused_model_leaves_its_real_bars}
+- [x] **Set LEV tried each of its six rules under its own exit and his three stops until it retired with the old ladder on 24 December**
+      {id: rungs-lev-stops-by-name; outcome: ag; evidence: his-2026-12-12; files: tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door}
+- [x] **Set LEV judged a leveraged fund on a history modelled from its index fund until it retired with the old ladder on 24 December; git keeps the model (468ad2b26)**
+      {id: rungs-lev-modelled-bars; outcome: ag; evidence: his-2026-12-12; after: rungs-lev-stops-by-name; files: tests/unit/test_lab_ladder_sets.py, manifest/rungs.toml; check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door}
 - [x] **A short-term rule's trades on every line pool into one first-rung verdict and one book of dated pounds**
       {id: rungs-intraday-one-dated-book; outcome: ag; evidence: his-2026-12-12, LAD-01; after: grid-cell-takes-intraday-names; files: lab/intraday_book.py, manifest/rungs.toml, tests/unit/test_lab_intraday_book.py; check: tests/unit/test_lab_intraday_book.py::test_an_intraday_rules_trades_pool_into_one_verdict_and_one_book_of_dated_pounds}
 - [x] **A short-term rule is judged by the same five checks as a daily one, on its pooled book, with the same bars**
@@ -2804,8 +2804,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-cell-takes-its-pool; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-11-worker-idle; files: lab/ladder.py, lab/ladder_pool.py, lab/ladder_parts.py, tests/unit/test_lab_ladder.py; check: tests/unit/test_lab_ladder.py::test_a_cell_is_judged_from_its_handed_pool_reading_no_other_lines_bars}
 - [x] **A rule's folds are read from the one pooled daily book its retail rung already reads, so the basket's two figures can no longer disagree**
       {id: rungs-basket-folds-from-marked-book; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; after: rungs-five-checks; files: lab/ladder_table.py, lab/basket.py, lab/folds.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_basket.py::test_a_baskets_folds_are_read_from_the_one_pooled_daily_book}
-- [x] **Every catalogue rule EPON does not judge stands in a set of ten, or is named with why not**
-      {id: rungs-tens-third-and-whole; outcome: ag; evidence: his-2026-12-12, LAD-03; after: rungs-tens-membership, rungs-tens-first-two; files: lab/ladder_sets.py, lab/ladder_set_tens.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_every_catalogue_rule_stands_in_one_set_of_at_most_ten}
+- [x] **Every catalogue rule is judged by its name on the board, or is named with why not**
+      {id: rungs-tens-third-and-whole; outcome: ag; evidence: his-2026-12-12, LAD-03; after: rungs-tens-membership, rungs-tens-first-two; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}
 - [x] **A set's plan may name its trials register apart from its results, so a second plan can share a register and count the first's trials**
       {id: rungs-plan-names-its-register; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; after: rungs-epon-lev-pooled; files: lab/ladder.py, lab/ladder_table.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder.py::test_two_plans_sharing_a_register_count_each_others_trials_and_one_naming_none_is_unchanged}
 
@@ -2883,8 +2883,8 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-judge-tells-folds-capacity-unseen-lines; outcome: ag; evidence: his-2026-12-17; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_the_final_answers_record_holds_the_worst_fold_and_the_thin_volume_of_a_three_stretch_book}
 - [x] **A rule whose result differs from its author's figure is still judged on every line, and never promoted (Faber, and Connors' Double 7 on any line but the author's market)**
       {id: rungs-unreproduced-figure-judged-never-promoted; outcome: ag; files: lab/verdict.py, lab/reproduce.py, tests/unit/test_lab_verdict.py, tests/unit/test_lab_reproduce.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_montecarlo.py; evidence: his-2026-12-11; check: tests/unit/test_lab_verdict.py::test_a_rule_whose_figure_misses_its_authors_is_judged_on_every_rung_with_a_doubt_reproduce_and_never_promoted}
-- [x] **His video rules are counted in no numbered set of ten, so none is judged twice before a set of their own is built**
-      {id: rungs-ten-leaves-video-rules; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_set_tens.py, lab/ladder_sets.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_ladder_sets.py::test_a_video_rule_is_in_no_numbered_ten_and_is_named_for_a_set_of_its_own}
+- [x] **His video rules are judged by name on the board and stand in no numbered set of ten, so none is judged twice**
+      {id: rungs-ten-leaves-video-rules; outcome: ag; evidence: his-2026-12-12; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}
 - [x] **The judge's own test file runs in under three minutes in the GitHub check, so a slow file stops holding every ladder card back**
       {id: rungs-judge-test-file-under-three-minutes; outcome: ag; evidence: his-2026-12-18; files: tests/unit/test_lab_judge.py, manifest/rungs.toml; check: tests/unit/test_lab_judge.py::test_the_slow_judge_cases_share_one_built_ladder_and_each_still_shows_its_verdict}
 - [x] **A planted strategy's market can be made shorter than 25 years, with 25 still the default**

@@ -68,12 +68,19 @@ def _fee(value: Decimal) -> Decimal:
     return orders.charges(VUSA, orders.Leg.SALE, 1, value, Decimal(1)).commission
 
 
-def _charged(bought: Decimal, sold: Decimal, stopped: bool = False, fees: bool = True) -> Charges:
+def _charged(
+    bought: Decimal,
+    sold: Decimal,
+    stopped: bool = False,
+    fees: bool = True,
+    home: str = "PLAIN_RATE",
+) -> Charges:
     """A pound line's two legs at the desk's own rates and fees, read now, never copied: each
     leg's fee, half the spread on each leg's value, as much slipping, a stop's sale slipping its
     rate's times over."""
     slips = orders_parts.STOP_SLIPS if stopped else 1
-    spread, slip = orders_parts.HALF_SPREAD * (bought + sold), orders_parts.SLIPPAGE
+    slip = getattr(orders_parts, home)
+    spread = slip * (bought + sold)
     paid = _fee(bought) + _fee(sold) if fees else ZERO
     return Charges(paid, spread, slip * (bought + slips * sold), ZERO, ZERO)
 
@@ -119,8 +126,8 @@ def test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_th
     assert (usd.shares, usd.paid, usd.received) == (240, Decimal("2054.4"), Decimal("1684.8"))
     assert usd.gross == Decimal("-369.6"), "the dollar's fall is in it: 240 x 9.36 x 0.05 more"
     #: bought: 0.96 + 0.616608 to convert; stopped: 0.96980688 with the US sale's own fees +
-    #: 0.505149057936; and the spread and slippage of the pound line's same legs
-    fees = _charged(Decimal("2054.4"), Decimal("1684.8"), stopped=True, fees=False)
+    #: 0.505149057936; and the spread and slippage of a US line on the same legs
+    fees = _charged(Decimal("2054.4"), Decimal("1684.8"), True, False, "US_RATE")
     assert usd.costs.total == Decimal("3.051563937936") + fees.total
     assert _judge(bars, 24, "AAPL", rates | {days[0]: Decimal("0.4")}).trades[0].shares == 480
     #: the desk's own book prices the same two fills to the same pounds and the same costs
@@ -238,9 +245,9 @@ def test_a_planted_edge_passes_and_a_planted_non_edge_does_not() -> None:
 
 
 def test_two_faint_walks_land_either_side_of_the_bar_at_the_desks_rates() -> None:
-    """Pinned at today's rates, never re-run at others (R-RUNNER-592): 1.997 fails, 2.006 passes."""
-    faint, just = _judge(_walk(29, 0.006), -1), _judge(_walk(68, 0.006), -1)
-    assert faint.t is not None and Decimal("1.99") < faint.t < rung.T_PASS, faint.t
+    """Pinned at today's rates, never re-run at others (R-RUNNER-592): 1.988 fails, 2.016 passes."""
+    faint, just = _judge(_walk(501, 0.006), -1), _judge(_walk(119, 0.006), -1)
+    assert faint.t is not None and Decimal("1.98") < faint.t < rung.T_PASS, faint.t
     assert faint.answer is Answer.FAIL and not faint.passed
     assert just.t is not None and rung.T_PASS < just.t < Decimal("2.03") and just.passed, just.t
 
@@ -318,11 +325,11 @@ def test_a_rungs_costs_follow_the_desks_rates_when_they_change(
 ) -> None:
     """One home per number (A4): at doubled rates every pinned cost above still holds."""
     before = _judge(_bars(SHAPE), 24).trades[0].costs
-    names = ("HALF_SPREAD", "SLIPPAGE", "STOP_SLIPS")
+    names = ("PLAIN_RATE", "US_RATE", "HALF_SPREAD", "SLIPPAGE", "STOP_SLIPS")
     doubled = {name: getattr(orders_parts, name) * 2 for name in names}
     for module in (orders, orders_parts):
         for name, value in doubled.items():
-            monkeypatch.setattr(module, name, value)
+            monkeypatch.setattr(module, name, value, raising=module is orders_parts)
     assert _judge(_bars(SHAPE), 24).trades[0].costs.spread == 2 * before.spread
     test_a_trade_is_sized_at_its_close_filled_at_the_next_open_and_stopped_by_the_broker(tmp_path)
     test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open()

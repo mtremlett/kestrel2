@@ -29,7 +29,6 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_lev,
     ladder_set_var,
     ladder_sets,
     ladder_survivors,
@@ -101,9 +100,9 @@ def test_the_door_says_the_faults_of_every_set_that_keeps_a_results_file(
     """The door reads each set's results file by its `plan` in `ladder_sets.SETS`, one home."""
     rows = [{"cell": ["r", f"L{i}"], "rungs": {"folds": ["FAULT", "no years"]}} for i in range(3)]
     (tmp_path / "ladder").mkdir()
-    (tmp_path / "ladder" / "TEN1.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
+    (tmp_path / "ladder" / "VAR.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
-    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["ten1"]) == 1
+    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["variants"]) == 1
     assert "FAULT: 3 of 3 cells at rung folds: no years" in capsys.readouterr().out
     monkeypatch.setattr(ladder_sets, "main", lambda *_: ladder_sets.WAITS)  #: no plan: its own
     assert {ladder.door({"KESTREL2_DATA": str(tmp_path)}, [w]) for w in ("gap", "no")} == {3}
@@ -134,16 +133,6 @@ def test_the_door_judges_faults_on_the_sets_planned_cells_never_an_old_kept_cell
         said = capsys.readouterr().out
         assert ("FAULT: 3 of 3 cells at rung folds" in said) == bool(code)
     assert "6 of 6" not in said
-
-
-def test_set_lev_holds_inverse_leveraged_lines() -> None:
-    def fund(symbol: str, factor: int) -> Line:
-        return Line(symbol, "US", "USD", abs(factor), stated=factor, cited=factor, source="page")
-
-    lines = (STAYS, fund("UP3", 3), fund("DN3", -3), fund("DN2", -2), fund("SH1", -1))
-    held = ladder_set_lev.leveraged(lines)
-    #: long and inverse alike; a plain or a 1x inverse fund is no leveraged line
-    assert [(line.symbol, line.inverse) for line in held] == [("UP3", 0), ("DN3", 1), ("DN2", 1)]
 
 
 def test_a_set_whose_cells_all_fault_ends_red_naming_the_rung_and_real_fails_end_green(
@@ -634,50 +623,6 @@ def test_the_ladder_door_has_no_second_home_for_the_grids_transfer_study() -> No
         importlib.import_module("lab.ladder_set_transfer")
 
 
-def test_a_rule_no_set_can_pool_is_named_with_the_reason_the_code_gives() -> None:
-    from lab import ladder_set_tens
-
-    placed, named = ladder_set_tens.placeable()
-    assert set(named) == {
-        "mansfield_rs_momentum",
-        "zweig_breadth_thrust",
-        "vwap_mean_revert",
-        "triple_ema_stack",
-        *ladder_set_tens.VIDEO,
-    }
-    assert "ratio" in named["mansfield_rs_momentum"] and "breadth" in named["zweig_breadth_thrust"]
-    assert "daily set" in named["vwap_mean_revert"] and "SIMPLE" in named["triple_ema_stack"]
-    assert len(placed) == 20 and not set(placed) & set(named)
-    assert not set(placed) & {"overnight_baseline", "same_day_baseline", "faber_tactical"}
-    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10]
-    assert sum(ladder_set_tens.tens(), ()) == placed
-
-
-def test_the_three_tens_are_sets_of_the_ladders_door_each_told_and_in_order(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from lab import ladder_set_tens
-
-    words = list(ladder_sets.SETS)
-    assert words[words.index("") + 1 :].index("ten1") < words[words.index("") + 1 :].index("ten2")
-    assert "ten3" not in words and words.index("ten1") > 0
-    seen = list[tuple[object, ladder.Plan]]()
-
-    def fake(*_: object, rules: object, plan: ladder.Plan, **__: object) -> str:
-        seen.append((rules, plan))
-        return f"SET {plan.tag}: stub"
-
-    monkeypatch.setattr(ladder_set_tens, "epon", fake)
-    monkeypatch.setattr(history_bars, "pounds", lambda _: {})
-    monkeypatch.setattr(history_bars, "lines", lambda _: ())
-    for word, n in (("ten1", 1), ("ten2", 2)):
-        one = ladder_sets.SETS[word]
-        assert one.told and one.plan is not None and one.plan.pooled
-        assert one.judge(tmp_path) == f"SET TEN{n}: stub"
-    assert [s[0] for s in seen] == list(ladder_set_tens.tens())
-    assert [s[1].tag for s in seen] == ["TEN1", "TEN2"]
-
-
 def test_the_door_given_simple_judges_only_the_rules_weather_names_under_its_own_plan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -702,22 +647,6 @@ def test_the_door_given_simple_judges_only_the_rules_weather_names_under_its_own
     capsys.readouterr()
 
 
-def test_every_catalogue_rule_stands_in_one_set_of_at_most_ten() -> None:
-    from lab import ladder_set_tens, rulebook
-    from lab.ladder_epon import eponymous
-
-    everything = list(rulebook.specs())
-    placed, named = ladder_set_tens.placeable()
-    tens = ladder_set_tens.tens()
-    homes = [*eponymous(), *ladder_set_tens.NIGHT_AND_DAY, *placed, *named]
-    assert sorted(homes) == sorted(set(homes)) and set(homes) == set(everything)
-    assert all(0 < len(t) <= ladder_set_tens.SIZE for t in tens)
-    assert all(why for why in named.values())
-    for n in range(len(tens)):
-        assert ladder_sets.SETS[f"ten{n + 1}"].plan is ladder_set_tens.PLANS[n]
-    assert f"ten{len(tens) + 1}" not in ladder_sets.SETS
-
-
 def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
     """PLUMB 1a: the curve that planted two lines alone is gone, and asking for it is refused; the
     strengths he asked for are planted by the new ladder's own simulator."""
@@ -726,11 +655,9 @@ def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
         importlib.import_module("lab.power")
 
 
-def test_a_video_rule_is_in_no_numbered_ten_and_is_named_for_a_set_of_its_own() -> None:
-    from lab import ladder_set_tens
-
-    placed, named = ladder_set_tens.placeable()
-    assert set(ladder_set_tens.VIDEO) == {"video_donchian_20", "video_ema_cross_9_21"}
-    for rule in ladder_set_tens.VIDEO:
-        assert rule not in sum(ladder_set_tens.tens(), ()) and "set of its own" in named[rule]
-    assert [len(t) for t in ladder_set_tens.tens()] == [10, 10] and "ten3" not in ladder_sets.SETS
+def test_the_old_ladders_retired_sets_are_offered_by_no_door() -> None:
+    """The sets the new judge replaced are gone by word and by module, so none is run by habit."""
+    assert not {"leveraged", "gap", "ten1", "ten2"} & set(ladder_sets.SETS)
+    for module in ("ladder_set_lev", "ladder_lev_bars", "ladder_set_gap", "ladder_set_tens"):
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(f"lab.{module}")
