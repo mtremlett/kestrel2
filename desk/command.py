@@ -268,6 +268,7 @@ SUMS = "the lines' checksums"  #: every price database checked whole: broken a N
 JOB_RECORDS = (("the last deep run", "deep.record"), ("the quality record", "quality.record"))
 #: each record the pre-flight reads -> its writer's folder in the data home ("" the home itself)
 RECORD_HOMES = {"deep.record": ROOT, "quality.record": "", "trades": tape.RUNS_HOME}
+DIED = "RED: SIMCITY DIED"  #: `desk/simcitycmd.py`'s words for a night ended with no verdict
 CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend passes
 RUN_AT = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")  #: the UTC time a record's line carries
 
@@ -295,13 +296,12 @@ PREFLIGHTS = "preflight.record"  #: every pre-flight's line, one a row, only eve
 
 def _record(root: Path, file: str) -> str:
     """The last line of a record the desk's other jobs keep: "not run" if none, an error if red."""
-    path = root / file
-    last = ""
+    path, last = root / file, ""
     if path.exists():
         with path.open(encoding="utf-8") as kept:
             last = next((row.strip() for row in reversed(deque(kept, 1))), "")
-    if last.startswith("RED"):
-        raise ValueError(last)
+    if last.startswith("RED"):  #: a night that died found nothing: told, never a halt (O656)
+        raise (Stale if last.startswith(DIED) else ValueError)(last)
     return last or "not run"
 
 
