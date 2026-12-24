@@ -342,3 +342,13 @@ def test_a_run_after_the_close_asks_its_price_sources_for_that_days_session_and_
     holiday = run(tmp_path / "holiday", datetime(2026, 11, 26, 22, 15, tzinfo=UTC))
     assert max(holiday["New York"]) == "2026-11-25", holiday  # Thanksgiving: its last session
     assert max(holiday["London"]) == "2026-11-26", holiday  # London traded that Thursday
+
+
+def test_an_earnings_date_is_not_known_before_the_moment_it_was_told(tmp_path: Path) -> None:
+    def _ask(address: str) -> bytes:
+        rows = [{"date": "2026-12-09", "symbol": "NVDA"}] if "calendar" in address else []
+        return json.dumps({"earningsCalendar": rows} if rows else []).encode()
+
+    assert collector.run(tmp_path, {"FINNHUB_API_KEY": "k"}, NOW, _ask) == 0
+    assert collector.known(tmp_path, "NVDA", NOW) == (date(2026, 12, 9),)
+    assert collector.known(tmp_path, "NVDA", NOW - timedelta(seconds=1)) == ()
