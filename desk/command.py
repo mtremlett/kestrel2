@@ -75,7 +75,7 @@ from desk.running import ZOO_ON
 from desk.running_notes import DAY, VENUES, Desk, Saved, _note
 from desk.running_parts import order_test_leftovers
 from desk.store import Bar
-from desk.trading_hours import trading
+from desk.trading_hours import HOUR, trading
 
 ROOT, STORE, REHEARSALS = "desk", "store", "rehearsals"  #: folders, each inside the one before
 CAPITAL = Decimal(234_000)  #: the paper desk's one capital, in pounds, until he rules another
@@ -268,12 +268,21 @@ CADENCE = timedelta(days=3)  #: how old a job record's run may be, so a weekend 
 RUN_AT = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")  #: the UTC time a record's line carries
 
 
-#: A run that judged nothing (O656, O753): a night that died, or a broker silent on every bar asked.
-MUTE = r"\S+ \S+: the broker gave no bar to check against: Refused\([^;]*holds_none=False\)"
-NO_VERDICT = re.compile(rf"RED: (SIMCITY DIED, .*|{MUTE}(; {MUTE})*( at \S+)?)")
-UNGREEN = "never a verdict on file"
-#: Told with a green verdict behind it: it keeps no halt of the pre-flight's in force.
-HARMLESS = re.compile(rf"[^:]+: Stale: \d+ hours old, (?!no verdict: {UNGREEN})")
+#: A run that judged nothing (O656, O753): a night dead of a named fault of the machine, never of an
+#: order's; or a price check whose every line is the broker's silence, never another refusal of his.
+MACHINE = "PermissionError|TimeoutError|BrokenProcessPool"
+UNHEARD_BAR = r"\S+: no 1d bars heard in \d+ s of asking|the broker was not asked for [^;]*"
+MUTE = (
+    r"\S+ \S+: the broker gave no bar to check against: "
+    rf"Refused\(reason=['\"](?:{UNHEARD_BAR})['\"], holds_none=False\)"
+)
+NO_VERDICT = re.compile(
+    rf"RED: (SIMCITY DIED, [-\d]+ [:\d]+ UTC: ({MACHINE}): .*|{MUTE}(; {MUTE})*( at \S+)?)"
+)
+#: Told, a green verdict behind it: one newer than the pre-flight's halt ends it.
+HARMLESS = re.compile(
+    r"[^:]+: Stale: \d+ hours old with no verdict, last green ([-\d]+ [:\d]+) UTC"
+)
 
 
 class Stale(ValueError):
@@ -309,25 +318,45 @@ def _record(root: Path, file: str) -> str:
     if judged.startswith("RED"):  #: never hidden by a later run that died
         raise ValueError(judged if judged == last else f"{judged} No verdict since: {last}")
     if last.startswith("RED"):
-        raise Stale(last if judged else f"{UNGREEN}: {last}")
+        raise Stale(last, judged)
     return last
 
 
+def _run_at(line: str) -> datetime | None:
+    """The UTC time a record's line carries, None if it carries none."""
+    when = RUN_AT.search(line)
+    return when and datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
+
+
+def _unjudged(file: str, last: str, green: str, now: datetime) -> ValueError:
+    """What a run with no verdict is, the last green's age told: `Stale`, but an error that halts
+    once the prices went unchecked for more than one ended session (blind review, 24 Dec)."""
+    if (ran := _run_at(last)) is None:
+        return ValueError(f"no date on it: {last}")
+    if at := _run_at(green):
+        seen = f"last green {at:%Y-%m-%d %H:%M} UTC, {(now - at) / HOUR:.0f} hours ago"
+        days = {(v, d) for v in VENUES for d in venues.sessions(v, at.date(), now.date())}
+        ended = {d for v, d in days if at < venues.hours(v, d).auction <= now}
+    else:
+        seen, ended = "never a green on file", set[date]()
+    said = f"{(now - ran) / HOUR:.0f} hours old with no verdict, {seen}: {last}"
+    if file == "quality.record" and (at is None or len(ended) > 1):
+        return ValueError(f"prices unchecked for over one trading day: {said}")
+    return Stale(said)
+
+
 def _fresh(root: Path, file: str, now: datetime) -> str:
-    """The record's last line; `Stale` if with no verdict, or its run's date is old or missing."""
-    over = f"over its {CADENCE // timedelta(hours=1)}"
+    """The record's last line; `Stale` if its own run date (never the file's) is old or missing."""
     try:
         last = _record(root.parent / RECORD_HOMES[file], file)
     except Stale as dead:
-        last, over = str(dead), "no verdict"
+        raise _unjudged(file, dead.args[0], dead.args[1], now) from dead
     if last == "not run":
         return last
-    when = RUN_AT.search(last)
-    if when is None:
+    if (at := _run_at(last)) is None:
         raise Stale(f"no date on it: {last}")
-    age = now - datetime.fromisoformat(f"{when[1]}T{when[2]}").replace(tzinfo=UTC)
-    if age > CADENCE or over == "no verdict":
-        raise Stale(f"{age.total_seconds() / 3600:.0f} hours old, {over}: {last}")
+    if now - at > CADENCE:
+        raise Stale(f"{(now - at) / HOUR:.0f} hours old, over its {CADENCE // HOUR}: {last}")
     return last
 
 
@@ -397,9 +426,12 @@ def preflight(desk: Desk, env: Mapping[str, str], now: datetime) -> tuple[bool, 
     head = f"PREFLIGHT {today:%a %d %b}: "
     if red:  # the desk's own checks are red, or his phone unheard: no buy until they are not
         halt.call(root, now, f"the pre-flight is NO-GO: {'; '.join(wrong)}", PREFLIGHT, his=False)
-    clear = [*ready, *filter(HARMLESS.match, wrong)]
-    if {said.partition(":")[0] for said in clear} >= set(CLEARS):
-        for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+    greens = {said.partition(":")[0]: now for said in ready}
+    greens |= {
+        w.partition(":")[0]: on for w in wrong if (m := HARMLESS.match(w)) and (on := _run_at(m[1]))
+    }
+    for own in (called for called in halt.in_force(root) if called.by == PREFLIGHT):
+        if not red and all(name in greens and greens[name] >= own.at for name in CLEARS):
             halt.lift(root, own, now, CLEARED, PREFLIGHT)
             ready.append(f"lifted the halt it {own.since}")
     told, at = list[str](), ready.index(f"{HALTS_TOLD}: {HALTS_TOLD}")
@@ -467,6 +499,7 @@ def _live(
 
 
 def _changes(found: Found, before: paper.Account, door: placing.Shut) -> list[str]:
+    """How the account differs from as found; a stalled last read leaves it unproven, so NO-GO."""
     try:
         return found.changes(before, paper.whole(door))
     except NAMED as why:
@@ -483,7 +516,6 @@ def _tally(total: int, failed: Sequence[str], stopped: str, unrun: int) -> str:
 def _ending(
     desk: Desk, on: date, now: datetime, found: Found, before: paper.Account, door: placing.Shut
 ) -> list[str]:
-    """What the rehearsal's end found amiss, its working orders cancelled."""
     cancels = placing.Paper(
         listing.read(TRADED, door), desk.root, lambda: now, door
     ).cancel_answer()

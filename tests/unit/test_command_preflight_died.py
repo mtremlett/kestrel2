@@ -19,6 +19,7 @@ UNREAD = (
     "AAPL 2026-11-13: the broker gave no bar to check against: "
     "Refused(reason='AAPL: no 1d bars heard in 45 s of asking', holds_none=False)"
 )
+CHECKED = "green at 2026-11-12T23:45Z"  #: Thursday's check: one session ended unchecked since
 WRONG = "VUSA 2026-11-13: the close held is 101, the broker's is 99"
 AT = " at 2026-11-15T23:15Z"
 
@@ -45,7 +46,9 @@ def test_a_simcity_night_that_died_with_no_verdict_is_told_never_a_halt_and_a_re
     """13 Dec's night died on a file error and gave a NO-GO; a night's own red still does."""
     for rows in ((DIED,), (GREEN, DIED)):
         line = morning(*rows)
-        assert "NOT READY. the last deep run: Stale: 8 hours old, no verdict: " in line, line
+        assert "NOT READY. the last deep run: Stale: 8 hours old with no verdict, " in line, line
+        green = "last green 2026-11-14 23:00 UTC, 32 hours ago: "
+        assert (green if len(rows) > 1 else "never a green on file: ") in line, line
         assert "PermissionError" in line and "NO-GO" not in line, line
         assert not halt.in_force(tmp_path / "desk")
     line = morning(GREEN, APART)
@@ -65,9 +68,10 @@ def test_a_red_night_is_never_hidden_by_a_later_one_that_died(
 @pytest.mark.parametrize(
     ("then", "lifts"),
     [
-        ((GREEN,), True),
-        ((GREEN, DIED), True),
-        (("SIMCITY GREEN, 2026-11-10 23:00 UTC",), True),
+        (("SIMCITY GREEN, 2026-11-16 23:00 UTC",), True),
+        (("SIMCITY GREEN, 2026-11-16 22:00 UTC", DIED.replace("11-15", "11-16")), True),
+        ((GREEN, DIED), False),  #: a green older than the halt ends no cause of it
+        (("SIMCITY GREEN, 2026-11-10 23:00 UTC",), False),
         ((APART, DIED), False),
         ((DIED,), False),
         (("SIMCITY GREEN, no date",), False),
@@ -84,23 +88,80 @@ def test_a_dead_or_stale_night_keeps_no_halt_whose_cause_a_green_one_ended(
 
 
 @pytest.mark.parametrize(
-    ("row", "halts"),
+    ("kind", "halts"),
     [
-        (f"RED: {UNREAD}{AT}", False),
-        (f"RED: {UNREAD}; {UNREAD}{AT}", False),
-        (f"RED: {WRONG}{AT}", True),
-        (f"RED: {UNREAD}; {WRONG}; {UNREAD}{AT}", True),
-        (f"RED: {UNREAD}; {WRONG}{AT}", True),
-        (f"RED: {UNREAD.replace('False', 'True')}{AT}", True),
-        (f"RED: {UNREAD.replace('False', 'True')}; {UNREAD}{AT}", True),
-        ("RED: anything not recognised" + AT, True),
+        *((kind, False) for kind in ("PermissionError", "TimeoutError", "BrokenProcessPool")),
+        *((kind, True) for kind in ("Unprotected", "Alarm", "RuntimeError", "OSError", "Error")),
     ],
 )
-def test_a_price_the_broker_was_silent_on_is_told_and_one_it_contradicts_halts(
+def test_only_a_night_dead_of_a_named_machine_fault_is_told(
+    morning: Callable[..., str], tmp_path: Path, kind: str, halts: bool
+) -> None:
+    """Blind review of 24 Dec: a night that dies on an order fault is one, and still halts."""
+    died = f"RED: SIMCITY DIED, 2026-11-15 23:15 UTC: {kind}: PermissionError: words"
+    line = morning(GREEN, died)
+    assert ("NO-GO" in line, bool(halt.in_force(tmp_path / "desk"))) == (halts, halts), line
+
+
+UNASKED = UNREAD.replace(
+    "'AAPL: no 1d bars heard in 45 s of asking'",
+    "'the broker was not asked for AAPL 2026-11-13: a desk round runs (08:00-08:30)'",
+)
+
+
+def _refused(reason: str) -> str:
+    return UNREAD.replace("AAPL: no 1d bars heard in 45 s of asking", reason)
+
+
+@pytest.mark.parametrize(
+    ("row", "halts"),
+    [
+        (UNREAD, False),
+        (f"{UNREAD}; {UNASKED}", False),
+        (WRONG, True),
+        (f"{UNREAD}; {WRONG}; {UNREAD}", True),
+        (f"{UNREAD}; {WRONG}", True),
+        (UNREAD.replace("False", "True"), True),
+        (f"{UNREAD.replace('False', 'True')}; {UNREAD}", True),
+        (_refused("AAPL: not a line of the desk, its unit is unknown"), True),
+        (_refused("AAPL: listed in EUR, not in USD"), True),
+        (_refused("the broker's 200: No security definition"), True),
+        ("anything not recognised", True),
+    ],
+)
+def test_a_price_the_broker_was_silent_on_is_told_and_any_other_refusal_halts(
     morning: Callable[..., str], tmp_path: Path, row: str, halts: bool
 ) -> None:
     """24 Dec: the broker's silence gave a NO-GO, though no price was found wrong."""
-    line = morning(row, file="quality.record")
+    line = morning(CHECKED, f"RED: {row}{AT}", file="quality.record")
     assert ("NO-GO" in line) is halts, line
     assert "the quality record: " in line.partition(" Ready: ")[0], line
     assert [h.by for h in halt.in_force(tmp_path / "desk")] == [command.PREFLIGHT] * halts
+
+
+@pytest.mark.parametrize(
+    ("green", "halts"),
+    [
+        ((CHECKED,), False),
+        (("green at 2026-11-12T12:00Z",), True),  #: Thursday's session and Friday's unchecked
+        (("green at 2026-11-11T23:45Z",), True),
+        (("green, no date",), True),
+        ((), True),
+    ],
+)
+def test_prices_unchecked_for_over_one_trading_day_halt_and_the_last_checks_age_is_told(
+    morning: Callable[..., str], tmp_path: Path, green: tuple[str, ...], halts: bool
+) -> None:
+    """The broker's silence is told for one session, with the last real check's age, no longer."""
+    line = morning(*green, f"RED: {UNREAD}{AT}", file="quality.record")
+    assert ("NO-GO" in line, bool(halt.in_force(tmp_path / "desk"))) == (halts, halts), line
+    assert ("last green 2026-11-1" if "Z" in "".join(green) else "never a green on file") in line
+
+
+def test_a_no_go_for_unchecked_code_keeps_its_halt_in_the_same_pre_flight(
+    morning: Callable[..., str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The code is no part of CLEARS: its halt was called and lifted within the one pre-flight."""
+    monkeypatch.setattr(command, "_git", tc._git_says(" M desk/book.py"))
+    line = morning(GREEN)
+    assert "NO-GO. the code: " in line and halt.in_force(tmp_path / "desk"), line

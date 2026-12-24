@@ -114,6 +114,8 @@ REPLAYS = {
             lambda: (
                 command._fresh,
                 command._record,
+                command._run_at,
+                command._unjudged,
                 command.CADENCE,
                 command.NO_VERDICT.pattern,
             ),
