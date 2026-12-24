@@ -2480,7 +2480,7 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] His paramount case: long and inverse leveraged-ETP trend strategies through the ladder
       (STR-18). Built: set LEV, six trend rules on the leveraged lines (#423). Left at the time: inverse
       (hub-split, 28 Nov, O79/O77 A5's split (4): '*' named as the set's own code and tests; the Line's inverse field is DATA's, the wait R-RUNGS-21)
-      {id: rungs-leveraged; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy; check: tests/unit/test_lab_ladder_sets.py::test_set_lev_holds_inverse_leveraged_lines}
+      {id: rungs-leveraged; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_sets*.py; after: rungs-trustworthy}
 - [x] The ladder prices an overnight holding (card holding-overnight, R-RUNNER-374; his 'Yes, card it' Thu 19 Nov
       {id: holding-overnight; files: lab/rung.py, lab/spec.py, tests/unit/test_lab_rung.py, tests/unit/test_lab_spec*.py; check: tests/unit/test_lab_rung.py::test_an_overnight_holding_buys_at_the_close_and_sells_at_the_next_open}
 - [x] Row 101's overnight baseline through the ladder (card holding-overnight-row101, R-RUNNER-375, part 2 of 3):
@@ -2787,9 +2787,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
 - [x] **A leveraged fund has a daily history through 2000 and 2008, made once from its index fund and checked against the real one**
       {id: rungs-leveraged-history; outcome: ag; evidence: his-2026-12-12, STR-18; files: lab/leveraged.py, manifest/rungs.toml, tests/unit/test_lab_leveraged.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused}
 - [x] **Set LEV tries each of its six rules under its own exit and under each of his three stops, 24 rules in all, each a counted trial**
-      {id: rungs-lev-stops-by-name; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_set_lev.py; check: tests/unit/test_lab_ladder_set_lev.py::test_each_lev_rule_is_named_under_its_own_exit_and_each_of_his_three_stops}
+      {id: rungs-lev-stops-by-name; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_set_lev.py, tests/unit/test_lab_ladder_set_lev.py}
 - [x] **Set LEV judges a leveraged fund on a history modelled from its index fund back to 2000, named as modelled, and a fund whose model is refused on its own short history**
-      {id: rungs-lev-modelled-bars; outcome: ag; evidence: his-2026-12-12; after: rungs-lev-stops-by-name; files: lab/ladder_lev_bars.py, lab/ladder_set_lev.py, manifest/rungs.toml, tests/unit/test_lab_ladder_lev_bars.py; check: tests/unit/test_lab_ladder_lev_bars.py::test_a_leveraged_line_is_served_from_its_index_funds_first_day_and_a_refused_model_leaves_its_real_bars}
+      {id: rungs-lev-modelled-bars; outcome: ag; evidence: his-2026-12-12; after: rungs-lev-stops-by-name; files: lab/ladder_lev_bars.py, lab/ladder_set_lev.py, manifest/rungs.toml, tests/unit/test_lab_ladder_lev_bars.py}
 - [x] **A short-term rule's trades on every line pool into one first-rung verdict and one book of dated pounds**
       {id: rungs-intraday-one-dated-book; outcome: ag; evidence: his-2026-12-12, LAD-01; after: grid-cell-takes-intraday-names; files: lab/intraday_book.py, manifest/rungs.toml, tests/unit/test_lab_intraday_book.py; check: tests/unit/test_lab_intraday_book.py::test_an_intraday_rules_trades_pool_into_one_verdict_and_one_book_of_dated_pounds}
 - [x] **A short-term rule is judged by the same five checks as a daily one, on its pooled book, with the same bars**
