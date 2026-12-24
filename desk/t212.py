@@ -1,8 +1,8 @@
 """t212 - THE ONE CLIENT FOR TRADING 212, READ-ONLY BY CONSTRUCTION (R-RUNNER-17). It reads
-an account's cash, its holdings, its pending orders and its order history, and nothing else: the
+an account's holdings and its pending orders, and nothing else: the
 messages it can send are the fixed list T212_PATHS, every one a GET, and no order, change, cancel
 or write exists in it. Two accounts: the DEMO one for paper trading and the LIVE one, his own, whose
-holdings, prices and fills desk.t212_track reads every five minutes (his approval, 20 Dec
+holdings and prices desk.t212_track reads every five minutes (his approval, 20 Dec
 2026). What it reads is shown to him and is never fed to a trading decision.
 
 The key comes only from the environment it is given (TRADING212_<SIDE>_API_KEY and
@@ -34,7 +34,6 @@ T212_PATHS = (
     "/equity/metadata/instruments",
     "/equity/orders",
 )
-HISTORY_PAGES = 20  #: the most pages of history one reading follows
 TIMEOUT = 30  #: seconds a message may take
 KEY_FILE = "t212_live.json"  #: his key file's name in the data folder
 Read = TypeVar("Read")
@@ -53,14 +52,6 @@ class Refused(Exception):
 
 
 @dataclass(frozen=True)
-class Cash:
-    """An account's cash: free to use, and the account's total."""
-
-    free: Decimal
-    total: Decimal
-
-
-@dataclass(frozen=True)
 class Holding:
     """A position held: its ticker, quantity, average price paid, price now and first fill,
     the prices in the instrument's own currency (pence for a GBX line)."""
@@ -70,17 +61,6 @@ class Holding:
     average: Decimal
     current: Decimal
     since: datetime
-
-
-@dataclass(frozen=True)
-class Fill:
-    """An order in the history: what was filled, at what price, and when."""
-
-    ticker: str
-    quantity: Decimal
-    price: Decimal
-    status: str
-    when: datetime
 
 
 @dataclass(frozen=True)
@@ -141,7 +121,7 @@ def fetch(address: str, headers: Mapping[str, str]) -> bytes:
 
 
 class Client:
-    """Read-only access to one account: `cash`, `holdings`, `fills`, `stops` and
+    """Read-only access to one account: `holdings`, `stops` and
     `instruments`."""
 
     def __init__(self, side: Side, env: Mapping[str, str], wire: Wire = fetch) -> None:
@@ -157,13 +137,6 @@ class Client:
             return json.loads(body)
         except ValueError:
             raise Refused(f"Trading 212 {self._side.name}: {path} answered no JSON") from None
-
-    def cash(self) -> Cash:
-        """The account's free and total cash."""
-        answer = self._get(T212_PATHS[0])
-        return _read(
-            T212_PATHS[0], lambda: Cash(Decimal(str(answer["free"])), Decimal(str(answer["total"])))
-        )
 
     def holdings(self) -> tuple[Holding, ...]:
         """Every position held."""
@@ -181,19 +154,6 @@ class Client:
                 for row in answer
             ),
         )
-
-    def fills(self) -> tuple[Fill, ...]:
-        """The order history, newest first, following its pages up to HISTORY_PAGES."""
-        found: list[Fill] = []
-        path: str | None = T212_PATHS[2] + "?limit=50"
-        for _ in range(HISTORY_PAGES):
-            if not path:
-                break
-            answer = self._get(path)
-            found.extend(_read(path, partial(_page, answer)))
-            path = answer.get("nextPagePath")
-            path = path.removeprefix("/api/v0") if path else None
-        return tuple(found)
 
     def instruments(self) -> dict[str, tuple[str, str]]:
         """Every instrument's ISIN and price currency (GBX, GBP, USD...) by its ticker, asked for
@@ -245,20 +205,6 @@ def _positive(price: Any) -> Decimal:
     if level <= 0:
         raise ValueError(f"a stop at {level}")
     return level
-
-
-def _page(answer: Mapping[str, Any]) -> list[Fill]:
-    return [_fill(row) for row in answer["items"]]
-
-
-def _fill(row: Mapping[str, Any]) -> Fill:
-    return Fill(
-        row["ticker"],
-        Decimal(str(row["filledQuantity"])),
-        Decimal(str(row["fillPrice"])),
-        str(row["status"]),
-        _when(row["dateExecuted"]),
-    )
 
 
 def _read(path: str, build: Callable[[], Read]) -> Read:
