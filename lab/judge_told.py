@@ -49,7 +49,10 @@ def volumes(read: Sequence[Sequence[Bar]], days: Sequence[date]) -> Grid:
 
 def told(h: Holdings, traded: Grid | None) -> Told:
     """Both figures of one strategy's own book, `traded` the day's volume of each of its lines."""
-    book, _ = h.own_book()
+    try:
+        book, _ = h.own_book()
+    except ValueError as fault:  #: figures only told never stop the board: the fault is named
+        return Told(None, None, (f"no book: {fault}",))
     worst, capacity = _worst_fold(book), None if traded is None else _capacity(book, traded)
     faults = ["folds: too few days held"] if worst is None else []
     if capacity is None:

@@ -247,7 +247,6 @@ def _rows(
     volumes: NDArray[np.int64] | None = None,
 ) -> tuple[str, ...]:
     """The named strategies' rows on closes and days already whole, then the holding row; `said`
-    """The named strategies' rows on closes and days already whole, then the holding row; `said`
     is a card's or a rule's own words, put before its final answer; `volumes`, the shares each
     line traded each day, are only told of."""
     mark = judge_tries.mark(max(1, judge_tries.count(tries)))  #: never under the rung's 3.16
