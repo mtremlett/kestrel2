@@ -176,3 +176,45 @@ def test_a_ride_sure_but_tiny_is_refused_on_its_computed_gain_and_a_real_gain_st
         assert got is not None and got[0] > BATCH_MARK, got
         assert got[1] == pytest.approx(a_year, abs=0.0005)
         assert holdings(book, dict(MARKET_MARKS)) is stands, a_year  # type: ignore[arg-type]
+
+
+def test_every_shape_of_account_is_asked_the_market_rung_from_one_table() -> None:
+    """One table of the shapes an account can have, each a plain holder of the funds with nothing
+    of its own, on twenty markets where gold falls through the warm-up year and rises after: every
+    one refused and its kept figure under the mark it was refused on. Before, a hundredth held on
+    one day inside the declared warm-up started the judged days early, so gold's fall before the
+    warm-up ended read as dodged and the holder stood (FAILURE_PATTERNS 40). A rule that knows
+    which fund does better next month stands, its kept figure over the mark."""
+    warm = YEAR + 1
+    shapes = ("whole gold", "part gold", "a token day", "a fixed mix", "nearly cash", "warm token")
+    let: dict[str, int] = dict.fromkeys((*shapes, "knows"), 0)
+    wrong: list[str] = []
+    for seed in range(20):
+        rng = np.random.default_rng(40_000 + seed)
+        gold = np.r_[rng.normal(-0.0015, 0.01, warm), rng.normal(0.0006, 0.01, DAYS - warm)]
+        moves = np.column_stack([rng.normal(0.0003, 0.01, DAYS), gold, np.full(DAYS, 4e-5)])
+        closes = np.rint(1_000_000 * np.exp(np.cumsum(moves, axis=0))).astype(np.int64)
+        asked = {name: np.zeros(closes.shape, dtype=np.int64) for name in let}
+        after = np.arange(DAYS) >= warm - 1
+        asked["whole gold"][after, 1] = asked["a token day"][after, 1] = 9_000
+        asked["warm token"][after, 1] = 9_000
+        asked["part gold"][after, 1] = 4_000
+        asked["a token day"][1_500, 0] = 100
+        asked["warm token"][20, 0] = 100  #: a hundredth inside the declared warm-up
+        asked["a fixed mix"][after] = (1_800, 7_200, 0)
+        asked["nearly cash"][after] = (0, 300, 8_700)
+        month = closes[::21, :2]
+        gains = np.vstack([month[1:] / month[:-1], [[1.0, 1.0]]])
+        best = np.repeat(gains.argmax(axis=1), 21)[:DAYS]
+        asked["knows"][np.arange(DAYS)[after], best[after]] = 9_000
+        days = tuple(date(2000, 1, 3) + timedelta(n) for n in range(DAYS))
+        for name, holds in asked.items():
+            judge_strategies.register(name, closes, holds, warm=warm)
+            h = Holdings(name, closes, days)
+            said, kept = holdings(h, dict(MARKET_MARKS)), left(h)
+            judge_strategies.REGISTERED.clear()
+            let[name] += said
+            over = kept is not None and kept[0] >= BATCH_MARK and kept[1] >= MIN_GAIN
+            if over is not said:
+                wrong.append(f"{name} seed {seed}: said {said}, kept {kept}")
+    assert let == {**dict.fromkeys(shapes, 0), "knows": 20} and not wrong, (let, wrong)
