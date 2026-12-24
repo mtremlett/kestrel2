@@ -38,7 +38,10 @@ from rehearsal import CLEAN as SCENE  # noqa: E402  the path above comes first
 from rehearsal import LINES, SESSIONS
 
 CLEAN = {**SCENE, YARDSTICK: SCENE[LINES[1]]}  #: the yardstick among its lines, as the scenes'
-ROOM, RATES = Settings(Decimal(10_000)), {"GBP": Decimal(1), "USD": Decimal("0.79")}
+ROOM, RATES = (
+    Settings(Decimal(10_000), holdings=10, lines=10),
+    {"GBP": Decimal(1), "USD": Decimal("0.79")},
+)
 STORE = partial(intraday.session, Path("no-store"))  #: the daily fills read no five-minute bar
 
 
@@ -65,6 +68,31 @@ def _lived(root: Path) -> tuple[tuple[Fill, ...], dict[str, Decimal]]:
 CLEAN_FIRST: date = min(bars[0].day for bars in CLEAN.values())
 
 
+def _plant(f: Fill, stops: dict[str, Decimal], level: Decimal) -> dict[str, Decimal]:
+    """A legacy ledger (the desk no longer raises stops): the buy's stop raised to `level`."""
+    first = f.price - stops[f"{f.order_id}-stop"]
+    return {
+        **stops,
+        f"{f.order_id}-stop": level,
+        f"{f.order_id}-trail": level,
+        f"{f.order_id}-risk": first,
+    }
+
+
+def _trailed(
+    fills: tuple[Fill, ...], stops: dict[str, Decimal]
+) -> tuple[Fill, dict[str, Decimal], Decimal]:
+    """The first buy the chandelier would have raised, the legacy ledger of it, and its level."""
+    for f in (f for f in fills if f.quantity > 0):
+        held = next(x for x in CLEAN if x.symbol == f.symbol)
+        seen, floor = CLEAN[held], stop_under(held, f.price)
+        for k in range(len(seen)):
+            top = restop.chandelier(held, seen[: k + 1], f.day)
+            if seen[k].day > f.day and top and top > floor:
+                return f, _plant(f, stops, top), top
+    raise AssertionError("no buy of these months was ever trailed")
+
+
 def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_and_field(
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:
@@ -75,12 +103,9 @@ def test_an_honest_ledger_replays_the_same_and_a_planted_difference_names_fill_a
     size = [*fills[:i], replace(fills[i], quantity=fills[i].quantity + 1), *fills[i + 1 :]]
     first = fills[i].execution_id, "size", str(fills[i].quantity + 1), str(fills[i].quantity)
     assert replay(STORE, CLEAN, size, stops, ROOM, RATES)[0] == Mismatch(*first)
-    oid = fills[i].order_id  #: its stop since raised (the thirds, the trail): kept as never raised
-    plain = {k: v for k, v in stops.items() if k.rpartition("-")[0] != oid}
-    plain[f"{oid}-stop"] = fills[i].price - stops[f"{oid}-risk"]
-    assert replay(STORE, CLEAN, fills, plain, ROOM, RATES) == ()
+    oid = fills[i].order_id
     (wrong,) = replay(
-        STORE, CLEAN, fills, {**plain, f"{oid}-stop": plain[f"{oid}-stop"] - 1}, ROOM, RATES
+        STORE, CLEAN, fills, {**stops, f"{oid}-stop": stops[f"{oid}-stop"] - 1}, ROOM, RATES
     )
     assert (wrong.fill, wrong.field) == (fills[i].execution_id, "stop")
     assert fills[i].execution_id in wrong.words()
@@ -96,7 +121,7 @@ def test_a_buy_made_before_the_capital_changed_replays_under_the_capital_and_pou
     """RB-273's sizes: ten honest buys made under the 10,000 capital were told wrong in size,
     replayed under today's 234,000 and today's pound. A buy one share out is still named."""
     fills, stops = lived
-    today = Settings(Decimal(234_000)), {"GBP": Decimal(1), "USD": Decimal("0.70")}
+    today = replace(ROOM, capital=Decimal(234_000)), {"GBP": Decimal(1), "USD": Decimal("0.70")}
     kept = {(s, c): r for s in SESSIONS for c, r in RATES.items()}  #: each day's pound, as kept
     capitals = {CLEAN_FIRST: ROOM.capital}  #: the capital from each day on, as he ruled it
     assert replay(STORE, CLEAN, fills, stops, *today, capitals=capitals, kept=kept) == ()
@@ -135,6 +160,9 @@ def test_a_buy_sized_under_an_earlier_fee_schedule_replays_under_the_fees_of_its
     monkeypatch.setattr(keeper, "saved", lambda *_: (CLEAN, ()))
     monkeypatch.setattr(command, "rates", lambda *_: RATES)
     monkeypatch.setattr(simcity_fills, "STOP_RULES", Rules())
+    monkeypatch.setattr(
+        simcity_fills, "Settings", lambda _: ROOM
+    )  #: the room these months lived in
     monkeypatch.setattr(simcity_fills, "SCHEDULES", {date.min: dearer})
     assert simcity_fills.main({"KESTREL2_DATA": str(tmp_path)}) == 0
 
@@ -145,9 +173,10 @@ def test_a_stop_raised_after_the_buy_replays_as_the_stop_it_was_bought_with(
     """money-take-profit-thirds: a stop the day raised since (to the trail or the buy price,
     marked `<id>-trail`: every buy of these months, money-thirds-backtest) is judged by the first
     one, the fill less its R (`<id>-risk`); a raised stop with no R kept is named, never passed."""
-    fills, raised = lived
-    i, oid = next((i, f.order_id) for i, f in enumerate(fills) if f.quantity > 0)
-    assert f"{oid}-trail" in raised and replay(STORE, CLEAN, fills, raised, ROOM, RATES) == ()
+    fills, stops = lived
+    buy, raised, _ = _trailed(fills, stops)
+    i, oid = fills.index(buy), buy.order_id
+    assert replay(STORE, CLEAN, fills, raised, ROOM, RATES) == ()
     wrong = {**raised, f"{oid}-risk": raised[f"{oid}-risk"] + 1}
     (low,) = replay(STORE, CLEAN, fills, wrong, ROOM, RATES)
     assert (low.fill, low.field) == (fills[i].execution_id, "stop")
@@ -240,13 +269,14 @@ def test_the_newest_code_decides_a_traded_day_again_and_each_order_it_would_send
 ) -> None:
     """money-shadow-run-every-order: the stops the desk raised are decided again by the newest stop
     rule; an unchanged rule names none, a planted change (a tighter trail) names each stop moved."""
-    fills, raised = lived
+    fills, stops = lived
+    assert replay(STORE, CLEAN, fills, stops, ROOM, RATES) == ()
+    buy, raised, _ = _trailed(fills, stops)  #: a legacy ledger, one stop raised by the old trail
     assert replay(STORE, CLEAN, fills, raised, ROOM, RATES) == ()
     monkeypatch.setattr(restop, "TRAIL_ATRS", 1)
     moved = replay(STORE, CLEAN, fills, raised, ROOM, RATES)
     assert moved and {m.field for m in moved} == {"stop move"}
-    trailed = {f.execution_id for f in fills if f"{f.order_id}-trail" in raised}
-    assert {m.fill for m in moved} <= trailed
+    assert {m.fill for m in moved} == {buy.execution_id}
 
 
 def test_a_zoo_daily_buy_whose_bar_was_rewritten_since_names_the_bar_never_a_changed_signal(
@@ -309,7 +339,7 @@ def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_se
         "stop"
     ]
     fills, stops = lived
-    buy = next(f for f in fills if f.quantity > 0 and f"{f.order_id}-trail" in stops)
+    buy, _, _ = _trailed(fills, stops)
     held = next(x for x in CLEAN if x.symbol == buy.symbol)
     floor, seen = stop_under(held, buy.price), CLEAN[held]
     after = [k for k in range(len(seen)) if seen[k].day > buy.day]
@@ -320,10 +350,8 @@ def test_a_stop_set_under_an_earlier_stop_rule_replays_as_the_rule_of_its_day_se
         for k in after
     }
     level = min(plain - locked)  #: a level only the rule before the lock reaches
-    mine = {k: v for k, v in stops.items() if k.rpartition("-")[0] == buy.order_id}
-    raised = {**mine, f"{buy.order_id}-stop": level}
-    assert replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=rules) == ()
-    nowhere = {**mine, f"{buy.order_id}-stop": level + Decimal("0.00005")}
+    assert replay(STORE, CLEAN, [buy], _plant(buy, stops, level), ROOM, RATES, rules=rules) == ()
+    nowhere = _plant(buy, stops, level + Decimal("0.00005"))
     found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
     assert [m.field for m in found] == ["stop move"]
 
@@ -487,7 +515,7 @@ def test_a_buy_counted_at_its_live_price_replays_at_the_live_price_the_desk_kept
     short = [*fills[:i], replace(f, quantity=int(told.replayed) - 1)]
     found = replay(STORE, CLEAN, short, stops, ROOM, RATES, counted=kept, unjudged=[])
     assert [m.field for m in found] == ["size"], "a share out not named"
-    stopped = {**stops, f"{f.order_id}-stop": f.price * 2}
+    stopped = _plant(f, stops, f.price * 2)
     again = replay(STORE, CLEAN, gapped, stopped, ROOM, RATES, counted={}, unjudged=[])
     assert [m.field for m in again] == [
         "stop move"
@@ -533,7 +561,7 @@ def test_a_trail_raised_before_trails_kept_the_price_grid_replays_unrounded_as_t
     """A stop raised before the desk floored a trail onto the price grid (8 Dec; 3LGO's, 5 Dec)
     rests at the unrounded trail: here L04's of 3 Oct 2024, a literal (the grid floors it)."""
     fills, stops = lived
-    buy = next(f for f in fills if f.quantity > 0 and f"{f.order_id}-trail" in stops)
+    buy, _, _ = _trailed(fills, stops)
     held = next(x for x in CLEAN if x.symbol == buy.symbol)
     seen, floor = CLEAN[held], stop_under(held, buy.price)
     raws = []
@@ -546,12 +574,11 @@ def test_a_trail_raised_before_trails_kept_the_price_grid_replays_unrounded_as_t
             raws.append(raw)
     assert buy.symbol == "L04", "the fixture's first trailed buy moved"
     assert raws[:1] == [Decimal("52.67909090909090909090909091")], "the unrounded trail moved"
-    mine = {k: v for k, v in stops.items() if k.rpartition("-")[0] == buy.order_id}
-    raised = {**mine, f"{buy.order_id}-stop": raws[0]}
+    raised = _plant(buy, stops, raws[0])
     rules = simcity_fills.STOP_RULES  #: the command's own table: these months predate the grid
     assert replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=rules) == ()
     today = replay(STORE, CLEAN, [buy], raised, ROOM, RATES, rules=Rules())
     assert [m.field for m in today] == ["stop move"]
-    nowhere = {**mine, f"{buy.order_id}-stop": raws[0] + Decimal("0.00005")}
+    nowhere = _plant(buy, stops, raws[0] + Decimal("0.00005"))
     found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
     assert [m.field for m in found] == ["stop move"]
