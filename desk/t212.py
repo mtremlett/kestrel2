@@ -1,8 +1,8 @@
 """t212 - THE ONE CLIENT FOR TRADING 212, READ-ONLY BY CONSTRUCTION (R-RUNNER-17). It reads
-an account's cash, its holdings, its pending orders and its order history, and nothing else: the
+an account's holdings and its pending orders, and nothing else: the
 messages it can send are the fixed list T212_PATHS, every one a GET, and no order, change, cancel
 or write exists in it. Two accounts: the DEMO one for paper trading and the LIVE one, his own, whose
-holdings, prices and fills desk.t212_track reads every five minutes (his approval, 20 Dec
+holdings and prices desk.t212_track reads every five minutes (his approval, 20 Dec
 2026). What it reads is shown to him and is never fed to a trading decision.
 
 The key comes only from the environment it is given (TRADING212_<SIDE>_API_KEY and
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -34,7 +33,6 @@ T212_PATHS = (
     "/equity/metadata/instruments",
     "/equity/orders",
 )
-HISTORY_PAGES = 20  #: the most pages of history one reading follows
 TIMEOUT = 30  #: seconds a message may take
 KEY_FILE = "t212_live.json"  #: his key file's name in the data folder
 Read = TypeVar("Read")
@@ -53,14 +51,6 @@ class Refused(Exception):
 
 
 @dataclass(frozen=True)
-class Cash:
-    """An account's cash: free to use, and the account's total."""
-
-    free: Decimal
-    total: Decimal
-
-
-@dataclass(frozen=True)
 class Holding:
     """A position held: its ticker, quantity, average price paid, price now and first fill,
     the prices in the instrument's own currency (pence for a GBX line)."""
@@ -73,29 +63,24 @@ class Holding:
 
 
 @dataclass(frozen=True)
-class Fill:
-    """An order in the history: what was filled, at what price, and when."""
-
-    ticker: str
-    quantity: Decimal
-    price: Decimal
-    status: str
-    when: datetime
-
-
-@dataclass(frozen=True)
-class Stop:
-    """A pending order to sell at a stop: its ticker, the shares it sells (above zero) and its
-    level, in the instrument's own currency."""
+class Sale:
+    """A pending order to sell: its ticker, the shares it sells (above zero), its level, in the
+    instrument's own currency, and whether that is a stop or a limit."""
 
     ticker: str
     quantity: Decimal
     level: Decimal
+    stop: bool
 
 
-#: The kinds of pending order Trading 212 names, and whether each is a stop. A kind not here is
-#: refused, so a stop of a new kind is never read as no stop.
-PENDING_KINDS = {"LIMIT": False, "MARKET": False, "STOP": True, "STOP_LIMIT": True}
+#: The kinds of pending order Trading 212 names, and the level each names. A kind not here is
+#: refused, so a stop of a new kind is never read as no stop. A market order names none.
+PENDING_KINDS = {
+    "LIMIT": "limitPrice",
+    "MARKET": "",
+    "STOP": "stopPrice",
+    "STOP_LIMIT": "stopPrice",
+}
 
 
 def authorization(side: Side, env: Mapping[str, str]) -> str:
@@ -141,7 +126,7 @@ def fetch(address: str, headers: Mapping[str, str]) -> bytes:
 
 
 class Client:
-    """Read-only access to one account: `cash`, `holdings`, `fills`, `stops` and
+    """Read-only access to one account: `holdings`, `sales` and
     `instruments`."""
 
     def __init__(self, side: Side, env: Mapping[str, str], wire: Wire = fetch) -> None:
@@ -157,13 +142,6 @@ class Client:
             return json.loads(body)
         except ValueError:
             raise Refused(f"Trading 212 {self._side.name}: {path} answered no JSON") from None
-
-    def cash(self) -> Cash:
-        """The account's free and total cash."""
-        answer = self._get(T212_PATHS[0])
-        return _read(
-            T212_PATHS[0], lambda: Cash(Decimal(str(answer["free"])), Decimal(str(answer["total"])))
-        )
 
     def holdings(self) -> tuple[Holding, ...]:
         """Every position held."""
@@ -182,19 +160,6 @@ class Client:
             ),
         )
 
-    def fills(self) -> tuple[Fill, ...]:
-        """The order history, newest first, following its pages up to HISTORY_PAGES."""
-        found: list[Fill] = []
-        path: str | None = T212_PATHS[2] + "?limit=50"
-        for _ in range(HISTORY_PAGES):
-            if not path:
-                break
-            answer = self._get(path)
-            found.extend(_read(path, partial(_page, answer)))
-            path = answer.get("nextPagePath")
-            path = path.removeprefix("/api/v0") if path else None
-        return tuple(found)
-
     def instruments(self) -> dict[str, tuple[str, str]]:
         """Every instrument's ISIN and price currency (GBX, GBP, USD...) by its ticker, asked for
         once: Trading 212 lets this long list be read once in 50 seconds."""
@@ -206,23 +171,19 @@ class Client:
             )
         return self._names
 
-    def pending_kinds(self) -> Counter[str]:
-        """How many pending orders there are of each type and side, once every stop is read."""
+    def sales(self) -> tuple[Sale, ...]:
+        """Every pending order that sells, at a stop or at a limit."""
         answer = self._get(T212_PATHS[4])
-        _read(T212_PATHS[4], partial(_stops, answer))
-        return Counter(f"{row['type']} {'sell' if _sells(row) else 'buy'}" for row in answer)
-
-    def stops(self) -> tuple[Stop, ...]:
-        """Every pending order that sells at a stop."""
-        answer = self._get(T212_PATHS[4])
-        return _read(T212_PATHS[4], partial(_stops, answer))
+        return _read(T212_PATHS[4], partial(_sales, answer))
 
 
-def _stops(answer: Any) -> tuple[Stop, ...]:
+def _sales(answer: Any) -> tuple[Sale, ...]:
     return tuple(
-        Stop(row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row["stopPrice"]))
+        Sale(
+            row["ticker"], abs(Decimal(str(row["quantity"]))), _positive(row[at]), at == "stopPrice"
+        )
         for row in answer
-        if PENDING_KINDS[row["type"]] and _sells(row)
+        if (at := PENDING_KINDS[row["type"]]) and _sells(row)
     )
 
 
@@ -245,20 +206,6 @@ def _positive(price: Any) -> Decimal:
     if level <= 0:
         raise ValueError(f"a stop at {level}")
     return level
-
-
-def _page(answer: Mapping[str, Any]) -> list[Fill]:
-    return [_fill(row) for row in answer["items"]]
-
-
-def _fill(row: Mapping[str, Any]) -> Fill:
-    return Fill(
-        row["ticker"],
-        Decimal(str(row["filledQuantity"])),
-        Decimal(str(row["fillPrice"])),
-        str(row["status"]),
-        _when(row["dateExecuted"]),
-    )
 
 
 def _read(path: str, build: Callable[[], Read]) -> Read:
