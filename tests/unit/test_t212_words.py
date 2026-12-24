@@ -17,7 +17,7 @@ from desk.t212_kept import packed, unpacked
 from desk.t212_one import Mind, One, Seen, decide
 from desk.t212_seen import Pending
 from desk.t212_track import Holding, Plan
-from desk.t212_words import HIS_CHOICE, aged, dated, message, row
+from desk.t212_words import HIS_CHOICE, aged, gone, message, row, tables
 
 LINE = Line("TST", "LSE", "GBP", 3)
 D = Decimal
@@ -28,18 +28,6 @@ AT = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)
 def _at(day: date, clock: time, *ohlc: str | Decimal) -> Timed:
     o, h, low, c = (Decimal(x) for x in ohlc)
     return Timed("1m", datetime.combine(day, clock, UTC), o, h, low, c, 100)
-
-
-def test_a_price_over_five_minutes_old_is_late_and_one_with_no_time_is_not_known() -> None:
-    bar = _at(TODAY, time(8, 55), "100", "100", "100", "100")
-    head, line = dated(LINE, [bar], "GBP", AT)
-    assert head == "" and "£100.00 at Mon 21 Dec 08:55 UK, 5 min old." in line
-    head, line = dated(LINE, [bar], "GBP", AT + timedelta(seconds=1))
-    assert head == "LATE by 6 min, " and line.endswith("6 min old: LATE.")
-    assert dated(LINE, [], "GBP", AT)[0] == "PRICE AGE NOT KNOWN, "
-    assert "market is shut" in dated(LINE, [bar], "GBP", AT + timedelta(hours=12))[1]
-    carried = replace(bar, start=bar.start + timedelta(minutes=4), volume=0)
-    assert "last traded Mon 21 Dec 08:55" in dated(LINE, [bar, carried], "GBP", AT)[1]
 
 
 def _told(price: str, stops: Pending | None, was: Mind | None = None, **new: object) -> One:
@@ -56,6 +44,8 @@ def test_the_second_line_is_the_age_in_five_words_and_a_late_one_heads_the_messa
     assert aged(LINE, [bar], AT) == ("", "Price 3 min old.")
     late = aged(LINE, [bar], AT + timedelta(minutes=9))
     assert late == ("LATE: ", "LATE: price 12 min old.")
+    assert aged(LINE, [bar], AT + timedelta(minutes=2))[0] == ""  #: five minutes old, and fresh
+    assert aged(LINE, [bar], AT + timedelta(minutes=2, seconds=1))[0] == "LATE: "
     assert aged(LINE, [], AT)[0] == "PRICE AGE NOT KNOWN: "
     assert aged(LINE, [bar], AT + timedelta(hours=12))[1].endswith("; the market is shut.")
 
@@ -111,6 +101,19 @@ def test_a_mind_comes_back_whole_from_its_record_and_a_broken_one_is_refused() -
     ):
         with pytest.raises((KeyError, ValueError, ArithmeticError)):
             unpacked({**packed(told), field: value})
+
+
+def test_the_table_goes_twice_a_trading_day_four_holdings_to_a_message() -> None:
+    looked = [(_told("100", ()), ("", "Price 3 min old."))] * 8
+    morning = AT.replace(hour=7, minute=41)
+    assert tables(looked, AT.replace(hour=7, minute=39)) == {}
+    due = tables(looked, morning)
+    assert list(due) == [f"t212 table morning 2026-12-21 {i}" for i in (0, 1)]
+    assert [words.count("SET STOP TO £97.00") for words in due.values()] == [4, 4]
+    assert all(len(words) < 4096 for words in due.values())
+    assert list(tables([], AT.replace(hour=15))) == ["t212 table afternoon 2026-12-21 0"]
+    assert tables(looked, morning - timedelta(days=1)) == {}  #: a Sunday
+    assert gone("TST", (), AT) == "T212 TST: no longer held."
 
 
 def test_a_stop_is_nearer_than_a_normal_dip_by_this_looks_own_price_alone() -> None:
