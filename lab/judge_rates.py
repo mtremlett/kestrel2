@@ -1,14 +1,11 @@
 """judge_rates - THE WHOLE LADDER'S FROZEN BANDS, `python -m lab.judge_rates`: how often the one
 final answer of every rung the board asks (`judge_board.asked_whole`) passes, and reaches the paper
 trial or better, on 200 planted markets of 25 years of each kind. The bands are two binomial spreads
-either side of what seeds 0-199 and 400-599 gave, never moved without his words: his 22 Dec "Yes,
-the new bands may be frozen and landed tonight, only if fakes let in are at or below today's
-counts" (O701, his O716), and his 23 Dec yes to this ladder (O718, O719), given though seeds 800-999
-had let one fake on to paper. The market rung was mended after that; the same seeds gave the same
-bands, and its proof, seeds 1000-1199, let in none. The ride's alone is his ruling of 22 Dec
-(none, since O742). Those of 18 Dec (O460) were measured on six rungs asked of the planted book
-alone; since
-RB-377 the planted
+either side of what seeds 0-199 and 400-599 gave, never moved without his words (O701, O716, O718,
+O719). These are of 24 Dec, at that day's lower costs: shown that fakes on paper rise from 28 to 39
+of 400, and none reaches real money, he left the choice to the desk (O757, docs/DECISIONS.md); the
+desk kept his paper mark. The ride's alone is his ruling of 22 Dec (none, since O742). Those of
+18 Dec (O460) were measured on six rungs asked of the planted book alone; since RB-377 the planted
 strategy is put on the board's ten lines and every rung is asked, one try made, by the board's own
 path. Span, alive, command and stress read whole live lines
 here, so a right one refuses none. The deep count asks seeds 200-399 afresh, every one, never fewer,
@@ -55,11 +52,11 @@ RATE_KINDS = {  #: a planted strategy's kind -> its yearly Sharpe after costs; a
 }
 PER_KIND = 200  #: planted markets a kind, each its own seed
 FRESH_SEEDS = range(PER_KIND, 2 * PER_KIND)  #: the deep count's seeds, never those measured
-OF_400 = {  #: of seeds 0-199 and 400-599, 23 Dec (O742): (PASSED, paper or better)
-    "edge-1.0": (359, 400),
-    "edge-0.7": (178, 387),
-    "edge-0.4": (25, 263),
-    "none": (0, 28),
+OF_400 = {  #: of seeds 0-199 and 400-599, 24 Dec (O757): (PASSED, paper or better)
+    "edge-1.0": (367, 400),
+    "edge-0.7": (192, 395),
+    "edge-0.4": (28, 287),
+    "none": (0, 39),
     "ride": (0, 0),
 }
 MEASURED = {kind: (p // 2, t // 2) for kind, (p, t) in OF_400.items()}  #: the same, of `PER_KIND`
