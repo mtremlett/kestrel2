@@ -143,9 +143,8 @@ def _own_mark(name: str) -> str:
     """A digest of the files a card's own answer reads: its row, the frozen rows, the date lists."""
     if name not in card_board.names():
         return ""
-    row = card_rows.CARDS / f"{name}.toml"
-    files = (row, card_freeze.FROZEN_ROWS, *sorted(DATE_LISTS.glob("*.toml")))
-    told = b"\0".join(path.read_bytes() for path in files)  # bounded: one row and short lists
+    files = (card_rows.CARDS / f"{name}.toml", card_freeze.FROZEN_ROWS, *DATE_LISTS.glob("*.toml"))
+    told = b"\0".join(path.read_bytes() for path in sorted(files))  # bounded: a row, short lists
     return hashlib.sha256(told).hexdigest()
 
 
