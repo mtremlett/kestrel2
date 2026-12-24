@@ -182,6 +182,29 @@ def test_a_rule_whose_catalogue_row_says_next_open_earns_from_the_next_sessions_
     assert judge_strategies.REGISTERED["turn of the month"].how is None
 
 
+def test_a_fund_that_starts_late_and_has_a_hole_fills_each_open_on_its_own_day() -> None:
+    """#6795's blind review: the grid's rows are every fund's sessions together, so an open is laid
+    on its own day's row, never at its place in its fund's list, where a buy would be filled at a
+    later day's price; each day a fund has no bar trades at the close, and is counted once."""
+    days = tuple(date(2020, 1, 1) + timedelta(n) for n in range(12))
+    late, hole = 3, 7  #: the second fund starts on the first and lacks the other
+    closes = np.full((len(days), 2), 10_000, dtype=np.int64)
+    opens = np.column_stack([9_000 + np.arange(len(days)), 8_000 + np.arange(len(days))])
+
+    def bar(row: int, fund: int) -> Bar:
+        low, close = Decimal(1), Decimal(100)
+        return Bar(days[row], Decimal(int(opens[row, fund])) / 100, close, low, close, 0)
+
+    held = [n for n in range(len(days)) if n >= late and n != hole]
+    funds = [[bar(n, 0) for n in range(len(days))], [bar(n, 1) for n in held]]
+    how, said = judge_catalogue.trades(RULE, funds, closes, days)
+    assert how is not None and how.fills is not None
+    assert np.array_equal(how.fills[:, 0], opens[:, 0])
+    assert np.array_equal(how.fills[held, 1], opens[held, 1])
+    assert (how.fills[[0, 1, 2, hole], 1] == 10_000).all()
+    assert said == "; traded at the next open, at the close on 4 days with none"
+
+
 def test_a_grimes_setup_and_one_of_the_other_four_get_a_row_from_every_rung_and_a_minutes_rule_its_reason(  # noqa: E501
     door: Door,
 ) -> None:

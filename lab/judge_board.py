@@ -177,7 +177,7 @@ def _catalogue(
             made = search_door.decided(only, closes, days)
         else:
             made = judge_catalogue.decided(only, funds)
-            how, said = judge_catalogue.trades(only, funds, closes)
+            how, said = judge_catalogue.trades(only, funds, closes, days)
         judge_strategies.register(only, closes, made, how=how)
     except judge_catalogue.Unfed as why:
         return f"{only}: skipped, {why}", said

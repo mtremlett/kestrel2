@@ -11,7 +11,7 @@ daily bars cannot feed, is refused by its name with the reason."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import localcontext
 from enum import Enum
 
@@ -130,20 +130,22 @@ def _own_weights(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
     return _at_month_ends(padded, np.append(dates, np.datetime64(after)))[:-1]
 
 
-def trades(name: str, funds: Sequence[Sequence[Bar]], closes: Grid) -> tuple[How | None, str]:
+def trades(
+    name: str, funds: Sequence[Sequence[Bar]], closes: Grid, days: Sequence[date]
+) -> tuple[How | None, str]:
     """How the book trades a rule its `decided` answered, and the row's words for it (RB-480): at
     the open after the close it decides at, as its catalogue row says (every rule `lacks` lets by;
     one with no row of its own too, as `lab.rung` fills it), the day's close standing in for an
     open not held inside its day. The board's other four have no such row: at the close."""
     if name in OTHER_FOUR:
         return None, ""
-    fills, none = closes.copy(), set[int]()
+    fills, none = closes.copy(), set[date]()
     for fund, bars in enumerate(funds):
-        for day, bar in enumerate(bars):
-            if 0 < bar.low <= bar.open <= bar.high:
-                fills[day, fund] = max(1, round(bar.open * 100))
-            else:
-                none.add(day)
+        held = {b.day: b.open for b in bars if 0 < b.low <= b.open <= b.high}
+        none |= set(days) - set(held)
+        for row, day in enumerate(days):  #: by its own day, never its place in its fund's list
+            if day in held:
+                fills[row, fund] = max(1, round(held[day] * 100))
     said = f", at the close on {len(none)} day{'s' * (len(none) > 1)} with none" if none else ""
     return How(fills=fills), f"; traded at the next open{said}"
 
