@@ -27,11 +27,10 @@ from lab import (
     judge_fresh,
     judge_top,
     judge_trial,
-    search_door,
 )
 from lab import judge_board as jb
 from lab.judge_book import FULL
-from lab.judge_strategies import THE_FOUR, Grid
+from lab.judge_strategies import Grid
 
 TICKETS = Path("paper_tickets.jsonl")  #: in the desk's own folder, beside its other rule files
 NO_GO_WITHIN = 40  #: a pre-flight line's head: its day, then its answer
@@ -73,13 +72,7 @@ def _decided(
     if any([b.day for b in twin] != [b.day for b in whole[0]] for twin in whole):
         raise ValueError(f"{name}: no paper ticket, a fund lacks a session another has")
     closes = jb._whole({ln.symbol: b for ln, b in zip(lines, whole, strict=True)}, lines)
-    if name in THE_FOUR:
-        grid = THE_FOUR[name](closes)
-    elif name in search_door.names():  #: the frozen list's, on the sessions' days as the board
-        grid = search_door.decided(name, closes, tuple(b.day for b in whole[0]))
-    else:
-        grid = judge_catalogue.decided(name, whole)
-    decision: Grid = grid[-1]
+    decision: Grid = jb.decide(name, whole, closes, [b.day for b in whole[0]])[0][-1]
     return decision
 
 

@@ -25,13 +25,11 @@ from numpy.typing import NDArray
 from desk import orders
 from desk.lines import TAG, Line
 from desk.store import Bar
-from lab import card_board, judge, judge_catalogue, judge_costs, judge_rung_costs, universe
+from lab import card_board, judge, judge_costs, judge_rung_costs, universe
 from lab import judge_board as jb
-from lab.judge_book import FULL, PPM, Costs
-from lab.judge_strategies import THE_FOUR, Grid
+from lab.judge_book import FULL, PPM, Costs, How
+from lab.judge_strategies import Grid
 from lab.judge_years import LAST_YEARS
-from lab.search_door import decided as frozen_rule
-from lab.search_door import names as frozen_names
 from lab.universe_parts import BROAD
 from lab.worlds import YEAR
 
@@ -94,19 +92,16 @@ def london() -> tuple[Line, ...]:
     return tuple(listed[symbol] for _, symbol in BROAD.values())
 
 
-def _decided(name: str, door: Door) -> tuple[list[date], Grid, Grid]:
-    """The US days, the funds' closes and the strategy's decision at each, as the board makes it:
-    on the prices with dividends in, from the last fund's first day."""
+def _decided(name: str, door: Door) -> tuple[list[date], Grid, Grid, How | None]:
+    """The US days, the funds' closes, the strategy's decision at each and how it trades,
+    as the board makes it: on the prices with dividends in, from the last fund's first day."""
     lines = [replace(fund, symbol=fund.symbol + TAG) for fund in jb.funds()]
     held = [list(door(line)) for line in lines]
     start = max(bars[0].day for bars in held)
     held = [[bar for bar in bars if bar.day >= start] for bars in held]
     closes = jb._whole({ln.symbol: b for ln, b in zip(lines, held, strict=True)}, lines)
     days = [bar.day for bar in held[0]]
-    if name in frozen_names():  #: the frozen list's rules, by the door the board takes
-        return days, closes, frozen_rule(name, closes, tuple(days))
-    grid = THE_FOUR[name](closes) if name in THE_FOUR else judge_catalogue.decided(name, held)
-    return days, closes, grid
+    return days, closes, *jb.decide(name, held, closes, days)[:2]
 
 
 def asked(us: Sequence[date], decided: Grid, days: Sequence[date]) -> Grid:
@@ -164,13 +159,17 @@ def in_pounds(
     return judge_costs.read(closes, asks, capital, _fine(LONDON_COSTS), rate, closes > 0)
 
 
-def _in_dollars(us: Sequence[date], closes: Grid, decided: Grid, first: date, last: date) -> float:
-    """The board's own dollar figure from `first` to `last`, a year: its costs, its next-close
-    trading."""
+def _in_dollars(
+    us: Sequence[date], closes: Grid, decided: Grid, how: How | None, first: date, last: date
+) -> float:
+    """The board's own dollar figure from `first` to `last`, a year: its costs, its
+    trading a session later at the fill it judged."""
     held = np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided[:-1]])
     on: NDArray[np.bool_] = np.array([first <= day <= last for day in us])
     capital = judge.CAPITAL * FINE
-    got = judge_costs.read(closes[on] * FINE, held[on], capital, _fine(Costs()))
+    if how is not None and how.fills is not None:
+        how = replace(how, fills=how.fills[on] * FINE)
+    got = judge_costs.read(closes[on] * FINE, held[on], capital, _fine(Costs()), how=how)
     return _yearly(got, int(on.sum()))
 
 
@@ -186,7 +185,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
     faithful card's row, which trades its own funds and never the board's ten kinds."""
     if name in card_board.names():
         return NotJudged("a card's row trades its own funds, and no London line is chosen for them")
-    us, closes, decided = _decided(name, door)
+    us, closes, decided, how = _decided(name, door)
     kinds = np.flatnonzero(decided.any(axis=0))
     if not kinds.size:
         return NotJudged("it never holds anything")
@@ -203,7 +202,7 @@ def read(name: str, door: Door, rates: Rates) -> Traded | NotJudged:
         return NotJudged(str(why))
     marks = dict(judge_rung_costs.COSTS.marks)
     return Traded(
-        dollars=_in_dollars(us, closes, decided, days[0], days[-1]),
+        dollars=_in_dollars(us, closes, decided, how, days[0], days[-1]),
         pounds=_yearly(got, len(days)),
         doubled=_yearly(replace(got, gain=got.doubled), len(days)),
         currency=float(rates[days[-1]] / rates[days[0]]) ** (YEAR / len(days)) - 1,
