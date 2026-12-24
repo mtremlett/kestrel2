@@ -11,14 +11,13 @@ daily bars cannot feed, is refused by its name with the reason."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date
 from decimal import localcontext
 from enum import Enum
 
 import numpy as np
 from numpy.typing import NDArray
 
-from desk import venues
 from desk.grimes import GRIMES
 from desk.intraday import ZOO_RULES
 from desk.lines import LINES
@@ -117,17 +116,14 @@ def _inside(name: str, bars: Sequence[Bar]) -> list[bool]:
 
 def _own_weights(name: str, funds: Sequence[Sequence[Bar]]) -> Grid:
     """What one of the board's other four decides at each close, on the closes in whole pence; one
-    its author ran at month-ends only at a month's last close, the last day's told from the next
-    session of the US calendar, never taken for one because the prices stop there."""
+    its author ran at month-ends only at a month's last close."""
     pence = np.array([[float(b.close) for b in bars] for bars in funds]).T * 100
     days = [bar.day for bar in funds[0]]
     dates = np.array(days, dtype="datetime64[D]")
     decided = OTHER_FOUR[name](np.asarray(np.round(pence), dtype=np.int64), dates)
     if SOURCE_OF[name].our_timing != MONTH_TURN:
         return decided
-    after = venues.sessions("US", days[-1] + timedelta(1), days[-1] + timedelta(14))[0]
-    padded = np.vstack([decided, decided[-1:]])
-    return _at_month_ends(padded, np.append(dates, np.datetime64(after)))[:-1]
+    return _at_month_ends(decided, dates)
 
 
 def trades(

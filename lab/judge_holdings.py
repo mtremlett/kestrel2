@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 from lab import judge_book, judge_strategies
 from lab.judge_rung import BOOK_PENCE
 
-AT_MONTH_ENDS_TAIL = " at month ends"  #: a name's tail asking for its author's month-end form
+AT_MONTH_ENDS_TAIL = judge_strategies.AT_MONTH_ENDS_TAIL
 
 
 class Holdings(NamedTuple):
@@ -58,7 +58,7 @@ class Holdings(NamedTuple):
         if not self.days:
             raise ValueError(f"{self.name}: needs the sessions' own days, one a close, rising")
         dates = np.array(self.days, dtype="datetime64[D]")
-        return judge_strategies.held(base, self.closes, dates)
+        return judge_strategies.held(self.name, self.closes, dates)
 
     def own_book(self) -> tuple[judge_book.Book, int]:
         """Its daily book, the part of the account it asks no line to hold, and no more than no line
