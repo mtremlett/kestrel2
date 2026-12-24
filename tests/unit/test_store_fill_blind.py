@@ -43,3 +43,22 @@ def test_a_broker_that_answers_none_of_a_batchs_first_three_pages_is_said_blind_
     well.pages = 3
     well.run()
     assert len(well.asked) == 18 and "BLIND" not in well.rows[-1]["ended"], well.asked
+
+
+def test_the_pass_after_a_blind_one_asks_one_page_first_and_goes_on_only_if_it_is_answered(
+    rig: Rig,
+) -> None:
+    """22 Dec 23:17 to 09:10: the broker's history stayed silent for hours and each new pass met
+    it afresh (root-blocker row 613). Once a batch has said the broker BLIND, the next asks one
+    page first: unanswered, it asks no more and says the broker still BLIND; answered, the batch
+    goes on with every page, and the pass after that asks as a sighted one."""
+    rig.pages = 3  # six owed spans, three pages each: eighteen pages planned
+    rig.answer = lambda _ask: Refused("no answer in 120 s")
+    rig.run()
+    assert "BLIND" in rig.rows[-1]["ended"], rig.rows[-1]
+    said = rig.run()
+    assert len(rig.asked) == 1 and rig.rows[-1]["silent"] == 1, rig.asked
+    assert "BLIND" in rig.rows[-1]["ended"] and "BLIND" in said, said
+    rig.answer = rig.broker
+    rig.run()
+    assert len(rig.asked) == 18 and "BLIND" not in rig.rows[-1]["ended"], rig.asked
