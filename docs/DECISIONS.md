@@ -1423,12 +1423,7 @@ that meets it stops and writes the finding in its STATUS section; the runner alr
 earlier, at a second fix, so this is the backstop the runner's halt lacked (pattern 11's debt).
 Only `desk/` and `lab/` count: nearly every change edits the shared documents.
 
-**Driven** in a throwaway clone with made-up histories on main. Failed: a third fix to
-`desk/store.py`; a feat to a file whose last ten changes hold three fixes; a fix after two in the
-last nine; two fix commits on one branch counted as one (three, not four); a pull request titled
-`fix` over commits titled `feat`; a file named without backquotes. Passed: a feat after two
-fixes; fixes eleven changes back; a title `fixed:`; a pull request titled `feat` over `fix`
-commits; a change touching no product file; the file named in backquotes; nothing changed.
+**Driven** in a throwaway clone with made-up histories on main: the failing and passing cases came out as above (git keeps the detail).
 A blind review found that GitHub runs the check on a push and on the pull request, and the two
 could disagree on one commit (commit subjects against the title that lands). A push run there
 now leaves the fix judgement to the pull request's run, and `Fix:` counts as `fix:` does;
@@ -3714,5 +3709,7 @@ Check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_i
 ## 2026-12-24 - Set LEV goes with the old ladder (O755, plan row 9)
 The approved ladder plan deletes the old ladder; no job ran set LEV. What goes: six trend rules on leveraged funds, whose history before their first day was modelled from the index fund. The new judge reads no leveraged fund yet, so none is judged until one is added there; git keeps the model (468ad2b26). No mark moves.
 Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door
-**24 Dec, `lab/chain.py` removed (RUNGS).** Its command went on 20 Dec; nothing but its own test called it, and the backtest engine (RB-739) needed the room. Its range tests moved to the rulebook's; its nine ticked boxes now say what still holds.
 **24 Dec, `lab/chain.py` removed (RUNGS).** Its command went on 20 Dec; only tests called it, and RB-739's engine needed the room. Its range tests moved to the rulebook's; its own sweep and report tests go with it; its eleven ticked boxes now say what still holds.
+
+**24 Dec, more of the old ladder goes (RUNGS, plan row 9).** Set 1 (`first`), set VAR (`variants`) and EPON's rehearsal command; no job ran them. Lost: published rules are no longer judged as one set on their declared lines (the board judges each by name), and VAR's variants get no register. `set1.jsonl` holds no pooled row, so no graduate rested on it.
+Check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door

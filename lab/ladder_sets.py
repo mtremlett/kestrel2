@@ -1,12 +1,9 @@
 """ladder_sets - THE LADDER'S SETS AS A COMMAND, the `python -m lab.ladder` door: `SETS` names each
 set by its word, its plan and its judge, each set in its own module, so a new set is a new file and
-one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `first` set 1,
-`intraday` set INTRADAY (five-minute rules), `variants`
-names set VAR's trials.
-Every table is PRE-REVIEW until
-the blind review (R-RUNNER-40) is clean. A set that ends with its `SET` line is told to his phone
-once (LAD-09), through the one door. A set refused by its pre-flight for gaps in its inputs exits
-`WAITS` (3) for the store's next fill.
+one row here. Nothing runs set EPON (`lab/ladder_set_epon.py`); `intraday` is set INTRADAY
+(five-minute rules). Every table is PRE-REVIEW until the blind review (R-RUNNER-40) is clean. A
+set that ends with its `SET` line is told to his phone once (LAD-09), through the one door. A set
+refused by its pre-flight for gaps in its inputs exits `WAITS` (3) for the store's next fill.
 """
 
 from __future__ import annotations
@@ -22,16 +19,12 @@ from desk import messenger
 from lab import (
     folds,
     intraday,
-    ladder,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_first,
     ladder_set_simple,
-    ladder_set_var,
 )
 from lab.ladder import FOLDER, Plan
 from lab.ladder_set_epon import EPON as EPON
-from lab.ladder_set_var import VAR as VAR
 from lab.ladder_table import NL
 
 #: The command's exit when a set's pre-flight finds gaps in its inputs (`folds.Gaps`): it waits for
@@ -42,23 +35,20 @@ WAITS = 3
 @dataclass(frozen=True)
 class Set:
     """A set the command runs: its plan (None when it keeps no results file for `ladder.door` to
-    read), its judge from the data folder, and whether its answer is told to his phone."""
+    read) and its judge from the data folder."""
 
     plan: Plan | None
     judge: Callable[[Path], str]
-    told: bool = True
 
 
 #: Every set by the word that names it, in the order the refusal lists them; `ladder.door` reads
 #: them here.
 SETS = {
     "": Set(EPON, ladder_set_epon.judge),
-    "first": Set(ladder.FIRST, ladder_set_first.judge),
     "intraday": Set(
         None, lambda home: intraday.judge_set(home, ladder_set_epon.store(home).pounds)
     ),
     "simple": Set(ladder_set_simple.SIMPLE, ladder_set_simple.judge),
-    "variants": Set(VAR, ladder_set_var.entered, told=False),  #: reads no bars
 }
 
 
@@ -93,9 +83,6 @@ def main(
     if list(argv) not in [[word] if word else [] for word in SETS]:
         named = ", ".join(f"`{word}`" for word in words[:-1]) + f" or `{words[-1]}`"
         sys.exit(f"ladder: {list(argv)} is no set; the command takes nothing, {named}")
-    if not SETS[argv[0] if argv else ""].told:
-        sys.stdout.write(_judged(home, argv) + NL)
-        return 0
     try:
         said = _judged(home, argv)
     except folds.Gaps as gaps:  #: no table, no phone: the set waits for the store's next fill

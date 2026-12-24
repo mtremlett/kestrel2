@@ -43,7 +43,6 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_first,
     tape,
     trials,
     verdict,
@@ -269,10 +268,6 @@ def test_a_change_re_runs_only_its_own_specs_and_the_set_table_says_rungs_built(
     monkeypatch.setattr(tape, "rule_code", lambda s: "edited" if s == rules[1] else changed(s))
     again = ladder_set_epon.epon(tmp_path, _book(), {}, lines, CLOCK, rules, ladder.run, records={})
     assert "2 judged now, 2 kept from before" in again
-    one = ladder_set_first.first(tmp_path / "one", _book, {}, _cells(VUSA, ISF), CLOCK)
-    table = (tmp_path / "one" / ladder.FOLDER / "sets" / "1.md").read_text("utf-8")
-    assert f"rungs built: {built} of {of}\n" in table and "2 judged now" in one  #: set 1 too
-    assert "survivorship: 2 of 2 lines not corrected" in one and "SET 1: 1 rules" in one
 
 
 def test_a_stale_market_publishes_a_named_gap_never_a_crash(tmp_path: Path) -> None:
