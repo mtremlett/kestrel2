@@ -1337,6 +1337,11 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 24 Dec on main, five-strategy buys decided on 22 Dec's close and sent on 23 Dec buy 221 shares of a planted line, the same as an identical buy in January 2025; on 22 Dec the paper desk bought 1,298 shares of IITU.
       Done when: the test trades the same planted day twice, once on 2025 sessions and once moved onto sessions ending 22 and 23 Dec 2026, and sees more than one share bought on the 2025 day and exactly one share on the 23 Dec day.
       {id: money-five-buy-one-share-from-his-ruling; outcome: fl; goal: FL; files: desk/orders.py, desk/day.py, desk/simcity_fills.py, tests/unit/test_day.py, tests/unit/test_orders.py; evidence: his-2026-12-22; check: tests/unit/test_day.py::test_a_buy_of_the_five_decided_since_his_ruling_is_one_share_and_one_before_is_sized_by_room}
+- [ ] **The nightly fills replay sizes each old buy at the live price its shares were counted at** Root-blocker row 751: the replay sizes every buy at its close, never at the live price its size row keeps. Mend the replay, never the record.
+      Must be true: each buy replays at its kept live price; one with none kept is named not judged, never a wrong size.
+      Seen failing: 23 Dec, the ISF buy of 3 Dec replayed 187 shares where 186 were kept.
+      Done when: over a lived ledger the command is clean, names a buy whose kept price is doubled, and names one with no size row not judged.
+      {id: money-replay-counted-price-from-its-size-row; outcome: fl; goal: FL; files: desk/simcity_fills.py, desk/book_parts2.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_the_command_replays_each_buy_at_the_live_price_its_size_row_kept_and_names_one_with_none}
 
 ## Phase 3 — the money path, on paper
 
