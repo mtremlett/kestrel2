@@ -6,7 +6,7 @@ broker, no clock and no file is asked here."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from desk import venues
@@ -15,33 +15,10 @@ from desk.spans import Timed
 from desk.t212_one import PER_CENT, One, clock, count, reached, utter
 from desk.t212_track import shown
 
+TABLE_HOURS = (("morning", time(7, 40), time(10)), ("afternoon", time(14, 15), time(16, 30)))
+TABLE_ROWS = 4  #: holdings to one Telegram, which cuts a message at 4,096 characters
 HIS_CHOICE = "That is your choice; the desk does not ask you to lower a stop."
 PRICE_LATE = timedelta(minutes=5)  #: a price older than this is said LATE (his 22 Dec)
-
-
-def dated(line: Line | None, seen: Sequence[Timed], unit: str, at: datetime) -> tuple[str, str]:
-    """HOW OLD A PRICE IS: the word that heads a message (none when fresh) and the line that ends
-    it. Trading 212 gives its price no time, so the age is that of the newest dated price the desk
-    holds, from the start of its minute: LATE when over PRICE_LATE, NOT KNOWN with none. A minute
-    with no trade carries the last trade's price, so that trade's time is told too."""
-    read = f"Price read {venues.uk_time(at):%H:%M} UK (Trading 212 gives it no time)"
-    shut = " The market is shut." if line and venues.open_at(line.venue, at) is None else ""
-    if not seen:
-        return "PRICE AGE NOT KNOWN, ", f"{read}; the desk holds no dated price for it.{shut}"
-    newest, trade = seen[-1], next((b for b in reversed(seen) if b.volume), None)
-    minutes = -((newest.start - at) // timedelta(minutes=1))
-    age = f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60} min"
-    late = at - newest.start > PRICE_LATE
-    dealt = "" if trade is None or trade is newest else f", last traded {_clock(trade.start)}"
-    told = (
-        f"{read}; newest dated price {shown(newest.close, unit)} at {_clock(newest.start)}"
-        f" UK{dealt}, {age} old{': LATE' if late else ''}.{shut}"
-    )
-    return (f"LATE by {age}, " if late else ""), told
-
-
-def _clock(moment: datetime) -> str:
-    return f"{venues.uk_time(moment):%a %d %b %H:%M}"
 
 
 def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, str]:
@@ -62,11 +39,16 @@ def aged(line: Line | None, seen: Sequence[Timed], at: datetime) -> tuple[str, s
 def message(one: One, age: tuple[str, str]) -> str:
     """What he is sent of a holding: the instruction, the age of its price, what happened, what is
     so. What did not reach him before comes with its own time, below what is true now."""
-    happened = []
-    for when, words in one.events:
-        late = f"SENT LATE, of {clock(when)} UK: " if when < one.seen.at else ""
-        happened.append(f"{late}{words}.")
+    happened = _happened(one.events, one.seen.at)
     return "\n".join([_head(one, age[0]), age[1], *happened, *_facts(one)])
+
+
+def _happened(events: Sequence[tuple[datetime, str]], at: datetime) -> list[str]:
+    """What happened, in order of time; what did not reach him when it did says so."""
+    return [
+        (f"SENT LATE, of {clock(when)} UK: " if when < at else "") + f"{words}."
+        for when, words in events
+    ]
 
 
 def row(one: One, age: tuple[str, str]) -> str:
@@ -129,3 +111,25 @@ def _target(one: One) -> list[str]:
     if not left:
         return ["Its three take-profits are all reached."]
     return [f"Next take-profit: {shown(left[0], s.held.unit)}."]
+
+
+def gone(ticker: str, owed: Sequence[tuple[datetime, str]], at: datetime) -> str:
+    """A holding no longer in his account, with what happened to it and did not reach him."""
+    return "\n".join([f"T212 {ticker}: no longer held.", *_happened(owed, at)])
+
+
+def tables(looked: Sequence[tuple[One, tuple[str, str]]], at: datetime) -> dict[str, str]:
+    """THE TABLE OF EVERY HOLDING that is due now, by its message's name, TABLE_ROWS holdings to one
+    Telegram; none on a day London is shut or outside the hours of TABLE_HOURS."""
+    local, today = venues.uk_time(at), venues.uk_time(at).date()
+    due = [name for name, first, last in TABLE_HOURS if first <= local.time() < last]
+    if not due or venues.sessions("LSE", today, today) != (today,):
+        return {}
+    rows = [row(one, age) for one, age in looked]
+    head = f"T212 TABLE {due[0]}, {clock(at)} UK, {len(rows)} holding{'s' * (len(rows) != 1)}"
+    return {
+        f"t212 table {due[0]} {today} {i // TABLE_ROWS}": "\n\n".join(
+            [head, *rows[i : i + TABLE_ROWS]]
+        )
+        for i in range(0, max(len(rows), 1), TABLE_ROWS)
+    }
