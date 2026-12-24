@@ -1,24 +1,15 @@
 """bars - THE ONE FAST STORE, hot and deep bars alike: one SQLite file in WAL mode, one writer at a
-time, many readers (DAT-04). Benchmarks in tests/unit/test_bars.py: a five-minute round for every
-line under a second, a line's last week under 50 ms, its daily history under 200 ms.
+time, many readers (DAT-04).
 
-A writer works in rounds: what is written lands together when the round ends, forced to disk, or
-none of it does. A reader reads the last whole round. A second writer waits its turn, and is
-refused if it has not come within WAIT seconds (NoRound); a reader that must write behind a held
-write ends in the named StoreWait (desk/bars_parts.py) after WAIT seconds.
-A line is its venue and its symbol. A daily bar is named by its session's day; a five-minute bar
-by its start, in UTC. Prices: the form of bars_form.py.
-
-Five-minute bars are kept for good (DAT-11): the archive forgets them after sixty days, so `keep`
-saves each evening's through the daily store's checks. No moment's bar is ever removed; one the
-archive restates replaces the one held only by passing those checks. The last week stays hot, older
-bars archived beneath it in the same file.
-
-Every bar is kept with its source, a round being one source's (Source). A fresh source (the
-archive, the live IBKR session) restates: a bar takes the place of what is held, a changed day's
-old bar kept as a correction, no day ever deleted. Any other only fills moments and days that hold
-no bar, so a fresh bar always wins; where two sources' five-minute bars for one moment differ, that
-is counted (`apart`)."""
+A writer works in rounds: what is written lands together when the round ends, or none of it does.
+A reader reads the last whole round. A second writer waits its turn, and is refused after WAIT
+seconds (NoRound); a reader that must write behind a held write ends in StoreWait (bars_parts.py).
+A daily bar is named by its session's day, a five-minute bar by its start, in UTC. Five-minute
+bars are kept for good (DAT-11): `keep` saves each evening's, as the archive forgets them. Every
+bar is kept with its source, a round being one source's (Source). A fresh source (the archive, the
+live IBKR session) restates: a bar takes the place of what is held, a changed day's old bar kept
+as a correction. Any other only fills moments and days that hold no bar; where two sources'
+five-minute bars for one moment differ, that is counted (`apart`)."""
 
 from __future__ import annotations
 

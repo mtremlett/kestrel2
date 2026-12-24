@@ -2,13 +2,10 @@
 volatility, one reading a day, kept in a file beside the data and read by nothing that trades.
 
 A day's reading is the standard deviation of the last VOL_DAYS daily returns up to that day's
-close (the one `risk.volatility`), so it never reads a later bar (canon B3): cutting the bars
-after T changes no reading up to T. Fewer than VOL_DAYS returns give no reading, never a guess.
+close (the one `risk.volatility`), never a later bar (canon B3); fewer returns give no reading.
 The index's trend (its close above the mean of its last TREND_DAYS closes) and the breadth (the
-share of lines so above, beside how many of the lines given were read that day) are read from
-the same bars alike, so a day read on 1 of 20 lines is never taken for the market's. Recording
-adds only days not yet written, so a second call changes nothing. Acting on any of it waits for
-REG-07; this module only records."""
+share of lines so above, beside how many were read that day) are read alike, so a day read on 1
+of 20 lines is never the market's. Recording adds only new days; acting waits on REG-07."""
 
 from __future__ import annotations
 
