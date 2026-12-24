@@ -1,4 +1,4 @@
-"""SCRATCH, UNOFFICIAL. python pot.py planted <procs> | python pot.py real
+"""SCRATCH, UNOFFICIAL. python pot.py shard <k> <of> | join <files> | python pot.py real
 The pooled judge of #6618 on the 93, with an idle guard and a re-sizing charge (lab/judge_portfolio.py here).
 `real` cuts every day from 2022 on before anything is computed."""
 import json, pickle, sys, time
@@ -65,12 +65,15 @@ def pool(job):
     got = jp.judge({f"s{j}": books[:, j] for j in range(N)}, plain)
     return kind, got.said.name, got.errors, got.past_market, got.past_holding, got.past_rule, got.bets, len(got.members)
 
-def planted(procs):
-    jobs = [(k, i) for k, (n, _, _) in KINDS.items() for i in range(n)]
+def shard(k, of):
+    jobs = [(name, i) for name, (n, _, _) in KINDS.items() for i in range(n)][k::of]
+    with Pool() as p:
+        json.dump(p.map(pool, jobs, chunksize=2), open(f"count-{k}.json", "w"))
+
+def planted(files):
     t = time.time()
-    with Pool(procs) as p:
-        rows = p.map(pool, jobs, chunksize=5)
-    json.dump(rows, open(OUT + "planted.json", "w"))
+    rows = [r for f in files for r in json.load(open(f))]
+    assert Counter(r[0] for r in rows) == {k: n for k, (n, _, _) in KINDS.items()}
     print("| kind | passed | one bet | not passed | middle luck | past market | past holding | past 200-day | bets | members |\n|---|---|---|---|---|---|---|---|---|---|")
     for k in KINDS:
         got = [r for r in rows if r[0] == k]
@@ -132,4 +135,9 @@ def real():
     print("bets, all nine funds taken off", number(x - fit @ np.linalg.lstsq(fit, x, rcond=None)[0]))
 
 if __name__ == "__main__":
-    planted(int(sys.argv[2])) if sys.argv[1] == "planted" else real()
+    if sys.argv[1] == "shard":
+        shard(int(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1] == "join":
+        planted(sys.argv[2:])
+    elif sys.argv[1] == "real":
+        real()
