@@ -102,8 +102,7 @@ def ibkr(
 
 
 class History(tuple[Five, ...]):
-    """Bars that are IBKR's history bar of the five minutes, asked after the line's first answer
-    was silent: marked, so the round says so."""
+    """IBKR's history bar of the five minutes, asked once a line's answer was silent: marked."""
 
 
 class Gap(ValueError):
@@ -157,7 +156,8 @@ def _asker(
             for b in got
             if b.start + size.bar <= now
             and (session := venues.open_at(line.venue, b.start))
-            and b.start < session.close
+            and b.start < session.close  # the newest bar of an answer may be still forming:
+            and (b is not got[-1] or b.start + size.bar >= session.close)  # ended by its close
         )
         return History(out) if isinstance(got, History) else out
 
