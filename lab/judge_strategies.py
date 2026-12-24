@@ -14,7 +14,6 @@ from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import astuple, replace
 from datetime import date, timedelta
-from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -61,8 +60,7 @@ def trend_blend(closes: Grid) -> Grid:
 
 def dual_momentum(closes: Grid, lag: int = DUAL) -> Grid:
     """Antonacci, 'Dual Momentum Investing' (2014): when US shares beat cash over 12 months, all of
-    the better of US and other developed shares; otherwise the medium
-    Treasuries (ours, a stand-in for his aggregate bonds)."""
+    the better of US and other developed shares; else Treasuries (ours, for his aggregate)."""
     past, held = _past(closes, lag), np.zeros(closes.shape, dtype=np.int64)
     for day in np.flatnonzero((past > 0).all(axis=1)):
         gain = closes[day] / past[day]
@@ -103,33 +101,16 @@ def month_end_average(closes: Grid) -> Grid:
     return held
 
 
-def _month_last(dates: Dates) -> NDArray[np.intp]:
-    """The rows that end a month: the next row is in another; after the last row the US calendar's
-    next session says, so the rows stopping there never make it a month's end."""
-    end = dates[-1].astype(date)
-    after = venues.sessions("US", end + timedelta(1), end + timedelta(14))[0]
-    month = np.append(dates, np.datetime64(after)).astype("datetime64[M]")
-    return np.flatnonzero(month[1:] != month[:-1])
-
-
-def _on_month_ends(rule: Callable[[Grid], Grid], closes: Grid, dates: Dates) -> Grid:
-    """A monthly rule asked on each month's last close, its answer put back on those days."""
-    last = _month_last(dates)
-    out = np.zeros(closes.shape, dtype=np.int64)
-    out[last] = rule(closes[last])
-    return out
-
-
 def index_pullback(closes: Grid) -> Grid:
     """Connors and Alvarez, 'Short Term Trading Strategies That Work' (2008), US shares and funds:
     buy US shares (all) when over the 200-session average with Wilder's 2-session RSI under 5 (up
     moves G and down moves L, seeded on two changes, then halved in: 19 G < L); hold until over the
     5-session average. The book holds at the next session; the author's place was US."""
     held, holding, fund = np.zeros(closes.shape, dtype=np.int64), False, closes[:, 0]
-    moves = np.diff(fund, prepend=fund[:1]).astype(np.float64)
-    gains, falls = np.maximum(moves[1:3], 0).mean(), np.maximum(-moves[1:3], 0).mean()
+    sides = np.maximum(np.diff(fund, prepend=fund[:1])[:, None] * [1.0, -1.0], 0)  #: up, down
+    gains, falls = sides[1:3].mean(axis=0)
     for day in range(3, len(closes)):
-        gains, falls = (gains + max(moves[day], 0)) / 2, (falls + max(-moves[day], 0)) / 2
+        gains, falls = (np.array([gains, falls]) + sides[day]) / 2
         if day < AVERAGE_LONG - 1:
             continue
         over_long = fund[day] * AVERAGE_LONG > fund[day + 1 - AVERAGE_LONG : day + 1].sum()
@@ -177,11 +158,10 @@ def turn_of_month(closes: Grid, dates: Dates) -> Grid:
     close, so it looks two sessions ahead on the US calendar, which is known before any price."""
     days = dates.astype(date).tolist()
     ahead = venues.sessions("US", days[0].replace(day=1), days[-1] + timedelta(31))
-    month = [(d.year, d.month) for d in ahead]
     window = {
         d
         for i, d in enumerate(ahead[:-1])
-        if i < 3 or month[i] != month[i - 3] or month[i] != month[i + 1]
+        if i < 3 or d.month != ahead[i - 3].month or d.month != ahead[i + 1].month
     }
     held = np.zeros(closes.shape, dtype=np.int64)
     held[[ahead[bisect_right(ahead, d) + 1] in window for d in days], 0] = FULL
@@ -207,9 +187,8 @@ OTHER_FOUR: dict[str, Callable[[Grid, Dates], Grid]] = {
     "turn of the month": turn_of_month,
 }
 
-
 MONTHLY: dict[str, Callable[[Grid], Grid]] = {
-    "dual momentum": partial(dual_momentum, lag=12),
+    "dual momentum": lambda closes: dual_momentum(closes, 12),
     "ten-month average": month_end_average,
 }
 
@@ -221,11 +200,16 @@ def trials(extra: tuple[str, ...] = ()) -> int:
     return len(EIGHT) + len(set(extra) - set(EIGHT))
 
 
-def _at_month_ends(decided: Grid, dates: Dates) -> Grid:
-    """Each day's decision as last taken at a month's last close; before the first, nothing."""
-    last = _month_last(dates)
+def _at_month_ends(given: Grid, dates: Dates, rule: Callable[[Grid], Grid] = lambda g: g) -> Grid:
+    """Each day's decision as last taken at a month's last close; before the first, nothing. A
+    monthly `rule` is asked on those closes. A month ends where the next row is in another; after
+    the last row the US calendar says, so the rows stopping there never end a month."""
+    end = dates[-1].astype(date)
+    after = venues.sessions("US", end + timedelta(1), end + timedelta(14))[0]
+    month = np.append(dates, np.datetime64(after)).astype("datetime64[M]")
+    last = np.flatnonzero(month[1:] != month[:-1])
     taken = np.searchsorted(last, np.arange(len(dates)), side="right") - 1
-    kept = np.vstack([np.zeros((1, decided.shape[1]), dtype=np.int64), decided[last]])
+    kept = np.vstack([np.zeros((1, given.shape[1]), dtype=np.int64), rule(given[last])])
     return np.asarray(kept[taken + 1], dtype=np.int64)
 
 
@@ -336,12 +320,11 @@ def _registered(name: str, closes: Grid) -> Grid:
 
 def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
     """What the book holds each day: yesterday's decision (given `dates`, a month-end rule's last
-    month-end decision; for the first four, its author's form, the board's "at month ends" name),
-    the first day nothing; a rule registered as trading at its own
-    `same_close`, that day's. Without `dates` the first four decide daily until the board passes
-    days (its own card). Refused unless `closes` are a registered rule's own, or whole pence of at
-    least one session for each of the ten kinds, and, for the other four, `dates` are the sessions'
-    own days, one each, rising."""
+    month-end decision; the first four's, its author's "at month ends" form), the first day nothing;
+    a rule registered as trading at its own `same_close`, that day's. Without `dates` the first four
+    decide daily until the board passes days (its own card). Refused unless `closes` are a
+    registered rule's own, or whole pence of at least one session for each of the ten kinds, and,
+    for the other four, `dates` are the sessions' own days, one each, rising."""
     own = REGISTERED.get(name)
     if own is None and (
         closes.ndim != 2
@@ -353,7 +336,7 @@ def held(name: str, closes: Grid, dates: Dates | None = None) -> Grid:
             f"{name}: closes must be whole pence, one column a kind of {KINDS}: {closes.shape}"
         )
     if dates is not None and name in MONTHLY:
-        decided = _on_month_ends(MONTHLY[name], closes, dates)
+        decided = _at_month_ends(closes, dates, MONTHLY[name])
     elif name in THE_FOUR:
         decided = THE_FOUR[name](closes)
     elif own is not None:  #: a rule's own decisions, put here by the board (RB-351)

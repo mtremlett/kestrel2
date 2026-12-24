@@ -326,7 +326,7 @@ def test_a_month_end_form_never_takes_the_last_row_for_a_month_end(name: str) ->
     def decided(end: int) -> js.Grid:
         cut, days = closes[:end], dates[:end]
         if name in js.MONTHLY:
-            return js._on_month_ends(js.MONTHLY[name], cut, days)
+            return js._at_month_ends(cut, days, js.MONTHLY[name])
         return js._at_month_ends(js.THE_FOUR[name](cut), days)
 
     whole = decided(len(traded))
