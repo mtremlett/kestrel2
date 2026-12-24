@@ -122,15 +122,33 @@ def chosen(books: Days) -> NDArray[np.bool_]:
     return out
 
 
+RESIZE = 0.002  #: SCRATCH: a leg's cost, on the whole part moved, as if every member were fully invested
+
+
+def parts(risk: Days, member: NDArray[np.bool_]) -> Days:
+    """SCRATCH: each member's part of the account: one over its risk, a risk under the members'
+    middle one that day read as the middle one, so an idle member never gets more than an ordinary
+    one and none over two equal shares; the parts sum to the whole."""
+    live = member & (risk > 0)
+    part = np.zeros_like(risk)
+    rows = live.any(axis=1)
+    if rows.any():
+        seen = np.where(live[rows], risk[rows], np.nan)
+        part[rows] = np.nan_to_num(1.0 / np.maximum(seen, np.nanmedian(seen, axis=1, keepdims=True)))
+        part[rows] /= part[rows].sum(axis=1, keepdims=True)
+    over = part.max(axis=1) - 2.0 / np.maximum(live.sum(axis=1), 2)
+    assert (over <= 1e-9).all(), "a member over two equal shares"
+    return part
+
+
 def joined(books: Days, member: NDArray[np.bool_]) -> tuple[Days, float]:
     """The members as one account, each at equal risk and their parts summing to the whole of it,
     all cash on a day with none; and its independent bets: the square of the risk its parts would
     have if they all moved as one over the risk it has (copies: one; ten unalike: ten)."""
     risk = _risk(books)
-    part = np.divide(1.0, risk, out=np.zeros_like(risk), where=member & (risk > 0))
-    total = part.sum(axis=1, keepdims=True)
-    part = np.divide(part, total, out=np.zeros_like(part), where=total > 0)
-    days = (part * books).sum(axis=1)[FIRST_YEARS * YEAR :]
+    part = parts(risk, member)
+    moved = np.abs(np.diff(part, axis=0, prepend=0.0)).sum(axis=1)  #: SCRATCH: re-sizing, charged
+    days = ((part * books).sum(axis=1) - RESIZE * moved)[FIRST_YEARS * YEAR :]
     alike = np.asarray((part * risk).sum(axis=1)[FIRST_YEARS * YEAR :], dtype=np.float64)
     spread = float(days.var())
     return days, float((alike**2).mean()) / spread if spread > 0 else 0.0
