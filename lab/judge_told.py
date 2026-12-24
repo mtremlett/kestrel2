@@ -17,6 +17,8 @@ from numpy.typing import NDArray
 
 from desk.orders import LIQUIDITY
 from desk.store import Bar
+from lab import card_board, card_rows
+from lab.card_board import CASH, MARKET
 from lab.judge_book import Book
 from lab.judge_holdings import Holdings
 from lab.rung_cpcv import EMBARGO, HELD_OUT, STRETCHES, _split
@@ -45,6 +47,14 @@ def volumes(read: Sequence[Sequence[Bar]], days: Sequence[date]) -> Grid:
     """The shares each line traded each day, a day a row; 0 where none are recorded."""
     by_day = [{bar.day: int(bar.volume) for bar in bars} for bars in read]
     return np.array([[held.get(day, 0) for held in by_day] for day in days], dtype=np.int64)
+
+
+def card_volumes(name: str, door: card_board.Door, days: Sequence[date]) -> Grid:
+    """The same for a faithful card's own funds, in the order of `card_board.read`'s grid: read here
+    because that file is under every frozen card's mark, and a figure only told unfreezes none."""
+    asked = card_rows.one(name, card_rows.CARDS).lines
+    funds = [MARKET, *(f for f in asked if f not in (MARKET, CASH)), CASH]
+    return volumes([card_board._bars(door, fund, True) for fund in funds], days)
 
 
 def told(h: Holdings, traded: Grid | None) -> Told:

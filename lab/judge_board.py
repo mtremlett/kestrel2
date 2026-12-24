@@ -490,7 +490,7 @@ def _card(
             tries,
             keep=keep,
             said=fed.said,
-            volumes=fed.volumes,
+            volumes=judge_told.card_volumes(name, door, fed.days),
         )
     except ValueError as why:  #: too short a history for a rung
         raise Refused(str(why)) from why
