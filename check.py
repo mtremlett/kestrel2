@@ -670,12 +670,13 @@ def turn() -> Iterator[None]:
     Up to twelve sessions check side by side on the operator's PC; on 14 November six at once
     took nine minutes each against thirty seconds alone. KESTREL_CHECK_TURNS=N (set by the
     runner) makes a check wait its turn; unset, on GitHub or in a person's own run, nothing
-    waits."""
+    waits. KESTREL_CHECK_TURNS_IN is the one folder all share: each session's data is its own."""
     turns = min(int(os.environ.get("KESTREL_CHECK_TURNS") or 0), TURNS)
     if turns <= 0:
         yield
         return
-    folder = Path(os.environ.get("KESTREL2_DATA") or tempfile.gettempdir()) / "check-turns"
+    kept = os.environ.get("KESTREL_CHECK_TURNS_IN") or os.environ.get("KESTREL2_DATA")
+    folder = Path(kept or tempfile.gettempdir()) / "check-turns"
     folder.mkdir(parents=True, exist_ok=True)
     started, told = time.monotonic(), False
     while True:
