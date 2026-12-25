@@ -117,8 +117,7 @@ def _rsi2(p: Prices) -> tuple[Bools, Bools]:
     stay = _sure(p, short - 5 * close[4:], short + 5 * close[4:]) >= 0
     change = np.diff(close)
     #: both start at bar 2; from bar 199 on is all a buy can read
-    gain = _wilder(np.maximum(change, 0), 2)[197:]
-    loss = _wilder(np.maximum(-change, 0), 2)[197:]
+    gain, loss = (_wilder(np.maximum(sign * change, 0), 2)[197:] for sign in (1, -1))
     #: an RSI under 5 is a loss over 19 times the gain; with no loss at all it is 100. A
     #: change is a close less a close, so it is only as sure as the closes so far are
     low = loss > 0
@@ -151,15 +150,12 @@ def _trend(p: Prices) -> tuple[Bools, Bools]:
     slow = _windows(p.close, 200).sum(axis=1)
     fast = _windows(p.close, 50).sum(axis=1)[150:]
     above = _sure(p, 4 * fast - slow, 4 * fast + slow) > 0
-    crossed = above.copy()
-    crossed[:1] = False  #: a cross before both averages existed is not one it saw
-    crossed[1:] &= ~above[:-1]
+    crossed = above & ~np.r_[True, above[:-1]]  #: a cross before both averages existed is none
     return _late(199, crossed, len(p.close)), _late(199, above, len(p.close))
 
 
 def _carried(band: Floats, close: Floats) -> Floats:
-    """The upper band as it is carried: no higher than the day before's while the close
-    before was under that."""
+    """The upper band carried: no higher than the day before's while the close before was under."""
     out, closes = band.tolist(), close.tolist()
     for n in range(1, len(out)):
         if closes[n - 1] < out[n - 1]:
@@ -208,18 +204,22 @@ def held(name: str, p: Prices) -> Bools:
 
 
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
-    """`held` under his stop, read from its one home: out at the first close at or under the
-    buying close less his per cent, back in only when the rule would enter again."""
+    """`held` under his stop, from its one home: out at a close at or under its level (the buying
+    close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
     kind, settings = STOP_BLOCKS[overlay]
-    if kind != "fixed_stop":
+    if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
-    (enter, stay), out, holding, bought, sides = RULES[name](p), [], False, 0.0, []
+    trail, size = kind == "support_trail", int(settings.get("n", 1))
+    floors = np.zeros(len(p.low))
+    floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
+    (enter, stay), out, holding, level, sides = RULES[name](p), [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
-            holding, bought = bool(enter[n]), close
+            holding, level = bool(enter[n]), 0.0 if trail else close
         elif holding := bool(stay[n]):
-            sides.append((base * close - top * bought, base * close + top * bought))
+            level = max(level, floors[n]) if trail else level
+            sides.append((base * close - top * level, base * close + top * level))
             holding = sides[-1][0] > 0
         out.append(holding)
     _sure(p, (m := np.array(sides).reshape(-1, 2))[:, 0], m[:, 1], base * p.largest.max(initial=0))
