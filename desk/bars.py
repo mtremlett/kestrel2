@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from desk import bars_read
-from desk.bars_form import barred, entered, restated
+from desk.bars_form import HOLDING, barred, entered, restated
 from desk.bars_parts import CLOSES, NEXT, OTHERS, RESTORE, WITHDRAW, drifted, named
 from desk.bars_parts import READ as READ
 from desk.bars_parts import StoreWait as StoreWait
@@ -274,6 +274,12 @@ class Round:
             held.execute("ROLLBACK TO marks")
             raise
         held.execute("RELEASE marks")
+
+    def held(self, line: Line, first: date, last: date) -> dict[date, tuple[Any, ...]]:
+        """A line's daily rows held from first to last day, withdrawn or not, under this round's
+        lock: each day's open, high, low and close as kept, its volume and its source."""
+        key = (line.venue, line.symbol, DAILY, first.toordinal(), last.toordinal())
+        return {date.fromordinal(at): row for at, *row in self._db(DAILY).execute(HOLDING, key)}
 
     def days(self, line: Line, bars: Iterable[Bar]) -> int:
         """More daily bars, and how many landed: as `five`, but for days not moments."""
