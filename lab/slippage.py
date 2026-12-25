@@ -31,6 +31,9 @@ from desk import bars, book, keeper, order_times, orders
 from desk.broker import Fill
 from desk.lines import TRADED, Line
 
+G2_COST_LIMIT = Decimal(
+    "1.25"
+)  #: the A-GATE's most a strategy's fills may cost, in times the model
 Prices = Callable[[Line, datetime], Decimal | None]  #: the market's price at a moment, if held
 
 
@@ -147,8 +150,9 @@ def by_strategy(
 ) -> dict[str, str]:
     """One sentence per strategy, from the fills of the orders it sent: its measured fills, mean
     slip, the model's charge and the gap, each weighed by fill. A strategy with fewer than least
-    measured fills says too few fills and gives no gap, never a pass. An order no strategy
-    sent is refused."""
+    measured fills says unjudged, too few fills, and gives no gap, never a pass; the rest end
+    within or over the A-GATE's limit, G2_COST_LIMIT times the model's charge. An order no
+    strategy sent is refused."""
     groups: dict[str, list[Fill]] = defaultdict(list)
     for fill in fills:
         if fill.order_id not in sent_by:
@@ -159,14 +163,16 @@ def by_strategy(
         rows = measure(own, moments, prices)[0]
         total = sum(r.fills for r in rows)
         if total < least:
-            said[name] = f"{name}: {total} measured, too few fills (least {least})"
+            said[name] = f"{name}: {total} measured, unjudged, too few fills (least {least})"
             continue
         cent = Decimal(100)
         measured = sum(r.fills * r.measured for r in rows) * cent / total
         model = sum(r.fills * r.model for r in rows) * cent / total
+        verdict = "within" if measured <= G2_COST_LIMIT * model else "over"
         said[name] = (
             f"{name}: {total} fills, measured {measured:.4f}% model {model:.4f}% "
-            f"gap {measured - model:+.4f}%"
+            f"gap {measured - model:+.4f}%, "
+            f"{verdict} the A-GATE's {G2_COST_LIMIT} times the model"
         )
     return said
 
