@@ -1,8 +1,7 @@
-"""EPON's pre-flight in seconds: whether the set would start on main now, each refusal named."""
+"""The set pre-flight: the holes in the lines a cell reads, refused or left out by name."""
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -11,56 +10,19 @@ from test_lab_rung import AAPL, SHAPE, _bars
 
 from desk import lines
 from desk.store import Bar
-from lab import ladder, ladder_parts, ladder_pool, ladder_preflight, market
+from lab import folds, ladder_parts, ladder_preflight, market
 from lab.cell import Cell
-
-PLAN = """## The RUNGS lane's book
-- [ ] **EPON first**
-      {id: rungs-epon-first; files: lab/x.py; after: rungs-a, rungs-b; check: x}
-- [x] A {id: rungs-a; check: x}
-- [ ] B, its note wrapped
-      {id: rungs-b; check: x}
-"""
-
-
-def _never(*_: object) -> str:
-    raise AssertionError("the pre-flight ran a cell")
-
-
-def test_the_epon_preflight_names_each_refusal_without_running_a_cell(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    for runs in (ladder, ladder_pool):
-        monkeypatch.setattr(runs, "run", _never)
-    week = _bars(SHAPE)[3:7]  #: Monday 4 to Thursday 7 January 2010
-    todo = [Cell("breakout_20_10", AAPL, week[0].day, week[-1].day)]
-    holed = {AAPL: [*week[:1], *week[2:]]}  #: Tuesday 5 January missing, a session of US
-    ticked = PLAN.replace("- [ ] B", "- [x] B")
-    assert ladder_preflight.refusals(ticked, todo, lambda _: week, {}) == ()
-    said = ladder_preflight.refusals(PLAN, todo, lambda line: holed.get(line, week), {})
-    gap = f"AAPL has no bar on {week[1].day}, a session of US"
-    assert said == ("the gate's box rungs-b is open", gap)
-    named = {"AAPL": frozenset({week[1].day})}  #: no source holds it: left out, as the set does
-    assert ladder_preflight.refusals(ticked, todo, lambda line: holed.get(line, week), named) == ()
-    assert ladder_preflight.refusals("", todo, lambda _: week, {}) == (
-        "the plan holds no gate box rungs-epon-first",
-    )
-    monkeypatch.setitem(sys.modules, "lab.ladder_pool", None)  #: the pool cannot be imported
-    renamed = ticked.replace("{id: rungs-b;", "{id: rungs-c;")
-    *gate, pool = ladder_preflight.refusals(renamed, todo, lambda _: week, {})
-    assert gate == ["the gate's box rungs-b is missing"] and pool.startswith("the pool cannot")
-    assert ladder_preflight.main({}) == 1, "the runner's call names the pool before its imports"
 
 
 def test_a_named_hole_in_the_market_leaves_out_its_cells_never_the_set() -> None:
     week, spy = _bars(SHAPE)[3:7], market.line_for("SPY")
     cut, clear = (Cell("breakout_20_10", AAPL, week[n].day, week[-1].day) for n in (0, 2))
     bars = {spy: [*week[:1], *week[2:]]}  #: SPY, AAPL's market, misses Tuesday 5 January
-    read, plan = (lambda line: bars.get(line, week)), PLAN.replace("- [ ] B", "- [x] B")
-    gap = f"SPY has no bar on {week[1].day}, a session of US"
-    assert ladder_preflight.refusals(plan, [cut, clear], read, {}) == (gap,), "unnamed: refused"
+    read = lambda line: bars.get(line, week)  # noqa: E731 - the door, in one line
+    with pytest.raises(folds.Gaps, match=f"SPY has no bar on {week[1].day}, a session of US"):
+        ladder_preflight.preflight([cut, clear], read)  #: unnamed: refused
     named = {"SPY": frozenset({week[1].day})}  #: no source holds it: its cell out, the rest judged
-    assert ladder_preflight.refusals(plan, [cut, clear], read, named) == ()
+    ladder_preflight.preflight([clear], read)
     why = "AAPL (US): left out, its market SPY's 1 session no source holds (the greenkeeper's)"
     assert ladder_preflight.holed([cut, clear], read, named) == {
         cut: f"{why}, the first {week[1].day}"

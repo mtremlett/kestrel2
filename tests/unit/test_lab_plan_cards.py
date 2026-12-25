@@ -9,7 +9,7 @@ import pytest
 
 import check
 from desk import book
-from lab import ladder_preflight, ladder_set_epon, ladder_survivors, market, plan_cards, promotion
+from lab import plan_cards, promotion
 from lab import progress as counted
 
 BOOK = "## Phase 1\n\n### The data lane's book\n\n- [ ] **one** {id: data-one;}\n"
@@ -74,13 +74,7 @@ def test_a_card_file_under_a_lane_marker_is_read_as_a_box_of_that_lane(
     monkeypatch.setattr(book, "fills", lambda _: ())
     monkeypatch.setattr(book, "round_trips", lambda *_: ())
     promotion.main(["killed", str(desk)], {"KESTREL2_DATA": str(desk)})
-    monkeypatch.setattr(ladder_preflight, "_pool", list)
-    monkeypatch.setattr(ladder_preflight, "refusals", told)
-    monkeypatch.setattr(ladder_set_epon, "store", lambda _: (list, None, {}))
-    monkeypatch.setattr(ladder_survivors, "survivors", lambda *_: ([], None))
-    monkeypatch.setattr(market, "named", lambda _: {})
-    ladder_preflight.main({"KESTREL2_DATA": str(desk)}, desk / plan_cards.PLAN)
-    assert read == [BOOK + CARD] * 2, "the graduates' reader, then EPON's gate"
+    assert read == [BOOK + CARD], "the graduates' reader"
 
 
 def test_with_no_card_file_the_plan_is_docs_plan_md_byte_for_byte() -> None:

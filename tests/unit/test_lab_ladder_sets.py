@@ -29,16 +29,12 @@ from lab import (
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_var,
     ladder_sets,
     ladder_survivors,
     ladder_table,
     market,
     members,
     reproduce,
-    rulebook,
-    trials,
-    variants,
     verdict,
 )
 from lab.cell import Cell
@@ -100,9 +96,13 @@ def test_the_door_says_the_faults_of_every_set_that_keeps_a_results_file(
     """The door reads each set's results file by its `plan` in `ladder_sets.SETS`, one home."""
     rows = [{"cell": ["r", f"L{i}"], "rungs": {"folds": ["FAULT", "no years"]}} for i in range(3)]
     (tmp_path / "ladder").mkdir()
-    (tmp_path / "ladder" / "VAR.jsonl").write_text("".join(json.dumps(r) + chr(10) for r in rows))
+    (tmp_path / "ladder" / "SIMPLE.jsonl").write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows)
+    )
     monkeypatch.setattr(ladder_sets, "main", lambda *_: 0)
-    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["variants"]) == 1
+    monkeypatch.setattr(history_bars, "reader", lambda _: None)
+    monkeypatch.setattr(ladder_table, "known", lambda _: ("", True))
+    assert ladder.door({"KESTREL2_DATA": str(tmp_path)}, ["simple"]) == 1
     assert "FAULT: 3 of 3 cells at rung folds: no years" in capsys.readouterr().out
     monkeypatch.setattr(ladder_sets, "main", lambda *_: ladder_sets.WAITS)  #: no plan: its own
     assert {ladder.door({"KESTREL2_DATA": str(tmp_path)}, [w]) for w in ("gap", "no")} == {3}
@@ -270,20 +270,7 @@ def test_the_weather_contest_tries_the_vix_layer_the_collector_holds(
     assert (home, name, began.tzinfo) == (tmp_path, "VIXCLS", UTC)
 
 
-def test_set_var_enters_no_quarry_rows_variants(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """B6, one family per question: a ranged QUARRY row (`ladder_epon.QUARRY`) is never VAR's."""
-    published, old = [s for s in rulebook.specs().values() if s.ranges][:2]
-    quarry = replace(old, source=f"{ladder_epon.QUARRY} the old desk's family")
-    monkeypatch.setattr(rulebook, "specs", lambda *_: {s.name: s for s in (published, quarry)})
-    made = len(variants.variants(published))
-    assert ladder_set_var.entered(tmp_path).startswith(f"SET VAR: {made} variants entered, {made}")
-    register = tmp_path / "ladder" / "VAR.trials.jsonl"
-    assert trials.count(register, ladder_set_var.VAR.question) == made
-
-
-def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
+def test_the_door_takes_intraday_and_refuses_an_unknown_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(history_bars, "pounds", lambda _: {})
@@ -312,16 +299,6 @@ def test_the_door_takes_intraday_and_variants_and_refuses_an_unknown_set(
     assert "judged again\ntelegram: NOT TOLD, no TELEGRAM_BOT_TOKEN" in capsys.readouterr().out
     cut = ladder_sets.told(tmp_path, "3 cells, 1 not judged", noon, lambda: door(0))
     assert cut == "telegram: not told, the set ended with no SET line" and len(phone) == 2
-    quarry = ladder_epon.QUARRY  #: the old desk's rows are never VAR's (B6)
-    published = {n: s for n, s in rulebook.specs().items() if not s.source.startswith(quarry)}
-    made = variants.family(published)  #: every ranged published row's variants, each a trial
-    assert len(made) > 12 and len({v.spec.name for v in made}) == len(made)
-    for _ in range(2):  #: entered again, counted once
-        assert ladder.door(env, ["variants"]) == 0  #: VAR's own results, never EPON's
-        said = capsys.readouterr().out
-        assert f"SET VAR: {len(made)} variants entered, {len(made)} trials" in said
-    register = tmp_path / "ladder" / "VAR.trials.jsonl"
-    assert trials.count(register, ladder_set_var.VAR.question) == len(made)
     with pytest.raises(SystemExit, match="intraday"):
         ladder_sets.main(env, ["nonsense"])
 
@@ -657,7 +634,15 @@ def test_the_old_power_curve_is_no_set_the_ladder_offers() -> None:
 
 def test_the_old_ladders_retired_sets_are_offered_by_no_door() -> None:
     """The sets the new judge replaced are gone by word and by module, so none is run by habit."""
-    assert not {"leveraged", "gap", "ten1", "ten2"} & set(ladder_sets.SETS)
-    for module in ("ladder_set_lev", "ladder_lev_bars", "ladder_set_gap", "ladder_set_tens"):
+    assert not {"first", "variants", "leveraged", "gap", "ten1", "ten2"} & set(ladder_sets.SETS)
+    for module in (
+        "ladder_set_first",
+        "ladder_set_var",
+        "ladder_set_lev",
+        "ladder_lev_bars",
+        "ladder_set_gap",
+        "ladder_set_tens",
+        "chain",
+    ):
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module(f"lab.{module}")

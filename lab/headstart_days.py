@@ -44,8 +44,8 @@ Rows = Callable[[Line, Path], list[Bar]]
 
 
 def order() -> list[Line]:
-    """The yardsticks, the other lines, then the research list, each once."""
-    every = dict.fromkeys((*LINES, *universe.UNIVERSE))
+    """The yardsticks, the other lines, the ladder's funds, then the research list, each once."""
+    every = dict.fromkeys((*LINES, *universe.BROADS, *universe.UNIVERSE))
     first = [line for line in LINES if line.symbol in YARDSTICKS]
     return [*first, *(line for line in every if line not in first)]
 

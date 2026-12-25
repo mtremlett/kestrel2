@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -316,3 +317,19 @@ def test_each_rule_that_crashes_or_never_buys_on_planted_bars_is_named_and_no_ot
     assert set(named) == {"planted_broken", "planted_never"}
     assert "ZeroDivisionError" in named["planted_broken"]
     assert "never bought" in named["planted_never"]
+
+
+def test_ranges_are_the_published_value_and_a_step_either_side() -> None:
+    book = rulebook.specs()
+    donchian = rulebook.ranges(book["donchian_channel_breakout"])
+    assert donchian == {("entry", "n"): (13, 20, 30), ("exit", "n"): (13, 20, 30)}
+    assert rulebook.ranges(book["keltner_channel_trend"]) == {
+        ("entry", "n"): (7, 10, 15),
+        ("exit", "n"): (7, 10, 15),
+    }
+
+
+def test_a_parameter_held_to_one_value_is_not_ranged() -> None:
+    row = rulebook.specs()["donchian_channel_breakout"]
+    pinned = replace(row, params={**row.params, "entry": {"n": 2}})  # 2 is the block's low
+    assert ("entry", "n") not in rulebook.ranges(pinned)

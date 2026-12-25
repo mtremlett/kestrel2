@@ -29,7 +29,7 @@ entry = "lower_run"
 exit = "close_over_average"
 stop = "no_stop"
 filter = "close_above_average"
-source = "Connors and Alvarez, Short Term Trading Strategies That Work (2008): above the 200-day average, buy after three days in a row of a lower high and a lower low; sell on a close over the 5-day average"
+source = "After Connors and Alvarez, High Probability ETF Trading (2009), the book not opened: above the 200-day average, buy after three days in a row of a lower high and a lower low; sell on a close over the 5-day average"
 
 [connors_three_day_high_low.params]
 entry = { n = 3 }

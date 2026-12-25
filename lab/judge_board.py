@@ -194,8 +194,7 @@ def _catalogue(
 def _tried_with(only: str | None, tries: Iterable[judge_tries.Try]) -> Iterable[judge_tries.Try]:
     """The tries a luck mark counts: a catalogue rule's mark counts every rule and setting ever
     tried, never only the four's; the four at their month ends are tries too, each a second
-    backtest of its strategy, counted whatever is asked: the whole board, a daily form or its
-    month-end one."""
+    backtest of its strategy, counted on the whole board, a daily form and a month-end one."""
     month_ends = [f"{name}{AT_MONTH_ENDS_TAIL}" for name in THE_FOUR]
     if not _is_rule(only):
         return (*tries, *(judge_tries.Try(n, ()) for n in month_ends))
@@ -220,6 +219,7 @@ def rows(
     limit: float = HUNG_AFTER,
     only: str | None = None,
     keep: Path | None = None,
+    take: Callable[..., tuple[str, ...]] | None = None,
 ) -> tuple[str, ...]:
     """Each strategy's row on the real prices: every rung that stands, its answer, the final
     judge's one answer (`answered`) and the day. With `only`, that one strategy's row alone (no
@@ -238,7 +238,7 @@ def rows(
         return (skipped,)
     names = tuple(THE_FOUR) if only is None else (only,)
     volumes = judge_told.volumes([read[ln.symbol] for ln in lines], days)
-    return _rows(names, closes, days, judged, tries, store, limit, keep, said, volumes=volumes)
+    return (take or _rows)(names, closes, days, judged, tries, store, limit, keep, said, volumes)
 
 
 def _rows(
@@ -300,15 +300,11 @@ def _rung_files() -> dict[str, ModuleType]:
 EVERY_FILE = _rung_files()
 #: those the board can ask of a strategy's holdings
 RUNG_FILES = {name: file for name, file in EVERY_FILE.items() if hasattr(file, "holdings")}
-BOARD_RUNGS: tuple[judge.Rung, ...] = (
-    *judge.WRITTEN,
-    judge_board_crash.BOARD_CRASH,
-)
+BOARD_RUNGS: tuple[judge.Rung, ...] = (*judge.WRITTEN, judge_board_crash.BOARD_CRASH)
 
 
-PROOFS = Path(
-    tempfile.gettempdir(), "kestrel2_rung_proofs"
-)  #: keyed by code hash, so shared safely
+#: keyed by code hash, so shared safely
+PROOFS = Path(tempfile.gettempdir(), "kestrel2_rung_proofs")
 
 
 @cache
@@ -433,20 +429,21 @@ def command(
     store: Store | None = None,
     only: str | None = None,
     keep: Path | None = None,
+    take: Callable[..., tuple[str, ...]] | None = None,
 ) -> tuple[str, ...]:
     """With `only`, that strategy's row alone (a name the list lacks is refused by name), else the
     four strategies' rows, then simply holding US shares, on the funds' prices with their
     dividends in (each fund's `TAG` twin, never the price as traded), from the last fund's first
     day. Refused by name, with no row, when a file is not dated before `judged`, a fund's twin is
     not held, or a fund lacks a session another has. With `keep`, each final answer is kept
-    there (`rows`)."""
+    there (`rows`). `take` is asked, on what the rungs would judge, in their place."""
     card = _known(only)
     tries = _tried_with(only, tries)
     _ladder_whole()  #: `rows` asks only after the prices
     agree(filed(THE_FOUR), live(THE_FOUR))
     accept(filed(THE_FOUR), {name: judged for name in THE_FOUR})
     if card:
-        return _card(str(only), door, judged, tries, keep)
+        return _card(str(only), door, judged, tries, keep, take)
     lines = tuple(replace(ln, symbol=ln.symbol + TAG) for ln in lines or funds())  #: with dividends
     held_: dict[str, list[Bar]] = {}
     for ln in lines:
@@ -466,7 +463,9 @@ def command(
             raise Refused(f"{symbol}: lacks {len(lacks)} sessions, the first {lacks[0]}")
     month_end = only is not None and only.endswith(AT_MONTH_ENDS_TAIL)
     try:
-        board = rows(lambda ln: whole[ln.symbol], lines, judged, tries, store, only=only, keep=keep)
+        board = rows(
+            lambda x: whole[x.symbol], lines, judged, tries, store, only=only, keep=keep, take=take
+        )
         return (*board, f"{only}: {KEPT_APART}") if month_end else board
     except ValueError as why:  #: a fund the readers leave out, or too short a history
         raise Refused(str(why)) from why
@@ -478,6 +477,7 @@ def _card(
     judged: date,
     tries: Iterable[judge_tries.Try],
     keep: Path | None,
+    take: Callable[..., tuple[str, ...]] | None,
 ) -> tuple[str, ...]:
     """A faithful card's row judged on its own funds, years, prices and fill, by the same rungs as
     any other; one not confirmed, not frozen or not held for its years is one line saying so."""
@@ -489,7 +489,7 @@ def _card(
         return (f"{name}: {lacks}",)
     try:
         fed.register(name)
-        return _rows(
+        return (take or _rows)(
             (name,),
             fed.closes,
             fed.days,

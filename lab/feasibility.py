@@ -1,26 +1,9 @@
-"""feasibility - BEFORE A-GATE PAPER: how many strategies the new ladder has passed, and whether
-what they made, after every cost, could reach the A-GATE's percent a day (NS-04, AG-01, O233).
+"""feasibility - BEFORE A-GATE PAPER: the ladder's passed strategies, whether their net pounds
+could reach the A-GATE's percent a day (NS-04, AG-01, O233), and its six criteria (G2).
 
-THE COUNT. Read from the new ladder's saved verdicts alone (`judge_final.VERDICTS`, its one writer
-`record` and one reader `passed_strategies`); nothing the old ladder wrote is read (13 Dec).
-A strategy counts once, by its newest row, and only when that says passed: never a paper trial,
-a refusal or a machinery test's (`judge_catalogue.machinery_test`). No file, none
-passed. Three reviewed ones are asked before paper (`NEEDED`).
-
-THE NUMBER (his ruling O233, 4 Dec: "measure each strategy by its percentage return"). Each
-passed rule is given with the pounds it made after every cost over a number of trading days
-and the capital it used (measured facts of its tape, never a guess here). Its percent a day is
-that as a percent of its capital over those days, so its figure follows the capital. The
-set's number is the desk's: each rule's pounds a day, summed once each, as a percent of the
-desk's one `CAPITAL` (a percent of a smaller capital is never summed as the desk's). Rules
-that earn on the same days are one bet, so the sum is the most the set can say. FEASIBLE only
-with three passed rules and the summed pounds a day, exact, at `POUNDS_A_DAY` (pounds with pounds,
-no last digit lost; `TARGET` is its percent, for the figure shown); else it says which is short.
-
-THE COMMAND. `python -m lab.feasibility` prints the count on one line; its pounds a day are not
-measured until records are given. A passed strategy counts toward the three only once its blind
-review is recorded (R-RUNNER-40): the `.reviewed` file beside the verdicts, one line a cleared
-strategy, then the review's PR or record id.
+THE COUNT: the new ladder's passed rules, once each; three reviewed ones asked (`.reviewed`).
+THE NUMBER (O233): their pounds a day as a percent of `CAPITAL`. THE GATE: six criteria, each
+met or not with its reason.
 """
 
 from __future__ import annotations
@@ -33,6 +16,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from desk import day, streak
 from desk.command import CAPITAL
 from lab import judge_catalogue, judge_trial
 from lab.judge_final import VERDICTS, passed_strategies
@@ -45,8 +29,7 @@ TARGET = POUNDS_A_DAY / CAPITAL * 100  #: the same as a percent a day of the des
 
 @dataclass(frozen=True)
 class Earned:
-    """One passed rule's record: net pounds after every cost over `days` trading days,
-    on the `capital` in pounds it used."""
+    """One passed rule's net pounds after every cost over `days` days, on its `capital`."""
 
     rule: str
     pounds: Decimal
@@ -81,10 +64,7 @@ class Feasibility:
 
 
 def measure(passed: tuple[str, ...], earned: Sequence[Earned]) -> Feasibility:
-    """The count of the passed rules and the number from the passed rules' records.
-
-    A record for a rule the ladder has not passed, or two for one rule, is refused: the sum
-    would count what the ladder never cleared, or count a rule twice."""
+    """The count and the number from the records; one for an unpassed rule, or two, is refused."""
     names = [one.rule for one in earned]
     if stray := sorted(set(names) - set(passed)):
         raise ValueError(f"records for rules the ladder has not passed: {', '.join(stray)}")
@@ -101,8 +81,7 @@ def measure(passed: tuple[str, ...], earned: Sequence[Earned]) -> Feasibility:
 
 
 def reviewed(path: Path) -> frozenset[str]:
-    """The rules a blind review cleared, from a `.reviewed` file; none without one.
-    A line naming a rule without its review's id is refused, naming the file and the line."""
+    """Rules a blind review cleared, from a `.reviewed` file; a line with no review id is refused"""
     if not path.exists():
         return frozenset()
     rules: set[str] = set()
@@ -115,6 +94,39 @@ def reviewed(path: Path) -> frozenset[str]:
     return frozenset(rules)
 
 
+@dataclass(frozen=True)
+class Criterion:
+    """One A-GATE criterion: met or not, and the plain reason."""
+
+    name: str
+    met: bool
+    why: str
+
+
+@dataclass(frozen=True)
+class Gate:
+    """The A-GATE's six criteria, in the north star's order, and how many are met."""
+
+    criteria: tuple[Criterion, ...]
+    met: int
+
+    def says(self) -> str:
+        """One line, opening with the count of six."""
+        told = "; ".join(
+            f"{c.name} {'met' if c.met else 'not met'}: {c.why}" for c in self.criteria
+        )
+        return f"A-GATE: {self.met} of {len(self.criteria)}: {told}"
+
+
+def gate(first_light: streak.Streak) -> Gate:
+    """The six criteria (NORTH_STAR G2). Only FIRST-LIGHT is measured; his signature never is."""
+    rest = "sixty more paper sessions;whole-pot judgement;paper as predicted;drills in thirty days"
+    one = Criterion("FIRST-LIGHT", first_light.reached, first_light.says())
+    open_ = [Criterion(n, False, "not yet measured") for n in rest.split(";")]
+    sign = Criterion("his signature", False, "his alone, no input meets it")
+    return Gate((one, *open_, sign), int(one.met))
+
+
 def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Sequence[str]) -> str:
     """The one line: the passed rules `named`, the reviewed ones counted against `NEEDED`."""
     counted = [rule for rule in passed if rule in cleared]
@@ -125,8 +137,7 @@ def _say(head: str, passed: Sequence[str], cleared: frozenset[str], named: Seque
 
 
 def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
-    """The command: the passed strategies and the reviewed ones' count against `NEEDED`, on one
-    line; 2 when given an argument, as it takes none."""
+    """The count line, then the A-GATE line; 2 when given an argument, as it takes none."""
     if argv:
         sys.stderr.write(f"takes no argument, got: {' '.join(argv)}" + NL)
         return 2
@@ -136,6 +147,7 @@ def main(env: Mapping[str, str], argv: Sequence[str]) -> int:
     passed = tuple(n for n in whole if not judge_catalogue.machinery_test(n))
     cleared = reviewed(path.with_suffix(".reviewed"))
     sys.stdout.write(_say("new ladder", passed, cleared, passed))
+    sys.stdout.write(gate(streak.count(day.records(data))).says() + NL)
     return 0
 
 

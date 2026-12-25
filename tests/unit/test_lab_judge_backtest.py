@@ -1,0 +1,230 @@
+"""RB-739: one backtest of the library through the judge's own preparation, resumable."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+from test_lab_card_board import Store, _write, cards  # noqa: F401 - cards is a fixture
+
+from desk.lines import TAG, Line
+from desk.store import Bar
+from lab import (
+    card_board,
+    judge,
+    judge_backtest,
+    judge_book,
+    judge_costs,
+    judge_counted,
+    judge_strategies,
+    judge_told,
+    search_door,
+)
+from lab import judge_board as jb
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL
+
+DAYS = 700
+NAMES = ("donchian_channel_breakout", next(iter(judge_strategies.THE_FOUR)), "no_such_rule")
+Door = Callable[[Line], Sequence[Bar]]
+
+
+@pytest.fixture(autouse=True)
+def _given(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(jb, "_up", lambda: tuple(r for r in jb.BOARD_RUNGS if r.name == "luck"))
+    monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
+    yield
+    judge_strategies.REGISTERED.clear()
+
+
+def _planted(seed: int = 2) -> dict[str, list[Bar]]:
+    steps = np.random.default_rng(seed).normal(0.0003, 0.01, (DAYS, judge_strategies.KINDS))
+    pence = np.round(10_000 * np.exp(np.cumsum(steps, axis=0))).astype(np.int64)
+    days = [date(2020, 1, 1) + timedelta(n) for n in range(DAYS)]
+    return {
+        line.symbol + TAG: [
+            Bar(d, *(Decimal(int(c)) / 100,) * 4, 0) for d, c in zip(days, pence[:, i], strict=True)
+        ]
+        for i, line in enumerate(jb.funds())
+    }
+
+
+def _opener(held: dict[str, list[Bar]]) -> Callable[[], Door]:
+    return lambda: lambda line: held[line.symbol]
+
+
+def _counted(monkeypatch: pytest.MonkeyPatch, stop_after: int = 99) -> list[str]:
+    """The names backtested from here on; the run is stopped on the one after `stop_after`."""
+    ran: list[str] = []
+    one = getattr(judge_backtest.one, "real", judge_backtest.one)
+
+    def counted(name: str, door: Any) -> dict[str, Any]:
+        if len(ran) == stop_after:
+            raise KeyboardInterrupt
+        ran.append(name)
+        return one(name, door)
+
+    counted.real = one  # type: ignore[attr-defined]
+    monkeypatch.setattr(judge_backtest, "one", counted)
+    return ran
+
+
+def test_a_stopped_run_resumes_to_the_unbroken_runs_results_and_redoes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opener = _opener(_planted())
+    whole = judge_backtest.run(NAMES, opener, tmp_path / "whole")
+    first = _counted(monkeypatch, stop_after=1)
+    with pytest.raises(KeyboardInterrupt):
+        judge_backtest.run(NAMES, opener, tmp_path / "cut")
+    assert first == [NAMES[0]]
+    then = _counted(monkeypatch)
+    assert judge_backtest.run(NAMES, opener, tmp_path / "cut") == whole
+    assert then == list(NAMES[1:])
+    assert "refused" in whole[NAMES[2]] and len(whole[NAMES[0]]["returns"]) == DAYS
+
+
+def test_the_engines_trades_and_daily_returns_are_the_judges_own_exactly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = _planted()
+    names = (*NAMES[:2], f"{next(iter(judge_strategies.THE_FOUR))}{AT_MONTH_ENDS_TAIL}")
+    got = judge_backtest.run(names, _opener(held), tmp_path)
+    real, seen = judge_costs.read, []
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        if "how" in kw:  # the row's own figures; the holding row says none
+            seen.append(judge_book.run(args[0], args[1], args[2], args[3], how=kw["how"]))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(judge_costs, "read", spy)
+    for name in names:
+        seen.clear()
+        jb.command(_opener(held)(), date.today(), only=name)
+        book = seen[0]  #: the judge's costed account of this row
+        assert got[name]["returns"] == book.returns.tolist()
+        assert got[name]["equity"] == list(book.equity)
+        was = np.vstack([np.zeros((1, len(book.held[0])), np.int64), np.array(book.held)])
+        moved = np.diff(was, axis=0)
+        want = [[int(d), int(n), int(moved[d, n])] for d, n in zip(*moved.nonzero(), strict=True)]
+        assert got[name]["trades"] == want and want
+    assert got[NAMES[0]]["capital"] == judge.CAPITAL
+
+
+def test_changed_prices_or_code_make_kept_results_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = judge_backtest.run(NAMES[:2], _opener(_planted()), tmp_path)
+    ran = _counted(monkeypatch)
+    assert judge_backtest.run(NAMES[:2], _opener(_planted()), tmp_path) == before and not ran
+    after = judge_backtest.run(NAMES[:2], _opener(_planted(3)), tmp_path)
+    assert ran == list(NAMES[:2]) and after[NAMES[0]] != before[NAMES[0]]
+    monkeypatch.setattr(judge_backtest, "code_mark", lambda: "other code")
+    ran.clear()
+    assert judge_backtest.run(NAMES[:2], _opener(_planted(3)), tmp_path) == after
+    assert ran == list(NAMES[:2])
+    with pytest.raises(ValueError, match="at most 4"):
+        judge_backtest.run(NAMES, _opener(_planted()), tmp_path, workers=5)
+
+
+def test_the_library_is_every_name_the_board_can_be_asked_and_every_card_each_once() -> None:
+    every = judge_backtest.library()
+    assert len(every) == len(set(every))
+    assert set(jb.askable()) | card_board.names() | set(search_door.names()) == set(every)
+
+
+def test_the_board_hands_take_what_its_rungs_would_judge_and_judges_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    got: list[tuple[Any, ...]] = []
+
+    def spy(*args: Any, **_: Any) -> tuple[str, ...]:
+        got.append(args[:3])
+        return ()
+
+    door, today = _opener(_planted())(), date.today()
+    assert jb.command(door, today, only=NAMES[0], take=spy) == ()
+    with monkeypatch.context() as patched:  #: what the board's own rows are asked on
+        patched.setattr(jb, "_rows", spy)
+        jb.command(door, today, only=NAMES[0])
+    (names, closes, days), own = got
+    assert names == own[0] == (NAMES[0],) and days == own[2] and len(days) == DAYS
+    assert np.array_equal(closes, own[1])
+
+    card = sorted(card_board.names())[0]
+    fed = SimpleNamespace(closes=closes, days=days, said="", register=lambda _: None)
+    monkeypatch.setattr(card_board, "gate", lambda _: "")
+    monkeypatch.setattr(card_board, "read", lambda *_: fed)
+    monkeypatch.setattr(judge_counted, "standing", lambda _: judge_counted.Standing("c" * 64))
+    monkeypatch.setattr(judge_told, "card_volumes", lambda *_: None)
+    assert jb.command(door, today, only=card, take=spy) == ()
+    assert got[-1] == ((card,), fed.closes, fed.days)
+
+
+@pytest.mark.usefixtures("cards")
+@pytest.mark.parametrize("name", ["g2", "g4"])
+def test_a_cards_own_fill_and_fixed_sum_are_booked_as_the_judge_books_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """g2 trades at the next open; g4 does so in the same sum each trade; volumes are not zero."""
+    _write(tmp_path, "g4", "SPY", "next_open", more='sum = "fixed"')
+    store = Store()
+    assert all(bar.volume for bar in store.held["SPY" + TAG])
+    got = judge_backtest.run([name], lambda: store, tmp_path / "out")[name]
+    real, seen = judge_costs.read, []
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        if "how" in kw:
+            book = judge_book.run(args[0], args[1], args[2], args[3], how=kw["how"])
+            seen.append((book, kw["how"], args[:4]))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(judge_costs, "read", spy)
+    jb.command(store, date.today(), only=name)
+    book, how, asked = seen[0]
+    assert how.fills is not None and how.fixed == (name == "g4")
+    assert judge_book.run(*asked).equity != book.equity, "its own fill must tell in the figures"
+    assert got["equity"] == list(book.equity) and got["returns"] == book.returns.tolist()
+    moved = np.diff(np.array(book.held), axis=0, prepend=0)
+    want = [[int(d), int(n), int(moved[d, n])] for d, n in zip(*moved.nonzero(), strict=True)]
+    assert got["trades"] == want and want
+    ran = _counted(monkeypatch)  #: one volume, never priced, still makes the kept result stale
+    judge_backtest.run([name], lambda: store, tmp_path / "out")
+    assert not ran, "unchanged, the card's kept result is handed back"
+    bars = store.held["SPY" + TAG]
+    bars[-1] = replace(bars[-1], volume=bars[-1].volume + 1)
+    judge_backtest.run([name], lambda: store, tmp_path / "out")
+    assert ran == [name]
+
+
+@pytest.mark.usefixtures("cards")
+def test_a_refusal_is_never_kept(tmp_path: Path) -> None:
+    """A card refused before it is frozen is backtested once it is: its row and freeze state are
+    neither code nor bars in this made-up folder."""
+    store, out = Store(), tmp_path / "out"
+    row = (tmp_path / "g2.toml").read_text("utf-8")
+    (tmp_path / "g9.toml").write_text(row, "utf-8")  #: written, not yet frozen
+    first = judge_backtest.run(["g9"], lambda: store, out)["g9"]
+    assert "NOT CONFIRMED" in first["refused"] or "NOT FROZEN" in first["refused"]
+    assert not list(out.iterdir()), "a refusal is kept nowhere"
+    _write(tmp_path, "g9", fund="SPY", fill="next_open")
+    assert judge_backtest.run(["g9"], lambda: store, out)["g9"]["trades"]
+
+
+@pytest.mark.usefixtures("cards")
+def test_a_kept_cards_result_is_run_again_when_its_row_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, out = Store(), tmp_path / "out"
+    kept = judge_backtest.run(["g2"], lambda: store, out)["g2"]
+    ran = _counted(monkeypatch)
+    assert judge_backtest.run(["g2"], lambda: store, out)["g2"] == kept and not ran
+    _write(tmp_path, "g2", fund="SPY", fill="next_close")  #: the same bars, another fill
+    changed = judge_backtest.run(["g2"], lambda: store, out)["g2"]
+    assert ran == ["g2"] and changed["equity"] != kept["equity"]

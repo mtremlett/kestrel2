@@ -32,8 +32,6 @@ def test_a_late_missing_or_out_of_line_line_is_parked_and_comes_back(tmp_path: P
     with bars.writing(hot, Source.IBKR) as kept:
         kept.five(late, [_bar(5, 100)])
     assert "B" not in keeper.parked_live(hot, LINES, NOW) and none.symbol in parked
-    later = NOW + timedelta(minutes=3)  # the source's delay: minutes since a newest bar ended
-    assert keeper.delays(hot, LINES, later) == {"A": 3, "B": 3, "C": 3}
 
 
 def test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late(
@@ -44,7 +42,28 @@ def test_a_line_whose_newest_bar_ended_ten_minutes_ago_is_never_parked_as_late(
         kept.five(recent, [_bar(20, 100), _bar(15, 100)])  # the newest started 15, ended 10 ago
         kept.five(old, [_bar(30, 100), _bar(25, 100)])  # the newest ended 20 minutes ago
     assert set(keeper.parked_live(hot, [recent, old], NOW)) == {"B"}
-    assert keeper.delays(hot, [recent, old], NOW) == {"A": 10}
+
+
+def test_a_traded_line_whose_five_minute_feed_runs_twelve_minutes_late_is_named_late_never_green(
+    tmp_path: Path,
+) -> None:
+    """22 Dec from 08:43: London's five-minute bars came 10 to 14 minutes late in every round,
+    and the keeper's run read as well as on a timely day, since it parks a line only past 15
+    minutes (root-blocker row 614: LATE, MISSING and BLIND are three names; green under 7)."""
+    at = [_bar(m, 100) for m in (5, 10, 15, 20, 25, 30)]
+    hot, (timely, slow, later, none) = tmp_path / keeper.HOT, LINES
+    with bars.writing(hot, Source.IBKR) as kept:
+        kept.five(timely, [at[1], at[0]])  # the newest ended at NOW
+        kept.five(slow, [at[3], at[2]])  # the newest ended 10 minutes before NOW
+        kept.five(later, [at[5], at[4]])  # the newest ended 20 minutes before NOW
+    told = keeper.watch(hot, [timely, slow, later, none], NOW + timedelta(minutes=2))
+    assert told["A"].startswith("green") and "2 minutes" in told["A"], told
+    assert told["B"].startswith("LATE") and "12 minutes" in told["B"], told
+    assert told["C"].startswith("LATE") and "22 minutes" in told["C"], told
+    assert told["D"].startswith("MISSING") and "minutes" not in told["D"], told
+    six = keeper.watch(hot, [slow], NOW - timedelta(minutes=4))  # 6 minutes behind: green
+    assert six["B"].startswith("green") and "6 minutes" in six["B"], six
+    assert keeper.watch(hot, [slow], NOW - timedelta(minutes=115)) == {}  # London just opened
 
 
 def test_a_line_staler_than_a_session_is_a_miss_and_each_call_leaves_a_dated_receipt(
