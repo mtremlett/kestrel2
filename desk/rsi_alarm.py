@@ -108,8 +108,13 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     left on the record, go again at the next
     step, one between bars too."""
     if now.minute % 15 >= STEP_MINUTES:  # no fifteen-minute bar finished since the step before
-        owed = [a for a in messenger.waiting(root) if a.name.startswith(RSI_NAME)]
-        return messenger.send(root, now, owed[0].name, owed[0].text, post) if owed else None
+        owed = [
+            a
+            for a in messenger.waiting(root)
+            if a.name.startswith(RSI_NAME) and now - a.at <= UNREAD_AFTER
+        ]  # one older than a stale bar is no longer news
+        sent = [messenger.send(root, now, a.name, a.text, post) for a in owed]
+        return sent[-1] if sent else None
     told = {
         k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
     }

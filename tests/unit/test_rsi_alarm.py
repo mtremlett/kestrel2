@@ -104,3 +104,23 @@ def test_a_refused_alarm_goes_again_at_the_next_step_between_bars(tmp_path: Path
     later = now + timedelta(minutes=5)
     assert rsi_alarm.tell(tmp_path, tmp_path, later, lambda _words: 7) is not None
     assert rsi_alarm.tell(tmp_path, tmp_path, later + timedelta(minutes=5), lambda _w: 8) is None
+
+
+def test_between_bars_only_fresh_refused_alarms_go_again_and_all_of_them(tmp_path: Path) -> None:
+    old = datetime(2026, 12, 21, 16, 0, tzinfo=UTC)
+    for at, key in (
+        (old, "A@1"),
+        (old + timedelta(hours=16), "B@2"),
+        (old + timedelta(hours=16), "C@3"),
+    ):
+        with pytest.raises(messenger.Undelivered):
+            messenger.send(tmp_path, at, rsi_alarm.RSI_NAME + key, "words", _refuse)
+    sent: list[str] = []
+
+    def post(words: str) -> int:
+        sent.append(words)
+        return len(sent) + 10
+
+    now = datetime(2026, 12, 22, 8, 5, tzinfo=UTC)
+    assert rsi_alarm.tell(tmp_path, tmp_path, now, post) is not None
+    assert len(sent) == 2, "B and C go again; A, a night old, is not told as if current"
