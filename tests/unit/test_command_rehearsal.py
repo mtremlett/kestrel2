@@ -11,10 +11,12 @@ from unittest.mock import Mock
 
 import pytest
 import test_placing as tp
-from test_command import FRI, MON, SUNDAY, _run, _stall, _world
+from rehearsal_world import fast_store, let_go  # noqa: F401 - closes the held stores
+from rehearsal_world import world as _world
+from test_command import FRI, MON, SUNDAY, _run, _stall
 from test_paper import Said, _account, _but, _order
 from test_reports import BOUGHT, CENT, END, LISTED
-from test_running import MADE, fast_store
+from test_running import MADE
 
 from desk import book, command, day, keeper, listing, running, running_notes
 from desk.command_parts import Found
