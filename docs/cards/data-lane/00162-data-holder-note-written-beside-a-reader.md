@@ -1,0 +1,2 @@
+- [x] **A job that takes the long price database writes its holder note even while another job is reading or clearing the old note, so the headstart job never dies on a refused note file and goes unrun until main moves again (a Windows file held open, failure pattern 19: no retry, no sleep)**
+      {id: data-holder-note-written-beside-a-reader; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_holder_note_is_left_while_a_reader_holds_the_old_one_open_and_the_next_holder_is_never_refused}

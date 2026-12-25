@@ -1,0 +1,2 @@
+- [x] **Strategies held together stay inside the desk's fall limit before a second one is sent on, each cut by the same part**
+      {id: rungs-judge-held-together-own-file; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; files: lab/judge_rung_survival.py, tests/unit/test_lab_judge_rung_survival.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_rung_survival.py::test_strategies_held_together_are_cut_alike_inside_the_desks_limit_and_unpaired_days_are_refused}

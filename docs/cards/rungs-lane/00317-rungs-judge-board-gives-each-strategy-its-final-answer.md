@@ -1,0 +1,2 @@
+- [x] **Each strategy's row on the board ends with the final judge's one answer, or names the rungs still to come**
+      {id: rungs-judge-board-gives-each-strategy-its-final-answer; outcome: ag; goal: AG; evidence: his-2026-12-20; files: lab/judge_board.py, lab/judge_final.py, lab/judge.py, manifest/rungs.toml, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_board.py::test_each_strategys_board_row_ends_with_its_final_answer_or_names_the_rungs_still_to_come}

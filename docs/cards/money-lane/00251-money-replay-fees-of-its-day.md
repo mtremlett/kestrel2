@@ -1,0 +1,2 @@
+- [x] **The fills replay prices a London buy before 5 December on the fee of its day**
+      {id: money-replay-fees-of-its-day; outcome: fl; goal: FL; after: money-replay-sizes-at-the-kept-live-price; files: desk/simcity_fills.py, desk/orders.py, desk/orders_parts.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_london_buy_made_before_the_fee_changed_replays_on_the_fee_of_its_day}

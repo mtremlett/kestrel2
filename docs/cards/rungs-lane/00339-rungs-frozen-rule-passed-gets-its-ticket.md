@@ -1,0 +1,2 @@
+- [x] **A rule of the frozen strategy list that the board passed gets its paper ticket, made from the rule's own decision on the sessions' days**
+      {id: rungs-frozen-rule-passed-gets-its-ticket; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/judge_ticket.py, lab/judge_catalogue.py, tests/unit/test_lab_judge_ticket.py; check: tests/unit/test_lab_judge_ticket.py::test_a_rule_of_the_frozen_list_the_board_passed_gets_its_paper_ticket_from_its_own_decision}

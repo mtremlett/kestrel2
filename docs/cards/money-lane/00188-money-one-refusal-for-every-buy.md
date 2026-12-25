@@ -1,0 +1,2 @@
+- [x] **Every round asks one function whether a buy is refused, so a check the daily round gains is the five-minute round's and the zoo's the same day**
+      {id: money-one-refusal-for-every-buy; after: money-intraday-index-fresh; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/bar_rounds.py, tests/unit/test_day_send.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_day_send.py::test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round}

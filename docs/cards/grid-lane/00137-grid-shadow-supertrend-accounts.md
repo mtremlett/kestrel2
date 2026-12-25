@@ -1,0 +1,2 @@
+- [x] **Each of the two Supertrend holdings keeps its own pretend £5,000 account on a leveraged line, filled at the next bar's open with every cost taken**
+      {id: grid-shadow-supertrend-accounts; files: lab/shadow_supertrend.py, tests/unit/test_lab_shadow_supertrend.py; check: tests/unit/test_lab_shadow_supertrend.py::test_each_supertrend_holding_keeps_its_own_pretend_account_filled_at_the_next_open_with_every_cost}

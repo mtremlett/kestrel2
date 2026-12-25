@@ -1,0 +1,2 @@
+- [x] **A limit order reaches the broker on its line's own price step and in the broker's own unit, as its stop does, so no limit is refused and no limit sale on a pence-priced line is sent at a hundredth of its price**
+      {id: paper-limit-sent-on-its-step-and-unit; files: desk/placing.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_a_limit_goes_to_the_broker_on_its_lines_price_step_and_in_its_unit_as_its_stop_does}

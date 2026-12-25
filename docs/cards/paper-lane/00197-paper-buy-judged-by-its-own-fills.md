@@ -1,0 +1,2 @@
+- [x] **A buy the broker filled in full is judged by its own fills, so shares from another order landing beside it never leave the line unprotected**
+      {id: paper-buy-judged-by-its-own-fills; outcome: fl; goal: FL; files: desk/placing.py, tests/unit/test_placing.py; evidence: job-conformance-us-20261217-1510; check: tests/unit/test_placing.py::test_a_buy_filled_whole_is_judged_by_its_own_fills_when_an_earlier_orders_shares_land_beside_it}

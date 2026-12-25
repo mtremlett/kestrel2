@@ -1,0 +1,2 @@
+- [x] **One table plants each refusal of a buy once (ISA, retail, parked by hand, held already, against the trend, market index parked) and the daily round, the zoo and the five-minute round give the same words and blocker for it**
+      {id: money-every-round-refuses-alike; files: desk/day_send.py, desk/bar_rounds.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_every_refusal_of_a_buy_is_said_alike_by_the_daily_the_zoo_and_the_five_minute_round}

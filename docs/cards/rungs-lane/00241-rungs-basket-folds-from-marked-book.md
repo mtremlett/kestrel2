@@ -1,0 +1,2 @@
+- [x] **A rule's folds are read from the one pooled daily book its retail rung already reads, so the basket's two figures can no longer disagree**
+      {id: rungs-basket-folds-from-marked-book; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; after: rungs-five-checks; files: lab/ladder_table.py, lab/basket.py, lab/folds.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_table.py, tests/unit/test_lab_rung_golden.py, docs/DECISIONS.md; check: tests/unit/test_lab_basket.py::test_a_baskets_folds_are_read_from_the_one_pooled_daily_book}

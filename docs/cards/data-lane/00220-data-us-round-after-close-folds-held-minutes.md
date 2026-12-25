@@ -1,0 +1,2 @@
+- [x] **Right after the New York close, the five-minute round builds a US line's last bars from the minutes the stream already holds, never asking the broker for them**
+      {id: data-us-round-after-close-folds-held-minutes; outcome: fl; goal: FL; files: desk/keeper_live.py, tests/unit/test_keeper_live_rounds.py; evidence: job-keeper; check: tests/unit/test_keeper_live_rounds.py::test_a_us_line_settled_after_the_close_is_folded_from_its_streamed_minutes_never_asked}

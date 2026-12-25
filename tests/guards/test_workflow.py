@@ -107,7 +107,9 @@ def test_a_changed_doc_runs_every_unit_test_that_reads_it() -> None:
     plan = check.changed_tests(["docs/PLAN.md"])
     through = [f for f in unit.glob("test_*.py") if "plan_cards" in f.read_text(encoding="utf-8")]
     assert {f.relative_to(ROOT).as_posix() for f in through} <= set(plan), "a reader through render"
-    assert check.changed_tests(["docs/cards/data/00001-data-x.md"]) == plan, "a card is the plan's"
+    assert (
+        check.changed_tests(["docs/cards/data-lane/00001-data-x.md"]) == plan
+    ), "a card is the plan's"
     assert "tests/unit/test_lab_promotion.py" in plan
     assert "tests/unit/test_keeper.py" not in check.changed_tests(["docs/PLAN.md"])
 
@@ -117,6 +119,10 @@ def test_only_a_change_of_docs_alone_is_plan_only() -> None:
     readers and skips the other unit tests; any other path, or none, runs every unit test."""
     plan_only = _check_py().plan_only
     assert plan_only(["docs/PLAN.md"]) and plan_only(["docs/PLAN.md", "docs/DECISIONS.md"])
+    assert plan_only(
+        ["docs/PLAN.md", "docs/cards/data-lane/00001-data-x.md"]
+    )  # O637: a card is a plan
+    assert not plan_only(["docs/cards/x.md"]) and not plan_only(["docs/cards/data-lane/1-x.py"])
     for paths in ([], ["docs/PLAN.md", "desk/day.py"], ["CLAUDE.md"], ["docs/x/PLAN.md"]):
         assert not plan_only(paths), paths
 

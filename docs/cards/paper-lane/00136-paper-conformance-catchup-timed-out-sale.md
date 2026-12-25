@@ -1,0 +1,2 @@
+- [x] **A conformance run whose earlier sale filled while its read timed out enters that fill before the next run, so one slow answer never stops a market's runs for an hour**
+      {id: paper-conformance-catchup-timed-out-sale; files: desk/conformance.py, tests/unit/test_conformance.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_sale_filled_while_its_read_timed_out_is_caught_up_and_the_next_run_begins}

@@ -1,0 +1,2 @@
+- [x] **PLUMB 10b-ii: a faulty run is said aloud, and the whole ladder answers inside ten minutes**
+      {id: rungs-judge-whole-ladder; waits: 2026-12-14; after: rungs-judge-door-final-answers-small-markets, rungs-judge-ladder-passes-true-edges-at-frozen-rates; files: manifest/rungs.toml, lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_the_whole_ladder_gives_every_planted_world_its_known_answer_at_the_frozen_rates}

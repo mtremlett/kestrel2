@@ -1,0 +1,2 @@
+- [x] **The A-GATE counts only strategies the new ladder passed, never a pass written by the old ladder his order of 13 Dec stopped**
+      {id: rungs-agate-counts-the-new-ladder; outcome: ag; goal: AG; evidence: his-2026-12-13; files: lab/feasibility.py, tests/unit/test_lab_feasibility.py, manifest/rungs.toml; check: tests/unit/test_lab_feasibility.py::test_the_three_are_counted_from_the_new_judges_passed_verdicts_never_the_stopped_old_ladder}

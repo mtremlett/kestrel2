@@ -1,0 +1,2 @@
+- [x] **His video rules are judged by name on the board and stand in no numbered set of ten, so none is judged twice**
+      {id: rungs-ten-leaves-video-rules; outcome: ag; evidence: his-2026-12-12; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}

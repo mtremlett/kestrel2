@@ -1,0 +1,2 @@
+- [x] **A line sold this morning is refused by one function in one set of words, each round saying which sales count (the daily round the desk's own, the zoo and the incubation every side's), so the refusal is no longer written out three times**
+      {id: money-sold-this-morning-recut; waits: 2026-12-14; files: desk/day_send.py, desk/day.py, desk/day_zoo.py, desk/incubation.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_line_sold_this_morning_is_refused_in_one_set_of_words_on_the_sides_each_round_counts}

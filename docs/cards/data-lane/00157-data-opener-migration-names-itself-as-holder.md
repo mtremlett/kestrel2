@@ -1,0 +1,2 @@
+- [x] **A store opened only to gain a table or a day mark leaves the same note a round leaves while it holds the write lock, so a keeper refused by it is told who held the store and never "holder unknown"**
+      {id: data-opener-migration-names-itself-as-holder; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_a_store_an_opener_is_migrating_names_that_opener_as_its_holder_to_a_refused_round}

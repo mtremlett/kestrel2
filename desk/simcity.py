@@ -20,17 +20,7 @@ from shutil import rmtree
 from types import ModuleType
 from typing import Any
 
-from desk import (
-    book,
-    book_fills,
-    broker,
-    day,
-    incidents,
-    kill,
-    orders,
-    simcity_incidents,
-    strategy,
-)
+from desk import book, book_fills, broker, day, incidents, kill, orders, simcity_incidents, strategy
 from desk.broker import RANDOM_FAULTS, Fault
 from desk.lines import Line
 from desk.orders import Settings
@@ -71,6 +61,9 @@ HEADER = (
 )
 #: THE MONEY PATH: the modules an order travels through, from a rule's decision to the record.
 PATH: tuple[ModuleType, ...] = (strategy, orders, broker, book, book_fills, day, kill)
+#: how a world's broker faults are dealt: changed with that way, so no night is set beside one
+#: dealt otherwise (RB-765); from 24 Dec each by the world's seed, day and the line's own orders
+DEALT = "seed, day, line's order count (#6822)"
 WORLDS = range(100)  #: a night's worlds, each named by the number that seeds its every draw
 EVENTFUL = 8  #: of the mornings a desk is fit for it, one in so many has something done to it
 RULES = "the rules alone, on all the data"
@@ -160,7 +153,7 @@ def run(
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
         raise
-    made = ended(root, at, nights, made, str(worlds))
+    made = ended(root, at, nights, made, str(worlds), DEALT)
     book._write(path, [*rows, _row(made)])
     return made
 
@@ -402,7 +395,7 @@ def breaks(root: Path, lives: Sequence[Account], worlds: Sequence[int]) -> list[
     broken, rows = _broken(sorted(lives, key=lambda life: life.seed))
     dead = [x for x in lives if x.died and x.died.partition(":")[0] not in BENIGN]
     broken += [f"world {x.seed} died of {x.died}" for x in dead]
-    return [*broken, *alarms(rows, len(worlds), past(root), str(worlds))]
+    return [*broken, *alarms(rows, len(worlds), past(root), str(worlds), DEALT)]
 
 
 def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:

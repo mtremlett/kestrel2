@@ -1,0 +1,2 @@
+- [x] **A step that asks the broker about many silent stops ends inside its time and names the lines it did not reach**
+      {id: money-restop-pass-ends-inside-its-time; after: money-restop-silent-goes-last-recut; files: desk/restop.py, tests/unit/test_restop_time.py; check: tests/unit/test_restop_time.py::test_a_pass_over_more_silent_lines_than_its_time_allows_ends_in_its_share_and_names_those_not_reached}

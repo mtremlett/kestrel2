@@ -1,0 +1,2 @@
+- [x] **URGENT day-2026-12-22: a halt costs a paper day only if it was in force while a market the desk trades was open**
+      {id: money-halt-costs-a-day-only-while-a-market-is-open; outcome: fl; goal: FL; files: desk/halt.py, desk/day.py, tests/unit/test_day.py, tests/unit/test_halt.py; evidence: his-2026-12-22; check: tests/unit/test_day.py::test_a_halt_lifted_before_any_market_opened_costs_no_day_and_one_in_force_in_london_hours_does}

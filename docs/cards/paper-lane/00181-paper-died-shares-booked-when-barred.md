@@ -1,0 +1,2 @@
+- [x] **A died order test's shares are booked into the order tests' own book even when the kill switch is on or the day's three runs are used, so the desk's evening check agrees with the broker and the paper day can count**
+      {id: paper-died-shares-booked-when-barred; files: desk/conformance.py, tests/unit/test_conformance_gate.py; check: tests/unit/test_conformance_gate.py::test_a_died_runs_shares_are_booked_even_when_the_switch_is_on_or_the_days_runs_are_used}

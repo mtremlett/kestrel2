@@ -1,0 +1,2 @@
+- [x] **Strategies held together stay inside the desk's 15% limit on draws the cut was never fitted on: twenty twin pairs, all twenty**
+      {id: rungs-judge-held-together-twenty-of-twenty; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/judge_rung_survival.py, tests/unit/test_lab_judge_rung_survival.py; check: tests/unit/test_lab_judge_rung_survival.py::test_twenty_twin_pairs_held_together_are_each_cut_and_stay_inside_the_limit_on_fresh_histories}

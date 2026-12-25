@@ -1,0 +1,2 @@
+- [x] **A pooled rule's day is what its book was worth that day, marked to each close, never its whole gain on the day it sold**
+      {id: rungs-basket-days-marked; files: lab/basket.py, lab/power.py, tests/unit/test_lab_power.py, tests/unit/test_lab_promotion.py, lab/ladder_parts.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_basket.py::test_a_baskets_days_are_marked_to_each_close_and_a_holding_shows_the_fall_it_sat_through}

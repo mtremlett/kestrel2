@@ -1,0 +1,2 @@
+- [x] **A book that every rung but luck passes, its luck figure from 2 to its mark, is given the paper trial, as his 12 Dec ruling says (ended in part by O742, 23 Dec: luck and survival no longer refuse real money; the walk still does)**
+      {id: rungs-trial-when-only-luck-refuses; outcome: ag; evidence: records-rungs-2026-12-18-0630-blocked, his-2026-12-12, LAD-01; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_paper_opens_to_any_gain_after_doubled_costs_and_real_money_only_to_every_rung}

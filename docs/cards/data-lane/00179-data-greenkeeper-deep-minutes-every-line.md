@@ -1,0 +1,2 @@
+- [x] **The greenkeeper walks every polled line's one-minute and five-minute history back as far as IBKR gives, a few pages a pass, so every ticker has years of minute bars for the intraday ladder, not seven US lines by hand**
+      {id: data-greenkeeper-deep-minutes-every-line; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_walks_each_polled_lines_minutes_back_from_its_oldest_bar_and_never_asks_a_page_twice}

@@ -1,0 +1,2 @@
+- [x] **The old-store import writes the live price store a short batch at a time, so a keeper round never waits out a whole line** (root-blocker row 540)
+      {id: data-headstart-writes-in-short-batches; outcome: fl; goal: FL; files: lab/headstart.py, tests/unit/test_lab_headstart.py; evidence: records-2026-12-22; check: tests/unit/test_lab_headstart.py::test_an_old_stores_line_is_written_in_short_rounds_so_a_keeper_never_waits_out_its_import}

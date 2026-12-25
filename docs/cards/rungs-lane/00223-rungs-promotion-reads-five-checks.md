@@ -1,0 +1,2 @@
+- [x] **A rule that passes the five checks can be put on paper, and never at a size larger than its Monte Carlo passed**
+      {id: rungs-promotion-reads-five-checks; outcome: ag; evidence: his-2026-12-12, LAD-11; after: rungs-five-checks; files: lab/promotion.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_five_check_pass_is_a_candidate_at_its_monte_carlo_size_and_no_larger}

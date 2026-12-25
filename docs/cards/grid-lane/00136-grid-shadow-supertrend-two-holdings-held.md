@@ -1,0 +1,2 @@
+- [x] **The Supertrend rule for the leveraged lines is written as two plain holdings: one that enters only above the 200-bar average and leaves by a chandelier, and the plain flip beside it**
+      {id: grid-shadow-supertrend-two-holdings-held; files: lab/shadow_supertrend.py, manifest/grid.toml, tests/unit/test_lab_shadow_supertrend.py; check: tests/unit/test_lab_shadow_supertrend.py::test_a_rise_is_held_by_both_a_fall_by_neither_and_a_bounce_in_a_fall_by_the_plain_flip_alone}

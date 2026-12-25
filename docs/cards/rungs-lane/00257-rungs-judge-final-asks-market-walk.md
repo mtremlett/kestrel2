@@ -1,0 +1,2 @@
+- [x] **The final answer for a planted strategy also asks the market rung and the walk-forward rung of its own daily book**
+      {id: rungs-judge-final-asks-market-walk; outcome: ag; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-final-asks-one-book; check: tests/unit/test_lab_judge_final.py::test_the_final_answer_asks_the_market_and_walk_forward_rungs_of_the_strategys_own_book}

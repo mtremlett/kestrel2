@@ -1,0 +1,2 @@
+- [x] **The fills replay checks a trailing stop raised before 8 December at the unrounded level its day set**
+      {id: money-replay-trail-unrounded-before-the-grid; outcome: fl; goal: FL; files: desk/simcity_fills.py, tests/unit/test_simcity_fills.py; evidence: job-fills-replay; check: tests/unit/test_simcity_fills.py::test_a_trail_raised_before_trails_kept_the_price_grid_replays_unrounded_as_the_rule_of_its_day}

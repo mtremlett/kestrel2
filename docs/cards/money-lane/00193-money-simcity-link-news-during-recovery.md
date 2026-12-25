@@ -1,0 +1,2 @@
+- [x] **SimCity plays link news a second time while the desk is putting its book right after the first (the 10 Dec desk-day, which died at 16:19 on "2110" and again at 16:25 on its recovery), for every link message, and keeps its four promises**
+      {id: money-simcity-link-news-during-recovery; files: desk/simcity_faults.py, desk/broker.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_simcity_faults.py::test_link_news_during_recovery_is_built_for_every_link_class_and_keeps_its_promises}
