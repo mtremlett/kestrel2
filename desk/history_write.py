@@ -335,7 +335,7 @@ def deep_main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     try:
         if not history.quiet(now):
             raise history.Busy("a desk round runs: history is not asked now")
-        listed = listing.kept(home, now, DEEP_LINES, paper.Door(history.CLIENT))
+        listed = listing.kept(home / "desk", now, DEEP_LINES, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
         told = deep(home / bars.LIVE, [x for x in DEEP_LINES if x.symbol in units], units, frame,
             year, now, clocks.sleep, int(wanted[2]) if len(wanted) > 2 else None)  # fmt: skip
@@ -356,7 +356,7 @@ def main(home: Path, now: datetime, wanted: Sequence[str]) -> int:
     try:
         if not history.quiet(now):  # the gateway is not dialled, even for the units, in a round
             raise history.Busy("a desk round runs: history is not asked now")
-        listed = listing.kept(home, now, POLLED_LINES, paper.Door(history.CLIENT))
+        listed = listing.kept(home / "desk", now, POLLED_LINES, paper.Door(history.CLIENT))
         units = {s: one.magnifier for s, one in listed.items() if isinstance(one, listing.Listing)}
         lines = [line for line in POLLED_LINES if line.symbol in units]
         unlisted = [
