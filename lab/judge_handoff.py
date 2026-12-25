@@ -29,11 +29,16 @@ from lab import (
     card_board,
     judge_board,
     judge_catalogue,
+    judge_counted,
     judge_fresh,
+    judge_results,
     judge_ticket,
     judge_top,
     judge_trial,
 )
+from lab.judge_final import Verdict
+from lab.judge_holdings import AT_MONTH_ENDS_TAIL
+from lab.judge_kept import Store
 from lab.universe_parts import BROAD
 from lab.verdict_parts import _keep
 
@@ -80,15 +85,46 @@ def made(data: Path, door: Door, now: datetime) -> dict[str, object]:
     return {"day": day.isoformat(), "no_buys": no_buys, "tickets": rows}
 
 
-def hand(data: Path, door: Door, now: datetime) -> None:
-    """Write the file into the desk's root, whole and swapped in, so the desk never reads half."""
+def ask_again(data: Path, door: Door, now: datetime) -> list[str]:
+    """Each strategy whose newest answer is a paper trial or a pass given by an older ladder is
+    asked again, alone, through the board's one door and kept by its one writer (RB-787): the new
+    answer alone decides its ticket. Those whose asking fails are named, and stop no other."""
+    now_ladder = judge_counted.standing(data)
+    if not now_ladder.proven:
+        return []
+    ours = tuple(v.value for v in (Verdict.PAPER_TRIAL, Verdict.PASSED))
+    old = [
+        name
+        for name, row in judge_results.newest(data).items()
+        if row["verdict"] in ours
+        and row.get("ladder") != now_ladder.ladder
+        and not judge_catalogue.machinery_test(name)
+        and name not in card_board.names()
+        and not name.endswith(AT_MONTH_ENDS_TAIL)
+    ]
+    failed = []
+    for name in old:
+        try:
+            judge_board.command(
+                door, now.date(), store=Store(data / "judge_kept"), only=name, keep=data
+            )
+        except (judge_board.Refused, ValueError) as why:
+            failed.append(f"{name}: asked again and not answered: {why}")
+    return failed
+
+
+def hand(data: Path, door: Door, now: datetime) -> list[str]:
+    """Ask again the strategies of an older ladder, then write the file into the desk's root, whole
+    and swapped in, so the desk never reads half. What could not be asked again is returned."""
+    failed = ask_again(data, door, now)
     _keep(data / ROOT / tickets.TICKETS_ON, json.dumps(made(data, door, now)))
+    return failed
 
 
 def main(data: Path, door: Door, now: datetime) -> int:
     """Hand the tickets over and say what was handed; 1, the file left as it was, when it cannot."""
     try:
-        hand(data, door, now)
+        failed = hand(data, door, now)
     except (ValueError, Refused) as why:
         sys.stdout.write(f"refused: no tickets handed over: {why}\n")
         return 1
@@ -98,6 +134,7 @@ def main(data: Path, door: Door, now: datetime) -> int:
         for t in given.tickets
     ]
     head = f"TICKETS handed to the desk on the close of {given.day}: {len(told)} strategies"
+    told += failed
     told += [f"no buy of these goes: {given.no_buys}"] * bool(given.no_buys)
     sys.stdout.write("\n".join((head, *told)) + "\n")
     return 0
