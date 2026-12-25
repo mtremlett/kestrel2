@@ -115,11 +115,7 @@ def _rsi2(p: Prices) -> tuple[Bools, Bools]:
     long, short = _windows(close, 200).sum(axis=1), _windows(close, 5).sum(axis=1)
     above = _sure(p, 200 * close[199:] - long, 200 * close[199:] + long) > 0
     stay = _sure(p, short - 5 * close[4:], short + 5 * close[4:]) >= 0
-    change = np.diff(close)
-    #: both start at bar 2; from bar 199 on is all a buy can read
-    gain, loss = (_wilder(np.maximum(sign * change, 0), 2)[197:] for sign in (1, -1))
-    #: an RSI under 5 is a loss over 19 times the gain; with no loss at all it is 100. A
-    #: change is a close less a close, so it is only as sure as the closes so far are
+    gain, loss = (_wilder(np.maximum(sign * np.diff(close), 0), 2)[197:] for sign in (1, -1))
     low = loss > 0
     low[low] = _sure(p, (loss - 19 * gain)[low], p.largest[199:][low], np.inf) > 0
     return _late(199, above & low, total), _late(4, stay, total)
@@ -130,7 +126,6 @@ def _bollinger(p: Prices) -> tuple[Bools, Bools]:
     close, total = window[:, -1], window.sum(axis=1)
     under = total - 20 * close  #: 20 times how far the close is under the average
     stay = _sure(p, under, total + 20 * close) >= 0
-    #: under the lower band: 20 x under squared exceeds 4 x the squares about the average
     left = 20 * under * np.abs(under)
     right = 4 * ((20 * window - total[:, None]) ** 2).sum(axis=1)
     reach = np.sqrt(np.abs(left)) + np.sqrt(right)
@@ -139,11 +134,11 @@ def _bollinger(p: Prices) -> tuple[Bools, Bools]:
 
 
 def _breakout(p: Prices) -> tuple[Bools, Bools]:
-    #: a price against a price is exact: `prices` told every one apart
     top = _windows(p.high, 20).max(axis=1)[:-1]  #: the 20 highs before each bar from 20
     floor = _windows(p.low, 10).min(axis=1)[:-1]  #: the 10 lows before each bar from 10
-    total = len(p.close)
-    return _late(20, p.close[20:] > top, total), _late(10, p.close[10:] >= floor, total)
+    return _late(20, p.close[20:] > top, len(p.close)), _late(
+        10, p.close[10:] >= floor, len(p.close)
+    )
 
 
 def _trend(p: Prices) -> tuple[Bools, Bools]:
@@ -171,12 +166,10 @@ def _supertrend(p: Prices) -> tuple[Bools, Bools]:
     width, middle = _wilder(spread, 10), (high[9:] + low[9:]) / 2  #: both from bar 9
     upper = _carried(middle + 3 * width, close[9:])
     lower = -_carried(3 * width - middle, -close[9:])
-    #: a band is a middle less a width, so it is only as sure as the prices so far are
     for band in (upper, lower):  #: whether each was carried, a close against its own day's
         _sure(p, close[9:-1] - band[:-1], p.largest[9:-1], np.inf)
-    after = close[10:]  #: each close against the bands of the day before
-    enter = _sure(p, after - upper[:-1], p.largest[10:], np.inf) > 0
-    stay = _sure(p, after - lower[:-1], p.largest[10:], np.inf) >= 0
+    enter = _sure(p, close[10:] - upper[:-1], p.largest[10:], np.inf) > 0
+    stay = _sure(p, close[10:] - lower[:-1], p.largest[10:], np.inf) >= 0
     return _late(10, enter, total), _late(10, stay, total)
 
 
@@ -201,6 +194,13 @@ def held(name: str, p: Prices) -> Bools:
     was: Bools = enter[settled]  #: what the last settling bar left it
     turned: Bools = (turns - turns[settled]) % 2 == 1
     return was ^ turned
+
+
+def trades(in_market: Bools) -> list[tuple[int, int | None]]:
+    """The trades of a position after every bar: the bar each buy and each sale was decided on."""
+    steps = np.diff(in_market.astype(np.int8), prepend=0)
+    buys, sells = np.flatnonzero(steps == 1).tolist(), np.flatnonzero(steps == -1).tolist()
+    return list(zip(buys, [*sells, *[None] * (len(buys) - len(sells))], strict=False))
 
 
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
