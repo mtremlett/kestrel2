@@ -343,3 +343,9 @@ def test_the_grid_holds_what_the_desk_holds_at_every_setting_of_the_breakout_and
     for refused in ("breakout_20_10[entry=16]", "rsi2_pullback[length=3]"):
         with pytest.raises(KeyError, match=refused.replace("[", r"\[")):
             grid.held(refused, grid.prices(_walk(1, 300)))
+
+
+def test_a_price_the_widest_trend_sum_could_not_hold_exactly_is_not_whole() -> None:
+    big = Decimal(int(grid.EXACT / 20000))  #: 1.5 times 2**53 over 30000, but under it over 15000
+    bar = replace(_walk(1, 2)[0], high=big, low=big, close=big)
+    assert not grid.prices([bar]).whole

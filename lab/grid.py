@@ -30,8 +30,8 @@ Bools = NDArray[np.bool_]
 #: Floating point holds every whole number below this exactly.
 EXACT = 2.0**53
 #: The largest multiple of one price a sum here forms: the trend cross at its widest listed
-#: setting weighs 60 closes by 250 and 250 closes by 60.
-LINEAR = 15000
+#: setting adds 60 closes weighed 250 to 250 closes weighed 60, 2 * 60 * 250 in all.
+LINEAR = 30000
 #: A comparison is trusted when its sides differ by more than this part of its size.
 MARGIN = 1e-9
 #: The desk keeps 28 digits. Its sums of a line's prices are exact below this.
