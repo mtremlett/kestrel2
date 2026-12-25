@@ -817,3 +817,14 @@ def test_a_night_the_desk_called_a_gap_halt_on_is_owed_and_one_of_another_halt_i
 
     assert _nights(monkeypatch, tmp_path, night, gapped) == {}
     assert _nights(monkeypatch, tmp_path, night, by_hand) == {0: False, 1: False, 2: False}
+
+    def prices(w: Any, on: date) -> bool:  #: the prices night the same, its promise by its kind
+        w.kept.pop(kind := (NO_BAR, NO_RATE, NO_PRICE)[on.toordinal() % 3], None)
+        judged = one_line_prices(w, on) is not False
+        w.kept.update({ONE_LINE: w.kept[kind]} if judged else {})
+        return judged
+
+    faulty = ONE_LINE, prices, lambda _w, on, _hurt: on.toordinal() % 3
+    assert _nights(monkeypatch, tmp_path, faulty) == {0: True, 1: True, 2: True}
+    assert _nights(monkeypatch, tmp_path, faulty, gapped) == {}
+    assert _nights(monkeypatch, tmp_path, faulty, by_hand) == {0: False, 1: False, 2: False}

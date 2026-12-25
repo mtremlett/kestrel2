@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from desk import book, halt, venues
+from desk.incidents.one_line_stops import lived
 from desk.lines import YARDSTICK, Line
 from desk.store_parts import upto
 
@@ -49,7 +50,9 @@ def _lived(life: _Life, on: date, promise: str, named: set[Line], currency: str)
     ):
         life.live(on)
         return False
-    record = life.live(on)
+    record, gapped = lived(life, on)
+    if gapped:  #: a rightful gap halt stopped the day: owed, as a stops night is (RB-764)
+        return False
     listed = [b.order_id for b in halt.morning(life.desk, on)[halt.Blocker.UNREAD]]
     sessions = {x.symbol for x in life.market if venues.sessions(x.venue, on, on)}
     expected = sorted(x.symbol for x in named)
