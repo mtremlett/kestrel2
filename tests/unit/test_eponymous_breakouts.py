@@ -2,10 +2,15 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 
-from desk.eponymous_breakouts import RULES, decide
+from test_eponymous_bands import decided
+
+from desk.eponymous_breakouts import RULES
 from desk.store import Bar
 from desk.strategy import Action
+
+decide = partial(decided, "darvas_box", RULES["darvas_box"])
 
 #: high, low, close per session. Box 1 (top 10, bottom 9) stands on session 3; session 4
 #: closes over it (BUY) and its box (10.2, 9.5) stands on 7, raising the stop to 9.5;

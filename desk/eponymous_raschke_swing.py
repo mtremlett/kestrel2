@@ -29,13 +29,13 @@ The old desk is a quarry for the reading only; none of its code is copied.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping, Sequence
-from decimal import Decimal, localcontext
+from collections.abc import Mapping
+from decimal import Decimal
 from typing import ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, RANGES, Decision, Declared, Rule, Timeframe, _run
+from desk.strategy import RANGES, Declared, Rule, Timeframe
 
 NAME = "raschke_swing"
 #: the book's days of low to undercut, and sessions the older low must be old by
@@ -67,16 +67,6 @@ class RaschkeTurtleSoup:
         if holding:
             return self._stop is not None and bar.close >= self._stop
         return buys
-
-
-def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """The rule's decision for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            d
-            for symbol, series in bars.items()
-            for d in _run(NAME, RaschkeTurtleSoup(), symbol, series)
-        )
 
 
 EPONYMOUS: Mapping[str, type[Rule]] = {NAME: RaschkeTurtleSoup}
