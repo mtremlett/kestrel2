@@ -3,19 +3,13 @@ in fresh worker processes under a memory ceiling Windows itself holds, as many a
 free cores allow, fewer while the PC is short of memory or busy with other work.
 
 The ceiling is a Job Object every worker is put in: together they may commit 95% of the PC's
-memory and each its share of that, so a memory-hungry cell alone is refused, and its
-neighbours and the PC carry on. Windows keeps the workers below normal priority and ends them
-all if the pass dies. No pass runs without the ceiling: off Windows it is refused.
+memory and each its share, so a memory-hungry cell alone is refused and the PC carries on. The
+workers run below normal priority and end with the pass; off Windows no pass runs.
 
-Workers are sized to the cores: two of the PC's threads are left free while markets are open
-(UK 08:00 to 21:00 on a day London or New York trades), one overnight and at weekends. Once a
-second the pass reads the PC: under 25% free memory, or above 85% busy with other programs
-taking more than the threads left to them, it starts one worker fewer, never fewer than one;
-with room it steps back up by one. The workers' own load is no reason to back off.
-
+Workers are sized to the cores (two threads left free while markets are open, one otherwise);
+under 25% free memory or above 85% busy with other programs, one worker fewer, never under one.
 A batch is cut from the front of the work, eight cells at first, then as many as fit half a
-worker's share at the memory the last batch measured per cell, no more than its part of what
-is left, so a worker reads only its own cells' bars. A worker that dies has its batch halved
+worker's share at the memory the last batch measured. A worker that dies has its batch halved
 and run again until the one cell that kills it stands alone, and that one is reported.
 
 While a pass runs it keeps `autotune.json` in the data folder as busy with the time, and not

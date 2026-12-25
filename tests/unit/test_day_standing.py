@@ -135,6 +135,24 @@ def test_a_fall_to_the_gates_limit_from_the_highest_point_tells_him_and_a_smalle
     assert [w[:28] for _, w in told] == ["DRAWDOWN HALT: £1500 below i"]
 
 
+def test_a_book_a_quarter_below_its_high_raises_go_flat_and_a_pound_less_does_not(
+    tmp_path: Path,
+) -> None:
+    from desk import goflat
+
+    told: list[tuple[str, str]] = []
+    _keep(tmp_path, _rec(MON, 2_000), _rec(TUE, -2_499))
+    day._peak_fall(tmp_path, TUE, Settings(Decimal(10_000)), lambda n, w: told.append((n, w)))
+    assert not (tmp_path / goflat.FLAG).exists()
+    _keep(tmp_path, _rec(MON, 2_000), _rec(TUE, -2_500))
+    day._peak_fall(tmp_path, TUE, Settings(Decimal(10_000)), lambda n, w: told.append((n, w)))
+    assert (tmp_path / goflat.FLAG).exists()
+    assert any("whole-book sale" in w for _, w in told)
+    (tmp_path / goflat.FLAG).unlink()
+    day._peak_fall(tmp_path, TUE, Settings(Decimal(10_000)), None)
+    assert (tmp_path / goflat.FLAG).exists(), "raised though nobody is told"
+
+
 def test_the_zoos_standing_has_a_fall_of_zero_beside_a_desk_book_past_its_limit(
     tmp_path: Path,
 ) -> None:

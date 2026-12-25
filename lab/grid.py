@@ -3,12 +3,9 @@ line, worked out on whole arrays at once, for the ladder's many cells; kept only
 test shows it holds what the desk (`desk/strategy.py`) holds after every bar (canon B2).
 
 The desk works in exact decimals; this in floating point, so it never guesses. Prices become
-whole numbers of the line's last decimal place, whose sums are exact under 2**53, where a tie
-is a true tie. Anything else is trusted only when its two sides differ by a wide margin of the
-prices behind them; a closer comparison is refused with `TooClose`, for the desk's own engine.
-
-Each rule says for every bar whether it would enter if out and stay if in; none of the five's
-indicators depends on its position, so both are worked out at once and the position follows.
+whole numbers of the line's last decimal place, exact under 2**53; anything else is trusted only
+by a wide margin, a closer comparison refused with `TooClose` for the desk's own engine. Each rule
+says for every bar whether it would enter if out and stay if in; the position follows.
 """
 
 from __future__ import annotations
@@ -17,6 +14,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -32,9 +30,7 @@ Bools = NDArray[np.bool_]
 EXACT = 2.0**53
 #: The largest multiple of one price a sum here forms: 200 closes and 200 times a close.
 LINEAR = 400
-#: A comparison of rounded numbers is trusted when its sides differ by more than this part
-#: of its size, which is never less than the prices it was worked out from: rounding moves
-#: a result by about one part in 10**13 of those at the very most.
+#: A comparison is trusted when its sides differ by more than this part of its size.
 MARGIN = 1e-9
 #: The desk keeps 28 digits. Its sums of a line's prices are exact below this.
 DESK = 10**28
@@ -53,6 +49,7 @@ class Prices:
     close: Floats
     whole: bool  #: every price, and every sum of them a rule forms, is held exactly
     largest: Floats  #: the largest price of each bar and of every bar before it
+    place: int  #: whole numbers of the last decimal place in one unit of the line's currency
 
 
 def prices(bars: Sequence[Bar]) -> Prices:
@@ -71,13 +68,13 @@ def prices(bars: Sequence[Bar]) -> Prices:
     if len(distinct) != len(set(table.ravel().tolist())):
         raise TooClose("two prices too close for floating point to tell apart")
     whole = max(distinct, default=0) * LINEAR < EXACT
-    return Prices(table[0], table[1], table[2], whole, np.maximum.accumulate(table.max(axis=0)))
+    return Prices(
+        table[0], table[1], table[2], whole, np.maximum.accumulate(table.max(axis=0)), place
+    )
 
 
 def _sure(p: Prices, margin: Floats, size: Floats, largest: Floats | float = 0.0) -> Floats:
-    """The margin, once its sign can be trusted everywhere: it is clear of nothing by a
-    wide margin of its size, or it is a whole number worked out exactly (the prices are
-    whole and `largest`, the largest number the comparison formed, is under 2**53)."""
+    """The margin, once its sign is trusted everywhere: wide of its size, or worked out exactly."""
     doubt = np.abs(margin) < MARGIN * size
     if p.whole:
         doubt &= np.asarray(largest) >= EXACT
@@ -183,11 +180,11 @@ RULES: Mapping[str, Callable[[Prices], tuple[Bools, Bools]]] = {
 }
 
 
-def held(name: str, p: Prices) -> Bools:
-    """Whether the strategy is in the market after each bar. It starts out. A bar on which
-    it would both enter and stay, or neither, settles it whatever it held; one on which it
-    would only stay leaves it as it was; one on which it would only enter turns it over.
-    The first bar settles it out: no rule enters or stays before its indicators are full."""
+def held(name: str, p: Prices, overlay: Overlay = Overlay.NONE) -> Bools:
+    """Whether the strategy is in the market after each bar, under his stop if one is given.
+    Both enter and stay, or neither, settles it; only stay leaves it; only enter turns it over."""
+    if overlay is not Overlay.NONE:
+        return stopped(name, p, overlay)
     enter, stay = RULES[name](p)
     turns = np.cumsum(enter & ~stay)
     settled = np.maximum.accumulate(np.where(enter == stay, np.arange(len(enter)), 0))
@@ -203,10 +200,40 @@ def trades(in_market: Bools) -> list[tuple[int, int | None]]:
     return list(zip(buys, [*sells, *[None] * (len(buys) - len(sells))], strict=False))
 
 
+def _ratcheted(rule: tuple[Bools, Bools], p: Prices, cfg: Mapping[str, int | Decimal]) -> Bools:
+    """`held` under his ATR ratchet, in exact ten-thousandths of a last place: the ATR at the buy
+    to four places, half up (a tie it cannot call is refused); none before it is known."""
+    (enter, stay), size, k, step = rule, int(cfg["n"]), Fraction(cfg["k"]), Fraction(cfg["step"])
+    if not p.whole:
+        raise TooClose("prices too long for a range average to round exactly")
+    gone = np.maximum(p.high[1:], p.close[:-1]) - np.minimum(p.low[1:], p.close[:-1])
+    ticks, out = _wilder(gone, size) * 1e4 / p.place, []
+    holding, above, stride, level = False, Fraction(0), Fraction(0), Fraction(-(10**99))
+    for n, price in enumerate(p.close.tolist()):
+        close = int(price) * 10**4
+        if holding:
+            if stride > 0 and close >= above:
+                gain = (close - above) // stride + 1
+                above, level = above + gain * stride, level + gain * stride
+            holding = bool(stay[n]) and close > level
+        elif holding := bool(enter[n]):
+            level, stride = Fraction(-(10**99)), Fraction(0)
+            if n >= size:
+                tick = ticks[n - size]
+                if abs(tick % 1 - 0.5) < MARGIN * tick:
+                    raise TooClose("an ATR on the edge of its rounding")
+                atr = int(tick + 0.5) * p.place
+                level, above, stride = close - k * atr, close + step * atr, step * atr
+        out.append(holding)
+    return np.array(out, dtype=np.bool_)
+
+
 def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
     """`held` under his stop, from its one home: out at a close at or under its level (the buying
     close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
     kind, settings = STOP_BLOCKS[overlay]
+    if kind == "atr_ratchet":
+        return _ratcheted(RULES[name](p), p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()

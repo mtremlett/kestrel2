@@ -1,14 +1,12 @@
 """judge_walk - WALK-FORWARD: a strategy's setting is chosen on the days before each window alone,
 and the unseen windows become one daily book.
 
-A strategy is a function of the closes and one setting that says what it holds each day (as
-`judge_strategies.held`). For each window the setting is chosen on the days before the window's
-first day and nothing after it: each setting's book is made on those days and the one taken is the
-middle of the best stretch (a setting is scored by the worst of its own mean daily return and its
-two neighbours', so a lone peak, and a setting at either end of the list, never wins). The window's
-book is then made from the money the window before it ended with, and the windows joined are one
-daily book. Where there is one setting nothing is chosen, and the step says so. The mark, the
-answers and the pass or refusal are another card's."""
+A strategy is a function of the closes and one setting (as `judge_strategies.held`). For each
+window the setting is chosen on the days before it alone: the middle of the best stretch, a
+setting scored by the worst of its own mean daily return and its two neighbours', so a lone peak
+or an end of the list never wins. Each window's book starts from the money the one before ended
+with, and the windows joined are one daily book. With one setting nothing is chosen, and the step
+says so. The mark, the answers and the pass or refusal are another card's."""
 
 from __future__ import annotations
 

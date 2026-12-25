@@ -1,16 +1,14 @@
 """judge_parity - THE COMPARISON: one strategy's daily account made again in the desk's own engine
 (the pretend broker, the one cost model) and set beside the ladder's one daily book, day by day.
 
-The ladder's book says what shares it held each day; the desk's engine buys and sells exactly those,
-fills them at that day's close (the bars carry the close as their open), charges each fill its own
-cost model, rests a split's extra shares as shares given, and keeps a shut market's last close.
-It says whether the two accounts agree to the penny on every day, or the first day that differs,
-both figures, and how many days do. It mends neither account, and refuses nothing.
+The ladder's book says what shares it held each day; the desk's engine buys and sells exactly
+those at that day's close, charges each fill its cost model, rests a split's extra shares as
+shares given, and keeps a shut market's last close. It says whether the two accounts agree to the
+penny on every day, or the first day that differs, both figures, and how many days do. It mends
+neither account, and refuses nothing.
 
-Where the two differ in kind, the desk's rule is named here, never bent: the desk keeps its costs
-exact and publishes each leg's every charge to the penny, a half to the even penny, where the
-ladder rounds each part of each trade half up (`DeskCosts` takes the desk's, so trades agree);
-the ladder's own default costs are that schedule with each part rounded up, a shade dearer, so
+Where the two differ in kind, the desk's rule is named here, never bent: it publishes each leg's
+every charge to the penny, a half to the even penny, where the ladder rounds each part half up, so
 `DeskCosts` prices a trade by the desk's own sum. Pound lines, London, no stamp duty."""
 
 from __future__ import annotations
