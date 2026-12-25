@@ -277,8 +277,13 @@ MUTE = (
     r"\S+ \S+: the broker gave no bar to check against: "
     rf"Refused\(reason=['\"](?:{UNHEARD_BAR})['\"], holds_none=False\)"
 )
+#: A night red only by planted-fault counts risen against another night (T6, M9: told, never a halt)
+RISEN = r"(?:DOUBLED|NEW): [^;()]+ \((?:was \d+, now \d+|\d+), first world (?:\d+|None)\)"
+CALM = r"(?:(?!BROKEN:)[^\n])*"  #: told text round it names no break of the desk's own
+SIMCITY_RISEN = rf"SIMCITY RED, [-\d]+ [:\d]+ UTC\. {CALM}RED BY NAME: {RISEN}(; {RISEN})*\.{CALM}"
 NO_VERDICT = re.compile(
-    rf"RED: (SIMCITY DIED, [-\d]+ [:\d]+ UTC: ({MACHINE}): .*|{MUTE}(; {MUTE})*( at \S+)?)"
+    rf"RED: (SIMCITY DIED, [-\d]+ [:\d]+ UTC: ({MACHINE}): .*|{MUTE}(; {MUTE})*( at \S+)?"
+    rf"|{SIMCITY_RISEN})"
 )
 #: Told, a green verdict behind it: one newer than the pre-flight's halt ends it.
 HARMLESS = re.compile(
