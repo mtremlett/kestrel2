@@ -485,3 +485,19 @@ def test_the_shadow_desks_door_is_refused_by_name_both_ways_and_never_dials(
         with pytest.raises(paper.Shadowed, match="shadow"):
             ask(shadow)
     assert dialled == []
+
+
+def test_the_door_refuses_to_dial_inside_a_unit_test_and_opens_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A unit test that asks the one door to dial is refused by name; no socket is attempted."""
+    tried: list[object] = []
+
+    def record(*args: object) -> None:
+        tried.append(args)
+        raise ConnectionRefusedError("planted: nothing listens")
+
+    monkeypatch.setattr(socket.socket, "connect", record)
+    with pytest.raises(RuntimeError, match="unit tests never dial"):
+        paper.dial(lambda _wire, _send: None)
+    assert tried == []
