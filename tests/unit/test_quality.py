@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 import json
 import shutil
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -20,6 +22,7 @@ from desk.lines import LINES, POLLED_LINES, STUDIED
 from desk.quality_kinds import Finding, Kind
 from desk.spans import FIVE, Five, Timed
 from desk.store import Bar, Refused
+from desk.store_parts import ASTRAY
 
 SPY = next(line for line in LINES if line.symbol == "SPY")
 TODAY = date(2026, 11, 17)
@@ -47,6 +50,25 @@ def seeded(path: Path, planted: set[date]) -> Path:
     with bars.writing(path / bars.LIVE, bars.Source.IBKR) as held:
         held.days(SPY, [bar(d) for d in DAYS if d not in planted])
     return path / bars.LIVE
+
+
+def test_the_hourly_table_counts_each_databases_wrong_unit_days_and_names_the_first(
+    tmp_path: Path,
+) -> None:
+    """His 23 Dec: every price in either database checked, goal 0 unit faults, count told."""
+    clean = seeded(tmp_path / "clean", set())
+    pence = seeded(tmp_path / "pence", {DAYS[2]})
+    with closing(sqlite3.connect(pence.with_name(bars.HISTORY))) as held, held:
+        row = held.execute("SELECT * FROM bar WHERE at = ?", (DAYS[1].toordinal(),)).fetchone()
+        under = [str(Decimal(p) / 100) for p in row[4:8]]
+        held.execute(
+            "INSERT INTO bar VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (*row[:3], DAYS[2].toordinal(), *under, *row[8:]),
+        )
+    assert any(ASTRAY in said for said in quality.audit(pence, SPY, NOW))  # the store's own check
+    shown = quality.table({"live": pence}, [SPY], NOW)
+    assert "live wrong units: 1, the first SPY 2026-11-11" in shown
+    assert "live wrong units: 0" in quality.table({"live": clean}, [SPY], NOW)
 
 
 def test_planted_gaps_are_backfilled_and_the_line_is_green(tmp_path: Path) -> None:

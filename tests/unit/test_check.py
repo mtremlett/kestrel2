@@ -18,6 +18,12 @@ import pytest
 import check
 
 
+@pytest.fixture(autouse=True)
+def _own_turns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A builder's own check runs these tests: they never take a turn in the PC's shared folder."""
+    monkeypatch.delenv("KESTREL_CHECK_TURNS_IN", raising=False)
+
+
 def test_at_most_n_full_checks_run_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("KESTREL_CHECK_TURNS", "2")
     monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
@@ -33,6 +39,29 @@ def test_at_most_n_full_checks_run_at_once(tmp_path: Path, monkeypatch: pytest.M
         waiting.start()
         assert not third.wait(0.3), "a third check ran while two held both turns"
     assert third.wait(5), "the third check never got the turn that was freed"
+    waiting.join(5)
+
+
+def test_checks_with_data_folders_of_their_own_share_one_set_of_turns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """25 December: 28 sessions' data folders held 28 sets of turns, and four ships ran at once."""
+    monkeypatch.setenv("KESTREL_CHECK_TURNS", "1")
+    monkeypatch.setenv("KESTREL_CHECK_TURNS_IN", str(tmp_path / "shared"))
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path / "one"))
+    monkeypatch.setattr(check, "WAIT_SECONDS", 0.01)
+    second = threading.Event()
+
+    def another() -> None:
+        with check.turn():
+            second.set()
+
+    with check.turn():
+        monkeypatch.setenv("KESTREL2_DATA", str(tmp_path / "two"))
+        waiting = threading.Thread(target=another, daemon=True)
+        waiting.start()
+        assert not second.wait(0.3), "a second session's check ran beside the first"
+    assert second.wait(5), "the second check never got the turn that was freed"
     waiting.join(5)
 
 
