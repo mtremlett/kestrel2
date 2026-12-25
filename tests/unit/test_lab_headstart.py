@@ -7,7 +7,7 @@ from __future__ import annotations
 import sqlite3
 import zipfile
 from collections.abc import Iterable, Iterator, Mapping
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -488,3 +488,27 @@ def test_the_old_stores_missing_days_of_a_desk_line_enter_the_history_and_the_co
     headstart_days.main(old, path, [UK], headstart_matrix.trend)
     assert headstart_matrix.lacks(UK, old, path) == {"1h": 1, "15m": 0}  # the refusal stays
     assert bars.sources(path, UK, "1h") == {Source.DATABASE: 2}
+
+
+def test_an_old_stores_line_is_written_in_short_rounds_so_a_keeper_never_waits_out_its_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A line's old bars go in batches, the lock let go between them, kept as one write keeps."""
+    store = tmp_path / "bars.db"
+    with bars.writing(store) as round_:
+        round_.five(UK, [_at(0), _at(15), _at(20)])
+    rounds: list[Path] = []
+    real = bars.writing
+
+    @contextmanager
+    def counted(path: Path, source: Source = Source.ARCHIVE) -> Iterator[bars.Round]:
+        with real(path, source) as one:
+            rounds.append(path)
+            yield one
+
+    monkeypatch.setattr(bars, "writing", counted)
+    monkeypatch.setattr(headstart, "WRITE_BATCH", 2)
+    given = [_at(0), _at(5), _at(10), _at(15), _at(20), _at(25)]
+    got = headstart.adopt(store, Source.MATRICES, {UK: given}, {UK: [DAY]})
+    assert got == {UK: Adopted(3, 3, 0, ())}
+    assert len(rounds) >= len(given) // 2, f"{len(rounds)} write rounds for {len(given)} bars"
