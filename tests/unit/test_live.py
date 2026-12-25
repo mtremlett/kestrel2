@@ -89,7 +89,7 @@ def test_a_silent_line_keeps_its_ibkr_history_bar_and_a_down_farm_is_a_named_gap
 
     def history(line: Line, *_: Any) -> tuple[Five, ...]:
         asked.append(f"history {line.symbol}")
-        return (_bar(0, "250"),)
+        return _bar(0, "250"), _bar(5, "260")  # the last still forming
 
     ask = live.ibkr(
         tmp_path, lambda _s: None, silent, lambda *_, **__: {"BBB": PENCE, "AAA": PENCE}, history
@@ -314,7 +314,7 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
         seen.append(door.client)
         if line.symbol == "L07":
             raise ValueError("no market data")
-        return (_bar(0, "250"),)
+        return _bar(0, "250"), _bar(5, "260")  # the last still forming
 
     ask = live.ibkr(
         tmp_path,
@@ -327,3 +327,25 @@ def test_a_round_whose_every_line_answers_slowly_ends_within_one_wait_and_keeps_
     assert [ln.symbol for ln, a in got.items() if isinstance(a, Refused)] == ["L07"]
     assert sum(not isinstance(a, Refused) for a in got.values()) == 12
     assert set(seen) <= set(live.ROUND_CLIENTS) and len(set(seen)) == live.SIDE_BY_SIDE
+
+
+def test_a_late_feeds_forming_bar_is_never_kept_as_ended_by_the_clock_alone(
+    tmp_path: Path,
+) -> None:
+    given: list[Five] = []
+    ask = live.ibkr(
+        tmp_path,
+        lambda _s: None,
+        lambda *_: tuple(given),
+        lambda *_, **__: {"BBB": PENCE},
+    )
+
+    def at(hour: int, minute: int) -> datetime:
+        return NOW.replace(hour=hour, minute=minute)
+
+    given[:] = [Five(at(8, m), *(Decimal(250),) * 4, 5) for m in (45, 50, 55)]  # 15 min late
+    assert [b.start for b in ask(UK, at(9, 10))] == [at(8, 45), at(8, 50)]
+    given[:] = [Five(at(9, m), *(Decimal(250),) * 4, 5) for m in (0, 5, 10)]  # a timely feed
+    assert [b.start for b in ask(UK, at(9, 11))] == [at(9, 0), at(9, 5)]
+    given[:] = [Five(at(16, m), *(Decimal(250),) * 4, 5) for m in (20, 25, 30)]
+    assert [b.start for b in ask(UK, at(16, 35))] == [at(16, 20), at(16, 25)]  # not the auction
