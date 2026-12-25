@@ -207,8 +207,13 @@ def held(name: str, p: Prices, overlay: Overlay = Overlay.NONE) -> Bools:
     """Whether the strategy is in the market after each bar, under his stop if one is given.
     Both enter and stay, or neither, settles it; only stay leaves it; only enter turns it over."""
     if overlay is not Overlay.NONE:
-        return stopped(name, p, overlay)
-    enter, stay = _rule(name, p)
+        return stopped(_rule(name, p), p, overlay)
+    return follow(*_rule(name, p))
+
+
+def follow(enter: Bools, stay: Bools) -> Bools:
+    """Whether a rule saying, after each bar, whether it would enter if out and stay if in, is
+    in the market after each bar."""
     turns = np.cumsum(enter & ~stay)
     settled = np.maximum.accumulate(np.where(enter == stay, np.arange(len(enter)), 0))
     was: Bools = enter[settled]  #: what the last settling bar left it
@@ -251,19 +256,20 @@ def _ratcheted(rule: tuple[Bools, Bools], p: Prices, cfg: Mapping[str, int | Dec
     return np.array(out, dtype=np.bool_)
 
 
-def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
-    """`held` under his stop, from its one home: out at a close at or under its level (the buying
-    close, or the lowest low of his bars before, raised as it rises, less his per cent)."""
+def stopped(rule: tuple[Bools, Bools], p: Prices, overlay: Overlay) -> Bools:
+    """A rule's `follow` under his stop, from its one home: out at a close at or under its level
+    (the buying close, or the lowest low of his bars before, raised as it rises, less his
+    per cent)."""
     kind, settings = STOP_BLOCKS[overlay]
     if kind == "atr_ratchet":
-        return _ratcheted(_rule(name, p), p, settings)
+        return _ratcheted(rule, p, settings)
     if kind not in ("fixed_stop", "support_trail"):
         raise TooClose(f"{kind} is walked only by the desk's own engine")
     top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
     trail, size = kind == "support_trail", int(settings.get("n", 1))
     floors = np.zeros(len(p.low))
     floors[size:] = _windows(p.low, size)[:-1].min(axis=1)  #: the lowest low of the bars before
-    (enter, stay), out, holding, level, sides = _rule(name, p), [], False, 0.0, []
+    (enter, stay), out, holding, level, sides = rule, [], False, 0.0, []
     for n, close in enumerate(p.close.tolist()):
         if not holding:
             holding, level = bool(enter[n]), 0.0 if trail else close
