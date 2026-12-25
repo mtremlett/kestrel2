@@ -626,3 +626,19 @@ def test_every_minute_of_london_hours_asks_london_lines_never_a_turn_on_a_shut_m
     for minute in range(4):
         now = start + timedelta(minutes=minute)
         assert sorted(asked.get(now, [])) == ["ISF", "VUSA"], (now, asked)
+
+
+def test_after_the_us_close_the_days_kept_minutes_are_still_read_for_folding(
+    tmp_path: Path,
+) -> None:
+    hot, line = tmp_path / keeper.HOT, Line("SPY", "US", "USD", 1)
+    during = datetime(2026, 12, 22, 20, 50, tzinfo=UTC)
+    price = Decimal(500)
+
+    def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
+        bars.timed(hot, one, "1m", when - timedelta(hours=1), when)
+        return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 100),)
+
+    keeper_live.minute_round(hot, (line,), during, ask)
+    later = datetime(2026, 12, 22, 23, 0, tzinfo=UTC)
+    assert len(keeper_live.streamed(hot, line, later)) == 1

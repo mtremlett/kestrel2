@@ -25,9 +25,7 @@ RECENT = timedelta(days=7)  #: how far back a five-minute round asks: the week k
 Ask = Callable[[Line, datetime], tuple[Five, ...]]
 Bars = TypeVar("Bars", Five, Timed)  #: what a line's request answers with
 MINUTES = live.MINUTES  #: the span of the live keeper's bars: the one-minute bars
-PER_RUN = (
-    2  #: lines asked each minute: twenty lines, each once in ten minutes, inside IBKR's pacing
-)
+PER_RUN = 2  #: lines asked each minute: twenty lines, each once in ten, inside IBKR's pacing
 MINUTE_ROUND_SECONDS = (
     45.0  #: how long the one-minute round waits for answers: inside the job's 55 s
 )
@@ -68,13 +66,14 @@ def recent(line: Line, now: datetime) -> tuple[Five, ...]:
     return archive.fetch_five(line, now, RECENT)
 
 
-def streamed(hot: Path, line: Line, now: datetime, settled: timedelta) -> tuple[Timed, ...]:
-    """A US line's streamed one-minute bars of today's session, to now or `settled` after close."""
-    opened = venues.open_at("US", now) or venues.open_at("US", now - settled)
-    if line.venue != "US" or opened is None:
+def streamed(hot: Path, line: Line, now: datetime) -> tuple[Timed, ...]:
+    """A US line's streamed one-minute bars of today's session, kept readable after the close."""
+    day = now.astimezone(UTC).date()
+    held = venues.hours("US", day) if venues.sessions("US", day, day) else None
+    if line.venue != "US" or held is None or now < held.open:
         return ()
     try:
-        return bars.timed(hot, line, MINUTES, opened.open, now)
+        return bars.timed(hot, line, MINUTES, held.open, now)
     except (FileNotFoundError, LookupError):  # the store has never held a minute of this line
         return ()
 
@@ -129,14 +128,13 @@ def round_(
     now: datetime,
     ask: Ask,
     back: Ask,
-    settled: timedelta,
     wait: Wait = wall,
 ) -> tuple[str, bool]:
     """A venue's five-minute round into the fast store, in words, and whether it was a miss. A
     line with streamed minutes today is folded from them; a US line in session with none is
     refused by name; any other is asked of the history."""
     ordered = sorted(mine, key=lambda line: line != YARDSTICK)
-    held = {line: streamed(hot, line, now, settled) for line in ordered}
+    held = {line: streamed(hot, line, now) for line in ordered}
     made: dict[Line, tuple[Five, ...]] = {
         line: fives for line in ordered if (fives := folded(line, held[line]))
     }
@@ -187,7 +185,7 @@ def rounds(
     for venue in sorted({line.venue for line in lines}):
         if venues.open_at(venue, now) or venues.open_at(venue, now - settled):
             mine = [ln for ln in lines if ln.venue == venue]
-            told.append(round_(hot, mine, now, ask, back, settled, wait))
+            told.append(round_(hot, mine, now, ask, back, wait))
     return told
 
 
