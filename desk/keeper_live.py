@@ -192,9 +192,11 @@ def rounds(
 
 
 def due(lines: Sequence[Line], now: datetime) -> tuple[Line, ...]:
-    """The lines asked this minute: the next PER_RUN of the rota, which turns once a minute."""
+    """The lines asked this minute: the next PER_RUN of the rota of lines whose market is open,
+    which turns once a minute (no turn is spent on a shut market)."""
+    open_ = [ln for ln in lines if venues.open_at(ln.venue, now)]
     slot = int(now.timestamp()) // 60
-    return tuple(lines[(slot * PER_RUN + k) % len(lines)] for k in range(PER_RUN))
+    return tuple(open_[(slot * PER_RUN + k) % len(open_)] for k in range(min(PER_RUN, len(open_))))
 
 
 def _answered(
