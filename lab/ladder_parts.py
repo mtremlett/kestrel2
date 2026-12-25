@@ -206,11 +206,25 @@ def _made(
         owed = [figure for figure in reproduce.FIGURES if figure.strategy == rule]
         behind[rule] = tuple(
             reproduce.reproduce(
-                f, bars(f.line), bars(f.warm) if f.warm else (), bars(f.cash) if f.cash else ()
+                f,
+                (_traded(f, bars) if f.traded else bars)(f.line),
+                bars(f.warm) if f.warm else (),
+                bars(f.cash) if f.cash else (),
             )
             for f in owed
         )
     return behind[rule]
+
+
+def _traded(figure: reproduce.Figure, bars: Bars) -> Bars:
+    """The door a figure its author counted on prices as traded is made from: the history's
+    own, never another series; a door holding none has not its bars: refused by name, a wait."""
+    from lab import history_bars  #: it reads `ladder`, which reads this: the one cycle, met late
+
+    if not isinstance(bars, history_bars.Daily):
+        said = f"{figure.strategy}: {figure.line.symbol}: no bars are held as traded"
+        raise keeper.Stale(f"{said}; its author counted prices as traded; none here")
+    return bars.traded
 
 
 def _declared(
