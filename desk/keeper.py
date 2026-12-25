@@ -394,8 +394,10 @@ def _weathered(home: Path) -> tuple[str, bool]:
         bars.daily(home / HOT, index)
     except LookupError:
         return f"weather: no {weather.INDEX} daily bars held, none recorded", False
-    if weather.main(home):
-        return "weather: the command failed, the market weather was not recorded", True
+    try:
+        weather.main(home)
+    except (ValueError, KeyError, OSError) as why:  # told as a miss: the roll's copying stands
+        return f"weather: the command failed, nothing recorded: {why!r}", True
     return "weather: recorded the market weather of every day not yet held", False
 
 
