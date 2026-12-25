@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import random
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
@@ -271,10 +272,22 @@ def _plain(life: _Life, on: date) -> None:
     life.live(on)
 
 
+def eventful(rng: random.Random, left: int, owed: int) -> bool:
+    """A fit morning has a scenario: the one-in-EVENTFUL draw, always made; forced when no
+    more sessions are left than scenarios owed."""
+    return rng.randrange(EVENTFUL) == 0 or left <= owed
+
+
+def _sessions(life: _Life) -> Iterable[tuple[int, date]]:
+    """The days the life lives, in order, each with how many sessions are left, itself counted."""
+    days = sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began})
+    return zip(range(len(days), 0, -1), days, strict=True)
+
+
 def _live(life: _Life) -> None:
     """The life, day by day, and its reckoning; on one in EVENTFUL mornings, a thing is done."""
     census, pretend, todo = life.census, life.pretend, list[Event]()
-    for on in sorted({b.day for bs in life.market.values() for b in bs if b.day > life.began}):
+    for left, on in _sessions(life):
         census.now(DAY)
         morning(life, on)
         fit = life.records and not life.records[-1].mismatches and pretend.stops()
@@ -284,7 +297,7 @@ def _live(life: _Life) -> None:
             life.done.add(STOPS)
             census.now(DAY)
         weekend = life.planted and THROUGH not in life.done  #: the break waits for no draw
-        if fit and (weekend or life.rng.randrange(EVENTFUL) == 0):
+        if fit and (weekend or eventful(life.rng, left, len(todo) or len(EVENTS))):
             todo = todo or life.rng.sample(EVENTS, len(EVENTS))
             scenario, happen = (THROUGH, _through) if weekend else todo.pop()
             census.now(scenario)
