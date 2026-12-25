@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import cast
+from typing import Protocol, cast
 
 from desk import bars as hot_bars
 from desk import book, day, keeper, listing, order_times, paper, venues
@@ -44,7 +44,13 @@ NO_FILL, NO_FILL_UNTRIED = "no fill", "not tried: no fill"  #: a buy left unfill
 FIRST, SALE = "a market buy at the open, its stop resting", "a sale, the stop cancelled first"
 ZOO, MOVED = "a zoo buy under its stop", "its stop moved, then the share sold"
 UNFILLED_LIMIT = "a limit that cannot fill, cancelled and seen gone"  #: a seed's own step
-NEEDS = {SALE: FIRST, MOVED: ZOO, TRIGGER: BOUGHT}  #: each step, and the buy whose fill it needs
+RESTORED = "a stop gone missing, put back by the desk's own recovery"
+NEEDS = {
+    RESTORED: FIRST,
+    SALE: FIRST,
+    MOVED: ZOO,
+    TRIGGER: BOUGHT,
+}  #: each step, and the buy whose fill it needs
 ROOM = Settings(CAPITAL)  #: the desk's one capital sizes the orders, as on its own day
 NOT_SIZED = (Decimal(1), Decimal(1))  #: the gate refuses before a price is used
 Fall = Callable[[Order], str | None]  #: the market made to reach a buy's stop: what it found
@@ -54,7 +60,7 @@ BARE = "STAND UNDER NO STOP"
 PUT_BACK = "nothing to put back"  #: what the last step answers when it found the account as it was
 
 #: the refusal, then each buy and the step that needs its fill
-DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 2, 2, 3, 3)
+DEFAULT_DRAW: tuple[int, ...] = (0, 1, 1, 1, 2, 2, 3, 3)
 
 
 @dataclass(frozen=True)
@@ -83,6 +89,13 @@ class Side:
     check: Callable[[], Sequence[str] | None]  #: the day's check, run now: what it names
     fall: Fall
     out: frozenset[str] = frozenset()  #: lines sat out: a leftover whose sale went unfilled
+
+
+class Recovering(Restopping, Protocol):
+    """A broker that rests a lost stop again, as the desk's own recovery does."""
+
+    def put_stop_back(self, symbol: str, level: Decimal, zoo: bool = False, *, ref: str) -> None:
+        """Rest the side's stop again at level, under ref, for the shares it holds with none."""
 
 
 class Unsettled(Exception):
@@ -400,6 +413,7 @@ def _draw(rng: random.Random) -> tuple[tuple[int, ...], int]:
     slots = [0, 1, 1, 2, 2]
     rng.shuffle(slots)
     moves = rng.choice((1, 2))
+    slots.insert(slots.index(1) + 1, 1)  #: the first buy's stop is lost and put back (RESTORED)
     if rng.random() < 0.5:  #: half the seeds also send a limit that cannot fill (slot 4)
         slots.insert(rng.randrange(len(slots) + 1), 4)
     return (*slots, 3, 3), moves
@@ -488,6 +502,32 @@ def _restop(side: Side, run: Plan) -> str:
     return f"stop moved to {level}; {_send(side, run.zoo_sale)}"
 
 
+def _restored(side: Side, run: Plan) -> str:
+    """THE STOP GONE MISSING: the first buy's stop is cancelled behind the desk's back, the desk's
+    own recovery rests it again at the level its book kept, and the same side rests it; else an
+    error."""
+    symbol, broker = run.first.line.symbol, cast(Restopping, side.broker)
+    lost = f"{run.first.order_id}-stop"
+    if (level := book.levels(side.root).get(lost)) is None:
+        raise ValueError(f"{run.first.order_id}: the book kept no level for its stop")
+
+    def rests() -> bool:
+        return symbol in dict(broker.sides()[0])
+
+    if not rests():
+        raise ValueError(f"{run.first.order_id}: no stop rests on {symbol} to be lost")
+    broker.cancel_stop(symbol)
+    if rests():
+        raise ValueError(f"{run.first.order_id}: the stop on {symbol} rests after its cancel")
+    if isinstance(broker, Pretend):  #: its stop keeps no name to be put back under
+        broker.put_stop_back(symbol, level)
+    else:
+        cast(Recovering, broker).put_stop_back(symbol, level, ref=lost)
+    if not rests():
+        raise ValueError(f"{run.first.order_id}: the stop on {symbol} was not put back")
+    return f"stop cancelled, put back at {level}"
+
+
 def _limit(side: Side, run: Plan) -> str:
     """THE LIMIT THAT CANNOT FILL: sent, it rests; cancelled, it is gone; else an error."""
     o = cast(Order, run.rest)
@@ -551,7 +591,11 @@ def _steps(run: Plan) -> tuple[tuple[str, Callable[[Side], str | None]], ...]:
     """The run's steps, each with its name: what it answers, or nothing beyond having been done."""
     chains = (
         [("a refusal", lambda side: _gate(side, run))],
-        [(FIRST, lambda side: _send(side, run.first)), (SALE, lambda side: _send(side, run.sale))],
+        [
+            (FIRST, lambda side: _send(side, run.first)),
+            (RESTORED, lambda side: _restored(side, run)),
+            (SALE, lambda side: _send(side, run.sale)),
+        ],
         [(ZOO, lambda side: _send(side, run.zoo)), (MOVED, lambda side: _restop(side, run))],
         [
             (BOUGHT, lambda side: _send(side, run.second)),
@@ -590,7 +634,7 @@ def live(
     the step that needs its fill is not tried: no fill is the broker's, never a failure."""
     steps, failed, empty, skipped = _steps(run), list[str](), set(unfilled), list[str]()
     buys = {FIRST: run.first, ZOO: run.zoo, BOUGHT: run.second}
-    ids = {**buys, SALE: run.sale, MOVED: run.zoo_sale, TRIGGER: run.second}
+    ids = {**buys, RESTORED: run.first, SALE: run.sale, MOVED: run.zoo_sale, TRIGGER: run.second}
     for name, act in steps:
         since, said = len(book.fills(side.root)), UNTRIED
         try:

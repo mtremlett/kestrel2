@@ -1,18 +1,14 @@
 """grid - THE FAST GRID ENGINE: each of the five strategies' position after every bar of a
-line, worked out on whole arrays at once, for the ladder's many cells.
+line, worked out on whole arrays at once, for the ladder's many cells; kept only while a parity
+test shows it holds what the desk (`desk/strategy.py`) holds after every bar (canon B2).
 
-It is a second implementation of the desk's rules (`desk/strategy.py`), so it is kept only
-while a parity test shows it holds what the desk holds after every bar (canon B2). The desk
-works in exact decimals; this works in floating point, which is fast and not exact. So it
-never guesses. Prices are turned into whole numbers of the line's last decimal place; sums
-of those are exact while they stay under 2**53, and a tie there is a true tie. Anything else
-is trusted only when its two sides differ by a wide margin of the prices they were worked
-out from, and a comparison closer than that is refused with `TooClose`: the desk's own
-engine must decide that cell.
+The desk works in exact decimals; this in floating point, so it never guesses. Prices become
+whole numbers of the line's last decimal place, whose sums are exact under 2**53, where a tie
+is a true tie. Anything else is trusted only when its two sides differ by a wide margin of the
+prices behind them; a closer comparison is refused with `TooClose`, for the desk's own engine.
 
-Each rule gives two answers for every bar: would it enter if out, would it stay if in.
-None of the five's indicators depends on its position, so both are worked out for every
-bar at once and the position follows from them.
+Each rule says for every bar whether it would enter if out and stay if in; none of the five's
+indicators depends on its position, so both are worked out at once and the position follows.
 """
 
 from __future__ import annotations
@@ -20,12 +16,14 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from desk.store import Bar
+from lab.presets import STOP_BLOCKS, Overlay
 
 Floats = NDArray[np.float64]
 Bools = NDArray[np.bool_]
@@ -207,3 +205,22 @@ def held(name: str, p: Prices) -> Bools:
     was: Bools = enter[settled]  #: what the last settling bar left it
     turned: Bools = (turns - turns[settled]) % 2 == 1
     return was ^ turned
+
+
+def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
+    """`held` under his stop, read from its one home: out at the first close at or under the
+    buying close less his per cent, back in only when the rule would enter again."""
+    kind, settings = STOP_BLOCKS[overlay]
+    if kind != "fixed_stop":
+        raise TooClose(f"{kind} is walked only by the desk's own engine")
+    top, base = (1 - Decimal(settings["pct"]) / 100).as_integer_ratio()
+    (enter, stay), out, holding, bought, sides = RULES[name](p), [], False, 0.0, []
+    for n, close in enumerate(p.close.tolist()):
+        if not holding:
+            holding, bought = bool(enter[n]), close
+        elif holding := bool(stay[n]):
+            sides.append((base * close - top * bought, base * close + top * bought))
+            holding = sides[-1][0] > 0
+        out.append(holding)
+    _sure(p, (m := np.array(sides).reshape(-1, 2))[:, 0], m[:, 1], base * p.largest.max(initial=0))
+    return np.array(out, dtype=np.bool_)

@@ -2,40 +2,35 @@
 cell kept by the versions of the code and the bars that made it, so a second pass runs only
 what a change has touched.
 
-A setting is a strategy the desk's engine can make (`strategy.STRATEGIES`): the grid is
-trusted only where it matches that engine, so the pass runs whatever is registered there, the
-published five today, and a setting added there is swept with no change here.
+A setting is a strategy the desk's engine makes (`strategy.STRATEGIES`), where alone the grid
+is trusted, so a setting registered there (the published five today) is swept with no change here.
 
-Each strategy is judged on its own declared universe (`Rule.declared.universe`, LAD-01): the
-pass runs a strategy on the lines it declares, and `declared` lists them, then his held lines
-(`universe.WATCHLIST`), each run by every daily rule of the book (`rulebook.held_cells`), its
-trial entered in the folder's register (`TRIALS`) before any cell of the pass runs (B6). The
-everything-on-everything grid (`--transfer`: every strategy on every ticker of the research
-list, or of the store with `--held`) is a transfer study, never a verdict: it asks whether an
-idea carries over, and no cell of it is judged on a line its strategy did not declare.
+Each strategy is judged on its own declared universe (`Rule.declared.universe`, LAD-01): its
+lines (`declared`), then his held lines (`universe.WATCHLIST`), each run by every daily rule of
+the book (`rulebook.held_cells`), its trial entered in the folder's register (`TRIALS`) before
+any cell of the pass runs (B6). The everything-on-everything grid (`--transfer`: every strategy
+on every ticker of the research list, or the store's with `--held`) is a transfer study, never
+a verdict (does an idea carry over?): no cell of it is judged on a line its strategy did not.
 
-The unit handed to the auto-tune (`lab/tune.py`) is a ticker, not a cell: a worker reads one
-ticker's bars once, runs every strategy on them and lets them go, so no worker ever holds the
-universe. The bars are read as research reads them (`universe.read`), from the history database
-alone: a ticker the store has parked for trading is studied too, on its longest run at one
-scale of price.
+The auto-tune's unit (`lab/tune.py`) is a ticker, not a cell: a worker reads one ticker's bars
+once, runs every strategy on them and lets them go, so none holds the universe. Bars are read
+as research reads them (`universe.read`), from the history database alone: a ticker the store
+has parked for trading is studied too, on its longest run at one scale of price.
 
-Each ticker has a journal of its own, in its venue's folder since one symbol can be two
-companies, written by the batch service: one worker at a time holds a ticker, so one process
-at a time works on a journal. A cell that fails is recorded with its error and tried again
-on the next pass. A ticker whose worker dies is named, and its cells are counted as undone.
-One pass at a time works on a folder of journals: a pass holds the folder's lock, which the
-system lets go if the pass dies, and a second pass on it is refused.
+Each ticker has its own journal, in its venue's folder (one symbol can be two companies),
+written by the batch service, one worker and so one process at a time. A failed cell is
+recorded with its error and tried again next pass; a ticker whose worker dies is named, its
+cells counted undone. One pass at a time holds a folder's lock, which the system lets go if
+the pass dies; a second pass on it is refused.
 
 The week (`python -m lab.sweep STORE KEPT DATA --days 7`) is pass after pass, one starting
 each hour until one has ended that many days after the first began, each over the declared
-universe from the archive's first day to that day, and each in a process of its own, so a pass
-runs the code on disk that hour and a pass that dies costs the week only itself. Every pass
-is one line of `week.jsonl` in the data folder, its count or the error that ended it, and
-`unbroken` reads from that log how long the grid has run without stopping: seven days of it
-is the proof. A pass that failed, or held no cell at its end, or started more than a pause
-after the one before it ended, is where a run stops. A pass still running at LIMIT is ended,
-its workers with it, and logged as failed: a pass that hangs costs the week only itself too.
+universe from the archive's first day to that day, in a process of its own: a pass runs that
+hour's code on disk and one that dies costs the week only itself. Every pass is one line of
+`week.jsonl` in the data folder, its count or the error that ended it; `unbroken` reads there
+how long the grid has run unstopped, and seven days is the proof. A run stops at a pass that
+failed, held no cell at its end, or started over a pause after the last ended. A pass still
+running at LIMIT is ended with its workers and logged failed, a hang costing only itself.
 """
 
 from __future__ import annotations

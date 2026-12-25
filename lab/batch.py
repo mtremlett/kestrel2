@@ -3,19 +3,17 @@ finishes, so a bad cell is recorded and the rest carry on, and a restart takes u
 last run stopped. A result is kept by its key, the code and every bar it read, so a cell is
 run again only when one of them has changed.
 
-The journal holds one JSON line per finished cell, appended and forced to disk before the
-next cell starts, its line named by symbol and venue, since one symbol can be two companies.
-A line a stop cut short is a cell that never finished: it is cut off and
-the cell run again. A cell's bars are read on every run, to find its key; only a record
-under that key counts as done, so one under other code or other bars does not. A failed
-cell is run again, as what failed it may lie outside that code or in data since mended. An
-outcome is written only where it differs from the cell's last line, so the last line of a
-cell is always its outcome now: a cell that fails the same way every pass of a week does not
-grow its journal, and one whose record is found again after a failure has it written again.
-A run is refused when the
-code on disk is no longer the code the process loaded, since its records would claim code it
-is not running: each batch runs in a fresh process, and one process at a time works on a
-journal.
+The journal holds one JSON line per finished cell, appended and forced to disk before the next
+cell starts, its line named by symbol and venue, since one symbol can be two companies. A line a
+stop cut short is a cell that never finished: it is cut off and the cell run again. A cell's
+bars are read on every run, to find its key; only a record under that key counts as done, so one
+under other code or other bars does not. A failed cell is run again, as what failed it may lie
+outside that code or in data since mended. An outcome is written only where it differs from the
+cell's last line, so the last line of a cell is always its outcome now: a cell that fails the
+same way every pass of a week does not grow its journal, and one whose record is found again
+after a failure has it written again. A run is refused when the code on disk is no longer the
+code the process loaded, since its records would claim code it is not running: each batch runs
+in a fresh process, and one process at a time works on a journal.
 """
 
 from __future__ import annotations
