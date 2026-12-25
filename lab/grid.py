@@ -428,7 +428,7 @@ def rsi_trend_50(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools,
 def _beyond(p: Prices, n: int, level: Decimal, under: bool) -> Bools:
     """After each bar, whether the close stands further from its `n`-bar average, on the side
     given, than `level` standard deviations: n d^2 over level^2 times the squares about the sum,
-    cross-multiplied whole, and the sign of every comparison trusted or refused."""
+    cross-multiplied whole, each sign trusted or refused against the rounding of the sums."""
     window = _windows(p.close, n)
     close, total = window[:, -1], window.sum(axis=1)
     pull = total - n * close  #: n times how far the close is under the average
@@ -437,7 +437,8 @@ def _beyond(p: Prices, n: int, level: Decimal, under: bool) -> Bools:
     top, bottom = (level * level).as_integer_ratio()
     left = bottom * n * pull * pull
     right = top * ((n * window - total[:, None]) ** 2).sum(axis=1)
-    far = _sure(p, left - right, left + right, np.maximum(left, right)) > 0
+    reach = total * (np.sqrt(bottom * n * left) + np.sqrt(top * n * right))  #: the sums' error
+    far = _sure(p, left - right, reach, np.maximum(left, right)) > 0
     return _late(n - 1, sure & far, len(p.close))
 
 
