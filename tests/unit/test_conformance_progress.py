@@ -177,7 +177,7 @@ def test_london_runs_on_a_us_holiday_the_refusal_sends_nothing_so_no_calendar_ga
         lambda *_: lambda _o: broker.open(thanksgiving.date() + timedelta(1)),
     )
     assert _run(tmp_path, thanksgiving, "london") == 0
-    assert "8 of 8 steps done on VUAG" in capsys.readouterr().out
+    assert "9 of 9 steps done on VUAG" in capsys.readouterr().out
 
 
 def test_a_failed_step_whose_last_step_had_nothing_to_put_back_says_the_account_is_as_found(

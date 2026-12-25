@@ -133,3 +133,19 @@ def test_a_stops_move_counts_the_other_sides_cover_through_paper_covered(
     _paper().restop("IITU", Decimal("33"))
     assert asked == [paper.ZOO_CLIENT]  #: the other side's cover is asked of paper.covered
     assert _msg(AT_STOP | {20: "3300.00", 1: "41", 17: "6"}) in sent  #: 26 held less 20
+
+
+def test_a_lost_stop_is_put_back_under_its_buys_own_name_and_one_resting_is_never_doubled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _gateway(monkeypatch, BARE, RESTS)
+    _paper().put_stop_back("IITU", Decimal("36.007"), ref=f"{ID}-stop")
+    assert [m for m in sent if m != ACCOUNT] == [_msg(AT_STOP)]  #: one stop, its ref the buy's
+    old = _account([HELD], *_order("7", "SELL STP 3600.0", f"{ID}-stop", "PreSubmitted"))
+    sent = _gateway(monkeypatch, old)
+    with pytest.raises(ValueError, match="1 stops"):
+        _paper().put_stop_back("IITU", Decimal("36"), ref=f"{ID}-stop")
+    assert sent == [ACCOUNT]
+    sent = _gateway(monkeypatch, EMPTY)
+    with pytest.raises(ValueError, match="0 stops and 0 shares"):
+        _paper().put_stop_back("IITU", Decimal("36"), ref=f"{ID}-stop")
