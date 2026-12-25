@@ -217,5 +217,5 @@ def test_a_figure_counted_on_prices_as_traded_is_made_from_them_at_every_cell(
     assert asked == ["traded"]
     assert made == reproduce.reproduce(faber, months)
     assert made != reproduce.reproduce(faber, added)
-    with pytest.raises(keeper.Stale, match="faber_tactical: its author counted prices as"):
+    with pytest.raises(keeper.Stale, match="faber_tactical: SPXTR: no bars are held as traded"):
         ladder_parts._made("faber_tactical", {}, lambda _line: added)
