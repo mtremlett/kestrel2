@@ -5,7 +5,8 @@ test shows it holds what the desk (`desk/strategy.py`) holds after every bar (ca
 The desk works in exact decimals; this in floating point, so it never guesses. Prices become
 whole numbers of the line's last decimal place, exact under 2**53; anything else is trusted only
 by a wide margin, a closer comparison refused with `TooClose` for the desk's own engine. Each rule
-says for every bar whether it would enter if out and stay if in; the position follows.
+says for every bar whether it would enter if out and stay if in; the position follows. His
+exponential-average families answer the same, for many settings at once (settings by bars).
 """
 
 from __future__ import annotations
@@ -274,3 +275,143 @@ def stopped(name: str, p: Prices, overlay: Overlay) -> Bools:
         out.append(holding)
     _sure(p, (m := np.array(sides).reshape(-1, 2))[:, 0], m[:, 1], base * p.largest.max(initial=0))
     return np.array(out, dtype=np.bool_)
+
+
+# His three exponential-average families (RB-824), many settings at once (rows) by every
+# bar (columns), as the lab's rows `ema_cross`, `triple_ema_stack` and
+# `price_vs_ema_vs_time` decide a bar at a time. An average is seeded, as the desk's is,
+# with the plain mean of its first closes, so no bar before a setting's look-back trades.
+
+
+def _averages(close: Floats, lengths: Sequence[int]) -> dict[int, Floats]:
+    """Each length's exponential average of the closes after every bar, NaN until seeded."""
+    sizes = np.array(sorted(set(lengths)), dtype=np.float64)
+    sums, weight = np.cumsum(close), 2 / (sizes + 1)
+    table = np.full((len(sizes), len(close)), np.nan)
+    value = np.full(len(sizes), np.nan)
+    for bar, price in enumerate(close.tolist()):
+        value = np.where(sizes == bar + 1, sums[bar] / sizes, value + (price - value) * weight)
+        table[:, bar] = value
+    return dict(zip((int(size) for size in sizes), table, strict=True))
+
+
+def _gap(higher: Floats, lower: Floats) -> Floats:
+    """How far the first is over the second, once its sign is trusted wherever both are known."""
+    gap = higher - lower
+    if (np.abs(gap) < MARGIN * (np.abs(higher) + np.abs(lower))).any():
+        raise TooClose("two averages too close for floating point to call")
+    return gap
+
+
+def ema_cross(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter on the bar the `fast` average crosses over the `slow`, having been at or under it
+    the bar before; stay until the bar it crosses under, having been at or over it."""
+    ema = _averages(p.close, [n for setting in settings for n in setting])
+    gaps = np.array([_gap(ema[fast], ema[slow]) for fast, slow in settings])
+    gaps = gaps.reshape(len(settings), len(p.close))
+    before = np.c_[np.full(len(settings), np.nan), gaps[:, :-1]]
+    return (before <= 0) & (gaps > 0), ~((before >= 0) & (gaps < 0))
+
+
+def triple_ema_stack(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter, and stay, while the `a` average is over the `b` and that over the `c`."""
+    ema = _averages(p.close, [n for setting in settings for n in setting])
+    stacked = np.array(
+        [(_gap(ema[a], ema[b]) > 0) & (_gap(ema[b], ema[c]) > 0) for a, b, c in settings]
+    ).reshape(len(settings), len(p.close))
+    seeded = np.array([~np.isnan(ema[max(s)]) for s in settings]).reshape(stacked.shape)
+    return stacked, stacked | ~seeded
+
+
+def price_vs_ema_vs_time(p: Prices, settings: Sequence[tuple[int, ...]]) -> tuple[Bools, Bools]:
+    """Enter on a close over its `n` average; stay until a close under it."""
+    ema = _averages(p.close, [n for (n,) in settings])
+    gaps = np.array([_gap(p.close, ema[n]) for (n,) in settings])
+    gaps = gaps.reshape(len(settings), len(p.close))
+    return gaps > 0, ~(gaps < 0)
+
+
+# His three channel breakout families (`lab/catalogue.toml`): DONCHIAN_BREAKOUT,
+# KELTNER_BREAKOUT and BB_SQUEEZE_BREAKOUT, each for a block of settings at once, as the
+# lab's slow rule for the row holds (`lab.spec.SpecRule`). Their averages and bands are
+# floating point, so a comparison is trusted only by the wide margin, else `TooClose`.
+
+#: A setting of a channel family, in its catalogue row's order: see each family.
+Setting = tuple[int | Decimal, ...]
+
+
+def _side(p: Prices, line: Floats) -> Floats:
+    """How far each close is over the line, its sign trusted; not a number where it is not."""
+    return _sure(p, p.close - line, np.abs(p.close) + np.abs(line), np.inf)
+
+
+def _true_range(p: Prices, days: int) -> Floats:
+    """Wilder's `days`-bar average of the true range from its first full bar; before it, not a
+    number."""
+    high, low, close = p.high, p.low, p.close
+    spread = high - low
+    spread[1:] = np.maximum(spread[1:], np.abs(high[1:] - close[:-1]))
+    spread[1:] = np.maximum(spread[1:], np.abs(low[1:] - close[:-1]))
+    out = np.full(len(close), np.nan)
+    out[days - 1 :] = _wilder(spread, days)
+    return out
+
+
+def _donchian(p: Prices, n_hi: int, n_lo: int, n: int) -> tuple[Bools, Bools]:
+    """A close over the `n_hi` highs before, over its `n`-bar exponential average; out on a close
+    under the `n_lo` lows before or under the average."""
+    total, edge = len(p.close), _side(p, _averages(p.close, [n])[n])
+    top = _windows(p.high, n_hi).max(axis=1)[:-1]
+    floor = _windows(p.low, n_lo).min(axis=1)[:-1]
+    enter = _late(n_hi, p.close[n_hi:] > top, total) & (edge > 0)
+    leave = _late(n_lo, p.close[n_lo:] < floor, total) | (edge < 0)
+    return enter, ~leave
+
+
+def _keltner(p: Prices, n: int, days: int, mult: Decimal) -> tuple[Bools, Bools]:
+    """A close over the `n`-bar exponential average plus `mult` of the `days`-bar average true
+    range; out on a close under the average."""
+    average = _averages(p.close, [n])[n]
+    enter = _side(p, average + float(mult) * _true_range(p, days)) > 0
+    return enter, ~(_side(p, average) < 0)
+
+
+def _squeeze(p: Prices, n: int, look: int, k: Decimal) -> tuple[Bools, Bools]:
+    """A close over the upper band, `k` deviations over the `n`-bar average, the bar after the
+    band's width was the lowest of the last `look`, ties counted; out on a close under the
+    average."""
+    total, window = len(p.close), _windows(p.close, n)
+    sums, dev = window.sum(axis=1), window.std(axis=1)
+    width = _windows(4 * dev * n / sums, look)  #: from bar n + look - 2
+    others = width[:, :-1].min(axis=1, initial=np.inf)
+    squeezed = _sure(p, others - width[:, -1], width[:, -1], np.inf) >= 0
+    close = p.close[n - 1 :]
+    over = _sure(p, close - sums / n - float(k) * dev, close + sums / n, np.inf) > 0
+    enter = _late(n + look - 1, squeezed[:-1] & over[look:], total)
+    under = _sure(p, sums - n * close, sums + n * close) > 0
+    return enter, ~_late(n - 1, under, total)
+
+
+def _block(
+    rule: Callable[..., tuple[Bools, Bools]], p: Prices, settings: Sequence[Setting]
+) -> tuple[Bools, Bools]:
+    """Each setting's enter and stay, a row each, a column a bar."""
+    pairs = [rule(p, *(s if isinstance(s, Decimal) else int(s) for s in each)) for each in settings]
+    shape = (len(settings), len(p.close))
+    enter = np.array([e for e, _ in pairs], dtype=np.bool_).reshape(shape)
+    return enter, np.array([s for _, s in pairs], dtype=np.bool_).reshape(shape)
+
+
+def donchian_breakout(p: Prices, settings: Sequence[Setting]) -> tuple[Bools, Bools]:
+    """DONCHIAN_BREAKOUT at each setting (n_hi, n_lo, the average's length)."""
+    return _block(_donchian, p, settings)
+
+
+def keltner_breakout(p: Prices, settings: Sequence[Setting]) -> tuple[Bools, Bools]:
+    """KELTNER_BREAKOUT at each setting (the average's length, true range days, mult)."""
+    return _block(_keltner, p, settings)
+
+
+def bb_squeeze_breakout(p: Prices, settings: Sequence[Setting]) -> tuple[Bools, Bools]:
+    """BB_SQUEEZE_BREAKOUT at each setting (the band's length, look, k deviations)."""
+    return _block(_squeeze, p, settings)

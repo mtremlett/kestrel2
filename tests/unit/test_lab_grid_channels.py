@@ -9,7 +9,7 @@ from typing import Any
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import grid, grid_channels, rulebook
+from lab import grid, rulebook
 from lab.spec import SpecRule
 
 #: Each family, by its catalogue row's name, and settings from the ends and middle of his
@@ -88,7 +88,7 @@ def test_each_channel_family_holds_what_the_labs_rule_holds() -> None:
     for seed in (3, 7):
         bars = _walk(seed, 1200)
         for name, settings in FAMILIES:
-            family = getattr(grid_channels, name)
+            family = getattr(grid, name)
             done, enters, stays = [], [], []
             for setting in settings:
                 expected = _slow(name, bars, _places(name, *setting))
