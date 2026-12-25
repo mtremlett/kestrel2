@@ -9,7 +9,7 @@ import pytest
 from test_strategy import _walk
 
 from desk.store import Bar
-from lab import grid, grid_averages, rulebook
+from lab import grid, rulebook
 from lab.spec import SpecRule
 
 #: Each family, by its catalogue row's name, and settings from the ends and middle of his
@@ -79,7 +79,7 @@ def test_each_moving_average_family_holds_what_the_labs_rule_holds() -> None:
     for seed in (3, 7):
         bars = _walk(seed, 1200)
         for name, settings in FAMILIES:
-            family = getattr(grid_averages, name)
+            family = getattr(grid, name)
             done, enters, stays = [], [], []
             for setting in settings:
                 expected = _slow(name, bars, _places(name, *setting))
@@ -110,4 +110,4 @@ def test_a_tie_is_refused_never_called() -> None:
     """A level line ties every average with every other and with the close."""
     for name, settings in FAMILIES:
         with pytest.raises(grid.TooClose):
-            getattr(grid_averages, name)(grid.prices([_walk(3, 1)[0]] * 210), settings)
+            getattr(grid, name)(grid.prices([_walk(3, 1)[0]] * 210), settings)
