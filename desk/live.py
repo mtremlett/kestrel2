@@ -114,16 +114,18 @@ class Gap(ValueError):
 @dataclass(frozen=True)
 class Size:
     """What differs between the questions: the bar's label and length, the seconds its question
-    may wait in all, and whether a silent answer is asked once again (as IBKR's history bar)."""
+    may wait in all, whether a silent answer is asked once again (as IBKR's history bar), and
+    whether a bar waits for a later one of its session before it is kept as ended."""
 
     label: str
     bar: timedelta
     seconds: float
     again: bool
+    later: bool  #: a bar is ended only once a later bar of its session follows it, or it closed
 
 
-BY_FIVES = Size("5 mins", BAR, ROUND_SECONDS, True)
-BY_MINUTES = Size("1 min", MINUTE, MINUTE_SECONDS, False)
+BY_FIVES = Size("5 mins", BAR, ROUND_SECONDS, True, True)
+BY_MINUTES = Size("1 min", MINUTE, MINUTE_SECONDS, False, False)
 
 
 def _asker(
@@ -152,16 +154,24 @@ def _asker(
             got = _answered(line, one, mine, size, newest, history or newest, reach(line, now))
         finally:
             free.put(mine)
-        out = tuple(
-            scaled(b, one.magnifier)
-            for b in got
-            if b.start + size.bar <= now
-            and (session := venues.open_at(line.venue, b.start))
-            and b.start < session.close
-        )
+        out = tuple(scaled(b, one.magnifier) for b in got if _ended(line, b, got, now, size))
         return History(out) if isinstance(got, History) else out
 
     return ask
+
+
+def _ended(line: Line, bar: Any, got: tuple[Any, ...], now: datetime, size: Size) -> bool:
+    """Whether a bar of the answer has ended inside its session: its length passed by the clock,
+    and, where the size says so, a later bar of its session in the answer or that session closed
+    (a late feed's newest bar is still forming, whatever the clock says)."""
+    session = venues.open_at(line.venue, bar.start)
+    if not session or bar.start >= session.close or bar.start + size.bar > now:
+        return False
+    return (
+        not size.later
+        or now >= session.close
+        or any(bar.start < o.start < session.close for o in got)
+    )
 
 
 def _answered(
