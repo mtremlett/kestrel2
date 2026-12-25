@@ -3,19 +3,22 @@ each with its source."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from desk import bars, keeper, keeper_live
+from desk import bars, collector, keeper, keeper_live, weather
 from desk.bars import Five, Source
-from desk.lines import Line
+from desk.history_write import keeper as planted
+from desk.lines import LINES, Line
 from desk.spans import Timed
+from desk.store import Bar
 
 
 def test_a_roll_leaves_the_long_database_holding_the_live_bars_with_their_sources(
@@ -196,3 +199,41 @@ def test_a_roll_from_mid_day_still_copies_the_bars_of_the_day_it_begins_in(tmp_p
             line, "15m", (Timed("15m", since + timedelta(hours=2), price, price, price, price, 1),)
         )
     assert keeper_live.roll(hot, since).startswith("roll: 1 bars")
+
+
+def test_the_nightly_roll_records_the_days_market_weather(tmp_path: Path) -> None:
+    """RB-753: the weather command was finished and run by nothing; the nightly roll runs it."""
+    rows = [{"date": "2024-02-23", "value": "4.1"}]
+
+    def fred(_: str) -> bytes:
+        return json.dumps({"observations": rows}).encode()
+
+    stamp = datetime(2024, 2, 23, 22, tzinfo=UTC)
+    assert collector.run(tmp_path, {"FRED_API_KEY": "k"}, stamp, fred) == 0
+    keep = planted(tmp_path / bars.LIVE, {"SPY": 1})
+    days = [date(2025, 1, 6) + timedelta(n + 2 * (n // 5)) for n in range(70)]  # weekdays only
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    closes = [Decimal(100 + n % 9) for n in range(len(days))]
+    keep(spy, "1d", tuple(Bar(d, c, c, c, c, 1) for d, c in zip(days, closes, strict=True)))
+    assert keeper.main(tmp_path, datetime(2025, 4, 18, 22, tzinfo=UTC), ["--roll"]) == 0
+    market = tmp_path / weather.FOLDER / "market.jsonl"
+    assert market.is_file(), "the nightly roll recorded no market weather"
+    assert len(market.read_text("utf-8").splitlines()) == len(days) - weather.TREND_DAYS + 1
+
+
+def test_a_failed_weather_step_fails_the_roll_and_an_unheld_index_is_said(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The roll says no weather recorded when the index is unheld, and exits 1 when it fails."""
+    now = datetime(2025, 4, 18, 22, tzinfo=UTC)
+    keep = planted(tmp_path / bars.LIVE, {"SPY": 1, "QQQ": 1})
+    one = (Bar(date(2025, 4, 17), Decimal(1), Decimal(1), Decimal(1), Decimal(1), 1),)
+    keep(next(line for line in LINES if line.symbol == "QQQ"), "1d", one)
+    assert keeper.main(tmp_path, now, ["--roll"]) == 0
+    assert "no SPY daily bars held" in capsys.readouterr().out
+    spy = next(line for line in LINES if line.symbol == "SPY")
+    keep(spy, "1d", one)
+    (tmp_path / weather.FOLDER).mkdir()
+    (tmp_path / weather.FOLDER / "market.jsonl").write_text("{not json\n", "utf-8")
+    assert keeper.main(tmp_path, now, ["--roll"]) == 1
+    assert "MISSED: weather: the command failed" in capsys.readouterr().err
