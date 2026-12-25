@@ -684,7 +684,7 @@ def test_each_rsi_alarm_is_told_once_in_market_hours_and_never_stops_a_trade(
 ) -> None:
     """Each line's alarm goes once, none with the market shut, a refused one noted."""
     lines = [ln for ln in intraday.zoo_lines() if ln.venue == "LSE"][:2]
-    now = venues.hours("LSE", date(2026, 12, 14)).open + timedelta(hours=4, minutes=5)
+    now = venues.hours("LSE", date(2026, 12, 14)).open + timedelta(hours=4)  # 11:45 bar done
     desk, _ = _desk(tmp_path / "root")
     _rising(desk, lines, now)
     running._say(desk, now, running.UNASKED)
