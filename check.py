@@ -668,15 +668,18 @@ TURNS = 3
 def turn() -> Iterator[None]:
     """AT MOST N CHECKS AT ONCE ON ONE PC, the full one, --changed and --ship alike (RB-810).
     Up to twelve sessions check side by side on the operator's PC; on 14 November six at once
-    took nine minutes each against thirty seconds alone. KESTREL_CHECK_TURNS=N (set by the
-    runner) makes a check wait its turn; unset, on GitHub or in a person's own run, nothing
-    waits. KESTREL_CHECK_TURNS_IN is the one folder all share: each session's data is its own."""
-    turns = min(int(os.environ.get("KESTREL_CHECK_TURNS") or 0), TURNS)
-    if turns <= 0:
+    took nine minutes each against thirty seconds alone. On the PC a check waits its
+    turn, KESTREL_CHECK_TURNS=N asking for fewer; on GitHub nothing waits. The turns lie in one
+    folder for the whole PC (KESTREL_CHECK_TURNS_IN names another): each session's data is its
+    own, and on 25 December 28 of them held 28 sets of turns."""
+    asked = os.environ.get("KESTREL_CHECK_TURNS") or ("0" if os.environ.get("CI") else TURNS)
+    turns = min(int(asked), TURNS)
+    riding = os.environ.get("KESTREL_CHECK_HOLDER") not in (None, str(os.getpid()))
+    if turns <= 0 or riding:  # a check started by one that holds a turn never waits on it
         yield
         return
-    kept = os.environ.get("KESTREL_CHECK_TURNS_IN") or os.environ.get("KESTREL2_DATA")
-    folder = Path(kept or tempfile.gettempdir()) / "check-turns"
+    kept = os.environ.get("KESTREL_CHECK_TURNS_IN") or tempfile.gettempdir()
+    folder = Path(kept) / "check-turns"
     folder.mkdir(parents=True, exist_ok=True)
     started, told = time.monotonic(), False
     while True:
@@ -684,15 +687,23 @@ def turn() -> Iterator[None]:
             if _take(path):
                 if told:
                     print(f"  (waited {time.monotonic() - started:.0f}s for a turn)")
+                os.environ["KESTREL_CHECK_HOLDER"] = str(os.getpid())  # told to what it starts
                 try:
                     yield
                 finally:
                     path.unlink(missing_ok=True)
+                    os.environ.pop("KESTREL_CHECK_HOLDER", None)
                 return
         if not told:
             print(f"  waiting for a turn: {turns} checks at once on this PC", flush=True)
             told = True
         time.sleep(WAIT_SECONDS)
+
+
+def _share_the_pc() -> None:
+    """Three workers for each `-n auto` on the PC, as tests/unit/conftest.py says; not on GitHub."""
+    if not os.environ.get("CI"):
+        os.environ.setdefault("PYTEST_XDIST_AUTO_NUM_WORKERS", "3")
 
 
 def _in_turn(steps: list[Step]) -> int:
@@ -812,6 +823,7 @@ def main(argv: list[str] | None = None) -> int:
         "--shard", metavar="I/N", help="with --only unit: the I-th of N shares of its tests"
     )
     args = parser.parse_args(argv)
+    _share_the_pc()
 
     if args.ship:
         if not args.claim:
@@ -841,7 +853,7 @@ def main(argv: list[str] | None = None) -> int:
         steps = share(steps[0][1], part, parts)
 
     results: list[tuple[str, int, float]] = []
-    with turn() if steps is FULL or args.changed else contextlib.nullcontext():
+    with turn():
         (_until_red if args.changed or args.fast else _steps)(steps, results)
     _keep_seconds(args.shard, results)
     return _report(results)
