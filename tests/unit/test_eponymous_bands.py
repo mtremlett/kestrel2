@@ -5,8 +5,10 @@ rule on every line."""
 from __future__ import annotations
 
 import ast
+import importlib
+from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
@@ -15,7 +17,37 @@ from desk import strategy
 from desk.eponymous_bands import EPONYMOUS, DonchianChannelBreakout, DonchianFadeChop
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import Action, Timeframe
+from desk.strategy import ARITHMETIC, Action, Decision, Rule, Timeframe, _run
+
+
+def decided(name: str, rule: type[Rule], bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
+    """The rule's own decisions on every line, as the engine runs it."""
+    with localcontext(ARITHMETIC):
+        return tuple(d for s, series in bars.items() for d in _run(name, rule(), s, series))
+
+
+GONE = {
+    "desk.eponymous_bollinger_squeeze": ("decide",),
+    "desk.eponymous_breakouts": ("decide",),
+    "desk.eponymous_clenow_momentum": ("decide",),
+    "desk.eponymous_connors": ("decide", "decide_percent_b"),
+    "desk.eponymous_connors_three_day_high_low": ("decide",),
+    "desk.eponymous_faber_tactical": ("decide",),
+    "desk.eponymous_keltner_channel_trend": ("decide",),
+    "desk.eponymous_raschke_swing": ("decide",),
+    "desk.eponymous_williams_r": ("decide",),
+}
+
+
+def test_no_library_strategy_keeps_a_decision_wrapper_only_tests_call() -> None:
+    """Each listed wrapper is gone from its strategy module."""
+    left = [
+        f"{module}.{name}"
+        for module, names in GONE.items()
+        for name in names
+        if hasattr(importlib.import_module(module), name)
+    ]
+    assert not left, f"still defined: {left}"
 
 
 def _bars(closes: list[str]) -> tuple[Bar, ...]:

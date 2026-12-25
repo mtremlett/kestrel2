@@ -21,13 +21,13 @@ squeeze from the lowest width in 100 to 150 sessions, so the RANGE of the look-b
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from decimal import Decimal, localcontext
+from collections.abc import Mapping
+from decimal import Decimal
 from typing import ClassVar
 
 from desk.lines import LINES
 from desk.store import Bar
-from desk.strategy import ARITHMETIC, CLOSES, Decision, Declared, Rule, Timeframe, _run, _Window
+from desk.strategy import CLOSES, Declared, Rule, Timeframe, _Window
 
 NAME = "bollinger_squeeze"
 #: the book's days of average, standard deviations either side, and sessions in six months
@@ -58,16 +58,6 @@ class BollingerSqueeze:
         """Take in today's band width; whether it is the narrowest of the last six months."""
         self._widths.add(width)
         return self._widths.full and width <= self._widths.low()
-
-
-def decide(bars: Mapping[str, Sequence[Bar]]) -> tuple[Decision, ...]:
-    """The rule's decision for every line and every day the bars cover."""
-    with localcontext(ARITHMETIC):
-        return tuple(
-            d
-            for symbol, series in bars.items()
-            for d in _run(NAME, BollingerSqueeze(), symbol, series)
-        )
 
 
 EPONYMOUS: Mapping[str, type[Rule]] = {NAME: BollingerSqueeze}
