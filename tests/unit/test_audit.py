@@ -241,3 +241,39 @@ def test_an_audit_refused_by_a_held_database_names_its_holder(
         writer.execute("DELETE FROM held")
         with pytest.raises(StoreWait, match="pid 4242 job greenkeeper"):
             audit.audit(held)
+
+
+def test_a_daily_line_that_moves_over_a_quarter_on_the_day_its_price_source_changes_is_named_by_the_audit(  # noqa: E501 - the box's named check
+    tmp_path: Path,
+) -> None:
+    """EWU's history held dividend-adjusted rows of one source beside traded ones of another, a
+    false 35% fall on the day they meet that the judge read as a real one (root-blocker row 744,
+    24 Dec). A plain line's close moving over a quarter on the day its rows' source changes is
+    named by the audit with the day and both sources; a 20% move there is not, nor a 35% move
+    the line records as real."""
+    store, ten, tick = tmp_path / "bars.db", Decimal(10), Decimal("0.05")
+    old, new = (11, 8, 7, 6), (5, 4, 1, 0)
+    joined = DAY - timedelta(5)
+
+    def bar(n: int, close: Decimal) -> Bar:
+        return Bar(DAY - timedelta(n), close, close + tick, close - tick, close, 5)
+
+    spliced, mild = Line("ZZSP", "LSE", "GBP", 1), Line("ZZOK", "LSE", "GBP", 1)
+    with bars.writing(store, bars.Source.ARCHIVE) as round_:
+        for line in (spliced, mild):
+            round_.daily(line, [bar(n, ten) for n in old])
+    with bars.writing(store, bars.Source.IBKR) as round_:
+        round_.daily(spliced, [bar(n, Decimal("6.5")) for n in new])
+        round_.daily(mild, [bar(n, Decimal(8)) for n in new])
+    count, found = audit._audited(store, "LSE", "ZZSP", bars.DAILY)
+    assert count == 8
+    named = [what for what in found if joined.isoformat() in what]
+    assert len(named) == 1, found
+    assert bars.Source.IBKR.value in named[0], named
+    assert bars.Source.ARCHIVE.value in named[0], named
+    assert audit._audited(store, "LSE", "ZZOK", bars.DAILY) == (8, [])
+    real = replace(spliced, real_moves=frozenset({(joined, Decimal("6.5"))}))
+    with pytest.MonkeyPatch.context() as patch:
+        for held in (real, replace(spliced, leverage=3)):
+            patch.setattr(audit, "line_of", lambda *_, held=held: held)
+            assert audit._audited(store, "LSE", "ZZSP", bars.DAILY) == (8, []), held
