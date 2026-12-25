@@ -484,6 +484,20 @@ class Paper:
         mine = paper.uncovered(account, listed.contract, held, other, reports.HELD)
         side.settle(listed, held, stops, parts.moved(listed, mine, stops, level))
 
+    def put_stop_back(self, symbol: str, level: Decimal, zoo: bool = False, *, ref: str) -> None:
+        """PUT A LOST STOP BACK: a side with no stop on the line is left under one at level
+        (the line's currency) for the shares it holds that the other side's stops do not cover,
+        as the desk's recovery does (settle), under ref: the lost stop's own, its buy's name with
+        "-stop". A stop resting already, or no share, is an error."""
+        side, other = self._side(zoo)
+        listed = side._listed(symbol, "put back")
+        account = paper.read(side._door)
+        held, stops = on(account, listed, side._door)
+        mine = paper.uncovered(account, listed.contract, held, other, reports.HELD)
+        if stops or mine <= 0:
+            raise ValueError(f"{symbol}: {len(stops)} stops and {mine} shares, none put back")
+        side.settle(listed, held, stops, Stop(mine, listed.floor(level), ref))
+
     def cancel_stop(self, symbol: str, zoo: bool = False) -> None:
         """CANCEL ONE SIDE'S STOP on the line, the other side's resting as it was. A stop that
         sold as it was cancelled is Unprotected (settle); none resting is an error."""

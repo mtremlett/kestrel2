@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import BinaryIO
 
 import pytest
 
@@ -419,8 +420,10 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
     wire = conversation(f"88|{history.ID}|1615386600", NONE)
     dials: list[int] = []
 
-    def dial(talk: Callable[[io.BytesIO, paper.Send], object]) -> object:
-        dials.append(1)
+    def dial(
+        talk: Callable[[io.BytesIO, paper.Send], object], seconds: float | None = None
+    ) -> object:
+        dials.append(1 if seconds is None or seconds > 30 else 0)
         return talk(wire, lambda _: None)
 
     monkeypatch.setattr(paper, "dial", dial)
@@ -430,7 +433,7 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
     }
     assert dials == [1]
     monkeypatch.setattr(conformance_tape, "ROUNDS", ((time(9, 0), time(9, 30)),))
-    monkeypatch.setattr(paper, "dial", lambda _: pytest.fail("dialled in a desk round"))
+    monkeypatch.setattr(paper, "dial", lambda *_: pytest.fail("dialled in a desk round"))
     with pytest.raises(Busy, match="09:00-09:30"):
         history.firsts((ferg,), datetime(2026, 11, 16, 9, 10, tzinfo=UTC), paper.Door(231))
 
@@ -438,3 +441,27 @@ def test_the_first_bars_are_asked_on_one_conversation_and_never_in_a_desk_round(
 def test_the_history_client_keeps_no_unused_lacks_question() -> None:
     """The archive question `lacks` had no caller since #751: the client defines none."""
     assert not hasattr(history, "lacks")
+
+
+def test_the_first_bars_wait_for_the_history_farm_at_each_step_and_for_every_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """24 Dec: the greenkeeper died five times in a day on 'firsts.<locals>.talk waited 30 s at
+    each step: timed out', while the broker's history farm takes 30.2 to 30.3 s to answer."""
+    lines = tuple(Line(f"S{k}", "US", "USD", 1) for k in range(10))
+    given: list[tuple[float, float]] = []
+
+    def dial(
+        talk: Callable[[BinaryIO, paper.Send], object], seconds: float | None = None
+    ) -> object:
+        own = talk.seconds if isinstance(talk, paper.Slow) else None
+        step = seconds if seconds is not None else (own or paper.SECONDS)
+        limit = own or max(step, paper.FILL_SECONDS + paper.SECONDS)
+        given.append((step, limit))
+        return {}
+
+    monkeypatch.setattr(paper, "dial", dial)
+    history.firsts(lines, datetime(2026, 11, 16, 12, 0, tzinfo=UTC), paper.Door(231))
+    assert given, "no conversation was held"
+    assert all(step >= history.ANSWER_SECONDS for step, _ in given), given
+    assert sum(limit for _, limit in given) >= len(lines) * history.ANSWER_SECONDS, given

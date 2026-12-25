@@ -1,12 +1,11 @@
 """headstart - THE OLD DESK'S STORES AS A HEAD START (the operator's ask of 14 November 2026).
-The archive forgets a five-minute bar after sixty days; the old desk kept its own since
-February 2026, read here once into the fast store. Its numbers are not trusted: a bar enters
-only if the line's own daily bar from the archive vouches for it (inside that day's high and
-low, as far out as STRETCH lets an open or close sit; pence read as pence), it passes the fast
-store's checks, and the store already holds other-source bars for some of the same moments, at
-least half agreeing. It fills only moments that hold no bar; each differing bar is counted.
-Old stores are read, never written: every store the data register tags IMPORT, by form
-(`python -m lab.headstart`); a form with no reader is counted; indicators are never read."""
+The archive forgets a five-minute bar after sixty days; the old desk kept its own since February
+2026 and read here. Its numbers are not trusted: a bar enters only if the line's own daily bar from
+the archive vouches for it (inside that day's high and low, as far out as STRETCH lets an open or
+close sit; pence as pence), it passes the fast store's checks, and the store already holds other-
+source bars for some of the same moments, at least half agreeing. It fills only empty moments; each
+differing bar is counted. Old stores are read, never written: every store the data register tags
+IMPORT, by form; a form with no reader is counted; indicators never read."""
 
 from __future__ import annotations
 
@@ -45,6 +44,7 @@ DAYS = "SELECT ts, close FROM ohlcv WHERE ticker = ? AND timeframe = '1d'"
 RAW = "*/5_*_txt*.zip"  #: where Stooq's five-minute zips lie: a dated folder each
 _ADJUSTED = "that are the adjusted form of the store's as-traded bars: not taken"
 AFTER_ALL = datetime(9000, 1, 1, tzinfo=UTC)  #: after every bar
+WRITE_BATCH = 500  #: bars written to the store in one round, so a keeper never waits out a line
 IMPORT = "| IMPORT |"  #: how a row of the data register naming a store to read in begins
 
 
@@ -78,10 +78,9 @@ def adopt(
     answers: Mapping[Line, Iterable[Five] | Refused],
     daily: Mapping[Line, Sequence[Bar]],
 ) -> dict[Line, Adopted]:
-    """An old store's bars into the fast store at path under its source's name, one round a line
-    (the write lock is held for one line, so a keeper's round begins between two): for each line
-    the bars its fresh daily bars vouch for and the store's checks pass, on the moments that hold
-    none. A bar's day is its start's in UTC: both venues trade within one."""
+    """An old store's bars into the fast store at path under its source's name, a batch a round
+    (a keeper's round begins between two): each line's bars its fresh daily bars vouch for and
+    the store's checks pass, on moments that hold none. A bar's day is its start's in UTC."""
     adopted: dict[Line, Adopted] = {}
     for line, given in answers.items():
         if isinstance(given, Refused):
@@ -100,11 +99,12 @@ def adopt(
                 faults.append(why)
                 kept = []
             raw = [bar for bar in kept if bar.start.date() not in verdict.factors]
-            if len(raw) < len(kept):
-                faults.append(f"{len(kept) - len(raw)} bars on days {_ADJUSTED}")
-            adopted[line] = Adopted(
-                round_.five(line, raw), verdict.met, len(verdict.differ), tuple(faults)
-            )
+            faults += [f"{len(kept) - len(raw)} bars on days {_ADJUSTED}"] * (len(raw) < len(kept))
+        filled = 0
+        for at in range(0, len(raw), WRITE_BATCH):  # the lock let go between batches
+            with bars.writing(path, source) as round_:
+                filled += round_.five(line, raw[at : at + WRITE_BATCH])
+        adopted[line] = Adopted(filled, verdict.met, len(verdict.differ), tuple(faults))
     return adopted
 
 

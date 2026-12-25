@@ -320,3 +320,24 @@ def test_an_archive_close_in_dollars_never_replaces_a_london_day_and_a_taken_one
     assert held == {a: Decimal("8.30"), b: Decimal("8.35"), c: Decimal("8.50")}
     assert replaced == ["ISF: 1 dollar days mended from the old row", "ISF: 1 days"]
     assert any(f"{a}" in n and "8.30" in n for n in named)
+
+
+def test_a_dollar_line_whose_old_row_stands_off_by_the_pounds_rate_is_replaced_and_a_jump_is_not(
+    tmp_path: Path,
+) -> None:
+    """EWU, 25 Dec 2026: 966 of its old dividend-adjusted days stood off the traded close by about
+    the pound's rate, were called dollars, and stayed spliced among the days replaced."""
+    path = tmp_path / bars.LIVE
+    a, b = date(2011, 2, 1), date(2011, 2, 2)
+    with bars.writing(path, Source.DATABASE) as old:
+        old.days(SPY, [bar(a, "100"), bar(b, "100")])
+    with bars.writing(path, Source.FED_NOON) as fed:
+        fed.days(POUND, [bar(d, "1.3377") for d in (a, b)])
+    answer = [bar(a, "133.77"), bar(b, "170")]
+    replaced, named = backfill.adopt(path, [SPY], lambda _line: answer, 5)
+    assert {x.day: x.close for x in bars.daily(path, SPY)} == {
+        a: Decimal("133.77"),
+        b: Decimal(100),
+    }
+    assert replaced == ["SPY: 1 days"]
+    assert any(f"{b}" in n for n in named) and not any(f"SPY {a}" in n for n in named)

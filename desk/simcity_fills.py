@@ -20,7 +20,18 @@ from enum import Enum
 from functools import partial
 from pathlib import Path
 
-from desk import book, command, incubation, intraday, keeper, orders, restop, strategy, tickets
+from desk import (
+    book,
+    book_parts2,
+    command,
+    incubation,
+    intraday,
+    keeper,
+    orders,
+    restop,
+    strategy,
+    tickets,
+)
 from desk.broker import Fill
 from desk.intraday import Span
 from desk.lines import TRADED, Line
@@ -293,7 +304,7 @@ def _one(
     price = before[line][-1].close if live is None else live
     fx = rates[line.currency]
     try:
-        order = orders.size(decision, line, price, fx, room, held)
+        order = orders.size(decision, line, price, fx, orders.five_room(room, decision.day), held)
         if not sized:  #: no price kept: the gate still judges the buy at the size it was made
             order = replace(order, quantity=f.quantity)
         orders.gate(order, room, held, moves=orders.moves(set(held), before, f.symbol))
@@ -462,13 +473,14 @@ def main(env: Mapping[str, str] = os.environ) -> int:
         command.rates(data, now.date()),
         read={c.order_id: c.bar_close for c in book.chains(root)},
         unjudged=unjudged,
+        counted=book_parts2.counted(root),
         capitals=CAPITALS,
         kept=book.rates_kept(root),
         fees=SCHEDULES,
         rules=STOP_RULES,
     )
     lines = [m.words() for m in found] + [
-        f"fill {i}: not judged, no decision bar kept" for i in unjudged
+        f"fill {i}: not judged, no decision bar or live price kept" for i in unjudged
     ]
     print(*lines or ("every fill replays the same",), sep="\n")  # noqa: T201 - the answer
     return int(bool(found))

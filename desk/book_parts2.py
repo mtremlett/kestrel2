@@ -131,17 +131,30 @@ def adopt(root: Path, line: Line, shares: int, price: Decimal, on: date) -> None
 
 def keep_size(root: Path, order: Order) -> None:
     """HOW A BUY'S SIZE CAME TO BE (SIZ-01): shares, price, rate, stop, cost, pounds at risk and
-    the dearer of price and live they were counted at (an older row: its price). One row an id."""
-    path, rows = root / SIZE_FILE, {}
-    if path.exists():
-        with path.open(newline="", encoding="utf-8") as kept:
-            rows = {r[0]: [*r, r[2]][: len(SIZE_COLUMNS)] for r in list(csv.reader(kept))[1:]}
+    the dearer of price and live they were counted at (an older row kept as written). One an id."""
+    path, rows = root / SIZE_FILE, _sizes(root)
     at_stop = order.quantity * (order.price - order.stop) * order.fx
     figures = (order.quantity, order.price, order.fx, order.stop)
     money = (pennies(cost(order)), pennies(at_stop))
     counted = max(order.price, order.market or order.price)
     rows[order.order_id] = [str(v) for v in (order.order_id, *figures, *money, counted)]
     keep(path, [SIZE_COLUMNS, *rows.values()])
+
+
+def counted(root: Path) -> dict[str, Decimal]:
+    """The price each kept buy's shares were counted at, by order id; a row kept before its
+    `counted` column, or none, gives no price: that buy's size is not known, never guessed."""
+    whole = len(SIZE_COLUMNS)
+    return {k: Decimal(r[whole - 1]) for k, r in _sizes(root).items() if len(r) == whole}
+
+
+def _sizes(root: Path) -> dict[str, list[str]]:
+    """The size rows kept, by order id, as written (an older row lacks `counted`)."""
+    path = root / SIZE_FILE
+    if not path.exists():
+        return {}
+    with path.open(newline="", encoding="utf-8") as kept:
+        return {r[0]: r for r in list(csv.reader(kept))[1:]}
 
 
 def rest(root: Path, order: Order) -> None:

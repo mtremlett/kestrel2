@@ -599,3 +599,30 @@ def test_a_line_refused_at_a_reconnect_is_asked_first_on_the_next_call(tmp_path:
     seen.clear()
     keeper_live.minute_round(hot, lines, later + timedelta(minutes=1), ask)
     assert "S0" not in seen[:1]  # kept: it is owed no more
+
+
+def test_every_minute_of_london_hours_asks_london_lines_never_a_turn_on_a_shut_market(
+    tmp_path: Path,
+) -> None:
+    """22 Dec: London's one-minute bars ran 17 minutes behind while the live round asked for no
+    line at 09:04 and 09:05; its turns fell on US lines, shut until 14:30."""
+    hot = tmp_path / keeper.HOT
+    rota = (
+        Line("ISF", "LSE", "GBP", 1),
+        Line("VUSA", "LSE", "GBP", 1),
+        Line("AAPL", "US", "USD", 1),
+        Line("SPY", "US", "USD", 1),
+    )
+    price = Decimal(5)
+    asked: dict[datetime, list[str]] = {}
+
+    def ask(one: Line, when: datetime) -> tuple[Timed, ...]:
+        asked.setdefault(when, []).append(one.symbol)
+        return (Timed("1m", when - timedelta(minutes=1), price, price, price, price, 1),)
+
+    start = datetime(2026, 12, 22, 10, 0, tzinfo=UTC)
+    for minute in range(4):
+        keeper_live.minute_round(hot, rota, start + timedelta(minutes=minute), ask)
+    for minute in range(4):
+        now = start + timedelta(minutes=minute)
+        assert sorted(asked.get(now, [])) == ["ISF", "VUSA"], (now, asked)

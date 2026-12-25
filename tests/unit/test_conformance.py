@@ -76,6 +76,8 @@ def _pretend(shares: int) -> dict[str, str]:
         f"can hold; {NONE}",
         "a market buy at the open, its stop resting": f"{ID.format(1)}: 1 of 1 shares done; "
         f"fills: {ID.format(1)} +1 at 110; held: VUAG 1; stops: VUAG 1",
+        "a stop gone missing, put back by the desk's own recovery": "stop cancelled, put back "
+        "at 99.00; fills: none; held: VUAG 1; stops: VUAG 1",
         "a sale, the stop cancelled first": f"{ID.format(2)}: 1 of 1 shares done; fills: "
         f"{ID.format(2)} -1 at 110; held: none; stops: none",
         "a zoo buy under its stop": f"{ZOO.format(4)}: 1 of 1 shares done; "
@@ -351,7 +353,7 @@ def test_the_command_records_each_real_result_beside_the_pretend_brokers_once(
     )
     assert _run(tmp_path, MON, "london") == 0
     record = tmp_path / "conformance" / "trades-london-20261116-1005.csv"
-    assert f"8 of 8 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
+    assert f"9 of 9 steps done on VUAG, each recorded beside the pretend broker's in {record}." in (
         capsys.readouterr().out
     )
     with record.open(newline="", encoding="utf-8") as kept:
@@ -403,7 +405,7 @@ def test_a_run_that_failed_is_code_1_and_recorded_and_the_next_run_tries_again_b
 ) -> None:
     _world(monkeypatch, sells=False)
     assert _run(tmp_path, MON, "london") == 1
-    assert "7 of 8 steps done on VUAG" in (said := capsys.readouterr().out)
+    assert "8 of 9 steps done on VUAG" in (said := capsys.readouterr().out)
     assert "A later day tries again; the account left as found." in said
     root = tmp_path / "conformance"
     with (root / "trades-london-20261116-1005.csv").open(newline="", encoding="utf-8") as kept:
@@ -521,9 +523,9 @@ def test_a_part_fill_at_the_broker_is_the_same_step_at_the_pretend(
         run.second.quantity,
     )
     real = {  # the real side's words, its fills planted in the run's book as the broker gave them
-        steps[5]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
-        steps[6]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
-        steps[7]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
+        steps[6]: (buy, 12, "110", f"12 of {wanted} shares done ({buy}: the rest withdrawn)"),
+        steps[7]: (stop, -5, out, conformance.STILL.format(stop, conformance.WAITS)),
+        steps[8]: (back, -7, "110", f"{back}: 7 of 7 shares done"),
     }
     for n, step in enumerate(steps):
         if step not in real:
@@ -542,7 +544,7 @@ def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """London 14 Dec 08:35, 08:52: two buys went unfilled, the sale and the moved stop were not
-    tried, yet the line said '8 of 8 steps done' and the record 'whole'."""
+    tried, yet the line said '9 of 9 steps done' and the record 'whole'."""
     broker = _world(monkeypatch)
     monkeypatch.setattr(conformance, "reasons", lambda _door: {})
     run, place = _plan(monkeypatch), broker.place
@@ -559,9 +561,9 @@ def test_a_run_with_a_step_not_tried_reads_part_by_name_never_whole(
     with record.open(newline="", encoding="utf-8") as kept:
         rows = list(csv.reader(kept))
     buy = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL))
-    sale = next(row[1] for row in rows if row[2].startswith(parts.NO_FILL_UNTRIED))
-    assert "7 of 8 steps done" in said and "8 of 8" not in said
-    assert f"unfilled buys: {buy}; steps not tried: {sale}" in said
+    tried = [row[1] for row in rows if row[2].startswith(parts.NO_FILL_UNTRIED)]
+    assert "7 of 9 steps done" in said and "9 of 9" not in said
+    assert f"unfilled buys: {buy}; steps not tried: {'; '.join(tried)}" in said
     assert rows[-1][2].startswith("PART") and rows[-1][2] != "whole"
     was, whole = conformance_tape.Streak(2, None, None), said.replace(" PART,", "")
     assert conformance_tape._after(was, "london", MON, said).clean == 2  #: neither clean nor fault
@@ -575,7 +577,7 @@ def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale
     holding 0. Both sides name the step 'no fill', the sale 'not tried', no difference."""
     run, steps = _plan(monkeypatch), list(PRETEND)
     monkeypatch.setattr(conformance, "reasons", lambda _door: {})
-    first, sale = steps[1], steps[2]
+    first, sale = steps[1], steps[3]
 
     class Unfilled(Pretend):
         def place(self, order: Order | Sale) -> Report:
@@ -605,7 +607,7 @@ def test_a_market_buy_the_broker_leaves_unfilled_is_a_named_no_fill_and_its_sale
     assert sent[first].startswith("no fill; ") and sent[sale] == parts.NO_FILL_UNTRIED
 
 
-@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6, 7])
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6, 7, 8])
 def test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bare_unsaid(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, n: int
 ) -> None:
@@ -630,15 +632,17 @@ def test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bar
         return None
 
     monkeypatch.setattr(broker, "place", quiet)
-    if n == 4:
+    if n == 2:
+        monkeypatch.setattr(broker, "cancel_stop", mute)
+    if n == 5:
         monkeypatch.setattr(broker, "restop", mute)
-    silent = {1: ID.format(1), 2: ID.format(2), 3: ZOO.format(4), 5: ID.format(3)}.get(n, silent)
-    fall: parts.Fall = mute if n == 6 else none
+    silent = {1: ID.format(1), 3: ID.format(2), 4: ZOO.format(4), 6: ID.format(3)}.get(n, silent)
+    fall: parts.Fall = mute if n == 7 else none
     conformance.live(conformance.Side(tmp_path, broker, lambda: (), fall), run, said.__setitem__)
     assert said[steps[n]].endswith(parts.SILENCE_AT.format(steps[n], "VUAG"))
-    if n == 7:
+    if n == 8:
         shares = book.positions(tmp_path)["VUAG"]
-        assert f"shares {parts.BARE}: VUAG {shares}" in said[steps[7]]
+        assert f"shares {parts.BARE}: VUAG {shares}" in said[steps[8]]
 
 
 def test_the_seed_draws_the_order_of_the_steps_and_no_order_leaves_a_share_bare(
