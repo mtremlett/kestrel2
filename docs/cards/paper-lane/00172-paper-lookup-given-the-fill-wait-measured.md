@@ -1,0 +1,2 @@
+- [x] **When the desk looks up an order by its number, each of the broker's three answers gets the same 120 seconds as the order's own fill, so a slow gateway no longer pulls conformance's kill switch over an order that had filled**
+      {id: paper-lookup-given-the-fill-wait-measured; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_an_order_looked_up_by_its_number_is_given_the_orders_own_fill_wait_on_each_of_the_three_answers}

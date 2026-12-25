@@ -1,0 +1,2 @@
+- [x] **The board starts in seconds, not three minutes: the proof that each rung still answers its planted markets is kept, and redone only for a rung whose code changed**
+      {id: rungs-board-start-keeps-rung-proof; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; files: lab/judge_board.py, tests/unit/test_lab_judge_board_kept.py; check: tests/unit/test_lab_judge_board_kept.py::test_a_new_start_with_the_store_proves_no_rung_on_its_planted_markets_again_and_a_changed_rung_alone}

@@ -1,0 +1,2 @@
+- [x] **A ladder block's measured cost counts only its own work, so a card's check never goes red because of what another test left behind**
+      {id: rungs-blocks-cost-counts-its-own-work; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: tests/unit/test_lab_blocks.py; check: tests/unit/test_lab_blocks.py::test_a_bars_cost_counts_its_own_work_never_a_collection_of_what_other_tests_left}

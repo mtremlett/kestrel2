@@ -1,0 +1,2 @@
+- [x] **The greenkeeper asks for two-minute and ten-minute bars back to the furthest day their own source holds, not only as far as the one-minute bars reach**
+      {id: data-two-and-ten-minute-bars-asked-to-their-own-depth; files: desk/store_fill.py, desk/store_depth.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_two_and_ten_minute_bars_held_only_as_deep_as_the_one_minute_are_asked_back_to_their_own_sources_depth}

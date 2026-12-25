@@ -1,0 +1,2 @@
+- [x] **A rehearsal lives a stretch of a planted day through the desk's own step at every five minutes on a fixed clock, and says what each step did** (root-blocker row 560)
+      {id: money-rehearse-lives-a-day-through-the-desks-step; outcome: fl; goal: FL; evidence: his-2026-12-22; files: desk/rehearse.py, tests/unit/test_rehearse.py, manifest/money.toml; check: tests/unit/test_rehearse.py::test_a_rehearsed_hour_lives_every_five_minutes_through_the_desks_own_step_and_names_each_fault}

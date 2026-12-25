@@ -1,0 +1,2 @@
+- [x] **A line whose first stored days are in dollars has those days named as the wrong unit, never the correct pound days after them**
+      {id: data-first-days-in-dollars-named-not-the-rest; outcome: ag; goal: AG; files: desk/store_parts.py, desk/store.py, tests/unit/test_store_rules.py; evidence: his-2026-12-21; check: tests/unit/test_store_rules.py::test_a_lines_first_days_in_dollars_are_the_days_named_never_the_pound_days_after_them}

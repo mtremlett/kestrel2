@@ -1,0 +1,2 @@
+- [x] **The greenkeeper's pass over the lines ends inside one time limit and names the lines it did not reach, so a slow store never holds the job until the runner kills it at 3300 seconds with the rest of the pass unsaid**
+      {id: data-greenkeeper-pass-own-deadline; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_greenkeeper_pass_past_its_limit_stops_and_names_the_lines_it_did_not_reach}

@@ -1,0 +1,2 @@
+- [x] **A line asked for its newest bars is still asked for its older ones, so its short history reaches as far back as its source holds**
+      {id: data-older-bars-turn-in-the-turns-home; after: data-store-fill-turns-home-first; files: desk/store_turns.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_line_asked_for_its_newest_bars_by_a_small_batch_is_asked_back_to_its_sources_depth_by_the_next}

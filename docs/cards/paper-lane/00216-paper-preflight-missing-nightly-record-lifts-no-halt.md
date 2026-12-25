@@ -1,0 +1,2 @@
+- [x] **A nightly record that is not on file leaves the morning pre-flight NOT READY, and never lifts a halt the pre-flight called**
+      {id: paper-preflight-missing-nightly-record-lifts-no-halt; files: desk/command.py, tests/unit/test_command.py, tests/unit/test_command_preflight.py; check: tests/unit/test_command_preflight.py::test_a_nightly_record_not_on_file_lifts_no_halt_and_is_named_not_ready}

@@ -1,0 +1,2 @@
+- [x] **The crash rung reads a fall against the account's highest value before it, never against the money it started with**
+      {id: rungs-crash-fall-from-peak; outcome: ag; evidence: his-2026-12-18, LAD-01; after: rungs-trial-when-only-luck-refuses; files: lab/judge_final.py, lab/judge_rung_crash.py, tests/unit/test_lab_judge_crash.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_crash.py::test_a_five_per_cent_fall_on_a_grown_account_reads_five_per_cent}

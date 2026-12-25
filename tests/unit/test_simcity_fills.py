@@ -659,3 +659,18 @@ def test_a_trail_raised_before_trails_kept_the_price_grid_replays_unrounded_as_t
     nowhere = {**mine, f"{buy.order_id}-stop": raws[0] + Decimal("0.00005")}
     found = replay(STORE, CLEAN, [buy], nowhere, ROOM, RATES, rules=rules)
     assert [m.field for m in found] == ["stop move"]
+
+
+def test_a_buy_after_a_buy_back_past_flat_is_named_never_a_crash() -> None:
+    """Root-blocker row 466 (1): the buy-back's extra share has no opening buy; the next buy of
+    that side is named, and the replay goes on."""
+    price = {x.symbol: CLEAN[x][0].close for x in CLEAN}
+    rows = [("zoo_x", VUAG, -1), ("buyback", VUAG, 2), ("zoo_x", VUAG, 1)]
+    told = [
+        Fill(str(n), f"20240902-{who}-{at}", at, q, price[at], CLEAN_FIRST)
+        for n, (who, at, q) in enumerate(rows)
+    ]
+    counts, wrong = simcity_fills._Counts(), list[Mismatch]()
+    for f in told:
+        wrong += counts.add(f)
+    assert [f"{m.fill} {m.field}" for m in wrong] == ["1 size", "2 shares"]

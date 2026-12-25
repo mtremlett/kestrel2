@@ -1,0 +1,2 @@
+- [x] **PLUMB 2a: the ladder's command refuses a line that mixes two units, and judges a real crash or split**
+      {id: rungs-judge-inputs-proven; after: rungs-judge-broken-worlds, grid-judge-units-read; files: lab/judge.py, lab/worlds.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_judge.py::test_the_command_refuses_a_line_of_two_units_by_name_and_judges_a_true_fall_and_a_recorded_split}

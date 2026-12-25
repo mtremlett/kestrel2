@@ -1,0 +1,2 @@
+- [x] **One planted strategy gets one final answer from every rung, on one market, with a crash it trades through**
+      {id: rungs-judge-final-one-seed-every-rung; outcome: ag; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-ladder-refuses-no-edge-and-rider; check: tests/unit/test_lab_judge_final.py::test_one_seeded_strategy_is_answered_by_every_rung_on_one_market_with_a_crash_it_trades_through}

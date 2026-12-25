@@ -1,0 +1,2 @@
+- [x] **PLUMB 1d-i: the new ladder's command refuses every set of real prices while one planted answer is empty or wrong, and opens one rung at a time**
+      {id: rungs-judge-answer-table-door; after: rungs-judge-world-kinds; files: lab/judge.py, manifest/rungs.toml, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_no_set_of_real_prices_starts_while_one_planted_world_has_no_right_answer_yet}

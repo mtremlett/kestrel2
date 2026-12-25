@@ -1,0 +1,2 @@
+- [x] **The morning pre-flight says when the daily order test has not run since the last trading day, so a broken order path is seen before the open**
+      {id: paper-preflight-names-a-stale-order-test; after: paper-preflight-line-kept; files: desk/command.py, tests/unit/test_command.py; check: tests/unit/test_command.py::test_a_preflight_with_no_conformance_run_since_the_last_trading_day_is_not_ready}

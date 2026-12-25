@@ -1,0 +1,2 @@
+- [x] **PLUMB 8-i, market: what is left of a strategy's daily book after the market's share, and after holding its own lines equally, is read with its error**
+      {id: grid-judge-market-read; after: grid-judge-walk-read; files: lab/judge_market.py, manifest/grid.toml, tests/unit/test_lab_judge_market.py; check: tests/unit/test_lab_judge_market.py::test_a_line_counts_on_its_judged_days_alone_and_what_is_left_after_the_market_equals_the_separate_calculation}

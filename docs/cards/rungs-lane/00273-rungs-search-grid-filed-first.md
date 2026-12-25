@@ -1,0 +1,2 @@
+- [x] **A search's whole grid is filed and dated before it reads one price, and a grid changed after a run is a new family whose trials are all counted**
+      {id: rungs-search-grid-filed-first; outcome: ag; evidence: his-2026-12-17; files: lab/trials.py, tests/unit/test_lab_trials.py; check: tests/unit/test_lab_trials.py::test_a_grid_changed_after_its_run_is_refused_until_refiled_and_both_are_counted}

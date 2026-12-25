@@ -1,0 +1,2 @@
+- [x] **A ladder pass that judged nothing, or whose cells ended in errors, is never published** (LAD-03)
+      {id: rungs-empty-pass-never-published; outcome: ag; evidence: his-2026-12-12; files: lab/ladder_parts.py, lab/folds.py, tests/unit/test_lab_folds.py, tests/unit/test_lab_ladder_sets.py; check: tests/unit/test_lab_folds.py::test_a_pass_with_no_judged_cell_or_only_errors_is_never_published}

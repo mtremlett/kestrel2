@@ -1,15 +1,19 @@
 """THE PLAN HAS ONE READER (his 22 Dec: "have cards always available"). A card may live in a file
-of its own, docs/cards/<lane>/, which lab/plan_cards.py puts in its place in the plan. A module
+of its own, docs/cards/<lane>-lane/, which lab/plan_cards.py puts in its place in the plan. A module
 that opens docs/PLAN.md itself would miss every such card in silence, so none may."""
 
 from __future__ import annotations
 
 import ast
+import json
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from lab.plan_cards import CARDS, render
+from lab.progress import boxes
 
 ROOT = Path(__file__).resolve().parents[2]
 READER = "lab/plan_cards.py"
@@ -20,7 +24,10 @@ MAY = {
     "check.py": {"changed_tests"},  # a changed path is compared with it
     "tests/guards/test_guards.py": {"ALLOWED_DOCS"},  # the fixed document set
     "tests/guards/test_lanes.py": {"LEDGERS"},  # the files no lane writes
-    "tests/guards/test_plan_cards.py": {"_names_the_plan"},  # this scan's own word for it
+    "tests/guards/test_plan_cards.py": {
+        "_names_the_plan",  # this scan's own word for it
+        "test_each_card_file_is_one_box_of_its_lane",  # the index the cards are held to
+    },
     "tests/guards/test_ratchets.py": {
         "BIG_DOCS",  # the file's own size, under its ceiling
         "test_the_plans_prose_remainders_never_rise",  # a diff's paths
@@ -86,6 +93,57 @@ def test_no_module_reads_the_plan_but_through_render() -> None:
         f"missed: read `rendered(root)` or `rendered_at(repo, ref)` of {READER}"
     )
     assert named == MAY, "a place listed in MAY names the plan no more: take it off"
+
+
+#: one box: its line, and the indented lines under it
+ONE_BOX = re.compile(r"- \[[ x]\] .*\n(?:[ \t]+\S.*\n)*")
+
+
+def _faults(index: str, cards: dict[str, str], cap: int) -> dict[str, str]:
+    """Each file of docs/cards that is not one box of its own lane's book, named by its id."""
+    wrong = dict[str, str]()
+    for path, text in cards.items():
+        try:
+            render(index, {path: text})
+        except ValueError as why:
+            wrong[path] = str(why)
+    placed = {path: text for path, text in cards.items() if path not in wrong}
+    lanes = {b.key: b.lane.lower() for b in boxes(render(index, placed))}
+    for path in cards.keys() - wrong.keys():
+        lane, name = (
+            path.split("/")[2].removesuffix("-lane"),
+            path.rpartition("/")[2].split("-", 1)[1][:-3],
+        )
+        if not ONE_BOX.fullmatch(cards[path]) or lanes.get(f"id:{name}") != lane:
+            wrong[path] = f"not one box {name} in the book of the {lane} lane"
+        elif len(cards[path].encode()) > cap:
+            wrong[path] = f"over {cap} bytes (BUDGET.json max_bytes_per_card)"
+    return wrong
+
+
+def test_each_card_file_is_one_box_of_its_lane() -> None:
+    """THE CARD CHECK (O637). A file with no place in the plan stops every reader, so it stops
+    here first, by name. The total of the cards has no cap (his words, docs/DECISIONS.md); one
+    card has."""
+    plan = ROOT / "docs" / "PLAN.md"
+    cap = int(json.loads((ROOT / "BUDGET.json").read_text(encoding="utf-8"))["max_bytes_per_card"])
+    found = (f for f in (ROOT / CARDS).rglob("*") if f.is_file())
+    cards = {f.relative_to(ROOT).as_posix(): f.read_text(encoding="utf-8") for f in found}
+    assert _faults(plan.read_text(encoding="utf-8"), cards, cap) == {}
+    book = "### The data lane's book\n<!-- cards: data -->\n### The grid lane's book\n"
+    good, box = "docs/cards/data-lane/1-data-x.md", "- [x] X\n      {id: data-x; files: a.py}\n"
+    planted = {
+        good: box,
+        "docs/cards/README.md": "",
+        "docs/cards/data/1-data-w.md": "",  # the folder git ignores
+        "docs/cards/data-lane/2-data-y.md": box,
+        "docs/cards/data-lane/3-data-z.md": box.replace("data-x", "data-z") + "more\n",
+        "docs/cards/grid-lane/1-grid-a.md": box.replace("data-x", "grid-a"),
+    }
+    assert set(_faults(book, planted, 99)) == set(planted) - {good}
+    assert set(_faults(book, {good: box}, 9)) == {good}
+    astray = "### The grid lane's book\n<!-- cards: data -->\n"
+    assert set(_faults(astray, {good: box}, 99)) == {good}
 
 
 @pytest.mark.parametrize(

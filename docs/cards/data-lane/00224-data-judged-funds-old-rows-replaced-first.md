@@ -1,0 +1,2 @@
+- [x] **The funds the ladder judges have their old-store rows replaced first, before the rest of the research list**
+      {id: data-judged-funds-old-rows-replaced-first; outcome: ag; goal: AG; files: lab/headstart_days.py, tests/unit/test_lab_headstart_days.py; evidence: his-2026-12-23; check: tests/unit/test_lab_headstart_days.py::test_the_funds_the_ladder_judges_have_their_old_rows_replaced_before_the_rest_of_the_research_list}

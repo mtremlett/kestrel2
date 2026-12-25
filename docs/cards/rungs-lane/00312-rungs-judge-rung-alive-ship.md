@@ -1,0 +1,2 @@
+- [x] **The kept alive rung is merged with main and shipped**
+      {id: rungs-judge-rung-alive-ship; outcome: ag; goal: AG; evidence: his-2026-12-19; after: rungs-judge-delete-old-fit-and-late-rungs-ship; files: lab/judge_rung_alive.py, lab/judge.py, lab/judge_board.py, manifest/rungs.toml, tests/unit/test_lab_judge_rung_alive.py, tests/unit/test_lab_judge_rungs.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_rung_alive.py::test_a_market_with_a_line_that_stopped_for_good_is_refused_by_the_alive_rung_alone}

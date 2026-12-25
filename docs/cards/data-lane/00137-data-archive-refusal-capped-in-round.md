@@ -1,0 +1,2 @@
+- [x] **A line the free archive refused on every call is asked no more that date after the same six calls a parked line gets, so the keeper stops asking the archive 32 times a day for 14 lines it keeps refusing (re-cuts the set-aside data-archive-refusal-asked-capped: the cap goes in `keeper.round`, never in `desk/keeper_round.py`)**
+      {id: data-archive-refusal-capped-in-round; files: desk/keeper.py, tests/unit/test_keeper.py; check: tests/unit/test_keeper.py::test_a_line_the_archive_refused_on_every_call_is_asked_no_more_after_its_tries_that_date}

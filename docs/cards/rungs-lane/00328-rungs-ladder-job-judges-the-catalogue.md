@@ -1,0 +1,2 @@
+- [x] **The ladder job judges every rule of the research catalogue after the real book, so EPON tests real strategies and not only four**
+      {id: rungs-ladder-job-judges-the-catalogue; outcome: ag; goal: AG; evidence: his-2026-12-21, job-ladder; after: rungs-board-judges-a-catalogue-rule; files: lab/judge_job.py, manifest/rungs.toml, tests/unit/test_lab_judge_job.py; check: tests/unit/test_lab_judge_job.py::test_the_ladder_job_judges_every_catalogue_rule_after_the_real_book_and_names_one_it_cannot}

@@ -1,0 +1,2 @@
+- [x] **The board refuses to judge any strategy while a rung that has landed is left out of what it asks, and names that rung**
+      {id: rungs-board-refuses-a-left-out-rung; outcome: ag; goal: AG; evidence: his-2026-12-20; files: lab/judge_board.py, tests/unit/test_lab_judge_board_registry.py; check: tests/unit/test_lab_judge_board_registry.py::test_the_board_asks_every_manifest_rung_and_refuses_to_judge_when_one_is_left_out}

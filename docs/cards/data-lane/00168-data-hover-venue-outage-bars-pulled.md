@@ -1,0 +1,2 @@
+- [x] **Five-minute bars missing from a venue's last ended session are asked of the broker's history and written, so a feed outage on one afternoon (SPY, nine bars from 11 Dec) is filled and the data hover stops reading RED all night over bars a source holds**
+      {id: data-hover-venue-outage-bars-pulled; after: data-cell-answered-empty-not-asked-again; files: desk/quality.py, tests/unit/test_quality.py; check: tests/unit/test_quality.py::test_five_minute_bars_missing_from_a_venues_last_session_are_pulled_from_the_broker_and_written}

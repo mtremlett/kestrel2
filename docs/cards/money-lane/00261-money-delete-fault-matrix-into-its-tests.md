@@ -1,0 +1,2 @@
+- [x] **The broker fault matrix that only its own tests run moves beside those tests, freeing 264 lines of room in the desk for the rehearsal and the cards behind it**
+      {id: money-delete-fault-matrix-into-its-tests; outcome: fl; goal: enabler; evidence: check-desk-ceiling-2026-12-24; files: desk/simcity_faults.py, tests/unit/test_simcity_faults.py, manifest/money.toml; check: tests/unit/test_simcity_faults.py::test_the_fault_matrix_lives_beside_its_tests_and_takes_no_room_in_the_desk}

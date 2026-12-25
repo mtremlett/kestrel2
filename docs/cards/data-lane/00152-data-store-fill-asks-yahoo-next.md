@@ -1,0 +1,2 @@
+- [x] **What the broker cannot give of a line's short bars is asked of Yahoo, so a research line's gap is filled from the free archive and marked as its own**
+      {id: data-store-fill-asks-yahoo-next; files: desk/store_fill.py, tests/unit/test_store_fill.py; check: tests/unit/test_store_fill.py::test_a_span_the_broker_cannot_give_is_filled_from_the_archive_under_its_own_source_and_never_over_a_held_moment}

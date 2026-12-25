@@ -1,0 +1,2 @@
+- [x] **A conformance run that loses its link just after sending its limit order cancels that limit once the link is back, so nothing it sent is left resting and the run ends clean**
+      {id: paper-link-drop-cancels-its-own-limit; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_link_lost_after_the_limit_was_sent_cancels_it_when_the_link_is_back_and_the_run_ends_clean}

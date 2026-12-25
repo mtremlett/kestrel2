@@ -1,0 +1,2 @@
+- [x] **PLUMB 4, costs, the first rung: an edge thinner than twice its costs is refused over many planted worlds**
+      {id: rungs-judge-costs; after: grid-judge-costs-read, rungs-judge-histories-proven; files: lab/worlds.py, lab/judge.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_judge.py::test_an_edge_thinner_than_twice_its_costs_is_refused_over_many_planted_worlds}

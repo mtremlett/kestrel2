@@ -1,0 +1,2 @@
+- [x] **The final answer for a planted strategy also asks the crash rung, so no strategy passes that a named crash would ruin**
+      {id: rungs-judge-final-asks-crash; outcome: ag; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; evidence: his-2026-12-13, LAD-01; after: rungs-judge-final-asks-market-walk; check: tests/unit/test_lab_judge_final.py::test_the_final_answer_asks_the_crash_rung_at_the_size_survival_names_and_an_untested_crash_is_never_a_pass}

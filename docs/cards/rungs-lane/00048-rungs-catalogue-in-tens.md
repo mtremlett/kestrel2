@@ -1,0 +1,2 @@
+- [x] **Every catalogue rule is judged by its name on the board, or is named with why not** (LAD-03)
+      {id: rungs-catalogue-in-tens; after: rungs-tens-membership, rungs-tens-first-two, rungs-verdict-for-a-pooled-line, grid-catalogue-reads-a-folder; files: lab/judge_catalogue.py, tests/unit/test_lab_judge_board_catalogue.py; check: tests/unit/test_lab_judge_board_catalogue.py::test_every_catalogue_rule_is_judged_by_its_name_or_refused_by_name_with_the_reason}

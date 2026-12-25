@@ -1,0 +1,2 @@
+- [x] **The board judges each strategy on real prices read through the one price door, its row dated**
+      {id: rungs-judge-board-real-prices; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; after: rungs-judge-board-settings-dated, grid-judge-trend-strategies, grid-judge-book-hard-days, rungs-judge-histories-proven; check: tests/unit/test_lab_judge_board.py::test_the_board_judges_each_strategy_on_prices_read_through_the_one_door_and_dates_its_row}

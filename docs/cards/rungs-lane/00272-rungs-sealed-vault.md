@@ -1,0 +1,2 @@
+- [x] **The last twelve months of every line are a sealed vault: no search, rung or table reads them before a rule's final judgement, which reads them once**
+      {id: rungs-sealed-vault; outcome: ag; evidence: his-2026-12-17; files: lab/history_bars.py, lab/judge_final.py, tests/unit/test_lab_history_bars.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_the_vault_is_read_once_by_the_final_judge_and_never_by_a_search}

@@ -42,7 +42,7 @@ def desk(tmp_path: Path) -> Path:
     _plant(tmp_path, BOOK, {})
     _commit(tmp_path, "2026-12-20")
     marked = BOOK + "<!-- cards: data -->\n"
-    _plant(tmp_path, marked, {"docs/cards/data/00001-data-x.md": CARD})
+    _plant(tmp_path, marked, {"docs/cards/data-lane/00001-data-x.md": CARD})
     _commit(tmp_path, "2026-12-22")
     return tmp_path
 
@@ -87,8 +87,8 @@ def test_with_no_card_file_the_plan_is_docs_plan_md_byte_for_byte() -> None:
 
 def test_cards_stand_at_their_lanes_marker_by_number_then_id(desk: Path) -> None:
     marked = "a\n<!-- cards: data -->\nb\n<!-- cards: grid -->\n<!-- cards: money -->\nc\n"
-    names = {"money/2-money-a": "m", "data/10-data-a": "z", "data/9-data-b": "y", "data/9-a": "x"}
-    cards = {f"docs/cards/{name}.md": f"{text}\n" for name, text in names.items()}
+    names = {"money 2-money-a": "m", "data 10-data-a": "z", "data 9-data-b": "y", "data 9-a": "x"}
+    cards = {f"docs/cards/{n.replace(' ', '-lane/')}.md": f"{t}\n" for n, t in names.items()}
     assert plan_cards.render(marked, cards) == "a\nx\ny\nz\nb\nm\nc\n"
     assert plan_cards.rendered_at(desk, "main") == plan_cards.rendered(desk) == BOOK + CARD
     assert plan_cards.rendered_at(desk, "main~1") == BOOK
@@ -97,10 +97,10 @@ def test_cards_stand_at_their_lanes_marker_by_number_then_id(desk: Path) -> None
 @pytest.mark.parametrize(
     ("plan", "path", "text"),
     [
-        (BOOK, "docs/cards/data/1-data-x.md", CARD),
-        ("<!-- cards: data -->\n" * 2, "docs/cards/data/1-data-x.md", CARD),
-        ("<!-- cards: data -->\n", "docs/cards/data/data-x.md", CARD),
-        ("<!-- cards: data -->\n", "docs/cards/data/1-data-x.md", CARD.rstrip()),
+        (BOOK, "docs/cards/data-lane/1-data-x.md", CARD),
+        ("<!-- cards: data -->\n" * 2, "docs/cards/data-lane/1-data-x.md", CARD),
+        ("<!-- cards: data -->\n", "docs/cards/data-lane/data-x.md", CARD),
+        ("<!-- cards: data -->\n", "docs/cards/data-lane/1-data-x.md", CARD.rstrip()),
     ],
     ids=["no marker", "two markers", "no number", "no last newline"],
 )

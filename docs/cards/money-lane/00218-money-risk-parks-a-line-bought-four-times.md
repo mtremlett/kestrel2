@@ -1,0 +1,2 @@
+- [x] **A line whose fourth buy has filled today is parked by the desk itself, so a fifth buy is refused by name and its sale still goes**
+      {id: money-risk-parks-a-line-bought-four-times; after: money-risk-names-a-line-bought-four-times; files: desk/day_send.py, tests/unit/test_day_send.py; check: tests/unit/test_day_send.py::test_a_line_whose_fourth_buy_filled_today_is_parked_by_the_desk_and_its_sale_still_goes}

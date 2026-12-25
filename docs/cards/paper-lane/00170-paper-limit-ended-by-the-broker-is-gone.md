@@ -1,0 +1,2 @@
+- [x] **A limit order the broker itself ended unfilled is seen gone by the conformance step, never failed because the desk's own cancel had nothing left to name, while one still working after its cancel still fails**
+      {id: paper-limit-ended-by-the-broker-is-gone; files: desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_limit_the_broker_itself_ended_unfilled_is_seen_gone_though_the_desks_cancel_names_nothing}

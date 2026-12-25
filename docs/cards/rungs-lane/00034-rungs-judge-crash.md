@@ -1,0 +1,2 @@
+- [x] **PLUMB 9a, survival: a named crash may cost at most 20% of the capital the strategy is given, at any size**
+      {id: rungs-judge-crash; after: grid-judge-crash-read, grid-judge-worlds-crash, rungs-judge-market; files: lab/judge_rung_crash.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_rungs.py; check: tests/unit/test_lab_judge.py::test_a_crash_past_the_limit_fails_at_every_size_and_one_never_traded_is_untested}

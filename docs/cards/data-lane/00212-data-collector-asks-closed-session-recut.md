@@ -1,0 +1,2 @@
+- [x] **The evening collector asks its price sources for the session that has just closed, so the morning canary has its second opinion and a standing halt on buying can lift**
+      {id: data-collector-asks-closed-session-recut; outcome: fl; goal: FL; files: desk/collector.py, tests/unit/test_collector.py; evidence: records-2026-12-22; check: tests/unit/test_collector.py::test_a_run_after_the_close_asks_its_price_sources_for_that_days_session_and_the_canarys_reader_finds_it}

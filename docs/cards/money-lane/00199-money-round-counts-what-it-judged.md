@@ -1,0 +1,2 @@
+- [x] **A round that was due and judged no line is a fault: he is told once that day, the round stays owed, and the other venue still trades**
+      {id: money-round-counts-what-it-judged; files: desk/rounds.py, tests/unit/test_rounds_index.py; after: money-round-records-its-judging; check: tests/unit/test_rounds_index.py::test_a_round_that_was_due_and_judged_no_line_is_told_as_a_fault_never_done}

@@ -1,0 +1,2 @@
+- [x] **One strategy is answered within two minutes of a fresh start, with forty lines and ten thousand old answers on file**
+      {id: rungs-board-one-strategy-in-two-minutes; outcome: ag; goal: AG; evidence: his-2026-12-13; after: rungs-board-start-keeps-rung-proof; files: lab/judge_board.py, tests/unit/test_lab_judge_board_alone.py; check: tests/unit/test_lab_judge_board_alone.py::test_one_strategy_on_forty_lines_of_twenty_years_is_answered_within_two_minutes}

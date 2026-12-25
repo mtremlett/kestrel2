@@ -1,0 +1,2 @@
+- [x] **A greenkeeper pass whose every red cell is already rested for the day asks nothing and reads as resting, never as a failed job**
+      {id: data-greenkeeper-all-resting-ends-clean; after: data-cell-no-source-holds-rests; files: desk/history_write.py, tests/unit/test_history_write.py; check: tests/unit/test_history_write.py::test_a_pass_whose_only_red_cells_all_rest_for_the_day_asks_nothing_and_ends_clean_naming_them}

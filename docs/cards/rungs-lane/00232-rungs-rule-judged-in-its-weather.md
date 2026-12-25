@@ -1,0 +1,2 @@
+- [x] **Set SIMPLE runs on EPON's lines on its own register, the triple EMA stack judged only in up days, a changed weather counted as a new trial**
+      {id: rungs-rule-judged-in-its-weather; outcome: ag; files: lab/ladder_sets.py, lab/ladder_set_simple.py, manifest/rungs.toml, tests/unit/test_lab_ladder_sets.py, tests/unit/test_lab_basket.py; evidence: his-2026-12-12, REG-01; after: rungs-pool-keeps-its-weather; check: tests/unit/test_lab_basket.py::test_a_rule_with_a_named_weather_is_judged_on_that_weathers_trades_alone}

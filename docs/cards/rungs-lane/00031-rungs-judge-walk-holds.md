@@ -1,0 +1,2 @@
+- [x] **PLUMB 7-ii, walk-forward holds: a setting that changes half-way is told apart, and a later day changes nothing chosen**
+      {id: rungs-judge-walk-holds; after: rungs-judge-rung-files-rest, rungs-judge-walk-forward; files: lab/judge.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_judge.py::test_a_setting_that_changes_half_way_is_told_apart_and_a_later_day_changes_nothing_chosen}

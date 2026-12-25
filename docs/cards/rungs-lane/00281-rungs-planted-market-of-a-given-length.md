@@ -1,0 +1,2 @@
+- [x] **A planted strategy's market can be made shorter than 25 years, with 25 still the default**
+      {id: rungs-planted-market-of-a-given-length; outcome: ag; files: lab/judge_planted.py, tests/unit/test_lab_judge_planted.py, manifest/rungs.toml; evidence: his-2026-12-13, LAD-01; check: tests/unit/test_lab_judge_planted.py::test_a_planted_market_of_five_years_is_five_years_and_the_default_is_the_twenty_five_year_one}

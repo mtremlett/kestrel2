@@ -1,0 +1,2 @@
+- [x] **PLUMB 1e-ii: a line too new, missing sessions and a market's own history a session short are planted, one fault a market**
+      {id: rungs-judge-broken-worlds; after: rungs-judge-broken-prices; files: manifest/rungs.toml, lab/worlds.py, lab/judge.py, tests/unit/test_lab_worlds.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_worlds.py::test_each_planted_fault_is_in_its_own_market_and_in_no_other}

@@ -1,0 +1,2 @@
+- [x] **PLUMB 1e-i: a day in pence, a true 70% fall and a line that died are planted, one fault a market**
+      {id: rungs-judge-broken-prices; after: rungs-judge-answer-table; files: manifest/rungs.toml, lab/worlds.py, lab/judge.py, tests/unit/test_lab_worlds.py, tests/unit/test_lab_judge.py; check: tests/unit/test_lab_worlds.py::test_a_pence_day_a_true_fall_and_a_dead_line_each_stand_in_their_own_market}

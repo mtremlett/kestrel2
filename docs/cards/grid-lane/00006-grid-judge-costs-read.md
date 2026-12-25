@@ -1,0 +1,2 @@
+- [x] **PLUMB 4-i, costs: the account's mean daily gain is read from the one daily book with every cost doubled**
+      {id: grid-judge-costs-read; after: grid-judge-book-hard-days, grid-judge-histories-read; files: lab/judge_costs.py, manifest/grid.toml, tests/unit/test_lab_judge_costs.py; check: tests/unit/test_lab_judge_costs.py::test_the_gain_read_with_every_cost_doubled_equals_the_separate_calculation_to_the_penny}

@@ -1,0 +1,2 @@
+- [x] **Each traded line's five-minute feed is named green, LATE or MISSING by the clock** (root-blocker row 614)
+      {id: data-watch-names-late-by-the-clock; outcome: fl; goal: FL; files: desk/keeper.py, tests/unit/test_keeper_park.py; evidence: records-2026-12-22; check: tests/unit/test_keeper_park.py::test_a_traded_line_whose_five_minute_feed_runs_twelve_minutes_late_is_named_late_never_green}

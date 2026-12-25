@@ -1,0 +1,2 @@
+- [x] **PLUMB 8, market: the strategy must earn more than its share of the market's ride and more than simply holding its own funds**
+      {id: rungs-judge-market; after: rungs-judge-rung-files-rest, grid-judge-market-read, grid-judge-worlds-market, rungs-judge-walk-forward; files: lab/judge_rung_market.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_rungs.py; check: tests/unit/test_lab_judge.py::test_a_ride_on_the_market_and_holding_its_own_funds_are_refused_and_a_true_edge_passes}

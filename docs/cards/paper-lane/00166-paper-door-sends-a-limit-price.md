@@ -1,0 +1,2 @@
+- [x] **The paper door sends an order that carries a limit price to the broker as a limit order, never as a market order**
+      {id: paper-door-sends-a-limit-price; files: desk/placing.py, desk/placing_parts.py, tests/unit/test_paper_contract.py; check: tests/unit/test_paper_contract.py::test_an_order_with_a_limit_goes_to_the_broker_as_a_limit_order_at_its_price_and_one_without_stays_at_the_market}

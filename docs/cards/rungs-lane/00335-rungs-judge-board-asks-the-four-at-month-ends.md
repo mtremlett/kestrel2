@@ -1,0 +1,2 @@
+- [x] **The board can be asked each of the four strategies in its author's month-end form, right after the four, and judges it on its own days**
+      {id: rungs-judge-board-asks-the-four-at-month-ends; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_can_be_asked_each_of_the_four_at_its_authors_month_ends_beside_its_daily_form}
