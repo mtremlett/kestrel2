@@ -828,3 +828,20 @@ def test_a_night_the_desk_called_a_gap_halt_on_is_owed_and_one_of_another_halt_i
     assert _nights(monkeypatch, tmp_path, faulty) == {0: True, 1: True, 2: True}
     assert _nights(monkeypatch, tmp_path, faulty, gapped) == {}
     assert _nights(monkeypatch, tmp_path, faulty, by_hand) == {0: False, 1: False, 2: False}
+
+
+def test_every_incident_module_is_drawn_by_the_registry_or_says_why_it_cannot_be() -> None:
+    """Each incident module is drawn (DRAWN or LONE) or says "NOT DRAWN:" and why."""
+    import importlib
+    import pkgutil
+
+    import desk.incidents as registry
+
+    drawn = {fn.__module__ for _, fn in (*registry.DRAWN, registry.LONE)}
+    unlived = []
+    for info in pkgutil.iter_modules(registry.__path__):
+        name = f"desk.incidents.{info.name}"
+        reason = importlib.import_module(name).__doc__ or ""
+        if name not in drawn and "NOT DRAWN:" not in reason:
+            unlived.append(info.name)
+    assert unlived == [], f"incidents neither drawn on a night nor excused: {unlived}"
