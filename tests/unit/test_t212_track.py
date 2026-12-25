@@ -11,9 +11,10 @@ from decimal import Decimal
 import pytest
 
 from desk.lines import Line
+from desk.orders_stop import atr
 from desk.store import Bar
 from desk.t212 import Client, Side
-from desk.t212_track import Holding, fills, holdings, live, plan, plans, state, told
+from desk.t212_track import Holding, fills, holdings, live, plan, plans, state, stop_for, told
 
 ISIN, OTHER = "GB00BH4HKS39", "US0378331005"
 LINE = Line("TST", "LSE", "GBP", 1, isin=ISIN)
@@ -31,14 +32,14 @@ def _row(action: str, when: str, isin: str, shares: str, price: str, unit: str) 
 def _bars(
     n: int = 40, lows: dict[int, str] | None = None, highs: dict[int, str] | None = None
 ) -> list[Bar]:
-    """n daily bars closing at 100, each 1 either side (an ATR of 2), planted lows and highs."""
+    """n daily bars closing at 100, a range of 4 (an ATR of 4), planted lows and highs."""
     start, lows, highs = date(2026, 10, 1), lows or {}, highs or {}
     return [
         Bar(
             start + timedelta(i),
             Decimal(100),
-            Decimal(highs.get(i, "101")),
-            Decimal(lows.get(i, "99")),
+            Decimal(highs.get(i, "100")),
+            Decimal(lows.get(i, "96")),
             Decimal(100),
             1000,
         )
@@ -74,26 +75,36 @@ def test_a_sale_of_more_than_is_held_and_a_foreign_unit_are_refused_by_name() ->
         fills(iter([HEAD, _row("Market buy", "2026-12-18 16:00:00", ISIN, "1", "5", "EUR")]))
 
 
-def test_the_stop_sits_a_fifth_of_an_atr_under_the_last_swing_low_never_within_two_atr() -> None:
-    far = _bars(lows={20: "90"})  # a swing low 5 ATR under the close, older than the ATR's window
-    held = Holding(ISIN, "TK", Decimal(10), Decimal(100), far[-1].day, "GBP")
-    assert plan(LINE, held, far).stop == Decimal("89.6")
-    near = _bars(lows={20: "98.5"})  # within 2 ATR: an ordinary day takes it, so 2 ATR it is
-    assert plan(LINE, held, near).stop == Decimal(96)
-    assert plan(LINE, held, _bars()).stop == Decimal(96)  # no swing low at all
+def test_his_stop_is_the_nearer_of_two_ranges_under_the_high_close_and_the_five_day_low() -> None:
+    fund = Line("5SPY", "LSE", "GBP", 1, isin="IE00BYZTVT56")
+    start = date(2026, 11, 2)
+    for tail, nearer in (
+        ([266, 270, 268, 265, 264], "low"),
+        ([262, 263, 264, 266, 270, 269], "range"),
+    ):
+        closes = [260] * 30 + tail
+        seen = [
+            Bar(start + timedelta(i), Decimal(c), Decimal(c + 2), Decimal(c - 2), Decimal(c), 1000)
+            for i, c in enumerate(closes)
+        ]
+        under_high = max(b.close for b in seen[-5:]) - 2 * atr(fund, seen, 14)
+        five_day_low = min(b.low for b in seen[-5:])
+        assert (five_day_low > under_high) == (nearer == "low"), tail
+        stop, _ = stop_for(fund, seen)
+        assert stop == max(under_high, five_day_low), (tail, stop, under_high, five_day_low)
 
 
 def test_each_take_profit_reached_lifts_the_stop_a_rung_and_the_sale_holds_the_risk() -> None:
-    seen = _bars(lows={20: "90"})
-    held = Holding(ISIN, "TK", Decimal(100), Decimal(100), seen[-1].day, "GBP")
-    first = plan(LINE, held, seen)  # R = 100 - 89.6 = 10.4
+    seen = _bars(lows={39: "92"})
+    held = Holding(ISIN, "TK", Decimal(200), Decimal(100), seen[-1].day, "GBP")
+    first = plan(LINE, held, seen)  # R = 100 - 92 = 8
     assert (first.r, first.tps, first.reached) == (
-        Decimal("10.4"),
-        (Decimal("110.4"), Decimal("120.8"), Decimal("131.2")),
+        Decimal(8),
+        (Decimal(108), Decimal(116), Decimal(124)),
         0,
     )
-    assert first.risk == Decimal(1040)
-    assert first.sell == Decimal(100) - Decimal(1000) / Decimal("10.4")
+    assert first.risk == Decimal(1600)
+    assert first.sell == Decimal(200) - Decimal(1000) / 8
     after = [
         Bar(seen[-1].day + timedelta(d), Decimal(100), Decimal(h), Decimal(99), Decimal(102), 1)
         for d, h in ((1, "111"), (2, "101"))
@@ -101,7 +112,7 @@ def test_each_take_profit_reached_lifts_the_stop_a_rung_and_the_sale_holds_the_r
     tp1 = plan(LINE, held, [*seen, *after])
     assert (tp1.reached, tp1.stop, tp1.risk, tp1.sell) == (1, Decimal(100), Decimal(0), Decimal(0))
     tp2 = plan(LINE, held, [*seen, after[0], replace_high(after[1], "121")])
-    assert (tp2.reached, tp2.stop) == (2, Decimal("110.4"))
+    assert (tp2.reached, tp2.stop) == (2, Decimal(108))
 
 
 def replace_high(bar: Bar, high: str) -> Bar:
@@ -178,7 +189,7 @@ def test_his_live_holdings_read_in_the_stores_units_and_each_price_told_against_
         date(2026, 11, 9),
     )
     assert now == {ISIN: Decimal("89.5")}
-    made = plans([held], {ISIN: LINE}, lambda _: _bars(lows={20: "90"}))
+    made = plans([held], {ISIN: LINE}, lambda _: _bars(lows={39: "92"}))
     assert "NOW 8,950.00p: AT OR UNDER ITS STOP" in told(made, now)
     p = made[0]
     assert not isinstance(p, str)
