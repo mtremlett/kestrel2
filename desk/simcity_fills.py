@@ -190,18 +190,18 @@ class _Counts:
     def add(self, f: Fill) -> list[Mismatch]:
         """The fill counted on its owner's shares, and what is wrong with the count after it."""
         owner, owed = self.owner(f), -self.of(*_Owner).get(f.symbol, 0)
-        was = self._shares[owner, f.symbol]
-        left = self._shares[owner, f.symbol] = was + f.quantity
+        left = self._shares[owner, f.symbol] = (was := self._shares[owner, f.symbol]) + f.quantity
         told = f"{f.quantity}, {owner.value} left {left}"
-        if orders.strategy_of(f.order_id) == orders.BUYBACK:
+        buyback = orders.strategy_of(f.order_id) == orders.BUYBACK
+        if buyback and left > 0 or f.quantity > 0 >= was:
+            self._opened[owner, f.symbol] = f
+        if buyback:
             self.short.pop(f.symbol, None)
             return [] if f.quantity == owed else _differs(f, "size", f.quantity, owed)
         if f.quantity < 0:
             if left < 0:
                 self.short.setdefault(f.symbol, []).extend(_differs(f, "shares", told, -was))
             return []
-        if was <= 0:
-            self._opened[owner, f.symbol] = f
         return [] if owner is _Owner.DESK else self._over(f, owner, left, told)
 
     def _over(self, f: Fill, owner: _Owner, left: int, told: str) -> list[Mismatch]:
