@@ -3143,6 +3143,11 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-agate-told-as-six-criteria; outcome: ag; goal: AG; files: lab/feasibility.py, manifest/rungs.toml, tests/unit/test_lab_feasibility.py; evidence: his-2026-12-22; check: tests/unit/test_lab_feasibility.py::test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own}
 - [x] **Each saved answer keeps the paper door's two figures, and a refusal at the door says in words which one shut it** (root-blocker row 762)
       {id: rungs-saved-answer-keeps-the-door-figures; outcome: ag; goal: AG; files: lab/judge_final.py, tests/unit/test_lab_judge_final_door.py; evidence: his-2026-12-23; check: tests/unit/test_lab_judge_final_door.py::test_a_book_that_passes_costs_and_falls_under_holding_is_saved_with_both_figures_and_why}
+- [ ] **A strategy's sealed last year can be opened once in each window, so a strategy that opened last year's can still reach real money when the window moves on a year** Root-blocker row 654: the one honest look at unseen days is spent once per name for ever, so when the window's end moves on a year a strategy that already opened its last year can never pass a real-money door again.
+      Must be true: the record that a strategy's last year was opened belongs to that window alone; once the window's end moves on, the new last year, days never seen, may be opened once more by the ladder as it is then; a second opening in the same window is still refused, and the first window's record stays as it was written.
+      Seen failing: 22 Dec, the third reading of what passed: the opening is kept under the strategy's name alone, while its answer is read for the current window only, so after the window moves the answer is gone and the door stays shut.
+      Done when: the test named in check: opens a passed strategy's last year, is refused a second look, moves the window's end on a year, is given the new year once, is refused a second look at it, and finds both openings kept, each naming its own window.
+      {id: rungs-sealed-year-opened-once-a-window; outcome: ag; goal: AG; files: lab/judge_trial.py, tests/unit/test_lab_judge_trial.py; evidence: his-2026-12-22; check: tests/unit/test_lab_judge_trial.py::test_a_window_moved_on_a_year_opens_its_new_last_year_once_and_never_twice}
 
 ## Phase 5 — the edge
 
