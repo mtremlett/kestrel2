@@ -67,8 +67,8 @@ SHORT_RATES = {  #: of SHORT_SEEDS: (most reaching PASSED, most reaching the tri
     "flat": (1, 17),  #: on paper 11 on 23 Dec, two spreads up (O725)
     "rides": (1, 40),
     "edge": (2, 40),  #: a true 1.0 edge: at least two PASSED (a floor)
-}  #: measured 18 Dec; read here, never copied
-HOLDS = (HELD - 6, HELD, HELD + 6)  #: the settings the walk chooses among: sessions held a trip
+}  #: measured 18 Dec, never copied
+HOLDS = (HELD - 6, HELD, HELD + 6)  #: the walk's settings: sessions held a trip
 
 
 class Silent(ValueError):
@@ -168,11 +168,19 @@ def _gains(said: Mapping[str, Said]) -> bool:
     if own is None or hold is None or not own - hold > SAME:  #: a tie, or no number, is shut
         return False
     asked_ = [said[n] for n in (LUCK, WALK) if n in said and not said[n].passed]
-    faults = [
-        s for s in asked_ if s.figure is None or not s.figure < (s.mark or 0.0)
-    ]  #: nor no number
+    faults = [s for s in asked_ if s.figure is None or not s.figure < (s.mark or 0.0)]
     size = said[SURVIVAL].size if SURVIVAL in said else None
     return not faults and size is not None and math.isfinite(size) and size > 0
+
+
+def _door(said: Mapping[str, Said]) -> dict[str, object]:
+    """The paper door's two figures and why it shut, in words."""
+    one = said[PAID]
+    gap = None if one.figure is None or one.mark is None else one.mark - one.figure
+    why = "costs refused it" if not one.passed else "no figures against holding"
+    if one.passed and gap is not None:
+        why = "it beat holding" if gap < -SAME else f"it did not beat holding: short by {gap:.2f}"
+    return {"sharpe": one.figure, "holding": one.mark, "why": why}
 
 
 def _rows(path: Path) -> list[dict[str, object]]:
@@ -210,6 +218,8 @@ def record(
         "luck": figure,
         "size": got.size,  #: a changed size is a changed answer: no order sized on an old one
     }
+    if PAID in said:
+        row["door"] = _door(said)
     if told is not None:
         row["told"] = json.loads(json.dumps(dict(told)))  #: as the file gives it back
     mine = [old for old in _rows(path) if old["strategy"] == strategy]
@@ -250,8 +260,7 @@ def trial_sizes(path: Path) -> dict[str, float]:
 
 
 def costs_of(strategy: PlantedMarket) -> Said:
-    """The costs rung asked of the strategy's own holdings: its gain stays above the rung's floor
-    with every cost of the desk's one schedule doubled (never of the rung's own probe)."""
+    """The costs rung asked of the strategy's own holdings, every cost doubled."""
     read = judge_costs.read(strategy.closes, strategy.weights, PLANTED_CAPITAL, judge_book.Costs())
     passed = judge_rung_costs.stands(read, dict(judge_rung_costs.COSTS.marks))
     return costs_said(passed, strategy.closes, strategy.weights, strategy.book.returns)
@@ -278,9 +287,7 @@ def through(world: World, rungs: Iterable[Rung], seed: int) -> dict[str, Said]:
 
 
 def market_of(strategy: PlantedMarket) -> Said:
-    """The market rung asked of the strategy's own daily book beside its one line: what is left
-    after the market's share stands the rung's errors above nothing. A one-line strategy's lines
-    held equally are the market itself, so that second figure is no yardstick here."""
+    """The market rung asked of the strategy's own daily book beside its one line."""
     c = strategy.closes[:, 0].astype(np.float64)
     r = np.concatenate(([0.0], c[1:] / c[:-1] - 1.0))
     got = judge_market.read(strategy.book, r, [judge_market.Line(r, 0, len(r) - 1)])
@@ -294,9 +301,7 @@ def _held(closes: judge_walk.Grid, setting: int) -> judge_walk.Grid:
 
 
 def walk_of(strategy: PlantedMarket) -> Said:
-    """The walk-forward rung asked of the strategy's own closes and costs: each year after the
-    fifth held at the setting chosen on the years before, the years joined at the luck mark
-    raised by every setting tried; its figure (none if unread) and that mark said beside."""
+    """The walk-forward rung asked of the strategy's closes: its figure and the raised luck mark."""
     got = _walked(strategy)
     settings = HOLDS if _plants(strategy) else (0,)
     tries = [judge_tries.Try("setting", (("n", s),)) for s in settings]
@@ -317,8 +322,7 @@ def _own(strategy: PlantedMarket) -> judge_walk.Strategy:
 
 
 def _walked(strategy: PlantedMarket) -> judge_walk.Walk:
-    """The walk over the strategy's own closes: each year after the fifth held as the strategy
-    holds it, the planted rule alone at the setting chosen on the years before."""
+    """The walk over the strategy's own closes, the planted rule alone at the setting chosen."""
     years = len(strategy.closes) // YEAR
     windows = tuple(
         judge_walk.Window(f"y{y}", y * YEAR, (y + 1) * YEAR)
@@ -329,9 +333,7 @@ def _walked(strategy: PlantedMarket) -> judge_walk.Walk:
 
 
 def crash_of(strategy: PlantedMarket, crashes: list[judge_crash.Crash], size: float) -> Said:
-    """The crash rung asked of the strategy's own book at the survival rung's size: the book's
-    gain and loss scaled to `size`, each named crash read against the capital given. A crash not
-    traded through is untested, never survived."""
+    """The crash rung asked of the book at survival's `size`; an untraded crash is untested."""
     cap = PLANTED_CAPITAL
     scaled = [cap + round(size * (e - cap)) for e in strategy.book.equity]
     book = replace(strategy.book, equity=tuple(scaled))
@@ -353,10 +355,8 @@ def riding(seed: int, years: int = PLANTED_YEARS) -> PlantedMarket:
 def answer(
     strategy: PlantedMarket, crashes: list[judge_crash.Crash], seed: int, tries: int = 1
 ) -> Final:
-    """The whole ladder's one answer for a strategy's own book: luck and survival beside every rung
-    of `STRATEGY_RUNGS`, the crash read at the size survival names (none named: none traded). A book
-    luck cannot read, or stops as too good, is refused there alone, as is one luck or the market
-    refuses and costs too. The luck mark rises with `tries`, rules searched."""
+    """The whole ladder's answer for a strategy's own book: luck, survival and every rung of
+    `STRATEGY_RUNGS`; a book luck cannot read is refused there alone."""
     book, trades = strategy.book, _trades(strategy)
     marks = dict(judge_rung_luck.LUCK.marks)
     marks["mark"] = max(marks["mark"], judge_tries.mark(tries))
