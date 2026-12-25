@@ -57,3 +57,23 @@ def test_no_query_reads_the_whole_bar_table(home: Path, monkeypatch: pytest.Monk
     store_fill.firsts(home), store_fill.holes(home)
     assert any("SEARCH" in p for p in plans)
     assert not [p for p in plans if p.startswith(("SCAN bar", "SCAN b "))]
+
+
+def test_the_hole_search_told_a_checked_day_walks_only_later_days(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Told Tuesday was checked, the walk reads no short bar up to it, yet finds Wednesday."""
+    tuesday = MONDAY + timedelta(days=1)
+    read: list[Any] = []
+    both = store_fill._both
+
+    def seen(at: Path, sql: str, *args: Any) -> list[Any]:
+        rows = both(at, sql, *args)
+        read.extend(r for r in rows if r[2] != DAILY)
+        return rows
+
+    monkeypatch.setattr(store_fill, "_both", seen)
+    found = store_fill.holes(home, since=tuesday)
+    assert found == {("US", "MMM"): {"15m": MONDAY + timedelta(days=2)}}
+    end = int(datetime(2026, 12, 16, tzinfo=UTC).timestamp())
+    assert not [r for r in read if r[-1] is not None and r[-1] < end]
