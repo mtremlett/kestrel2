@@ -578,3 +578,24 @@ def test_a_world_with_no_fault_tells_ten_counted_days_in_a_row_and_one_whose_day
     assert "Worlds that held ten counted days in a row: 0 of 1." in failed.words()
     nine = (frozenset(Clause),) * 9 + (frozenset(Clause) - {Clause.HALT},)
     assert "in a row: 0 of 1." in replace(night, weeks={0: nine * 2}).words()
+
+
+def test_a_night_is_compared_only_with_nights_dealt_the_same_way_and_a_standing_alarm_outlives_a_new_dealing(  # noqa: E501 - the card names this test
+    tmp_path: Path,
+) -> None:
+    """RB-765: counts are set beside nights of one dealing only; a standing alarm is never
+    cleared by the dealing changing alone."""
+    seeds = "range(40, 80)"
+    rows = {APART: simcity_night.Finding(10, 72, {72: 10})}
+    before = [simcity_night.Past("2026-12-24", 40, "GREEN", {APART: 4}, seeds, dealt="a")]
+    assert simcity_night.alarms(rows, 40, before, seeds, dealt="a") == (
+        f"DOUBLED: {APART} (was 4, now 10, first world 72)",
+    )
+    assert simcity_night.alarms(rows, 40, before, seeds, dealt="b") == ()
+    rose = f"DOUBLED: {APART} (was 2, now 4, first world 72)"
+    red = simcity_night.Past(
+        "2026-12-24", 40, "RED", {APART: 4}, seeds, (APART,), {APART: {72: 4}}, (rose,), dealt="a"
+    )
+    night = _made({APART: simcity_night.Finding(4, 72, {72: 4})})
+    made = simcity_night.ended(tmp_path, NOW, [red], night, seeds, dealt="b")
+    assert made.alarms, "a standing alarm is not cleared by a new dealing alone"
