@@ -308,3 +308,38 @@ def test_his_atr_ratchet_on_the_grid_leaves_where_the_ratchet_block_leaves() -> 
                 assert found == walked[:cut], f"{name}, walk {seed}, its first {cut} bars"
     assert fired, "the ratchet never took a strategy out where it would have stayed"
     assert answered >= 12, f"the grid answered only {answered} of 45 ratchet cells"
+
+
+def _swept_held(bars: Sequence[Bar], variant: str) -> list[bool]:
+    """The rule in or out after each bar, by the desk's own decisions at the variant's setting."""
+    name, rest = variant.rstrip("]").split("[")
+    key, text = rest.split("=")
+    value = next(v for v in strategy.SWEEPS[name][key] if str(v) == text)
+    states: list[bool] = []
+    for decision in strategy.decide({"X": bars}, {name: {key: value}}):
+        if decision.strategy == name:
+            was = states[-1] if states else False
+            states.append({Action.BUY: True, Action.SELL: False}.get(decision.action, was))
+    return states
+
+
+def test_the_grid_holds_what_the_desk_holds_at_every_setting_of_the_breakout_and_trend_sweeps() -> (
+    None
+):
+    variants = sorted(
+        v for v in strategy.VARIANTS if v.split("[")[0] in ("breakout_20_10", "trend_50_200")
+    )
+    assert len(variants) == 8
+    for variant in variants:
+        traded = []
+        for seed in (1, 2, 3):
+            bars = _walk(seed, 1200)
+            desk = _swept_held(bars, variant)
+            for cut in (300, 777, len(bars)):
+                found = grid.held(variant, grid.prices(bars[:cut])).tolist()
+                assert found == desk[:cut], f"{variant} on walk {seed}, its first {cut} bars"
+            traded.append(any(desk))
+        assert all(traded), f"{variant} traded on {traded}"
+    for refused in ("breakout_20_10[entry=16]", "rsi2_pullback[length=3]"):
+        with pytest.raises(KeyError, match=refused.replace("[", r"\[")):
+            grid.held(refused, grid.prices(_walk(1, 300)))
