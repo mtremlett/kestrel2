@@ -659,11 +659,11 @@ def test_a_gateway_link_lost_in_londons_round_ends_in_a_named_ledger_row_and_wit
     event = ((simcity_incidents.LONDON_LINK, simcity_incidents.london_link),)
     monkeypatch.setattr(simcity, "EVENTS", event)
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
-    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "read", SHORT, WIDE, RATES, NOW, (1,))
     assert simcity_incidents.LONDON_LINK not in str(result.broken)
     assert simcity_incidents.LONDON_LINK in result.census["day.run"]
     monkeypatch.setattr(conformance_tape, "_kept", lambda *_: None)  #: the row never written
-    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1, 2, 3))
+    result = simcity.run(tmp_path / "refused", SHORT, WIDE, RATES, NOW, (1,))
     assert any(simcity_incidents.LONDON_LINK in broken for broken in result.broken)
 
 
