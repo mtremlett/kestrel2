@@ -66,6 +66,26 @@ def test_a_traded_line_whose_five_minute_feed_runs_twelve_minutes_late_is_named_
     assert keeper.watch(hot, [slow], NOW - timedelta(minutes=115)) == {}  # London just opened
 
 
+def test_a_venue_whose_every_line_runs_late_is_named_once_with_the_market_data_login_first(
+    tmp_path: Path,
+) -> None:
+    """22 Dec 08:43 to 12:53: every London line's five-minute bars came late until the shared
+    market data was set back to the right login. A whole venue late is one finding, its first
+    cause named; one timely line among them is not."""
+    hot, (a, b, c, d) = tmp_path / keeper.HOT, LINES
+    with bars.writing(hot, Source.IBKR) as kept:
+        for line in (a, b, c):
+            kept.five(line, [_bar(15, 100), _bar(10, 100)])
+        kept.five(d, [_bar(5, 100), _bar(0, 100)])
+    later = NOW + timedelta(minutes=7)
+    told = keeper.watch(hot, [a, b, c], later)
+    assert told["LSE"].startswith("LATE"), told
+    assert "market data" in told["LSE"] and "login" in told["LSE"], told
+    assert told["A"].startswith("LATE"), told
+    mixed = keeper.watch(hot, [a, b, c, d], later)
+    assert "LSE" not in mixed and mixed["D"].startswith("green"), mixed
+
+
 def test_a_line_staler_than_a_session_is_a_miss_and_each_call_leaves_a_dated_receipt(
     tmp_path: Path,
 ) -> None:
