@@ -212,6 +212,18 @@ def _cut(root: Path, now: datetime, name: str, alarm: bool) -> str:
     return ""
 
 
+_RAW = re.compile(
+    r"(?:,?\s*(?:\b(?:commit|row|pull request|PR)\s+)?"
+    r"(?:\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b|\bRB-\d+\b|#\d+))",
+    re.IGNORECASE,
+)
+
+
+def plain(text: str) -> str:
+    """The words as his phone gets them: no commit mark, register row or pull request number."""
+    return _RAW.sub("", text).strip()
+
+
 def send(
     root: Path, now: datetime, name: str, text: str, post: Post, alarm: bool = False
 ) -> Delivery:
@@ -228,7 +240,7 @@ def send(
         kept = "SELECT at, number, text FROM messages WHERE name = ?"
         at, number, words = record.execute(kept, (name,)).fetchone()
         if number is None:
-            said = opens + words
+            said = opens + plain(words)
             try:
                 number = post(said if len(said) <= LIMIT else said[: LIMIT - len(CUT)] + CUT)
             except Unsure:
