@@ -3567,7 +3567,7 @@ His words, Thu 17 Dec in chat: "revert to the default token use profile, where w
 Check: drive: drive_ration
 GRID 0 that morning; open-box ceiling 25 -> 20. RUNGS 1 from 12 Dec (#5030).
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
-His words, Thu 17 Dec 14:45: "GRID back to one session after PLUMB 12b, for the eight strategies and the trawl fix." slots_per_lane grid 0 -> 1. Then: "can we allow all lanes to be open to work at best speed?" GRID runs now; the eight before 12a, which needs them (after 12b, a loop). Options: now, after 12b, 0.
+His words, Thu 17 Dec 14:45: "GRID back to one session after PLUMB 12b, for the eight strategies and the trawl fix." slots_per_lane grid 0 -> 1. Then: "can we allow all lanes to be open to work at best speed?"
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
 His words, Sat 19 Dec 10:56: "give RUNGS a third slot until the ladder runs" (O532). slots_per_lane rungs 2 -> 3; rungs returns to 2 once job-ladder first runs lab.judge.
 Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
@@ -3578,9 +3578,9 @@ Check: tests/guards/test_workflow.py::test_the_fast_check_runs_its_guards_on_eve
 Options: name the size (chosen).
 Check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on
 ## 2026-12-15 - lab/'s ceiling rises for the build-out: 25,200 to 27,000 (#902)
-His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words. Options: raise (chosen, his word).
+His words, Tue 15 Dec ~08:50 in chat: "we keep agreeing to increase it during this time of build-out. in this period of development, i agree to these increases, so keep increasing it as necessary. increase now to 27,000." They cover `lab_lines` for PLUMB and the build-out, and later rises while it lasts; each is still recorded here with his words.
 Check: tests/guards/test_ratchets.py::test_a_budget_limit_rises_only_beside_his_quoted_words
-- His words, Fri 18 Dec 08:4x: "yes to a second RUNGS session for cards 3 and 5". slots_per_lane rungs 2, files apart from cards 1 and 2; back to 1 once both land. Check: test_each_lane_runs_one_session.
+- His words, Fri 18 Dec 08:4x: "yes to a second RUNGS session for cards 3 and 5". slots_per_lane rungs 2. Check: test_each_lane_runs_one_session.
 
 ## 2026-12-18 - Deep SimCity re-runs by day after its fix; a stale record is not DESK DOWN
 His words, Fri 18 Dec 08:24: "elite desk recommendations ? if it means we can build the desk sooner then yes. yes to all your root fixes register recommendations."
@@ -3726,3 +3726,7 @@ Check: tests/guards/test_guards.py::test_what_every_session_loads_stays_small, s
 His words, 25 Dec 2026: "in this time of development we can agree to increase the limit to 40000" (`product_lines`), and at 11:05 UK to chat seat #1024: "raise the ladder and backtest limit to 40,000 as well" (`lab_lines`). Both stood full to the line, so a card adding a line was refused before it was built. Both are for `3-money-paper`; no other limit moves.
 Code nothing calls still goes (RB-767, RB-452), the old ladder first.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
+
+## 2026-12-25 - DATA gets three of the 8 builders
+His words, 25 Dec 11:14 UK, to seat #1024 (O770): "yes to all", to 'share the 8 builders across all lanes, starting with 3 for data, replacing your 10 December one-builder rule?'. slots_per_lane data 1 -> 3.
+Check: tests/guards/test_lanes.py::test_each_lane_runs_one_session
