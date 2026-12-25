@@ -700,3 +700,9 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
   `lab/grid_momentum.py`) for the one-engine guard, as #7120 was. The CCI is compared on whole sums as
   the lab's block is; the RSI over 50 as its smoothed gain less loss over nothing (100 with no loss),
   an exact tie trusted only on whole prices, any other near tie refused with `TooClose`.
+- 25 Dec, grid-week restart ruling a seventh time (his words: "please always go with recommended
+  to avoid waiting for me to attend"). Options: restart and re-date here, or leave to runner ops.
+  Taken: runner ops: the job is in the runner's folder and the wait in docs/PLAN.md, both barred.
+- 25 Dec, grid-ema-distance-at-every-setting: the card names `lab/grid_distance.py`, but a lab module
+  reading `lab.grid` is red on `test_no_module_of_the_lab_is_a_second_engine_for_the_spec_rows` (seen).
+  Options: widen the guard (his alone), or fold into `lab/grid.py`; folded, as #7120 was.
