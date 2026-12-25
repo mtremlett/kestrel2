@@ -59,3 +59,6 @@ def test_a_z_score_exactly_on_its_level_is_not_beyond_it_or_is_refused_on_long_p
             grid.z_score(
                 grid.prices(_bars(steps[10 - n // 2 : 10 + n // 2])), n, Decimal(-1), Decimal(0)
             )
+    wide = [str(2**38 + 1)] + [str(2**38)] * (2**15 - 1)  #: whole, but its sum past exact
+    with pytest.raises(grid.TooClose, match="floating point"):
+        grid.z_score(grid.prices(_bars(wide)), len(wide), Decimal(0), Decimal(0))

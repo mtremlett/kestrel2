@@ -433,14 +433,15 @@ def _beyond(p: Prices, n: int, level: Decimal, under: bool) -> Bools:
     close, total = window[:, -1], window.sum(axis=1)
     pull = total - n * close  #: n times how far the close is under the average
     pull = pull if under else -pull
-    sure = _sure(p, pull, total + n * close) > 0
+    widest = total + n * window.max(axis=1)  #: no sum here longer: exact below EXACT if whole
+    sure = _sure(p, pull, widest, widest) > 0
     top, bottom = (level * level).as_integer_ratio()
     left = bottom * n * pull * pull
     right = top * ((n * window - total[:, None]) ** 2).sum(axis=1)
     #: Each sum rounds by about its size times total, so `left` by n |pull| total and `right` by
     #: top total sqrt(n squares) at most: the scale the doubt is measured against.
     reach = total * (np.sqrt(bottom * n * left) + np.sqrt(top * n * right))
-    far = _sure(p, left - right, reach, np.maximum(left, right)) > 0
+    far = _sure(p, left - right, reach, np.maximum(np.maximum(left, right), widest)) > 0
     return _late(n - 1, sure & far, len(p.close))
 
 
