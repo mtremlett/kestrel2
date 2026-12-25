@@ -49,6 +49,11 @@ moves = daily_moves  #: the daily returns the correlation gate reads (orders_par
 GAP_LOSS = Decimal("0.05")
 
 
+#: His 22 Dec ruling (NORTH_STAR T8, root-blocker row 633): the five buy one share a line, on a
+#: buy decided on this session or later; an earlier buy keeps the size its room gave it.
+ONE_SHARE_FROM = date(2026, 12, 22)
+
+
 @dataclass(frozen=True)
 class Settings:
     capital: Decimal  #: pounds the desk may use; nothing else holds this number
@@ -91,6 +96,12 @@ class Settings:
             raise ValueError(f"limits of {self.day_loss}, {self.week_loss} and {self.new_lines}")
         if self.shares is not None and self.shares < 1:
             raise ValueError(f"a share limit of {self.shares}")
+
+
+def five_room(settings: Settings, session: date) -> Settings:
+    """The settings one of the five's buys, decided on `session`, is sized under: one share a line
+    from ONE_SHARE_FROM on, the room's own before. The one home, read by the day and the replay."""
+    return replace(settings, shares=1) if session >= ONE_SHARE_FROM else settings
 
 
 def _whole(kind: str, order_id: str, shares: int) -> None:

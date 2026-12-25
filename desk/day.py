@@ -63,6 +63,7 @@ from desk.orders import (
     Sale,
     Settings,
     expected_gain,
+    five_room,
     gapped,
     order_id_of,
     pennies,
@@ -581,7 +582,7 @@ def _buy(
     try:
         late = {**waiting(), **resting_since(round_)} if waiting else {}
         mine = {**late, **book.side(root, now, name)}
-        order = size(d, line, *price, settings, mine, market, traded)
+        order = size(d, line, *price, five_room(settings, d.day), mine, market, traded)
     except Refused as refused:  #: the gate's answer, kept with the day's others
         return book.Sent(name, 0, str(refused), Blocker.GATE)
     except Disconnected as lost:  #: a resting buy not read: nothing is bought past it
