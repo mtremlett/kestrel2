@@ -13,6 +13,7 @@ from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
 from operator import attrgetter
+from typing import TYPE_CHECKING
 
 from desk.lines import Line
 from desk.orders_parts import BROKER as BROKER
@@ -37,9 +38,19 @@ from desk.orders_stop import atr as atr
 from desk.orders_stop import stop_of
 from desk.orders_stop import stop_under as stop_under
 from desk.orders_stop import zoo_level as zoo_level
-from desk.risk import AtRisk, Exposure, Standing, fall_limit, open_risk_limit
+from desk.risk import (
+    BUYS_PER_LINE_PER_DAY,
+    AtRisk,
+    Exposure,
+    Standing,
+    fall_limit,
+    open_risk_limit,
+)
 from desk.store import Bar
 from desk.strategy import Action, Decision
+
+if TYPE_CHECKING:
+    from desk.broker import Fill
 
 Schedule = Mapping[tuple[str, str], _Fee]  #: the broker's fees by a line's venue and currency
 moves = daily_moves  #: the daily returns the correlation gate reads (orders_parts2)
@@ -408,8 +419,11 @@ def gate(
     moves: Mapping[str, tuple[float, ...]] | None = None,
     traded: Decimal | None = None,
     at_risk: AtRisk | None = None,
+    fills: tuple[Fill, ...] | None = None,
 ) -> None:
     """The one pre-trade gate, on the send path: raises Refused, or lets the order through.
+    Given the day's fills, a buy of a line already bought BUYS_PER_LINE_PER_DAY times that day
+    (distinct buy orders) is refused, naming the line; a sale never is; None checks nothing.
     held is the book (book.positions): a sale, or a buy-back of a line held short, meets its
     shares alone (_shares); a new line needs one of the five holdings free, and a line's shares,
     held and ordered, are counted together at the order's price and rate. Given the book's standing
@@ -427,6 +441,8 @@ def gate(
         return
     _above_stop(order)
     _near_market(order)
+    if fills is not None:
+        _bought_often(order, fills)
     if standing is not None:
         _within_standing(order, settings, held, standing)
     if exposure is not None:
@@ -444,6 +460,17 @@ def gate(
             f"capital of {settings.capital}"
         )
     _within_open_risk(order, settings, at_risk)
+
+
+def _bought_often(order: Order, fills: tuple[Fill, ...]) -> None:
+    """Refuses a buy of a line the day's fills show bought BUYS_PER_LINE_PER_DAY times already."""
+    symbol = order.line.symbol
+    bought = {f.order_id for f in fills if f.symbol == symbol and f.quantity > 0}
+    if len(bought) >= BUYS_PER_LINE_PER_DAY and order.order_id not in bought:
+        raise Refused(
+            f"{order.order_id}: {symbol} bought {len(bought)} times today, "
+            f"at most {BUYS_PER_LINE_PER_DAY} buys a line a day"
+        )
 
 
 def _shares(order: Order | Sale, held: Mapping[str, int]) -> bool:

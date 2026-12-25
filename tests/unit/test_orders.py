@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from desk import orders, orders_parts, orders_size, orders_stop
+from desk.broker import Fill
 from desk.lines import STAMP_DUTY, TRADED, Line
 from desk.store import Bar
 from desk.strategy import Action, Decision
@@ -517,3 +518,16 @@ def test_a_buy_under_settings_of_one_share_is_one_share_and_a_line_held_buys_no_
         orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), one, {"P": 1})
     roomy = orders.size(_buy(PLAIN), PLAIN, Decimal(1), Decimal(1), TEN_K, {})
     assert roomy.quantity > 1, "settings that name no share limit no longer size by the room"
+
+
+def test_the_gate_refuses_a_fourth_buy_of_a_line_in_one_day() -> None:
+    line = Line("P", "LSE", "GBP", 1)
+    settings = orders.Settings(capital=Decimal(10_000))
+    day = date(2025, 11, 14)
+    two = tuple(Fill(f"e{n}", f"b{n}", "P", 1, Decimal(10), day) for n in range(2))
+    three = (*two, Fill("e2", "b2", "P", 1, Decimal(10), day))
+    order = orders.Order("b3", line, 1, Decimal(10), Decimal(1), Decimal("0.01"))
+    orders.gate(order, settings, {"P": 2}, fills=two)
+    with pytest.raises(orders.Refused, match="P.*3"):
+        orders.gate(order, settings, {"P": 3}, fills=three)
+    orders.gate(orders.Sale("s", line, 1), settings, {"P": 3}, fills=three)
