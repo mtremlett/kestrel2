@@ -556,6 +556,9 @@ fold; every fold is a trial the luck rung counts (canon B6, AG-01).
       {id: rungs-agate-told-as-six-criteria; outcome: ag; goal: AG; files: lab/feasibility.py, manifest/rungs.toml, tests/unit/test_lab_feasibility.py; evidence: his-2026-12-22; check: tests/unit/test_lab_feasibility.py::test_the_a_gate_is_told_as_criteria_met_of_six_and_first_light_meets_only_its_own}
 - [x] **Each saved answer keeps the paper door's two figures, and a refusal at the door says in words which one shut it** (root-blocker row 762)
       {id: rungs-saved-answer-keeps-the-door-figures; outcome: ag; goal: AG; files: lab/judge_final.py, tests/unit/test_lab_judge_final_door.py; evidence: his-2026-12-23; check: tests/unit/test_lab_judge_final_door.py::test_a_book_that_passes_costs_and_falls_under_holding_is_saved_with_both_figures_and_why}
+- [ ] **A sealed last year opens once a window** Root-blocker row 654.
+      Must be true: a moved window gives one new look. Seen failing: 22 Dec, the look is kept by name for ever. Done when: the test opens, is refused, moves the window, opens once more, is refused.
+      {id: rungs-sealed-year-once-a-window; outcome: ag; goal: AG; files: lab/judge_trial.py, tests/unit/test_lab_judge_trial.py; evidence: his-2026-12-22; check: tests/unit/test_lab_judge_trial.py::test_a_window_moved_on_a_year_opens_its_new_last_year_once_and_never_twice}
 
 ## Phase 5 — the edge
 
