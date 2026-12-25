@@ -3,17 +3,19 @@ read again from one source, through the one writer, keeping each row it replaces
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import os
+import sys
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from desk import bars
+from desk import bars, history, paper
 from desk.bars_form import same
-from desk.lines import Line
-from desk.store import Bar
+from desk.lines import POLLED_LINES, Line
+from desk.store import Bar, Refused
 
 
 @dataclass(frozen=True)
@@ -71,3 +73,53 @@ def repair(
         if dry:
             raise _Trial
     return Repaired(told, tuple(gone))
+
+
+Ask = Callable[[Line, date, date], Sequence[Bar]]  #: the source's bars of a line, first to last day
+
+
+def _broker(home: Path, now: datetime) -> Ask:
+    """The broker's daily bars of a stretch, in the line's currency; a refusal is an error."""
+    door = paper.Door(history.CLIENT)
+
+    def ask(line: Line, first: date, last: date) -> Sequence[Bar]:
+        got = history.gather((line,), last + timedelta(1), first, now)
+        answer = history.priced(home, now, got, door)[line]
+        if isinstance(answer, Refused):
+            raise ValueError(f"{line.symbol}: the broker refused: {answer.reason}")
+        return answer
+
+    return ask
+
+
+def main(store: Path, argv: Sequence[str], ask: Ask) -> int:
+    """`SYMBOL FIRST LAST [WRITE]`: the stretch asked of the source and each day it would change
+    printed with its old and new close; written only when told WRITE. 1 on an unknown line (before
+    anything is asked), an empty answer or a refusal, the store unchanged."""
+    if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] != "WRITE"):
+        sys.stderr.write("USAGE: SYMBOL FIRST LAST [WRITE]\n")
+        return 1
+    lines = {line.symbol: line for line in POLLED_LINES}
+    if argv[0] not in lines:
+        sys.stderr.write(f"UNKNOWN SYMBOL: {argv[0]} is not a line the keeper polls\n")
+        return 1
+    line, first, last = lines[argv[0]], date.fromisoformat(argv[1]), date.fromisoformat(argv[2])
+    try:
+        answers = list(ask(line, first, last))
+        if not answers:
+            raise ValueError(f"{line.symbol}: the source answered no day from {first} to {last}")
+        done = repair(store, line, first, last, answers, dry=len(argv) == 3)
+    except (ValueError, OSError, history.Busy) as err:
+        sys.stderr.write(f"NOT REPAIRED: {err}\n")
+        return 1
+    verb = "CHANGED" if len(argv) == 4 else "WOULD CHANGE"
+    for day, was, now in done.changed:
+        sys.stdout.write(f"{verb} {line.symbol} {day}: {was} -> {now}\n")
+    sys.stdout.write("".join(f"WITHDRAWN {line.symbol} {day}\n" for day in done.unavailable))
+    return 0
+
+
+if __name__ == "__main__":
+    home = Path(os.environ["KESTREL2_DATA"])
+    at = datetime.now(UTC)
+    sys.exit(main(home / bars.LIVE, sys.argv[1:], _broker(home, at)))
