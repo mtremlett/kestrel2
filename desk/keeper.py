@@ -31,6 +31,7 @@ from desk import (
     live,
     store,
     venues,
+    weather,
 )
 from desk.bars import Five
 from desk.keeper_rotate import Kept, order
@@ -39,7 +40,7 @@ from desk.keeper_rotate import record as _record
 from desk.keeper_round import _due, _held
 from desk.keeper_round import _kept_in as _kept_in  # re-exported: store_scope tests
 from desk.keeper_round import pound_closes as pound_closes  # re-exported: desk.backfill
-from desk.lines import ADJUSTED, POLLED_LINES, POUND, REFERENCE, TRADED, YARDSTICK, Line
+from desk.lines import ADJUSTED, LINES, POLLED_LINES, POUND, REFERENCE, TRADED, YARDSTICK, Line
 from desk.store import Bar, Refused
 
 DAILY, HOT = "daily", bars.LIVE
@@ -386,12 +387,29 @@ def rolled(hot: Path, lines: Sequence[Line], now: datetime) -> list[str]:
     ] * bool(landed)
 
 
+def _weathered(home: Path) -> tuple[str, bool]:
+    """The roll's weather step, said: the index's daily bars unheld means none to record, said."""
+    index = next(line for line in LINES if line.symbol == weather.INDEX)
+    try:
+        bars.daily(home / HOT, index)
+    except LookupError:
+        return f"weather: no {weather.INDEX} daily bars held, none recorded", False
+    try:
+        weather.main(home)
+    except (ValueError, KeyError, OSError) as why:  # told as a miss: the roll's copying stands
+        return f"weather: the command failed, nothing recorded: {why!r}", True
+    return "weather: recorded the market weather of every day not yet held", False
+
+
 def main(home: Path, now: datetime, args: Sequence[str] = (), broker: Broker | None = None) -> int:
     """THE COMMAND: what was done, a line each; a miss on stderr, exit 1. `--live`: one-minute bars;
     `--stream`: US trades held; `--polled 5|15|60`: a ramped round; `--roll`: live to long db."""
     missed: list[str] = []
     if args == ["--roll"]:
         done = [keeper_live.roll(home / HOT)]
+        said, failed = _weathered(home)
+        done.append(said)
+        missed += [said] * failed
     elif args == ["--live"]:
         ask = live.minutes(home, home / HOT)
         words, missed = keeper_live.minute_round(home / HOT, TRADED, now, ask)

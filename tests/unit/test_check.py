@@ -112,6 +112,7 @@ def test_a_builders_check_takes_a_turn(asked: list[str], monkeypatch: pytest.Mon
     for quiet in ("tidy", "fetch_seconds", "_keep_seconds"):
         monkeypatch.setattr(check, quiet, lambda *_: None)
     monkeypatch.setattr(check, "said_for", lambda *_: "Ticks: none")
+    monkeypatch.setattr(check, "_quick", lambda: 0)
     monkeypatch.setattr(check, "ship", lambda *said: said[4]([]))
     monkeypatch.setenv("KESTREL2_TITLE", "")
     monkeypatch.setenv("KESTREL2_BODY", "")
