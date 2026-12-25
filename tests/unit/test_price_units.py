@@ -244,7 +244,13 @@ def test_a_daily_move_over_three_times_that_no_split_explains_is_refused_and_nam
 ) -> None:
     day = NOON.date()
     split = replace(DOLLARS, splits=frozenset({(day, Decimal("0.2"))}))
-    cases = ((DOLLARS, "585", 0), (split, "20", 1), (DOLLARS, "40", 1))
+    cases = (
+        (DOLLARS, "585", 0),
+        (split, "20", 1),
+        (DOLLARS, "40", 1),
+        (DOLLARS, "30", 0),
+        (DOLLARS, "300", 1),
+    )
     for n, (line, close, kept) in enumerate(cases):
         store = tmp_path / str(n) / bars.LIVE
         store.parent.mkdir()
