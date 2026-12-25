@@ -428,7 +428,7 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
         return ask
 
     assert universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.9"))) == ""
-    for line, twin in zip(universe.FUNDS_SCORED, universe.FUNDS_ADJUSTED, strict=True):
+    for line, twin in zip(universe.FUNDS_SCORED, universe.FUNDS_ADJUSTED, strict=False):
         assert database.daily(path, line) == traded[line]  # the price as traded, unchanged
         assert database.daily(path, twin) == tuple(_scaled(b, Decimal("0.9")) for b in traded[line])
     said = universe.keep_scored_adjusted(tmp_path, DAY, adjusted(Decimal("0.8"), "GLD"))
@@ -443,9 +443,23 @@ def test_the_ten_scored_funds_are_kept_with_dividends_beside_their_prices_as_tra
     assert twins["GLD-ADJUSTED"][0].close == traded[universe.FUNDS_SCORED[6]][0].close * Decimal(
         "0.9"
     )
-    assert sum(len(h) > 0 for h in twins.values()) == 10 and said.count("ADJUSTED") == 1
+    assert sum(len(h) > 0 for h in twins.values()) == 22 and said.count("ADJUSTED") == 1
     night = universe.nightly(tmp_path, DAY, (MMM,), _ask, whole=adjusted(Decimal("0.7"), "TLT"))
     assert "refused: TLT-ADJUSTED" in night and "VTI" not in night
+
+
+def test_the_funds_cards_read_with_dividends_are_each_asked_for_their_dividend_twin(
+    tmp_path: Path,
+) -> None:
+    """Root-blocker row 640: every fetch refused, each wanted fund's twin is named as asked."""
+
+    def refuse(line: Line, *_: object, **__: object) -> tuple[Bar, ...]:
+        raise TimeoutError(f"the archive did not answer for {line.symbol}")
+
+    said = universe.keep_scored_adjusted(tmp_path, date(2026, 11, 13), refuse)
+    wanted = "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split()
+    unasked = [s for s in wanted if f"{s}-ADJUSTED" not in said]
+    assert not unasked, f"never asked with dividends: {unasked}"
 
 
 def _disagreements(research: Iterable[Line], master: Iterable[Line]) -> tuple[str, ...]:
