@@ -816,3 +816,28 @@ def test_the_evenings_36_zoo_refusals_replayed_each_send_one_share(
     answers = day.trade(tmp_path, first, broker, FIVE, DAYS[21], {"GBP": Decimal(1)}, zoo=True)
     assert {(a.filled, a.blocker, a.reason) for a in answers} == {(1, None, None)}
     assert len(answers) == paper.MAX_ORDERS
+
+
+def test_a_buy_of_the_five_decided_since_his_ruling_is_one_share_and_one_before_is_sized_by_room(
+    tmp_path: Path,
+) -> None:
+    """His 22 Dec ruling (NORTH_STAR T8): the five stay on the paper account at one share each
+    until a judged strategy replaces them. 22 Dec, before it, IITU was bought at 1,298 shares. A
+    buy decided on a session since is one share; one decided before keeps the room's size, so an
+    old buy replays as it was sized."""
+    since = venues.sessions("LSE", date(2026, 11, 24), date(2026, 12, 31))[:23]
+    assert since[20] == date(2026, 12, 22)
+    moved = {
+        line: tuple(replace(b, day=since[DAYS.index(b.day)]) for b in bars)
+        for line, bars in ARCHIVE.items()
+    }
+    bought = {}
+    for name, (bars, days) in {"before": (ARCHIVE, DAYS), "since": (moved, since)}.items():
+        on = days[21]
+        before = {k: tuple(b for b in v if b.day < on) for k, v in bars.items()}
+        broker = Pretend(bars, {})
+        broker.open(on)
+        day.trade(tmp_path / name, before, broker, FIVE, on, {"GBP": Decimal(1)}, strangers=True)
+        bought[name] = book.positions(tmp_path / name).get("A", 0)
+    assert bought["before"] > 1, bought
+    assert bought["since"] == 1, bought
