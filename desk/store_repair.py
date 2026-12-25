@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from desk import bars, history, paper
 from desk.bars_form import HOLDING, same
-from desk.lines import POLLED_LINES, Line
+from desk.lines import POLLED_LINES, POUND, Line
 from desk.store import Bar, Refused
 
 
@@ -72,6 +73,26 @@ def _refuse(line: Line, days: Iterable[date], why: str) -> ValueError:
     )
 
 
+def _mended(
+    round_: bars.Round, line: Line, held: dict[date, tuple[Any, ...]], given: list[Bar]
+) -> list[Bar]:
+    """The silent days of a pound line held in dollars: a stored close that, divided by the
+    day's stored pound rate, stands within SPLICE_GAP of an answered neighbour while the close
+    itself does not, turned into pounds at that rate; none for any other line or day."""
+    if line.currency != "GBP" or not given or not held:
+        return []
+    rates = round_.held(POUND, min(held), max(held))
+    mended: list[Bar] = []
+    for day in sorted(set(held) - {bar.day for bar in given}):
+        rate = Decimal(rates[day][3]) if day in rates else Decimal(0)
+        near = min(given, key=lambda bar: abs((bar.day - day).days)).close
+        close = Decimal(held[day][3])
+        if rate > 0 and abs(close / rate - near) <= SPLICE_GAP * near < abs(close - near):
+            ohlc = [(Decimal(x) / rate).quantize(Decimal("0.0001")) for x in held[day][:4]]
+            mended.append(Bar(day, ohlc[0], ohlc[1], ohlc[2], ohlc[3], int(held[day][4])))
+    return mended
+
+
 def repair(
     store: Path,
     line: Line,
@@ -92,10 +113,13 @@ def repair(
     days = {bar.day for bar in given}
     with suppress(_Trial), bars.writing(store, source) as round_:
         before = round_.held(line, first, last)
-        gone = sorted(d for d, row in before.items() if d not in days and row[5] != source.value)
+        silent = {d: row for d, row in before.items() if d not in days and row[5] != source.value}
+        fixed = _mended(round_, line, silent, given)
+        days |= {bar.day for bar in fixed}
+        gone = sorted(set(silent) - days)
         if len(gone) > MOST_SILENT:
             raise _refuse(line, gone, "unanswered")
-        round_.daily(line, given, withdrawn=gone)
+        round_.daily(line, given + fixed, withdrawn=gone)
         after = round_.held(line, first, last)
         refused = sorted(d for d in days if d not in after or after[d][5] != source.value)
         if refused:
