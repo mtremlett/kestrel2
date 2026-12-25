@@ -333,6 +333,8 @@ day's trading and reconciliation are built, and any broker can stand behind them
       Seen failing: 22 Dec, his ruling's five-times conditions found no limit in the desk that refuses a five-times buy at any swing.
       Done when: the test shows a five-times buy refused at a 25 per cent swing, and neither a three-times buy at 25 per cent nor a five-times buy at 10 per cent refused.
   {id: money-five-times-refused-on-a-wild-market; outcome: fl; goal: FL; files: desk/risk.py, tests/unit/test_risk.py; evidence: his-2026-12-22; check: tests/unit/test_risk.py::test_a_five_times_buy_is_refused_when_its_market_swings_fifteen_per_cent_a_year_or_more}
+- [ ] **The one gate refuses a fourth buy of a line in one day** Root-blocker row 789: the limit of three buys a line a day exists and nothing calls it, while the canon says every order passes the order-rate limits. Must be true: a buy of a line already bought three times that day is refused at the one pre-trade gate, naming the line and the limit; a sale is never refused by it. Seen failing: 25 Dec, by reading main, no caller of the buys-a-day limit in the desk or the lab. Done when: the gate, handed the day's fills, refuses a fourth buy order of the line and lets a third through and a sale through.
+  {id: money-gate-refuses-a-fourth-buy-a-day; outcome: fl; goal: FL; files: desk/orders.py, tests/unit/test_orders.py; evidence: his-2026-12-25; check: tests/unit/test_orders.py::test_the_gate_refuses_a_fourth_buy_of_a_line_in_one_day}
 
 ## Phase 3 — the money path, on paper
 
