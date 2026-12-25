@@ -469,6 +469,31 @@ def pound_gaps(path: Path, day: date) -> str:
     return f"; the pound has no rate on {len(lost)} sessions, last {last}" if lost else ""
 
 
+def leavers(data: Path) -> dict[str, date]:
+    """Each share that has left the research list: its name and the first night it was missing.
+    Its prices stay in the database, which no night deletes from. Empty before any night."""
+    kept = data / "grid" / "store" / "LEAVERS.txt"
+    if not kept.exists():
+        return {}
+    rows = kept.read_text(encoding="utf-8").splitlines()  # bounded: one row a share that left
+    pairs = (row.split() for row in rows)
+    return {name: date.fromisoformat(day) for name, day in pairs}
+
+
+def _note_leavers(home: Path, day: date, names: list[str]) -> None:
+    """Write down once, beside the list as it stood, each share the last night held and this one
+    does not. A name already written keeps its first day."""
+    listed = home / "LISTED.txt"
+    before = []
+    if listed.exists():
+        before = listed.read_text(encoding="utf-8").split()  # bounded: the list's own size
+    found = leavers(home.parent.parent)
+    found.update({name: day for name in before if name not in names and name not in found})
+    left = (f"{name} {when}" for name, when in found.items())
+    (home / "LEAVERS.txt").write_text(chr(10).join((*left, "")), encoding="utf-8")
+    listed.write_text(chr(10).join((*names, "")), encoding="utf-8")
+
+
 def nightly(
     data: Path,
     day: date,
@@ -494,6 +519,7 @@ def nightly(
     sizes = " ".join(f"{name}={len(found)}" for name, found in LISTS.items())
     held = (f"day {day}", f"lines {len(names)} {sizes}", f"fingerprint {finger}")
     home.mkdir(parents=True, exist_ok=True)
+    _note_leavers(home, day, names)
     (home / "REFLECTS.txt").write_text(chr(10).join((*held, "")), encoding="utf-8")
     said = f"{said}; {noon(data / bars.LIVE)}{pound_gaps(data / bars.LIVE, day)}" if noon else said
     return f"{said}; {listed(day)}" if listed else said
