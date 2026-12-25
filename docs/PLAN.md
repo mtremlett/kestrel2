@@ -688,6 +688,16 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 21 Dec 2026: the real-price replay found that any of the 18 watched London lines, once traded, would turn the canary red and halt all buying the next morning for want of a listing the data folder already held, kept by the history job in a folder the collector never reads; 25 Dec 2026: the box that would have mended it in the collector was set aside, blocked on the replay record.
   Done when: the test runs the history job with the broker listing a London line at one hundredth, hands the collector a vendor close of 5534 pence for it, and sees one price of 55.34 kept with nothing refused; today it is refused as a line whose unit is not known.
   {id: data-history-job-keeps-listings-where-the-collector-reads; outcome: fl; goal: FL; files: desk/history_write.py, tests/unit/test_history_write.py; evidence: his-2026-12-21; check: tests/unit/test_history_write.py::test_a_london_price_is_turned_by_the_listing_the_history_job_kept}
+- [ ] **A share that leaves the research list keeps its prices and the day it left, so no study is judged on survivors only** Root-blocker row 570: a leaver not kept today is lost for good.
+  Must be true: when the night runs on a list that no longer holds a share, its prices stay readable and the first night it was missing is written down once and kept.
+  Seen failing: 22 Dec 2026: the data review found a dropped share leaves no mark; the night keeps only the list's size and fingerprint.
+  Done when: the test runs the night with two shares, then one, then one again; the leaver still reads all its prices and keeps the second night's day.
+  {id: data-research-leavers-kept-with-their-day; outcome: ag; goal: AG; files: lab/universe.py, tests/unit/test_lab_universe.py; evidence: BT-09; check: tests/unit/test_lab_universe.py::test_a_share_left_out_of_the_research_list_still_reads_and_keeps_the_day_it_left}
+- [ ] **A line's half spread is measured from bid and ask minutes at the open, the close and over the day, so the ladder's cost comes from a measure** Root-blocker row 649: the spread the ladder charges was never measured.
+  Must be true: from a line's minute quotes the desk gives the median half spread and its worst tenth, as a per cent of the middle, for the first and last half hour and the whole session; a crossed quote is refused by line and minute.
+  Seen failing: 22 Dec 2026: the true-costs review found no way to turn the broker's quotes into a spread.
+  Done when: the test hands one planted London day and reads the three medians and worst tenths exactly, and a crossed quote refused by name.
+  {id: data-half-spread-measured-from-quotes; outcome: ag; goal: AG; files: desk/spreads.py, manifest/data.toml, tests/unit/test_spreads.py; evidence: NS-05; check: tests/unit/test_spreads.py::test_a_lines_half_spread_is_measured_at_the_open_the_close_and_the_whole_day}
 
 ## Phase 2 — the money path, in simulation
 
