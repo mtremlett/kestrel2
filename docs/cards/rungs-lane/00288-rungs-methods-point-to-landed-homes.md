@@ -1,0 +1,2 @@
+- [x] **A research method whose card has landed is pinned to the module that now holds it, so ticking that card never turns the methods check red**
+      {id: rungs-methods-point-to-landed-homes; outcome: ag; goal: enabler; evidence: his-2026-12-18; files: tests/unit/test_lab_judge_final_methods.py; check: tests/unit/test_lab_judge_final_methods.py::test_a_method_whose_cards_own_check_already_exists_is_pinned_to_its_module_not_the_card}

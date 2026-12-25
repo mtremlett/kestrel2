@@ -1,0 +1,2 @@
+- [x] **Each winner of the wide search is given its answer by the new ladder, made from the trades its search really kept and its line's stored prices, and a winner that cannot be read is named while the others are still judged**
+      {id: grid-trawl-winners-judged-from-their-kept-trades; outcome: ag; goal: AG; evidence: his-2026-12-19; files: lab/trawl_judged.py, manifest/grid.toml, tests/unit/test_lab_trawl_judged.py}

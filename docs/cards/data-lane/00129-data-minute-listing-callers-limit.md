@@ -1,0 +1,2 @@
+- [x] **The one-minute keeper's lookup of how the broker lists its lines ends inside the job's 55 seconds beside its bars question, so a slow lookup is a named refusal, never the whole job killed every minute**
+      {id: data-minute-listing-callers-limit; after: paper-listing-callers-deadline, money-listing-stand-in-takes-the-limit; files: desk/live.py, tests/unit/test_live.py; check: tests/unit/test_live.py::test_a_minute_rounds_listing_lookup_ends_within_the_live_jobs_limit_beside_its_bars_question}

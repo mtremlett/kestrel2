@@ -1,0 +1,2 @@
+- [x] **A second, simple judge sizes each trade by the chance its signal works, learnt from past trades and judged on unseen ones**
+      {id: rungs-second-judge-sizes-by-chance; outcome: ag; goal: AG; evidence: his-2026-12-18; files: lab/meta_label.py, tests/unit/test_lab_meta_label.py, manifest/rungs.toml; check: tests/unit/test_lab_meta_label.py::test_a_rule_whose_wins_come_on_one_kind_of_morning_is_better_sized_out_of_sample}

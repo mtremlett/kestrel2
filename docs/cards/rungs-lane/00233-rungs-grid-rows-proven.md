@@ -1,0 +1,2 @@
+- [x] **The grid's 18 ranged strategies with no worked answers on file are proven, so one that wins can go to the ladder**
+      {id: rungs-grid-rows-proven; outcome: ag; evidence: his-2026-12-12, STR-12; files: lab/published.py, lab/published_spec.py, manifest/rungs.toml, tests/unit/test_lab_published.py; check: tests/unit/test_lab_published.py::test_every_ranged_row_of_the_grid_is_proven_on_its_worked_trades}

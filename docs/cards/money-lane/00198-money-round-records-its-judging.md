@@ -1,0 +1,2 @@
+- [x] **Each venue's daily round keeps a record of what it judged: the lines due, the pairs decided, and each line left out with its reason**
+      {id: money-round-records-its-judging; files: desk/rounds.py, tests/unit/test_rounds_index.py; after: money-day-hands-back-what-it-judged; check: tests/unit/test_rounds_index.py::test_a_due_round_records_its_pairs_and_names_each_line_left_out_with_its_reason}

@@ -1,0 +1,2 @@
+- [x] **A rung's proof is kept by the hash of its code and read by every test and process, so the board's tests take seconds instead of proving every rung again**
+      {id: rungs-judge-proof-kept-by-code-hash; outcome: ag; goal: AG; evidence: his-2026-12-20; files: lab/judge_board.py, manifest/rungs.toml, tests/unit/test_lab_judge_proof.py; check: tests/unit/test_lab_judge_proof.py::test_a_rungs_proof_is_kept_by_the_hash_of_its_code_and_a_new_process_reads_it_never_proving_again}

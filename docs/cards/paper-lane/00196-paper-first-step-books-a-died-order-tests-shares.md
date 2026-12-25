@@ -1,0 +1,2 @@
+- [x] **Shares an order test died holding are booked to the order test's own book by the desk's first step, before the day's check**
+      {id: paper-first-step-books-a-died-order-tests-shares; outcome: fl; goal: FL; files: desk/running_parts.py, tests/unit/test_running.py; evidence: his-2026-12-18; check: tests/unit/test_running.py::test_shares_a_died_order_test_left_held_are_booked_to_its_own_book_by_the_desks_first_step}

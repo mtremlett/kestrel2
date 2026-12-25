@@ -1,0 +1,2 @@
+- [x] **A step that meets six silent orders, a recovery and every stop still ends inside its time, so the runner never kills it part-way through his orders**
+      {id: paper-silent-step-ends-inside-its-time; after: paper-silent-lines-asked-last; files: desk/running.py, desk/running_parts.py, tests/unit/test_running_cap.py; check: tests/unit/test_running_cap.py::test_a_step_of_six_silent_orders_a_recovery_and_every_stop_ends_inside_its_time}

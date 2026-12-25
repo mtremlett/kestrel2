@@ -1,0 +1,2 @@
+- [x] **A store pass after one that found the broker blind asks one page first, and its batch only if that is answered**
+      {id: data-fill-probes-once-after-a-blind-pass; outcome: fl; goal: FL; files: desk/store_fill.py, tests/unit/test_store_fill_blind.py; evidence: records-2026-12-22, job-greenkeeper; check: tests/unit/test_store_fill_blind.py::test_the_pass_after_a_blind_one_asks_one_page_first_and_goes_on_only_if_it_is_answered}

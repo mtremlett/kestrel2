@@ -1,0 +1,2 @@
+- [x] **Each strategy is asked the years rung on its own book, on the funds' own dates**
+      {id: rungs-board-asks-years; outcome: ag; after: rungs-judge-rung-files-rest; files: lab/judge.py, lab/judge_board.py, tests/unit/test_lab_judge_board.py; evidence: his-2026-12-13, LAD-01; check: tests/unit/test_lab_judge_board.py::test_the_command_fails_the_years_of_a_strategy_whose_edge_died_five_years_ago}

@@ -1,0 +1,2 @@
+- [x] **Set LEV judged a leveraged fund on a history modelled from its index fund until it retired with the old ladder on 24 December; git keeps the model (468ad2b26)**
+      {id: rungs-lev-modelled-bars; outcome: ag; evidence: his-2026-12-12; after: rungs-lev-stops-by-name; files: tests/unit/test_lab_ladder_sets.py, manifest/rungs.toml; check: tests/unit/test_lab_ladder_sets.py::test_the_old_ladders_retired_sets_are_offered_by_no_door}

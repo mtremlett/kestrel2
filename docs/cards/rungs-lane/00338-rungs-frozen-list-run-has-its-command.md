@@ -1,0 +1,2 @@
+- [x] **The frozen strategy list's one run can be started: its command asks the board itself for each of the nine and keeps each answer where the A-GATE reads a pass**
+      {id: rungs-frozen-list-run-has-its-command; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/search_run.py, tests/unit/test_lab_search_run.py; check: tests/unit/test_lab_search_run.py::test_the_runs_command_asks_the_board_itself_for_each_of_the_nine_and_keeps_each_answer}

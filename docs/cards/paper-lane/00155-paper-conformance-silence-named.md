@@ -1,0 +1,2 @@
+- [x] **An order test whose broker falls silent says which question went unanswered, and leaves no share without a stop**
+      {id: paper-conformance-silence-named; after: paper-conformance-untried-said; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance.py; check: tests/unit/test_conformance.py::test_a_broker_silent_at_any_question_is_named_by_it_and_no_share_is_left_bare_unsaid}

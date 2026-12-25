@@ -1,0 +1,2 @@
+- [x] **The board asks each real strategy what is left of its gains after the market and after simply holding its own funds**
+      {id: rungs-board-asks-market; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; after: rungs-board-start-keeps-rung-proof; files: lab/judge_board.py, lab/judge_rung_market.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_board_market.py; check: tests/unit/test_lab_judge_board_market.py::test_the_board_asks_what_is_left_of_each_strategy_after_the_market}

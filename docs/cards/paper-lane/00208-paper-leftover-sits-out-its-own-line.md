@@ -1,0 +1,2 @@
+- [x] **A leftover share whose sale will not fill sits out its own line, and the order test goes on with the market's next line**
+      {id: paper-leftover-sits-out-its-own-line; outcome: fl; goal: FL; files: desk/conformance.py, tests/unit/test_conformance_market.py; evidence: his-2026-12-21; check: tests/unit/test_conformance_market.py::test_a_leftover_share_its_sale_cannot_sell_sits_out_its_own_line_and_the_run_tests_the_next}

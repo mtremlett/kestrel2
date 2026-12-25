@@ -1,0 +1,2 @@
+- [x] **One command shows what the four trend strategies score on real prices, from settings filed before the run**
+      {id: rungs-judge-board-command; after: rungs-judge-board-by-rung; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_command_prints_the_four_strategies_scores_from_settings_filed_before_the_run_and_names_a_missing_fund}

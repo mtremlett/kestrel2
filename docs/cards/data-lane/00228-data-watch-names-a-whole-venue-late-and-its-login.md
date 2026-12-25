@@ -1,0 +1,2 @@
+- [x] **When every line of one market runs late, the keeper says so once for the market and names the market-data login as the first cause to check**
+      {id: data-watch-names-a-whole-venue-late-and-its-login; outcome: fl; goal: FL; files: desk/keeper.py, tests/unit/test_keeper_park.py; evidence: records-2026-12-22; check: tests/unit/test_keeper_park.py::test_a_venue_whose_every_line_runs_late_is_named_once_with_the_market_data_login_first}

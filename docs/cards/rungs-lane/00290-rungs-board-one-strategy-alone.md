@@ -1,0 +1,2 @@
+- [x] **One strategy is judged alone by its name and gets the same answer it gets in the whole list, reading no other strategy**
+      {id: rungs-board-one-strategy-alone; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; files: lab/judge_board.py, tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_one_strategy_judged_alone_reads_no_other_and_gives_the_answer_it_gives_in_the_list}

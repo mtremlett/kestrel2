@@ -1,0 +1,2 @@
+- [x] **Years of five-minute and one-minute prices for seven easily traded lines, free from IBKR, so a short-term rule can be judged on them at all**
+      {id: data-deep-minute-bars; files: desk/lines.py, desk/history.py, desk/history_write.py, tests/unit/test_history_write.py, tests/unit/test_history.py; check: tests/unit/test_history_write.py::test_a_deep_pull_stopped_part_way_goes_on_where_it_stopped_and_asks_no_page_twice}

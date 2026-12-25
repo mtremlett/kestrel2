@@ -1,0 +1,2 @@
+- [x] **PLUMB 13a: each real strategy on the board is asked whether its own holdings keep the account inside the desk's fall limit, so the survival rung counts toward its verdict**
+      {id: rungs-board-asks-survival; outcome: ag; goal: AG; evidence: his-2026-12-13, LAD-01; files: lab/judge_board.py, lab/judge_rung_survival.py, tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_asks_each_strategys_own_holdings_whether_they_keep_the_account_inside_its_fall_limit}

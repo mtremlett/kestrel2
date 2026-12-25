@@ -1,0 +1,2 @@
+- [x] **Inside the file that places orders, the three places that cancel an order read one typed answer, what ended and what was refused, and the cancel the rest of the desk calls is untouched**
+      {id: paper-cancel-one-answer-inside-placing; files: desk/placing.py, tests/unit/test_placing.py; check: tests/unit/test_placing.py::test_the_sale_the_stop_move_and_the_kill_switch_read_one_answer_of_what_ended_and_what_was_refused}

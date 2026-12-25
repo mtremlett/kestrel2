@@ -1,0 +1,2 @@
+- [x] **The door to the broker holds no question the desk never asks, so a time limit is kept in one place and not also in a spare copy nobody runs**
+      {id: paper-door-no-unasked-question; waits: 2026-12-14; after: data-one-live-question; files: desk/paper.py, tests/unit/test_paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper.py::test_every_question_the_door_can_ask_is_asked_by_the_desk}

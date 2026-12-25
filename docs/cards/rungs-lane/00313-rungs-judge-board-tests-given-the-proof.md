@@ -1,0 +1,2 @@
+- [x] **The board's tests take the proven rungs as given, so the board's test file runs in under a minute and rung builds stop hitting the time limit**
+      {id: rungs-judge-board-tests-given-the-proof; outcome: ag; goal: AG; evidence: his-2026-12-20; files: tests/unit/test_lab_judge_board.py; check: tests/unit/test_lab_judge_board.py::test_the_board_tests_are_given_the_standing_rungs_and_never_prove_them_again}

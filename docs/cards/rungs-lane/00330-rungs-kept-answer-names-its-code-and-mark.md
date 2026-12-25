@@ -1,0 +1,2 @@
+- [x] **Each answer the board keeps says which code gave it, and the luck figure and mark it was judged at**
+      {id: rungs-kept-answer-names-its-code-and-mark; outcome: ag; goal: AG; evidence: job-ladder; files: lab/judge_board.py, lab/judge_final.py, tests/unit/test_lab_judge_board_kept.py, tests/unit/test_lab_feasibility.py; check: tests/unit/test_lab_judge_board_kept.py::test_a_kept_answer_names_the_code_that_gave_it_and_the_luck_figure_and_mark_it_was_judged_at}

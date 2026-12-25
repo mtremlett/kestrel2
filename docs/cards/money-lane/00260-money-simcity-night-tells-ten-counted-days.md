@@ -1,0 +1,2 @@
+- [x] **SimCity's night says how many of its worlds held ten counted days in a row, so a desk change that would stop FIRST-LIGHT from ever counting shows the same night** (root-blocker row 561)
+      {id: money-simcity-night-tells-ten-counted-days; outcome: fl; goal: FL; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-22; check: tests/unit/test_simcity_night.py::test_a_world_with_no_fault_tells_ten_counted_days_in_a_row_and_one_whose_days_failed_tells_none}

@@ -1,0 +1,2 @@
+- [x] **Once the door is open, the ladder job has the board judge every strategy of the real book on the store's prices and keeps each answer, so EPON tests strategies again**
+      {id: rungs-ladder-job-judges-the-real-book; outcome: ag; goal: AG; evidence: job-ladder; files: lab/judge_job.py, manifest/rungs.toml, tests/unit/test_lab_judge_job.py; check: tests/unit/test_lab_judge_job.py::test_an_open_door_has_the_board_judge_the_real_book_and_a_shut_one_judges_none}

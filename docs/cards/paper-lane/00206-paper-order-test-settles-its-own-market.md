@@ -1,0 +1,2 @@
+- [x] **Each market's order test clears up only its own market's lines, so shares left in New York never stop London's tests**
+      {id: paper-order-test-settles-its-own-market; outcome: fl; goal: FL; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_market.py, tests/unit/test_conformance_settle.py; evidence: records-2026-12-18; check: tests/unit/test_conformance_market.py::test_a_run_settles_only_its_own_markets_leftovers_and_the_others_never_bar_it}

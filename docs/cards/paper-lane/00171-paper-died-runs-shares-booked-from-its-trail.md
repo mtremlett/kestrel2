@@ -1,0 +1,2 @@
+- [x] **The 486 NVDA shares a conformance run bought and never booked go into conformance's own book, so the desk's daily check agrees with the broker and the paper day can count**
+      {id: paper-died-runs-shares-booked-from-its-trail; files: desk/conformance.py, desk/conformance_parts.py, desk/order_times.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_shares_a_died_run_bought_whose_stop_was_since_cancelled_are_booked_from_its_own_kept_fills}

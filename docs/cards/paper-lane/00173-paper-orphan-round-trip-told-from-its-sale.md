@@ -1,0 +1,2 @@
+- [x] **URGENT day-2026-12-18: when a conformance run died after its buy and an earlier run had bought and sold the same line out, the shares the broker holds are still booked once into its own book from its own record, so the paper day counts**
+      {id: paper-orphan-round-trip-told-from-its-sale; files: desk/conformance_parts.py, desk/conformance.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_every_way_a_conformance_run_can_end_leaves_the_shares_booked_once_from_its_own_trail}

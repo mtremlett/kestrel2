@@ -1,0 +1,2 @@
+- [x] **A new rung of the new ladder goes in its own file, so the judge's one file stops growing with each rung**
+      {id: rungs-judge-rung-files-recut; outcome: ag; evidence: his-2026-12-14, LAD-01; files: lab/judge.py, lab/judge_board.py, lab/judge_rung.py, lab/judge_rung_costs.py, lab/judge_rung_luck.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_board.py, tests/unit/test_lab_judge_rungs.py; check: tests/unit/test_lab_judge_rungs.py::test_a_rung_in_a_new_file_is_asked_in_its_place_with_no_older_file_changed}

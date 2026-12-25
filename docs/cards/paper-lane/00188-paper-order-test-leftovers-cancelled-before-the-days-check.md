@@ -1,0 +1,2 @@
+- [x] **Orders an order test left resting at the broker are cancelled before the desk's daily check, so the desk's own orders are not held back and the paper day can count**
+      {id: paper-order-test-leftovers-cancelled-before-the-days-check; after: paper-order-test-leftovers-cancelled-alone; files: desk/running.py, desk/running_parts.py, desk/paper.py, desk/conformance.py, desk/conformance_parts.py, tests/unit/test_running.py; check: tests/unit/test_running.py::test_an_order_test_leftover_is_cancelled_by_the_days_first_step_before_any_order}

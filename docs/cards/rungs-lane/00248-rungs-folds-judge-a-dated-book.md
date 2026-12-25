@@ -1,0 +1,2 @@
+- [x] **The folds judge a rule's years from one dated daily book and the days its trades were bought, over the same five years with the same pass marks as today**
+      {id: rungs-folds-judge-a-dated-book; outcome: ag; evidence: check-g13-ladder-table-2026-12-12, LAD-01; files: lab/folds.py, tests/unit/test_lab_folds_pooled.py; check: tests/unit/test_lab_folds_pooled.py::test_a_dated_book_and_its_buys_give_the_years_the_lines_marks_give}

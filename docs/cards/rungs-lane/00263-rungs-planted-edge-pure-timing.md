@@ -1,0 +1,2 @@
+- [x] **A planted true edge on one line is the Sharpe left after that line's own share, so the market rung judges a strategy that times its only line by the rule it applies to every strategy**
+      {id: rungs-planted-edge-pure-timing; outcome: ag; evidence: records-rungs-2026-12-18-0630-blocked, LAD-01; after: rungs-planted-market-twenty-five-years; files: lab/judge_planted.py, tests/unit/test_lab_judge_planted.py; check: tests/unit/test_lab_judge_planted.py::test_a_planted_edge_left_after_its_line_is_the_planted_sharpe_and_a_ride_is_still_refused}

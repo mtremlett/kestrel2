@@ -1,0 +1,2 @@
+- [x] **PLUMB 9a-i, crashes: what each named crash and a planted night's gap cost is read against the whole capital given**
+      {id: grid-judge-crash-read; after: grid-judge-market-read; files: lab/judge_crash.py, manifest/grid.toml, tests/unit/test_lab_judge_crash.py; check: tests/unit/test_lab_judge_crash.py::test_each_crash_is_read_against_the_whole_capital_and_one_never_traded_through_is_untested}

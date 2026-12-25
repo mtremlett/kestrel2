@@ -1,0 +1,2 @@
+- [x] **The weekend's deep SimCity run lives one block of at most forty of the hundred worlds a night, so it ends well inside its six hours, and three nights in a row live every world**
+      {id: money-deep-night-one-block-of-worlds; files: desk/simcitycmd.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcitycmd.py::test_a_full_night_lives_one_block_of_the_worlds_and_three_nights_in_a_row_live_them_all}

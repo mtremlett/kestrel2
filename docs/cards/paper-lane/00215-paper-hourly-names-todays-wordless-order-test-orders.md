@@ -1,0 +1,2 @@
+- [x] **His hourly line of the order tests names each of today's orders that ended unfilled with none of the broker's words kept, so a stall nobody can explain reaches him the hour it happens**
+      {id: paper-hourly-names-todays-wordless-order-test-orders; files: desk/conformance_tape.py, desk/order_times.py, tests/unit/test_conformance_tape_wordless.py; check: tests/unit/test_conformance_tape_wordless.py::test_his_hourly_names_todays_order_test_orders_that_ended_unfilled_with_no_words_of_the_broker}
