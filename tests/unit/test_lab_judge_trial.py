@@ -19,11 +19,13 @@ from desk.lines import TAG, Line
 from desk.store import Bar
 from lab import (
     feasibility,
+    history_bars,
     judge_counted,
     judge_final,
     judge_results,
     judge_ticket,
     judge_trial,
+    ladder,
     promotion,
 )
 from lab import judge_board as jb
@@ -251,3 +253,26 @@ def test_an_answer_that_names_no_size_gets_no_ticket_and_a_new_size_is_a_new_ans
     assert judge_final.judged_size(tmp_path / judge_final.VERDICTS, BLEND) == 0.5
     _answer(tmp_path, Verdict.PAPER_TRIAL, ("luck",), 3.4, size=None)
     _none(tmp_path, "names no size")
+
+
+def test_a_window_moved_on_a_year_opens_its_new_last_year_once_and_never_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One look a window: the first window's opening stays, the next window's is given once."""
+    _count(tmp_path)
+    _answer(tmp_path, Verdict.PASSED)
+    first = ladder.END
+    judge_trial.open_last_year(tmp_path, BLEND, NOW)
+    with pytest.raises(judge_trial.VaultSeen):
+        judge_trial.open_last_year(tmp_path, BLEND, NOW)
+    monkeypatch.setattr(ladder, "END", first.replace(year=first.year + 1))
+    sealed = history_bars.SEALED_TO
+    monkeypatch.setattr(history_bars, "SEALED_TO", sealed.replace(year=sealed.year + 1))
+    later = NOW + timedelta(365)
+    judge_trial.open_last_year(tmp_path, BLEND, later)
+    with pytest.raises(judge_trial.VaultSeen):
+        judge_trial.open_last_year(tmp_path, BLEND, later)
+    opened = (tmp_path / judge_trial.OPENED).glob("*.json")
+    kept = [p for p in opened if not p.name.endswith(judge_trial.YEAR_SAID)]
+    ends = sorted(json.loads(p.read_text(encoding="utf-8"))["to"] for p in kept)
+    assert ends == [first.isoformat(), ladder.END.isoformat()]

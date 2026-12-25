@@ -171,6 +171,28 @@ def volatility(returns: tuple[float, ...]) -> Decimal:
     return Decimal(str((sum((r - mean) ** 2 for r in returns) / (len(returns) - 1)) ** 0.5))
 
 
+FIVE_TIMES_SWING_LIMIT = Decimal("0.15")
+SWING_DAYS = 20
+TRADING_DAYS_A_YEAR = 252
+
+
+def five_times_refusal(leverage: Decimal, returns: tuple[float, ...]) -> str | None:
+    """Why a buy of a five-times line is refused, in words, or None: its market's last twenty
+    daily returns swing 15% a year or more (his 22 Dec ruling). Other leverage is not asked.
+    Fewer than twenty returns cannot tell the swing and raise, never pass."""
+    if leverage < 5:
+        return None
+    if len(returns) != SWING_DAYS:
+        raise ValueError(f"the swing needs {SWING_DAYS} daily returns, got {len(returns)}")
+    swing = volatility(returns) * Decimal(TRADING_DAYS_A_YEAR).sqrt()
+    if swing >= FIVE_TIMES_SWING_LIMIT:
+        return (
+            f"the five-times limit: its market swings {swing:.0%} a year over "
+            f"{SWING_DAYS} days, at or over {FIVE_TIMES_SWING_LIMIT:.0%}"
+        )
+    return None
+
+
 def correlation(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     """Pearson correlation of two lines' daily returns over the same days; a flat line has none."""
     if len(a) != len(b) or len(a) < 2:
