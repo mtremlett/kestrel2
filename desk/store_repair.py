@@ -6,14 +6,14 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from desk import bars, history, paper
-from desk.bars_form import same
+from desk.bars_form import HOLDING, same
 from desk.lines import POLLED_LINES, Line
 from desk.store import Bar, Refused
 
@@ -27,6 +27,38 @@ class Repaired:
 
 
 MOST_SILENT = 5
+SPLICE_GAP = Decimal("0.25")  #: a join whose price moves more than this fraction is a splice
+OLD_DESK = "old desk"  #: every source the old desk's stores gave starts so
+
+
+def spliced(store: Path, line: Line) -> tuple[tuple[date, date], ...]:
+    """Each stretch, first old row to last, of a line's daily bars where the old desk's rows lie
+    among another source's, or end beside a traded row more than a quarter away in price. A clean
+    join, or one source alone, names none. Nothing is changed by asking."""
+    key = (line.venue, line.symbol, bars.DAILY, 0, date.max.toordinal())
+    with closing(bars.opened(bars.files(store)[bars.DAILY], reader=True)) as one:
+        rows = sorted(one.execute(HOLDING, key))
+    runs: list[list[int]] = []  #: each run of old rows, as indexes into rows
+    for at, row in enumerate(rows):
+        if row[6].startswith(OLD_DESK):
+            if runs and runs[-1][-1] == at - 1:
+                runs[-1].append(at)
+            else:
+                runs.append([at])
+    if len(runs) > 1:
+        return ((date.fromordinal(rows[runs[0][0]][0]), date.fromordinal(rows[runs[-1][-1]][0])),)
+
+    def far(old: int, near: int) -> bool:
+        """Whether the traded row at `near` stands over a quarter from the old close at `old`."""
+        return 0 <= near < len(rows) and abs(Decimal(rows[near][4]) - Decimal(rows[old][4])) > (
+            SPLICE_GAP * Decimal(rows[old][4])
+        )
+
+    return tuple(
+        (date.fromordinal(rows[run[0]][0]), date.fromordinal(rows[run[-1]][0]))
+        for run in runs
+        if far(run[0], run[0] - 1) or far(run[-1], run[-1] + 1)
+    )
 
 
 class _Trial(Exception):
