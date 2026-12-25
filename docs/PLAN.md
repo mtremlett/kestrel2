@@ -673,6 +673,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 24 Dec 2026, a feed 15 minutes late answering 08:45, 08:50 and a forming 08:55 at 09:10 keeps all three.
   Done when: the late answer keeps 08:45 and 08:50, a timely one 09:00 and 09:05, and after the close 16:20 and 16:25, never the auction.
   {id: data-broker-door-drops-its-forming-bar; outcome: fl; goal: FL; files: desk/live.py, tests/unit/test_live.py; evidence: records-2026-12-22; check: tests/unit/test_live.py::test_a_late_feeds_forming_bar_is_never_kept_as_ended_by_the_clock_alone}
+- [ ] **When every London line's five-minute bars run late together, the keeper says the whole London feed is delayed and names its known cause first** Root-blocker rows 600 and 622: a late feed on every line at once is a delayed market-data feed, not a slow line, and its cure is the Gateway login that holds the price subscriptions. Measured on main: no London feed line written for two lines 12 minutes late at d343dd5ce.
+  Must be true: when each London line in the watch reads late at the same reading, the keeper's watch adds one line for London saying its whole feed is delayed, naming first the measured cause of 22 Dec (the paper account's shared market data set to a login without the subscriptions, and the broker's different-address error 162); a London watch with any line on time adds no such line.
+  Seen failing: 22 Dec 2026 from 08:43, every London line came 10 to 14 minutes late in every round; the keeper named each line late on its own and nothing named the feed or its cause, so the cause was found by hand at 12:53.
+  Done when: the test plants two London lines whose newest bars ended 12 minutes ago and sees a London entry reading late that names the shared market data login and error 162, then makes one line timely and sees no London entry; today no London entry is written.
+  {id: data-whole-london-feed-late-named-with-its-cause; outcome: fl; goal: FL; files: desk/keeper.py, tests/unit/test_keeper_park.py; evidence: records-2026-12-22; check: tests/unit/test_keeper_park.py::test_every_london_line_late_together_names_the_whole_feed_delayed_and_its_login_cause}
 
 ## Phase 2 — the money path, in simulation
 
