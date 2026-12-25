@@ -216,6 +216,27 @@ def test_the_rulebooks_stay_short() -> None:
     )
 
 
+def _loaded_every_session(root: Path) -> dict[str, int]:
+    """CLAUDE.md and each file it loads with an @ line, in bytes, line ends counted once."""
+    book = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    names = ["CLAUDE.md", *re.findall(r"^@(\S+)", book, re.MULTILINE)]
+    return {name: len((root / name).read_bytes().replace(b"\r\n", b"\n")) for name in names}
+
+
+def test_what_every_session_loads_stays_small(tmp_path: Path) -> None:
+    """The line cap above let one rulebook grow from 14 to 67 KB in five weeks, its lines only
+    longer, and every session paid for it. What CLAUDE.md loads by itself is counted in bytes."""
+    cap = int(_budget()["max_bytes_every_session_loads"])
+    (tmp_path / "CLAUDE.md").write_text("@LONG.md\nshort\n", encoding="utf-8")
+    (tmp_path / "LONG.md").write_text("x" * cap, encoding="utf-8")  # one line, over in bytes
+    assert sum(_loaded_every_session(tmp_path).values()) > cap, "the planted long line was missed"
+    size = _loaded_every_session(ROOT)
+    assert sum(size.values()) <= cap, (
+        f"every session loads {size}, over {cap} bytes in all: name a file where it is needed, "
+        "never load it with an @ line"
+    )
+
+
 #: a number as written, thousands split by commas or underscores, or a fraction; never in a word
 NUMBER = re.compile(r"(?<![\w.])\d+(?:[,_]\d{3})*(?:\.\d+)?(?![\w]|\.\d)")
 #: where a limit is restated: the guards that enforce limits, and the rulebooks

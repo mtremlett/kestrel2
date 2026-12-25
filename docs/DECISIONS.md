@@ -3718,3 +3718,7 @@ Check: tests/unit/test_lab_judge_rates.py::test_a_planted_true_edge_passes_as_of
 ## 2026-12-22 - One file per card (O637)
 His words: "yes, one file per card, no cap on the total".
 Check: tests/guards/test_plan_cards.py::test_each_card_file_is_one_box_of_its_lane
+
+## 2026-12-25 - The failure patterns are read when needed, not loaded by every session (O763)
+His words: "Audit the repo, including CLAUDE.md, skills, and all rules". Measured: 13.6 KB on 20 Nov, 67.2 KB on 25 Dec, 74% of the 91.4 KB each session loaded. Every word stays. Rejected: cutting its text (each pattern names its check), a higher cap. Risk: a pattern goes unread; its check still fails.
+Check: tests/guards/test_guards.py::test_what_every_session_loads_stays_small, seen red at 91,392 bytes.
