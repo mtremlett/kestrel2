@@ -17,7 +17,7 @@ from desk import strategy
 from desk.store import Bar
 from desk.strategy import Action
 from lab import grid
-from lab.block_stops import FixedStop
+from lab.block_stops import FixedStop, SupportTrail
 from lab.presets import STOP_BLOCKS, Overlay
 
 #: Either side of each rule's warm-up, and the middle of a walk.
@@ -219,3 +219,36 @@ def test_his_fixed_three_per_cent_stop_on_the_grid_leaves_where_the_stop_block_l
             assert found == walked(name, bars, p), f"{name} on walk {seed}"
             fired += found != plain
     assert fired, "the stop never fired on any walk: the test proves nothing"
+
+
+def test_his_five_bar_support_trail_on_the_grid_leaves_where_the_trail_block_leaves() -> None:
+    """His support trail (the 5-bar low less 0.5%, raised and never lowered, fired on a close
+    at or under it, read from the one home of his stops) laid over each of the five on whole
+    arrays holds, after every bar, what the bar-by-bar walk of the lab's own trail block holds."""
+
+    def walked(name: str, bars: tuple[Bar, ...], p: grid.Prices) -> list[bool]:
+        enter, stay = grid.RULES[name](p)
+        stop, holding, out = (
+            SupportTrail(5, Decimal(str(STOP_BLOCKS[Overlay.SUPPORT_TRAIL][1]["pct"]))),
+            False,
+            [],
+        )
+        for n, bar in enumerate(bars):
+            fires = stop.see(bar, holding)
+            holding = bool(stay[n]) and not fires if holding else bool(enter[n]) and stop.ready
+            out.append(holding)
+        return out
+
+    fired = 0
+    for seed in (1, 2, 3):
+        bars = _walk(seed, 1200)
+        p = grid.prices(bars)
+        for name in grid.RULES:
+            try:
+                plain = grid.held(name, p).tolist()
+            except grid.TooClose:
+                continue
+            found = grid.stopped(name, p, Overlay.SUPPORT_TRAIL).tolist()
+            assert found == walked(name, bars, p), f"{name} on walk {seed}"
+            fired += found != plain
+    assert fired, "the trail never fired on any walk: the test proves nothing"
