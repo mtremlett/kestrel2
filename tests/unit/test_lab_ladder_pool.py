@@ -7,7 +7,6 @@ import itertools
 import json
 import multiprocessing
 import os
-import random
 import threading
 import time
 from collections.abc import Sequence
@@ -32,21 +31,18 @@ from test_lab_ladder import (  # noqa: F401 - eased_off is used by name
     eased_off,
 )
 from test_lab_ladder import _set as _cells
-from test_lab_rung import _bars
 
 from desk.lines import Line
 from desk.store import Bar
 from lab import (
     batch,
     cell,
-    chain,
     folds,
     ladder,
     ladder_kept,
     ladder_parts,
     ladder_pool,
     ladder_set_epon,
-    ladder_set_first,
     tape,
     trials,
     verdict,
@@ -272,66 +268,6 @@ def test_a_change_re_runs_only_its_own_specs_and_the_set_table_says_rungs_built(
     monkeypatch.setattr(tape, "rule_code", lambda s: "edited" if s == rules[1] else changed(s))
     again = ladder_set_epon.epon(tmp_path, _book(), {}, lines, CLOCK, rules, ladder.run, records={})
     assert "2 judged now, 2 kept from before" in again
-    one = ladder_set_first.first(tmp_path / "one", _book, {}, _cells(VUSA, ISF), CLOCK)
-    table = (tmp_path / "one" / ladder.FOLDER / "sets" / "1.md").read_text("utf-8")
-    assert f"rungs built: {built} of {of}\n" in table and "2 judged now" in one  #: set 1 too
-    assert "survivorship: 2 of 2 lines not corrected" in one and "SET 1: 1 rules" in one
-
-
-def _short() -> Bars:
-    """The sweep's book (O410): 2,200 days of a planted breakout, 40 rising 1.5% a day and 30
-    giving it back, so every variant trades thirty times; its market as short."""
-    rng, closes = random.Random(1), [10.0]  # noqa: S311 - a repeatable test walk, not a secret
-    while len(closes) < 2200:
-        step = 0.015 if len(closes) % 70 < 40 else 1.015 ** (-4 / 3) - 1
-        closes.append(closes[-1] * (1 + step + rng.gauss(0, 0.002)))
-    days = zip(_bars(closes), EDGE[-2200:], strict=True)
-    rising = tuple(replace(bar, day=old.day, volume=old.volume) for bar, old in days)
-    return _door({VUSA: rising, ISF: NOISE[-2200:]})
-
-
-@pytest.fixture(scope="module")
-def swept(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str, list[cell.Cell]]:
-    """One set's rule swept once through its own pooled door: its home, its line, its cells."""
-    home, rule = tmp_path_factory.mktemp("swept"), "donchian_channel_breakout"
-    seen = list[cell.Cell]()
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(ladder_pool, "run", partial(ladder_pool.run, size=2, memory=PLENTY))
-        pooled = ladder_set_epon.pooled(_short)
-        ladder_set_epon.epon(home, _short(), {}, [VUSA], CLOCK, [rule], pooled, records={})
-
-        def go(
-            folder: Path, bars: Bars, pounds: Any, todo: Sequence[cell.Cell], **more: Any
-        ) -> str:
-            seen.extend(todo)
-            return pooled(folder, bars, pounds, todo, **more)
-
-        return home, chain.sweep(home, _short(), {}, "EPON", go=go), seen
-
-
-def test_the_sweeps_variants_each_judge_at_most_2400_days(
-    swept: tuple[Path, str, list[cell.Cell]],
-) -> None:
-    """Its book is cut for a loaded PC (EPON's pre-flight, 9 Dec), never the pool's priority
-    raised: each variant's cell, and the market it is read against, is shown 2,400 days at most."""
-    shown = {c.strategy: len(_short()(c.line)) for c in swept[2]} | {"market": len(_short()(ISF))}
-    assert len(shown) == 10 and max(shown.values()) <= 2400, shown
-
-
-def test_a_set_sweeps_its_rows_ranges_and_reports_the_plateau_centre(
-    swept: tuple[Path, str, list[cell.Cell]],
-) -> None:
-    """GC (canon B6): a published set's rule is swept over its row's ranges through the set's
-    own pooled door, each variant a trial in the set's register with its tape, and the centre
-    of its variants' plateau is reported, PRE-REVIEW, never the best corner."""
-    (home, said, _), rule = swept, "donchian_channel_breakout"
-    register = home / ladder.FOLDER / "EPON.trials.jsonl"
-    assert "9 judged now" in said and trials.count(register, ladder_set_epon.EPON.question) == 10
-    assert len(list((home / ladder.FOLDER / tape.FOLDER).glob("*.tape"))) >= 10  #: 1 + 9
-    data = json.loads(chain.report(home, _short(), {}, "EPON").with_suffix(".json").read_text())
-    (row,) = data["rows"]
-    assert data["status"] == "PRE-REVIEW" and row["line"] == ["VUSA", "LSE"]
-    assert row["plateau"] and row["centre"] == f"{rule}[entry.n=20,exit.n=20]", row
 
 
 def test_a_stale_market_publishes_a_named_gap_never_a_crash(tmp_path: Path) -> None:

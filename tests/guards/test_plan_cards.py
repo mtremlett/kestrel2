@@ -18,7 +18,6 @@ NAMED = re.compile(r"(?:\S*[:/])?PLAN(?:\.md)?")
 #: the places that name the plan and read no box from it: a function or constant, never a file
 MAY = {
     "check.py": {"changed_tests"},  # a changed path is compared with it
-    "lab/ladder_preflight.py": {"main"},  # the default path, handed to the reader
     "tests/guards/test_guards.py": {"ALLOWED_DOCS"},  # the fixed document set
     "tests/guards/test_lanes.py": {"LEDGERS"},  # the files no lane writes
     "tests/guards/test_plan_cards.py": {"_names_the_plan"},  # this scan's own word for it
@@ -39,7 +38,6 @@ MAY = {
     },
     "tests/unit/test_lab_plan_cards.py": {  # scratch plans, and the reader held to the file
         "_plant",
-        "test_a_card_file_under_a_lane_marker_is_read_as_a_box_of_that_lane",
         "test_with_no_card_file_the_plan_is_docs_plan_md_byte_for_byte",
     },
     "tests/unit/test_progress.py": {  # a scratch plan, written

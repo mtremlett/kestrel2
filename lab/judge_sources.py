@@ -85,3 +85,21 @@ SOURCE_OF: dict[str, Source] = {
         "last session of a month and the first three of the next",
     ),
 }
+
+#: not the named author's own rule, and why (RB-741), by the board's name: a plain name of the
+#: four is our daily form there; "<name> at month ends" is held on the author's month-end closes
+DIFFERENT: dict[str, str] = {
+    **dict.fromkeys(("dual momentum", "ten-month average"), "daily; his is 'at month ends'"),
+    **dict.fromkeys(("trend blend", "trend blend at month ends"), "his sizes by risk, both ways"),
+    "risk-balanced holding": "his is levered, on 36 months",
+    "dual momentum at month ends": "his bonds are the US aggregate; ours, medium Treasuries",
+    "dual_momentum": "each fund against itself, not his two share markets or bonds",
+    "rsi2_pullback[length=4]": "his RSI is of 2 days",
+    "rsi_mean_revert": "no author, our rule",
+    "weekly_reversal_jegadeesh": "his ranks all US shares, long and short",
+    "weinstein_stage": "his reads volume and bases in shares",
+    "williams_r": "his buys in bull markets after a test whose confirmation is not given",
+    "minervini_breakout": "his picks shares by base",
+    "kell_breakout": "no primary text, intraday",
+    "raschke_swing": "her entry is a buy stop in the day; her exit is not known",
+}
