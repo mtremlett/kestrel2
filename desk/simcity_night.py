@@ -58,6 +58,7 @@ class Past:
     unexplained: Sequence[str] | None = None  #: rows a red night left, still seen; None: not said
     by_world: Mapping[str, Mapping[int, int]] | None = None  #: each row's count per world
     risen: Sequence[str] | None = None  #: its alarms, which stand till cleared; None: not kept
+    dealt: str = ""  #: how its worlds' faults were dealt (RB-765): "" before it was kept
 
     def ran(self, world: int) -> bool:
         """Whether this night lived that world, by the range its seeds name."""
@@ -93,12 +94,18 @@ def beside(worlds: int, nights: Sequence[Past], seeds: str) -> list[Past]:
 
 
 def alarms(
-    rows: Mapping[str, Finding], worlds: int, nights: Sequence[Past], seeds: str = ""
+    rows: Mapping[str, Finding],
+    worlds: int,
+    nights: Sequence[Past],
+    seeds: str = "",
+    dealt: str = "",
 ) -> tuple[str, ...]:
     """What turns the night red beside the nights before (O731, his 23 Dec): a row that is new, or
     has doubled over the whole night since the last beside it, or in one world alone doubled by
-    `WORLD_RISE` days. None on a first night; a night that died is told, never red (his 22 Dec)."""
+    `WORLD_RISE` days. None on a first night; a night that died is told, never red (his 22 Dec).
+    Only nights whose faults were `dealt` the same way are set beside it (RB-765)."""
     said: list[tuple[str, int, int, str]] = []
+    nights = [n for n in nights if n.dealt == dealt]
     same = beside(worlds, nights, seeds)
     for key, f in rows.items() if same else ():
         own = {w: kept.get(key, 0) for w, kept in _own_nights(f, nights).items()}
@@ -147,7 +154,9 @@ def begun(root: Path, at: datetime, worlds: Sequence[int]) -> list[Past]:
     return nights
 
 
-def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str) -> Night:
+def ended(
+    root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds: str, dealt: str = ""
+) -> Night:
     """The night, red for what rose tonight (worlds with no night of their own are set beside the
     last good one too) or still stands; any other row a red night left is said until gone."""
     last = beside(night.worlds, nights, seeds)
@@ -156,7 +165,7 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     reds = [n for n in kept if n.seeds == seeds or not own][-1:]
     said = [a for n in reds for a in standing(night, n, nights[: nights.index(n)])]
     for before in (nights, nights if own else [n for n in nights if n.verdict == "GREEN"]):
-        said += alarms(night.rows, night.worlds, before, seeds)
+        said += alarms(night.rows, night.worlds, before, seeds, dealt)
     rose = tuple(dict.fromkeys(said))
     risen = [k for k in night.rows if any(f": {k} (" in said for said in rose)]
     left = last[-1].unexplained if last else ()
@@ -167,7 +176,7 @@ def ended(root: Path, at: datetime, nights: Sequence[Past], night: Night, seeds:
     night = replace(night, alarms=rose, again=again, died=died)
     verdict, left = "GREEN" if night.green else "RED", [*again, *risen]
     by_world = {k: dict(f.by_world) for k, f in night.rows.items()}
-    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose)
+    told = (night.worlds, verdict, night.counts(), seeds, left, by_world, rose, dealt)
     keep(root, [*nights, Past(at.isoformat(), *told)])
     return night
 
@@ -217,10 +226,8 @@ class Night:
 
     def tens(self) -> int:
         """The worlds that held FIRST-LIGHT's run of days in a row, each holding every clause."""
-        run, days = (
-            "1" * streak.NEEDED,
-            (map(frozenset(Clause).__eq__, w) for w in self.weeks.values()),
-        )
+        run = "1" * streak.NEEDED
+        days = (map(frozenset(Clause).__eq__, w) for w in self.weeks.values())
         return sum(run in "".join(" 1"[held] for held in week) for week in days)
 
     def words(self) -> str:
@@ -285,9 +292,8 @@ def _behind(life: _Life, on: date) -> None:
     symbol = life.rng.choice(life.begun(on)).symbol
     life.pretend.inject(symbol, life.rng.randint(1, 50))
     record = life.live(on)
-    mine = [
-        f.quantity for f in book.fills(life.desk) if f.order_id == f"{on:%Y%m%d}-stranger-{symbol}"
-    ]
+    stranger = f"{on:%Y%m%d}-stranger-{symbol}"
+    mine = [f.quantity for f in book.fills(life.desk) if f.order_id == stranger]
     sold = (bool(mine) and sum(mine) == 0) or symbol in record.mismatches
     life.promise("a position the desk did not make is sold or named", sold)
 
@@ -309,19 +315,13 @@ def _gapped(life: _Life, on: date) -> bool:
     life.promise("a stop rests where its fill puts it", fits)
     shares = book.positions(life.desk)  #: what is held, bought on the gap day or before it
     held = {f.symbol: f for f in book.fills(life.desk) if f.quantity > 0 and f.symbol in shares}
-    lows = {x.symbol: b.low for x, bars in life.market.items() for b in bars if b.day == on}
+    low = {x.symbol: b.low for x, bars in life.market.items() for b in bars if b.day == on}
+    fx = {x.symbol: life.rates[x.currency] for x in life.market}
     gone = [
         s
         for s, f in held.items()
-        if s in lows
-        and _past_the_limit(
-            lines[s],
-            f.price,
-            min(f.quantity, shares[s]),
-            lows[s],
-            life.rates[lines[s].currency],
-            life.room,
-        )
+        if s in low
+        and _past_the_limit(lines[s], f.price, min(f.quantity, shares[s]), low[s], fx[s], life.room)
     ]
     life.promise("a gap down to the low leaves a stop's loss inside the gap limit", not gone)
     return bool(held)

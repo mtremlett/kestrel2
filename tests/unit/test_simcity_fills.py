@@ -554,6 +554,59 @@ def test_the_command_sizes_each_desk_buy_at_the_live_price_its_size_row_kept(
     assert f.execution_id in capsys.readouterr().out, "a buy with no size row was not named"
 
 
+def test_the_command_replays_each_buy_at_the_live_price_its_size_row_kept_and_names_one_with_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Root-blocker row 751: the nightly replay of 23 Dec still read ISF's 3 Dec buy as 187 where
+    the ledger kept 186, as the command hands the replay no live price, though each buy's size
+    row keeps the price its shares were counted at. The command sizes a desk buy at that kept
+    price, and names a buy with no size row as not judged, never a wrong size."""
+    root = tmp_path / command.ROOT
+    fills, stops = _lived(root)
+    i = next(k for k, f in enumerate(fills) if f.quantity > 0)
+    f = fills[i]
+    line = next(x for x in CLEAN if x.symbol == f.symbol)
+    live = [b for b in CLEAN[line] if b.day < f.day][-1].close * Decimal("1.05")
+    kept = {f.order_id: live}
+    (told,) = replay(STORE, CLEAN, fills[: i + 1], stops, ROOM, RATES, counted=kept, unjudged=[])
+    ledger, sizes = root / book_parts2.LEDGER, root / book_parts2.SIZE_FILE
+    with ledger.open(newline="", encoding="utf-8") as read:
+        rows = list(csv.reader(read))
+    upto = next(k for k, r in enumerate(rows) if r and r[0] == f.execution_id)
+    rows[upto][3] = told.replayed  #: the desk bought what its live price gave
+    with ledger.open("w", newline="", encoding="utf-8") as write:
+        csv.writer(write).writerows(rows[: upto + 1])
+    with sizes.open(newline="", encoding="utf-8") as read:
+        kept_rows = list(csv.reader(read))
+    for r in kept_rows:
+        if r and r[0] == f.order_id:
+            r[-1] = str(live)  #: the size row keeps the live price it was counted at
+    with sizes.open("w", newline="", encoding="utf-8") as write:
+        csv.writer(write).writerows(kept_rows)
+    monkeypatch.setattr(keeper, "saved", lambda *_: (CLEAN, ()))
+    monkeypatch.setattr(command, "rates", lambda *_: RATES)
+    monkeypatch.setattr(simcity_fills, "STOP_RULES", Rules())
+    monkeypatch.setattr(simcity_fills, "SCHEDULES", {date.min: orders.FEES})
+    monkeypatch.setattr(simcity_fills, "CAPITALS", {date.min: ROOM.capital})
+    env = {"KESTREL2_DATA": str(tmp_path)}
+    assert simcity_fills.main(env) == 0, capsys.readouterr().out
+    twice = [[*r[:-1], str(live * 2)] if r[0] == f.order_id else r for r in kept_rows]
+    with sizes.open("w", newline="", encoding="utf-8") as write:
+        csv.writer(write).writerows(twice)  #: shares counted at twice the price
+    assert simcity_fills.main(env) == 1, "a doubled kept price was not named"
+    assert f"fill {f.execution_id}: size" in capsys.readouterr().out
+    with sizes.open("w", newline="", encoding="utf-8") as write:
+        csv.writer(write).writerows(r[:-1] if r[0] == f.order_id else r for r in kept_rows)
+    later = orders.Order("later", line, 1, live, Decimal(1), live / 2)
+    book_parts2.keep_size(root, later)  #: a later buy rewrites the rows: the old one stays short
+    assert simcity_fills.main(env) == 0, "a size row kept before its live price was guessed"
+    assert f.execution_id in capsys.readouterr().out, "a size row with no live price not named"
+    with sizes.open("w", newline="", encoding="utf-8") as write:
+        csv.writer(write).writerows(r for r in kept_rows if r[0] != f.order_id)
+    assert simcity_fills.main(env) == 0, "a buy with no size row was sized at its bar alone"
+    assert f.execution_id in capsys.readouterr().out, "a buy with no size row was not named"
+
+
 def test_a_london_buy_made_before_the_fee_changed_replays_on_the_fee_of_its_day(
     lived: tuple[tuple[Fill, ...], dict[str, Decimal]],
 ) -> None:
