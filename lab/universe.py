@@ -311,8 +311,7 @@ SMALLCAP600 = _lines(
     ZWS
     """,
 )
-#: London's yardstick, the iShares FTSE 100, which the ladder sets a London line beside: studied,
-#: never traded here (it is also a trading line, so the instrument master's own line).
+#: London's yardstick, the iShares FTSE 100, studied beside London lines, never traded here.
 YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
 BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
@@ -322,9 +321,8 @@ UNIVERSE = one_each(
     SP500, NASDAQ100, MIDCAP400, SMALLCAP600, RUSSELL, FTSE350, ETFS, YARDSTICKS, BROADS
 )
 stand = functools.partial(_stand, missing=universe_history.missing)
-#: HIS LINES (his 12:4x, 29 Nov: "update all and ensure greenkeeper works on them to green them
-#: all"): the 22 he named, in his order, each the master's own line or the list's, kept whole on
-#: every span. Not in UNIVERSE: being watched widens no study.
+#: HIS LINES (his 29 Nov: "update all, greenkeeper to green them all"): the 22
+#: he named, in his order, kept whole on every span. Not in UNIVERSE: watching widens no study.
 WATCHLIST = tuple(
     map(
         {ln.symbol: ln for ln in (*UNIVERSE, *STUDIED, *LINES)}.__getitem__,
@@ -332,25 +330,27 @@ WATCHLIST = tuple(
         ICDU IUSU ICSU IESU PLTR 3ANT""".split(),
     )
 )
-#: SPY, studied as the S&P 500's own history from its first session, 29 January 1993, and never
-#: traded: a reference series (R-RUNGS-5, R-PAPER-16), kept apart from the traded bars above.
+#: SPY, the S&P 500's history from 29 January 1993, never traded: a reference (R-RUNGS-5).
 REFERENCE = tuple(line for line in ETFS if line.symbol == "SPY")
 
 
 #: The ten funds the four strategies are scored on: the US fund of each kind in BROAD.
-FUNDS_SCORED = tuple(
-    next(ln for ln in UNIVERSE if (ln.symbol, ln.venue) == (us, "US")) for us, _ in BROAD.values()
+_US = {ln.symbol: ln for ln in UNIVERSE if ln.venue == "US"}
+FUNDS_SCORED = tuple(_US[us] for us, _ in BROAD.values())
+#: Twelve more held US funds the faithful cards read: bills, bonds, high yield, shares.
+FUNDS_READ = tuple(map(_US.__getitem__, "BIL HYG JNK TIP IWM DIA VNQ LQD EWJ VGK BND VWO".split()))
+#: Each of them again with its dividends in, kept under its own name beside the price as traded.
+FUNDS_ADJUSTED = tuple(
+    replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in (*FUNDS_SCORED, *FUNDS_READ)
 )
-#: Each scored fund again with its dividends in, kept under its own name beside the price as traded.
-FUNDS_ADJUSTED = tuple(replace(ln, symbol=ln.symbol + TAG, adjusted=True) for ln in FUNDS_SCORED)
 
 
 def keep_scored_adjusted(
     root: Path, day: date, ask: Callable[..., tuple[Bar, ...]] = archive.fetch
 ) -> str:
-    """Take each scored fund's dividend-adjusted history whole from the archive, in one answer, and
-    restate it at root under its twin's name, never in place of the traded one. A fund the archive
-    refuses is named, and the others are kept. Says nothing when all ten are kept."""
+    """Take each scored and read fund's dividend-adjusted history whole from the archive, in one
+    answer, and restate it at root under its twin's name, never in place of the traded one. A fund
+    the archive refuses is named, and the others are kept. Says nothing when all are kept."""
     answers = archive.gather(
         FUNDS_ADJUSTED, day, functools.partial(ask, since=archive.REFERENCE_SINCE)
     )
