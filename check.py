@@ -745,8 +745,20 @@ def _share_the_pc() -> None:
         os.environ.setdefault("PYTEST_XDIST_AUTO_NUM_WORKERS", "3")
 
 
+def _quick() -> int:
+    """The rules one process answers in seconds, asked before a ship waits its turn: SimCity's
+    waited 40 minutes on 25 December with a function one line over its limit (RB-849)."""
+    steps = [*(s for s in FAST if s[0] in ("format", "lint"))]
+    steps.append(("rules", ["pytest", "tests/guards/test_guards.py", "-q"]))
+    results: list[tuple[str, int, float]] = []
+    _until_red(steps, results)
+    return _report(results) if any(code for _, code, _ in results) else 0
+
+
 def _in_turn(steps: list[Step]) -> int:
-    """The shipping check, which waits its turn like the full one."""
+    """The shipping check, which waits its turn like the full one, its quick rules asked first."""
+    if red := _quick():
+        return red
     with turn():
         return _check(steps)
 
