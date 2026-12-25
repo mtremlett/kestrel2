@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -17,6 +17,7 @@ from test_simcity import RATES, ROOM, SHORT
 from desk import (
     book,
     book_parts2,
+    halt,
     kill,
     orders,
     placing,
@@ -240,3 +241,21 @@ def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_n
     assert asked == [after.day for r, after in pairwise(life.records) if r.mismatches]
     assert apart in {r.day for r in life.records if r.mismatches}
     assert len(asked) >= 2, "no day apart but the one planted: the door's own faults unlived"
+
+
+def test_a_gap_halt_in_a_world_is_lifted_by_its_operator_after_the_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """World 74, 25 Dec: a gap halt stood for weeks, and every one-line test after it failed."""
+    monkeypatch.setattr(simcity_world, "FAULTY", 10**9)
+    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    on = sorted({b.day for bars in SHORT.values() for b in bars})[30]
+    at = datetime.combine(on, time(7), UTC)
+    halt.call(tmp_path, at, halt.gap_why("x-stop", "8.01"), by=halt.GAP_CALLER, his=True)
+    halt.call(tmp_path, at, "by hand", by=halt.OPERATOR, his=True)
+    life.pretend.open(on)
+    life.live(on)
+    (stands,) = halt.in_force(tmp_path)
+    assert stands.why == "by hand", "a halt of another kind is left as it stands"
+    lifted = next(h for h in halt.kept(tmp_path) if h.by == halt.GAP_CALLER)
+    assert lifted.lifted is not None and lifted.lifted[2] == halt.OPERATOR
