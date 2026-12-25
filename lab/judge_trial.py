@@ -92,8 +92,14 @@ def on_trial(data: Path) -> tuple[str, ...]:
 
 
 def _opening(data: Path, strategy: str) -> Path:
-    """The file that says a strategy's last year was opened."""
-    return data / OPENED / f"{quote(strategy, safe=' ')}.json"
+    """The file that says a strategy's last year of this window was opened: one a window, so a
+    moved end is a new year to look at once. A file kept before windows were named is this
+    window's when its end is."""
+    name = quote(strategy, safe=" ")
+    old = data / OPENED / f"{name}.json"
+    if old.exists() and _end(old) == ladder.END.isoformat():
+        return old
+    return data / OPENED / f"{name}@{ladder.END.isoformat()}.json"
 
 
 def last_years(data: Path) -> dict[str, str]:
@@ -164,3 +170,8 @@ def open_last_year(
 def _seen(strategy: str, path: Path) -> str:
     said = path.read_text(encoding="utf-8").strip()  # bounded: one row, written once
     return f"{strategy}: its last year was opened once already: {said}"
+
+
+def _end(path: Path) -> str:
+    """The end of the window a kept opening was for."""
+    return str(json.loads(path.read_text(encoding="utf-8"))["to"])  # bounded: one row, written once
