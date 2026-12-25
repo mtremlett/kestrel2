@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import os
 import re
 import subprocess
 import sys
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,50 @@ def test_at_most_n_full_checks_run_at_once(tmp_path: Path, monkeypatch: pytest.M
         assert not third.wait(0.3), "a third check ran while two held both turns"
     assert third.wait(5), "the third check never got the turn that was freed"
     waiting.join(5)
+
+
+@pytest.mark.parametrize("asked", [["--changed"], ["--ship", "fix: x", "--claim", "check.py"]])
+def test_a_builders_check_takes_a_turn(asked: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    held: list[str] = []
+
+    @contextlib.contextmanager
+    def turn() -> Iterator[None]:
+        held.append("taken")
+        yield
+        held.append("freed")
+
+    def judged(*_: object) -> int:
+        held.append("checked")
+        return 0
+
+    monkeypatch.setattr(check, "turn", turn)
+    monkeypatch.setattr(check, "_check", judged)
+    monkeypatch.setattr(check, "_until_red", judged)
+    monkeypatch.setattr(check, "_report", lambda _: 0)
+    monkeypatch.setattr(check, "changed", list)
+    for quiet in ("tidy", "fetch_seconds", "_keep_seconds"):
+        monkeypatch.setattr(check, quiet, lambda *_: None)
+    monkeypatch.setattr(check, "said_for", lambda *_: "Ticks: none")
+    monkeypatch.setattr(check, "ship", lambda *said: said[4]([]))
+    monkeypatch.setenv("KESTREL2_TITLE", "")
+    monkeypatch.setenv("KESTREL2_BODY", "")
+    assert check.main(asked) == 0
+    assert held == ["taken", "checked", "freed"]
+
+
+def test_never_more_than_three_turns_whatever_is_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KESTREL_CHECK_TURNS", "9")
+    monkeypatch.setenv("KESTREL2_DATA", str(tmp_path))
+    with check.turn(), check.turn(), check.turn():
+        assert len(list((tmp_path / "check-turns").iterdir())) == 3
+        fourth = threading.Thread(target=lambda: check.turn().__enter__(), daemon=True)
+        monkeypatch.setattr(check, "WAIT_SECONDS", 0.01)
+        fourth.start()
+        fourth.join(0.3)
+        assert fourth.is_alive(), "a fourth check ran beside three"
+    fourth.join(5)
 
 
 def test_without_turns_nothing_waits(monkeypatch: pytest.MonkeyPatch) -> None:
