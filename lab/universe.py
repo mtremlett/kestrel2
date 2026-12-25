@@ -315,6 +315,12 @@ SMALLCAP600 = _lines(
 YARDSTICKS = _lines("LSE", "ISF")
 BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
 BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
+#: The 33 American funds waiting strategy cards name (RB-515): country, 2x, inverse, petrol, bills.
+BROADS += _lines(
+    "US",
+    """TBF SPXU UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR THD
+    UWM URE UBT UST DDM UGL AGQ SH PSQ SQQQ BWX RPV""",
+)
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = one_each(

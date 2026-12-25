@@ -62,7 +62,7 @@ def test_the_research_list_is_the_six_lists_each_on_its_own_venue() -> None:
         len(named)
         == len(set(named))
         == len(set(american + universe.FTSE350)) + 1 + len(universe.BROADS)
-        == 3564
+        == 3597
     )
     #: ISF, London's yardstick, is studied so that the store holds LSE/ISF.csv for the ladder
     assert [x.symbol for x in universe.YARDSTICKS] == ["ISF"]
@@ -524,3 +524,17 @@ def test_the_funds_the_waiting_strategy_cards_trade_are_plain_us_research_lines(
     missing = [s for s in wanted if s not in held]
     assert not missing, f"not on the research list: {missing}"
     assert all((held[s].leverage, held[s].currency) == (1, "USD") for s in wanted)
+
+
+WANTED = """TBF SPXU UGA EWA EWD EWH EWK EWL EWM EWN EWO EWP EWQ EWS EWW EZA EPI EIS ECH TUR THD
+UWM URE UBT UST DDM UGL AGQ SH PSQ SQQQ BWX RPV""".split()
+
+
+def test_the_us_funds_the_waiting_cards_name_are_held_once_as_us_lines_in_dollars() -> None:
+    """Each fund a waiting card names is one American line in dollars on the research list."""
+    held: dict[str, list[tuple[str, str]]] = {}
+    for line in universe.UNIVERSE:
+        held.setdefault(line.symbol, []).append((line.venue, line.currency))
+    missing = [s for s in WANTED if s not in held]
+    assert missing == [], f"not on the research list: {' '.join(missing)}"
+    assert {s: held[s] for s in WANTED if held[s] != [("US", "USD")]} == {}
