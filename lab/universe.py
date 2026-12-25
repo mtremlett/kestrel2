@@ -198,7 +198,6 @@ RUSSELL = _lines(
 #: charged a UK share's stamp duty on a purchase, an assumption not confirmed name by name:
 #: a member registered outside the UK may pay none, and one registered in Ireland pays
 #: Ireland's 1%, a rate no line can state yet (docs/STATUS.md, the data lane's).
-#: Corrected 29 Nov: IHG is London's pound line (ISIN GB00BHJYC057), not a dollar one.
 #: RETIRED, the broker naming neither (IAD Invesco Asia Dragon Trust, JMGI JPMorgan Emerging
 #: Markets Growth & Income: real London trusts, but no broker name on record for either).
 #: Likewise America's BLFS and TCBI (no contract at the broker), and CWEN-A, Clearway's class A,
@@ -315,7 +314,8 @@ SMALLCAP600 = _lines(
 #: London's yardstick, the iShares FTSE 100, which the ladder sets a London line beside: studied,
 #: never traded here (it is also a trading line, so the instrument master's own line).
 YARDSTICKS = _lines("LSE", "ISF")
-BROADS = _lines("US", "EWU DBC") + _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
+BROADS = _lines("US", "EWU DBC DBA DBB DBE DBP FXF FXY FXE UUP FEZ PALL ICF RWX IEV GSG")
+BROADS += _lines("LSE", "VUSA SGLN IWDP ERNS XMWX")
 BROADS += _lines("LSE", "IDTL EIMI CBU7 CMOD", currency="USD")
 #: Every ticker once: a share on two lists (most of the Nasdaq 100) is one line.
 UNIVERSE = one_each(
