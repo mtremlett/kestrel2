@@ -664,6 +664,11 @@ Checked 20 Nov (MONEY, s8): no blocking request is open. R-RUNGS-7's desk half i
   Seen failing: 22 Dec 2026, London ran 17 minutes behind while the live keeper asked for 0 lines at 09:04 and 09:05. Measured on main: 20 of the 60 minutes of London's 09:00 hour ask for no line, at 21ce1602e.
   Done when: the test turns a rota of two London and two American lines through four minutes of a London morning and sees both London lines asked in each of the four; today the second and fourth minutes ask for nothing.
   {id: data-live-rota-turns-among-open-lines; outcome: fl; goal: FL; files: desk/keeper_live.py, tests/unit/test_keeper_live.py; evidence: records-2026-12-22; check: tests/unit/test_keeper_live.py::test_every_minute_of_london_hours_asks_london_lines_never_a_turn_on_a_shut_market}
+- [ ] **The broker's still-forming five-minute bar is never kept as ended** Replaces data-live-forming-bar-never-kept-ended. Root-blocker row 601: on 22 Dec VUSA's 11:50 bar was kept part-formed as the feed ran late. That box broke a units check in the shared question; this acts on the five-minute answer alone.
+  Must be true: a five-minute bar is kept ended only once the answer holds a later bar of its session or the session has closed; timely feeds, the auction bar and minutes as now.
+  Seen failing: 24 Dec 2026, a feed 15 minutes late answering 08:45, 08:50 and a forming 08:55 at 09:10 keeps all three.
+  Done when: the late answer keeps 08:45 and 08:50, a timely one 09:00 and 09:05, and after the close 16:20 and 16:25, never the auction.
+  {id: data-broker-door-drops-its-forming-bar; outcome: fl; goal: FL; files: desk/live.py, tests/unit/test_live.py; evidence: records-2026-12-22; check: tests/unit/test_live.py::test_a_late_feeds_forming_bar_is_never_kept_as_ended_by_the_clock_alone}
 
 ## Phase 2 — the money path, in simulation
 
