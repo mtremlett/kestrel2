@@ -14,6 +14,7 @@
 "desk/eponymous_clenow_momentum.py" = "Clenow's momentum rule (Stocks on the Move) as a rule under the one template, author, source and published figure written down; not traded by the paper desk"
 "desk/eponymous_keltner_channel_trend.py" = "Keltner's channel trend rule (How to Make Money in Commodities) as a rule under the one template, author, source and published figure written down; not traded by the paper desk"
 "desk/eponymous_raschke_swing.py" = "Linda Raschke's Turtle Soup (Street Smarts) as a rule under the one template, with its author, source and the range of its setting; not traded by the paper desk"
+"desk/rehearse.py" = "a stretch of a planted day lived through the desk's own step at every five minutes on a fixed clock: each failed step kept with its moment and its error, then the orders the book says went and whether the day's record counts"
 "desk/risk.py" = "where the book stands against its loss and order-rate limits: the losses so far today and this week and the new lines entered today, and which loss limit has been reached; the limits themselves are in orders.Settings"
 "desk/orders.py" = "the order, sized from the one capital number, its stop, the pre-trade gate"
 "desk/orders_size.py" = "the order's sizing: the holdings the capital is cut in, a line's room, the most whole shares that fit it, the risk share at the stop and the liquidity cap on a line's traded value; desk.orders gives them to its callers"
