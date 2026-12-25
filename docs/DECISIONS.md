@@ -3650,7 +3650,7 @@ Check: tests/guards/test_requirements.py::test_every_old_id_has_one_home_in_the_
 Check: tests/guards/test_requirements.py::test_no_requirement_list_lives_outside_the_book
 ## 2026-12-22 - desk/'s ceiling rises by the measured need of his Trading 212 guidance: 32,301 to 33,601
 His words for the work, 22 Dec 2026: "i need to manually trade on t212 in the interim. if you can watch my fills and send me signals then this helps me a lot." On size, 21 Dec 2026: "whilst we are in this phase of development you can relax all file limits with justified reasons and rationale."; 17 Dec 2026: "if it is justified you can auto-increase the limit."; and to the limit for these messages, typed to seat #1004 on 22 Dec 2026 about 16:40 UK (O711): "i approve." So `product_lines` for `3-money-paper` rises by 1,300 (608, then 692), no other limit.
-Measured, not rounded: desk/ holds 33,372 on main and 33,601 with the redesign's seven pull requests merged (`desk/t212_one.py` first, the switch last). His yes was given when the need was 33,130, for the design this replaces; the 471 more are what its reviews asked for, and main's own growth. What it leaves unused comes back out. Room made here: the 26 Nov ceiling entry keeps his words alone.
+Measured: desk/ held 33,372, and 33,601 with that work's seven pull requests. Raised again on 25 Dec.
 Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
 ## 2026-12-22 - A named crash is charged with the fall inside it, of what the account then held (RB-537, RB-655)
 His words, Tue 22 Dec about 10:27 UK: "YES TO ALL. I trust your recommendations. Be thorough." The fall is read from the close before the crash, or a higher one inside it (seed 147 fell 0.0% in August 2015 and was charged 21.3%). Its base is that close: an account under its starting capital was judged more kindly than a whole one, against his 16 Nov "20% of the capital it is given". The 20% does not move.
@@ -3722,3 +3722,7 @@ Check: tests/guards/test_plan_cards.py::test_each_card_file_is_one_box_of_its_la
 ## 2026-12-25 - The failure patterns are read when needed, not loaded by every session (O763)
 His words: "Audit the repo, including CLAUDE.md, skills, and all rules". Measured: 13.6 KB on 20 Nov, 67.2 KB on 25 Dec, 74% of the 91.4 KB each session loaded. Every word stays. Rejected: cutting its text (each pattern names its check), a higher cap. Risk: a pattern goes unread; its check still fails.
 Check: tests/guards/test_guards.py::test_what_every_session_loads_stays_small, seen red at 91,392 bytes.
+## 2026-12-25 - desk/'s ceiling rises for this phase of development: 33,601 to 40,000
+His words, 25 Dec 2026: "in this time of development we can agree to increase the limit to 40000." He answered the measure that desk/ stood at its limit to the line, so a card that adds a line there is refused before it is built (`paper-shadow-door-never-dials`, 10:59 that day). So `product_lines` for `3-money-paper` rises by 6,399. No other limit moves: `lab_lines` stays at 31,928, which lab/ also fills to the line.
+The room is for cards that name why they exist; code nothing calls still goes (RB-767, RB-452).
+Check: tests/guards/test_guards.py::test_the_tree_is_inside_this_phases_ceiling
