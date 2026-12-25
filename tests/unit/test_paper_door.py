@@ -468,3 +468,20 @@ def test_a_gateway_warning_the_table_lacks_is_told_and_read_past_and_any_other_s
     for code, words in (("9999", "new"), ("399", "Order rejected")):
         with pytest.raises(ConnectionError, match=f"{code}.*the desk's table lacks"):
             paper.other(paper.receive(io.BytesIO(paper.message("4", "2", "-1", code, words))))
+
+
+def test_the_shadow_desks_door_is_refused_by_name_both_ways_and_never_dials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dialled: list[object] = []
+
+    def dial(*args: object, **kwargs: object) -> socket.socket:
+        dialled.append((args, kwargs))
+        raise ConnectionRefusedError("a shadow test dialled out")
+
+    monkeypatch.setattr(socket, "create_connection", dial)
+    shadow = paper.Door(paper.DESK, shadow=True)
+    for ask in (paper.read, paper.whole):
+        with pytest.raises(paper.Shadowed, match="shadow"):
+            ask(shadow)
+    assert dialled == []
