@@ -64,6 +64,7 @@ from desk import (
 )
 from desk import conformance_tape as tape
 from desk import day as days
+from desk.bars_read import one_pass
 from desk.command_parts import POUND as POUND
 from desk.command_parts import POUND_LOG as POUND_LOG
 from desk.command_parts import Found as Found
@@ -531,6 +532,7 @@ def _ending(
     return wrong
 
 
+@one_pass()  # a whole day's steps read the store thousands of times (RB-752)
 def rehearse(
     root: Path, now: datetime, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> tuple[bool, str]:

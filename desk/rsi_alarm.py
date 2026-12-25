@@ -22,6 +22,7 @@ PERIOD = 14
 OVERBOUGHT = Decimal(70)
 OVERSOLD = Decimal(40)
 FIFTEEN = timedelta(minutes=15)
+STEP_MINUTES = 5  #: the desk's step; a bar finishes within this many minutes before a read
 UNREAD_AFTER = (
     2 * FIFTEEN
 )  #: the last finished bar ended longer ago than this: the line is not read
@@ -99,11 +100,32 @@ def _key(alarm: Alarm) -> str:
     return f"{alarm.symbol}@{alarm.at:%Y%m%d%H%M}"
 
 
+def _owed(root: Path, now: datetime) -> list[messenger.Asked]:
+    """Refused alarm messages worth sending again: a bar not yet stale, and a key not already
+    delivered inside another message. Freshness is the bar's own time, never the last try's."""
+    told = {
+        k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
+    }
+    owed = []
+    for asked in messenger.waiting(root):
+        keys = asked.name.split()[1:] if asked.name.startswith(RSI_NAME) else []
+        bars = [datetime.strptime(k[-12:], "%Y%m%d%H%M").replace(tzinfo=now.tzinfo) for k in keys]
+        if any(k not in told for k in keys) and now - (max(bars) + FIFTEEN) <= UNREAD_AFTER:
+            owed.append(asked)
+    return owed
+
+
 def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery | None:
     """The new alarms of every zoo line whose market is open, in one short message: each with
     its ticker, overbought or oversold, the RSI and its bar's time in London. An alarm already
     on the delivery record is not told again, across a restart too; none new sends nothing. A
-    door that refuses raises its error, and the same words are asked again at the next step."""
+    door that refuses raises its error, and the same words,
+    left on the record, go again at the next
+    step, one between bars too."""
+    if now.minute % 15 >= STEP_MINUTES:  # no fifteen-minute bar finished since the step before
+        owed = _owed(root, now)
+        sent = [messenger.send(root, now, a.name, a.text, post) for a in owed]
+        return sent[-1] if sent else None
     told = {
         k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
     }

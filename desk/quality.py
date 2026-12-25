@@ -33,6 +33,7 @@ from desk import (
     venues,
 )
 from desk.bars import Source
+from desk.bars_read import one_pass
 from desk.gateway import Known
 from desk.lines import LINES, POLLED_LINES, Line
 from desk.quality_kinds import GOLDEN, TREAT, Emptied, Finding, Kind, silent_lines, silent_words
@@ -538,6 +539,7 @@ class Judged(NamedTuple):
     why: Finding | None
 
 
+@one_pass()  # thousands of reads in a row, many the same line, span and day (RB-822)
 def judged(paths: dict[str, Path], lines: Iterable[Line], now: datetime) -> list[Judged]:
     """Every line x span the venue supplies, judged once: a span is judged under the first database
     whose path reaches its file (`bars.files`), never again under another that reaches the same."""
