@@ -134,3 +134,24 @@ def test_the_repair_command_shows_a_stretch_first_and_writes_only_when_told(
     after = closes()
     assert all(abs(b / a - 1) <= Decimal("0.25") for a, b in zip(after, after[1:], strict=False))
     assert after == [Decimal("10.0000")] * len(days)
+
+
+def test_each_stretch_where_the_old_stores_rows_sit_among_traded_rows_is_found_and_a_clean_join_is_not(  # noqa: E501 - the check is named by the card
+    tmp_path: Path,
+) -> None:
+    """QYLD's old rows (about 12) alternate with the archive's (about 25); EWU's old rows end
+    beside the broker's a third higher; VLUE's join with no gap. Two stretches, none for VLUE."""
+    qyld, vlue = (Line(s, "US", "USD", 1) for s in ("QYLD", "VLUE"))
+    store = tmp_path / "bars.db"
+    with bars.writing(store, Source.IBKR) as round_:
+        round_.daily(EWU, [_bar(d, "31.00") for d in DAYS[6:]])
+        round_.daily(vlue, [_bar(d, "30.10") for d in DAYS[6:]])
+    with bars.writing(store, Source.ARCHIVE) as round_:
+        round_.days(qyld, [_bar(d, "25.00") for d in (*DAYS[1:8:2], *DAYS[8:])])
+    with bars.writing(store, Source.STOOQ_DAILY) as round_:
+        round_.days(qyld, [_bar(d, "12.00") for d in DAYS[0:7:2]])
+        round_.days(EWU, [_bar(d, "20.00") for d in DAYS[:6]])
+        round_.days(vlue, [_bar(d, "30.00") for d in DAYS[:6]])
+    assert store_repair.spliced(store, qyld) == ((DAYS[0], DAYS[6]),)
+    assert store_repair.spliced(store, EWU) == ((DAYS[0], DAYS[5]),)
+    assert store_repair.spliced(store, vlue) == ()
