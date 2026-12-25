@@ -17,6 +17,8 @@ from numpy.typing import NDArray
 
 from lab import judge_book, judge_survival
 
+MOVED_DAYS_NEEDED = 20
+
 
 class Cut(NamedTuple):
     """The sizes after the cut, and the part of each size kept."""
@@ -63,6 +65,13 @@ def weights(books: Sequence[judge_book.Book], insample: int) -> NDArray[np.float
     days = np.array([book.returns[:insample] for book in books])
     if days.ndim != 2 or days.shape[0] < 1 or days.shape[1] < 2:
         raise ValueError(f"every book needs at least two in-sample days: {insample}")
+    moved = (days != 0).sum(axis=1)
+    for number, count in enumerate(moved):
+        if count < MOVED_DAYS_NEEDED:
+            raise ValueError(
+                f"book {number} moved on {count} of its {days.shape[1]} in-sample days: "
+                f"under {MOVED_DAYS_NEEDED} is too few for a spread to weigh it by"
+            )
     spread = days.std(axis=1, ddof=1)
     if np.any(spread == 0):
         raise ValueError("a book that never moves cannot be weighted by how much it moves")

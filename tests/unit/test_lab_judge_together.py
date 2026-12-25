@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
 from lab import judge_book, judge_survival, judge_together
@@ -65,3 +66,21 @@ def test_two_weak_uncorrelated_edges_judge_better_as_one_book_than_either() -> N
     twin = _book(small.returns.copy())
     crowd = judge_together.weights([small, twin, large], 500)
     assert crowd[0] / crowd[2] < share[0] / share[1]
+
+
+def test_a_book_that_moved_on_too_few_in_sample_days_is_refused_by_name_never_given_the_weight() -> (  # noqa: E501 - named by the card
+    None
+):
+    """Root-blocker row 730: a book that moved on 3 of 500 in-sample days has a tiny spread and so
+    took almost all of the one book; a spread read from under 20 moved days is no measure, so it is
+    refused naming the book, while a book in the market one day in five is still weighted."""
+    rng = np.random.default_rng(3)
+    busy = _book(rng.normal(0.0005, 0.01, 1000))
+    seasonal = np.zeros(1000)
+    seasonal[::5] = rng.normal(0.001, 0.01, 200)
+    share = judge_together.weights([busy, _book(seasonal)], 500)
+    assert abs(share.sum() - 1) < 1e-12 and share.min() > 0
+    rare = np.zeros(1000)
+    rare[[10, 200, 400]] = 0.0001
+    with pytest.raises(ValueError, match=r"book 1 moved on 3 of its 500 in-sample days"):
+        judge_together.weights([busy, _book(rare)], 500)
