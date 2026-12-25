@@ -700,3 +700,5 @@ Asked: restart the grid week job on a clone of current main and re-date grid-wee
   `lab/grid_momentum.py`) for the one-engine guard, as #7120 was. The CCI is compared on whole sums as
   the lab's block is; the RSI over 50 as its smoothed gain less loss over nothing (100 with no loss),
   an exact tie trusted only on whole prices, any other near tie refused with `TooClose`.
+- 25 Dec, #7161 red on the same one-engine guard: `z_score` folded into `lab/grid.py`, `lab/grid_revert.py`
+  deleted (options as for #7120; widening the guard is his alone).
