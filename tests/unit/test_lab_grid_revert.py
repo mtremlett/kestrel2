@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
+import pytest
 from test_strategy import _walk
 
 from desk.store import Bar
@@ -32,21 +33,14 @@ def _slow(bars: Sequence[Bar], n: int, entry: Decimal, leave: Decimal) -> list[b
 
 
 def test_the_z_score_family_on_whole_arrays_holds_what_the_labs_z_score_blocks_hold() -> None:
-    answered = cases = 0
     for seed in (3, 7):
         bars = _walk(seed, 1200)
-        for n, entry, leave in SETTINGS:
+        for n, entry, leave in SETTINGS:  #: both signs of each level: the blocks square it
             expected = _slow(bars, n, entry, leave)
             assert any(expected), f"{n} {entry} {leave} never trades on walk {seed}"
             for cut in CUTS:
-                cases += 1
-                try:
-                    found = grid.z_score(grid.prices(bars[:cut]), n, entry, leave)
-                except grid.TooClose:
-                    continue
-                answered += 1
+                found = grid.z_score(grid.prices(bars[:cut]), n, entry, leave)
                 assert found.tolist() == expected[:cut], f"{n} {entry} {leave}, {seed}, {cut}"
-    assert answered * 2 >= cases
 
 
 def test_a_z_score_on_long_prices_that_floating_point_cannot_call_is_refused_never_guessed() -> (
@@ -57,10 +51,7 @@ def test_a_z_score_on_long_prices_that_floating_point_cannot_call_is_refused_nev
         days = [bar.day for bar in _walk(3, n)]
         bars = [
             Bar(d, *(Decimal(v),) * 4, 1)
-            for d, v in zip(days, steps[10 - n // 2 : 10 + n // 2], strict=False)
+            for d, v in zip(days, steps[10 - n // 2 : 10 + n // 2], strict=True)
         ]
-        try:
-            found = grid.z_score(grid.prices(bars), n, Decimal(-1), Decimal(0)).tolist()
-        except grid.TooClose:
-            continue
-        assert found == _slow(bars, n, Decimal(-1), Decimal(0)), f"{n} bars"
+        with pytest.raises(grid.TooClose):
+            grid.z_score(grid.prices(bars), n, Decimal(-1), Decimal(0))

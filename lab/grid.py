@@ -437,14 +437,17 @@ def _beyond(p: Prices, n: int, level: Decimal, under: bool) -> Bools:
     top, bottom = (level * level).as_integer_ratio()
     left = bottom * n * pull * pull
     right = top * ((n * window - total[:, None]) ** 2).sum(axis=1)
-    reach = total * (np.sqrt(bottom * n * left) + np.sqrt(top * n * right))  #: the sums' error
+    #: Each sum rounds by about its size times total, so `left` by n |pull| total and `right` by
+    #: top total sqrt(n squares) at most: the scale the doubt is measured against.
+    reach = total * (np.sqrt(bottom * n * left) + np.sqrt(top * n * right))
     far = _sure(p, left - right, reach, np.maximum(left, right)) > 0
     return _late(n - 1, sure & far, len(p.close))
 
 
 def z_score(p: Prices, n: int, entry: Decimal, leave: Decimal) -> Bools:
-    """Whether the rule is in the market after each bar: in on a close more than `-entry`
-    deviations under its `n`-bar average, out on one over `leave` deviations above it."""
+    """Whether the rule is in the market after each bar: in on a close more than |`entry`|
+    (population) deviations under its `n`-bar average, out on one more than |`leave`| above it.
+    A level's sign is dropped, as the lab's `ZScore` squares its own (`beyond`)."""
     buy, sell = _beyond(p, n, entry, under=True), _beyond(p, n, leave, under=False)
     holding, out = False, []
     for low, high in zip(buy.tolist(), sell.tolist(), strict=True):
