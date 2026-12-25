@@ -222,6 +222,30 @@ def test_an_earnings_date_told_after_a_moment_is_unknown_at_that_moment(tmp_path
         collector.known(tmp_path, "NVDA", NOW.replace(tzinfo=None))
 
 
+def test_a_macro_series_held_nowhere_is_asked_for_its_whole_history_once_then_only_its_newest(
+    tmp_path: Path,
+) -> None:
+    whole = [{"date": f"{1990 + n // 12}-{n % 12 + 1:02d}-01", "value": str(n)} for n in range(40)]
+    asked: list[str] = []
+
+    def _fred(address: str) -> bytes:
+        asked.append(address)
+        rows = whole[-5:][::-1] if "limit=" in address else whole
+        return json.dumps({"observations": rows}).encode()
+
+    env = {"FRED_API_KEY": HIDDEN}
+    assert collector.run(tmp_path, env, NOW, _fred) == 0
+    assert len(collector.macro(tmp_path, "CPIAUCSL", NOW)) == 40
+    first = [address for address in asked if "series_id=CPIAUCSL" in address]
+    assert len(first) == 1 and "limit=" not in first[0], first
+    asked.clear()
+    later = NOW + timedelta(days=1)
+    assert collector.run(tmp_path, env, later, _fred) == 0
+    again = [address for address in asked if "series_id=CPIAUCSL" in address]
+    assert len(again) == 1 and "limit=" in again[0], again
+    assert len(collector.macro(tmp_path, "CPIAUCSL", later)) == 40
+
+
 def test_a_macro_series_is_read_as_the_collector_knew_it_at_a_moment(tmp_path: Path) -> None:
     env, day = {"FRED_API_KEY": HIDDEN}, timedelta(days=1)
 
