@@ -332,6 +332,7 @@ def _lived(side: Side, run: Plan, note: Callable[[str, str], None], record: Path
         return live(side, run, note)
     except BaseException:  #: whatever stopped the run, the account is still put back
         _leave(side, run)
+        tape.keep(record)
         raise
     finally:
         tape.tape_end(record).write_text(tape.ORDER_CODE)
@@ -559,12 +560,11 @@ def trade(
     failed = _lived(side, run, note, record)
     failed += [f"{s} (THE TWO SIDES DID DIFFERENT THINGS)" for s in differ if s not in failed]
     part, untried = _closed(note, rows, failed)
+    tape.keep(record, clean=not (failed or untried))
     done = len(beside) - len(failed) - len(untried)
-    counts = (market, done, len(beside), run.second.line.symbol, record)
-    fault = _moved(door, held)
-    return not (failed or fault), _told(counts, seed, failed, rows, run) + part + fault + _aside(
-        aside
-    )
+    fault, counts = _moved(door, held), (market, done, len(beside), run.second.line.symbol, record)
+    told = _told(counts, seed, failed, rows, run)
+    return not (failed or fault), told + part + fault + _aside(aside)
 
 
 def main(
