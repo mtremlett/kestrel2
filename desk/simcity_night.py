@@ -43,9 +43,7 @@ class Finding:
 
     count: int
     first: int | None
-    by_world: Mapping[int, int] = field(
-        default_factory=dict, compare=False
-    )  #: its count in each world
+    by_world: Mapping[int, int] = field(default_factory=dict, compare=False)  #: count per world
 
 
 @dataclass(frozen=True)
@@ -132,7 +130,8 @@ def standing(night: Night, last: Past, before: Sequence[Past]) -> Iterator[str]:
     before it rose, so no repeat and no age clears one. A red night of before nights kept theirs is
     judged again beside those before it."""
     then = {k: Finding(n, None, (last.by_world or {}).get(k, {})) for k, n in last.rows.items()}
-    kept = alarms(then, last.worlds, before, last.seeds) if last.risen is None else last.risen
+    own = [n for n in before if n.seeds == last.seeds] if last.seeds else before  #: RB-755 (B)
+    kept = alarms(then, last.worlds, own, last.seeds) if last.risen is None else last.risen
     for head, key, was, tail, whole, world in (RISEN.findall(said)[0] for said in kept):  #: or dies
         f = night.rows.get(key, Finding(0, None))
         now = f.count if whole else f.by_world.get(int(world), 0)
