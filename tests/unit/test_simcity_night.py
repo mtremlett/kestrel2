@@ -264,10 +264,9 @@ def test_worlds_whose_first_night_was_red_beside_others_are_red_again_when_lived
     assert not first.green and lived(apart).alarms == first.alarms
     kept = [replace(n, risen=None) for n in simcity_night.past(tmp_path)[:2]]
     simcity_night.keep(tmp_path, kept)
-    (said,) = lived(apart).alarms  #: an older red night's repeat, its first world not kept
-    assert said.startswith(f"DOUBLED: {APART} (was 7, now 57, ")
+    assert lived(apart).alarms == (), "RB-755: beside other worlds' night only, none is said"
     simcity_night.keep(tmp_path, [*kept, replace(kept[-1], verdict="GREEN")])
-    assert not lived(apart).green, "the old rule had cleared it by a repeat: it was no measure"
+    assert lived(apart).green, "RB-755: no night of its own worlds shows a rise, so none stands"
     simcity_night.keep(tmp_path, kept[-1:])
     others = simcity_night.ended(tmp_path, NOW, kept[-1:], _made(apart), "range(40, 60)")
     assert others.green, "one red night kept with no other to say why: as before RB-666"
@@ -493,6 +492,19 @@ def test_a_night_is_set_beside_each_worlds_own_last_night_never_a_night_of_other
     doubled = {key: simcity_night.Finding(18, 3, {3: 18})}
     said = simcity_night.alarms(doubled, 40, nights, "range(0, 40)")
     assert any(s.startswith(f"DOUBLED: {key}") for s in said)
+
+
+def test_a_red_night_kept_without_alarms_is_judged_again_only_beside_nights_of_its_own_worlds() -> (
+    None
+):
+    """RB-755 (B): beside other worlds only it raises none; beside its own a rise stands."""
+    disc = "book not the broker's, DISCONNECT"
+    last = simcity_night.Past("2026-12-21T04:55", 40, "RED", {disc: 10}, "range(0, 40)")
+    other = simcity_night.Past("2026-12-20T23:00", 40, "GREEN", {disc: 3}, "range(40, 80)")
+    own = simcity_night.Past("2026-12-19T23:00", 40, "GREEN", {disc: 3}, "range(0, 40)")
+    tonight = _made({disc: simcity_night.Finding(10, 0, {0: 10})})
+    assert list(simcity_night.standing(tonight, last, [other])) == []
+    assert list(simcity_night.standing(tonight, last, [own])), "a true rise on its own worlds"
 
 
 def test_a_row_new_to_a_world_its_own_last_night_ran_clean_is_said_new() -> None:
