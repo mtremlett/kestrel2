@@ -1,0 +1,2 @@
+- [x] **The weekend run breaks the book's agreement with the broker on purpose, and sees it caught**
+      {id: money-weekend-break-book-apart; after: money-simcity-worlds-across-spawned-cores; files: desk/simcity.py, desk/simcity_world.py, desk/simcity_checks.py, desk/simcitycmd.py, tests/unit/test_simcity_gaps.py, tests/unit/test_simcitycmd.py; check: tests/unit/test_simcity_gaps.py::test_a_weekend_break_of_the_books_agreement_turns_its_promise_red}

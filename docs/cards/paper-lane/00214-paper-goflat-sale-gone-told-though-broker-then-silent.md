@@ -1,0 +1,2 @@
+- [x] **Go flat tells a sale the broker took as gone, even when the broker then goes silent, so in an emergency he is never told a line is still waiting when its sale is already at the broker**
+      {id: paper-goflat-sale-gone-told-though-broker-then-silent; files: desk/goflat.py, tests/unit/test_goflat_after_the_sale.py; check: tests/unit/test_goflat_after_the_sale.py::test_go_flat_tells_a_sale_the_broker_took_before_it_went_silent_as_gone_and_sells_every_line}

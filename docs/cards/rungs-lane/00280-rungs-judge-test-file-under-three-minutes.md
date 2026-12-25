@@ -1,0 +1,2 @@
+- [x] **The judge's own test file runs in under three minutes in the GitHub check, so a slow file stops holding every ladder card back**
+      {id: rungs-judge-test-file-under-three-minutes; outcome: ag; evidence: his-2026-12-18; files: tests/unit/test_lab_judge.py, manifest/rungs.toml; check: tests/unit/test_lab_judge.py::test_the_slow_judge_cases_share_one_built_ladder_and_each_still_shows_its_verdict}

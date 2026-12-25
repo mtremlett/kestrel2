@@ -1,0 +1,2 @@
+- [x] **SimCity's night names every finding as its own row and sets it beside the night before, so a figure that worsens is red and none is only printed**
+      {id: money-simcity-night-names-every-finding; files: desk/simcity_night.py, desk/simcity.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_a_finding_that_is_new_or_doubled_since_last_night_turns_the_night_red_by_name}

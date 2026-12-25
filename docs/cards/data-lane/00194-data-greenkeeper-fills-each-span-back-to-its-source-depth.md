@@ -1,0 +1,2 @@
+- [x] **The greenkeeper fills each timeframe back to the furthest day its free source holds, not only forward from the newest bar**
+      {id: data-greenkeeper-fills-each-span-back-to-its-source-depth; files: desk/store_fill.py, desk/store_depth.py, tests/unit/test_store_fill.py, tests/unit/test_store_depth.py; check: tests/unit/test_store_fill.py::test_a_one_minute_span_fresh_at_its_end_but_held_only_from_its_last_day_is_asked_back_to_its_sources_furthest_day}

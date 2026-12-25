@@ -1,6 +1,6 @@
 """THE PLAN'S ONE READER (O546; his 22 Dec: "have cards always available"). `docs/PLAN.md` is one
 file under one size ceiling, so its writers queue for it; a card may live in a file of its own
-instead, `docs/cards/<lane>/<seq>-<id>.md`, its box's lines verbatim, open or ticked.
+instead, `docs/cards/<lane>-lane/<seq>-<id>.md`, its box's lines verbatim, open or ticked.
 
 `docs/PLAN.md` then holds one marker line per lane, `<!-- cards: data -->`. `render` puts the
 lane's cards in the marker's place, by <seq> and then id, so a box moved to a file leaves the plan
@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 PLAN, CARDS = "docs/PLAN.md", "docs/cards"
-CARD = re.compile(rf"{CARDS}/([a-z]+)/(\d+)-([a-z0-9-]+)\.md")
+CARD = re.compile(rf"{CARDS}/([a-z]+)-lane/(\d+)-([a-z0-9-]+)\.md")
 MARKER = re.compile(r"^<!-- cards: ([a-z]+) -->\n", re.MULTILINE)
 
 
@@ -29,8 +29,8 @@ def render(index: str, cards: Mapping[str, str]) -> str:
         card = CARD.fullmatch(path)
         if card is None or not text.endswith("\n") or lanes.count(card[1]) != 1:
             raise ValueError(
-                f"{path} has no place in {PLAN}: a card is {CARDS}/<lane>/<seq>-<id>.md, ends in a "
-                "newline, and its lane has one line `<!-- cards: <lane> -->` in the plan"
+                f"{path} has no place in {PLAN}: a card is {CARDS}/<lane>-lane/<seq>-<id>.md, ends "
+                "in a newline, and its lane has one line `<!-- cards: <lane> -->` in the plan"
             )
         books[card[1]].append((int(card[2]), card[3], text))
     return MARKER.sub(lambda lane: "".join(text for *_, text in sorted(books[lane[1]])), index)

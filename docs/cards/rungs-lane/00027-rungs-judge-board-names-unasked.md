@@ -1,0 +1,2 @@
+- [x] **A rung that stands on planted markets and is not asked of the real strategies turns the board red by its name**
+      {id: rungs-judge-board-names-unasked; after: rungs-board-asks-years, rungs-board-luck-mark-from-tries; files: lab/judge_board.py, tests/unit/test_lab_judge_board_unasked.py; check: tests/unit/test_lab_judge_board_unasked.py::test_a_rung_that_has_landed_and_is_not_asked_turns_the_board_red_by_its_name}

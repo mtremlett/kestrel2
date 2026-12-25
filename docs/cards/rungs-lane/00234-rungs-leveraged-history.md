@@ -1,0 +1,2 @@
+- [x] **A leveraged fund has a daily history through 2000 and 2008, made once from its index fund and checked against the real one**
+      {id: rungs-leveraged-history; outcome: ag; evidence: his-2026-12-12, STR-18; files: lab/leveraged.py, manifest/rungs.toml, tests/unit/test_lab_leveraged.py; check: tests/unit/test_lab_leveraged.py::test_a_modelled_leveraged_fund_matches_the_real_one_or_is_refused}

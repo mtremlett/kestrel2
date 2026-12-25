@@ -1,0 +1,2 @@
+- [x] **URGENT day-2026-12-21: a SimCity night is set beside each world's own last night, never a night of other worlds**
+      {id: money-simcity-night-beside-its-own-worlds; outcome: fl; goal: FL; files: desk/simcity_night.py, desk/simcity.py, tests/unit/test_simcity_night.py; evidence: his-2026-12-21; check: tests/unit/test_simcity_night.py::test_a_night_is_set_beside_each_worlds_own_last_night_never_a_night_of_other_worlds}

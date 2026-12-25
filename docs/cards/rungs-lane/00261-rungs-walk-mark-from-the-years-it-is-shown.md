@@ -1,0 +1,2 @@
+- [x] **The walk-forward rung's pass mark is set from the number of years it is shown, so a true edge passes as often as the frozen rates say and no edge still fails as often**
+      {id: rungs-walk-mark-from-the-years-it-is-shown; outcome: ag; evidence: his-2026-12-13, LAD-01; files: lab/judge_rung_walk.py, tests/unit/test_lab_judge_rung_walk.py; check: tests/unit/test_lab_judge_rung_walk.py::test_the_walk_mark_lets_a_true_edge_through_at_the_frozen_rate_and_no_edge_no_more_than_luck}

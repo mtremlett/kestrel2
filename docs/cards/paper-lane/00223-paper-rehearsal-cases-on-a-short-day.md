@@ -1,0 +1,2 @@
+- [x] **The rehearsal's tests live one whole day, once, and every other case on a short day through the same code, so they take seconds and prove what they prove now**
+      {id: paper-rehearsal-cases-on-a-short-day; files: tests/unit/test_command_rehearsal.py, tests/unit/test_command_rehearsal_brief.py; check: tests/unit/test_command_rehearsal_brief.py::test_a_day_of_half_hour_steps_gives_the_whole_days_verdict_and_every_many_day_test_lives_it}

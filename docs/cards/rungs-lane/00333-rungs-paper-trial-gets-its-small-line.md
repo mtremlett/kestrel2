@@ -1,0 +1,2 @@
+- [x] **A strategy the new ladder puts on paper trial is named for the small paper line, so a near miss earns its record instead of being dropped**
+      {id: rungs-paper-trial-gets-its-small-line; outcome: ag; goal: AG; evidence: his-2026-12-12; files: lab/promotion.py, lab/judge_final.py, tests/unit/test_lab_promotion.py; check: tests/unit/test_lab_promotion.py::test_a_strategy_the_final_judge_put_on_trial_is_named_for_the_small_paper_line_and_no_other}

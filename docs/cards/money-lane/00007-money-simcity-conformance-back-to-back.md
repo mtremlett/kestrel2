@@ -1,0 +1,2 @@
+- [x] **SimCity runs the conformance job's runs back to back against its pretend broker, a fault drawn into some, and after every run the account is quiet and the kill switch off or on with its cause named**
+      {id: money-simcity-conformance-back-to-back; after: money-silent-place-read-back-recut; files: desk/simcity_night.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_conformance_runs_back_to_back_each_begin_on_a_quiet_account_and_a_left_order_breaks_the_promise}

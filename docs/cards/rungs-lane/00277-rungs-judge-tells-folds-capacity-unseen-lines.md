@@ -1,0 +1,2 @@
+- [x] **The new ladder's answer tells, beside its five checks and as information never a gate (his 12 Dec: every other rung is information), the worst purged and embargoed fold and the most pounds the strategy can trade (the study of lines never tuned on stays in lab/transfer.py)**
+      {id: rungs-judge-tells-folds-capacity-unseen-lines; outcome: ag; evidence: his-2026-12-17; files: lab/judge_final.py, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_the_final_answers_record_holds_the_worst_fold_and_the_thin_volume_of_a_three_stretch_book}

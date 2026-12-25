@@ -1,0 +1,2 @@
+- [x] **PLUMB 9b, survival: it names the largest size at which the strategy keeps the account inside the 15% limit**
+      {id: rungs-judge-survival; after: grid-judge-size-read, rungs-judge-crash; files: lab/judge_rung_survival.py, manifest/rungs.toml, docs/DECISIONS.md, tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_rungs.py; check: tests/unit/test_lab_judge.py::test_the_size_named_keeps_the_fall_inside_the_limit_ten_years_on}

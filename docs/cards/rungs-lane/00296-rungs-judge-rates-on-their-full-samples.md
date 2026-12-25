@@ -1,0 +1,2 @@
+- [x] **The judge's promised pass rates are again proven on as many markets as they were fixed on**
+      {id: rungs-judge-rates-on-their-full-samples; outcome: ag; goal: AG; evidence: his-2026-12-18; files: tests/unit/test_lab_judge.py, tests/unit/test_lab_judge_samples.py, manifest/rungs.toml; check: tests/unit/test_lab_judge_samples.py::test_the_frozen_rates_are_judged_on_every_market_they_were_fixed_on}

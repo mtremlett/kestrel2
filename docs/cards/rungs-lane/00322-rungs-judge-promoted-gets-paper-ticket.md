@@ -1,0 +1,2 @@
+- [x] **A strategy the board passes and promotion names gets its paper ticket, made by the desk's own order sizing and never sent**
+      {id: rungs-judge-promoted-gets-paper-ticket; outcome: ag; goal: AG; evidence: his-2026-12-20; files: lab/judge_ticket.py, lab/judge_path.py, manifest/rungs.toml, tests/unit/test_lab_judge_ticket.py, tests/unit/test_lab_judge_path.py; check: tests/unit/test_lab_judge_ticket.py::test_a_promoted_board_strategy_gets_one_paper_ticket_sized_by_the_desks_own_rule_and_none_sent}

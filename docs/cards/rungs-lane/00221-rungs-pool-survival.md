@@ -1,0 +1,2 @@
+- [x] **A rule's pool is asked how bad its book could have run, and its survival is one answer**
+      {id: rungs-pool-survival; outcome: ag; evidence: his-2026-12-12, ladder-epon-2026-12-12-baskets-unrun, LAD-03; after: rungs-basket-market-rung, rungs-montecarlo-fails-a-rule; files: lab/basket.py, lab/montecarlo.py, lab/ladder_table.py, tests/unit/test_lab_basket.py, tests/unit/test_lab_montecarlo.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_basket.py::test_a_pools_survival_is_the_lesser_of_its_stress_and_its_resampled_book}

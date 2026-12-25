@@ -1,0 +1,2 @@
+- [x] **A line whose first rung could not be read is never left out of its rule's pool without a word: the slice's cells are error rows naming the line, none is judged against a pool one line short**
+      {id: rungs-pool-names-an-unread-line; outcome: ag; evidence: ladder-epon-2026-12-12-tape-race, LAD-01; files: lab/ladder_parts.py, tests/unit/test_lab_ladder_parts.py; check: tests/unit/test_lab_ladder_parts.py::test_a_line_whose_first_rung_cannot_be_read_faults_its_slice_by_name_and_no_cell_is_judged_one_line_short}

@@ -1,0 +1,2 @@
+- [x] **A stretch of a fund's daily prices spliced from two bases is read again from one source, every replaced row kept first** (root-blocker row 748) (root-blocker row 744)
+      {id: data-repair-stretch-from-one-source; outcome: ag; goal: AG; files: desk/store_repair.py, tests/unit/test_store_repair.py, manifest/data.toml; evidence: his-2026-12-23; check: tests/unit/test_store_repair.py::test_a_spliced_stretch_is_read_again_from_one_source_keeping_each_old_row}

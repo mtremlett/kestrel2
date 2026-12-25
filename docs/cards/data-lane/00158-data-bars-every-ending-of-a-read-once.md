@@ -1,0 +1,2 @@
+- [x] **Every way a time-limited read of the price store can end, and the note of who holds the store, is settled by one rule with one test each, so the keeper's jobs stop meeting them one fix at a time (re-cuts the set-aside g13-desk/bars.py-2026-12-12: no further per-ending fix, the test drives them all)**
+      {id: data-bars-every-ending-of-a-read-once; files: desk/bars.py, tests/unit/test_bars.py; check: tests/unit/test_bars.py::test_every_ending_of_a_time_limited_store_read_reaches_its_caller_once_with_nothing_printed}

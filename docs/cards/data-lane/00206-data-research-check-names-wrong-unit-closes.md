@@ -1,0 +1,2 @@
+- [x] **A London price kept in the wrong unit is named by line and day in the research history check, for every London line the board judges**
+      {id: data-research-check-names-wrong-unit-closes; files: lab/universe_history.py, lab/universe.py, tests/unit/test_lab_universe_history.py; check: tests/unit/test_lab_universe_history.py::test_a_london_research_lines_close_in_another_unit_is_named_by_line_and_day}

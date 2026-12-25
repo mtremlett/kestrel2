@@ -1,0 +1,2 @@
+- [x] **The luck mark a catalogue rule must beat counts every rule and setting ever tried, so the best of hundreds is not taken for skill**
+      {id: rungs-catalogue-luck-mark-counts-every-try; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/judge_catalogue_tries.py, manifest/rungs.toml, tests/unit/test_lab_judge_catalogue_tries.py; check: tests/unit/test_lab_judge_catalogue_tries.py::test_a_catalogue_rules_luck_mark_counts_every_rule_and_setting_and_193_rules_of_no_edge_all_miss_it}

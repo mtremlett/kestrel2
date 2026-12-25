@@ -1,0 +1,2 @@
+- [x] **A desk stop resting one share short of the book is put right even when the zoo holds shares on the same line or the stop sits under an older buy, so no conformance run is barred by it**
+      {id: paper-stop-short-put-right-beside-the-zoo; files: desk/running_parts.py, tests/unit/test_running_parts.py; check: tests/unit/test_running_parts.py::test_a_desk_stop_one_share_short_is_put_right_beside_the_zoos_shares_and_under_an_older_buy}

@@ -1,0 +1,2 @@
+- [x] **A finding of the quality monitor carries its kind beside its words, so what is asked, told or waited on is decided by the kind and never read out of the sentence**
+      {id: data-finding-carries-its-kind; files: desk/quality.py, tests/unit/test_quality.py, tests/unit/test_quality_kinds.py; check: tests/unit/test_quality_kinds.py::test_every_kind_of_finding_says_by_its_kind_whether_it_is_asked_told_or_waited_on}

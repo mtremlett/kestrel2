@@ -1,0 +1,2 @@
+- [x] **A conformance run settles a share its book holds beyond its stop, so one share never bars every later run**
+      {id: paper-conformance-share-beyond-its-stop-settled; files: desk/conformance.py, desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_a_share_the_book_holds_beyond_the_runs_own_stop_is_sold_and_the_account_found_quiet}

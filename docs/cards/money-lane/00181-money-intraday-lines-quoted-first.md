@@ -1,0 +1,2 @@
+- [x] **A bar round trades an intraday rule only on a line whose spread is quoted, and names each line it leaves out, so no intraday fill can ever land on a line the quoted pricing cannot price.**
+      {id: money-intraday-lines-quoted-first; files: desk/bar_rounds.py, tests/unit/test_bar_rounds.py; check: tests/unit/test_bar_rounds.py::test_an_intraday_round_sends_nothing_on_a_line_with_no_quoted_spread_names_it_once_and_every_other_line_trades}

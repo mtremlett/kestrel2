@@ -1,0 +1,2 @@
+- [x] **Set SIMPLE can be run from the ladder's door: `python -m lab.ladder simple` judges the triple EMA stack in up days only, on EPON's lines, on its own register**
+      {id: rungs-set-simple-runs-at-the-door; outcome: ag; files: lab/ladder_sets.py, lab/ladder_set_simple.py, tests/unit/test_lab_ladder_sets.py; evidence: his-2026-12-12, REG-01; after: rungs-pool-keeps-its-weather; check: tests/unit/test_lab_ladder_sets.py::test_the_door_given_simple_judges_only_the_rules_weather_names_under_its_own_plan}

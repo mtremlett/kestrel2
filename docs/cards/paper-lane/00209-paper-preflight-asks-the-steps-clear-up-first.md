@@ -1,0 +1,2 @@
+- [x] **The morning pre-flight clears what an order test left resting before it reads the paper account, and names each order it cleared**
+      {id: paper-preflight-asks-the-steps-clear-up-first; outcome: fl; goal: FL; files: desk/command.py, tests/unit/test_command_preflight.py; evidence: his-2026-12-18; check: tests/unit/test_command_preflight.py::test_the_preflight_cancels_what_an_order_test_left_resting_before_it_reads_the_account}

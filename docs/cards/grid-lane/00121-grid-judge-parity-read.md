@@ -1,0 +1,2 @@
+- [x] **PLUMB 12a-i, the comparison: one strategy's daily account made again in the desk's own engine, and every day that differs named**
+      {id: grid-judge-parity-read; after: grid-judge-together-read; files: lab/judge_parity.py, manifest/grid.toml, tests/unit/test_lab_judge_parity.py; check: tests/unit/test_lab_judge_parity.py::test_a_planted_strategys_account_is_the_desk_engines_own_to_the_penny_or_the_day_is_named}

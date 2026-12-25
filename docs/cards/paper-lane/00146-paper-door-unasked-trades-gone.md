@@ -1,0 +1,2 @@
+- [x] **The door to the broker holds no spare question: the one that reads every trade of a US line is gone, and the five-minute newest-bars question stays**
+      {id: paper-door-unasked-trades-gone; after: data-one-live-question; files: desk/paper.py, tests/unit/test_paper.py, tests/unit/test_paper_door.py; check: tests/unit/test_paper.py::test_every_question_the_door_can_ask_is_asked_by_the_desk}

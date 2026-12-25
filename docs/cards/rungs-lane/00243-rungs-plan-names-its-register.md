@@ -1,0 +1,2 @@
+- [x] **A set's plan may name its trials register apart from its results, so a second plan can share a register and count the first's trials**
+      {id: rungs-plan-names-its-register; outcome: ag; evidence: job-grid-held-2026-12-12, LAD-13; after: rungs-epon-lev-pooled; files: lab/ladder.py, lab/ladder_table.py, tests/unit/test_lab_ladder.py, tests/unit/test_lab_ladder_table.py; check: tests/unit/test_lab_ladder.py::test_two_plans_sharing_a_register_count_each_others_trials_and_one_naming_none_is_unchanged}

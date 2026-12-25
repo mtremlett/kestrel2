@@ -1,0 +1,2 @@
+- [x] **A cell's first rung is judged once and kept, so a pass after any new trial or lab change goes straight to the cells that passed it**
+      {id: rungs-first-rung-kept; outcome: ag; evidence: his-2026-12-11; after: rungs-baskets-from-judged-cells; files: lab/tape.py, lab/verdict.py, tests/unit/test_lab_tape.py, lab/ladder.py, lab/ladder_kept.py, lab/ladder_pool.py, tests/unit/test_lab_ladder_kept.py; check: tests/unit/test_lab_ladder_kept.py::test_a_grown_register_and_a_changed_later_rung_judge_no_first_rung_again}

@@ -798,3 +798,33 @@ def test_a_fault_in_one_lines_store_names_it_and_every_other_line_trades(
         (2, lambda w, m, r: m.setattr(w.pretend, "report", lambda _i: None) or r),
     ):
         assert _nights(monkeypatch, tmp_path, night, broken, (BRIEF, (s,))) == {s % 2: False}
+
+
+def test_a_night_the_desk_called_a_gap_halt_on_is_owed_and_one_of_another_halt_is_broken(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Root-blocker row 764: world 74, 28 Jan 2020: a rightful gap halt stops the day; the night
+    is owed, never broken; any other halt that day still breaks the promise."""
+    night = STOPS_FAULTED, one_line_stops, lambda w, on, _hurt: (w.seed + on.toordinal()) % 3
+
+    def gapped(w: Any, _m: pytest.MonkeyPatch, record: Any) -> Any:
+        halt.call(w.desk, NOW, halt.gap_why("planted-IITU", "8.01"), halt.GAP_CALLER, False)
+        return replace(record, stopped=1)
+
+    def by_hand(w: Any, _m: pytest.MonkeyPatch, record: Any) -> Any:
+        halt.call(w.desk, NOW, "planted: stopped by hand")
+        return replace(record, stopped=1)
+
+    assert _nights(monkeypatch, tmp_path, night, gapped) == {}
+    assert _nights(monkeypatch, tmp_path, night, by_hand) == {0: False, 1: False, 2: False}
+
+    def prices(w: Any, on: date) -> bool:  #: the prices night the same, its promise by its kind
+        w.kept.pop(kind := (NO_BAR, NO_RATE, NO_PRICE)[on.toordinal() % 3], None)
+        judged = one_line_prices(w, on) is not False
+        w.kept.update({ONE_LINE: w.kept[kind]} if judged else {})
+        return judged
+
+    faulty = ONE_LINE, prices, lambda _w, on, _hurt: on.toordinal() % 3
+    assert _nights(monkeypatch, tmp_path, faulty) == {0: True, 1: True, 2: True}
+    assert _nights(monkeypatch, tmp_path, faulty, gapped) == {}
+    assert _nights(monkeypatch, tmp_path, faulty, by_hand) == {0: False, 1: False, 2: False}

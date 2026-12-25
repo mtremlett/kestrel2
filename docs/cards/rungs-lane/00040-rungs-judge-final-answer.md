@@ -1,0 +1,2 @@
+- [x] **PLUMB 10b-0: one strategy gets one final answer from all its rungs: passed, paper trial or refused, with its reasons and its size**
+      {id: rungs-judge-final-answer; after: rungs-judge-walk-holds, rungs-judge-market-holds, rungs-judge-survival-holds; files: lab/judge_final.py, manifest/rungs.toml, tests/unit/test_lab_judge_final.py; check: tests/unit/test_lab_judge_final.py::test_one_strategy_gets_one_answer_with_its_reasons_and_size_and_a_silent_rung_is_a_fault}

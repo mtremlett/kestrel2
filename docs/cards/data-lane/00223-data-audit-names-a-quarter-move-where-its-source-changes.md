@@ -1,0 +1,2 @@
+- [x] **The store audit names each day a line's price falls or rises by over a quarter where the source of its prices changes** (root-blocker row 744)
+      {id: data-audit-names-a-quarter-move-where-its-source-changes; outcome: ag; goal: AG; files: desk/audit.py, tests/unit/test_audit.py; evidence: his-2026-12-23; check: tests/unit/test_audit.py::test_a_daily_line_that_moves_over_a_quarter_on_the_day_its_price_source_changes_is_named_by_the_audit}

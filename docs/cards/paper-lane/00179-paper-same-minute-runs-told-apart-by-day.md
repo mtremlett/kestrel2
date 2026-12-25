@@ -1,0 +1,2 @@
+- [x] **A died order test's shares are booked when an earlier day's test of the same line ran at the same minute, so the broker's holding and the desk's book agree and the paper day can count**
+      {id: paper-same-minute-runs-told-apart-by-day; after: paper-died-buy-booked-from-its-accepted-order; files: desk/conformance_parts.py, tests/unit/test_conformance_settle.py; check: tests/unit/test_conformance_settle.py::test_two_runs_of_one_line_at_the_same_minute_on_different_days_are_two_runs_and_only_the_latest_is_booked}

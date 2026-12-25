@@ -1,0 +1,2 @@
+- [x] **The deep SimCity night lives its worlds in several processes at once, started the same way on every machine, so it ends inside its time**
+      {id: money-simcity-worlds-across-spawned-cores; files: desk/simcity.py, desk/simcitycmd.py, desk/simcity_world.py, desk/simcity_census.py, tests/unit/test_simcity_night.py; check: tests/unit/test_simcity_night.py::test_the_nights_worlds_are_lived_by_spawned_processes_across_cores_and_give_the_same_night}

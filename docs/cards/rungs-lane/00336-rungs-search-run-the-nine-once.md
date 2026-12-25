@@ -1,0 +1,2 @@
+- [x] **The one run of the frozen strategy list is written: the nine rules asked once each in the list's own order, every answer kept, and no second run**
+      {id: rungs-search-run-the-nine-once; outcome: ag; goal: AG; evidence: his-2026-12-21; files: lab/search_run.py, manifest/rungs.toml, tests/unit/test_lab_search_run.py; check: tests/unit/test_lab_search_run.py::test_the_one_run_asks_the_nine_in_their_order_keeps_every_row_and_is_refused_unready_or_twice}

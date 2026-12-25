@@ -1,0 +1,2 @@
+- [x] **An order the broker went silent on is looked for by its number before the desk stops everything, and the fault matrix judges a silence the look answered as known**
+      {id: money-silent-place-read-back-recut; files: desk/book.py, desk/simcity_faults.py, tests/unit/test_book_silent_place.py, tests/unit/test_simcity_faults.py; check: tests/unit/test_book_silent_place.py::test_a_silent_send_the_broker_holds_leaves_the_switch_off_and_one_it_cannot_read_pulls_it}

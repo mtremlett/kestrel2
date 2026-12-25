@@ -1,0 +1,2 @@
+- [x] **PLUMB 2b: the command leaves out a line too new, holed or wrongly adjusted by name, and judges the rest**
+      {id: rungs-judge-histories-proven; after: rungs-judge-inputs-proven, grid-judge-histories-read; files: lab/judge.py, lab/worlds.py, manifest/rungs.toml, tests/unit/test_lab_judge.py, tests/unit/test_lab_worlds.py; check: tests/unit/test_lab_judge.py::test_the_command_names_a_young_a_holed_and_a_wrongly_adjusted_line_and_judges_the_rest}
