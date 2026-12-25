@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import fields, replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -320,7 +320,7 @@ def test_a_night_keeps_its_worlds_by_number_from_its_start(tmp_path: Path) -> No
 def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_no_fault_is_red() -> (  # noqa: E501 - the check name is fixed
     None
 ):
-    """15 Dec: days the book stays apart after a planted fault carry its name; a drift has none."""
+    """25 Dec: only the day a fault is planted carries its name; any other apart day is a drift."""
     apart, alike = SimpleNamespace(profit=None), SimpleNamespace(profit=Decimal(1))
     one = SimpleNamespace(seed=1, owing=(), left=(), stopped="")
     one.records, one.caused = (
@@ -330,8 +330,8 @@ def test_a_day_left_apart_by_an_earlier_fault_is_named_with_it_and_a_drift_with_
     two = SimpleNamespace(seed=2, owing=(), left=(), stopped="")
     two.records, two.caused = [alike, apart, alike], ["", "", ""]
     rows = simcity._rows(cast("list[simcity.Account]", [one, two]), {})
-    assert rows["book not the broker's, DISCONNECT"].count == 3
-    assert rows[simcity.NO_FAULT] == simcity_night.Finding(1, 2)
+    assert rows["book not the broker's, DISCONNECT"].count == 1
+    assert rows[simcity.NO_FAULT] == simcity_night.Finding(3, 1)
 
 
 class _Mute(Pretend):
@@ -611,3 +611,24 @@ def test_a_nights_dealing_mark_changes_when_its_tradable_lines_change() -> None:
     old = simcity_night.Past("2026-12-21", 40, "GREEN", {"prices fail": 3}, before)
     assert simcity_night.beside(40, [old], after) == []
     assert simcity_night.beside(40, [old], before) == [old]
+
+
+def test_a_book_apart_the_session_after_its_fault_with_none_of_its_own_is_red_by_world_day_and_line() -> (  # noqa: E501
+    None
+):
+    costs, nil = Charges(*(Decimal(0),) * 5), Decimal(0)
+    days = [date(2025, 1, 6) + timedelta(days=n) for n in range(3)]
+
+    def kept(on: date, apart: bool) -> Record:
+        lines = ("VOD.L",) if apart else ()
+        return Record(on, None if apart else Decimal(1), costs, nil, lines, nil, 0, (), 0)
+
+    held = (kept(days[0], True), kept(days[1], True), kept(days[2], False))
+    left_open = simcity.Account(3, held, ("DISCONNECT", "", ""))
+    squared = simcity.Account(4, (kept(days[0], True), kept(days[1], False)), ("DISCONNECT", ""))
+    broken, rows = simcity._broken([left_open, squared])
+    assert rows["book not the broker's, DISCONNECT"].count == 2, rows
+    said = [words for words in broken if days[1].isoformat() in words]
+    assert said, broken
+    assert all("world 3" in words and "VOD.L" in words for words in said), said
+    assert not [words for words in broken if "world 4" in words], broken
