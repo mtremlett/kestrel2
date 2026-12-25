@@ -124,6 +124,8 @@ from desk.orders import Order
 from desk.paper import Resting
 from desk.running_notes import VENUES
 
+LONGEST_RUN = 1800  #: seconds an order test may take: none begins with less left before the close
+
 #: each market's run has its own client id at the gateway (both trade 14:30-16:30 UK; one id
 #: refused the other, 326): London's, and the US's from a free row of the gateway's table
 CLIENTS = {"london": 223, "us": 232}
@@ -213,6 +215,8 @@ def _barred(
     venue, hours = MARKETS[market], venues.open_at(MARKETS[market], now)
     if hours is None or now >= hours.close:  #: the refusal sends nothing: no calendar gates it
         return True, NOTHING.format(market, f"{VENUES[venue]} is shut")
+    if (hours.close - now).total_seconds() < LONGEST_RUN:
+        return True, NOTHING.format(market, f"{VENUES[venue]} closes at {hours.close:%H:%M} UTC")
     if tape.round_at(now, tape.LEAD):
         return True, NOTHING.format(market, "a desk round runs 08:00-08:30 and 14:30-15:00")
     if venues.uk_time(now).time() < tape.ROLL_CALL[market]:
