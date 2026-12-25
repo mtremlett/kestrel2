@@ -483,14 +483,14 @@ def fills(root: Path, now: datetime, post: Post) -> tuple[Delivery, ...]:
 
 def _fill(local: datetime, fill: Fill) -> str:
     """A fill in one line: time UK, ticker, rule, side, shares, price. An order id no rule reads
-    from is told as itself: one odd fill never stops his other messages (pattern 20)."""
+    from leaves the rule out, never its raw id (rule 13, his 23 Dec; pattern 20)."""
     try:
-        rule = strategy_of(fill.order_id)
+        rule = f"{strategy_of(fill.order_id)} · "
     except ValueError:
-        rule = f"order {fill.order_id}"
+        rule = ""
     side, shares = ("BUY" if fill.quantity > 0 else "SELL"), abs(fill.quantity)
     many = f"{shares} share{'s' if shares != 1 else ''}"
-    return f"{local:%H:%M} UK · {fill.symbol} · {rule} · {side} · {many} · {fill.price}"
+    return f"{local:%H:%M} UK · {fill.symbol} · {rule}{side} · {many} · {fill.price}"
 
 
 def remind(root: Path, now: datetime, post: Post) -> Delivery | None:
