@@ -104,9 +104,12 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     """The new alarms of every zoo line whose market is open, in one short message: each with
     its ticker, overbought or oversold, the RSI and its bar's time in London. An alarm already
     on the delivery record is not told again, across a restart too; none new sends nothing. A
-    door that refuses raises its error, and the same words are asked again at the next step."""
+    door that refuses raises its error, and the same words,
+    left on the record, go again at the next
+    step, one between bars too."""
     if now.minute % 15 >= STEP_MINUTES:  # no fifteen-minute bar finished since the step before
-        return None
+        owed = [a for a in messenger.waiting(root) if a.name.startswith(RSI_NAME)]
+        return messenger.send(root, now, owed[0].name, owed[0].text, post) if owed else None
     told = {
         k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
     }

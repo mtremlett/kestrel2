@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from desk import intraday, rsi_alarm
+from desk import intraday, messenger, rsi_alarm
 from desk.lines import Line
 from desk.rollup import Candle
 from desk.rsi_alarm import FIFTEEN, Zone, read
@@ -90,3 +90,17 @@ def test_the_rsi_alarm_reads_the_store_only_at_a_step_where_a_fifteen_minute_bar
         per_step.append(len(reads) - before)
     assert per_step[:2] == [0, 0], f"store reads at 10:05 and 10:10, no bar finished: {per_step}"
     assert per_step[2] > 0, "at 10:15 the 10:00 bar has finished: every open zoo line is read"
+
+
+def _refuse(_words: str) -> int:
+    raise messenger.Undelivered("refused")
+
+
+def test_a_refused_alarm_goes_again_at_the_next_step_between_bars(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
+    name = rsi_alarm.RSI_NAME + "X@202612211000"
+    with pytest.raises(messenger.Undelivered):
+        messenger.send(tmp_path, now, name, "X overbought", _refuse)
+    later = now + timedelta(minutes=5)
+    assert rsi_alarm.tell(tmp_path, tmp_path, later, lambda _words: 7) is not None
+    assert rsi_alarm.tell(tmp_path, tmp_path, later + timedelta(minutes=5), lambda _w: 8) is None
