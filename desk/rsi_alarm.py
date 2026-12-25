@@ -100,6 +100,21 @@ def _key(alarm: Alarm) -> str:
     return f"{alarm.symbol}@{alarm.at:%Y%m%d%H%M}"
 
 
+def _owed(root: Path, now: datetime) -> list[messenger.Asked]:
+    """Refused alarm messages worth sending again: a bar not yet stale, and a key not already
+    delivered inside another message. Freshness is the bar's own time, never the last try's."""
+    told = {
+        k for d in messenger.deliveries(root) if d.name.startswith(RSI_NAME) for k in d.name.split()
+    }
+    owed = []
+    for asked in messenger.waiting(root):
+        keys = asked.name.split()[1:] if asked.name.startswith(RSI_NAME) else []
+        bars = [datetime.strptime(k[-12:], "%Y%m%d%H%M").replace(tzinfo=now.tzinfo) for k in keys]
+        if any(k not in told for k in keys) and now - (max(bars) + FIFTEEN) <= UNREAD_AFTER:
+            owed.append(asked)
+    return owed
+
+
 def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery | None:
     """The new alarms of every zoo line whose market is open, in one short message: each with
     its ticker, overbought or oversold, the RSI and its bar's time in London. An alarm already
@@ -108,11 +123,7 @@ def tell(root: Path, hot: Path, now: datetime, post: messenger.Post) -> Delivery
     left on the record, go again at the next
     step, one between bars too."""
     if now.minute % 15 >= STEP_MINUTES:  # no fifteen-minute bar finished since the step before
-        owed = [
-            a
-            for a in messenger.waiting(root)
-            if a.name.startswith(RSI_NAME) and now - a.at <= UNREAD_AFTER
-        ]  # one older than a stale bar is no longer news
+        owed = _owed(root, now)
         sent = [messenger.send(root, now, a.name, a.text, post) for a in owed]
         return sent[-1] if sent else None
     told = {

@@ -109,9 +109,9 @@ def test_a_refused_alarm_goes_again_at_the_next_step_between_bars(tmp_path: Path
 def test_between_bars_only_fresh_refused_alarms_go_again_and_all_of_them(tmp_path: Path) -> None:
     old = datetime(2026, 12, 21, 16, 0, tzinfo=UTC)
     for at, key in (
-        (old, "A@1"),
-        (old + timedelta(hours=16), "B@2"),
-        (old + timedelta(hours=16), "C@3"),
+        (old, "A@202612211600"),
+        (old + timedelta(hours=16), "B@202612220800"),
+        (old + timedelta(hours=16), "C@202612220800"),
     ):
         with pytest.raises(messenger.Undelivered):
             messenger.send(tmp_path, at, rsi_alarm.RSI_NAME + key, "words", _refuse)
@@ -124,3 +124,17 @@ def test_between_bars_only_fresh_refused_alarms_go_again_and_all_of_them(tmp_pat
     now = datetime(2026, 12, 22, 8, 5, tzinfo=UTC)
     assert rsi_alarm.tell(tmp_path, tmp_path, now, post) is not None
     assert len(sent) == 2, "B and C go again; A, a night old, is not told as if current"
+
+
+def test_an_alarm_refused_again_keeps_its_bars_age_and_one_told_in_a_bundle_is_not_resent(
+    tmp_path: Path,
+) -> None:
+    bar = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
+    x = rsi_alarm.RSI_NAME + "X@202612211000"
+    for minutes in (20, 25, 35):  # refused again and again: its age stays its bar's
+        with pytest.raises(messenger.Undelivered):
+            messenger.send(tmp_path, bar + timedelta(minutes=minutes), x, "x", _refuse)
+    assert rsi_alarm.tell(tmp_path, tmp_path, bar + timedelta(minutes=70), lambda _w: 1) is None
+    bundle = rsi_alarm.RSI_NAME + "X@202612211000 Y@202612211015"
+    messenger.send(tmp_path, bar + timedelta(minutes=30), bundle, "xy", lambda _w: 2)
+    assert rsi_alarm.tell(tmp_path, tmp_path, bar + timedelta(minutes=35), lambda _w: 3) is None
