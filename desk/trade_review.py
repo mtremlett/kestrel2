@@ -1,0 +1,47 @@
+"""One line of review for a closed paper trade, judged by code against its own rule."""
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+
+@dataclass(frozen=True)
+class ClosedTrade:
+    """A closed trade beside what its rule said: days, size and the modelled cost."""
+
+    symbol: str
+    ruled_entry: date
+    entered: date
+    ruled_exit: date
+    exited: date
+    ruled_shares: int
+    shares: int
+    cost: Decimal
+    modelled_cost: Decimal
+    profit: Decimal
+
+
+@dataclass(frozen=True)
+class ReviewLine:
+    """The review: broken when any rule was broken, whatever the profit; causes in order."""
+
+    symbol: str
+    broken: bool
+    causes: tuple[str, ...]
+
+
+def _day_cause(verb: str, ruled: date, actual: date) -> tuple[str, ...]:
+    if actual > ruled:
+        return (f"{verb} late",)
+    return (f"{verb} early",) if actual < ruled else ()
+
+
+def review(trade: ClosedTrade) -> ReviewLine:
+    """Judge the trade on entry day, exit day, size and cost; profit never excuses a break."""
+    causes = (
+        *_day_cause("entered", trade.ruled_entry, trade.entered),
+        *_day_cause("left", trade.ruled_exit, trade.exited),
+        *(("wrong size",) if trade.shares != trade.ruled_shares else ()),
+        *(("cost over model",) if trade.cost > trade.modelled_cost else ()),
+    )
+    return ReviewLine(trade.symbol, bool(causes), causes)
