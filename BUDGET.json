@@ -33,6 +33,7 @@
   "max_lines_per_file": 876,
   "max_lines_per_lane_doc": 800,
   "max_lines_per_rulebook": {"CLAUDE.md": 80, "CANON.md": 200, "docs/FAILURE_PATTERNS.md": 221},
+  "max_bytes_every_session_loads": 25000,
   "max_lines_per_function": 50,
   "max_bytes_per_doc": {"docs/PLAN.md": 554824, "docs/STATUS.md": 142514, "docs/DECISIONS.md": 347987},
   "bytes_why": "O231 (e), his 4 Dec: the documents every session reads; set 9 Dec at their size plus 2%, only falling",

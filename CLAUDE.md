@@ -1,5 +1,4 @@
 @CANON.md
-@docs/FAILURE_PATTERNS.md
 # KESTREL2 — the facts a session needs
 
 The canon above is HOW work is done; this file is WHAT this desk is. Both are capped by
@@ -69,7 +68,7 @@ Messages: the runner's hourly report to his Telegram.
 
 ## The predecessor, and the failure patterns
 
-The first desk is a private repository, stood down: a quarry, never a foundation; proven logic is ported piece by piece under its own test, and its numbers are not trusted. Its failure patterns and ours are loaded above, each with the check that catches it. A new recurring failure is added there with its check, or it is not finished.
+The first desk is a private repository, stood down: a quarry, never a foundation; proven logic is ported piece by piece under its own test, and its numbers are not trusted. Its failure patterns and ours are in `docs/FAILURE_PATTERNS.md`, each with the check that catches it. It is not loaded, because its checks work unread and it is long: before a fix, grep it for the file or the fault and read the patterns that match. A new recurring failure is added there with its check, or it is not finished.
 
 ## How the desk is built (his 20 Dec review: "we fixed symptoms and never measured causes")
 
