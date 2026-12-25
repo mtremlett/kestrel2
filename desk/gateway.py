@@ -100,6 +100,7 @@ def _uk(moment: datetime) -> datetime:
 def knock(door: paper.Door | None = None) -> None:
     """Knock on the paper door and leave: the gateway must greet the door's client in the
     desk's one version, be ready, and name paper accounts only. Nothing is asked."""
+    paper.unshadowed(door)
     paper.dial(lambda wire, send: paper.start(wire, send, door))
 
 

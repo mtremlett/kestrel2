@@ -123,6 +123,10 @@ PLAIN = re.compile("-?[0-9]+([.][0-9]+)?")  #: a number as the gateway writes on
 T = TypeVar("T")
 
 
+class Shadow(Exception):
+    """A shadow desk's door asked for the paper broker: refused before any connection opens."""
+
+
 class NotPaper(Exception):
     """The gateway answered for an account that is not a paper one: the desk stops there."""
 
@@ -218,6 +222,13 @@ class Door:
 
     client: int
     apart: Apart | None = None
+    shadow: bool = False  #: the shadow desk's door: it never opens a connection (RB-578)
+
+
+def unshadowed(door: Door | None) -> None:
+    """Refuse a shadow desk's door by name, before any connection to the paper port is opened."""
+    if door is not None and door.shadow:
+        raise Shadow(f"client {door.client} is a shadow desk's: it never dials the paper port")
 
 
 def message(*fields: object) -> bytes:
@@ -499,6 +510,7 @@ def read(door: Door, seconds: float | None = None) -> Account:
 
 def whole(door: Door | None = None, seconds: float | None = None) -> Account:
     """The paper account as the gateway gives it now, every holding and every order."""
+    unshadowed(door)
     return dial(lambda wire, send: converse(wire, send, door), **waiting(seconds))
 
 
@@ -559,6 +571,7 @@ def bars(
             raise ValueError(f"bars of a shape the desk does not read: {fields}")
         return tuple(read(fields[n : n + 6]) for n in range(5, len(fields), 8))
 
+    unshadowed(door)
     try:
         return dial(Slow(talk, HISTORY_SECONDS if within is None else within))
     except TimeoutError as silent:
@@ -619,6 +632,7 @@ def quote(
                 other(fields)
         return got
 
+    unshadowed(door)
     if not (got := dial(Slow(talk, SECONDS))):
         raise ValueError(f"{line.symbol}: the paper broker gave no live price")
     return Live(got.get("bid"), got.get("ask"), got.get("last"), clock(), "IBKR paper broker")
