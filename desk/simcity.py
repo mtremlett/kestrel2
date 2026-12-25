@@ -40,6 +40,7 @@ from desk.simcity_night import (
     alarms,
     begun,
     ended,
+    mark,
     past,
 )
 from desk.simcity_world import RESTART as RESTART
@@ -142,7 +143,8 @@ def run(
         if rows[:1] != [list(HEADER)]:
             raise ValueError(f"{path}: not SimCity's nights")
     ends, seed = lived if lived is not None else list[Account](), None
-    nights = begun(root, at, worlds)
+    symbols = [line.symbol for line in archive]
+    nights = begun(root, at, worlds, symbols)
     try:
         asks = [(root / "worlds" / str(s), archive, room, rates, s, planted) for s in worlds]
         accounts = _lives(cores, ends, asks)
@@ -153,7 +155,7 @@ def run(
     except Exception as died:
         died.add_note(f"SimCity's night died with world {seed} being lived (None: none yet)")
         raise
-    made = ended(root, at, nights, made, str(worlds), DEALT)
+    made = ended(root, at, nights, made, mark(worlds, symbols), DEALT)
     book._write(path, [*rows, _row(made)])
     return made
 
@@ -390,12 +392,17 @@ def _broken(lives: Sequence[Account]) -> tuple[list[str], dict[str, Finding]]:
     return broken, rows
 
 
-def breaks(root: Path, lives: Sequence[Account], worlds: Sequence[int]) -> list[str]:
+def breaks(
+    root: Path, lives: Sequence[Account], worlds: Sequence[int], archive: Archive
+) -> list[str]:
     """What the finished worlds of a night that died had broken, or raised beside those kept."""
     broken, rows = _broken(sorted(lives, key=lambda life: life.seed))
     dead = [x for x in lives if x.died and x.died.partition(":")[0] not in BENIGN]
     broken += [f"world {x.seed} died of {x.died}" for x in dead]
-    return [*broken, *alarms(rows, len(worlds), past(root), str(worlds), DEALT)]
+    return [
+        *broken,
+        *alarms(rows, len(worlds), past(root), mark(worlds, [x.symbol for x in archive]), DEALT),
+    ]
 
 
 def _rows(lives: Sequence[Account], broke: Mapping[str, Sequence[int]]) -> dict[str, Finding]:

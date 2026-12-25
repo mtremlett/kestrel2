@@ -339,3 +339,20 @@ def test_each_strategy_not_its_authors_is_named_with_why() -> None:
     """RB-741: marked DIFFERENT, never guessed."""
     assert all(judge_sources.DIFFERENT.values())
     assert not set(judge_sources.DIFFERENT) & {"index pullback", "turn of the month"}
+
+
+def test_a_kind_whose_price_stood_still_most_of_the_year_is_refused_by_name_never_given_the_account(  # noqa: E501 - the check is named by the card
+) -> None:
+    """Root-blocker row 730: one over a near-zero spread gave a kind whose close moved one penny
+    in a year almost the whole account; a close unchanged on over half the year's sessions is a
+    stale price, refused naming its kind, while kinds that move every day are still balanced."""
+    rng = np.random.default_rng(7)
+    moves = rng.integers(-30, 31, (js.VOL_DAYS + 1, js.KINDS)).cumsum(axis=0) + 10_000
+    moves = np.where(np.diff(moves, axis=0, prepend=0) == 0, moves + 1, moves)
+    held = js.risk_balanced(moves.astype(np.int64))
+    assert held[-1, : js.RISKY].min() > 0 and held[-1, : js.RISKY].sum() <= judge_book.FULL
+    stale = moves.copy()
+    stale[:, 2] = 10_000
+    stale[100:, 2] = 10_001
+    with pytest.raises(ValueError, match=r"risk balanced: kind 2 .*unchanged"):
+        js.risk_balanced(stale.astype(np.int64))
