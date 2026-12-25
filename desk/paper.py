@@ -135,6 +135,11 @@ def only(code: str) -> str:
     return code
 
 
+class Shadowed(Exception):
+    """A shadow desk's door was asked to reach the paper account: it lives the day as if
+    trading, and never reads, places or cancels at the account (his words, 22 Dec)."""
+
+
 def number(text: str, fields: list[str]) -> Decimal:
     """A number from a message of the gateway's: plain digits, with a point perhaps. Nothing,
     not-a-number, an infinity and the broker's own "unset" (written with an exponent) are
@@ -218,6 +223,13 @@ class Door:
 
     client: int
     apart: Apart | None = None
+    shadow: bool = False  #: the shadow desk's: refused before it can reach the account
+
+    def opened(self) -> Door:
+        """This door, if it may reach the paper account; a shadow's is refused by name."""
+        if self.shadow:
+            raise Shadowed(f"client {self.client}'s door is the shadow desk's: it never dials")
+        return self
 
 
 def message(*fields: object) -> bytes:
@@ -331,7 +343,7 @@ def start(wire: BinaryIO, send: Send, door: Door | None = None) -> int:
     greeting = receive(wire)
     if len(greeting) != 2 or greeting[0] != VERSION:
         raise ValueError(f"the gateway greeted with {greeting}; the desk reads {VERSION} only")
-    send(message(START, 2, (door or Door(DESK)).client, ""))
+    send(message(START, 2, (door or Door(DESK)).opened().client, ""))
     told: dict[str, list[str]] = {}
     while not {ACCOUNTS, READY} <= told.keys():
         fields = receive(wire)
@@ -503,7 +515,8 @@ def read(door: Door, seconds: float | None = None) -> Account:
 
 def whole(door: Door | None = None, seconds: float | None = None) -> Account:
     """The paper account as the gateway gives it now, every holding and every order."""
-    return dial(lambda wire, send: converse(wire, send, door), **waiting(seconds))
+    opened = (door or Door(DESK)).opened()
+    return dial(lambda wire, send: converse(wire, send, opened), **waiting(seconds))
 
 
 def _five(fields: list[str]) -> Five:
