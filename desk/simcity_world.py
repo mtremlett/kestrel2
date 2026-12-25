@@ -1,6 +1,5 @@
-"""simcity_world - SIMCITY'S WORLD AND ITS DESK: one world's pretend broker, faults drawn at its
-door and counted; one desk's life in that world, its days and the promises judged on each; and the
-world's market, its days dealt again and opened by gaps from each line's own history."""
+"""simcity_world - ONE WORLD'S PRETEND BROKER, its faults dealt at its door by seed, day and line;
+its desk's life and the promises judged on each day; and its market, dealt again, opened by gaps."""
 
 from __future__ import annotations
 
@@ -11,6 +10,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from functools import partial
+from hashlib import sha256
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -39,17 +39,19 @@ RESTART = "the desk dies mid-send and is started again"
 class _Counted(Pretend):
     """One world's pretend broker: one in FAULTY orders finds a seeded fault waiting, counted."""
 
-    def __init__(self, archive: Archive, rng: random.Random) -> None:
+    def __init__(self, archive: Archive, seed: int) -> None:
         super().__init__(archive, {})
-        self._rng, self.met = rng, Counter[Fault | None]()
-        self.buys = 0  #: the orders to buy that reached the door
+        self._seed, self.met, self.buys = seed, Counter[Fault | None](), 0  #: buys reached the door
+        self._nth = Counter[tuple[str, date | None]]()  #: each line's orders so far, by day
         self.bought = Counter[str]()  #: and of which line each was
 
     def place(self, order: Order | Sale) -> Report:
         self.buys += isinstance(order, Order)
         self.bought[order.line.symbol] += isinstance(order, Order)
-        if self._rng.randrange(FAULTY) == 0:
-            self._faults[order.line.symbol] = self._rng.choice(RANDOM_FAULTS)
+        self._nth[at := (order.line.symbol, self._day)] += 1  #: a fault: seed, day, line, count
+        deal = int.from_bytes(sha256(f"{self._seed}/{at}/{self._nth[at]}".encode()).digest())
+        if deal % FAULTY == 0:
+            self._faults[order.line.symbol] = RANDOM_FAULTS[deal // FAULTY % len(RANDOM_FAULTS)]
         waiting = self._faults.get(order.line.symbol)
         try:
             return super().place(order)
@@ -83,7 +85,7 @@ class _Life:
         self.desk, self.room, self.rates, self.seed, self.census = desk, room, rates, seed, census
         self.rng = random.Random(seed)  # noqa: S311 - a repeatable draw, not a secret
         self.market = _market(archive, self.rng)
-        self.pretend = _Counted(self.market, self.rng)
+        self.pretend = _Counted(self.market, seed)
         self.began = self.market[YARDSTICK][0].day if YARDSTICK in self.market else date.min
         self.left = {x.symbol for x, bars in self.market.items() if bars[0].day > self.began}
         self.records, self.deaths, self.trips = list[day.Record](), 0, 0

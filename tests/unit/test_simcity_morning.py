@@ -218,7 +218,7 @@ def test_a_morning_whose_repair_fails_breaks_the_worlds_promise_and_one_that_doe
 def test_a_worlds_morning_after_a_day_apart_is_given_to_the_desks_recovery_and_no_other(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 0, Census(simcity.PATH))
+    life = simcity._Life(tmp_path, SHORT, ROOM, RATES, 4, Census(simcity.PATH))
     asked, lived = list[date](), life.live
     apart = SESSIONS[3]
 

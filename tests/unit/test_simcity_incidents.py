@@ -263,7 +263,7 @@ def test_without_the_refusal_by_name_a_locked_store_scenario_is_red(
     monkeypatch.setattr(simcity, "EVENTS", ((LOCKED, locked),))
     monkeypatch.setattr(simcity, "EVENTFUL", 1)
     monkeypatch.setattr(bars, "NoRound", type("Quiet", (Exception,), {}))
-    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1,))
+    red = simcity.run(tmp_path, SHORT, WIDE, RATES, NOW, (1, 2, 3))
     assert red.deaths or any(LOCKED in b for b in red.broken)
 
 

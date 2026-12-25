@@ -1,12 +1,11 @@
-"""load_drill - THE LOAD DRILL OF SIMCITY (root-blocker 237), run by its test alone, moved whole
-from desk/simcity.py, where no command asked for it."""
+"""test_simcity_load_drill - THE LOAD DRILL OF SIMCITY (root-blocker 237), run by its test alone,
+moved whole from desk/simcity.py, where no command asked for it."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import localcontext
 from pathlib import Path
-from random import Random
 
 from desk import intraday, simcity, simcity_world, strategy
 from desk.broker import Pretend, Report
@@ -32,8 +31,8 @@ class _Late(simcity_world._Counted):
     """The pretend broker with no drawn fault: each line's first order is answered working and
     fills at the open of that line's next market (Pretend's lagging)."""
 
-    def __init__(self, archive: Archive, rng: Random) -> None:
-        super().__init__(archive, rng)
+    def __init__(self, archive: Archive, seed: int) -> None:
+        super().__init__(archive, seed)
         self._lagging = {line.symbol for line in archive}
         self.late, self.line_of = 0, dict[str, str]()
 
@@ -54,7 +53,7 @@ def load_drill(
     market is expected; one still resting after it is named.
     planted: the line of the first late order is halted, so that order never fills."""
     life = simcity._Life(root, archive, room, rates, 0, Census(simcity.PATH))
-    life.pretend = broker_ = _Late(life.market, life.rng)
+    life.pretend = broker_ = _Late(life.market, life.seed)
     unfilled = _late_world(life, broker_, planted)
     asked = _ask_zoo(life.market)
     simcity._long_only(life)
